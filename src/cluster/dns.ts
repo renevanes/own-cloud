@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import type { DnsConfig } from "./config.js";
 import { getAdapter } from "./adapters.js";
 import type { DnsProvider } from "./adapters/types.js";
@@ -19,10 +20,20 @@ export { OvhDns } from "./adapters/ovh.js";
 export class FileDns implements DnsProvider {
   constructor(readonly name: string, private file: string) {}
   async setRecords(sub: string, type: string, values: string[], ttl: number) {
-    const data = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, "utf8")) : {};
+    const data = readDnsFile(this.file);
     data[`${sub}/${type}`] = { values: [...values].sort(), ttl };
-    fs.writeFileSync(this.file, JSON.stringify(data, null, 2));
+    // Eerst naast het bestand schrijven en dan hernoemen: een lezer ziet nooit een half leeg bestand.
+    const tmp = path.join(path.dirname(this.file), `.${path.basename(this.file)}.${process.pid}.${Date.now()}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.renameSync(tmp, this.file);
   }
+}
+
+function readDnsFile(file: string): Record<string, { values: string[]; ttl: number }> {
+  if (!fs.existsSync(file)) return {};
+  const text = fs.readFileSync(file, "utf8");
+  if (!text.trim()) return {};
+  return JSON.parse(text);
 }
 
 /** Alle inloggegevens van een DNS-koppeling als één veldenlijst (token/api staan om historische redenen los). */

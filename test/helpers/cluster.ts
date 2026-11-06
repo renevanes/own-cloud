@@ -74,7 +74,7 @@ export async function waitFor<T>(what: string, fn: () => Promise<T | null | unde
 }
 
 const pendingOperations = new Map<string, string>();
-export async function api(url: string, p: string, opts: { method?: string; body?: unknown; token?: string } = {}) {
+export async function api(url: string, p: string, opts: { method?: string; body?: unknown; token?: string; timeout?: number } = {}) {
   const method = opts.method ?? "GET", mutating = !["GET", "HEAD"].includes(method);
   const fingerprint = crypto.createHash("sha256").update(JSON.stringify([p, method, opts.token, opts.body])).digest("hex");
   const key = pendingOperations.get(fingerprint) ?? crypto.randomUUID();
@@ -83,7 +83,7 @@ export async function api(url: string, p: string, opts: { method?: string; body?
     method: opts.method ?? "GET",
     headers: { ...(opts.body ? { "content-type": "application/json" } : {}), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}), ...(mutating ? { "idempotency-key": key } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(opts.timeout ?? 10_000),
   });
   const text = await r.text();
   let json: any = null;

@@ -50,7 +50,7 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
   execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
   const token = (await waitFor("inloggen", async () => { const r = await api(leaderApi, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
   // Via welke node dan ook: schrijfacties gaan vanzelf naar de leider.
-  const anyApi = async (p: string, opts: { method?: string; body?: unknown } = {}) => {
+  const anyApi = async (p: string, opts: { method?: string; body?: unknown; timeout?: number } = {}) => {
     for (const dir of Object.values(nodeDirs(h))) {
       const log = path.join(path.dirname(dir), "node.log");
       const m = fs.existsSync(log) ? [...fs.readFileSync(log, "utf8").matchAll(/web (\d+)/g)].pop() : null;
@@ -117,7 +117,11 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.equal(st.update.failed?.version, "1.0.0.3");
     const back = await waitFor("terug op 1.0.0.2", async () => { const s = await status().catch(() => null); return s && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && s.nodes.filter((n: any) => n.status === "ready").length === 3 && s; }, 60_000, 2000);
     assert.equal(back.update.available, "1.0.0.3", "nog steeds beschikbaar, maar niet automatisch opnieuw");
-    const hc = await anyApi("/api/health?fresh=1");
+    // Verse gezondheid vraagt echte DNS. Dat kan langer duren dan één gewone aanroep.
+    const hc = await waitFor("gezondheid", async () => {
+      const r = await anyApi("/api/health?fresh=1", { timeout: 30_000 }).catch(() => null);
+      return r && r.status === 200 && r.json?.checks ? r : null;
+    }, 90_000, 1000);
     const sw = hc.json.checks.find((c: any) => c.id === "software");
     assert.equal(sw?.status, "warn");
     assert.match(sw.detail, /lukte niet/);

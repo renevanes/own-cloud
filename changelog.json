@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.21",
+    "date": "2026-11-06",
+    "changes": [
+      "De adressen van je cloud worden in één keer opgeschreven, zodat het uitbrengen van een nieuwe versie niet meer blijft hangen."
+    ]
+  },
+  {
     "version": "1.20",
     "date": "2026-10-14",
     "changes": [

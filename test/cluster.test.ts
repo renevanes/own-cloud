@@ -73,7 +73,12 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("1. vermenigvuldigt zichzelf tot 2 data-nodes + 1 witness", async () => {
     await waitFor("3 nodes klaar", () => registry(h, "n-first").filter((r) => r.status === "ready").length === 3, 90_000, 1000);
-    const dns = JSON.parse(fs.readFileSync(path.join(base, "dns.json"), "utf8"));
+    const dns = await waitFor("dns-records", () => {
+      const parsed = JSON.parse(fs.readFileSync(path.join(base, "dns.json"), "utf8"));
+      if (parsed["mail/A"]?.values?.[0] !== "127.0.0.1") return null;
+      if (parsed["/MX"]?.values?.[0] !== "10 mail.test.nl.") return null;
+      return parsed;
+    }, 30_000, 200);
     assert.deepEqual(dns["mail/A"].values, ["127.0.0.1"]);
     assert.deepEqual(dns["/MX"].values, ["10 mail.test.nl."]);
   });
