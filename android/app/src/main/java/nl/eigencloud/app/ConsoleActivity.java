@@ -135,6 +135,7 @@ public final class ConsoleActivity extends Activity {
 
     private void updateBiometricState(boolean auto) {
         backend.biometric = Json.obj("available", Biometrics.available(this), "enrolled", Biometrics.enrolled(this), "auto", auto);
+        Biometrics.fallback = backend.vault.lockedWithKey() ? "herstelsleutel" : "wachtwoordzin";
     }
 
     private void openExternal(Uri u) {
@@ -282,7 +283,7 @@ public final class ConsoleActivity extends Activity {
                     } catch (Exception e) {
                         Biometrics.forget(ConsoleActivity.this);
                         updateBiometricState(false);
-                        reply(id, 401, Json.stringify(Json.obj("error", "Dat lukte niet; ontgrendel met je wachtwoordzin")));
+                        reply(id, 401, Json.stringify(Json.obj("error", "Dat lukte niet; ontgrendel met je " + Biometrics.fallback)));
                     }
                 });
             }

@@ -55,7 +55,11 @@ export interface ConsoleState {
 
 export type AdminConfig = ClusterConfig & { console: ConsoleState };
 
-interface VaultFile { v: 1; salt: string; N: number; r: number; p: number; data: string }
+/** `lock: "herstelsleutel"`: de kluis gaat open met de herstelsleutel (en in de app met je vingerafdruk), niet met een wachtwoordzin. */
+interface VaultFile { v: 1; salt: string; N: number; r: number; p: number; data: string; lock?: "herstelsleutel" }
+
+/** Een herstelsleutel zoals iemand hem overtypt (spaties, hoofdletters, o/i/l) → 64 tekens 0–9 en a–f. */
+export const normKey = (x: string) => x.replace(/\s|-/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
 
 const PARAMS = { N: 1 << 15, r: 8, p: 1 };
 
@@ -66,6 +70,7 @@ function derive(pass: string, salt: Buffer, N = PARAMS.N, r = PARAMS.r, p = PARA
 export class Vault {
   private key: Buffer | null = null;
   private salt: Buffer | null = null;
+  private keyLock = false;
   config: AdminConfig | null = null;
   constructor(readonly file: string) {}
 
@@ -76,8 +81,11 @@ export class Vault {
     return !!this.config;
   }
 
-  create(pass: string, cfg: AdminConfig) {
+  /** `keyLock`: de herstelsleutel (cfg.masterKey) is de sleutel van de kluis; er is geen wachtwoordzin. */
+  create(pass: string, cfg: AdminConfig, keyLock = false) {
+    if (keyLock) pass = normKey(cfg.masterKey ?? "");
     if (pass.length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
+    this.keyLock = keyLock;
     this.salt = crypto.randomBytes(16);
     this.key = derive(pass, this.salt);
     this.config = cfg;
@@ -90,15 +98,23 @@ export class Vault {
     fs.rmSync(this.file, { force: true });
   }
 
+  /** Gaat de kluis open met de herstelsleutel (in plaats van een wachtwoordzin)? Werkt ook als hij op slot is. */
+  lockedWithKey() {
+    try { return (JSON.parse(fs.readFileSync(this.file, "utf8")) as VaultFile).lock === "herstelsleutel"; } catch { return false; }
+  }
+
   unlock(pass: string) {
     const f = JSON.parse(fs.readFileSync(this.file, "utf8")) as VaultFile;
+    const keyLock = f.lock === "herstelsleutel";
+    if (keyLock) pass = normKey(pass);
     const salt = Buffer.from(f.salt, "base64");
     const key = derive(pass, salt, f.N, f.r, f.p);
     try {
       this.config = JSON.parse(open(key, Buffer.from(f.data, "base64"), "vault").toString("utf8"));
     } catch {
-      throw new Error("Wachtwoordzin klopt niet");
+      throw new Error(keyLock ? "Dat is niet je herstelsleutel" : "Wachtwoordzin klopt niet");
     }
+    this.keyLock = keyLock;
     this.key = key;
     this.salt = salt;
   }
@@ -110,7 +126,7 @@ export class Vault {
 
   save() {
     if (!this.key || !this.salt || !this.config) throw new Error("Kluis is op slot");
-    const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...PARAMS, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64") };
+    const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...PARAMS, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64"), ...(this.keyLock ? { lock: "herstelsleutel" as const } : {}) };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + ".tmp";
     fs.writeFileSync(tmp, JSON.stringify(f), { mode: 0o600 });

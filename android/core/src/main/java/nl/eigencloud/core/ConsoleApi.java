@@ -363,7 +363,7 @@ public final class ConsoleApi {
             case "GET /api/state": {
                 warmAanbieders();
                 Map<String, Object> con = vault.isUnlocked() ? Json.map(cfg(), "console") : null;
-                return ok(Json.obj("vault", vault.exists(), "unlocked", unlocked(), "step", con == null ? null : con.get("step"),
+                return ok(Json.obj("vault", vault.exists(), "unlocked", unlocked(), "keyLock", vault.lockedWithKey(), "step", con == null ? null : con.get("step"),
                         "done", con != null && Json.truthy(con.get("done")), "domain", vault.isUnlocked() ? cfg().get("domain") : null,
                         "offers", Json.obj("stores", catalog.storeOffers(), "servers", catalog.serverOffers(), "dns", catalog.dnsOffers()),
                         "phone", true, "biometric", biometric,
@@ -400,21 +400,22 @@ public final class ConsoleApi {
                 if ("free".equals(mode) && (alert == null || alert.isEmpty())) return err(400, "Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
                 Map<String, Object> c = Console.newAdminConfig(domain, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
                 Json.map(c, "console").put("domainMode", mode);
-                vault.create(Json.str(b, "passphrase"), c);
+                // useKey: geen wachtwoordzin; de herstelsleutel opent de kluis (in de app samen met je vingerafdruk).
+                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
                 touch();
                 return ok(Json.obj("ok", true));
             }
             case "POST /api/setup/aanbieder": {
                 // Aanbieder worden zonder eigen cloud: een kluis alleen voor de Dienst.
                 if (vault.exists()) return err(409, "Er is al een kluis. Ontgrendel hem.");
-                vault.create(Json.str(b, "passphrase") == null ? "" : Json.str(b, "passphrase"), Console.newDienstConfig());
+                vault.create(Json.str(b, "passphrase") == null ? "" : Json.str(b, "passphrase"), Console.newDienstConfig(), Boolean.TRUE.equals(b.get("useKey")));
                 touch();
                 return ok(Json.obj("ok", true));
             }
             case "POST /api/setup/recover": {
                 if (vault.exists()) return err(409, "Er is al een kluis op deze telefoon");
                 Map<String, Object> c = Console.recoverAdminConfig(Json.str(b, "masterKey"), Json.map(b, "store"));
-                vault.create(Json.str(b, "passphrase"), c);
+                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
                 touch();
                 return ok(Json.obj("ok", true));
             }
@@ -434,7 +435,7 @@ public final class ConsoleApi {
                 if (vault.exists()) return err(409, "Er is al een kluis op deze telefoon");
                 if (recoverToken == null) return err(400, "Log eerst in bij de dienst");
                 Map<String, Object> c = Extras.recoverViaDienst(recoverBase, dienstUrl, recoverEmail, recoverToken, Json.str(b, "masterKey"), catalog);
-                vault.create(Json.str(b, "passphrase"), c);
+                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
                 recoverEmail = null;
                 recoverToken = null;
                 recoverBase = null;
@@ -508,6 +509,9 @@ public final class ConsoleApi {
                 return ok(Json.obj("ask", ask));
             }
             case "POST /api/key/later": {
+                // Zonder wachtwoordzin is de herstelsleutel de enige reservesleutel: dan nu controleren.
+                if (!Json.truthy(Json.map(c, "console").get("keyConfirmed")) && vault.lockedWithKey())
+                    return err(400, "Controleer je herstelsleutel nu: zonder wachtwoordzin is hij je enige reservesleutel.");
                 boolean later = Console.keyLater(c);
                 save();
                 return ok(Json.obj("ok", true, "later", later));

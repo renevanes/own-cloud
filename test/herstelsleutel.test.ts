@@ -94,3 +94,25 @@ test("herstelsleutel: één groep vragen, fout, terug, later en goed; Dienst-klu
   assert.equal(r.json.step, "regelen", "later telt: niet terug naar de sleutel");
   await app.close();
 });
+
+test("kluis zonder wachtwoordzin: de herstelsleutel opent hem, later controleren kan niet", async () => {
+  fs.rmSync(process.env.EIGEN_VAULT!, { force: true });
+  const app = await buildConsole();
+  const c = client(app);
+  assert.equal((await c("GET", "/api/state")).json.keyLock, false);
+  assert.equal((await c("POST", "/api/setup/aanbieder", { useKey: true })).status, 200);
+  assert.equal((await c("GET", "/api/state")).json.keyLock, true);
+  const k = (await c("GET", "/api/key")).json;
+  const later = await c("POST", "/api/key/later");
+  assert.equal(later.status, 400);
+  assert.match(later.json.error, /enige reservesleutel/);
+  assert.equal((await c("POST", "/api/lock")).status, 200);
+  const wrong = await c("POST", "/api/unlock", { passphrase: "vier losse woorden hier" });
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.json.error, "Dat is niet je herstelsleutel");
+  assert.equal((await c("POST", "/api/unlock", { passphrase: k.groups.map(sloppy).join(" ") })).status, 200);
+  assert.equal((await c("GET", "/api/key")).json.groups.join(""), k.groups.join(""));
+  const raw = JSON.parse(fs.readFileSync(process.env.EIGEN_VAULT!, "utf8"));
+  assert.equal(raw.lock, "herstelsleutel");
+  await app.close();
+});

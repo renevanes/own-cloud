@@ -193,6 +193,37 @@ document.addEventListener("click", async (e) => {
 
 // ═════════ Start, slot, herstel ═════════
 
+// ═════════ De kluis: vingerafdruk of wachtwoordzin ═════════
+
+/** Op een telefoon met vingerafdruk (of gezicht): geen wachtwoordzin, de herstelsleutel is de reserve. */
+const fingerVault = () => !!state?.biometric?.available;
+
+/** Velden voor een nieuwe kluis. Met vingerafdruk: een korte uitleg, de wachtwoordzin alleen als je dat liever hebt. */
+function vaultFields(title) {
+  const pass = (req) => `<div class="row"><label>Wachtwoordzin<input type="password" name="pass" minlength="12" autocomplete="new-password" ${req}></label>
+      <label>Nog een keer<input type="password" name="pass2" minlength="12" autocomplete="new-password" ${req}></label></div>`;
+  if (!fingerVault()) return `<h2 style="margin:0">${title}</h2>
+      <p class="muted" style="margin:0">De console bewaart je sleutels en API-tokens versleuteld op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
+      ${pass("required")}`;
+  return `<h2 style="margin:0">Beveiligd met je vingerafdruk</h2>
+      <p class="muted" style="margin:0">Je hoeft geen wachtwoordzin te bedenken. Je sleutels staan versleuteld op deze telefoon en gaan open met je vingerafdruk of gezicht. Lukt dat een keer niet, dan gebruik je je herstelsleutel. Die krijg je zo meteen.</p>
+      <details class="passopt"><summary>Liever een wachtwoordzin</summary><div class="fields" style="margin-top:10px">${pass("")}</div></details>`;
+}
+
+/** Wat de kluis-velden naar de server sturen: { passphrase } of { useKey: true }. Gooit een fout als iets niet klopt. */
+function vaultBody(f) {
+  const p = f.pass?.value ?? "";
+  if (fingerVault() && !p && !(f.pass2?.value)) return { useKey: true };
+  if (p.length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
+  if (p !== f.pass2.value) throw new Error("De wachtwoordzinnen zijn niet gelijk");
+  return { passphrase: p };
+}
+
+/** Na een nieuwe kluis zonder wachtwoordzin: meteen de vingerafdruk vastleggen (weigeren mag; dan de herstelsleutel). */
+async function enrollAfterCreate(body) {
+  if (body.useKey) await api("/api/biometric/enroll", { method: "POST" }).catch(() => {});
+}
+
 function renderStart() {
   root.innerHTML = `<section class="center">
     <h1>Je eigen cloud, op jouw plek in Europa.</h1>
@@ -211,20 +242,16 @@ function renderStart() {
 function renderAanbiederCreate() {
   root.innerHTML = `<section class="center">
     <h1>Aanbieder worden</h1>
-    <p class="lead">Met een eigen Eigen Cloud Dienst nemen mensen bij jou een cloud, met jouw naam en prijzen. Ze betalen via jouw Mollie.</p>
-    <div class="panel" style="margin:0 0 22px"><b>Wat je nodig hebt</b>
-      <ul class="results" style="margin:0">
-        <li>Een domein voor je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl</li>
-        <li>Accounts bij Scaleway (voor de clouds van je klanten), Mollie en deSEC</li>
-        <li>Een mailserver voor inlogcodes en facturen</li>
-        <li>Ongeveer een half uur</li>
-      </ul>
-      <small class="muted">Een eigen cloud is niet nodig. Die kun je later altijd nog maken.</small></div>
+    <p class="lead">Met een eigen Eigen Cloud Dienst nemen mensen bij jou een cloud, met jouw naam en prijzen.</p>
+    <div class="panel" style="margin:0 0 22px"><b>Zo gaat het</b>
+      <ol style="margin:6px 0 0;padding-left:1.3em">
+        <li>${fingerVault() ? "Je beveiligt de app met je vingerafdruk." : `Je kiest een wachtwoordzin voor ${DEVICE}.`}</li>
+        <li>Je schrijft je herstelsleutel op.</li>
+        <li>De app laat zien wat je nodig hebt. Je regelt het één voor één, met uitleg bij elk onderdeel.</li>
+      </ol>
+      <small class="muted">Je hoeft nu nog niets klaar te hebben. Gratis beginnen kan, met een proefaccount. Een eigen cloud is niet nodig.</small></div>
     <form class="fields" id="f">
-      <h2 style="margin:0">Kluis op ${DEVICE}</h2>
-      <p class="muted" style="margin:0">De console bewaart de sleutels van je Dienst versleuteld op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
-      <div class="row"><label>Wachtwoordzin<input type="password" name="pass" minlength="12" autocomplete="new-password" required></label>
-      <label>Nog een keer<input type="password" name="pass2" minlength="12" autocomplete="new-password" required></label></div>
+      ${vaultFields(`Kluis op ${DEVICE}`)}
       <p class="msg"></p>
       <div class="actions" style="margin:0"><button class="btn primary">Verder</button><button type="button" class="btn quiet" id="back">Terug</button></div>
     </form></section>`;
@@ -232,9 +259,9 @@ function renderAanbiederCreate() {
   const f = $("#f");
   f.onsubmit = async (e) => {
     e.preventDefault();
-    if (f.pass.value !== f.pass2.value) return formMsg(f, "De wachtwoordzinnen zijn niet gelijk");
     try {
-      await busy($("button.primary", f), () => api("/api/setup/aanbieder", { method: "POST", body: { passphrase: f.pass.value } }));
+      const body = vaultBody(f);
+      await busy($("button.primary", f), async () => { await api("/api/setup/aanbieder", { method: "POST", body }); await enrollAfterCreate(body); });
       location.hash = "aanbieder";
       boot();
     } catch (err) { formMsg(f, err.message); }
@@ -243,21 +270,26 @@ function renderAanbiederCreate() {
 
 function renderLock() {
   const bio = state?.biometric ?? {};
+  const kl = !!state?.keyLock; // kluis zonder wachtwoordzin: de herstelsleutel is de reserve
+  const word = kl ? "herstelsleutel" : "wachtwoordzin";
   root.innerHTML = `<section class="center">
     <h1>Welkom terug</h1>
-    <p class="lead">Ontgrendel de kluis met je wachtwoordzin${bio.enrolled ? ", je vingerafdruk of je gezicht" : ""}.</p>
+    <p class="lead">${bio.enrolled ? `Ontgrendel met je vingerafdruk of gezicht. Lukt dat niet, gebruik dan je ${word}${kl ? " van je herstelblad" : ""}.` : `Ontgrendel de kluis met je ${word}${kl ? " van je herstelblad" : ""}.`}</p>
     ${bio.enrolled ? `<p><button class="btn primary big" id="bio">Ontgrendelen met vingerafdruk</button></p>` : ""}
     <form class="fields" id="f">
-      <label>Wachtwoordzin<input type="password" name="pass" autocomplete="current-password" required ${bio.enrolled ? "" : "autofocus"}></label>
+      ${kl ? `<label>Herstelsleutel<input name="pass" placeholder="8 groepen van 8 tekens" autocomplete="off" autocapitalize="off" spellcheck="false" required ${bio.enrolled ? "" : "autofocus"}><small>Spaties maken niet uit.</small></label>`
+        : `<label>Wachtwoordzin<input type="password" name="pass" autocomplete="current-password" required ${bio.enrolled ? "" : "autofocus"}></label>`}
       ${bio.available && !bio.enrolled ? `<label class="check"><input type="checkbox" name="enroll" checked> Voortaan ontgrendelen met vingerafdruk of gezicht</label>` : ""}
       <p class="msg"></p>
       <div><button class="btn ${bio.enrolled ? "" : "primary"}">Ontgrendelen</button></div>
     </form>
-    <p style="margin-top:28px"><button class="link quiet" id="forgot">Wachtwoordzin vergeten?</button></p></section>`;
+    <p style="margin-top:28px"><button class="link quiet" id="forgot">${kl ? "Herstelsleutel kwijt?" : "Wachtwoordzin vergeten?"}</button></p></section>`;
   $("#forgot").onclick = () => {
     const dlg = document.createElement("dialog");
     dlg.className = "confirm";
-    dlg.innerHTML = `<h2>Wachtwoordzin vergeten</h2>
+    dlg.innerHTML = kl ? `<h2>Herstelsleutel kwijt</h2>
+      <p>Werkt je vingerafdruk nog? Ontgrendel dan daarmee en kijk bij <i>Herstelsleutel</i>: daar staat hij en kun je het herstelblad opnieuw afdrukken.</p>
+      <p>Werkt ook je vingerafdruk niet meer, dan kan niemand deze kluis nog openen, ook wij niet. Je kunt hem dan wissen en opnieuw beginnen.</p>` : `<h2>Wachtwoordzin vergeten</h2>
       <p>De wachtwoordzin is nergens anders bewaard; ook wij kunnen hem niet terughalen. Je kunt de kluis op ${DEVICE} wissen en daarna opnieuw beginnen of herstellen.</p>
       <p>Draait je cloud al? Dan blijft hij gewoon draaien. Met je <b>herstelsleutel</b> (op je herstelblad) zet je het beheer daarna terug via <i>Ik heb al een Eigen Cloud</i>.</p>
       <p class="msg"></p>
@@ -361,10 +393,7 @@ function renderCreate(upgrade = false) {
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password" required><small>Minstens 10 tekens. Dit gebruik je dagelijks, ook op je telefoon.</small></label>
       <label>Meldingen bij problemen naar<input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
-      ${upgrade ? "" : `<h2>Kluis van deze console</h2>
-      <p class="muted" style="margin:0">De console bewaart je sleutels en API-tokens versleuteld op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
-      <div class="row"><label>Wachtwoordzin<input type="password" name="pass" minlength="12" autocomplete="new-password" required></label>
-      <label>Nog een keer<input type="password" name="pass2" minlength="12" autocomplete="new-password" required></label></div>`}
+      ${upgrade ? "" : vaultFields("Kluis van deze console")}
       <p class="msg"></p>
       <div class="next"><button class="btn primary">Verder</button></div>
     </form>`);
@@ -408,9 +437,9 @@ function renderCreate(upgrade = false) {
       } catch (err) { formMsg(f, err.message); }
       return;
     }
-    if (f.pass.value !== f.pass2.value) return formMsg(f, "De wachtwoordzinnen zijn niet gelijk");
     try {
-      await busy($("button.primary", f), () => api("/api/setup/create", { method: "POST", body: { ...body, passphrase: f.pass.value } }));
+      const vb = vaultBody(f);
+      await busy($("button.primary", f), async () => { await api("/api/setup/create", { method: "POST", body: { ...body, ...vb } }); await enrollAfterCreate(vb); });
       location.hash = "sleutel";
       boot();
     } catch (err) { formMsg(f, err.message); }
@@ -447,7 +476,7 @@ function renderRecover() {
       ${storeFields(offers)}
       <label>Bucket<input name="bucket"><small>Weet je het niet meer? Laat leeg, dan zoekt de console zelf.</small></label>
       <h2 style="margin:8px 0 0">Nieuwe kluis op ${DEVICE}</h2>
-      <label>Wachtwoordzin<input type="password" name="pass" minlength="12" required></label>
+      ${fingerVault() ? `<p class="muted" style="margin:0">Op deze telefoon gaat de kluis daarna open met je vingerafdruk, en anders met deze herstelsleutel.</p>` : `<label>Wachtwoordzin<input type="password" name="pass" minlength="12" required></label>`}
       <p class="msg"></p>
       <div><button class="btn primary">Herstellen</button> <button type="button" class="link" id="back">Terug</button></div>
     </form></section>`;
@@ -462,7 +491,7 @@ function renderRecover() {
     const store = o.id === "localfs"
       ? { name: "herstel", type: "fs", purpose: "replica", dir: f.bucket.value }
       : { name: "herstel", type: "s3", purpose: "replica", endpoint: o.customEndpoint ? f.endpoint.value : r.endpoint, region: r.id, bucket: f.bucket.value, accessKey: f.accessKey.value, secretKey: f.secretKey.value };
-    try { await busy($("button", f), () => api("/api/setup/recover", { method: "POST", body: { masterKey: f.key.value, passphrase: f.pass.value, store } })); location.hash = ""; boot(); }
+    try { await busy($("button", f), () => api("/api/setup/recover", { method: "POST", body: { masterKey: f.key.value, ...(f.pass ? { passphrase: f.pass.value } : { useKey: true }), store } })); if (!f.pass) await enrollAfterCreate({ useKey: true }); location.hash = ""; boot(); }
     catch (err) { formMsg(f, err.message); }
   };
 }
@@ -483,7 +512,7 @@ function renderRecoverDienst() {
     </form>
     <form class="fields" id="f3" hidden>
       <label>Herstelsleutel<input name="key" placeholder="8 groepen van 8 tekens" autocomplete="off" required><small>Spaties maken niet uit.</small></label>
-      <label>Nieuwe wachtwoordzin voor ${DEVICE}<input type="password" name="pass" minlength="12" required></label>
+      ${fingerVault() ? `<p class="muted" style="margin:0">Op deze telefoon gaat de kluis daarna open met je vingerafdruk, en anders met deze herstelsleutel.</p>` : `<label>Nieuwe wachtwoordzin voor ${DEVICE}<input type="password" name="pass" minlength="12" required></label>`}
       <p class="msg"></p>
       <div><button class="btn primary">Herstellen</button></div>
     </form></section>`;
@@ -501,7 +530,7 @@ function renderRecoverDienst() {
   };
   f3.onsubmit = async (e) => {
     e.preventDefault();
-    try { await busy($("button", f3), () => api("/api/setup/recover-dienst", { method: "POST", body: { masterKey: f3.key.value, passphrase: f3.pass.value } })); location.hash = ""; boot(); }
+    try { await busy($("button", f3), () => api("/api/setup/recover-dienst", { method: "POST", body: { masterKey: f3.key.value, ...(f3.pass ? { passphrase: f3.pass.value } : { useKey: true }) } })); if (!f3.pass) await enrollAfterCreate({ useKey: true }); location.hash = ""; boot(); }
     catch (err) { formMsg(f3, err.message); }
   };
 }
@@ -532,6 +561,7 @@ async function stepKey(dienst = false, mode = "show") {
     <p class="lead">${dienst ? "Hiermee haal je het beheer van je Dienst terug op een ander toestel. De console bewaart een versleutelde kopie bij de back-ups van je Dienst; alleen deze sleutel opent hem." : "Alles wat je cloud opslaat, wordt hiermee versleuteld. Zonder deze sleutel kan niemand je back-ups lezen — ook jij niet."}</p>
     <div class="key">${k.groups.map((g, i) => `<div>${g}<small>groep ${i + 1}</small></div>`).join("")}</div>
     <p class="muted">Controlegetal ${k.check}</p>
+    ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
     <div class="note">Druk het herstelblad af of schrijf de sleutel over, en bewaar het op twee plekken: thuis bij je belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
     <p class="muted"><small>Geen printer bij de hand? Kies bij afdrukken voor "Opslaan als PDF" en druk hem later af.</small></p>
     <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem opgeschreven"}</button></div>`);
@@ -548,7 +578,7 @@ function keyCheck(dienst, k, wrap) {
       <label>Groep ${ask}<input name="v" class="keyinput" maxlength="8" inputmode="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="kmsg"><small>8 tekens: cijfers en de letters a tot en met f.</small></label>
       <p class="msg" id="kmsg" role="status"></p>
       <p id="kBackRow" hidden><button type="button" class="link" id="kBack">Sleutel nog eens bekijken</button></p>
-      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
+      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed || state?.keyLock ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
     </form>`);
   const f = $("#f"), inp = f.v, msg = $("#kmsg");
   const clean = (x) => x.replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1").slice(0, 8);

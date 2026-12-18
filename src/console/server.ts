@@ -463,6 +463,7 @@ export async function buildConsole() {
   app.get("/api/state", async (req) => ({
     vault: vault.exists(),
     unlocked: hasSession(req),
+    keyLock: vault.exists() && vault.lockedWithKey(),
     step: vault.config?.console.step ?? null,
     done: vault.config?.console.done ?? false,
     domain: vault.config?.domain ?? null,
@@ -495,24 +496,25 @@ export async function buildConsole() {
     try { return await extras.dienstInvite(extras.cleanDienstUrl(req.query.url ?? ""), req.query.code ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
   });
 
-  app.post<{ Body: CloudInput & { passphrase: string } }>("/api/setup/create", async (req, reply) => {
+  // useKey: geen wachtwoordzin; de herstelsleutel opent de kluis (in de app samen met je vingerafdruk).
+  app.post<{ Body: CloudInput & { passphrase: string; useKey?: boolean } }>("/api/setup/create", async (req, reply) => {
     if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis. Ontgrendel hem." });
     let cfg: AdminConfig;
     try { cfg = cloudConfig(req.body ?? ({} as CloudInput)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    try { vault.create(req.body.passphrase ?? "", cfg); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    try { vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     newSession(reply);
     return { ok: true };
   });
 
   // Aanbieder worden zonder eigen cloud: een kluis alleen voor de Dienst (herstelsleutel zoals bij een cloud).
-  app.post<{ Body: { passphrase: string } }>("/api/setup/aanbieder", async (req, reply) => {
+  app.post<{ Body: { passphrase: string; useKey?: boolean } }>("/api/setup/aanbieder", async (req, reply) => {
     if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis. Ontgrendel hem." });
-    try { vault.create(req.body?.passphrase ?? "", dienstConfig()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    try { vault.create(req.body?.passphrase ?? "", dienstConfig(), req.body?.useKey === true); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     newSession(reply);
     return { ok: true };
   });
 
-  app.post<{ Body: { passphrase: string; masterKey: string; store: StoreConfig } }>("/api/setup/recover", async (req, reply) => {
+  app.post<{ Body: { passphrase: string; masterKey: string; store: StoreConfig; useKey?: boolean } }>("/api/setup/recover", async (req, reply) => {
     if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis op deze computer" });
     const key = (req.body.masterKey ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
     if (key.length !== 64) return reply.code(400).send({ error: "De sleutel bestaat uit 64 tekens (0–9 en a–f)" });
@@ -522,7 +524,7 @@ export async function buildConsole() {
       const rc = (recovered as AdminConfig).console;
       // Een kluis alleen voor een Dienst (herstelkopie uit zijn back-upbucket) heeft geen cloud om "klaar" te zijn.
       const cfg = { ...recovered, console: { ...rc, ...(rc?.alleenDienst ? {} : { step: "klaar", done: true }), keyConfirmed: true } } as AdminConfig;
-      vault.create(req.body.passphrase ?? "", cfg);
+      vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true);
       newSession(reply);
       return { ok: true };
     } catch (e) {
@@ -542,7 +544,7 @@ export async function buildConsole() {
     if (!recoverDienst) return reply.code(400).send({ error: "Vul eerst je e-mailadres in" });
     try { recoverDienst.token = await extras.dienstFinishLogin(recoverDienst.email, req.body?.code, recoverDienst.base); return { ok: true }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
   });
-  app.post<{ Body: { masterKey: string; passphrase: string } }>("/api/setup/recover-dienst", async (req, reply) => {
+  app.post<{ Body: { masterKey: string; passphrase: string; useKey?: boolean } }>("/api/setup/recover-dienst", async (req, reply) => {
     if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis op deze computer" });
     if (!recoverDienst?.token) return reply.code(400).send({ error: "Log eerst in bij de dienst" });
     const key = (req.body.masterKey ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
@@ -562,7 +564,7 @@ export async function buildConsole() {
       if (!found) throw lastErr ?? new Error("Geen opslag gevonden in je pakket");
       const rec = found.config as AdminConfig;
       const cfg = { ...rec, console: { ...rec.console, step: "klaar", done: true, keyConfirmed: true, dienst: { ...(recoverDienst.base && recoverDienst.base !== extras.DIENST_URL() ? { url: recoverDienst.base } : {}), email: recoverDienst.email, token: recoverDienst.token, orderId: order.id, bundle: order.bundle, applied: true }, maxUsers: kit.users ?? rec.console.maxUsers } } as AdminConfig;
-      vault.create(req.body.passphrase ?? "", cfg);
+      vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true);
       recoverDienst = null;
       newSession(reply);
       return { ok: true };
@@ -623,8 +625,10 @@ export async function buildConsole() {
       return { ask: c.console.keyAsk };
     });
     // Later controleren: de stappen gaan door; het overzicht toont een herinnering.
-    s.post("/api/key/later", async () => {
+    s.post("/api/key/later", async (_req, reply) => {
       const c = cfg();
+      // Zonder wachtwoordzin is de herstelsleutel de enige reservesleutel: dan nu controleren.
+      if (!c.console.keyConfirmed && vault.lockedWithKey()) return reply.code(400).send({ error: "Controleer je herstelsleutel nu: zonder wachtwoordzin is hij je enige reservesleutel." });
       if (!c.console.keyConfirmed) c.console.keyCheckLater = true;
       save();
       return { ok: true, later: !c.console.keyConfirmed };

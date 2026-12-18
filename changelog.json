@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.22",
+    "date": "2026-12-18",
+    "changes": [
+      "Aanbieder worden op je telefoon: geen wachtwoordzin meer nodig. Je beveiligt de app met je vingerafdruk of gezicht, en je herstelsleutel is de reserve.",
+      "Het eerste scherm van Aanbieder worden legt in drie stappen uit hoe het gaat, en zegt dat je nog niets klaar hoeft te hebben.",
+      "Ook bij een nieuwe cloud en bij herstellen op je telefoon kun je de wachtwoordzin overslaan en je vingerafdruk gebruiken."
+    ]
+  },
+  {
     "version": "1.21",
     "date": "2026-11-06",
     "changes": [

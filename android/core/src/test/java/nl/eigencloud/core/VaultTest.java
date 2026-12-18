@@ -50,6 +50,30 @@ public class VaultTest {
             T.throwsWith("Sleutel past niet", () -> new Vault(f).unlockWithKey(new byte[32]), "wrong key");
             T.writeOut("vault.json", Json.obj("file", f.getName(), "passphrase", pass, "expected", Json.stringify(v.config())));
 
+            // Vault without passphrase: the recovery key opens it (the app adds the fingerprint)
+            File kf = new File(dir, "kluis-sleutel.json");
+            kf.delete();
+            Map<String, Object> kcfg = Console.newDienstConfig();
+            Vault kv = new Vault(kf);
+            kv.create(null, kcfg, true);
+            T.check(kv.lockedWithKey(), "key-locked vault reports it");
+            T.check(!v.lockedWithKey(), "passphrase vault does not");
+            byte[] kkey = kv.exportKey();
+            kv.lock();
+            T.check(new Vault(kf).lockedWithKey(), "flag readable while locked");
+            T.throwsWith("niet je herstelsleutel", () -> kv.unlock("vier losse woorden hier"), "wrong key text");
+            String mk = Json.str(kcfg, "masterKey");
+            String typed = " " + String.join(" ", Console.keyGroups(kcfg)).toUpperCase().replace('0', 'O').replace('1', 'l') + " ";
+            kv.unlock(typed);
+            T.eq(mk, Json.str(kv.config(), "masterKey"), "unlock with sloppily typed recovery key");
+            kv.config().put("extra", 1L);
+            kv.save();
+            T.check(new Vault(kf).lockedWithKey(), "flag kept after save");
+            kv.lock();
+            kv.unlockWithKey(kkey);
+            T.eq(1L, kv.config().get("extra"), "fingerprint key still opens it");
+            T.eq("0a1b1c1d", Vault.normKey(" OA-iB Lc ld "), "normKey");
+
             // Key confirmation and checklist
             T.eq(8, Console.keyGroups(cfg).size(), "8 key groups");
             T.throwsWith("groep 3 en 7", () -> Console.confirmKey(cfg, "x", "y"), "wrong groups refused");

@@ -60,6 +60,7 @@ public class ConsoleApiTest {
                 call(409, "POST", "/api/setup/create", Json.obj("domain", "x.test", "mailbox", "a", "appPassword", "0123456789", "passphrase", "vier losse woorden hier"));
                 st = call(200, "GET", "/api/state", null);
                 T.eq(true, st.get("unlocked"), "unlocked after create");
+                T.eq(false, st.get("keyLock"), "passphrase vault: keyLock false");
                 T.eq("vanes.test", st.get("domain"), "domain normalised");
                 T.eq("sleutel", st.get("step"), "next step: key");
 

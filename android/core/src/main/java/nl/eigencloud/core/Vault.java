@@ -30,6 +30,13 @@ public final class Vault {
     private byte[] salt;
     private int iterations = ITERATIONS;
     private Map<String, Object> config;
+    /** The recovery key (config masterKey) opens this vault instead of a passphrase: file field {@code "lock":"herstelsleutel"}. */
+    private boolean keyLock;
+
+    /** A recovery key as someone types it (spaces, capitals, o/i/l) → 64 characters 0–9 and a–f. Same as the console. */
+    public static String normKey(String x) {
+        return x == null ? "" : x.replaceAll("[\\s-]", "").toLowerCase(java.util.Locale.ROOT).replace('o', '0').replace('i', '1').replace('l', '1');
+    }
 
     public Vault(File file) { this.file = file; }
 
@@ -63,8 +70,13 @@ public final class Vault {
     }
 
     /** Creates a new vault file (passphrase ≥ 12 characters). */
-    public void create(String passphrase, Map<String, Object> cfg) throws IOException {
+    public void create(String passphrase, Map<String, Object> cfg) throws IOException { create(passphrase, cfg, false); }
+
+    /** {@code keyLock}: the recovery key (cfg masterKey) is the vault's key; there is no passphrase. */
+    public void create(String passphrase, Map<String, Object> cfg, boolean keyLock) throws IOException {
+        if (keyLock) passphrase = normKey(Json.str(cfg, "masterKey"));
         if (passphrase == null || passphrase.length() < 12) throw new IllegalArgumentException("Kies een wachtwoordzin van minstens 12 tekens");
+        this.keyLock = keyLock;
         this.salt = Bytes.random(16);
         this.iterations = ITERATIONS;
         this.key = deriveKey(passphrase, salt, iterations);
@@ -82,12 +94,23 @@ public final class Vault {
         }
     }
 
-    /** Unlocks with the passphrase; throws "Wachtwoordzin klopt niet" when wrong. */
+    /** Does the recovery key open this vault (instead of a passphrase)? Works while locked. */
+    public boolean lockedWithKey() {
+        try {
+            return exists() && "herstelsleutel".equals(readFile().get("lock"));
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Unlocks with the passphrase (or the recovery key, see {@link #lockedWithKey()}); throws when wrong. */
     public void unlock(String passphrase) throws IOException {
         Map<String, Object> f = readFile();
+        boolean kl = "herstelsleutel".equals(f.get("lock"));
+        if (kl) passphrase = normKey(passphrase);
         byte[] s = Bytes.fromBase64(Json.str(f, "salt"));
         int iter = Json.num(f, "iter").intValue();
-        open(f, deriveKey(passphrase, s, iter), s, iter, "Wachtwoordzin klopt niet");
+        open(f, deriveKey(passphrase, s, iter), s, iter, kl ? "Dat is niet je herstelsleutel" : "Wachtwoordzin klopt niet");
     }
 
     /** Unlocks with a previously exported key (e.g. unwrapped by the Android Keystore after biometrics). */
@@ -108,6 +131,7 @@ public final class Vault {
         this.salt = s;
         this.iterations = iter;
         this.config = cfg;
+        this.keyLock = "herstelsleutel".equals(f.get("lock"));
     }
 
     /** The derived 32-byte vault key (copy), to be wrapped by the Android Keystore. */
@@ -139,6 +163,7 @@ public final class Vault {
         requireUnlocked();
         Map<String, Object> f = Json.obj("v", 1L, "kdf", "pbkdf2", "iter", (long) iterations, "salt", Bytes.base64(salt),
                 "data", Bytes.base64(EigenCrypto.seal(key, Json.stringify(config), AAD)));
+        if (keyLock) f.put("lock", "herstelsleutel");
         File dir = file.getAbsoluteFile().getParentFile();
         if (dir != null) dir.mkdirs();
         File tmp = new File(file.getPath() + ".tmp");
