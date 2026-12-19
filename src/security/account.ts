@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { db, getSetting, setSetting } from "../db.js";
 import { config } from "../config.js";
@@ -60,7 +61,8 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     return { mfa: !!row?.secret, recoveryCodes: row ? (JSON.parse(row.recovery) as string[]).length : 0,
       sessions: db.prepare("SELECT id,label,created,last_used AS lastUsed,expires FROM auth_sessions WHERE user_id = ? AND revoked = 0 AND generation = ? AND expires > ? ORDER BY created DESC").all(uid(req), getUser(uid(req))!.sessionGen, Date.now())
         .map((s: any) => ({ ...s, current: s.id === req.sessionId })),
-      credentials: db.prepare("SELECT id,label,scopes,created,expires FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ?").all(uid(req), getUser(uid(req))!.sessionGen, Date.now()) };
+      credentials: db.prepare("SELECT id,label,scopes,created,expires FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ?").all(uid(req), getUser(uid(req))!.sessionGen, Date.now()),
+      mailClients: { host: config.hostname, imapPort: 993, smtpPort: 465, available: !!process.env.TLS_CERT_FILE && fs.existsSync(process.env.TLS_CERT_FILE) && process.env.DISABLE_IMAP !== "1" } };
   });
   app.delete<{ Params: { id: string } }>("/api/security/sessions/:id", async (req, reply) => {
     const r = db.prepare("UPDATE auth_sessions SET revoked = 1 WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
@@ -99,7 +101,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     return { ok: true, token: fresh(id, reply) };
   });
   app.post<{ Body: { password: string; code?: string; label: string; scopes: string[] } }>("/api/security/credentials", {
-    schema: { body: object({ password: string(1024), code: string(100), label: string(80), scopes: { type: "array", minItems: 1, maxItems: 2, uniqueItems: true, items: { enum: ["caldav", "carddav"] } } }, ["password", "label", "scopes"]) },
+    schema: { body: object({ password: string(1024), code: string(100), label: string(80), scopes: { type: "array", minItems: 1, maxItems: 3, uniqueItems: true, items: { enum: ["caldav", "carddav", "mail"] } } }, ["password", "label", "scopes"]) },
   }, async (req, reply) => {
     const id = uid(req);
     if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });

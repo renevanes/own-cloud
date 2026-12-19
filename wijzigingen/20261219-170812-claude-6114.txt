@@ -1,0 +1,1 @@
+Mailprogramma's zoals Thunderbird, Apple Mail, Outlook en FairEmail werken nu met je cloud: mail lezen, verplaatsen en versturen. Maak daarvoor bij Account, Beveiliging een app-wachtwoord met het vinkje Mail.

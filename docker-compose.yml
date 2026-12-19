@@ -11,6 +11,8 @@ services:
       - caddy_data:/caddy:ro          # certificaten van Caddy voor STARTTLS
     ports:
       - "25:2525"                     # inkomende mail
+      - "993:9993"                    # mailprogramma's: IMAP (versleuteld)
+      - "465:4465"                    # mailprogramma's: versturen (versleuteld)
       - "7946:7946"                   # cluster (versleuteld, alleen nodig in clustermodus)
     expose:
       - "3000"

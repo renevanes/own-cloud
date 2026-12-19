@@ -90,6 +90,7 @@ async function main() {
     await app.listen({ port: config.httpPort, host: "0.0.0.0" });
     console.log(`🌐 Web/API op http://localhost:${config.httpPort}`);
     if (process.env.DISABLE_SMTP !== "1") startSmtpServer();
+    if (process.env.DISABLE_IMAP !== "1") await startMailClients();
     // Losse server: elk kwartier controleren en bij veranderingen een melding sturen.
     const health = await import("./health.js");
     const { getSetting } = await import("./db.js");
@@ -153,7 +154,16 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: config.httpPort, host: "0.0.0.0" });
   if (process.env.DISABLE_SMTP !== "1") startSmtpServer();
+  if (process.env.DISABLE_IMAP !== "1") await startMailClients();
   console.log(`🐌 Data-node ${cfg.nodeId}: web ${config.httpPort}, mail ${config.smtpPort}, cluster ${process.env.CLUSTER_PORT ?? cfg.clusterPort}`);
+}
+
+/** IMAP en versturen voor mailprogramma's (alleen met een certificaat). */
+async function startMailClients() {
+  const { startImapServer } = await import("./mail/imap/server.js");
+  const { startSubmissionServer } = await import("./mail/submission.js");
+  startImapServer();
+  startSubmissionServer();
 }
 
 main().catch((e) => {
