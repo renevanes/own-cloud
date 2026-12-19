@@ -20,6 +20,9 @@ export const config = {
   httpPort: Number(env("HTTP_PORT", "3000")),
   /** Poort waarop inkomende mail binnenkomt (25 in productie). */
   smtpPort: Number(env("SMTP_PORT", "2525")),
+  /** Mailprogramma's: IMAP (versleuteld, buiten de container 993) en versturen (versleuteld, buiten 465). */
+  imapPort: Number(env("IMAP_PORT", "9993")),
+  submissionPort: Number(env("SUBMISSION_PORT", "4465")),
   /** Domein(en) waarvoor deze server mail accepteert, kommagescheiden. */
   mailDomains: env("MAIL_DOMAINS", "example.nl").split(",").map((d) => d.trim().toLowerCase()),
   /** Afzenderadres voor uitgaande mail. */

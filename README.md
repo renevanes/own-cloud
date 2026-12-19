@@ -4,7 +4,7 @@ Je eigen vervanger voor Gmail, Google Agenda en Google Foto's, op servers die ji
 
 | Onderdeel | Wat het doet |
 |---|---|
-| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Afzendercontrole (SPF, DKIM, DMARC) bij ontvangst met een map Spam en de knoppen Spam en Geen spam, optioneel Rspamd, en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. |
+| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Afzendercontrole (SPF, DKIM, DMARC) bij ontvangst met een map Spam en de knoppen Spam en Geen spam, optioneel Rspamd, en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. Mailprogramma's (Thunderbird, Apple Mail, Outlook, FairEmail) via IMAP (poort 993) en versturen via SMTP (poort 465), met een app-wachtwoord. |
 | **Agenda en contacten** | Meerdere agenda's, terugkerende afspraken, herinneringen, `.ics` import/export, privé iCal-feed, contacten en CalDAV/CardDAV voor andere apps. Agenda's kunnen gedeeld worden. |
 | **Foto's** | Upload, thumbnails, EXIF/GPS, tijdlijn, favorieten, gedeelde albums, video's, ontdubbeling, kaart, handmatige tags en lokale tekstherkenning. |
 | **Overstappen** | Sleep je Google Takeout-zips in de browser: mail (met labels), agenda's en foto's (met Google's metadata en albums) komen er in één keer in. Hervat vanzelf na een verbroken verbinding. |
@@ -224,6 +224,5 @@ Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere Europese
 ## Nog niet ingebouwd (logische volgende stappen)
 
 - **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
-- **IMAP** — CalDAV/CardDAV zijn beschikbaar; bestaande IMAP-mailapps worden nog niet ondersteund.
 - **iPhone-app** — nu alleen de webapp op het startscherm.
 - **Automatische gezichtsherkenning** — tags en lokale tekstherkenning zijn beschikbaar; gezichten worden nog niet automatisch herkend.

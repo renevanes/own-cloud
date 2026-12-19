@@ -31,6 +31,13 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const from = senderFor(userId).from;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
   const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
+  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject }, recipients, messageId, userId, hash);
+}
+
+/** Een kant-en-klaar bericht (bijvoorbeeld uit een mailprogramma) in het postvak uit zetten. */
+export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex")) {
+  const recipients = [...new Set(rcpts.map(address))];
+  if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
   const release = reserveSpace(userId, raw.length);
   try {
@@ -41,7 +48,7 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
     const id = crypto.randomUUID(), now = Date.now();
     db.transaction(() => {
       db.prepare("INSERT INTO mail_outbox (id,user_id,request_hash,mail,raw_path,message_id,status,created,updated,size) VALUES (?,?,?,?,?,?,'queued',?,?,?)")
-        .run(id, userId, hash, JSON.stringify({ from, to: mail.to, cc: mail.cc, subject: mail.subject }), relData(file), messageId, now, now, raw.length);
+        .run(id, userId, hash, JSON.stringify(summary), relData(file), messageId, now, now, raw.length);
       const ins = db.prepare("INSERT INTO mail_delivery (outbox_id,address,status,updated) VALUES (?,?,'pending',?)");
       for (const recipient of recipients) ins.run(id, recipient, now);
       blobWritten(relData(file));

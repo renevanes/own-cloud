@@ -4,7 +4,8 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import ICAL from "ical.js";
 import { db } from "./db.js";
 import { requireAuth, tokenFrom, tokenUser, uid } from "./auth.js";
-import { findLogin, getUser } from "./users.js";
+import { appCredential } from "./security/appCredentials.js";
+import { getUser } from "./users.js";
 import { resourceAccess, resourceOwner } from "./sharing.js";
 import { exportIcs, importIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
@@ -88,9 +89,8 @@ async function davUser(req: FastifyRequest, reply: FastifyReply) {
   const h = req.headers.authorization ?? "";
   if (h.startsWith("Basic ") && h.length < 2048) {
     const credential = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = credential.indexOf(":");
-    const user = colon > 0 ? findLogin(credential.slice(0, colon)) : null;
-    const row = user && db.prepare("SELECT * FROM app_credentials WHERE hash=? AND user_id=?").get(digest(credential.slice(colon + 1)), user.id) as any;
-    if (row && user?.status === "active" && row.expires > Date.now() && row.generation === user.sessionGen) return { id: user.id, scopes: JSON.parse(row.scopes) as string[] };
+    const found = colon > 0 ? appCredential(credential.slice(0, colon), credential.slice(colon + 1)) : null;
+    if (found) return found;
   }
   reply.code(401).header("WWW-Authenticate", 'Basic realm="Eigen Cloud", charset="UTF-8"').send("Gebruik een app-wachtwoord uit Account → Andere agenda- en contact-apps.");
   return null;

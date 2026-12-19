@@ -26,6 +26,8 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
       - DATA_DIR=/data
       - HTTP_PORT=3000
       - SMTP_PORT=25
+      - IMAP_PORT=993
+      - SUBMISSION_PORT=465
       - CLUSTER_PORT=${c.clusterPort}
       - TLS_CERT_FILE=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.${domain}/mail.${domain}.crt
       - TLS_KEY_FILE=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.${domain}/mail.${domain}.key
@@ -51,7 +53,7 @@ apt-get update -y && apt-get install -y ca-certificates curl ufw chrony
 systemctl enable --now chrony
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
 ufw allow 22/tcp; ufw allow ${c.clusterPort}/tcp
-${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp" : ""}
+${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
 ufw --force enable
 mkdir -p /opt/eigen/data /opt/eigen/caddy
 umask 077

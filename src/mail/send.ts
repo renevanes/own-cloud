@@ -87,6 +87,15 @@ export async function compose(mail: OutgoingMail, from: string, messageId = `<${
   return info.message as Buffer;
 }
 
+/** Ondertekent een kant-en-klaar bericht (uit een mailprogramma) met DKIM, als er een sleutel is. */
+export async function signPrepared(raw: Buffer, from: string): Promise<Buffer> {
+  const dkim = dkimOptions(from);
+  if (!dkim) return raw;
+  const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
+  const info = await builder.sendMail({ raw, envelope: { from: envelopeFrom(from), to: ["x@invalid"] }, dkim });
+  return info.message as Buffer;
+}
+
 /** Aflevering rechtstreeks bij de MX-server van elk ontvangend domein. */
 export async function deliverDirect(raw: Buffer, recipients: string[], from = mailSettings().from) {
   const byDomain = new Map<string, string[]>();

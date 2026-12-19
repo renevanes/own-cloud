@@ -114,6 +114,16 @@ export function migrateFeatures(db: Database.Database) {
       label TEXT NOT NULL, created INTEGER NOT NULL, last_ok INTEGER, failures INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions(user_id);
+  ` }, { id: 7, name: "Mailprogramma's (IMAP)", sql: `
+    CREATE TABLE IF NOT EXISTS imap_folders (
+      user_id INTEGER NOT NULL, folder TEXT NOT NULL, uidvalidity INTEGER NOT NULL, uidnext INTEGER NOT NULL,
+      PRIMARY KEY (user_id, folder)
+    );
+    CREATE TABLE IF NOT EXISTS imap_uids (
+      user_id INTEGER NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL, message_id INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, folder, uid), UNIQUE (user_id, folder, message_id)
+    );
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;

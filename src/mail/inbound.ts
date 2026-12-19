@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { scanMail, filteredFolder } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
 import { notifyNewMail } from "../push.js";
+import { mailEvents } from "./events.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
 
@@ -63,6 +64,6 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
       out.push(id);
     }
   }
-  if (notify.length) notifyNewMail(notify);
+  if (notify.length) { notifyNewMail(notify); mailEvents.emit("new", notify); }
   return out;
 }
