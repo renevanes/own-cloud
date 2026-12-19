@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.25",
+    "date": "2026-12-19",
+    "changes": [
+      "Terug en vooruit werken overal: elk scherm heeft een pijl terug bovenin, en de terugknop van Android gaat één stap terug in plaats van de app te sluiten.",
+      "Nieuw: Weergave en regio. Kies licht, donker of zoals je telefoon, zwart voor AMOLED-schermen, de tekstgrootte, een 24- of 12-uursklok, de eerste dag van de week en opslag in GB of GiB. In je cloud bij Instellingen, in het beheer via het zonnetje bovenin."
+    ]
+  },
+  {
     "version": "1.24",
     "date": "2026-12-19",
     "changes": [

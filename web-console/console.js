@@ -7,6 +7,22 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const root = $("#root");
+
+// Weergave en regio (licht of donker, zwart, tekstgrootte, klok …), zelfde als in de cloud: web/shared/weergave.js.
+import("/shared/weergave.js").then((w) => {
+  $("#viewBtn")?.addEventListener("click", () => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "confirm wdlg";
+    dlg.innerHTML = `<h2>Weergave en regio</h2><div id="wBox"></div><div class="row"><button class="btn primary" data-r="ok">Klaar</button></div>`;
+    document.body.append(dlg);
+    const box = dlg.querySelector("#wBox");
+    box.innerHTML = w.formulier();
+    w.koppel(box);
+    dlg.showModal();
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.querySelector("[data-r=ok]").onclick = () => dlg.close();
+  });
+}).catch(() => { $("#viewBtn")?.remove(); });
 /** Vlag bij een landcode (NL → 🇳🇱), voor elk land dat een aanbieder opgeeft. */
 const FLAGS = new Proxy({}, { get: (_t, cc) => (typeof cc === "string" && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : undefined) });
 const eurStr = (m) => (m ? "€ " + String(m.value).replace(".", ",") : "");
@@ -111,7 +127,15 @@ async function render() {
   clearTimeout(overstapTimer);
   $("#lockBtn").hidden = !state.unlocked;
   const hash = location.hash.slice(1);
-  if (!state.vault) { $("#dienstLink").hidden = true; return isDienstHash(hash) ? renderAanbiederCreate() : renderStart(); }
+  if (!state.vault) {
+    $("#dienstLink").hidden = true;
+    // Ook vóór de kluis heeft elk scherm een eigen adres: dan werken terug en vooruit (en de terugknop van Android).
+    if (isDienstHash(hash)) return renderAanbiederCreate();
+    if (hash === "jij") return renderCreate();
+    if (hash === "herstellen") return renderRecover();
+    if (hash === "herstellen-dienst") return renderRecoverDienst();
+    return renderStart();
+  }
   if (!state.unlocked) { $("#dienstLink").hidden = true; return renderLock(); }
   config = await api("/api/config");
   STEPS = stepsFor(config);
@@ -128,6 +152,34 @@ async function render() {
   if (state.done && !STEPS.some((s) => s.id === hash)) return renderDash();
   renderStep(STEPS.some((s) => s.id === hash) ? hash : state.step ?? "sleutel");
 }
+
+// ═════════ Terug en vooruit ═════════
+
+/**
+ * Eén stap terug, zoals de pijl bovenin en de terugknop van Android: eerst de terugknop van het scherm zelf (Vorige stap,
+ * Vorige, Terug), anders een stap terug in de geschiedenis, anders naar het begin. Geeft false op het beginscherm, zodat
+ * Android de app dan gewoon sluit.
+ */
+function goBack() {
+  const open = $("dialog[open]");
+  if (open) { open.close(); open.remove?.(); return true; }
+  const own = $("[data-back]", root) ?? $("[data-wiz=prev]", root) ?? $("#aPrev:not([data-stop])", root) ?? $("#aBack", root) ?? $("#back", root);
+  if (own && !own.disabled && own.offsetParent !== null) { own.click(); return true; }
+  if (!location.hash.slice(1)) return false;
+  if (history.length > 1 && document.referrer !== "about:blank") { const before = location.hash; history.back(); setTimeout(() => { if (location.hash === before) goHash(""); }, 300); }
+  else goHash("");
+  return true;
+}
+window.__eigenBack = goBack;
+
+/** De pijl bovenin: alleen als er iets is om naar terug te gaan. */
+function updateBackBtn() {
+  const b = $("#backBtn");
+  if (b) b.hidden = !(location.hash.slice(1) || $("[data-back], [data-wiz=prev], #aPrev:not([data-stop]), #aBack, #back"));
+}
+new MutationObserver(updateBackBtn).observe(root, { childList: true, subtree: true });
+window.addEventListener("hashchange", updateBackBtn);
+$("#backBtn")?.addEventListener("click", () => { goBack(); });
 
 /** Naar een adres binnen de console; ook als je er al bent (dan komt er geen hashchange). */
 function goHash(h) {
@@ -233,8 +285,8 @@ function renderStart() {
       <button class="choice" id="provider"><b>Aanbieder worden</b><span class="muted">Bied zelf clouds aan, met je eigen naam en prijzen. Snel beginnen: een naam, een adres en een server. Betalingen en de rest koppel je later. Een eigen cloud is niet nodig.</span></button>
       <button class="choice" id="recover"><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
     </div></section>`;
-  $("#new").onclick = () => renderCreate();
-  $("#recover").onclick = renderRecover;
+  $("#new").onclick = () => goHash("jij");
+  $("#recover").onclick = () => goHash("herstellen");
   $("#provider").onclick = () => goHash("aanbieder");
 }
 
@@ -256,7 +308,7 @@ function renderAanbiederCreate() {
       <p class="msg"></p>
       <div class="actions" style="margin:0"><button class="btn primary">Verder</button><button type="button" class="btn quiet" id="back">Terug</button></div>
     </form></section>`;
-  $("#back").onclick = () => { location.hash = ""; renderStart(); };
+  $("#back").onclick = () => goHash("");
   const f = $("#f");
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -486,8 +538,8 @@ function renderRecover() {
     </form></section>`;
   const f = $("#f");
   wireStoreFields(f, offers);
-  $("#back").onclick = renderStart;
-  if ($("#viaDienst")) $("#viaDienst").onclick = renderRecoverDienst;
+  $("#back").onclick = () => goHash("");
+  if ($("#viaDienst")) $("#viaDienst").onclick = () => goHash("herstellen-dienst");
   f.onsubmit = async (e) => {
     e.preventDefault();
     const o = offers.find((x) => x.id === f.offer.value), r = o.regions.find((x) => x.id === f.region.value);
@@ -521,7 +573,7 @@ function renderRecoverDienst() {
       <div><button class="btn primary">Herstellen</button></div>
     </form></section>`;
   const f1 = $("#f1"), f2 = $("#f2"), f3 = $("#f3");
-  $("#back").onclick = renderRecover;
+  $("#back").onclick = () => goHash("herstellen");
   f1.onsubmit = async (e) => {
     e.preventDefault();
     try { await busy($("button", f1), () => api("/api/recover/dienst/login", { method: "POST", body: { email: f1.email.value } })); f1.hidden = true; f2.hidden = false; f2.code.focus(); }
@@ -1708,7 +1760,7 @@ async function renderAanbieder(msg) {
   const i = A_STEPS.findIndex(([id]) => id === a.step);
   const head = `<ol class="atrail" aria-label="Stappen">${A_STEPS.map(([, l], k) => `<li class="${k < i ? "done" : k === i ? "now" : ""}" ${k === i ? 'aria-current="step"' : ""}><span class="pip">${k < i ? "✓" : k + 1}</span><span class="t">${esc(l)}</span></li>`).join("")}</ol>
     <h2 class="astep">Stap ${i + 1} van ${A_STEPS.length}: ${esc(A_STEPS[i][1])}</h2><p class="muted" style="margin:0"><a class="link" href="#aanbieder/nodig">Wat je nodig hebt</a></p>`;
-  const nav = (canNext, nextLabel = "Volgende") => `<div class="actions" style="margin:0"><button type="button" class="btn" id="aPrev">${i > 0 ? "Vorige" : a.server || a.removed ? "Terug" : "Stoppen"}</button><button class="btn primary" ${canNext === false ? "disabled" : ""}>${nextLabel}</button></div>`;
+  const nav = (canNext, nextLabel = "Volgende") => `<div class="actions" style="margin:0"><button type="button" class="btn" id="aPrev"${i > 0 || a.server || a.removed ? "" : " data-stop"}>${i > 0 ? "Vorige" : a.server || a.removed ? "Terug" : "Stoppen"}</button><button class="btn primary" ${canNext === false ? "disabled" : ""}>${nextLabel}</button></div>`;
   const wire = () => {
     $("#aPrev").onclick = () => {
       if (i === 0 && !a.server && !a.removed && !confirm("Stoppen met aanbieder worden? Wat je hebt ingevuld, wordt vergeten.")) return;

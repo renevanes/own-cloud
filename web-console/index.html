@@ -12,9 +12,11 @@
 </head>
 <body>
   <header class="bar">
+    <button class="backbtn" id="backBtn" type="button" aria-label="Terug" title="Terug" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="17" cy="15" r="9"/><path d="M17 15a4 4 0 1 1 4-4"/><path d="M3 26h26"/></svg>Eigen Cloud <span>beheer</span></a>
     <span class="grow"></span>
     <a class="link dienstlink" id="dienstLink" href="#aanbieder" hidden>Aanbieder worden</a>
+    <button class="backbtn" id="viewBtn" type="button" aria-label="Weergave en regio" title="Weergave en regio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
     <button class="link" id="lockBtn" hidden>Op slot</button>
   </header>
   <main id="root" aria-live="polite"></main>

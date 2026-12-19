@@ -30,13 +30,24 @@
   --fs-3: calc(var(--fs-2) * var(--step));
   --fs-small: 13px;
 }
+/* Donker: zoals het toestel (data-thema="auto" of niets), of zelf gekozen (web/shared/weergave.js). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-thema=licht]) {
     --bg: #121a1c; --panel: #18232a; --sunk: #1f2c33; --line: #2a3a42; --text: #e4ece8; --muted: #9db0ad;
     --accent: #7fb38a; --accent-ink: #10201a; --accent-soft: #1f3a2a; --warn: #e3a845; --warn-soft: #3a2e14;
-    --danger: #ec7f74; --danger-soft: #3d1f1c; --trail: #4f7a5c;
+    --danger: #ec7f74; --danger-soft: #3d1f1c; --trail: #4f7a5c; color-scheme: dark;
   }
+  :root[data-zwart]:not([data-thema=licht]) { --bg: #000; --panel: #0b1012; --sunk: #12191c; --line: #233038; }
 }
+:root[data-thema=donker] {
+  --bg: #121a1c; --panel: #18232a; --sunk: #1f2c33; --line: #2a3a42; --text: #e4ece8; --muted: #9db0ad;
+  --accent: #7fb38a; --accent-ink: #10201a; --accent-soft: #1f3a2a; --warn: #e3a845; --warn-soft: #3a2e14;
+  --danger: #ec7f74; --danger-soft: #3d1f1c; --trail: #4f7a5c; color-scheme: dark;
+}
+:root[data-thema=donker][data-zwart] { --bg: #000; --panel: #0b1012; --sunk: #12191c; --line: #233038; }
+:root[data-thema=licht] { color-scheme: light; }
+/* Tekstgrootte (weergave.js): de hele pagina iets groter of kleiner, ook waar vaste maten staan. */
+body { zoom: var(--zoom, 1); }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--font); font-size: var(--fs-0); line-height: 1.5; color: var(--text); background: var(--bg); }

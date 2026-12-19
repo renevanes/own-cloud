@@ -352,3 +352,10 @@ button.link { padding: 0; text-decoration: underline; text-underline-offset: 3px
 .photo-map circle:focus { stroke: #1b2e34; stroke-width: 3; }
 .settings-sec code { overflow-wrap: anywhere; }
 #offlineBanner { margin: 0; }
+
+/* Weergave en regio (web/shared/weergave.js) */
+form.weergave { display: grid; gap: 12px; }
+form.weergave h3 { margin: 8px 0 0; color: var(--text); }
+form.weergave label.check { flex-wrap: wrap; }
+form.weergave label.check small { flex-basis: 100%; color: var(--muted); }
+form.weergave .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }

@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -30,12 +31,13 @@ async function api(path, opts = {}) {
 
 const fmtDate = (ms) => {
   const d = new Date(ms), now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return tijd(ms);
   if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
   return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 };
-const fmtFull = (ms) => new Date(ms).toLocaleString("nl-NL", { dateStyle: "full", timeStyle: "short" });
-const fmtTime = (ms) => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+// Tijden en opslag volgens Weergave en regio (web/shared/weergave.js): 24- of 12-uursklok, GB of GiB.
+const fmtFull = (ms) => datumTijd(ms);
+const fmtTime = (ms) => tijd(ms);
 
 // ───────────── Login ─────────────
 /** Wie is er ingelogd: { id, name, address, owner }. Alleen de eigenaar beheert servers, domein en gebruikers. */
@@ -120,6 +122,8 @@ function switchTab(target) {
   if (tab === "instellingen") showSettings(sub || (isOwner() ? "gezondheid" : "account"));
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h.startsWith("instellingen")) switchTab(h); });
+// Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
+window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
 // ═════════════ MAIL ═════════════
@@ -240,14 +244,14 @@ const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 async function loadCalendar() {
   const first = new Date(cal.month);
-  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7)); // maandag
+  const start = new Date(first); start.setDate(1 - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
   const end = new Date(start); end.setDate(start.getDate() + 42);
   cal.events = await api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`);
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
 
   $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
   const today = dayKey(new Date());
-  let html = ["ma", "di", "wo", "do", "vr", "za", "zo"].map((d) => `<div class="dow">${d}</div>`).join("");
+  let html = dagNamen().map((d) => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
@@ -646,6 +650,7 @@ function showSettings(sec) {
   if (sec === "telefoon") renderPhone();
   if (sec === "gebruikers") loadUsers();
   if (sec === "account") loadAccount();
+  if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier(); weergaveKoppel(box); }
   features.settings(sec);
 }
 
@@ -717,7 +722,7 @@ function initMailSettings() {
 }
 
 // ═════════════ ACCOUNT (iedereen) ═════════════
-const fmtBytes = (n) => n >= 1e9 ? `${(n / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1e3))} kB` : "niets";
+const fmtBytes = (n) => bytes(n);
 
 function initAccount() {
   $("#pwForm").onsubmit = async (e) => {
@@ -953,7 +958,7 @@ function initGmail() {
 // ═════════════ IMPORTEREN ═════════════
 const CHUNK = 8 * 1024 * 1024;
 const pending = new Map(); // naam|grootte → File
-const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " kB";
+const fmtSize = (b) => bytes(Math.max(b, 1000));
 let importTimer = null;
 
 async function loadUploads() {

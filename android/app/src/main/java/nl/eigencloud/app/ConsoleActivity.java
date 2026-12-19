@@ -122,8 +122,13 @@ public final class ConsoleActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        // Eerst de console zelf (zelfde als de pijl bovenin: Vorige stap, Terug, een venster sluiten); op het
+        // beginscherm zegt hij "false" en gaat Android gewoon terug.
+        web.evaluateJavascript("window.__eigenBack ? String(window.__eigenBack()) : 'false'", v -> {
+            if ("\"true\"".equals(v) || "true".equals(v)) return;
+            if (web.canGoBack()) web.goBack();
+            else finish();
+        });
     }
 
     @Override
