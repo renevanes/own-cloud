@@ -225,6 +225,5 @@ Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere Europese
 
 - **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
 - **IMAP** — CalDAV/CardDAV zijn beschikbaar; bestaande IMAP-mailapps worden nog niet ondersteund.
-- **Native Android-agendasynchronisatie in twee richtingen** — de ingebouwde synchronisatie leest alleen; wijzigen kan in de Eigen Cloud-app of met een aparte CalDAV-client.
 - **iPhone-app** — nu alleen de webapp op het startscherm.
 - **Automatische gezichtsherkenning** — tags en lokale tekstherkenning zijn beschikbaar; gezichten worden nog niet automatisch herkend.

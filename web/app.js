@@ -1169,7 +1169,7 @@ function renderPhone() {
     </div>
     <div class="phone-block">
       <h3>Agenda</h3>
-      ${sw("calendar", i.calendar.on, "In de agenda-app van je telefoon", "Alleen lezen: afspraken maak en wijzig je hier, de telefoon volgt binnen een kwartier.")}
+      ${sw("calendar", i.calendar.on, "In de agenda-app van je telefoon", "In twee richtingen: wat je in de agenda-app maakt, wijzigt of verwijdert in de agenda Eigen Cloud, staat binnen een kwartier ook in je cloud. Een herhalende afspraak wijzig je hier.")}
       ${i.calendar.on ? `<p class="phone-state${i.calendar.error ? " warn" : ""}">${i.calendar.error ? esc(i.calendar.error) : `${i.calendar.count} afspraken · bijgewerkt ${when(i.calendar.last)}`}</p>` : ""}
     </div>
     <div class="phone-block">

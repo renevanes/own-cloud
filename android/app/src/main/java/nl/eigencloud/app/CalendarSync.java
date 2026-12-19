@@ -21,8 +21,11 @@ import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
 
 /**
- * Zet je cloud-agenda in de agenda-app van de telefoon (alleen lezen: afspraken maak en wijzig je in Eigen
- * Cloud, de telefoon volgt binnen een kwartier). Werkt met een lokale agenda; er is geen Google-account voor nodig.
+ * Zet je cloud-agenda in de agenda-app van de telefoon, in twee richtingen: wat je in de agenda-app maakt, wijzigt of
+ * verwijdert in de agenda "Eigen Cloud", gaat bij de volgende ronde naar je cloud (Android markeert zulke rijen als DIRTY).
+ * Daarna halen we alles opnieuw op, dus de cloud blijft leidend. Herhalende afspraken staan op de telefoon als losse
+ * keren: één keer verwijderen kan, een herhaling wijzigen doe je in Eigen Cloud. Werkt met een lokale agenda; er is
+ * geen Google-account voor nodig.
  */
 final class CalendarSync {
     private CalendarSync() {}
@@ -54,7 +57,7 @@ final class CalendarSync {
         v.put(CalendarContract.Calendars.NAME, "eigen-cloud");
         v.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "Eigen Cloud");
         v.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xff3f6f4a);
-        v.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ);
+        v.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
         v.put(CalendarContract.Calendars.OWNER_ACCOUNT, ACCOUNT);
         v.put(CalendarContract.Calendars.VISIBLE, 1);
         v.put(CalendarContract.Calendars.SYNC_EVENTS, 1);
@@ -69,6 +72,52 @@ final class CalendarSync {
         ContentResolver cr = c.getContentResolver();
         long id = calendarId(cr, false);
         if (id >= 0) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id)), null, null);
+    }
+
+    /**
+     * Wat je op de telefoon veranderde naar de cloud sturen. Elke verwerkte rij gaat daarna weg op de telefoon; het
+     * ophalen zet hem terug zoals de cloud hem nu heeft. Geeft het aantal verwerkte rijen terug.
+     */
+    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, long cal) throws IOException {
+        String[] cols = {CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA3, CalendarContract.Events.DELETED,
+                CalendarContract.Events.TITLE, CalendarContract.Events.EVENT_LOCATION, CalendarContract.Events.DESCRIPTION,
+                CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY};
+        List<Long> handled = new ArrayList<>();
+        String problem = null;
+        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), cols,
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DIRTY + " = 1", new String[]{String.valueOf(cal)}, null)) {
+            while (cur != null && cur.moveToNext()) {
+                long row = cur.getLong(0);
+                String key = cur.getString(1);
+                boolean recurring = "r".equals(cur.getString(2)), deleted = cur.getInt(3) == 1, allDay = cur.getInt(9) == 1;
+                long start = cur.getLong(7), end = cur.isNull(8) ? start + (allDay ? 86_400_000L : 3_600_000L) : cur.getLong(8);
+                String id = key == null ? null : key.substring(0, key.indexOf(':') < 0 ? key.length() : key.indexOf(':'));
+                String occurrence = key == null || key.indexOf(':') < 0 ? null : key.substring(key.indexOf(':') + 1);
+                Map<String, Object> body = Json.obj("title", cur.isNull(4) || cur.getString(4).trim().isEmpty() ? "(geen titel)" : cur.getString(4),
+                        "location", cur.isNull(5) ? null : cur.getString(5), "description", cur.isNull(6) ? null : cur.getString(6),
+                        "start", start, "end", Math.max(end, start), "all_day", allDay);
+                try {
+                    if (key == null) {
+                        if (!deleted) api.sendJson("POST", "/api/events", body);
+                    } else if (deleted) {
+                        api.sendJson("DELETE", "/api/events/" + id + (recurring && occurrence != null ? "?occurrence=" + occurrence : ""), null);
+                    } else if (recurring) {
+                        problem = "Een herhalende afspraak wijzig je in Eigen Cloud. Op de telefoon kun je één keer wel verwijderen.";
+                    } else {
+                        api.sendJson("PATCH", "/api/events/" + id, body);
+                    }
+                } catch (CloudApi.NotLoggedIn e) {
+                    throw e;
+                } catch (IOException e) {
+                    // Bijv. een gedeelde agenda die je alleen mag lezen: de cloud wint, de telefoon volgt weer.
+                    problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
+                }
+                handled.add(row);
+            }
+        }
+        for (long row : handled) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, row)), null, null);
+        Prefs.setStr(c, "calendar.error", problem);
+        return handled.size();
     }
 
     /** Haalt de afspraken op en past alleen de verschillen toe. Geeft het aantal afspraken terug. */
@@ -95,6 +144,19 @@ final class CalendarSync {
         ContentResolver cr = c.getContentResolver();
         long cal = calendarId(cr, true);
         if (cal < 0) throw new IOException("Agenda aanmaken op de telefoon lukt niet");
+        // Oudere versies maakten de agenda alleen-lezen; nu mag je hem op de telefoon wijzigen.
+        ContentValues access = new ContentValues();
+        access.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
+        cr.update(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal)), access, null, null);
+        if (pushLocal(c, api, cr, cal) > 0) {
+            events = Json.asList(api.getJson("/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE)));
+            if (events == null) throw new IOException("Onverwacht antwoord van /api/events");
+            if (!skip.isEmpty()) {
+                List<Object> kept = new ArrayList<>();
+                for (Object o : events) if (!skip.contains(Json.jsString(Json.path(o, "calendar_id")))) kept.add(o);
+                events = kept;
+            }
+        }
 
         // Wat staat er al? sleutel (SYNC_DATA1) → [rij-id, inhoud-hash (SYNC_DATA2)]
         Map<String, long[]> have = new HashMap<>();
@@ -135,6 +197,7 @@ final class CalendarSync {
             v.put(CalendarContract.Events.HAS_ALARM, rem != null ? 1 : 0);
             v.put(CalendarContract.Events.SYNC_DATA1, key);
             v.put(CalendarContract.Events.SYNC_DATA2, hash);
+            v.put(CalendarContract.Events.SYNC_DATA3, e.get("rrule") != null && !Json.jsString(e.get("rrule")).isEmpty() ? "r" : "");
             inserts.add(v);
             reminders.add(rem == null ? null : rem.intValue());
         }
