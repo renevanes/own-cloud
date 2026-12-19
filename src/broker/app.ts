@@ -23,7 +23,7 @@ import { UserError, billingView, changeBundle, startMandateChange, startSettle, 
 import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "./invoice.js";
 import { RateLimit, EMAIL, issueCode, checkCode } from "./codes.js";
 import { getBrand, loadOfferingFromDb, publicBundle } from "./brand.js";
-import { registerStaffAuth, ensureOwner } from "./staff.js";
+import { registerStaffAuth, ensureOwner, issueOwnerTicket } from "./staff.js";
 import { registerAdmin, dienstOverzicht, lijstView } from "./admin.js";
 import { registerCustomerSupport, checkHealth, useInvite, SupportError, getInvite, inviteState } from "./support.js";
 import { DienstBackup, beheerToken } from "./backup.js";
@@ -145,6 +145,13 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.get("/v1/status/lijst", async (req, reply) => {
     if (!beheerOk(req)) return httpError(reply, 401, "Geen toegang");
     return lijstView(ctx);
+  });
+  // Eenmalig inlogbewijs voor de eigenaar (de console opent daarmee het beheer zonder mailcode; zie staff.ts).
+  app.post("/v1/status/eigenaar-ticket", async (req, reply) => {
+    if (!beheerOk(req)) return httpError(reply, 401, "Geen toegang");
+    const ticket = issueOwnerTicket(ctx);
+    if (!ticket) return httpError(reply, 409, "Er is nog geen eigenaar");
+    return { ticket };
   });
   app.post("/v1/status/handover", async (req, reply) => {
     if (!beheerOk(req)) return httpError(reply, 401, "Geen toegang");

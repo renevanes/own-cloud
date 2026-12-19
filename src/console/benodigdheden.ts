@@ -104,7 +104,12 @@ export interface Item {
   actie: { label: string; soort: "paneel" | "stap" | "hub"; doel: string };
   /** Alleen bij "Zo gratis mogelijk beginnen": de gratis route voor dit onderdeel. */
   route?: string;
+  /** Niet nodig om te beginnen, wel om klanten aan te nemen (zie LATER). */
+  later?: boolean;
 }
+
+/** Wat pas nodig is als je klanten wilt aannemen: je Dienst kan zonder deze onderdelen al draaien. */
+const LATER = new Set(["scaleway", "mollie", "mail", "desec", "voorwaarden"]);
 
 const item = (id: string, label: string, status: Status, uitleg: string, kosten: string | null, detail: string, optioneel: boolean, soort: Item["actie"]["soort"], doel: string): Item =>
   ({ id, label, status, uitleg, kosten, detail, optioneel, actie: { label: soort === "hub" ? "Bekijken" : status === "ok" ? "Wijzigen" : "Regelen", soort, doel } });
@@ -264,9 +269,11 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
   }
   const lijstUit = gratis ? items.map((x) => gratisItem(x, { a, host, ns, na, pv, scwOk: ch.scaleway === true && !!acc.scalewaySecretKey })) : items;
   if (gratis && a.gratisAdres && host === a.gratisAdres.naam && !a.gratisAdres.klaar && ns && nsMatch(ns.values, DESEC_NS)) { a.gratisAdres.klaar = true; deps.save(); }
-  const nodig = lijstUit.filter((x) => !x.optioneel);
+  const metLater = lijstUit.map((x) => ({ ...x, later: LATER.has(x.id) }));
+  const nodig = metLater.filter((x) => !x.optioneel && !x.later), klanten = metLater.filter((x) => !x.optioneel && x.later);
   return {
-    items: lijstUit, klaar: nodig.filter((x) => x.status === "ok").length, totaal: nodig.length, links: LINKS, at: Date.now(),
+    items: metLater, klaar: nodig.filter((x) => x.status === "ok").length, totaal: nodig.length, links: LINKS, at: Date.now(),
+    klanten: { klaar: klanten.filter((x) => x.status === "ok").length, totaal: klanten.length },
     modus: G.modus(c),
     kosten: gratis ? gratisKosten(a, na, pv) : null,
     waarschuwing: pv?.waarschuwing ? { titel: pv.titel, tekst: pv.waarschuwing, provider: pv.provider } : null,

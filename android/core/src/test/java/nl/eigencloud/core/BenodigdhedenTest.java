@@ -447,7 +447,7 @@ public class BenodigdhedenTest {
             List<String> st = new ArrayList<>();
             for (Object x : Json.listAt(laatste, "items")) st.add(Json.str(x, "id") + "=" + Json.str(x, "status"));
             T.eq("[domein=ok, dns=ok, server=ok, scaleway=ok, mollie=ok, mail=ok, desec=ok, openprovider=ok, adressendienst=open, voorwaarden=ok, lijst=ok]", st.toString(), "alles klaar");
-            T.eq("8/8", Json.path(laatste, "klaar") + "/" + Json.path(laatste, "totaal"), "8 van 8");
+            T.eq("3/3 5/5", Json.path(laatste, "klaar") + "/" + Json.path(laatste, "totaal") + " " + Json.path(laatste, "klanten", "klaar") + "/" + Json.path(laatste, "klanten", "totaal"), "om te beginnen 3 van 3, voor klanten 5 van 5");
             T.eq("[\"Je sleutel werkt\",\"Applicatie eigen-cloud-dienst\",\"Rechten: projecten, sleutels, servers, opslag en mail\",\"Eigen sleutel voor je Dienst\",\"Je eigen sleutel is weggegooid\"]",
                     labels(outJ.get(5)), "Scaleway met één sleutel");
             T.eq("Bestond al en werkt", Json.str(outJ.get(6), "steps", 3, "detail"), "Scaleway opnieuw: sleutel blijft");

@@ -509,9 +509,6 @@ public final class ConsoleApi {
                 return ok(Json.obj("ask", ask));
             }
             case "POST /api/key/later": {
-                // Zonder wachtwoordzin is de herstelsleutel de enige reservesleutel: dan nu controleren.
-                if (!Json.truthy(Json.map(c, "console").get("keyConfirmed")) && vault.lockedWithKey())
-                    return err(400, "Controleer je herstelsleutel nu: zonder wachtwoordzin is hij je enige reservesleutel.");
                 boolean later = Console.keyLater(c);
                 save();
                 return ok(Json.obj("ok", true, "later", later));
@@ -920,6 +917,8 @@ public final class ConsoleApi {
                 save();
                 return ok(r);
             }
+            case "POST /api/aanbieder/beheer-link":
+                return ok(Aanbieder.beheerTicketLink(c, b.get("page")));
             case "POST /api/aanbieder/toepassen":
                 return ok(Aanbieder.toepassen(c, aanbiederDeps()));
             case "POST /api/aanbieder/server": {

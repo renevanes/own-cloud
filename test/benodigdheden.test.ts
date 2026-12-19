@@ -65,8 +65,10 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
   let l = await nodig.benodigdheden(c, true);
   assert.deepEqual(l.items.map((x) => x.id), ["domein", "dns", "server", "scaleway", "mollie", "mail", "desec", "openprovider", "adressendienst", "voorwaarden", "lijst"]);
   assert.ok(l.items.every((x) => x.status === "open"));
-  assert.deepEqual([l.klaar, l.totaal], [0, 8]);
-  assert.deepEqual(l.items[0], { id: "domein", label: "Domein", status: "open", uitleg: "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.", kosten: "ongeveer € 10 per jaar", detail: "Nog geen adres gekozen", optioneel: false, actie: { label: "Regelen", soort: "paneel", doel: "domein" } });
+  // Om te beginnen: domein, DNS en server. Scaleway, Mollie, mail, deSEC en voorwaarden zijn voor klanten (later).
+  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 5 }]);
+  assert.deepEqual(l.items.filter((x) => x.later).map((x) => x.id), ["scaleway", "mollie", "mail", "desec", "voorwaarden"]);
+  assert.deepEqual(l.items[0], { id: "domein", label: "Domein", status: "open", uitleg: "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.", kosten: "ongeveer € 10 per jaar", detail: "Nog geen adres gekozen", optioneel: false, actie: { label: "Regelen", soort: "paneel", doel: "domein" }, later: false });
   assert.equal(l.items.find((x) => x.id === "voorwaarden")!.actie.soort, "hub");
 
   // Adres en bedrijf; het domein staat nog bij TransIP.
@@ -276,7 +278,7 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
   l = await nodig.benodigdheden(c);
   assert.equal(statuses(l).voorwaarden, "bijna", "uit het geheugen (een minuut)");
   l = await nodig.benodigdheden(c, true);
-  assert.deepEqual([statuses(l).voorwaarden, statuses(l).lijst, statuses(l).openprovider, l.klaar, l.totaal], ["ok", "ok", "ok", 8, 8]);
+  assert.deepEqual([statuses(l).voorwaarden, statuses(l).lijst, statuses(l).openprovider, l.klaar, l.totaal, l.klanten], ["ok", "ok", "ok", 3, 3, { klaar: 5, totaal: 5 }]);
   // Geen geheimen in het antwoord.
   const json = JSON.stringify(l);
   for (const s of [a.accounts.scalewaySecretKey, "live_xyz789", a.accounts.desecToken, "geheim"]) assert.ok(!json.includes(s));

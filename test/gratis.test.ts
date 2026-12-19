@@ -48,7 +48,7 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   let l: any = await nodig.benodigdheden(c, true);
   assert.equal(l.modus, "standaard");
   assert.deepEqual([l.kosten, l.waarschuwing, l.proefAanbieders], [null, null, null]);
-  assert.deepEqual(l.items[0], { id: "domein", label: "Domein", status: "open", uitleg: "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.", kosten: "ongeveer € 10 per jaar", detail: "Nog geen adres gekozen", optioneel: false, actie: { label: "Regelen", soort: "paneel", doel: "domein" } });
+  assert.deepEqual(l.items[0], { id: "domein", label: "Domein", status: "open", uitleg: "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.", kosten: "ongeveer € 10 per jaar", detail: "Nog geen adres gekozen", optioneel: false, actie: { label: "Regelen", soort: "paneel", doel: "domein" }, later: false });
   assert.ok(l.items.every((x: any) => !("route" in x)), "geen gratis route bij Standaard");
   assert.equal(rij(l, "server").actie.soort, "stap");
   assert.equal(aan.view(c, deps).modus, "standaard");
@@ -69,7 +69,7 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   assert.equal(l.kosten.tekst, "€ 0 per maand tot je starttegoed op is; daarna vanaf ongeveer € 6,00 per maand voor de server (zonder btw)");
   assert.deepEqual(l.kosten.na, { bedrag: 6, vanaf: true, provider: null, naam: null });
   assert.deepEqual(l.proefAanbieders.map((x: any) => [x.id, x.fields.map((y: any) => y.key)]), [["upcloud", ["token"]], ["exoscale", ["apiKey", "apiSecret"]]]);
-  assert.deepEqual([l.klaar, l.totaal], [0, 8], "zelfde onderdelen tellen mee");
+  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 5 }], "zelfde onderdelen tellen mee");
 
   // ── Gratis adres bij deSEC ──
   aan.saveBedrijf(c, { name: "ESAPE", email: "rene@esape.nl" });

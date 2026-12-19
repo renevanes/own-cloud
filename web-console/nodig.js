@@ -91,7 +91,7 @@ export async function renderNodig(box, ctx, opts = {}) {
           <span class="d">${esc(x.detail)}</span>${x.route ? `<span class="route${/^Niet nodig/.test(x.route) ? " niet" : ""}">${esc(x.route)}</span>` : ""}${x.kosten ? `<span class="k">Kosten: ${esc(x.kosten)}</span>` : ""}</div>
         ${x.actie.soort === "hub" && !ctx.a.hub ? "" : `<button type="button" class="btn${x.status === "ok" ? "" : " primary"}" data-actie="${esc(x.id)}">${esc(x.actie.label)}</button>`}</div>
       <div class="body" hidden></div></li>`;
-  const must = l.items.filter((x) => !x.optioneel), opt = l.items.filter((x) => x.optioneel);
+  const must = l.items.filter((x) => !x.optioneel && !x.later), later = l.items.filter((x) => !x.optioneel && x.later), opt = l.items.filter((x) => x.optioneel);
   const pct = l.totaal ? Math.round((l.klaar / l.totaal) * 100) : 0;
   const gratis = l.modus === "gratis";
   box.innerHTML = `<div class="nodig">
@@ -104,11 +104,15 @@ export async function renderNodig(box, ctx, opts = {}) {
         <small>Een eigen domein en een betaalde server vanaf het begin.</small></label>
     </fieldset>
     ${gratis && l.kosten ? `<div class="ngratis"><b>${esc(l.kosten.tekst)}</b><ul>${l.kosten.regels.map((r) => `<li>${esc(r)}</li>`).join("")}</ul><small class="muted">${esc(l.kosten.buiten)}</small></div>` : ""}
-    <div class="sum"><b>${l.klaar === l.totaal ? "Alles is geregeld" : `${l.klaar} van ${l.totaal} geregeld`}</b>
+    <div class="sum"><b>${l.klaar === l.totaal ? "Klaar om te beginnen" : `Om te beginnen: ${l.klaar} van ${l.totaal} geregeld`}</b>
       <div class="bar2" role="progressbar" aria-valuemin="0" aria-valuemax="${l.totaal}" aria-valuenow="${l.klaar}"><i style="width:${pct}%"></i></div>
       <small class="muted">Wat via een koppeling kan, regelt de app. Een account openen (met je naam, betaalgegevens of een ID-controle) doe je zelf; de app opent de juiste pagina en ziet daarna zelf dat het gelukt is.</small>
       ${opts.start ? `<div><button type="button" class="btn primary" data-start>Beginnen</button></div>` : ""}</div>
+    <h3 class="opt">Nodig om te beginnen</h3>
     <ul class="nlist">${must.map(row).join("")}</ul>
+    ${later.length ? `<h3 class="opt">Voor klanten, kan later${l.klanten ? ` (${l.klanten.klaar} van ${l.klanten.totaal})` : ""}</h3>
+    <p class="muted" style="margin:0"><small>Je Dienst draait ook zonder. Dit heb je nodig zodra je klanten wilt aannemen.</small></p>
+    <ul class="nlist">${later.map(row).join("")}</ul>` : ""}
     <h3 class="opt">Optioneel</h3>
     <ul class="nlist">${opt.map(row).join("")}</ul>
     <p style="margin:0"><button type="button" class="link" id="nFresh">Opnieuw nagaan</button></p>

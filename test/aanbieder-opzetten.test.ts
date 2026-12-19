@@ -214,8 +214,9 @@ test("aanbieder worden: van bedrijfsgegevens tot een draaiende Dienst, vervangen
     r = await c("POST", "/api/aanbieder/server", { provider: "scaleway", region: "nl-ams-1" });
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(r.json.hosting, { provider: "scaleway", name: "Scaleway", region: "nl-ams-1", regionLabel: "Amsterdam 1", city: "Amsterdam", country: "NL", size: "DEV1-S", monthly: 6.42 });
-    r = await c("POST", "/api/aanbieder/opzetten");
-    assert.match(r.json.error, /Kies eerst waar de back-ups komen/);
+    // Back-ups mogen later: de server is genoeg om op te zetten.
+    let w = (await c("GET", "/api/aanbieder")).json;
+    assert.deepEqual([w.ready.server, w.ready.backup], [true, false]);
     r = await c("POST", "/api/aanbieder/backup", { provider: "hetzner", region: "fsn1" });
     assert.match(r.json.error, /toegangssleutel en geheime sleutel/);
     r = await c("POST", "/api/aanbieder/backup", { store: "bestaat-niet" });

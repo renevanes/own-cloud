@@ -625,10 +625,8 @@ export async function buildConsole() {
       return { ask: c.console.keyAsk };
     });
     // Later controleren: de stappen gaan door; het overzicht toont een herinnering.
-    s.post("/api/key/later", async (_req, reply) => {
+    s.post("/api/key/later", async () => {
       const c = cfg();
-      // Zonder wachtwoordzin is de herstelsleutel de enige reservesleutel: dan nu controleren.
-      if (!c.console.keyConfirmed && vault.lockedWithKey()) return reply.code(400).send({ error: "Controleer je herstelsleutel nu: zonder wachtwoordzin is hij je enige reservesleutel." });
       if (!c.console.keyConfirmed) c.console.keyCheckLater = true;
       save();
       return { ok: true, later: !c.console.keyConfirmed };
@@ -971,6 +969,9 @@ export async function buildConsole() {
     });
     s.post<{ Body: { aan?: boolean; zone?: string; desecToken?: string; host?: string } }>("/api/aanbieder/adressen", async (req, reply) => {
       try { const r = await aanbieder.saveAdressen(cfg(), req.body ?? {}); save(); return r; } catch (e) { return aFail(reply, e); }
+    });
+    s.post<{ Body: { page?: string } }>("/api/aanbieder/beheer-link", async (req, reply) => {
+      try { return await aanbieder.beheerTicketLink(cfg(), req.body?.page); } catch (e) { return aFail(reply, e); }
     });
     s.post("/api/aanbieder/toepassen", async (_req, reply) => {
       try { return await aanbieder.toepassen(cfg(), aDeps()); } catch (e) { return aFail(reply, e); }

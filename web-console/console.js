@@ -227,11 +227,11 @@ async function enrollAfterCreate(body) {
 function renderStart() {
   root.innerHTML = `<section class="center">
     <h1>Je eigen cloud, op jouw plek in Europa.</h1>
-    <p class="lead">Mail, agenda en foto's op servers die jij kiest. Deze console helpt je in een paar stappen op weg.</p>
+    <p class="lead">Mail, agenda en foto's op servers die jij kiest. Kies wat je wilt doen; de app helpt je stap voor stap. Wat niet meteen nodig is, kun je later regelen.</p>
     <div class="choices">
-      <button class="choice" id="new"><b>Nieuwe Eigen Cloud maken</b><span class="muted">Ongeveer een kwartier, plus het wachten op een export van Google als je wilt overstappen.</span></button>
+      <button class="choice" id="new"><b>Een eigen cloud voor mij of mijn gezin</b><span class="muted">Het snelst bij een aanbieder: geen accounts of sleutels, betalen met iDEAL. Zelf hosten kan ook, met één sleutel bij Scaleway. Dat kies je na de eerste stap.</span></button>
+      <button class="choice" id="provider"><b>Aanbieder worden</b><span class="muted">Bied zelf clouds aan, met je eigen naam en prijzen. Snel beginnen: een naam, een adres en een server. Betalingen en de rest koppel je later. Een eigen cloud is niet nodig.</span></button>
       <button class="choice" id="recover"><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
-      <button class="choice" id="provider"><b>Aanbieder worden</b><span class="muted">Draai je eigen Eigen Cloud Dienst, met je eigen naam en prijzen. Mensen nemen dan bij jou een cloud. Een eigen cloud is niet nodig.</span></button>
     </div></section>`;
   $("#new").onclick = () => renderCreate();
   $("#recover").onclick = renderRecover;
@@ -247,7 +247,8 @@ function renderAanbiederCreate() {
       <ol style="margin:6px 0 0;padding-left:1.3em">
         <li>${fingerVault() ? "Je beveiligt de app met je vingerafdruk." : `Je kiest een wachtwoordzin voor ${DEVICE}.`}</li>
         <li>Je schrijft je herstelsleutel op.</li>
-        <li>De app laat zien wat je nodig hebt. Je regelt het één voor één, met uitleg bij elk onderdeel.</li>
+        <li>Je kiest een naam, een adres en een server. Meer is niet nodig om je Dienst te starten.</li>
+        <li>Betalingen, klantclouds en mail koppel je later, als je klanten wilt aannemen.</li>
       </ol>
       <small class="muted">Je hoeft nu nog niets klaar te hebben. Gratis beginnen kan, met een proefaccount. Een eigen cloud is niet nodig.</small></div>
     <form class="fields" id="f">
@@ -564,8 +565,13 @@ async function stepKey(dienst = false, mode = "show") {
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
     <div class="note">Druk het herstelblad af of schrijf de sleutel over, en bewaar het op twee plekken: thuis bij je belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
     <p class="muted"><small>Geen printer bij de hand? Kies bij afdrukken voor "Opslaan als PDF" en druk hem later af.</small></p>
-    <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem opgeschreven"}</button></div>`);
+    <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem opgeschreven"}</button></div>
+    ${k.confirmed ? "" : `<p class="muted"><button type="button" class="link quiet" id="kSkip">Later doen</button> Je kunt nu al verder. Tot je de sleutel hebt gecontroleerd, herinnert de app je eraan.</p>`}`);
   $("#kNext").onclick = () => (k.confirmed ? afterKey(dienst) : goHash("sleutelcontrole"));
+  $("#kSkip")?.addEventListener("click", async (e) => {
+    try { await busy(e.target, () => api("/api/key/later", { method: "POST" })); config = await api("/api/config"); afterKey(dienst); }
+    catch (err) { alert(err.message); }
+  });
 }
 
 /** Even controleren: de sleutel is niet in beeld; de server kiest welke groep we vragen. */
@@ -578,7 +584,7 @@ function keyCheck(dienst, k, wrap) {
       <label>Groep ${ask}<input name="v" class="keyinput" maxlength="8" inputmode="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="kmsg"><small>8 tekens: cijfers en de letters a tot en met f.</small></label>
       <p class="msg" id="kmsg" role="status"></p>
       <p id="kBackRow" hidden><button type="button" class="link" id="kBack">Sleutel nog eens bekijken</button></p>
-      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed || state?.keyLock ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
+      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
     </form>`);
   const f = $("#f"), inp = f.v, msg = $("#kmsg");
   const clean = (x) => x.replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1").slice(0, 8);
@@ -1646,11 +1652,23 @@ const A_HELP = {
   adressen: `Alleen voor de beheerders van het open-sourceproject. De gratis-adressendienst geeft klanten van <b>alle</b> aanbieders een gratis adres (bijvoorbeeld vanes.eigencloud.nl) dat ze houden als ze van aanbieder wisselen. Hij draait mee op de server van je Dienst. Je hebt nodig: een eigen domein voor die adressen, bij deSEC (de "gedeelde zone", bijvoorbeeld eigencloud.nl), en een deSEC-token van dat account dat tokens mag beheren. Vraag deSEC om een hogere zonelimiet: elk gratis adres is een zone. <a href="https://desec.io/tokens" target="_blank" rel="noopener">Tokens bij deSEC</a>`,
 };
 
-/** Het beheer van je Dienst openen, eventueel meteen op een pagina (…/beheer#/klanten). In de app: met vingerafdruk. */
-function openBeheer(url) {
-  if (NATIVE?.openDienst) NATIVE.openDienst(url);
-  else if (NATIVE) NATIVE.openUrl(url);
-  else window.open(url, "_blank", "noopener");
+/**
+ * Het beheer van je Dienst openen, eventueel meteen op een pagina (…/beheer#/klanten). Je bent meteen ingelogd: de
+ * console vraagt de Dienst om een eenmalig inlogbewijs (geen mailcode of authenticator nodig). Lukt dat niet, dan de
+ * gewone inlog.
+ */
+async function openBeheer(url) {
+  const w = NATIVE ? null : window.open("", "_blank");
+  let u = url;
+  try {
+    const page = String(url).split("#/")[1] || "overzicht";
+    const r = await api("/api/aanbieder/beheer-link", { method: "POST", body: { page } });
+    if (r?.url) u = r.url;
+  } catch { /* gewone link */ }
+  if (NATIVE?.openDienst) NATIVE.openDienst(u);
+  else if (NATIVE) NATIVE.openUrl(u);
+  else if (w) { w.opener = null; w.location.href = u; }
+  else window.open(u, "_blank", "noopener");
 }
 
 async function aStep(step) {
@@ -1688,13 +1706,15 @@ async function renderAanbieder(msg) {
   };
   const co = a.company ?? {};
   if (a.step === "bedrijf") {
-    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Deze gegevens komen op de facturen aan je klanten. De eigenaar krijgt de eerste inlogcode voor het beheer van je Dienst.</p>
+    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Alleen een naam en je e-mailadres zijn nodig om te beginnen. De rest komt op je facturen en kan later.</p>
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"></label>
+      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? a.defaultEmail ?? "")}"></label>
+      <details ${co.kvk || co.vat || (co.address ?? []).length ? "open" : ""}><summary>Gegevens voor facturen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
       <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
-      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? a.defaultEmail ?? "")}"></label>
       <div class="row"><label>Btw-percentage op je facturen<input name="vatPercent" inputmode="decimal" value="${esc(co.vatPercent ?? "21")}"><small>Je prijzen zijn inclusief deze btw.</small></label></div>
       <label class="check"><input type="checkbox" name="enforce" ${co.enforce ? "checked" : ""}> Extra servers van klanten echt uitzetten<small>De Dienst kijkt elk uur of een klant meer servers draait dan zijn bundel toestaat. Uit: je krijgt alleen een melding.</small></label>
+      </div></details>
       <p class="msg"></p>${nav()}</form>`;
     wire();
     $("#af").onsubmit = async (e) => {
@@ -1708,7 +1728,8 @@ async function renderAanbieder(msg) {
   if (a.step === "accounts") {
     const ac = a.accounts ?? {};
     const field = (name, label, value, extra = "") => `<label>${label}<input name="${name}" value="${esc(value ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false" ${extra}></label>`;
-    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Je Dienst gebruikt je eigen accounts. Elke sleutel wordt meteen gecontroleerd; ze worden versleuteld in je kluis bewaard.</p>
+    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Alles hier is <b>optioneel om te beginnen</b>. Je Dienst draait ook zonder; deze accounts heb je pas nodig als je klanten wilt aannemen. Vul in wat je al hebt; elke sleutel wordt meteen gecontroleerd en versleuteld in je kluis bewaard.</p>
+      <div><button type="button" class="btn" id="aLater">Overslaan, later koppelen</button></div>
       <h3 style="margin:0">Scaleway</h3><small class="muted">${A_HELP.scaleway}</small>
       ${regelKnop("scaleway", ac.scalewaySecretKey ? "Opnieuw regelen met één sleutel" : "Regel het met één sleutel")}
       <details ${ac.scalewaySecretKey ? "open" : ""}><summary>Of vul de sleutel van de Dienst zelf in</summary><div class="fields" style="margin-top:10px"><small class="muted">${A_HELP.scalewayHand}</small>
@@ -1730,8 +1751,9 @@ async function renderAanbieder(msg) {
         ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
       </div></details>
       <ul class="results" id="aChecks"></ul>
-      <p class="msg"></p>${nav(undefined, a.ready.accounts ? "Controleren en verder" : "Controleren")}</form>`;
+      <p class="msg"></p>${nav(undefined, "Controleren en verder")}</form>`;
     wire();
+    $("#aLater").onclick = () => aStep("adres").catch((e) => formMsg($("#af"), e.message));
     wireRegel($("#af"), a, () => renderAanbieder());
     $("#af").smtpUrl.oninput = (e) => { if (e.target.value.trim() && $("#af").smtpCloud) $("#af").smtpCloud.checked = false; };
     $("#af").onsubmit = async (e) => {
@@ -1744,8 +1766,8 @@ async function renderAanbieder(msg) {
       try {
         const r = await busy($("button.primary", f), () => api("/api/aanbieder/accounts", { method: "POST", body }));
         $("#aChecks").innerHTML = resultItems(r.checks);
-        if (r.ok) { formMsg(f, "Alles werkt.", true); setTimeout(() => aStep("adres").catch(() => {}), 900); }
-        else formMsg(f, "Nog niet alles werkt; pas aan wat rood is en controleer opnieuw.");
+        if (r.ok) { formMsg(f, r.checks.length ? (r.klanten ? "Alles werkt." : "Wat je invulde, werkt. De rest kan later.") : "Niets ingevuld; dat kan later.", true); setTimeout(() => aStep("adres").catch(() => {}), 900); }
+        else formMsg(f, "Een sleutel werkt nog niet; pas aan wat rood is, of maak het veld leeg om het later te doen.");
       } catch (err) { formMsg(f, err.message); }
     };
     return;
@@ -1787,12 +1809,13 @@ async function renderAanbieder(msg) {
   }
   if (a.step === "server") return aanbiederServer(box, a, head, nav, wire);
   // opzetten
-  const missing = [!a.ready.bedrijf && "je bedrijfsgegevens", !a.ready.accounts && "je accounts", !a.ready.adres && "het adres", !a.ready.server && "de server en back-ups"].filter(Boolean);
+  const missing = [!a.ready.bedrijf && "je bedrijfsgegevens", !a.ready.accounts && "een sleutel bij Accounts die nog niet werkt", !a.ready.adres && "het adres", !a.ready.server && "de server"].filter(Boolean);
   const h = a.hosting ?? {}, bk = a.backup ?? {};
   const moved = a.server && (a.server.provider !== h.provider || a.server.region !== h.region);
   box.innerHTML = `${head}<form class="fields panel" id="af">
-    <p style="margin:0">${a.server ? `Je Dienst krijgt een <b>nieuwe server</b>${moved ? ` bij ${esc(h.name)} in ${esc(h.city)}` : ""} met de nieuwe instellingen. De huidige server maakt eerst een laatste back-up; de nieuwe zet die terug. Een paar minuten is de Dienst niet bereikbaar.` : `De console zet een server op bij <b>${esc(h.name ?? "")}</b> in ${esc(h.city ?? "")} (${esc(h.size ?? "")}${h.monthly != null ? `, ${eur(h.monthly)} per maand` : ""}) en bewaart de back-ups bij <b>${esc(bk.name ?? "")}</b> (${esc(bk.regionLabel ?? "")}).${h.provider === "scaleway" || bk.auto ? " Bij Scaleway komt dat in een eigen project <b>eigen-cloud-dienst</b>." : ""} De Dienst staat daarna op <b>${esc(a.url ?? "")}</b>.`}</p>
-    <p class="muted" style="margin:0"><small>Elk uur een versleutelde back-up, 30 dagen niet te wissen. De server werkt zichzelf 's nachts bij naar de nieuwste versie en zet de vorige terug als dat misgaat.</small></p>
+    <p style="margin:0">${a.server ? `Je Dienst krijgt een <b>nieuwe server</b>${moved ? ` bij ${esc(h.name)} in ${esc(h.city)}` : ""} met de nieuwe instellingen. De huidige server maakt eerst een laatste back-up; de nieuwe zet die terug. Een paar minuten is de Dienst niet bereikbaar.` : `De console zet een server op bij <b>${esc(h.name ?? "")}</b> in ${esc(h.city ?? "")} (${esc(h.size ?? "")}${h.monthly != null ? `, ${eur(h.monthly)} per maand` : ""}) ${a.backup ? ` en bewaart de back-ups bij <b>${esc(bk.name ?? "")}</b> (${esc(bk.regionLabel ?? "")})` : ""}.${h.provider === "scaleway" || bk.auto ? " Bij Scaleway komt dat in een eigen project <b>eigen-cloud-dienst</b>." : ""} De Dienst staat daarna op <b>${esc(a.url ?? "")}</b>.`}</p>
+    <p class="muted" style="margin:0"><small>${a.backup ? "Elk uur een versleutelde back-up, 30 dagen niet te wissen. " : "Nog zonder back-ups: regel die later bij Server en back-ups. "}De server werkt zichzelf 's nachts bij naar de nieuwste versie en zet de vorige terug als dat misgaat.</small></p>
+    ${!a.server && a.ready.klanten === false ? `<p class="note" style="margin:0">Je Dienst draait straks al. Om klanten aan te nemen koppel je later Scaleway, Mollie, deSEC en mail, bij <a class="link" href="#aanbieder/nodig">Wat je nodig hebt</a>.</p>` : ""}
     ${missing.length ? `<p class="note warn" style="margin:0">Nog niet klaar: ${esc(missing.join(", "))}.</p>` : ""}
     ${a.server && a.wijzigingen !== "opnieuw" && !missing.length ? `<p class="note" style="margin:0">Alleen bedrijfsgegevens, sleutels of mail gewijzigd? Dan is een nieuwe server niet nodig: <button type="button" class="link" id="aApply2">wijzigingen toepassen</button> (de Dienst start even opnieuw).</p>` : ""}
     <ul class="results" id="aSteps"></ul>
@@ -1824,7 +1847,7 @@ function aanbiederServer(box, a, head, nav, wire) {
   const h = a.hosting, bk = a.backup;
   const hasKey = (id) => id === "scaleway" || !!config?.providers?.[id] || (a.hostingKeys ?? []).includes(id);
   box.innerHTML = `${head}<form class="fields panel" id="af">
-    <p class="muted" style="margin:0">Kies waar de server van je Dienst draait en waar de back-ups komen. Dat mag bij verschillende aanbieders. Je kunt het later wijzigen met <b>Opnieuw opzetten</b>.</p>
+    <p class="muted" style="margin:0">Kies waar de server van je Dienst draait. Back-ups kun je meteen of later regelen, ook bij een andere aanbieder. Alles is later te wijzigen met <b>Opnieuw opzetten</b>.</p>
     <h3 style="margin:0">Server</h3>
     <label>Aanbieder<select name="provider">${servers.map((o) => `<option value="${esc(o.id)}" ${o.id === (h?.provider ?? "scaleway") ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
     <div id="aKeys" class="fields"></div>
@@ -1832,7 +1855,7 @@ function aanbiederServer(box, a, head, nav, wire) {
     <div id="aRegions" class="fields"></div>
     <h3 style="margin:0">Back-ups</h3>
     ${bk?.bucket ? `<p style="margin:0">De back-ups staan in <b>${esc(bk.bucket)}</b> bij ${esc(bk.name)} (${esc(bk.regionLabel)}). Die plek blijft hetzelfde, zodat een nieuwe server ze terug kan zetten.</p>`
-      : `<label>Waar<select name="bwhere">${linked.map((s) => `<option value="store:${esc(s.name)}">Gekoppelde opslag van je cloud: ${esc(s.name)}</option>`).join("")}${stores.map((o) => `<option value="${esc(o.id)}" ${o.id === (bk?.provider ?? "scaleway") ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
+      : `<label>Waar<select name="bwhere">${bk ? "" : `<option value="" selected>Later regelen (eerst zonder back-ups)</option>`}${linked.map((s) => `<option value="store:${esc(s.name)}">Gekoppelde opslag van je cloud: ${esc(s.name)}</option>`).join("")}${stores.map((o) => `<option value="${esc(o.id)}" ${bk && o.id === bk.provider ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
       <div id="aBackup" class="fields"></div>`}
     <p class="msg"></p>${nav()}</form>`;
   wire();
@@ -1859,6 +1882,7 @@ function aanbiederServer(box, a, head, nav, wire) {
   };
   const backupForm = () => {
     const w = f.bwhere?.value;
+    if (f.bwhere && !w) { $("#aBackup").innerHTML = `<small class="muted">Je Dienst draait dan eerst zonder back-ups. Kies later een plek en zet hem opnieuw op; dat duurt een paar minuten.</small>`; return; }
     if (!w) return;
     if (w.startsWith("store:")) { $("#aBackup").innerHTML = `<small class="muted">Met de sleutels van deze opslag. De Dienst krijgt er een eigen bucket, 30 dagen niet te wissen.</small>`; return; }
     const o = stores.find((x) => x.id === w);

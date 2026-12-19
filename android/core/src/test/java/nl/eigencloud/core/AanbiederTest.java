@@ -219,7 +219,9 @@ public class AanbiederTest {
                 r = call(200, "POST", "/api/aanbieder/server", Json.obj("provider", "scaleway", "region", "nl-ams-1"));
                 T.eq("{\"provider\":\"scaleway\",\"name\":\"Scaleway\",\"region\":\"nl-ams-1\",\"regionLabel\":\"Amsterdam 1\",\"city\":\"Amsterdam\",\"country\":\"NL\",\"size\":\"DEV1-S\",\"monthly\":6.42}",
                         Json.stringify(r.get("hosting")), "hosting chosen");
-                T.check(Json.str(call(400, "POST", "/api/aanbieder/opzetten", null), "error").contains("Kies eerst waar de back-ups komen"), "backup needed");
+                // Back-ups mogen later: de server is genoeg om op te zetten.
+                Map<String, Object> rv = call(200, "GET", "/api/aanbieder", null);
+                T.eq("true false", Json.path(rv, "ready", "server") + " " + Json.path(rv, "ready", "backup"), "server ready, backups later");
                 T.check(Json.str(call(400, "POST", "/api/aanbieder/backup", Json.obj("provider", "hetzner", "region", "fsn1")), "error").contains("toegangssleutel en geheime sleutel"), "keys needed");
                 T.check(Json.str(call(400, "POST", "/api/aanbieder/backup", Json.obj("store", "bestaat-niet")), "error").contains("gekoppelde opslag"), "unknown store");
                 r = call(200, "POST", "/api/aanbieder/backup", Json.obj("provider", "scaleway", "region", "fr-par"));

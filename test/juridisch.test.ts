@@ -221,4 +221,21 @@ test("voorwaarden en privacy van de Dienst: maken, publiceren, links, bericht en
     assert.deepEqual([r.json.opLijst, r.json.voorwaarden], [false, { termsUrl: `${PUBLIC}/voorwaarden`, privacyUrl: `${PUBLIC}/privacy` }]);
     assert.deepEqual((await api("GET", "/v1/admin/lijst")).json, r.json, "zelfde als in het beheer");
   });
+
+  await t.test("eigenaar inloggen vanuit de console: eenmalig bewijs via het beheertoken, zonder mailcode", async () => {
+    assert.equal((await api("POST", "/v1/status/eigenaar-ticket", undefined, "")).status, 401);
+    assert.equal((await api("POST", "/v1/status/eigenaar-ticket", undefined, `Beheer ${"0".repeat(64)}`)).status, 401);
+    const t1 = await api("POST", "/v1/status/eigenaar-ticket", undefined, `Beheer ${beheerToken(Buffer.from(SECRET, "hex"))}`);
+    assert.equal(t1.status, 200, t1.text);
+    assert.match(t1.json.ticket, /^[0-9a-f]{64}$/);
+    assert.equal((await api("POST", "/v1/admin/auth/ticket", { ticket: "0".repeat(64) }, "")).status, 401, "onbekend bewijs");
+    const r = await api("POST", "/v1/admin/auth/ticket", { ticket: t1.json.ticket }, "");
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.staff.email, "eigenaar@vanes.test");
+    assert.equal(r.json.staff.role, "eigenaar");
+    assert.equal((await api("GET", "/v1/admin/me", undefined, r.json.token)).status, 200, "ingelogd");
+    const again = await api("POST", "/v1/admin/auth/ticket", { ticket: t1.json.ticket }, "");
+    assert.equal(again.status, 401, "één keer te gebruiken");
+    assert.match(again.json.error, /verlopen/);
+  });
 });

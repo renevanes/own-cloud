@@ -142,10 +142,15 @@ public class AanbiederHubTest {
                 // Stappen zonder cloud
                 call(200, "POST", "/api/aanbieder/bedrijf", Json.obj("name", "ESAPE", "address", "Coolsingel 1\n3011 AD Rotterdam", "kvk", "12345678", "email", "support@esape.nl"));
                 Map<String, Object> r = call(200, "POST", "/api/aanbieder/accounts", Json.obj("scalewaySecretKey", KEY, "scalewayOrgId", ORG, "mollieKey", "test_mollie", "desecToken", "desec-dienst"));
-                T.eq(false, r.get("ok"), "no mail server without a cloud");
-                T.check(Json.str(r, "checks", 3, "detail").contains("Vul een mailserver in"), "smtp needed");
+                // Zonder cloud is er geen mailserver vanzelf: beginnen kan, klanten aannemen nog niet.
+                T.eq(true, r.get("ok"), "start without mail: " + Json.stringify(r.get("checks")));
+                T.eq(false, r.get("klanten"), "not ready for customers without mail");
+                T.eq(3, Json.listAt(r, "checks").size(), "empty mail server is later, not an error");
+                T.eq("adres", r.get("step"), "on to the address");
+                call(200, "POST", "/api/aanbieder/stap", Json.obj("step", "accounts"));
                 r = call(200, "POST", "/api/aanbieder/accounts", Json.obj("smtpUrl", "smtp://127.0.0.1:" + smtpPort));
                 T.eq(true, r.get("ok"), "accounts ok: " + Json.stringify(r.get("checks")));
+                T.eq(true, r.get("klanten"), "ready for customers");
                 call(400, "POST", "/api/aanbieder/adres", Json.obj());
                 r = call(200, "POST", "/api/aanbieder/adres", Json.obj("url", "dienst.esape.nl"));
                 T.eq("{\"host\":\"dienst.esape.nl\",\"sub\":null,\"managed\":false,\"value\":null,\"mode\":\"handmatig\",\"provider\":null,\"zone\":null}", Json.stringify(r.get("dns")), "manual without cloud");

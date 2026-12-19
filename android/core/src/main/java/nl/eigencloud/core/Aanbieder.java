@@ -124,7 +124,7 @@ public final class Aanbieder {
                     "region", server != null && server.get("region") != null ? server.get("region") : SERVER_REGION,
                     "size", server != null && server.get("size") != null ? server.get("size") : SERVER_SIZE, "monthly", null));
         }
-        if ("opzetten".equals(a.get("step")) && (a.get("hosting") == null || a.get("backup") == null)) a.put("step", "server");
+        if ("opzetten".equals(a.get("step")) && a.get("hosting") == null) a.put("step", "server");
         return a;
     }
 
@@ -233,11 +233,27 @@ public final class Aanbieder {
         return !Boolean.FALSE.equals(Json.path(ch, "adres"));
     }
 
+    /**
+     * Enough to set up the Dienst (accountsOk in aanbieder.ts): what was filled in works. Scaleway, Mollie, deSEC and mail
+     * may still be empty; they are needed for customers (and Scaleway for a server or backups at Scaleway, see opzetten).
+     */
+    private static boolean accountsOk(Map<String, Object> c, Map<String, Object> a) {
+        Map<String, Object> ch = Json.map(a, "checked");
+        Map<String, Boolean> filled = new java.util.LinkedHashMap<>();
+        filled.put("scaleway", nonEmpty(Json.str(a, "accounts", "scalewaySecretKey")));
+        filled.put("mollie", nonEmpty(Json.str(a, "accounts", "mollieKey")));
+        filled.put("desec", nonEmpty(Json.str(a, "accounts", "desecToken")));
+        filled.put("smtp", nonEmpty(smtpOf(c, a)));
+        for (Map.Entry<String, Boolean> e : filled.entrySet()) if (e.getValue() && !Boolean.TRUE.equals(Json.path(ch, e.getKey()))) return false;
+        return !Boolean.FALSE.equals(Json.path(ch, "adres"));
+    }
+
     private static boolean companyReady(Map<String, Object> a) {
         return nonEmpty(Json.str(a, "company", "name")) && nonEmpty(Json.str(a, "company", "email"));
     }
 
-    private static boolean serverReady(Map<String, Object> a) { return a.get("hosting") != null && a.get("backup") != null; }
+    /** A server is enough; backups can come later (then with Opnieuw opzetten). */
+    private static boolean serverReady(Map<String, Object> a) { return a.get("hosting") != null; }
 
     private static Map<String, Object> find(List<Map<String, Object>> l, String id) {
         if (id == null) return null;
@@ -308,7 +324,7 @@ public final class Aanbieder {
                         "openproviderUser", acc.get("openproviderUser") != null ? acc.get("openproviderUser") : "", "openproviderPass", mask(Json.str(acc, "openproviderPass")),
                         "adresUrl", acc.get("adresUrl") != null ? acc.get("adresUrl") : "", "mailFrom", mailFromOf(c, a)),
                 "checked", checked != null ? checked : Json.obj(),
-                "ready", Json.obj("bedrijf", companyReady(a), "accounts", accountsReady(a), "adres", nonEmpty(url), "server", serverReady(a)),
+                "ready", Json.obj("bedrijf", companyReady(a), "accounts", accountsOk(c, a), "adres", nonEmpty(url), "server", serverReady(a), "backup", a.get("backup") != null, "klanten", accountsReady(a)),
                 "hosting", hostingView(a, offers),
                 "hostingKeys", hostingKeys(a),
                 "server", server == null ? null : Json.obj("provider", server.get("provider"), "region", server.get("region"), "size", server.get("size"), "serverId", server.get("serverId"),
@@ -669,19 +685,21 @@ public final class Aanbieder {
         String mailFrom = Json.str(acc, "mailFrom");
         if (nonEmpty(mailFrom) && !EMAIL.matcher(mailFrom).matches()) throw new IllegalArgumentException("Het afzenderadres is geen geldig e-mailadres");
         a.put("accounts", acc);
+        // Alleen wat ingevuld is: een leeg veld is "later koppelen", geen fout.
         List<Object> checks = new ArrayList<>();
-        checks.add(checkScaleway(nz(Json.str(acc, "scalewaySecretKey")), nz(Json.str(acc, "scalewayOrgId"))));
-        checks.add(checkMollie(nz(Json.str(acc, "mollieKey"))));
-        checks.add(checkDesec(nz(Json.str(acc, "desecToken"))));
-        checks.add(checkSmtp(smtpOf(c, a)));
+        if (nonEmpty(Json.str(acc, "scalewaySecretKey")) || nonEmpty(Json.str(acc, "scalewayOrgId"))) checks.add(checkScaleway(nz(Json.str(acc, "scalewaySecretKey")), nz(Json.str(acc, "scalewayOrgId"))));
+        if (nonEmpty(Json.str(acc, "mollieKey"))) checks.add(checkMollie(Json.str(acc, "mollieKey")));
+        if (nonEmpty(Json.str(acc, "desecToken"))) checks.add(checkDesec(Json.str(acc, "desecToken")));
+        String smtp = smtpOf(c, a);
+        if (nonEmpty(smtp)) checks.add(checkSmtp(smtp));
         if (nonEmpty(Json.str(acc, "openproviderUser")) || nonEmpty(Json.str(acc, "openproviderPass"))) checks.add(checkOpenprovider(nz(Json.str(acc, "openproviderUser")), nz(Json.str(acc, "openproviderPass"))));
         if (nonEmpty(Json.str(acc, "adresUrl"))) checks.add(checkAdres(Json.str(acc, "adresUrl")));
         Map<String, Object> checked = Json.obj();
         for (Object x : checks) checked.put(Json.str(x, "id"), Json.path(x, "ok"));
         a.put("checked", checked);
-        boolean ready = accountsReady(a);
-        if (ready && "accounts".equals(a.get("step"))) a.put("step", "adres");
-        return Json.obj("ok", ready, "checks", checks, "step", a.get("step"));
+        boolean ok = accountsOk(c, a);
+        if (ok && "accounts".equals(a.get("step"))) a.put("step", "adres");
+        return Json.obj("ok", ok, "checks", checks, "step", a.get("step"), "klanten", accountsReady(a));
     }
 
     private static String nz(String v) { return v == null ? "" : v; }
@@ -933,10 +951,11 @@ public final class Aanbieder {
         String pct = Json.str(co, "vatPercent");
         if (nonEmpty(pct) && !"21".equals(pct)) env.add(new String[] {"BROKER_VAT_PERCENT", pct});
         if (Json.truthy(co.get("enforce"))) env.add(new String[] {"BROKER_ENFORCE", "1"});
-        env.add(new String[] {"MOLLIE_API_KEY", Json.str(acc, "mollieKey")});
-        env.add(new String[] {"DESEC_TOKEN", Json.str(acc, "desecToken")});
-        env.add(new String[] {"SCW_SECRET_KEY", Json.str(acc, "scalewaySecretKey")});
-        env.add(new String[] {"SCW_ORGANIZATION_ID", Json.str(acc, "scalewayOrgId")});
+        // Leeg = nog niet gekoppeld: de Dienst draait, en meldt wat er nog nodig is voor klanten.
+        env.add(new String[] {"MOLLIE_API_KEY", nz(Json.str(acc, "mollieKey"))});
+        env.add(new String[] {"DESEC_TOKEN", nz(Json.str(acc, "desecToken"))});
+        env.add(new String[] {"SCW_SECRET_KEY", nz(Json.str(acc, "scalewaySecretKey"))});
+        env.add(new String[] {"SCW_ORGANIZATION_ID", nz(Json.str(acc, "scalewayOrgId"))});
         env.add(new String[] {"BROKER_SMTP_URL", smtpOf(c, a)});
         if (nonEmpty(Json.str(acc, "openproviderUser")) && nonEmpty(Json.str(acc, "openproviderPass"))) {
             env.add(new String[] {"OPENPROVIDER_USERNAME", Json.str(acc, "openproviderUser")});
@@ -951,11 +970,13 @@ public final class Aanbieder {
         // Waar de server van de Dienst staat: alleen voor de subverwerkers in de voorbeeldteksten (src/broker/juridisch.ts).
         Map<String, Object> hosting = Json.map(a, "hosting");
         if (hosting != null) env.add(new String[] {"BROKER_HOSTING", Json.str(hosting, "provider") + " " + Json.str(hosting, "region")});
-        env.add(new String[] {"BROKER_BACKUP_ENDPOINT", Json.str(bk, "endpoint")});
-        env.add(new String[] {"BROKER_BACKUP_REGION", Json.str(bk, "region")});
-        env.add(new String[] {"BROKER_BACKUP_BUCKET", Json.str(bk, "bucket")});
-        env.add(new String[] {"BROKER_BACKUP_ACCESS_KEY", Json.str(bk, "accessKey")});
-        env.add(new String[] {"BROKER_BACKUP_SECRET_KEY", Json.str(bk, "secretKey")});
+        if (nonEmpty(Json.str(bk, "bucket"))) {
+            env.add(new String[] {"BROKER_BACKUP_ENDPOINT", Json.str(bk, "endpoint")});
+            env.add(new String[] {"BROKER_BACKUP_REGION", Json.str(bk, "region")});
+            env.add(new String[] {"BROKER_BACKUP_BUCKET", Json.str(bk, "bucket")});
+            env.add(new String[] {"BROKER_BACKUP_ACCESS_KEY", Json.str(bk, "accessKey")});
+            env.add(new String[] {"BROKER_BACKUP_SECRET_KEY", Json.str(bk, "secretKey")});
+        }
         Object at = a.get("envAt");
         if (Json.truthy(at)) env.add(new String[] {"BROKER_ENV_AT", Json.jsString(at)});
         return env;
@@ -1100,16 +1121,19 @@ public final class Aanbieder {
     public static Map<String, Object> opzetten(Map<String, Object> c, Deps deps) throws IOException {
         Map<String, Object> a = state(c);
         if (!companyReady(a)) throw new IllegalArgumentException("Vul eerst je bedrijfsgegevens in");
-        if (!accountsReady(a)) throw new IllegalArgumentException("Controleer eerst je accounts (stap 2)");
+        if (!accountsOk(c, a)) throw new IllegalArgumentException("Een sleutel die je invulde, werkt nog niet. Pas hem aan of maak het veld leeg.");
         if (!nonEmpty(Json.str(a, "url"))) throw new IllegalArgumentException("Kies eerst het adres van je Dienst");
         Map<String, Object> hosting = Json.map(a, "hosting");
         if (hosting == null) throw new IllegalArgumentException("Kies eerst waar de server van je Dienst komt");
-        if (a.get("backup") == null) throw new IllegalArgumentException("Kies eerst waar de back-ups komen");
         String hp = Json.str(hosting, "provider"), hr = Json.str(hosting, "region"), hs = Json.str(hosting, "size");
+        if (("scaleway".equals(hp) || autoBackup(a)) && !(nonEmpty(Json.str(a, "accounts", "scalewaySecretKey")) && nonEmpty(Json.str(a, "accounts", "scalewayOrgId"))
+                && Boolean.TRUE.equals(Json.path(a, "checked", "scaleway"))))
+            throw new IllegalArgumentException("scaleway".equals(hp) ? "Voor een server bij Scaleway is een werkende Scaleway-sleutel nodig"
+                    : "Voor de back-ups bij Scaleway is een werkende Scaleway-sleutel nodig. Koppel Scaleway, of begin zonder back-ups.");
         Map<String, Object> offer = find(deps.serverOffers(), hp);
         if (offer == null) throw new IllegalArgumentException("Onbekende aanbieder " + hp);
         Map<String, Object> where = region(offer, hr);
-        String key = Json.str(a, "accounts", "scalewaySecretKey"), org = Json.str(a, "accounts", "scalewayOrgId");
+        String key = nz(Json.str(a, "accounts", "scalewaySecretKey")), org = nz(Json.str(a, "accounts", "scalewayOrgId"));
         List<Object> steps = new ArrayList<>();
         boolean replace = nonEmpty(Json.str(a, "server", "serverId"));
         try {
@@ -1123,9 +1147,11 @@ public final class Aanbieder {
                 ensureBackupKey(a, key, org, deps);
                 steps.add(step("Sleutel voor de back-ups (werkt alleen in dit project)", true, null));
             }
-            ensureBucket(c, a, deps);
-            Map<String, Object> bv = backupView(a, deps);
-            steps.add(step("Back-upopslag bij " + Json.jsString(bv.get("name")) + " (" + Json.jsString(bv.get("regionLabel")) + "), 30 dagen niet te wissen", true, Json.str(a, "backup", "bucket")));
+            if (a.get("backup") != null) {
+                ensureBucket(c, a, deps);
+                Map<String, Object> bv = backupView(a, deps);
+                steps.add(step("Back-upopslag bij " + Json.jsString(bv.get("name")) + " (" + Json.jsString(bv.get("regionLabel")) + "), 30 dagen niet te wissen", true, Json.str(a, "backup", "bucket")));
+            } else steps.add(step("Nog geen back-ups: die kun je later regelen", true, null));
             if (!nonEmpty(Json.str(a, "secret"))) a.put("secret", EigenCrypto.randomKeyHex());
             deps.save();
             if (replace) {
@@ -1540,6 +1566,28 @@ public final class Aanbieder {
         return out;
     }
 
+    private static final java.util.regex.Pattern BEHEER_PAGE = java.util.regex.Pattern.compile("^[a-z]+(/[A-Za-z0-9_.-]{1,64})?$");
+    private static final java.util.regex.Pattern TICKET = java.util.regex.Pattern.compile("^[0-9a-f]{64}$");
+
+    /**
+     * Open the admin pages without a mail code: a one-time owner ticket via POST /v1/status/eigenaar-ticket (beheerTicketLink
+     * in TS). Older Dienst or a failure: the plain link.
+     */
+    public static Map<String, Object> beheerTicketLink(Map<String, Object> c, Object page) {
+        Map<String, Object> a = existing(c);
+        if (a == null || a.get("server") == null || !nonEmpty(Json.str(a, "url")) || !nonEmpty(Json.str(a, "secret"))) throw new IllegalArgumentException("Er draait geen Dienst");
+        String p = page instanceof String && BEHEER_PAGE.matcher((String) page).matches() ? (String) page : "overzicht";
+        String plain = BeheerLink.of(Json.str(a, "url"), p);
+        try {
+            Res r = http("POST", reach.base(Json.str(a, "url")) + "/v1/status/eigenaar-ticket", Http.headers("authorization", "Beheer " + beheerToken(Json.str(a, "secret"))), null, 8000);
+            Object t = r.ok() && r.json instanceof Map ? ((Map<?, ?>) r.json).get("ticket") : null;
+            if (t instanceof String && TICKET.matcher((String) t).matches()) return Json.obj("url", plain + "?ticket=" + t, "ticket", true);
+        } catch (IOException | RuntimeException e) {
+            // de gewone link
+        }
+        return Json.obj("url", plain, "ticket", false);
+    }
+
     /** Key figures of the Dienst via GET /v1/status/overzicht (dienstOverzicht in TS); null when that fails. */
     private static Object dienstOverzicht(Map<String, Object> a) {
         try {
@@ -1557,7 +1605,7 @@ public final class Aanbieder {
     public static Map<String, Object> toepassen(Map<String, Object> c, Deps deps) throws IOException {
         Map<String, Object> a = existing(c);
         if (a == null || a.get("server") == null || !nonEmpty(Json.str(a, "url")) || !nonEmpty(Json.str(a, "secret"))) throw new IllegalArgumentException("Er draait geen Dienst");
-        if (!companyReady(a) || !accountsReady(a)) throw new IllegalArgumentException("Controleer eerst je bedrijfsgegevens en accounts");
+        if (!companyReady(a) || !accountsOk(c, a)) throw new IllegalArgumentException("Controleer eerst je bedrijfsgegevens en accounts");
         Map<String, Object> dep = Json.map(a, "deployed");
         if (dep != null && !sha(shapeOf(a)).equals(Json.str(dep, "shape"))) throw new IllegalArgumentException("Hiervoor is een nieuwe server nodig: kies Opnieuw opzetten");
         List<String[]> env = instelbaarEnv(c, a);

@@ -170,6 +170,28 @@ function newSession(ctx: Ctx, s: StaffRow, how: string, ip: string) {
   return { token, staff: staffView(ctx, fresh), permissions: PERMISSIONS[fresh.role] };
 }
 
+// ───────── Inloggen vanuit de console van de eigenaar ─────────
+
+/**
+ * Eenmalige inlogbewijzen voor de eigenaar, uitgegeven via POST /v1/status/eigenaar-ticket (alleen met het beheertoken
+ * van de console, dat in de kluis van de eigenaar staat, achter diens vingerafdruk of wachtwoordzin). Zo opent "Beheer"
+ * in de app of de console meteen, zonder mailcode of authenticator. Een minuut geldig, één keer te gebruiken, alleen in
+ * het geheugen: na een herstart vraagt de console gewoon een nieuwe.
+ */
+const TICKET_MS = 60_000;
+const tickets = new Map<string, { staffId: string; expires: number }>();
+
+/** Een inlogbewijs voor de (eerste) eigenaar, of null als er nog geen eigenaar is. */
+export function issueOwnerTicket(ctx: Ctx): string | null {
+  const s = ctx.db.prepare("SELECT id FROM staff WHERE role = 'eigenaar' ORDER BY created_at LIMIT 1").get() as { id: string } | undefined;
+  if (!s) return null;
+  const now = Date.now();
+  for (const [k, v] of tickets) if (v.expires < now) tickets.delete(k);
+  const t = crypto.randomBytes(32).toString("hex");
+  tickets.set(sha256(t), { staffId: s.id, expires: now + TICKET_MS });
+  return t;
+}
+
 // ───────── Routes: inloggen en eigen account ─────────
 
 type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
@@ -231,6 +253,18 @@ export function registerStaffAuth(app: FastifyInstance, ctx: Ctx, httpError: Htt
     const devices = keysOf(ctx, s.id).length;
     const methods = [...(s.totp_enc ? ["totp"] : []), ...(devices ? ["device"] : [])];
     return { pending, next: methods.length ? "second" : "enrol", methods, staff: { email: s.email, name: s.name, role: s.role } };
+  });
+
+  // Inloggen met een inlogbewijs van de console van de eigenaar (zie issueOwnerTicket).
+  app.post<{ Body: { ticket?: string } }>("/v1/admin/auth/ticket", async (req, reply) => {
+    if (!limits.verifyIp.ok(req.ip)) return httpError(reply, 429, "Te veel pogingen. Wacht even en probeer het dan opnieuw.");
+    const t = String(req.body?.ticket ?? "").toLowerCase();
+    const h = /^[0-9a-f]{64}$/.test(t) ? sha256(t) : "";
+    const x = h ? tickets.get(h) : undefined;
+    if (h) tickets.delete(h);
+    const s = x && x.expires >= Date.now() ? getStaff(ctx, x.staffId) : undefined;
+    if (!s) return httpError(reply, 401, "Deze inloglink is verlopen. Open het beheer opnieuw vanuit de app.");
+    return newSession(ctx, s, "app", req.ip);
   });
 
   // Uitdaging voor de toestelsleutel (inloggen of instellen). Elke uitdaging is eenmalig.

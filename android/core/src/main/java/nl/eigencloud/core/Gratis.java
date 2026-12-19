@@ -461,9 +461,13 @@ public final class Gratis {
             Map<String, Object> f = Json.map(a, "keys", "exoscale");
             Aanbieder.saveBackup(c, Json.obj("provider", "exoscale", "region", region, "accessKey", Json.str(f, "apiKey"), "secretKey", Json.str(f, "apiSecret")), deps);
             backupUitleg = info.backupUitleg;
-        } else {
+        } else if (a.get("backup") != null || (Json.str(a, "accounts", "scalewaySecretKey") != null && !Json.str(a, "accounts", "scalewaySecretKey").isEmpty()
+                && Boolean.TRUE.equals(Json.path(a, "checked", "scaleway")))) {
             Aanbieder.saveBackup(c, Json.obj("provider", "scaleway", "region", Aanbieder.BACKUP_REGION), deps);
             backupUitleg = info.backupUitleg;
+        } else {
+            // Nog geen Scaleway: eerst zonder back-ups beginnen (zoals gratis.ts).
+            backupUitleg = "Je begint zonder back-ups. Koppel later Scaleway (gratis account) en kies dan de back-ups bij Server en back-ups; daarna Opnieuw opzetten.";
         }
         long t = now();
         Map<String, Object> oud = Json.map(a, "proef");

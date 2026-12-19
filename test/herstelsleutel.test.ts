@@ -95,7 +95,7 @@ test("herstelsleutel: één groep vragen, fout, terug, later en goed; Dienst-klu
   await app.close();
 });
 
-test("kluis zonder wachtwoordzin: de herstelsleutel opent hem, later controleren kan niet", async () => {
+test("kluis zonder wachtwoordzin: de herstelsleutel opent hem, later controleren mag", async () => {
   fs.rmSync(process.env.EIGEN_VAULT!, { force: true });
   const app = await buildConsole();
   const c = client(app);
@@ -104,8 +104,8 @@ test("kluis zonder wachtwoordzin: de herstelsleutel opent hem, later controleren
   assert.equal((await c("GET", "/api/state")).json.keyLock, true);
   const k = (await c("GET", "/api/key")).json;
   const later = await c("POST", "/api/key/later");
-  assert.equal(later.status, 400);
-  assert.match(later.json.error, /enige reservesleutel/);
+  assert.equal(later.status, 200);
+  assert.equal((await c("GET", "/api/config")).json.keyCheck, "later");
   assert.equal((await c("POST", "/api/lock")).status, 200);
   const wrong = await c("POST", "/api/unlock", { passphrase: "vier losse woorden hier" });
   assert.equal(wrong.status, 401);

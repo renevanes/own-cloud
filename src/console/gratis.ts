@@ -423,9 +423,12 @@ export async function proef(c: AdminConfig, b: { provider?: string; fields?: Rec
     const f = a.keys?.exoscale ?? {};
     aan.saveBackup(c, { provider: "exoscale", region: kies.region, accessKey: f.apiKey, secretKey: f.apiSecret }, deps);
     backupUitleg = info.backupUitleg;
-  } else {
+  } else if (a.backup || (a.accounts?.scalewaySecretKey && a.checked?.scaleway === true)) {
     aan.saveBackup(c, { provider: "scaleway", region: aan.BACKUP_REGION }, deps);
     backupUitleg = info.backupUitleg;
+  } else {
+    // Nog geen Scaleway: eerst zonder back-ups beginnen. Koppel je Scaleway later, dan kies je de back-ups bij de server.
+    backupUitleg = "Je begint zonder back-ups. Koppel later Scaleway (gratis account) en kies dan de back-ups bij Server en back-ups; daarna Opnieuw opzetten.";
   }
   const t = now();
   const zelfde = a.proef?.provider === id;

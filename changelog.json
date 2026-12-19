@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.23",
+    "date": "2026-12-19",
+    "changes": [
+      "Aanbieder worden gaat veel sneller: je Dienst start al met een naam, een adres en een server. Scaleway, Mollie, deSEC, mail en back-ups kun je later koppelen, als je klanten wilt aannemen.",
+      "Het beheer van je Dienst opent vanuit de app meteen, zonder code per mail of authenticator-app.",
+      "Je herstelsleutel opschrijven en controleren kan later; de app herinnert je eraan.",
+      "Het startscherm laat de keuzes duidelijker zien: een eigen cloud, aanbieder worden of herstellen.",
+      "Bij je bedrijfsgegevens zijn alleen je naam en e-mailadres nodig; adres, KvK en btw kunnen later."
+    ]
+  },
+  {
     "version": "1.22",
     "date": "2026-12-18",
     "changes": [

@@ -346,18 +346,24 @@ public final class Benodigdheden {
             Map<String, Object> ga = Json.map(a, "gratisAdres");
             if (ga != null && host != null && host.equals(Json.str(ga, "naam")) && !Json.truthy(ga.get("klaar")) && ns != null && Doh.nsMatch(ns.values, DESEC_NS)) { ga.put("klaar", true); save(deps); }
         }
-        long klaar = 0, totaal = 0;
+        // Wat pas nodig is voor klanten (LATER in benodigdheden.ts): je Dienst kan zonder al draaien.
+        long klaar = 0, totaal = 0, kKlaar = 0, kTotaal = 0;
         for (Object x : uit) {
+            boolean later = LATER.contains(Json.str(x, "id"));
+            Json.asMap(x).put("later", later);
             if (Json.truthy(Json.path(x, "optioneel"))) continue;
-            totaal++;
-            if ("ok".equals(Json.str(x, "status"))) klaar++;
+            boolean ok = "ok".equals(Json.str(x, "status"));
+            if (later) { kTotaal++; if (ok) kKlaar++; } else { totaal++; if (ok) klaar++; }
         }
         return Json.obj("items", uit, "klaar", klaar, "totaal", totaal, "links", links(), "at", System.currentTimeMillis(),
+                "klanten", Json.obj("klaar", kKlaar, "totaal", kTotaal),
                 "modus", Gratis.modus(c),
                 "kosten", gratis ? gratisKosten(a, na, pv) : null,
                 "waarschuwing", pv != null && pv.get("waarschuwing") != null ? Json.obj("titel", pv.get("titel"), "tekst", pv.get("waarschuwing"), "provider", pv.get("provider")) : null,
                 "proefAanbieders", gratis ? proefAanbieders(deps) : null);
     }
+
+    private static final java.util.Set<String> LATER = new java.util.HashSet<>(java.util.Arrays.asList("scaleway", "mollie", "mail", "desec", "voorwaarden"));
 
     private static void save(Aanbieder.Deps deps) {
         try { deps.save(); } catch (IOException ignored) { /* volgende keer */ }

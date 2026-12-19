@@ -118,7 +118,7 @@ export function migrate(a: AanbiederState): AanbiederState {
   if (!a.hosting && (a.server || a.removed || a.backup?.bucket)) {
     a.hosting = { provider: a.server?.provider ?? "scaleway", region: a.server?.region ?? SERVER_REGION, size: a.server?.size ?? SERVER_SIZE, monthly: null };
   }
-  if (a.step === "opzetten" && (!a.hosting || !a.backup)) a.step = "server";
+  if (a.step === "opzetten" && !a.hosting) a.step = "server";
   return a;
 }
 
@@ -184,9 +184,20 @@ export function adressenDns(c: AdminConfig) {
   return dnsFor(c, a, a?.adressen?.host ?? null);
 }
 
+/** Alles gekoppeld en werkend: klaar om klanten aan te nemen. */
 const accountsReady = (a: AanbiederState) => ["scaleway", "mollie", "desec", "smtp"].every((k) => a.checked?.[k] === true) && a.checked?.adres !== false;
+/**
+ * Genoeg om de Dienst op te zetten: wat je invulde, werkt. Scaleway, Mollie, deSEC en mail mogen nog leeg zijn; die zijn
+ * pas nodig voor klanten (en Scaleway voor een server of back-ups bij Scaleway, zie opzetten).
+ */
+const accountsOk = (c: AdminConfig, a: AanbiederState) => {
+  const acc = a.accounts ?? {};
+  const filled: Record<string, boolean> = { scaleway: !!acc.scalewaySecretKey, mollie: !!acc.mollieKey, desec: !!acc.desecToken, smtp: !!smtpOf(c, a) };
+  return Object.keys(filled).every((k) => !filled[k] || a.checked?.[k] === true) && a.checked?.adres !== false;
+};
 const companyReady = (a: AanbiederState) => !!(a.company?.name && a.company.email);
-const serverReady = (a: AanbiederState) => !!(a.hosting && a.backup);
+/** Een server is genoeg; back-ups kunnen later (dan met Opnieuw opzetten). */
+const serverReady = (a: AanbiederState) => !!a.hosting;
 
 /** Aanbieders en opslag uit de registry (de console geeft ze mee; in tests met een nep-S3). */
 export interface Offers {
@@ -237,7 +248,7 @@ export function view(c: AdminConfig, o: Offers) {
       adresUrl: acc.adresUrl ?? "", mailFrom: mailFromOf(c, a),
     },
     checked: a.checked ?? {},
-    ready: { bedrijf: companyReady(a), accounts: accountsReady(a), adres: !!a.url, server: serverReady(a) },
+    ready: { bedrijf: companyReady(a), accounts: accountsOk(c, a), adres: !!a.url, server: serverReady(a), backup: !!a.backup, klanten: accountsReady(a) },
     hosting: hostingView(a, o),
     /** Aanbieders waarvoor de Dienst eigen inloggegevens heeft (Scaleway: altijd, via Accounts). */
     hostingKeys: ["scaleway", ...Object.keys(a.keys ?? {}).filter((k) => k !== "scaleway")],
@@ -512,18 +523,20 @@ export async function saveAccounts(c: AdminConfig, b: Record<string, unknown>) {
   }
   if (acc.mailFrom && !EMAIL.test(acc.mailFrom)) throw new Error("Het afzenderadres is geen geldig e-mailadres");
   a.accounts = acc;
-  const checks: Check[] = await Promise.all([
-    checkScaleway(acc.scalewaySecretKey ?? "", acc.scalewayOrgId ?? ""),
-    checkMollie(acc.mollieKey ?? ""),
-    checkDesec(acc.desecToken ?? ""),
-    checkSmtp(smtpOf(c, a)),
-  ]);
+  // Alleen wat ingevuld is: een leeg veld is "later koppelen", geen fout.
+  const smtp = smtpOf(c, a);
+  const checks: Check[] = (await Promise.all([
+    acc.scalewaySecretKey || acc.scalewayOrgId ? checkScaleway(acc.scalewaySecretKey ?? "", acc.scalewayOrgId ?? "") : null,
+    acc.mollieKey ? checkMollie(acc.mollieKey) : null,
+    acc.desecToken ? checkDesec(acc.desecToken) : null,
+    smtp ? checkSmtp(smtp) : null,
+  ])).filter((x): x is Check => !!x);
   if (acc.openproviderUser || acc.openproviderPass) checks.push(await checkOpenprovider(acc.openproviderUser ?? "", acc.openproviderPass ?? ""));
   if (acc.adresUrl) checks.push(checkAdres(acc.adresUrl));
   a.checked = Object.fromEntries(checks.map((x) => [x.id, x.ok]));
-  const ready = accountsReady(a);
-  if (ready && a.step === "accounts") a.step = "adres";
-  return { ok: ready, checks, step: a.step };
+  const ok = accountsOk(c, a);
+  if (ok && a.step === "accounts") a.step = "adres";
+  return { ok, checks, step: a.step, klanten: accountsReady(a) };
 }
 
 // ───────── 3. Adres ─────────
@@ -723,15 +736,16 @@ export function dienstEnv(c: AdminConfig, a: AanbiederState): [string, string][]
   if (co.vat) env.push(["BROKER_COMPANY_VAT", co.vat]);
   if (co.vatPercent && co.vatPercent !== "21") env.push(["BROKER_VAT_PERCENT", co.vatPercent]);
   if (co.enforce) env.push(["BROKER_ENFORCE", "1"]);
-  env.push(["MOLLIE_API_KEY", acc.mollieKey!], ["DESEC_TOKEN", acc.desecToken!], ["SCW_SECRET_KEY", acc.scalewaySecretKey!], ["SCW_ORGANIZATION_ID", acc.scalewayOrgId!], ["BROKER_SMTP_URL", smtpOf(c, a)]);
+  // Leeg = nog niet gekoppeld: de Dienst draait, en meldt wat er nog nodig is voor klanten.
+  env.push(["MOLLIE_API_KEY", acc.mollieKey ?? ""], ["DESEC_TOKEN", acc.desecToken ?? ""], ["SCW_SECRET_KEY", acc.scalewaySecretKey ?? ""], ["SCW_ORGANIZATION_ID", acc.scalewayOrgId ?? ""], ["BROKER_SMTP_URL", smtpOf(c, a)]);
   if (acc.openproviderUser && acc.openproviderPass) env.push(["OPENPROVIDER_USERNAME", acc.openproviderUser], ["OPENPROVIDER_PASSWORD", acc.openproviderPass]);
   // De adressendienst op deze server gaat voor een ingevuld adres: de Dienst praat er rechtstreeks mee.
   if (a.adressen) env.push(["BROKER_ADRES_URL", ADRESSEN_LOCAL], ["BROKER_ADRES_PUBLIEK", `https://${a.adressen.host}`], ["BROKER_BACKUP_ADRESSEN", "/adressen/adressen.sqlite"]);
   else if (acc.adresUrl) env.push(["BROKER_ADRES_URL", acc.adresUrl]);
   // Waar de server van de Dienst staat: alleen voor de subverwerkers in de voorbeeldteksten (src/broker/juridisch.ts).
   if (a.hosting) env.push(["BROKER_HOSTING", `${a.hosting.provider} ${a.hosting.region}`]);
-  const bk = a.backup!;
-  env.push(["BROKER_BACKUP_ENDPOINT", bk.endpoint], ["BROKER_BACKUP_REGION", bk.region], ["BROKER_BACKUP_BUCKET", bk.bucket!], ["BROKER_BACKUP_ACCESS_KEY", bk.accessKey!], ["BROKER_BACKUP_SECRET_KEY", bk.secretKey!]);
+  const bk = a.backup;
+  if (bk?.bucket) env.push(["BROKER_BACKUP_ENDPOINT", bk.endpoint], ["BROKER_BACKUP_REGION", bk.region], ["BROKER_BACKUP_BUCKET", bk.bucket!], ["BROKER_BACKUP_ACCESS_KEY", bk.accessKey!], ["BROKER_BACKUP_SECRET_KEY", bk.secretKey!]);
   if (a.envAt) env.push(["BROKER_ENV_AT", String(a.envAt)]);
   return env;
 }
@@ -853,15 +867,16 @@ function providerFor(c: AdminConfig, a: AanbiederState, id: string): Provider {
 export async function opzetten(c: AdminConfig, deps: Deps) {
   const a = state(c);
   if (!companyReady(a)) throw new Error("Vul eerst je bedrijfsgegevens in");
-  if (!accountsReady(a)) throw new Error("Controleer eerst je accounts (stap 2)");
+  if (!accountsOk(c, a)) throw new Error("Een sleutel die je invulde, werkt nog niet. Pas hem aan of maak het veld leeg.");
   if (!a.url) throw new Error("Kies eerst het adres van je Dienst");
   if (!a.hosting) throw new Error("Kies eerst waar de server van je Dienst komt");
-  if (!a.backup) throw new Error("Kies eerst waar de back-ups komen");
+  if ((a.hosting.provider === "scaleway" || autoBackup(a)) && !(a.accounts?.scalewaySecretKey && a.accounts.scalewayOrgId && a.checked?.scaleway === true))
+    throw new Error(a.hosting.provider === "scaleway" ? "Voor een server bij Scaleway is een werkende Scaleway-sleutel nodig" : "Voor de back-ups bij Scaleway is een werkende Scaleway-sleutel nodig. Koppel Scaleway, of begin zonder back-ups.");
   const hosting = a.hosting;
   const offer = deps.serverOffers().find((o) => o.id === hosting.provider);
   if (!offer) throw new Error(`Onbekende aanbieder ${hosting.provider}`);
   const where = offer.regions.find((r) => r.id === hosting.region);
-  const key = a.accounts!.scalewaySecretKey!, org = a.accounts!.scalewayOrgId!;
+  const key = a.accounts?.scalewaySecretKey ?? "", org = a.accounts?.scalewayOrgId ?? "";
   const steps: StepResult[] = [];
   const replace = !!a.server?.serverId;
   try {
@@ -875,9 +890,11 @@ export async function opzetten(c: AdminConfig, deps: Deps) {
       await ensureBackupKey(a, key, org, deps);
       steps.push({ label: "Sleutel voor de back-ups (werkt alleen in dit project)", ok: true });
     }
-    await ensureBucket(c, a, deps);
-    const bv = backupView(a, deps)!;
-    steps.push({ label: `Back-upopslag bij ${bv.name} (${bv.regionLabel}), 30 dagen niet te wissen`, ok: true, detail: a.backup.bucket });
+    if (a.backup) {
+      await ensureBucket(c, a, deps);
+      const bv = backupView(a, deps)!;
+      steps.push({ label: `Back-upopslag bij ${bv.name} (${bv.regionLabel}), 30 dagen niet te wissen`, ok: true, detail: a.backup.bucket });
+    } else steps.push({ label: "Nog geen back-ups: die kun je later regelen", ok: true });
     a.secret ??= randomKeyHex();
     deps.save();
     if (replace) {
@@ -1177,6 +1194,22 @@ export async function status(c: AdminConfig, deps: Pick<Deps, "save">) {
     retired: (a.retired ?? []).length, adressen: await adressenStatus(c, a), overzicht };
 }
 
+/**
+ * Het beheer openen zonder mailcode: een eenmalig inlogbewijs voor de eigenaar via POST /v1/status/eigenaar-ticket
+ * (met het beheertoken). Kent de Dienst dat nog niet (oudere versie) of lukt het niet, dan de gewone link.
+ */
+export async function beheerTicketLink(c: AdminConfig, page: unknown) {
+  const a = existing(c);
+  if (!a?.server || !a.url || !a.secret) throw new Error("Er draait geen Dienst");
+  const p = typeof page === "string" && /^[a-z]+(\/[A-Za-z0-9_.-]{1,64})?$/.test(page) ? page : "overzicht";
+  const plain = { url: beheerLink(a.url, p), ticket: false };
+  try {
+    const r = await http(`${aanbiederNet.reach(a.url)}/v1/status/eigenaar-ticket`, { method: "POST", headers: { authorization: `Beheer ${beheerToken(a.secret)}` } }, 8000);
+    const t = r.ok ? (r.json as { ticket?: unknown } | null)?.ticket : null;
+    return typeof t === "string" && /^[0-9a-f]{64}$/.test(t) ? { url: `${plain.url}?ticket=${t}`, ticket: true } : plain;
+  } catch { return plain; }
+}
+
 /** Kerncijfers van de Dienst (klanten, omzet deze maand, open hulpvragen) via GET /v1/status/overzicht; null als dat niet kan. */
 async function dienstOverzicht(a: AanbiederState) {
   try {
@@ -1193,7 +1226,7 @@ async function dienstOverzicht(a: AanbiederState) {
 export async function toepassen(c: AdminConfig, deps: Pick<Deps, "save">) {
   const a = existing(c);
   if (!a?.server || !a.url || !a.secret) throw new Error("Er draait geen Dienst");
-  if (!companyReady(a) || !accountsReady(a)) throw new Error("Controleer eerst je bedrijfsgegevens en accounts");
+  if (!companyReady(a) || !accountsOk(c, a)) throw new Error("Controleer eerst je bedrijfsgegevens en accounts");
   if (a.deployed && sha(shapeOf(a)) !== a.deployed.shape) throw new Error("Hiervoor is een nieuwe server nodig: kies Opnieuw opzetten");
   const env = instelbaarEnv(c, a);
   const at = Math.max(Date.now(), (a.envAt ?? 0) + 1);

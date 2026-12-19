@@ -116,10 +116,15 @@ test("aanbieder worden zonder eigen cloud: eigen DNS, Je dienst, hersteltest en 
     r = await c("POST", "/api/aanbieder/bedrijf", { name: "ESAPE", address: "Coolsingel 1\n3011 AD Rotterdam", kvk: "12345678", email: "support@esape.nl" });
     assert.equal(r.status, 200, r.text);
     r = await c("POST", "/api/aanbieder/accounts", { scalewaySecretKey: SCW_KEY, scalewayOrgId: ORG, mollieKey: "test_mollie", desecToken: "desec-dienst" });
-    assert.equal(r.json.ok, false, "zonder cloud is er geen mailserver vanzelf");
-    assert.match(r.json.checks.find((x: any) => x.id === "smtp").detail, /Vul een mailserver in/);
+    // Zonder cloud is er geen mailserver vanzelf: beginnen kan, klanten aannemen nog niet.
+    assert.equal(r.json.ok, true, JSON.stringify(r.json.checks));
+    assert.equal(r.json.klanten, false, "zonder mail nog niet klaar voor klanten");
+    assert.equal(r.json.checks.find((x: any) => x.id === "smtp"), undefined, "een lege mailserver is later, geen fout");
+    assert.equal(r.json.step, "adres");
+    assert.equal((await c("POST", "/api/aanbieder/stap", { step: "accounts" })).status, 200);
     r = await c("POST", "/api/aanbieder/accounts", { smtpUrl: `smtp://127.0.0.1:${smtp.port}` });
     assert.equal(r.json.ok, true, JSON.stringify(r.json.checks));
+    assert.equal(r.json.klanten, true);
     let v = (await c("GET", "/api/aanbieder")).json;
     assert.equal(v.accounts.smtpFromCloud, false);
     r = await c("POST", "/api/aanbieder/adres", {});

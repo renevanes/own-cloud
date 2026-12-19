@@ -1047,7 +1047,17 @@ async function account() {
 // ───────── Start ─────────
 
 fetch("/v1/brand").then((r) => r.json()).then(applyBrand).catch(() => {});
-start();
+// Geopend vanuit de app of console van de eigenaar met een eenmalig inlogbewijs (#/overzicht?ticket=…): meteen
+// inloggen, zonder mailcode. Het bewijs gaat daarna uit het adres.
+(async () => {
+  const m = /[?&]ticket=([0-9a-f]{64})/i.exec(location.hash);
+  if (m) {
+    history.replaceState(null, "", location.hash.replace(/[?&]ticket=[0-9a-f]{64}/i, "") || "#/overzicht");
+    try { return await loggedIn(await api("/v1/admin/auth/ticket", { body: { ticket: m[1] }, login: true })); }
+    catch (e) { if (!token) { renderLogin(); toast(e.message, true); return; } }
+  }
+  start();
+})();
 
 
 // ───────── Op de openbare lijst van aanbieders ─────────
