@@ -469,7 +469,7 @@ public final class Ics {
         List<String> out = new ArrayList<>();
         if (text == null) return out;
         String t = text;
-        if (!t.isEmpty() && t.charAt(0) == '﻿') t = t.substring(1);
+        if (!t.isEmpty() && t.charAt(0) == '\uFEFF') t = t.substring(1);
         for (String raw : t.split("\r\n|\n|\r", -1)) {
             if (!raw.isEmpty() && (raw.charAt(0) == ' ' || raw.charAt(0) == '\t') && !out.isEmpty()) {
                 out.set(out.size() - 1, out.get(out.size() - 1) + raw.substring(1));
