@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.26",
+    "date": "2026-12-19",
+    "changes": [
+      "De webapp werkt weer zonder internet, ook met de nieuwe weergave-instellingen"
+    ]
+  },
+  {
     "version": "1.25",
     "date": "2026-12-19",
     "changes": [
