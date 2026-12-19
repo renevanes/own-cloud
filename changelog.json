@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.24",
+    "date": "2026-12-19",
+    "changes": [
+      "Een eigen cloud opzetten gaat sneller: het domein koppelen en het meldadres kun je overslaan en later regelen.",
+      "Bij Waar draait je cloud? staan je drie keuzes nu duidelijk op een rij: bij een aanbieder, zelf met één sleutel, of zelf per onderdeel."
+    ]
+  },
+  {
     "version": "1.23",
     "date": "2026-12-19",
     "changes": [

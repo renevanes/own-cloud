@@ -382,7 +382,7 @@ function renderCreate(upgrade = false) {
   root.innerHTML = wizardShell("jij", `
     ${upgrade ? `<p><a class="link" href="#aanbieder">Terug naar je dienst</a></p>` : ""}
     <h1>Jij en je adres</h1>
-    <p class="lead">Je cloud krijgt een eigen adres op internet. Daaraan hangen je mailadres en de link naar je cloud.</p>
+    <p class="lead">Je cloud krijgt een eigen adres op internet. Daaraan hangen je mailadres en de link naar je cloud. Meer is nu niet nodig; de rest kan later.</p>
     <form class="fields" id="f">
       <fieldset class="radios">
         <label class="check"><input type="radio" name="domainMode" value="own" checked> Ik heb een eigen domein</label>
@@ -393,7 +393,9 @@ function renderCreate(upgrade = false) {
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password" required><small>Minstens 10 tekens. Dit gebruik je dagelijks, ook op je telefoon.</small></label>
+      <details id="alertBox"><summary>Meldingen bij problemen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label>Meldingen bij problemen naar<input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
+      </div></details>
       ${upgrade ? "" : vaultFields("Kluis van deze console")}
       <p class="msg"></p>
       <div class="next"><button class="btn primary">Verder</button></div>
@@ -408,6 +410,7 @@ function renderCreate(upgrade = false) {
     $("#domSuffix").hidden = m !== "free";
     $("#domHint").textContent = DOMAIN_HINTS[m];
     f.alertEmail.required = m === "free";
+    if (m === "free") $("#alertBox").open = true;
     $("#alertHint").textContent = m === "free" ? "Nodig: hiermee maakt de console je gratis deSEC-account aan. Gebruik een adres buiten je nieuwe domein." : "Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.";
     $("#at").textContent = "@" + (full() || "…");
     $("#avail").textContent = "";
@@ -697,6 +700,12 @@ async function stepRegelen() {
   root.innerHTML = wizardShell("regelen", `
     <h1>Waar draait je cloud?</h1>
     <p class="lead">Je cloud heeft servers, opslag voor back-ups en een manier om mail te versturen nodig. ${info ? "Dat kunnen wij voor je regelen, of de app zet het klaar bij een aanbieder van jezelf." : "De app zet dat zelf voor je klaar."} Je gegevens zijn altijd versleuteld met jouw sleutel${info ? "; ook de dienst kan ze niet lezen" : ""}.</p>
+    <div class="panel" style="margin:0 0 18px"><b>Je keuzes</b>
+      <ul style="margin:6px 0 0;padding-left:1.2em">
+        ${info ? `<li><b>Bij ${esc(info.name)}</b>: het snelst. Geen accounts of sleutels, één bedrag per maand.</li>` : ""}
+        <li><b>Zelf hosten met één sleutel</b>: je opent een account bij Scaleway en plakt één sleutel; de app regelt de rest.</li>
+        <li><b>Zelf per onderdeel</b>: voor wie aanbieders wil combineren. Onderaan de pagina.</li>
+      </ul><small class="muted">Overstappen kan later altijd, met al je gegevens.</small></div>
     ${q ? quickHtml + dienstHtml : dienstHtml + quickHtml}
     <p class="advanced"><button class="link" id="zelf">Zelf per onderdeel kiezen</button> <span class="muted">— voor wie aanbieders wil combineren (${esc([...new Set([...state.offers.servers, ...state.offers.stores].map((o) => o.name.split(" ")[0]))].join(", "))})</span></p>`);
   $("#zelf").onclick = async () => { if (q) await api("/api/quick/off", { method: "POST" }); config = await api("/api/config"); go("opslag"); };
@@ -1158,7 +1167,9 @@ async function stepDns() {
     <div id="dnsCheck"></div>`}
     <div id="signup"></div>
     <div id="nsBox"></div>
-    <div class="next"><button class="btn primary" id="nx" ${config.dnsMode ? "" : "disabled"}>Verder</button></div>`);
+    <div class="next"><button class="btn primary" id="nx" ${config.dnsMode ? "" : "disabled"}>Verder</button>${config.dnsMode ? "" : `<button type="button" class="link quiet" id="dLater">Later doen</button>`}</div>
+    ${config.dnsMode ? "" : `<p class="muted" style="margin:0"><small>Je cloud kan ook zonder starten. Je mail en je adres werken pas als het domein gekoppeld is; dat regel je later bij Instellingen.</small></p>`}`);
+  $("#dLater")?.addEventListener("click", () => go(nextOf("domein")));
   const done = (r) => { $("#nx").disabled = false; nsPanel(r, d, "deSEC"); };
   if (free) {
     if (config.dnsMode === "desec") api("/api/dns/check").then((r) => nsPanel({ ...r, delegated: true }, d, "deSEC")).catch(() => {});
