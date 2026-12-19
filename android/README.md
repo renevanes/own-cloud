@@ -10,6 +10,7 @@ Een app voor je eigen cloud, zonder Google Play-diensten of Firebase. Twee delen
 | Agenda | Je cloud-agenda verschijnt als agenda *Eigen Cloud* in de agenda-app van je telefoon, met herinneringen. Alleen lezen: wijzigen doe je in de app. |
 | Meldingen | Nieuwe mail, en als er iets mis is met je cloud. De app kijkt zelf elk kwartier en meteen bij openen (er is geen Google-push), dus een melding kan tot een kwartier later komen. |
 | Op deze telefoon | Je Google-agenda bekijken en wijzigen met een eigen reservekopie, je galerij, *Uit Google Foto's halen* (Takeout-zips kiezen; de app leest ze op de telefoon en zet de foto's met datum en plaats in je cloud), je foto's uit je cloud, en hoeveel ruimte de app inneemt. Agenda en galerij werken ook zonder cloud. Op het startscherm en bij *Over*. |
+| Gmail op deze telefoon | Je Gmail lezen, zoeken en versturen op de telefoon, ook zonder internet, rechtstreeks met Gmail via een app-wachtwoord van Google (los van je cloud). Het wachtwoord staat versleuteld in de beveiligde hardware van de telefoon. Nog nieuw: nog niet op een echte telefoon getest. |
 | Delen | *Delen → Eigen Cloud* vanuit de galerij of een andere app. |
 | Downloads en uploads | Bijlagen en foto's downloaden naar *Downloads*; bestanden kiezen voor import of upload. |
 

@@ -110,6 +110,24 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Gmail op deze telefoon: rechtstreeks met imap.gmail.com en smtp.gmail.com (app-wachtwoord), zonder je cloud -->
+        <activity
+            android:name=".GmailActivity"
+            android:exported="false"
+            android:label="Gmail op deze telefoon"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".GmailJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <provider
+            android:name=".GmailFiles"
+            android:authorities="nl.eigencloud.app.gmailfiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />

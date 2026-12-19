@@ -359,6 +359,13 @@ public final class MainActivity extends Activity {
             main.post(() -> OnPhoneActivity.open(MainActivity.this, hash));
         }
 
+        /** "Gmail op deze telefoon": je Gmail rechtstreeks op de telefoon, los van je cloud. */
+        @JavascriptInterface
+        public void openGmail() {
+            if (!trusted()) return;
+            main.post(() -> GmailActivity.open(MainActivity.this));
+        }
+
         /** Voor aanbieders: het beheer van je Eigen Cloud Dienst openen. Bij een fout komt er een event {type:"dienst", error}. */
         @JavascriptInterface
         public void openDienst(String url) {
@@ -452,7 +459,7 @@ public final class MainActivity extends Activity {
                 Biometrics.forget(c);
                 if ("all".equals(scope)) {
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
-                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); }).start();
+                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Prefs.get(c).edit().clear().apply();
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();

@@ -140,6 +140,9 @@ run telefoon-golden.ts-controle npx tsx scripts/telefoon-golden.ts controleer "$
 jrun AgendaBackupTest
 jrun TakeoutTest
 jrun FotoCacheTest
+# Gmail op deze telefoon: MIME/HTML/opbouw zonder netwerk, daarna sync tegen een nep-Gmail (IMAP + SMTP) met echte SQLite.
+jrun GmailMimeTest
+jrun GmailSyncTest SQLITE_BRIDGE="$HERE/src/test/node/sqlite-bridge.cjs"
 
 echo "== Wachten op de cluster-node (leider)"
 if wait_for 180 test -s "$BUILD/cluster-info.json"; then
