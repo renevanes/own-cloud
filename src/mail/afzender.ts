@@ -3,6 +3,7 @@ import net from "node:net";
 import { authenticate } from "mailauth";
 import { config } from "../config.js";
 import { getSetting } from "../db.js";
+import { privateIp } from "../net.js";
 
 /**
  * Afzendercontrole bij ontvangst (SPF, DKIM, DMARC), zonder extra server. Staat standaard aan; de eigenaar zet hem uit met
@@ -31,15 +32,6 @@ export function setSenderResolver(r?: Resolver) { resolver = r ?? timed; }
 
 export const senderCheckEnabled = () => getSetting("sender_check") !== "off";
 
-function privateIp(ip: string): boolean {
-  const v4 = ip.replace(/^::ffff:/i, "");
-  if (net.isIPv4(v4)) {
-    const [a, b] = v4.split(".").map(Number);
-    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254);
-  }
-  const low = ip.toLowerCase();
-  return low === "::1" || low.startsWith("fc") || low.startsWith("fd") || low.startsWith("fe80");
-}
 
 const empty = (status: SenderCheck["status"]): SenderCheck => ({ status, spf: null, dkim: null, dmarc: null, policy: null, domain: null, spam: false, reason: null });
 

@@ -1177,7 +1177,9 @@ function renderPhone() {
       ${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
       ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}
       ${!i.notify.permitted && (i.notify.mail || i.notify.health) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
-      <p class="muted"><small>Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen.</small></p>
+      ${i.push ? `${sw("push", i.push.on, "Direct melden", i.push.available ? `Via ${esc(i.push.distributor)}: nieuwe mail binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen afzender of onderwerp.` : "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.")}
+      ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt nieuwe mail direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
+      <p class="muted"><small>${i.push?.on && i.push.connected ? "Daarnaast kijkt de app elk kwartier zelf, voor het geval een seintje niet aankomt." : "Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen."}</small></p>
     </div>
     <div class="phone-block">
       <h3>Beheer</h3>
