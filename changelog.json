@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.31",
+    "date": "2026-12-19",
+    "changes": [
+      "Contacten op je telefoon: zet in de app bij Telefoon de contacten aan, dan staan je cloud-contacten in de contacten-app onder Eigen Cloud. Wat je daar maakt, wijzigt of verwijdert, gaat ook naar je cloud."
+    ]
+  },
+  {
     "version": "1.30",
     "date": "2026-12-19",
     "changes": [
