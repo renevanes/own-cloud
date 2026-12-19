@@ -244,6 +244,7 @@ public final class MainActivity extends Activity {
                 return new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR};
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
+            case Prefs.PUSH:
             case Prefs.UPDATES:
             case Prefs.AUTO_INSTALL:
                 return Build.VERSION.SDK_INT >= 33 ? new String[]{"android.permission.POST_NOTIFICATIONS"} : new String[0];
@@ -276,6 +277,7 @@ public final class MainActivity extends Activity {
     private void enable(String flag) {
         Prefs.setFlag(this, flag, true);
         if (flag.equals(Prefs.BACKUP_PHOTOS)) SyncJob.scheduleMediaTrigger(this);
+        if (flag.equals(Prefs.PUSH)) { android.content.Context app = getApplicationContext(); new Thread(() -> Push.register(app)).start(); }
         SyncJob.runNow(this);
     }
 
@@ -299,6 +301,7 @@ public final class MainActivity extends Activity {
                     "calendar", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR), "permitted", CalendarSync.permitted(c), "last", Prefs.num(c, "calendar.last"),
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
                     "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "permitted", Notify.allowed(c)),
+                    "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
                     "biometric", Biometrics.available(c), "console", ConsoleBackend.get(c).vault.exists(),
@@ -314,6 +317,7 @@ public final class MainActivity extends Activity {
                 if (!on) {
                     Prefs.setFlag(MainActivity.this, flag, false);
                     if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
+                    if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(MainActivity.this)).start();
                     event(Json.obj("type", "changed", "flag", flag));
                     return;
                 }
@@ -460,6 +464,7 @@ public final class MainActivity extends Activity {
                 if ("all".equals(scope)) {
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
+                    Push.forgetLocal(c);
                     Prefs.get(c).edit().clear().apply();
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();
@@ -476,6 +481,8 @@ public final class MainActivity extends Activity {
         public void forget() {
             if (!trusted()) return;
             main.post(() -> {
+                Push.forgetLocal(MainActivity.this);
+                Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);

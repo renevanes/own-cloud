@@ -15,6 +15,7 @@ final class Prefs {
     static final String CALENDAR = "calendar";
     static final String NOTIFY_MAIL = "notifyMail";
     static final String NOTIFY_HEALTH = "notifyHealth";
+    static final String PUSH = "push";
     static final String UPDATES = "updates";
     static final String AUTO_INSTALL = "autoInstall";
     /** Laatst geopende Eigen Cloud Dienst (beheer voor aanbieders). */

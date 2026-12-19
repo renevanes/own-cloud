@@ -102,6 +102,18 @@ final class CloudApi {
         return Json.parse(r.text());
     }
 
+    /** POST/DELETE met JSON (body mag null zijn). Geeft het antwoord terug; een fout van de cloud als IOException met zijn uitleg. */
+    Object sendJson(String method, String path, Object body) throws IOException {
+        Map<String, String> h = auth();
+        byte[] data = null;
+        if (body != null) { h.put("content-type", "application/json"); data = Bytes.utf8(Json.stringify(body)); }
+        Http.Response r = Http.request(method, base + path, h, data, 30_000);
+        if (r.status == 401) throw new NotLoggedIn();
+        Object res = r.text().isEmpty() ? null : Json.parse(r.text());
+        if (!r.ok()) { String e = Json.str(res, "error"); throw new IOException(e != null ? e : path + " → " + r.status); }
+        return res;
+    }
+
     /** Fotobestand naar /api/photos/upload (multipart, gestreamd). Geeft het resultaat per bestand terug. */
     Map<String, Object> upload(String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
         String boundary = "eigen" + Bytes.hex(Bytes.random(12));
