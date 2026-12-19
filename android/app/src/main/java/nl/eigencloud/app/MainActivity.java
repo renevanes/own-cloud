@@ -352,6 +352,13 @@ public final class MainActivity extends Activity {
             ConsoleActivity.open(MainActivity.this, hash);
         }
 
+        /** "Op deze telefoon": "#agenda" (Google-agenda), "#fotos" (foto's en Takeout) of "#opslag" (ruimte). */
+        @JavascriptInterface
+        public void openOnPhone(String hash) {
+            if (!trusted()) return;
+            main.post(() -> OnPhoneActivity.open(MainActivity.this, hash));
+        }
+
         /** Voor aanbieders: het beheer van je Eigen Cloud Dienst openen. Bij een fout komt er een event {type:"dienst", error}. */
         @JavascriptInterface
         public void openDienst(String url) {
@@ -445,7 +452,7 @@ public final class MainActivity extends Activity {
                 Biometrics.forget(c);
                 if ("all".equals(scope)) {
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
-                    new Thread(() -> CalendarSync.remove(c)).start();
+                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); }).start();
                     Prefs.get(c).edit().clear().apply();
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();
@@ -465,7 +472,7 @@ public final class MainActivity extends Activity {
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);
-                new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
+                new Thread(() -> { CalendarSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
                 Prefs.setFlag(MainActivity.this, Prefs.CALENDAR, false);
                 web.clearHistory();
                 web.loadUrl(Assets.ORIGIN + "/start.html");

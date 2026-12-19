@@ -166,4 +166,10 @@
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
   $("#retry").addEventListener("click", function () { phone.retry(); });
   $("#other").addEventListener("click", function () { phone.forget(); });
+
+  // ── Op deze telefoon: agenda, foto's en opslag (OnPhoneActivity) ──
+  var onPhone = typeof phone.openOnPhone === "function";
+  $("#onPhone").hidden = !onPhone;
+  $("#onPhoneAbout").hidden = !onPhone;
+  document.querySelectorAll("[data-onphone]").forEach(function (b) { b.addEventListener("click", function () { phone.openOnPhone(b.dataset.onphone); }); });
 })();

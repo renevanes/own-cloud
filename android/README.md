@@ -9,6 +9,7 @@ Een app voor je eigen cloud, zonder Google Play-diensten of Firebase. Twee delen
 | Foto-back-up | Nieuwe foto's en video's gaan automatisch naar je cloud, met de plaats waar ze gemaakt zijn. Alleen via wifi en/of tijdens opladen is in te stellen. Bij de eerste keer kies je: *alles wat er al op staat* of *alleen nieuwe*. Dubbele bestanden herkent de cloud zelf. |
 | Agenda | Je cloud-agenda verschijnt als agenda *Eigen Cloud* in de agenda-app van je telefoon, met herinneringen. Alleen lezen: wijzigen doe je in de app. |
 | Meldingen | Nieuwe mail, en als er iets mis is met je cloud. De app kijkt zelf elk kwartier en meteen bij openen (er is geen Google-push), dus een melding kan tot een kwartier later komen. |
+| Op deze telefoon | Je Google-agenda bekijken en wijzigen met een eigen reservekopie, je galerij, *Uit Google Foto's halen* (Takeout-zips kiezen; de app leest ze op de telefoon en zet de foto's met datum en plaats in je cloud), je foto's uit je cloud, en hoeveel ruimte de app inneemt. Agenda en galerij werken ook zonder cloud. Op het startscherm en bij *Over*. |
 | Delen | *Delen → Eigen Cloud* vanuit de galerij of een andere app. |
 | Downloads en uploads | Bijlagen en foto's downloaden naar *Downloads*; bestanden kiezen voor import of upload. |
 
