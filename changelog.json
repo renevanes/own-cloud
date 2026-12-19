@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.27",
+    "date": "2026-12-19",
+    "changes": [
+      "Je cloud controleert bij elke binnenkomende mail of de afzender echt is. Nagemaakte mail van bijvoorbeeld een bank gaat naar Spam.",
+      "Bij een bericht staan nu de knoppen Spam en Geen spam; je cloud onthoudt dat voor die afzender.",
+      "In de app staat nu Op deze telefoon: je Google-agenda bekijken en wijzigen met een eigen reservekopie, en je foto's uit Google Foto's halen door de Takeout-bestanden op je telefoon te kiezen.",
+      "Nieuw en nog in proef: Gmail op deze telefoon. Je Gmail lezen en versturen in de app, ook zonder internet, met een app-wachtwoord van Google.",
+      "Inloggen met een passkey: voeg bij Instellingen → Beveiliging een passkey toe en log daarna in met je vingerafdruk, gezicht of pincode, zonder wachtwoord en zonder code."
+    ]
+  },
+  {
     "version": "1.26",
     "date": "2026-12-19",
     "changes": [

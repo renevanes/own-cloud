@@ -1,2 +1,0 @@
-Je cloud controleert bij elke binnenkomende mail of de afzender echt is. Nagemaakte mail van bijvoorbeeld een bank gaat naar Spam.
-Bij een bericht staan nu de knoppen Spam en Geen spam; je cloud onthoudt dat voor die afzender.
