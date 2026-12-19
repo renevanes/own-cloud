@@ -116,6 +116,11 @@ public final class SyncJob extends JobService {
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "calendar.error", e.getMessage());
         }
+        try {
+            if (eager || System.currentTimeMillis() - Prefs.num(c, "contacts.last") > 14 * 60_000L) ContactsSync.run(c, api);
+        } catch (IOException | RuntimeException e) {
+            Prefs.setStr(c, "contacts.error", e.getMessage());
+        }
         PhotoBackup.Result r = PhotoBackup.run(c, api, () -> stopped);
         Prefs.setStr(c, "backup.state", r.stopped);
         return "later verder".equals(r.stopped) || "verbinding weg".equals(r.stopped);

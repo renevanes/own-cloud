@@ -1172,6 +1172,11 @@ function renderPhone() {
       ${sw("calendar", i.calendar.on, "In de agenda-app van je telefoon", "In twee richtingen: wat je in de agenda-app maakt, wijzigt of verwijdert in de agenda Eigen Cloud, staat binnen een kwartier ook in je cloud. Een herhalende afspraak wijzig je hier.")}
       ${i.calendar.on ? `<p class="phone-state${i.calendar.error ? " warn" : ""}">${i.calendar.error ? esc(i.calendar.error) : `${i.calendar.count} afspraken · bijgewerkt ${when(i.calendar.last)}`}</p>` : ""}
     </div>
+    ${i.contacts ? `<div class="phone-block">
+      <h3>Contacten</h3>
+      ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.")}
+      ${i.contacts.on ? `<p class="phone-state${i.contacts.error ? " warn" : ""}">${i.contacts.error ? esc(i.contacts.error) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>` : ""}
+    </div>` : ""}
     <div class="phone-block">
       <h3>Meldingen</h3>
       ${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
