@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.28",
+    "date": "2026-12-19",
+    "changes": [
+      "Direct melden: met de ntfy-app op je telefoon krijg je nieuwe mail binnen een paar seconden te zien in plaats van na een kwartier. Aanzetten bij Instellingen → Telefoon → Meldingen."
+    ]
+  },
+  {
     "version": "1.27",
     "date": "2026-12-19",
     "changes": [
