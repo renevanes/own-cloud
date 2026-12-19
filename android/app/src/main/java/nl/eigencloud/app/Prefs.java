@@ -13,6 +13,7 @@ final class Prefs {
     static final String BACKUP_WIFI_ONLY = "backupWifiOnly";
     static final String BACKUP_CHARGING_ONLY = "backupChargingOnly";
     static final String CALENDAR = "calendar";
+    static final String CONTACTS = "contacts";
     static final String NOTIFY_MAIL = "notifyMail";
     static final String NOTIFY_HEALTH = "notifyHealth";
     static final String PUSH = "push";

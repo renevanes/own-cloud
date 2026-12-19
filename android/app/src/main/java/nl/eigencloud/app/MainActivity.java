@@ -242,6 +242,8 @@ public final class MainActivity extends Activity {
                 return new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
             case Prefs.CALENDAR:
                 return new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR};
+            case Prefs.CONTACTS:
+                return new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
             case Prefs.PUSH:
@@ -300,6 +302,8 @@ public final class MainActivity extends Activity {
                     "backup", backup,
                     "calendar", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR), "permitted", CalendarSync.permitted(c), "last", Prefs.num(c, "calendar.last"),
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
+                    "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
+                            "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
                     "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
@@ -317,6 +321,7 @@ public final class MainActivity extends Activity {
                 if (!on) {
                     Prefs.setFlag(MainActivity.this, flag, false);
                     if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
+                    if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(MainActivity.this)).start();
                     if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(MainActivity.this)).start();
                     event(Json.obj("type", "changed", "flag", flag));
                     return;
@@ -486,8 +491,9 @@ public final class MainActivity extends Activity {
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);
-                new Thread(() -> { CalendarSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
+                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
                 Prefs.setFlag(MainActivity.this, Prefs.CALENDAR, false);
+                Prefs.setFlag(MainActivity.this, Prefs.CONTACTS, false);
                 web.clearHistory();
                 web.loadUrl(Assets.ORIGIN + "/start.html");
             });
