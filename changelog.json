@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.29",
+    "date": "2026-12-19",
+    "changes": [
+      "Agenda op je telefoon in twee richtingen: afspraken die je in de agenda-app van je telefoon maakt, wijzigt of verwijdert, staan binnen een kwartier ook in je cloud."
+    ]
+  },
+  {
     "version": "1.28",
     "date": "2026-12-19",
     "changes": [
