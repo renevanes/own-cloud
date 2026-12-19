@@ -133,6 +133,17 @@ else
   RESULTS+=("FAIL OverstapTest"); FAILED=1
 fi
 
+# Agenda en foto's op deze telefoon: ICS gelijk aan de cloud, reservekopie/herstel, Takeout, foto-cache.
+run telefoon-golden.ts npx tsx scripts/telefoon-golden.ts maak "$BUILD/telefoon-golden.json"
+jrun AgendaIcsTest
+run telefoon-golden.ts-controle npx tsx scripts/telefoon-golden.ts controleer "$BUILD"
+jrun AgendaBackupTest
+jrun TakeoutTest
+jrun FotoCacheTest
+# Gmail op deze telefoon: MIME/HTML/opbouw zonder netwerk, daarna sync tegen een nep-Gmail (IMAP + SMTP) met echte SQLite.
+jrun GmailMimeTest
+jrun GmailSyncTest SQLITE_BRIDGE="$HERE/src/test/node/sqlite-bridge.cjs"
+
 echo "== Wachten op de cluster-node (leider)"
 if wait_for 180 test -s "$BUILD/cluster-info.json"; then
   CLUSTER_PID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pid"])' "$BUILD/cluster-info.json")

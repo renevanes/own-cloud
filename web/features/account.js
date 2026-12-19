@@ -1,3 +1,4 @@
+import { passkeySupported, addPasskey } from "./passkey.js";
 export function createAccountTools({ api, esc, me, section, reloadShared }) {
   const security = section("beveiliging", "Beveiliging");
   const sharing = section("delen", "Delen");
@@ -8,8 +9,11 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
   const code = field("code", "Tweede inlogcode of herstelcode (als ingesteld)", "text", 'autocomplete="one-time-code" maxlength="100"');
   async function renderSecurity(extra = "") {
     try {
-      const s = await api("/api/security");
-      security.innerHTML = `<h2>Beveiliging</h2>${extra}<p class="error" role="status"></p><h3>Tweede inlogstap</h3><p>${s.mfa ? `Ingeschakeld · ${s.recoveryCodes} herstelcodes over.` : "Voeg een authenticator-app toe, met herstelcodes voor als je je telefoon kwijt bent."}</p><form id="mfaForm" class="form narrow-form">${password}${code}<button class="primary" name="action" value="${s.mfa ? "disable" : "enrol"}">${s.mfa ? "Tweede stap uitschakelen" : "Authenticator instellen"}</button></form><div id="mfaPending"></div>
+      const [s, pk] = await Promise.all([api("/api/security"), api("/api/security/passkeys").catch(() => null)]);
+      const passkeys = pk ? `<h3>Passkeys</h3><p>Log in met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord en zonder code uit een app.${passkeySupported() ? "" : " Deze browser of app ondersteunt geen passkeys; voeg er een toe vanuit een gewone browser."}</p>
+        <ul class="feature-list">${pk.passkeys.map((p) => `<li><span class="grow">${esc(p.label)}<small>Toegevoegd ${new Date(p.created).toLocaleDateString("nl-NL")}${p.lastUsed ? ` · laatst gebruikt ${new Date(p.lastUsed).toLocaleString("nl-NL")}` : ""}</small></span><button class="ghost danger" data-passkey="${esc(p.id)}">Verwijderen</button></li>`).join("")}</ul>
+        ${pk.blocked ? `<p class="muted">${esc(pk.blocked)}</p>` : passkeySupported() ? `<form id="passkeyForm" class="form narrow-form">${field("label", "Naam (bijv. Mijn telefoon)", "text", 'maxlength="80"')}${password}${code}<button class="primary">Passkey toevoegen</button></form>` : ""}` : "";
+      security.innerHTML = `<h2>Beveiliging</h2>${extra}<p class="error" role="status"></p>${passkeys}<h3>Tweede inlogstap</h3><p>${s.mfa ? `Ingeschakeld · ${s.recoveryCodes} herstelcodes over.` : "Voeg een authenticator-app toe, met herstelcodes voor als je je telefoon kwijt bent."}</p><form id="mfaForm" class="form narrow-form">${password}${code}<button class="primary" name="action" value="${s.mfa ? "disable" : "enrol"}">${s.mfa ? "Tweede stap uitschakelen" : "Authenticator instellen"}</button></form><div id="mfaPending"></div>
         <h3>Apparaten en sessies</h3><p>Wachtwoordwijzigingen trekken oude sessies en sync-wachtwoorden in. Bij oudere sessies verschijnt een apparaat na opnieuw inloggen.</p><ul class="feature-list">${s.sessions.map((r) => `<li><span class="grow">${esc(r.label)} ${r.current ? "(dit apparaat)" : ""}<small>Laatst gebruikt ${new Date(r.lastUsed).toLocaleString("nl-NL")}</small></span>${r.current ? "" : `<button class="ghost danger" data-session="${esc(r.id)}">Uitloggen</button>`}</li>`).join("")}</ul><button id="revokeDevices" class="ghost">Andere apparaten en sync-wachtwoorden uitloggen</button>
         <h3>Agenda en contacten synchroniseren</h3><p>Gebruik je mailadres als gebruikersnaam en maak hieronder een apart wachtwoord. CalDAV: <code>${esc(location.origin)}/dav/calendars/${me().id}/</code><br>CardDAV: <code>${esc(location.origin)}/dav/addressbooks/${me().id}/</code></p>
         <ul class="feature-list">${s.credentials.map((c) => `<li><span class="grow">${esc(c.label)}<small>${esc(JSON.parse(c.scopes).join(", "))} · verloopt ${new Date(c.expires).toLocaleDateString("nl-NL")}</small></span><button class="ghost danger" data-credential="${esc(c.id)}">Intrekken</button></li>`).join("")}</ul>
@@ -39,7 +43,15 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
           await renderSecurity(); security.querySelector("#credentialSecret").innerHTML = `<div class="note"><b>Dit wachtwoord wordt één keer getoond.</b><p>Gebruikersnaam: ${esc(r.username)}</p><p><code>${esc(r.password)}</code></p></div>`;
         } catch (err) { error(security, err); }
       };
-      security.onclick = async (e) => { const b = e.target.closest("[data-session],[data-credential]"); if (!b) return;
+      const pkForm = security.querySelector("#passkeyForm");
+      if (pkForm) pkForm.onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target.elements;
+        try { await addPasskey(api, { password: f.password.value, code: f.code.value, label: f.label.value.trim() }); await renderSecurity(); } catch (err) { error(security, err); }
+      };
+      security.onclick = async (e) => {
+        const pkb = e.target.closest("[data-passkey]");
+        if (pkb) { try { await api(`/api/security/passkeys/${encodeURIComponent(pkb.dataset.passkey)}`, { method: "DELETE" }); await renderSecurity(); } catch (err) { error(security, err); } return; }
+        const b = e.target.closest("[data-session],[data-credential]"); if (!b) return;
         try { await api(`/api/security/${b.dataset.session ? "sessions/" + b.dataset.session : "credentials/" + b.dataset.credential}`, { method: "DELETE" }); await renderSecurity(); } catch (err) { error(security, err); }
       };
     } catch (err) { security.textContent = err.message; }

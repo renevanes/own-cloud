@@ -4,7 +4,7 @@ Je eigen vervanger voor Gmail, Google Agenda en Google Foto's, op servers die ji
 
 | Onderdeel | Wat het doet |
 |---|---|
-| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Optionele spamcontrole en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. |
+| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Afzendercontrole (SPF, DKIM, DMARC) bij ontvangst met een map Spam en de knoppen Spam en Geen spam, optioneel Rspamd, en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. |
 | **Agenda en contacten** | Meerdere agenda's, terugkerende afspraken, herinneringen, `.ics` import/export, privé iCal-feed, contacten en CalDAV/CardDAV voor andere apps. Agenda's kunnen gedeeld worden. |
 | **Foto's** | Upload, thumbnails, EXIF/GPS, tijdlijn, favorieten, gedeelde albums, video's, ontdubbeling, kaart, handmatige tags en lokale tekstherkenning. |
 | **Overstappen** | Sleep je Google Takeout-zips in de browser: mail (met labels), agenda's en foto's (met Google's metadata en albums) komen er in één keer in. Hervat vanzelf na een verbroken verbinding. |
@@ -205,7 +205,7 @@ doen zonder te botsen; zie [AGENTS.md](AGENTS.md).
 
 ## Gezin en extra gebruikers
 
-Account biedt een authenticator, herstelcodes, apparaatbeheer en aparte sync-wachtwoorden.
+Account biedt passkeys (inloggen met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord), een authenticator, herstelcodes, apparaatbeheer en aparte sync-wachtwoorden.
 Offline opslag is optioneel en alleen geschikt voor een vertrouwd apparaat. Met Export
 download je je eigen gegevens en originelen, inclusief een controlelijst van alle bestanden.
 Zie [de overgang en functies van 1.17](RELEASE-1.17.md) en [het toegangs- en versleutelingsmodel](TRUST.md).
@@ -223,7 +223,6 @@ Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere Europese
 
 ## Nog niet ingebouwd (logische volgende stappen)
 
-- **Spamfilter** — nu komt alles in de inbox. Volgende stap: SPF/DKIM-controle bij ontvangst en/of Rspamd ervoor zetten.
 - **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
 - **IMAP** — CalDAV/CardDAV zijn beschikbaar; bestaande IMAP-mailapps worden nog niet ondersteund.
 - **Directe push-meldingen** — de app kijkt nu elk kwartier zelf (zonder Google-diensten). Sneller kan met een eigen push-dienst zoals UnifiedPush/ntfy.

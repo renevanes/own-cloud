@@ -23,7 +23,7 @@ export interface NodeInfo { version: string; updater: boolean; result: UpdateRes
  * "overstap" = kent adminOverride bij het wekken (overstappen naar een andere aanbieder).
  * Oudere servers melden geen features.
  */
-export const FEATURES = ["users", "overstap", "review-v1"];
+export const FEATURES = ["users", "overstap", "review-v1", "passkeys-v1"];
 export interface UpdateResult { id: string; version: string; ok: boolean; rolledBack: boolean; saved?: boolean; error: string | null; at: number }
 export type UpdateMode = "auto" | "melden" | "uit";
 
@@ -174,6 +174,11 @@ export function featuresBlocked(svc: ClusterService): string | null {
   const infos = nodeInfos(svc);
   const behind = svc.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => n.id !== svc.self.id && !(infos[n.id]?.features ?? []).includes("review-v1"));
   return behind ? "Je servers worden nog bijgewerkt. Nieuwe mogelijkheden komen beschikbaar zodra alle dataservers klaar zijn." : null;
+}
+
+export function featureMissing(svc: ClusterService, name: string): boolean {
+  const infos = nodeInfos(svc);
+  return svc.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => n.id !== svc.self.id && !(infos[n.id]?.features ?? []).includes(name));
 }
 
 /** Versie per server ophalen (leider). Schrijft alleen bij een verandering, om de replicatie rustig te houden. */

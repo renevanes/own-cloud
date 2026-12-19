@@ -163,7 +163,7 @@ export function deleteUserData(userId: number) {
   ].map((r) => r.p);
   const counts = db.transaction(() => {
     db.prepare("DELETE FROM resource_shares WHERE owner_id = ? OR member_id = ?").run(userId, userId);
-    for (const table of ["auth_sessions", "user_mfa", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations"])
+    for (const table of ["auth_sessions", "user_mfa", "passkeys", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     db.prepare("DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);
     const c = {

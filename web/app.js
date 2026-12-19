@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
 const $ = (s, el = document) => el.querySelector(s);
@@ -22,7 +23,7 @@ async function api(path, opts = {}) {
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
   const res = await fetch(path, { ...opts, headers, body });
-  if (res.status === 401 && path !== "/api/login") { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
+  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (!res.ok) throw Object.assign(new Error(data?.error || res.statusText), { status: res.status, ...data });
@@ -52,6 +53,7 @@ async function showLogin() {
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
+  $("#passkeyLogin").hidden = !passkeySupported();
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
@@ -80,6 +82,11 @@ $("#loginForm").addEventListener("submit", async (e) => {
   try { await api("/api/login", { method: "POST", body }); $("#password").value = ""; $("#loginError").textContent = ""; boot(); }
   catch (err) { $("#loginError").textContent = err.message; if (err.mfaRequired) { $("#loginFactor").hidden = false; $("#loginCode").focus(); } }
 });
+$("#passkeyLogin").onclick = async () => {
+  $("#loginError").textContent = "";
+  try { await loginWithPasskey(); $("#password").value = ""; boot(); }
+  catch (err) { $("#loginError").textContent = err.message; }
+};
 $("#logout").onclick = async () => { await features.clearOffline(); await api("/api/logout", { method: "POST" }); booted && location.reload(); showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
@@ -174,8 +181,9 @@ async function openMessage(id) {
       <button class="ghost" data-act="star">${m.is_starred ? "★" : "☆"}</button>
       <button class="ghost" data-act="unread">Ongelezen</button>
       <button class="ghost danger" data-act="delete">🗑 ${m.folder === "trash" ? "Definitief" : ""}</button>
-      ${m.folder === "spam" || m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : ""}
+      ${m.folder === "spam" ? `<button class="ghost" data-act="notspam">Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam">⚠️ Spam</button>` : ""}
     </div>
+    ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
     <h2>${esc(m.subject)}</h2>
     <div class="meta"><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}</div>`).join("")}</div>` : ""}
@@ -206,6 +214,7 @@ async function openMessage(id) {
     if (act === "unread") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_read: false } });
     if (act === "archive") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "archive" } });
     if (act === "inbox") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "inbox" } });
+    if (act === "spam" || act === "notspam") await api(`/api/mail/messages/${m.id}/spam`, { method: "POST", body: { spam: act === "spam" } });
     if (act === "delete") { if (m.folder === "trash" && !confirm("Definitief verwijderen?")) return; await api("/api/mail/messages/" + m.id, { method: "DELETE" }); }
     mail.current = null;
     r.className = "reader empty"; r.innerHTML = `<p class="muted">Selecteer een bericht</p>`;

@@ -2,6 +2,7 @@ import { storeRawMessage } from "./store.js";
 import { OWNER_ID, recipientUser } from "../users.js";
 import { db } from "../db.js";
 import { scanMail, filteredFolder } from "./filter.js";
+import { checkSender, senderDetails } from "./afzender.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
 
@@ -45,15 +46,16 @@ export function mailboxesFor(recipients: string[] | null): number[] {
 export async function deliverInbound(input: Buffer, connection: { ip?: string; helo?: string; sender?: string; recipients?: string[] } = {}): Promise<number[]> {
   const { raw, recipients } = splitEnvelope(input);
   const out: number[] = [];
-  const scan = await scanMail(raw, connection);
+  const [scan, sender] = await Promise.all([scanMail(raw, connection), checkSender(raw, connection)]);
+  const details = [...scan.details, ...senderDetails(sender)];
   // Our first Received header changes on an SMTP retry; the sender's bytes provide the stable fallback identity.
   const firstLine = raw.indexOf("\n");
   const canonical = raw.subarray(0, Math.max(0, firstLine)).toString("utf8").startsWith("Received: from ") ? raw.subarray(firstLine + 1) : raw;
   const dedupKey = crypto.createHash("sha256").update(canonical).digest("hex");
   for (const userId of mailboxesFor(recipients)) {
-    const id = await storeRawMessage(raw, { folder: await filteredFolder(raw, userId, scan), userId, dedupKey, inbound: true });
+    const id = await storeRawMessage(raw, { folder: await filteredFolder(raw, userId, scan, sender), userId, dedupKey, inbound: true });
     if (id) {
-      if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(scan.details));
+      if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
       out.push(id);
     }
   }

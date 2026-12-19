@@ -25,6 +25,14 @@
         <button class="choice" id="setup"><b>Nieuwe Eigen Cloud opzetten</b><span class="muted">Alles vanaf deze telefoon, in ongeveer een kwartier. De app zet servers, opslag en mail voor je klaar.</span></button>
         <button class="choice" id="provider"><b id="providerTitle">Aanbieder worden</b><span class="muted" id="providerText">Draai je eigen Eigen Cloud Dienst, met je eigen naam en prijzen. Mensen nemen dan bij jou een cloud. Een eigen cloud is niet nodig.</span></button>
       </div>
+      <div class="onphone" id="onPhone" hidden>
+        <h2>Op deze telefoon</h2>
+        <div class="choices">
+          <button class="choice" data-onphone="#agenda"><b>Agenda op deze telefoon</b><span class="muted">Je Google-agenda bekijken en wijzigen, met een eigen reservekopie. Zonder wachtwoord.</span></button>
+          <button class="choice" data-onphone="#fotos"><b>Foto's op deze telefoon</b><span class="muted">Je galerij, je foto's uit Google Foto's halen, en je foto's uit je cloud.</span></button>
+          <button class="choice" id="gmailOpen" hidden><b>Gmail op deze telefoon</b><span class="muted">Je Gmail lezen en versturen op de telefoon, ook zonder internet. Met een app-wachtwoord van Google, los van je cloud.</span></button>
+        </div>
+      </div>
     </section>
 
     <section id="offline" hidden>
@@ -61,6 +69,12 @@
           <dt>Beheer</dt><dd id="beheer"></dd>
           <dt>Toestel</dt><dd id="device"></dd>
         </dl>
+        <div class="actions" id="onPhoneAbout" hidden>
+          <button class="btn" data-onphone="#agenda">Agenda op deze telefoon</button>
+          <button class="btn" data-onphone="#fotos">Foto's op deze telefoon</button>
+          <button class="btn" data-onphone="#opslag">Opslag op deze telefoon</button>
+          <button class="btn" id="gmailAbout" hidden>Gmail op deze telefoon</button>
+        </div>
       </div>
 
       <div class="block" id="providers">

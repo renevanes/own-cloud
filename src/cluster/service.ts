@@ -122,6 +122,7 @@ export class ClusterService {
     runtime.sleeping = () => this.getSetting("cluster_mode") === "sleeping";
     runtime.usersBlocked = () => updates.usersBlocked(this);
     runtime.featuresBlocked = () => updates.featuresBlocked(this);
+    runtime.featureMissing = (name) => updates.featureMissing(this, name);
     // Stand van de Gmail-koppeling veranderd: MX wel/niet publiceren.
     gmailHooks.changed = () => { this.dnsDirty = true; };
   }
