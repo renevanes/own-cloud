@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
 const $ = (s, el = document) => el.querySelector(s);
@@ -22,7 +23,7 @@ async function api(path, opts = {}) {
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
   const res = await fetch(path, { ...opts, headers, body });
-  if (res.status === 401 && path !== "/api/login") { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
+  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (!res.ok) throw Object.assign(new Error(data?.error || res.statusText), { status: res.status, ...data });
@@ -52,6 +53,7 @@ async function showLogin() {
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
+  $("#passkeyLogin").hidden = !passkeySupported();
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
@@ -80,6 +82,11 @@ $("#loginForm").addEventListener("submit", async (e) => {
   try { await api("/api/login", { method: "POST", body }); $("#password").value = ""; $("#loginError").textContent = ""; boot(); }
   catch (err) { $("#loginError").textContent = err.message; if (err.mfaRequired) { $("#loginFactor").hidden = false; $("#loginCode").focus(); } }
 });
+$("#passkeyLogin").onclick = async () => {
+  $("#loginError").textContent = "";
+  try { await loginWithPasskey(); $("#password").value = ""; boot(); }
+  catch (err) { $("#loginError").textContent = err.message; }
+};
 $("#logout").onclick = async () => { await features.clearOffline(); await api("/api/logout", { method: "POST" }); booted && location.reload(); showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────

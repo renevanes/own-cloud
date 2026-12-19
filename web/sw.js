@@ -1,6 +1,6 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.25", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/contacts.js", "/features/photos.js", "/features/offline.js", "/features/resources.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js"];
+const PUBLIC = "eigen-shell-1.27", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/offline.js", "/features/resources.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -92,7 +92,8 @@ async function write(request) {
     await clear(); await table("meta", "put", true, "signedOut");
     return fetch(request).catch(() => json({ ok: true, localSignOut: true }));
   }
-  if (path === "/api/login") {
+  if (path === "/api/login/passkey/options") return fetch(request);
+  if (path === "/api/login" || path === "/api/login/passkey") {
     const response = await fetch(request);
     if (response.ok) await table("meta", "put", false, "signedOut");
     return response;

@@ -102,6 +102,12 @@ export function migrateFeatures(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS media_jobs_due ON media_jobs(status, created);
   ` }, { id: 4, name: "Opslaggebruik van postvak uit", sql: `
     ALTER TABLE mail_outbox ADD COLUMN size INTEGER NOT NULL DEFAULT 0;
+  ` }, { id: 5, name: "Passkeys", sql: `
+    CREATE TABLE IF NOT EXISTS passkeys (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, public_key TEXT NOT NULL, alg INTEGER NOT NULL,
+      sign_count INTEGER NOT NULL DEFAULT 0, label TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;

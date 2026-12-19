@@ -8,7 +8,7 @@ test.beforeEach(async ({ request, page }) => {
   });
   const reset = await request.post("/__test/reset"); owner = (await reset.json()).token;
   expect(reset.ok()).toBeTruthy();
-  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 });
 
 test("adversarial headers and mail bodies cannot execute in the application or Android bridge context", async ({ page }) => {
@@ -30,8 +30,8 @@ test("customer MFA enrollment exposes recovery codes once and login requests a s
   await page.locator("#mfaForm input[name=password]").fill("browser-test-password"); await page.locator("#mfaForm button").click();
   const secret = await page.locator("#mfaPending code").textContent(); await page.locator("#mfaConfirm input").fill(totpCode(base32Decode(secret!))); await page.locator("#mfaConfirm button").click();
   await expect(page.locator("#recoveryCodes")).toBeVisible(); const codes = (await page.locator("#recoveryCodes pre").textContent())!.split("\n"); expect(codes).toHaveLength(10);
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible(); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button").click();
-  await expect(page.locator("#loginFactor")).toBeVisible(); await page.locator("#loginCode").fill(codes[0]); await page.locator("#loginForm button").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible(); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
+  await expect(page.locator("#loginFactor")).toBeVisible(); await page.locator("#loginCode").fill(codes[0]); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   const reused = await request.post("/api/login", { data: { password: "browser-test-password", code: codes[0] } }); expect(reused.status()).toBe(401);
 });
 
@@ -49,4 +49,18 @@ test("selected offline contacts remain readable; edits queue, conflicts preserve
   const current = await (await request.get("/api/contacts", { headers: { authorization: `Bearer ${owner}` } })).json(); expect(current[0].name).toBe("Other device");
   await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
   expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("eigen-private-")))).toEqual([]);
+});
+
+test("a passkey replaces the password: add it under Beveiliging, then log in with only the passkey", async ({ page }) => {
+  // WebAuthn wants a domain name: use localhost instead of 127.0.0.1, with a virtual fingerprint reader.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+  await page.goto("http://localhost:4137/"); await expect(page.locator("#passkeyLogin")).toBeVisible();
+  await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("http://localhost:4137/#instellingen/beveiliging"); await expect(page.locator("#passkeyForm")).toBeVisible();
+  await page.locator("#passkeyForm input[name=label]").fill("Testtelefoon"); await page.locator("#passkeyForm input[name=password]").fill("browser-test-password"); await page.locator("#passkeyForm button").click();
+  await expect(page.locator("[data-passkey]")).toHaveCount(1); await expect(page.locator("[data-passkey]").locator("xpath=..")).toContainText("Testtelefoon");
+  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await page.locator("#passkeyLogin").click(); await expect(page.locator("#app")).toBeVisible();
 });

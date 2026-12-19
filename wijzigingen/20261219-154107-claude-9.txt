@@ -1,0 +1,1 @@
+Inloggen met een passkey: voeg bij Instellingen → Beveiliging een passkey toe en log daarna in met je vingerafdruk, gezicht of pincode, zonder wachtwoord en zonder code.

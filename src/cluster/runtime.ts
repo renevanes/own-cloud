@@ -19,4 +19,6 @@ export const runtime = {
    */
   usersBlocked: (): string | null => null,
   featuresBlocked: (): string | null => null,
+  /** Draait er nog een dataserver zonder deze mogelijkheid (bijv. "passkeys-v1")? Dan nog niet naar die tabel schrijven. */
+  featureMissing: (_name: string): boolean => false,
 };
