@@ -106,6 +106,8 @@ en variabelen hieronder zijn voor wie de Dienst zelf met Docker draait; ze laten
 | `DESEC_URL` | `https://desec.io/api/v1` | |
 | `SCW_SECRET_KEY`, `SCW_ORGANIZATION_ID` | — | Sleutel van de dienst en je organisatie-id |
 | `SCW_API_URL` | `https://api.scaleway.com` | |
+| `UPCLOUD_TOKEN`, `HETZNER_TOKEN` | — | Optioneel: API-token van de Dienst bij UpCloud of Hetzner, voor bundels met servers daar (zie *Servers bij UpCloud en Hetzner*) |
+| `UPCLOUD_API_URL`, `HETZNER_API_URL` | `https://api.upcloud.com/1.3`, `https://api.hetzner.cloud/v1` | |
 | `SCW_PERMISSION_SETS` | `InstancesFullAccess,BlockStorageFullAccess,ObjectStorageFullAccess,TransactionalEmailFullAccess` | Rechten van de klantsleutel, alleen in het eigen project |
 | `BROKER_SMTP_URL` | — | Bijv. `smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587`, of `scwtem://<project-id>:<sleutel>@fr-par` voor Scaleway Transactional Email over HTTPS (voor een server die geen SMTP naar buiten toelaat, zie *Gratis beginnen*). Zonder: mails komen in het logboek (alleen voor ontwikkelen) |
 | `BROKER_MAIL_FROM` | `Eigen Cloud Dienst <noreply@localhost>` | Afzender |
@@ -611,12 +613,37 @@ per serverformaat en per GB (Kosten → *Prijzen die we aannemen*), worden in de
 `bundles.json`. Een Dienst die vanuit de app is opgezet, heeft geen `bundles.json`: daar doe je dit alleen in het beheer.
 
 **Servers en opslag per bundel in het beheer.** Bij Aanbod kies je per bundel *Servers en opslag wijzigen*: per server
-de soort (gegevens of witness), de regio van Scaleway en het formaat, met de live prijs (`GET /v1/admin/placement`: de
-regio's uit de Scaleway-adapter van de registry en `fetchSizes` met de sleutel van de Dienst, 10 minuten bewaard), plus de
+de soort (gegevens of witness), de regio bij Scaleway, UpCloud of Hetzner en het formaat, met de live prijs
+(`GET /v1/admin/placement`: per aanbieder de regio's uit de adapter in de registry en `fetchSizes` met de sleutel van de
+Dienst, 10 minuten bewaard; UpCloud geeft geen prijzen door), plus de
 plek van de werkkopie en de back-up. `PUT /v1/admin/bundles/:id {placement, storage}` controleert: bekende regio's,
 formaten die er te koop zijn, minstens twee servers met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
 servers, werkkopie en back-up op verschillende plekken. De aantallen in `includes` volgen de servers; ontbrekende
 formaten in de kostentabel krijgen de live prijs. Een wijziging geldt voor nieuwe bestellingen.
+
+### Servers bij UpCloud en Hetzner
+
+Een bundel kan servers ook bij UpCloud (Amsterdam, Frankfurt, Helsinki, Stockholm) of Hetzner (Falkenstein, Neurenberg,
+Helsinki) zetten, ook gemengd met Scaleway: `"provider": "upcloud"` of `"hetzner"` per server. Alleen Europese regio's.
+Opslag en het versturen van mail blijven bij Scaleway (het eigen project van de klant), dus de Scaleway-sleutel blijft nodig.
+
+Bij Scaleway krijgt elke klant een eigen project met een sleutel die alleen daar werkt. UpCloud en Hetzner kunnen dat
+niet via hun API (Hetzner-projecten en hun tokens maak je alleen in de console, UpCloud-subaccounts zien standaard alle
+servers). Daarom houdt de Dienst zijn eigen token (`UPCLOUD_TOKEN`, `HETZNER_TOKEN`; in de app bij Aanbieder worden →
+Accounts) en krijgt het cluster van de klant een eigen token voor de **serverproxy** van de Dienst
+(`/v1/servers/upcloud/…` en `/v1/servers/hetzner/…`, `src/broker/servers.ts`). Het pakket bevat dan in `providers`
+`{ "id": "hetzner", "fields": { "token": "…", "api": "https://<dienst>/v1/servers/hetzner" } }`; de gewone adapters van
+het cluster praten daarmee zoals met de aanbieder zelf. De proxy:
+
+- zet op elke nieuwe server het label `eigen-order=<bestelling>` en laat alleen servers met dat label zien, stoppen en
+  verwijderen (een andere klant in hetzelfde account is onzichtbaar);
+- staat alleen plekken en formaten uit de bundel toe, en niet meer servers dan de bundel plus 2 (tijdens verhuizen);
+- maakt servers alleen van een Ubuntu-image of openbare template, zonder SSH-sleutels of schijven van de Dienst;
+- laat formaten en prijzen lezen, en verder niets van het account van de Dienst.
+
+Opschorten trekt het token in en zet de servers uit; hervatten geeft een nieuw token (in het pakket). De bewaker telt
+servers bij alle aanbieders. Na opzeggen verwijder je de servers zelf (label `eigen-order=<bestelling>`), net als bij
+Scaleway. Een oudere console of app kent `providers` niet en kan een bundel met UpCloud of Hetzner niet starten.
 
 In `bundles.json`: gebruik alleen regio's die de console kent (`nl-ams-1`, `nl-ams-2`, `nl-ams-3`, `fr-par-1`, `pl-waw-1`) en
 controleer of het formaat in die zone te koop is. Een prijswijziging geldt voor nieuwe bestellingen;

@@ -15,6 +15,7 @@ import { makeMailer, type Mailer } from "./mail.js";
 import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, event } from "./db.js";
 import { type Ctx, bundleOf, initSteps, getSteps } from "./context.js";
 import { type Registrant, parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
+import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
 import { cancelOrder } from "./ops.js";
@@ -542,6 +543,9 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     }
   });
   app.get("/v1/desec/domains/:zone/", proxy);
+
+  // ── Serverproxy: servers bij UpCloud en Hetzner op het account van de Dienst, per klant afgeschermd (servers.ts) ──
+  registerServerProxy(app, ctx);
 
   // ── Aanbieder: medewerkers, beheer-API, hulpvragen, berichten, gezondheid ──
   registerStaffAuth(app, ctx, httpError);

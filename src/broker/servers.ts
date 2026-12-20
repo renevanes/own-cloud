@@ -1,0 +1,378 @@
+/**
+ * Servers bij UpCloud en Hetzner voor klanten van de Dienst ("serverproxy").
+ *
+ * Bij Scaleway krijgt elke klant een eigen project met een sleutel die alleen daar werkt (provision.ts). UpCloud en
+ * Hetzner kunnen dat niet via hun API (Hetzner-projecten en hun tokens maak je alleen in de console; UpCloud-subaccounts
+ * zien standaard alle servers). Daarom houdt de Dienst het token zelf en krijgt het cluster van de klant een eigen
+ * token voor deze proxy, in het pakket als `{ token, api: "<dienst>/v1/servers/<aanbieder>" }`. De adapters van het
+ * cluster (src/cluster/adapters/upcloud.ts en hetzner.ts) praten dan gewoon "UpCloud" of "Hetzner" met de proxy.
+ *
+ * Wat de proxy toestaat, per bestelling:
+ *  - alleen servers met het label eigen-order=<bestelling> zien, bekijken, stoppen en verwijderen (dat label zet de
+ *    proxy zelf bij het maken; wat de klant meestuurt telt niet);
+ *  - alleen servers maken op een plek en in een formaat uit de bundel, en niet meer dan de bundel plus 2 reserve
+ *    (voor verhuizen en vervangen, waarbij de nieuwe server er even naast staat);
+ *  - alleen het Ubuntu-image of een openbare template, zonder SSH-sleutels, netwerken of volumes van de Dienst;
+ *  - formaten en prijzen lezen (/server_types, /plan) en de openbare templates; verder niets.
+ */
+import crypto from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Bundle, ServerProviderId } from "./config.js";
+import { type OrderRow, getOrder, orderState, patchState, sha256 } from "./db.js";
+import { type Ctx, bundleOf } from "./context.js";
+import { ApiError, call } from "./apis.js";
+
+export type ProxiedProvider = "upcloud" | "hetzner";
+export const PROXIED: ProxiedProvider[] = ["upcloud", "hetzner"];
+export const ORDER_LABEL = "eigen-order";
+/** Reserve boven de bundel: bij verhuizen of vervangen staat de nieuwe server er even naast. */
+export const SPARE_SERVERS = 2;
+
+export const isProxied = (p: ServerProviderId): p is ProxiedProvider => (PROXIED as string[]).includes(p);
+/** De aanbieders in deze bundel die via de proxy gaan. */
+export const proxiedIn = (b: Bundle): ProxiedProvider[] => [...new Set(b.placement.map((p) => p.provider).filter(isProxied))];
+export const providerName = (p: ServerProviderId) => (p === "upcloud" ? "UpCloud" : p === "hetzner" ? "Hetzner" : "Scaleway");
+
+/** Heeft de Dienst een token voor deze aanbieder? */
+export const hasProvider = (ctx: Ctx, p: ProxiedProvider) => !!ctx.cfg[p].token;
+
+/** Adres van de proxy voor een aanbieder (gaat in het pakket als veld `api`). */
+export const proxyUrl = (ctx: Ctx, p: ProxiedProvider) => `${ctx.cfg.publicUrl}/v1/servers/${p}`;
+
+/**
+ * Het token waarmee het cluster van deze bestelling de proxy gebruikt; maakt er een als het nog ontbreekt (bewaard als
+ * hash in de status van de bestelling, het geheim versleuteld bij de andere geheimen via `store`).
+ */
+export function ensureServerToken(ctx: Ctx, orderId: string, current: string | undefined, store: (token: string) => void): string {
+  const o = getOrder(ctx.db, orderId)!;
+  if (current && orderState(o).serverTokenHash === sha256(current)) return current;
+  const token = crypto.randomBytes(32).toString("hex");
+  store(token);
+  patchState(ctx.db, orderId, { serverTokenHash: sha256(token) });
+  return token;
+}
+
+/** Proxy-toegang intrekken (opschorten, opruimen). */
+export function revokeServerToken(ctx: Ctx, orderId: string) {
+  patchState(ctx.db, orderId, { serverTokenHash: null });
+}
+
+// ───────── De aanbieders zelf (met het token van de Dienst) ─────────
+
+/** Eén server van een bestelling bij UpCloud of Hetzner, zoals de Dienst hem ziet. */
+export interface OrderServer { provider: ProxiedProvider; id: string; name: string; state: string; running: boolean; region: string; size: string; created: string }
+
+const upcLabels = (s: any): Record<string, string> => Object.fromEntries(((s?.labels?.label ?? []) as { key: string; value: string }[]).map((l) => [l.key, l.value]));
+
+export class ServerApi {
+  constructor(readonly provider: ProxiedProvider, private c: { token: string; url: string }) {}
+  get service() { return providerName(this.provider); }
+  req(method: string, p: string, body?: unknown) {
+    if (!this.c.token) throw new ApiError(this.service, 400, `De Dienst heeft geen ${this.service}-token`);
+    return call(this.service, this.c.url + p, { method, headers: { authorization: `Bearer ${this.c.token}` }, body });
+  }
+
+  /** Alle servers van een bestelling (ook uitgezette). Zelf nog eens op het label gefilterd. */
+  async orderServers(orderId: string): Promise<{ raw: any; info: OrderServer }[]> {
+    const out: { raw: any; info: OrderServer }[] = [];
+    if (this.provider === "hetzner") {
+      for (let page = 1; page < 50; page++) {
+        const { json } = await this.req("GET", `/servers?label_selector=${encodeURIComponent(`${ORDER_LABEL}=${orderId}`)}&per_page=50&page=${page}`);
+        for (const s of json?.servers ?? []) {
+          if (s?.labels?.[ORDER_LABEL] !== orderId) continue;
+          out.push({ raw: s, info: { provider: "hetzner", id: String(s.id), name: String(s.name ?? ""), state: String(s.status ?? ""), running: s.status === "running" || s.status === "starting" || s.status === "initializing", region: String(s.datacenter?.location?.name ?? ""), size: String(s.server_type?.name ?? ""), created: String(s.created ?? "") } });
+        }
+        if (!json?.meta?.pagination?.next_page) break;
+      }
+    } else {
+      const { json } = await this.req("GET", `/server?label=${encodeURIComponent(`${ORDER_LABEL}=${orderId}`)}`);
+      for (const s of json?.servers?.server ?? []) {
+        if (upcLabels(s)[ORDER_LABEL] !== orderId) continue;
+        out.push({ raw: s, info: { provider: "upcloud", id: String(s.uuid), name: String(s.title ?? s.hostname ?? ""), state: String(s.state ?? ""), running: s.state === "started" || s.state === "maintenance", region: String(s.zone ?? ""), size: String(s.plan ?? ""), created: String(s.created ?? "") } });
+      }
+    }
+    return out;
+  }
+
+  /** Eén server ophalen; null als hij niet bestaat of niet bij deze bestelling hoort. */
+  async ownServer(orderId: string, id: string): Promise<any | null> {
+    try {
+      if (this.provider === "hetzner") {
+        if (!/^\d{1,20}$/.test(id)) return null;
+        const s = (await this.req("GET", `/servers/${id}`)).json?.server;
+        return s?.labels?.[ORDER_LABEL] === orderId ? s : null;
+      }
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const s = (await this.req("GET", `/server/${id}`)).json?.server;
+      return upcLabels(s)[ORDER_LABEL] === orderId ? s : null;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** Uitzetten (opschorten, bewaker). */
+  async powerOff(id: string) {
+    if (this.provider === "hetzner") await this.req("POST", `/servers/${id}/actions/poweroff`, {});
+    else await this.req("POST", `/server/${id}/stop`, { stop_server: { stop_type: "hard", timeout: "60" } }).catch((e) => { if (!(e instanceof ApiError && e.status === 400)) throw e; });
+  }
+}
+
+export function serverApi(ctx: Ctx, p: ProxiedProvider) { return new ServerApi(p, ctx.cfg[p]); }
+
+/** Servers van een bestelling bij alle proxy-aanbieders in de bundel (voor bewaker, opschorten en opruimen). */
+export async function proxiedServers(ctx: Ctx, o: OrderRow): Promise<OrderServer[]> {
+  const b = bundleOf(ctx, o.bundle);
+  const used = new Set<ProxiedProvider>(b ? proxiedIn(b) : []);
+  // Ook een aanbieder uit een eerdere bundel (na wisselen) en alles waar de Dienst een token voor heeft.
+  for (const p of PROXIED) if (hasProvider(ctx, p)) used.add(p);
+  const out: OrderServer[] = [];
+  for (const p of used) {
+    if (!hasProvider(ctx, p)) continue;
+    for (const s of await serverApi(ctx, p).orderServers(o.id)) out.push(s.info);
+  }
+  return out;
+}
+
+// ───────── De proxy ─────────
+
+type Reply = FastifyReply;
+type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string | string[]>; Body: any }>;
+
+const fail = (reply: Reply, p: ProxiedProvider, status: number, message: string) =>
+  reply.code(status).send(p === "hetzner" ? { error: { code: status === 403 ? "forbidden" : "invalid_input", message } } : { error: { error_code: status === 403 ? "FORBIDDEN" : "INVALID_REQUEST", error_message: message, message } });
+
+/** Bestelling bij het token, of null. */
+function orderFor(ctx: Ctx, req: FastifyRequest): OrderRow | null {
+  const m = /^Bearer ([0-9a-f]{64})$/i.exec(String(req.headers.authorization ?? ""));
+  if (!m) return null;
+  const o = ctx.db.prepare("SELECT * FROM orders WHERE json_extract(state, '$.serverTokenHash') = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined;
+  // Opgezegd blijft werken tot de einddatum; opgeschort of mislukt niet.
+  return o && o.status !== "suspended" && o.status !== "failed" ? o : null;
+}
+
+/** Labels uit een filter van de klant: Hetzner "a=b,c=d", UpCloud label=a=b (vaker mogelijk). Alleen gelijkheid. */
+function wantedLabels(raw: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of raw.flatMap((x) => x.split(","))) {
+    const m = /^\s*([A-Za-z0-9._/-]{1,63})\s*==?\s*([A-Za-z0-9._-]{0,255})\s*$/.exec(part);
+    if (m && m[1] !== ORDER_LABEL) out[m[1]] = m[2];
+  }
+  return out;
+}
+const matches = (labels: Record<string, string>, want: Record<string, string>) => Object.entries(want).every(([k, v]) => labels[k] === v);
+
+/** Plek en formaat moeten in de bundel staan; niet meer servers dan de bundel plus reserve. */
+async function checkNew(ctx: Ctx, o: OrderRow, p: ProxiedProvider, region: string, size: string): Promise<string | null> {
+  const b = bundleOf(ctx, o.bundle);
+  if (!b) return "Je bundel bestaat niet meer bij de Dienst";
+  const mine = b.placement.filter((x) => x.provider === p);
+  if (!mine.length) return `Je bundel heeft geen servers bij ${providerName(p)}`;
+  if (!mine.some((x) => x.region === region && x.size.toUpperCase() === size.toUpperCase()))
+    return `Deze plek hoort niet bij je bundel: ${size} in ${region}. Wel: ${[...new Set(mine.map((x) => `${x.size} in ${x.region}`))].join(", ")}`;
+  const have = (await serverApi(ctx, p).orderServers(o.id)).length;
+  if (have >= mine.length + SPARE_SERVERS) return `Je hebt al ${have} servers bij ${providerName(p)}; je bundel staat er ${mine.length} toe (plus ${SPARE_SERVERS} tijdens verhuizen)`;
+  return null;
+}
+
+/** Wat een server-naam, label of hostnaam mag zijn. */
+const SAFE = /^[A-Za-z0-9._-]{1,63}$/;
+function cleanLabels(raw: unknown, orderId: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === "object") for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k !== ORDER_LABEL && SAFE.test(k) && typeof v === "string" && /^[A-Za-z0-9._-]{0,63}$/.test(v) && Object.keys(out).length < 10) out[k] = v;
+  }
+  out[ORDER_LABEL] = orderId;
+  return out;
+}
+
+async function relay(reply: Reply, fn: () => Promise<{ status: number; json: any }>, p: ProxiedProvider) {
+  try {
+    const r = await fn();
+    return r.status === 204 || r.json == null ? reply.code(r.status).send() : reply.code(r.status).send(r.json);
+  } catch (e) {
+    if (e instanceof ApiError && e.status >= 400 && e.status < 500) return reply.code(e.status).send(e.body ?? { error: { message: e.message } });
+    return fail(reply, p, 502, `${providerName(p)} niet bereikbaar: ${(e as Error).message}`);
+  }
+}
+
+function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
+  const P: ProxiedProvider = "hetzner";
+  const base = "/v1/servers/hetzner";
+  const api = () => serverApi(ctx, P);
+  const auth = (req: FastifyRequest, reply: Reply) => {
+    if (!hasProvider(ctx, P)) { fail(reply, P, 503, "Deze Dienst biedt geen servers bij Hetzner aan"); return null; }
+    const o = orderFor(ctx, req);
+    if (!o) { reply.code(401).send({ error: { code: "unauthorized", message: "Geen geldige toegang tot servers bij de Dienst" } }); return null; }
+    return o;
+  };
+
+  app.get(`${base}/servers`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const sel = req.query.label_selector;
+    const want = wantedLabels(Array.isArray(sel) ? sel : sel ? [sel] : []);
+    try {
+      const servers = (await api().orderServers(o.id)).map((s) => s.raw).filter((s) => matches(s.labels ?? {}, want));
+      return { servers, meta: { pagination: { page: 1, per_page: servers.length, previous_page: null, next_page: null, last_page: 1, total_entries: servers.length } } };
+    } catch (e) { return fail(reply, P, 502, `Hetzner niet bereikbaar: ${(e as Error).message}`); }
+  });
+
+  app.get(`${base}/servers/:id`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    return s ? { server: s } : reply.code(404).send({ error: { code: "not_found", message: "Server niet gevonden" } });
+  });
+
+  app.post(`${base}/servers`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const b: any = req.body ?? {};
+    const location = String(b.location ?? ""), type = String(b.server_type ?? "");
+    const image = b.image === undefined ? "ubuntu-24.04" : String(b.image);
+    if (!SAFE.test(String(b.name ?? "")) || !SAFE.test(location) || !SAFE.test(type)) return fail(reply, P, 400, "Naam, plek of formaat klopt niet");
+    if (!/^ubuntu-\d{2}\.\d{2}$/.test(image)) return fail(reply, P, 400, "Alleen een Ubuntu-image van Hetzner");
+    if (typeof b.user_data !== "string" || b.user_data.length > 32 * 1024) return fail(reply, P, 400, "Opstartscript ontbreekt of is te groot");
+    const why = await checkNew(ctx, o, P, location, type).catch((e) => `Hetzner niet bereikbaar: ${(e as Error).message}`);
+    if (why) return fail(reply, P, 403, why);
+    const body = {
+      name: String(b.name), server_type: type, image, location, user_data: b.user_data,
+      labels: cleanLabels(b.labels, o.id),
+      public_net: { enable_ipv4: b.public_net?.enable_ipv4 !== false, enable_ipv6: b.public_net?.enable_ipv6 !== false },
+    };
+    return relay(reply, () => api().req("POST", "/servers", body), P);
+  });
+
+  app.delete(`${base}/servers/:id`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    if (!s) return reply.code(404).send({ error: { code: "not_found", message: "Server niet gevonden" } });
+    return relay(reply, () => api().req("DELETE", `/servers/${s.id}`), P);
+  });
+
+  app.post(`${base}/servers/:id/actions/:action`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const action = req.params.action;
+    if (!["change_dns_ptr", "poweron", "poweroff", "reboot", "shutdown"].includes(action)) return fail(reply, P, 403, "Deze handeling kan niet via de Dienst");
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    if (!s) return reply.code(404).send({ error: { code: "not_found", message: "Server niet gevonden" } });
+    let body: unknown = {};
+    if (action === "change_dns_ptr") {
+      const ptr = String((req.body as any)?.dns_ptr ?? "").toLowerCase().replace(/\.$/, "");
+      if (ptr !== o.domain && !ptr.endsWith(`.${o.domain}`)) return fail(reply, P, 403, `Reverse DNS alleen onder ${o.domain}`);
+      body = { ip: String((req.body as any)?.ip ?? ""), dns_ptr: ptr };
+    }
+    return relay(reply, () => api().req("POST", `/servers/${s.id}/actions/${action}`, body), P);
+  });
+
+  // Formaten en prijzen: openbaar, niets van de Dienst zelf.
+  app.get(`${base}/server_types`, async (req: Req, reply) => {
+    if (!auth(req, reply)) return;
+    return relay(reply, () => api().req("GET", "/server_types?per_page=50"), P);
+  });
+}
+
+function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
+  const P: ProxiedProvider = "upcloud";
+  const base = "/v1/servers/upcloud";
+  const api = () => serverApi(ctx, P);
+  const auth = (req: FastifyRequest, reply: Reply) => {
+    if (!hasProvider(ctx, P)) { fail(reply, P, 503, "Deze Dienst biedt geen servers bij UpCloud aan"); return null; }
+    const o = orderFor(ctx, req);
+    if (!o) { reply.code(401).send({ error: { error_code: "AUTHENTICATION_FAILED", error_message: "Geen geldige toegang tot servers bij de Dienst" } }); return null; }
+    return o;
+  };
+  const notFound = (reply: Reply) => reply.code(404).send({ error: { error_code: "SERVER_NOT_FOUND", error_message: "Server niet gevonden" } });
+
+  // "Inloggen" voor de sleutelcontrole: niets van het account van de Dienst laten zien.
+  app.get(`${base}/account`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    return { account: { username: `eigen-cloud-${o.id}` } };
+  });
+
+  app.get(`${base}/plan`, async (req: Req, reply) => {
+    if (!auth(req, reply)) return;
+    return relay(reply, () => api().req("GET", "/plan"), P);
+  });
+
+  // Alleen openbare templates (geen eigen schijven of images van de Dienst).
+  app.get(`${base}/storage/template`, async (req: Req, reply) => {
+    if (!auth(req, reply)) return;
+    try {
+      const { json } = await api().req("GET", "/storage/template");
+      return { storages: { storage: ((json?.storages?.storage ?? []) as any[]).filter((s) => s.access === "public") } };
+    } catch (e) { return fail(reply, P, 502, `UpCloud niet bereikbaar: ${(e as Error).message}`); }
+  });
+
+  app.get(`${base}/server`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const q = req.query.label;
+    const want = wantedLabels(Array.isArray(q) ? q : q ? [q] : []);
+    try {
+      return { servers: { server: (await api().orderServers(o.id)).map((s) => s.raw).filter((s) => matches(upcLabels(s), want)) } };
+    } catch (e) { return fail(reply, P, 502, `UpCloud niet bereikbaar: ${(e as Error).message}`); }
+  });
+
+  app.get(`${base}/server/:id`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    return s ? { server: s } : notFound(reply);
+  });
+
+  app.post(`${base}/server`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = (req.body as any)?.server ?? {};
+    const zone = String(s.zone ?? ""), plan = String(s.plan ?? "");
+    if (!SAFE.test(zone) || !SAFE.test(plan) || !/^[A-Za-z0-9 ._-]{1,64}$/.test(String(s.title ?? "")) || !/^[A-Za-z0-9.-]{1,128}$/.test(String(s.hostname ?? ""))) return fail(reply, P, 400, "Naam, plek of formaat klopt niet");
+    if (typeof s.user_data !== "string" || s.user_data.length > 32 * 1024) return fail(reply, P, 400, "Opstartscript ontbreekt of is te groot");
+    const disks = (s.storage_devices?.storage_device ?? []) as any[];
+    if (disks.length !== 1 || disks[0]?.action !== "clone" || !/^[0-9a-f-]{36}$/i.test(String(disks[0]?.storage ?? "")) || !(Number(disks[0]?.size) >= 10 && Number(disks[0]?.size) <= 200))
+      return fail(reply, P, 400, "Eén schijf, gekloond van een openbare template (10 tot 200 GB)");
+    const why = await checkNew(ctx, o, P, zone, plan).catch((e) => `UpCloud niet bereikbaar: ${(e as Error).message}`);
+    if (why) return fail(reply, P, 403, why);
+    // De template moet openbaar zijn: geen kopie van een schijf van de Dienst of van een andere klant.
+    try {
+      const t = (await api().req("GET", `/storage/${disks[0].storage}`)).json?.storage;
+      if (t?.access !== "public" || t?.type !== "template") return fail(reply, P, 403, "Alleen een openbare template van UpCloud");
+    } catch (e) { return fail(reply, P, e instanceof ApiError && e.status === 404 ? 403 : 502, e instanceof ApiError && e.status === 404 ? "Template niet gevonden" : `UpCloud niet bereikbaar: ${(e as Error).message}`); }
+    const ifaces = ((s.networking?.interfaces?.interface ?? []) as any[]).filter((i) => i?.type === "public" || i?.type === "utility")
+      .map((i) => ({ type: i.type, ip_addresses: { ip_address: ((i.ip_addresses?.ip_address ?? []) as any[]).filter((a) => a?.family === "IPv4" || a?.family === "IPv6").map((a) => ({ family: a.family })) } }));
+    const labels = cleanLabels(Object.fromEntries(((s.labels?.label ?? []) as any[]).map((l) => [String(l?.key), String(l?.value)])), o.id);
+    const body = {
+      server: {
+        zone, plan, title: String(s.title), hostname: String(s.hostname), metadata: "yes", user_data: s.user_data,
+        labels: { label: Object.entries(labels).map(([key, value]) => ({ key, value })) },
+        storage_devices: { storage_device: [{ action: "clone", storage: disks[0].storage, title: "root", size: Number(disks[0].size), tier: disks[0].tier === "standard" ? "standard" : "maxiops" }] },
+        networking: { interfaces: { interface: ifaces.length ? ifaces : [{ type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } }] } },
+        login_user: { username: "root", create_password: "no" },
+      },
+    };
+    return relay(reply, () => api().req("POST", "/server", body), P);
+  });
+
+  app.post(`${base}/server/:id/stop`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    if (!s) return notFound(reply);
+    return relay(reply, () => api().req("POST", `/server/${s.uuid}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
+  });
+
+  app.delete(`${base}/server/:id`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    if (!s) return notFound(reply);
+    // Altijd met schijven en back-ups: anders blijven die bij de Dienst staan (en kosten geld).
+    return relay(reply, () => api().req("DELETE", `/server/${s.uuid}?storages=1&backups=delete`), P);
+  });
+}
+
+export function registerServerProxy(app: FastifyInstance, ctx: Ctx) {
+  void app.register(async (sub) => {
+    // De adapters sturen ook bij DELETE en zonder body "content-type: application/json" (de echte API's vinden dat goed).
+    sub.removeContentTypeParser("application/json");
+    sub.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+      if (!body) return done(null, undefined);
+      try { done(null, JSON.parse(String(body))); } catch (e) { (e as { statusCode?: number }).statusCode = 400; done(e as Error, undefined); }
+    });
+    hetznerRoutes(sub, ctx);
+    upcloudRoutes(sub, ctx);
+  });
+}

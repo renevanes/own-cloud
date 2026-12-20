@@ -4,6 +4,8 @@ import { type Ctx, bundleOf, setStep, getSteps, withLock, paidThrough, todayNl }
 import { newApiKey, saveKit, provisionOrder, writeSecrets, isCentral, readSecrets } from "./provision.js";
 import { ApiError } from "./apis.js";
 import { trySend } from "./mail.js";
+import type { ServerProviderId } from "./config.js";
+import { isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
 
 export async function cancelOrder(ctx: Ctx, orderId: string) {
   return withLock(orderId, async () => {
@@ -26,13 +28,28 @@ export async function cancelOrder(ctx: Ctx, orderId: string) {
   });
 }
 
-export async function projectServers(ctx: Ctx, o: OrderRow) {
+export interface ProjectServer { provider: ServerProviderId; zone: string; id: string; state: string; name: string; type: string | null; created: string | null }
+
+/**
+ * Alle servers van een bestelling: in het Scaleway-project van de klant en, via het token van de Dienst, bij UpCloud en
+ * Hetzner (label eigen-order). Draaiend heet overal "running".
+ */
+export async function projectServers(ctx: Ctx, o: OrderRow): Promise<ProjectServer[]> {
   const st = orderState(o);
   const b = bundleOf(ctx, o.bundle);
-  const zones = [...new Set([...(b?.placement.map((p) => p.region) ?? []), "nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "pl-waw-1"])];
-  const out: { zone: string; id: string; state: string; name: string; type: string | null; created: string | null }[] = [];
-  for (const zone of zones) for (const s of await ctx.apis.scaleway.servers(zone, st.projectId)) out.push({ zone, id: s.id, state: s.state, name: s.name, type: s.commercial_type ?? null, created: s.creation_date ?? null });
+  const out: ProjectServer[] = [];
+  if (st.projectId) {
+    const zones = [...new Set([...(b?.placement.filter((p) => p.provider === "scaleway").map((p) => p.region) ?? []), "nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "pl-waw-1"])];
+    for (const zone of zones) for (const s of await ctx.apis.scaleway.servers(zone, st.projectId)) out.push({ provider: "scaleway", zone, id: s.id, state: s.state, name: s.name, type: s.commercial_type ?? null, created: s.creation_date ?? null });
+  }
+  for (const s of await proxiedServers(ctx, o)) out.push({ provider: s.provider, zone: s.region, id: s.id, state: s.running ? "running" : s.state, name: s.name, type: s.size || null, created: s.created || null });
   return out;
+}
+
+/** Een server van een bestelling uitzetten, bij welke aanbieder hij ook staat. */
+export async function powerOffServer(ctx: Ctx, s: Pick<ProjectServer, "provider" | "zone" | "id">) {
+  if (isProxied(s.provider)) await serverApi(ctx, s.provider).powerOff(s.id);
+  else await ctx.apis.scaleway.serverAction(s.zone, s.id, "poweroff");
 }
 
 /** Sleutel intrekken en servers uitzetten. Gegevens blijven staan. */
@@ -47,12 +64,15 @@ export async function suspendOrder(ctx: Ctx, orderId: string) {
       writeSecrets(ctx, o.id, { apiKey: undefined });
       log.push(`API-sleutel ${st.apiKeyAccess} ingetrokken`);
     }
-    if (st.projectId) {
-      for (const s of await projectServers(ctx, o)) {
-        if (s.state !== "running") continue;
-        await ctx.apis.scaleway.serverAction(s.zone, s.id, "poweroff");
-        log.push(`Server ${s.name || s.id} (${s.zone}) uitgezet`);
-      }
+    if (st.serverTokenHash) {
+      revokeServerToken(ctx, o.id);
+      writeSecrets(ctx, o.id, { serverToken: undefined });
+      log.push("Toegang tot servers bij UpCloud en Hetzner ingetrokken");
+    }
+    for (const s of await projectServers(ctx, o)) {
+      if (s.state !== "running") continue;
+      await powerOffServer(ctx, s);
+      log.push(`Server ${s.name || s.id} (${s.provider === "scaleway" ? "" : `${providerName(s.provider)} `}${s.zone}) uitgezet`);
     }
     patchState(ctx.db, o.id, { suspendedFrom: o.status });
     setStatus(ctx.db, o.id, "suspended", "Opgeschort");
@@ -109,9 +129,12 @@ export async function cleanupOrder(ctx: Ctx, orderId: string, sure: boolean) {
   if (st.applicationId) plan.push(`IAM-applicatie ${st.applicationId} verwijderen (met alle API-sleutels)`);
   if (st.temDomainId) plan.push(`Maildomein ${st.temDomainId} intrekken`);
   plan.push("DNS-toegang van het cluster intrekken");
-  const servers = st.projectId ? await projectServers(ctx, o).catch(() => []) : [];
+  if (st.serverTokenHash) plan.push("Toegang tot servers bij UpCloud en Hetzner intrekken");
+  const servers = await projectServers(ctx, o).catch(() => [] as ProjectServer[]);
   const manual = [
-    ...servers.map((s) => `Server ${s.name || s.id} (${s.zone}, ${s.state}) — zelf verwijderen in de Scaleway-console (met volumes)`),
+    ...servers.map((s) => s.provider === "scaleway"
+      ? `Server ${s.name || s.id} (${s.zone}, ${s.state}) — zelf verwijderen in de Scaleway-console (met volumes)`
+      : `Server ${s.name || s.id} (${providerName(s.provider)} ${s.zone}, ${s.state}) — zelf verwijderen in de ${providerName(s.provider)}-console (label eigen-order=${o.id}, met schijven)`),
     ...(st.projectId ? [`Buckets in project ${st.projectId} — eerst leegmaken (object-lock!), daarna het project verwijderen`] : []),
     isCentral(o)
       ? `Gratis adres ${o.domain} blijft bij de adressendienst op jouw naam staan, zodat de klant het met zijn overdrachtscode kan meenemen. Niet meer nodig? npm run dienst:cli -- adres-vrijgeven ${o.id} --zeker`
@@ -124,7 +147,8 @@ export async function cleanupOrder(ctx: Ctx, orderId: string, sure: boolean) {
     if (st.applicationId) { await scw.reqOr404("DELETE", `/iam/v1alpha1/applications/${st.applicationId}`); done.push("IAM-applicatie en sleutels verwijderd"); }
     if (st.temDomainId) { await scw.reqOr404("POST", `/transactional-email/v1alpha1/regions/fr-par/domains/${st.temDomainId}/revoke`, {}); done.push("Maildomein ingetrokken"); }
     ctx.db.prepare("UPDATE orders SET dns_token_hash = NULL, kit_enc = NULL WHERE id = ?").run(o.id);
-    writeSecrets(ctx, o.id, { apiKey: undefined, dnsToken: undefined });
+    revokeServerToken(ctx, o.id);
+    writeSecrets(ctx, o.id, { apiKey: undefined, dnsToken: undefined, serverToken: undefined });
     patchState(ctx.db, o.id, { policyId: null, applicationId: null, apiKeyAccess: null, temDomainId: null, cleanedAt: Date.now() });
     done.push("DNS-toegang en pakket gewist");
     event(ctx.db, o.id, "cleanup", done);

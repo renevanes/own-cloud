@@ -454,7 +454,7 @@ async function klant(id) {
   const t = d.technical;
   html += `<h2>Techniek</h2><dl class="facts"><dt>Scaleway-project</dt><dd class="mono">${esc(t.projectId ?? "—")}</dd><dt>Toegangssleutel</dt><dd class="mono">${esc(t.apiKey ?? "—")}</dd>
     <dt>Maildomein</dt><dd class="mono">${esc(t.mailDomain ?? "—")}</dd><dt>Pakket</dt><dd>${t.kitReady ? `klaar (${t.kitUsers} gebruikers)` : "nog niet"}</dd>
-    <dt>Plaatsing</dt><dd>${t.placement.map((p) => `${esc(p.size)} in ${esc(p.region)} (${p.kind === "witness" ? "witness" : "gegevens"})`).join("<br>")}</dd></dl>`;
+    <dt>Plaatsing</dt><dd>${t.placement.map((p) => `${esc(p.size)} in ${esc(p.region)}${p.provider && p.provider !== "scaleway" ? ` bij ${esc(PROVIDER_NAME[p.provider] ?? p.provider)}` : ""} (${p.kind === "witness" ? "witness" : "gegevens"})`).join("<br>")}</dd></dl>`;
 
   if (d.billing && !d.billing.error) {
     const b = d.billing;
@@ -497,7 +497,7 @@ async function klant(id) {
     const s = await api(`/v1/admin/orders/${o.id}/servers`);
     $("#serverList").innerHTML = `<p class="muted">${s.running} draaiend, ${s.allowed ?? "?"} toegestaan (bundel + 1 reserve)${s.runningCost ? `; draaiend ca. ${euro(s.runningCost)} per maand` : ""}.</p>
       <div class="table-wrap"><table class="data"><thead><tr><th>Naam</th><th>Zone</th><th>Soort</th><th>Status</th></tr></thead><tbody>
-      ${s.servers.map((x) => `<tr><td>${esc(x.name || x.id)}</td><td>${esc(x.zone)}</td><td>${esc(x.type ?? "—")}</td><td>${esc(x.state)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Geen servers in dit project.</td></tr>`}</tbody></table></div>`;
+      ${s.servers.map((x) => `<tr><td>${esc(x.name || x.id)}</td><td>${x.provider && x.provider !== "scaleway" ? `${esc(PROVIDER_NAME[x.provider] ?? x.provider)} ` : ""}${esc(x.zone)}</td><td>${esc(x.type ?? "—")}</td><td>${esc(x.state)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Geen servers in dit project.</td></tr>`}</tbody></table></div>`;
   });
 }
 
@@ -703,7 +703,7 @@ async function aanbod() {
     <div class="row"><label>Gebruikers inbegrepen<input name="users" type="number" min="1" max="1000" value="${b.includes.users}"></label>
       <label>Prijs per extra gebruiker (€ p/m, leeg = niet te koop)<input name="extra" value="${esc(b.extraUserMonthly?.value ?? "")}" inputmode="decimal"></label>
       <label>Opslag (GB)<input name="storageGb" type="number" min="0" value="${b.includes.storageGb}"></label></div>
-    <p class="hint">Servers: ${b.placement.map((p) => `${esc(p.size)} (${esc(p.region)})`).join(", ")}. Geschatte kosten ${b.cost ? euro(b.cost.total) : "onbekend"} per maand; marge ${euro(b.margin)} excl. btw.</p>
+    <p class="hint">Servers: ${b.placement.map((p) => `${esc(p.size)} (${p.provider && p.provider !== "scaleway" ? `${esc(PROVIDER_NAME[p.provider] ?? p.provider)} ` : ""}${esc(p.region)})`).join(", ")}. Geschatte kosten ${b.cost ? euro(b.cost.total) : "onbekend"} per maand; marge ${euro(b.margin)} excl. btw.</p>
     <div class="row"><button class="btn primary">Opslaan</button><button type="button" class="btn" data-place="${esc(b.id)}">Servers en opslag wijzigen</button>${b.orders ? "" : `<button type="button" class="btn danger" data-del="${esc(b.id)}">Verwijderen</button>`}</div><p class="msg"></p>
     <div class="placement" id="pl-${esc(b.id)}" hidden></div></form>`;
   root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf van bundel wisselen of gebruikers bijkopen.</p>
@@ -746,26 +746,34 @@ async function aanbod() {
   };
 }
 
+const PROVIDER_NAME = { scaleway: "Scaleway", upcloud: "UpCloud", hetzner: "Hetzner" };
+
 /**
  * Waar de servers en de opslag van een bundel komen: per server de soort (gegevens of witness), de regio en het formaat
- * met de live prijs bij Scaleway. Geldt voor nieuwe bestellingen; bestaande clouds blijven waar ze staan.
+ * met de live prijs, bij Scaleway, UpCloud of Hetzner (ook gemengd; UpCloud en Hetzner zodra de Dienst er een token voor
+ * heeft). Geldt voor nieuwe bestellingen; bestaande clouds blijven waar ze staan.
  */
 function placementEditor(box, b, o) {
   const FLAG = (cc) => (/^[A-Z]{2}$/.test(cc ?? "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
-  const rows = b.placement.map((p) => ({ kind: p.kind, region: p.region, size: p.size }));
+  const rows = b.placement.map((p) => ({ kind: p.kind, provider: p.provider ?? "scaleway", region: p.region, size: p.size }));
+  const provs = o.providers ?? [{ id: "scaleway", name: o.name, ready: true, error: o.error, regions: o.regions }];
+  const provOf = (id) => provs.find((x) => x.id === id);
   const store = { replica: b.storage.find((x) => x.purpose === "replica")?.region ?? "nl-ams", backup: b.storage.find((x) => x.purpose === "backup")?.region ?? "fr-par" };
-  const sizesOf = (region) => o.regions.find((x) => x.id === region)?.sizes ?? null;
+  const sizesOf = (row) => provOf(row.provider)?.regions.find((x) => x.id === row.region)?.sizes ?? null;
   const fits = (s, kind) => kind !== "data" || s.ramGb >= o.rules.dataRamGb;
-  const priceOf = (row) => sizesOf(row.region)?.find((s) => s.size === row.size)?.monthly ?? null;
+  const priceOf = (row) => sizesOf(row)?.find((s) => s.size === row.size)?.monthly ?? null;
+  const where = (row) => `${row.provider}:${row.region}`;
+  const errors = provs.filter((p) => p.ready && p.error).map((p) => `${esc(p.name)}: ${esc(p.error)}`);
+  const later = provs.filter((p) => !p.ready && p.id !== "scaleway").map((p) => esc(p.name));
   const draw = () => {
     const total = rows.reduce((n, r) => (n === null || priceOf(r) === null ? null : n + priceOf(r)), 0);
     box.innerHTML = `<h4 style="margin:6px 0 0">Servers en opslag</h4>
-      <p class="hint">${o.error ? `Prijzen ophalen lukte niet (${esc(o.error)}); je kunt de formaten zelf intypen.` : `Formaten en prijzen (per maand, excl. btw) komen live van ${esc(o.name)}.`} Minstens twee servers met gegevens (elk ${o.rules.dataRamGb} GB geheugen of meer) en een witness die meebeslist bij een storing. Een wijziging geldt voor nieuwe bestellingen.</p>
+      <p class="hint">Formaten en prijzen (per maand, excl. btw) komen live van de aanbieder.${errors.length ? ` Prijzen ophalen lukte niet bij ${errors.join("; ")}; je kunt de formaten zelf intypen.` : ""}${later.length ? ` ${later.join(" en ")} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).` : ""} Minstens twee servers met gegevens (elk ${o.rules.dataRamGb} GB geheugen of meer) en een witness die meebeslist bij een storing. Een wijziging geldt voor nieuwe bestellingen.</p>
       <div class="fields">${rows.map((row, i) => {
-        const sizes = sizesOf(row.region);
+        const sizes = sizesOf(row);
         return `<div class="row prow" data-i="${i}">
           <label>Soort<select data-k="kind"><option value="data" ${row.kind === "data" ? "selected" : ""}>Gegevens</option><option value="witness" ${row.kind === "witness" ? "selected" : ""}>Witness</option></select></label>
-          <label>Regio<select data-k="region">${o.regions.map((g) => `<option value="${esc(g.id)}" ${g.id === row.region ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</select></label>
+          <label>Regio<select data-k="where">${provs.filter((p) => p.ready || p.id === row.provider).map((p) => `<optgroup label="${esc(p.name)}">${p.regions.map((g) => `<option value="${esc(`${p.id}:${g.id}`)}" ${`${p.id}:${g.id}` === where(row) ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</optgroup>`).join("")}</select></label>
           <label>Formaat${sizes ? `<select data-k="size">${sizes.some((s) => s.size === row.size) ? "" : `<option value="${esc(row.size)}" selected>${esc(row.size)} (niet beschikbaar)</option>`}${sizes.filter((s) => fits(s, row.kind) || s.size === row.size).map((s) => `<option value="${esc(s.size)}" ${s.size === row.size ? "selected" : ""}>${esc(s.size)} · ${esc(s.label)}${s.monthly != null ? ` · ${euro(s.monthly.toFixed(2))}` : ""}</option>`).join("")}</select>` : `<input data-k="size" value="${esc(row.size)}" autocapitalize="characters" spellcheck="false">`}</label>
           <button type="button" class="btn small" data-rm="${i}" ${rows.length <= 3 ? "disabled" : ""} aria-label="Server ${i + 1} weghalen">Weg</button></div>`;
       }).join("")}</div>
@@ -777,10 +785,11 @@ function placementEditor(box, b, o) {
     $$(".prow", box).forEach((el) => {
       const row = rows[Number(el.dataset.i)];
       $$("[data-k]", el).forEach((inp) => inp.onchange = () => {
-        row[inp.dataset.k] = inp.value;
+        if (inp.dataset.k === "where") { const i = inp.value.indexOf(":"); row.provider = inp.value.slice(0, i); row.region = inp.value.slice(i + 1); }
+        else row[inp.dataset.k] = inp.value;
         if (inp.dataset.k !== "size") {
           // Andere regio of soort: het goedkoopste passende formaat daar, als het huidige er niet is of niet past.
-          const sizes = sizesOf(row.region);
+          const sizes = sizesOf(row);
           const cur = sizes?.find((s) => s.size === row.size);
           if (sizes && (!cur || !fits(cur, row.kind))) row.size = sizes.filter((s) => fits(s, row.kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0]?.size ?? row.size;
         }
@@ -789,9 +798,9 @@ function placementEditor(box, b, o) {
     });
     $$("[data-rm]", box).forEach((x) => x.onclick = () => { rows.splice(Number(x.dataset.rm), 1); draw(); });
     $$("[data-add]", box).forEach((x) => x.onclick = () => {
-      const kind = x.dataset.add, region = rows.at(-1)?.region ?? o.regions[0].id;
-      const s = (sizesOf(region) ?? []).filter((y) => fits(y, kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0];
-      rows.push({ kind, region, size: s?.size ?? rows.at(-1)?.size ?? "" });
+      const kind = x.dataset.add, provider = rows.at(-1)?.provider ?? "scaleway", region = rows.at(-1)?.region ?? provOf(provider).regions[0].id;
+      const s = (sizesOf({ provider, region }) ?? []).filter((y) => fits(y, kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0];
+      rows.push({ kind, provider, region, size: s?.size ?? rows.at(-1)?.size ?? "" });
       draw();
     });
     $$("[data-store]", box).forEach((x) => x.onchange = () => { store[x.dataset.store] = x.value; });

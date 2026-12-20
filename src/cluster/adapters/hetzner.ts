@@ -4,10 +4,13 @@ import { L, failText, good, look, loginFailed, row, type KeyCheck } from "./chec
 
 // ───────── Hetzner Cloud (Duitsland, Finland) ─────────
 
+/** Basisadres: `api` (de serverproxy van een Eigen Cloud Dienst), EIGEN_HETZNER_API (tests) of de echte API. */
+export const hzBase = (f: { api?: string } = {}) => (f.api || process.env.EIGEN_HETZNER_API || "https://api.hetzner.cloud/v1").replace(/\/+$/, "");
+
 export class HetznerProvider implements Provider {
   readonly name = "hetzner";
-  private base = "https://api.hetzner.cloud/v1";
-  constructor(private cfg: { token: string; image?: string; sshKey?: string }) {}
+  private base: string;
+  constructor(private cfg: { token: string; image?: string; sshKey?: string; api?: string }) { this.base = hzBase(cfg); }
   private h() {
     return { authorization: `Bearer ${this.cfg.token}`, "content-type": "application/json" };
   }
@@ -85,11 +88,11 @@ const HZ_RIGHTS = "Kan de aanbieder niet laten zien; blijkt bij het starten. Kie
 /** GET /servers (inloggen en servers bekijken), GET /server_types (formaten en prijzen). */
 async function hetznerCheck(f: Record<string, string>): Promise<KeyCheck[]> {
   const h = { authorization: `Bearer ${f.token}` };
-  const s = await look(`${HZ}/servers?per_page=1`, h);
+  const s = await look(`${hzBase(f)}/servers?per_page=1`, h);
   const rest: [string, string][] = [["servers", L.servers], ["sizes", L.sizes], ["rights", L.rights]];
   if (s.status === 401) return loginFailed(HZ_KEY, rest);
   if (!good(s.status)) return loginFailed(failText(s), rest);
-  const t = await look(`${HZ}/server_types?per_page=50`, h);
+  const t = await look(`${hzBase(f)}/server_types?per_page=50`, h);
   return [
     row("login", L.login, true), row("servers", L.servers, true),
     good(t.status) ? row("sizes", L.sizes, true, `${(t.json?.server_types ?? []).length} formaten`) : row("sizes", L.sizes, false, failText(t)),
@@ -128,7 +131,7 @@ export const hetzner: ProviderAdapter = {
     ],
     create: (f) => new HetznerProvider(f as never),
     async fetchSizes(cfg, region) {
-      const j = await getJson("https://api.hetzner.cloud/v1/server_types?per_page=50", { authorization: `Bearer ${cfg.token}` });
+      const j = await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` });
       return (j.server_types as any[])
         .filter((t) => !t.deprecation && t.architecture === "x86" && t.prices?.some((p: any) => p.location === region))
         .map((t) => ({ size: t.name, label: `${t.cores} vCPU, ${t.memory} GB`, ramGb: t.memory, cpus: t.cores, monthly: Number(t.prices.find((p: any) => p.location === region).price_monthly.gross) }))

@@ -9,6 +9,7 @@ import { ApiError, isPermanent, type Desec } from "./apis.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf, setStep, getSteps, withLock } from "./context.js";
 import { trySend } from "./mail.js";
+import { ensureServerToken, hasProvider, providerName, proxiedIn, proxyUrl } from "./servers.js";
 
 export interface OrderInput {
   registrant?: Registrant;
@@ -30,13 +31,21 @@ export interface OrderSecrets {
   zoneToken?: string;
   /** En de overdrachtscode van de klant (ook in het pakket). */
   transferCode?: string;
+  /** Token voor de serverproxy (UpCloud en Hetzner via de Dienst, zie servers.ts). */
+  serverToken?: string;
 }
 
 export interface Kit {
   domain: string;
   nameservers: string[];
   delegated: boolean;
+  /** Scaleway: het eigen project van de klant (ook voor opslag en mail). Oudere consoles lezen alleen dit. */
   provider: { id: "scaleway"; fields: { secretKey: string; projectId: string } };
+  /**
+   * Alle aanbieders met servers in de bundel. UpCloud en Hetzner via de serverproxy van de Dienst: `{ token, api }`.
+   * Ontbreekt bij oudere diensten (dan alleen `provider`).
+   */
+  providers: { id: string; fields: Record<string, string> }[];
   storage: { offer: "scaleway"; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup" }[];
   placement: { provider: string; region: string; size: string; country: string; kind: "data" | "witness" }[];
   policy: { minDataNodes: number; witnesses: number };
@@ -367,11 +376,21 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
   const b = bundleOf(ctx, o.bundle);
   if (!b) throw new ApiError("Dienst", 400, `Bundel ${o.bundle} bestaat niet meer`);
   if (!s.apiKey || !s.dnsToken || !st.projectId) throw new ApiError("Dienst", 500, "Pakket onvolledig: sleutel, DNS-token of project ontbreekt");
+  // Servers bij UpCloud of Hetzner gaan via de serverproxy van de Dienst, met een eigen token per bestelling.
+  const proxied = proxiedIn(b);
+  const missing = proxied.filter((p) => !hasProvider(ctx, p));
+  if (missing.length) throw new ApiError("Dienst", 400, `De Dienst heeft nog geen ${missing.map(providerName).join(" en ")}-token (nodig voor de servers van bundel ${b.title})`);
+  const serverToken = proxied.length ? ensureServerToken(ctx, orderId, s.serverToken, (t) => writeSecrets(ctx, orderId, { serverToken: t })) : undefined;
+  const scwFields = { secretKey: s.apiKey.secretKey, projectId: st.projectId };
   const kit: Kit = {
     domain: o.domain,
     nameservers: NAMESERVERS,
     delegated: o.domain_mode === "register" || o.domain_mode === "sub",
-    provider: { id: "scaleway", fields: { secretKey: s.apiKey.secretKey, projectId: st.projectId } },
+    provider: { id: "scaleway", fields: scwFields },
+    providers: [
+      ...(b.placement.some((p) => p.provider === "scaleway") ? [{ id: "scaleway", fields: scwFields }] : []),
+      ...proxied.map((p) => ({ id: p, fields: { token: serverToken!, api: proxyUrl(ctx, p) } })),
+    ],
     storage: b.storage.map((x) => ({ offer: "scaleway" as const, region: x.region, accessKey: s.apiKey!.accessKey, secretKey: s.apiKey!.secretKey, purpose: x.purpose })),
     placement: b.placement.map((p) => ({ provider: p.provider, region: p.region, size: p.size, country: p.country, kind: p.kind })),
     policy: { minDataNodes: b.includes.dataServers, witnesses: b.includes.witnesses },

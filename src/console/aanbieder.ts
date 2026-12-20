@@ -26,6 +26,8 @@ import { dienstUserData } from "../cluster/cloudinit.js";
 import { decryptBuffer, deriveKey, randomKeyHex, sealJson } from "../cluster/crypto.js";
 import { keysFor } from "../cluster/config.js";
 import { getAdapter } from "../cluster/adapters.js";
+import { upcBase } from "../cluster/adapters/upcloud.js";
+import { hzBase } from "../cluster/adapters/hetzner.js";
 import { dnsOffers as catalogDnsOffers, fetchSizes, pickSize, type DnsOffer, type ServerOffer, type StoreOffer, type SizeOption } from "./catalog.js";
 import { INSTELBAAR } from "../broker/instellingen.js";
 import { latestBackup } from "../broker/backup.js";
@@ -48,7 +50,7 @@ export interface AanbiederState {
   /** vatPercent (tekst, bijv. "21") en enforce (bewaker zet extra servers uit) alleen als ze zijn ingevuld. */
   company?: { name: string; address: string[]; kvk: string; vat: string; email: string; vatPercent?: string; enforce?: boolean };
   url?: string;
-  accounts?: { scalewaySecretKey?: string; scalewayOrgId?: string; mollieKey?: string; desecToken?: string; smtpUrl?: string; openproviderUser?: string; openproviderPass?: string; adresUrl?: string; mailFrom?: string };
+  accounts?: { scalewaySecretKey?: string; scalewayOrgId?: string; mollieKey?: string; desecToken?: string; smtpUrl?: string; openproviderUser?: string; openproviderPass?: string; adresUrl?: string; mailFrom?: string; upcloudToken?: string; hetznerToken?: string };
   checked?: Record<string, boolean>;
   projectId?: string;
   /** Waar de server van de Dienst komt: een aanbieder met servers uit de registry, regio en (kleinste geschikte) formaat. */
@@ -192,7 +194,7 @@ const accountsReady = (a: AanbiederState) => ["scaleway", "mollie", "desec", "sm
  */
 const accountsOk = (c: AdminConfig, a: AanbiederState) => {
   const acc = a.accounts ?? {};
-  const filled: Record<string, boolean> = { scaleway: !!acc.scalewaySecretKey, mollie: !!acc.mollieKey, desec: !!acc.desecToken, smtp: !!smtpOf(c, a) };
+  const filled: Record<string, boolean> = { scaleway: !!acc.scalewaySecretKey, mollie: !!acc.mollieKey, desec: !!acc.desecToken, smtp: !!smtpOf(c, a), upcloud: !!acc.upcloudToken, hetzner: !!acc.hetznerToken };
   return Object.keys(filled).every((k) => !filled[k] || a.checked?.[k] === true) && a.checked?.adres !== false;
 };
 const companyReady = (a: AanbiederState) => !!(a.company?.name && a.company.email);
@@ -246,6 +248,7 @@ export function view(c: AdminConfig, o: Offers) {
       smtp: smtpDisplay(smtp), smtpFromCloud: !acc.smtpUrl && !!c.console.mailRelay,
       openproviderUser: acc.openproviderUser ?? "", openproviderPass: mask(acc.openproviderPass),
       adresUrl: acc.adresUrl ?? "", mailFrom: mailFromOf(c, a),
+      upcloudToken: mask(acc.upcloudToken), hetznerToken: mask(acc.hetznerToken),
     },
     checked: a.checked ?? {},
     ready: { bedrijf: companyReady(a), accounts: accountsOk(c, a), adres: !!a.url, server: serverReady(a), backup: !!a.backup, klanten: accountsReady(a) },
@@ -416,7 +419,7 @@ export function saveBedrijf(c: AdminConfig, b: { name?: string; address?: string
 // ───────── 2. Accounts ─────────
 
 type Check = { id: string; label: string; ok: boolean; detail: string };
-const ACCOUNT_FIELDS = ["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom"] as const;
+const ACCOUNT_FIELDS = ["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom", "upcloudToken", "hetznerToken"] as const;
 
 async function http(url: string, init: RequestInit = {}, ms = 15_000) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
@@ -424,6 +427,23 @@ async function http(url: string, init: RequestInit = {}, ms = 15_000) {
   let j: any = null;
   try { j = t ? JSON.parse(t) : null; } catch { /* geen JSON */ }
   return { status: r.status, ok: r.ok, json: j };
+}
+
+/**
+ * Servers voor klanten bij UpCloud of Hetzner (optioneel): het token blijft bij de Dienst, klanten komen er alleen via
+ * de serverproxy bij (src/broker/servers.ts). Alleen lezen: inloggen en servers bekijken.
+ */
+async function checkServerToken(id: "upcloud" | "hetzner", token: string): Promise<Check> {
+  const c = { id, label: id === "upcloud" ? "UpCloud" : "Hetzner" };
+  try {
+    const r = id === "upcloud"
+      ? await http(`${upcBase({})}/account`, { headers: { authorization: `Bearer ${token}` } })
+      : await http(`${hzBase()}/servers?per_page=1`, { headers: { authorization: `Bearer ${token}` } });
+    if (r.status === 401) return { ...c, ok: false, detail: `${c.label} herkent dit token niet` };
+    if (r.status === 403) return { ...c, ok: false, detail: id === "upcloud" ? "Zet bij UpCloud Hub → Account → Permissions 'API-toegang' aan" : "Dit token mag niets; maak een token met lezen en schrijven" };
+    if (!r.ok) return { ...c, ok: false, detail: `${c.label} antwoordt ${r.status}` };
+    return { ...c, ok: true, detail: "Token werkt: je kunt servers bij deze aanbieder in je bundels kiezen" };
+  } catch { return { ...c, ok: false, detail: `${c.label} is niet bereikbaar` }; }
 }
 
 async function checkScaleway(key: string, org: string): Promise<Check> {
@@ -530,6 +550,8 @@ export async function saveAccounts(c: AdminConfig, b: Record<string, unknown>) {
     acc.mollieKey ? checkMollie(acc.mollieKey) : null,
     acc.desecToken ? checkDesec(acc.desecToken) : null,
     smtp ? checkSmtp(smtp) : null,
+    acc.upcloudToken ? checkServerToken("upcloud", acc.upcloudToken) : null,
+    acc.hetznerToken ? checkServerToken("hetzner", acc.hetznerToken) : null,
   ])).filter((x): x is Check => !!x);
   if (acc.openproviderUser || acc.openproviderPass) checks.push(await checkOpenprovider(acc.openproviderUser ?? "", acc.openproviderPass ?? ""));
   if (acc.adresUrl) checks.push(checkAdres(acc.adresUrl));
@@ -739,6 +761,9 @@ export function dienstEnv(c: AdminConfig, a: AanbiederState): [string, string][]
   // Leeg = nog niet gekoppeld: de Dienst draait, en meldt wat er nog nodig is voor klanten.
   env.push(["MOLLIE_API_KEY", acc.mollieKey ?? ""], ["DESEC_TOKEN", acc.desecToken ?? ""], ["SCW_SECRET_KEY", acc.scalewaySecretKey ?? ""], ["SCW_ORGANIZATION_ID", acc.scalewayOrgId ?? ""], ["BROKER_SMTP_URL", smtpOf(c, a)]);
   if (acc.openproviderUser && acc.openproviderPass) env.push(["OPENPROVIDER_USERNAME", acc.openproviderUser], ["OPENPROVIDER_PASSWORD", acc.openproviderPass]);
+  // Servers voor klanten ook bij UpCloud of Hetzner (alleen als ingevuld: oudere Diensten kennen deze namen niet).
+  if (acc.upcloudToken) env.push(["UPCLOUD_TOKEN", acc.upcloudToken]);
+  if (acc.hetznerToken) env.push(["HETZNER_TOKEN", acc.hetznerToken]);
   // De adressendienst op deze server gaat voor een ingevuld adres: de Dienst praat er rechtstreeks mee.
   if (a.adressen) env.push(["BROKER_ADRES_URL", ADRESSEN_LOCAL], ["BROKER_ADRES_PUBLIEK", `https://${a.adressen.host}`], ["BROKER_BACKUP_ADRESSEN", "/adressen/adressen.sqlite"]);
   else if (acc.adresUrl) env.push(["BROKER_ADRES_URL", acc.adresUrl]);

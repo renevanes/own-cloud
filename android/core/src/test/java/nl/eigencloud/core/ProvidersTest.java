@@ -45,6 +45,13 @@ public class ProvidersTest {
         T.throwsWith("POST " + api.base() + "/v1/servers → 422 {\"error\"", () -> p.create(new Provider.CreateSpec("e", "n", "data", "fsn1", "cx23", "")), "Hetzner error message like TS");
         T.eq("FI", p.country("hel1"), "Hetzner country hel1");
         T.eq("DE", p.country("nbg1"), "Hetzner country nbg1");
+        // A customer of an Eigen Cloud Dienst: "api" points at the Dienst's server proxy (hzBase in hetzner.ts).
+        api.reset();
+        api.json("^DELETE /dienst/v1/servers/hetzner/servers/9", 200, Json.obj());
+        new HetznerProvider(Json.obj("token", "t", "api", api.base() + "/dienst/v1/servers/hetzner/")).destroy("9");
+        T.eq("DELETE /dienst/v1/servers/hetzner/servers/9", api.last().toString(), "Hetzner via the Dienst's server proxy");
+        api.json("^GET /dienst/v1/servers/upcloud/plan", 200, Json.parse("{\"plans\":{\"plan\":[{\"name\":\"2xCPU-4GB\",\"core_number\":2,\"memory_amount\":4096}]}}"));
+        T.eq(1, UpCloudProvider.fetchSizes(Json.obj("token", "t", "api", api.base() + "/dienst/v1/servers/upcloud"), "nl-ams1").size(), "UpCloud sizes via the Dienst's server proxy");
     }
 
     static void scaleway(FakeApi api) throws Exception {

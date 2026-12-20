@@ -15,9 +15,16 @@ public final class HetznerProvider implements Provider {
                     f -> "dns hetzner " + Adapters.fieldJs(f, "token"), HetznerProvider::dnsCheck));
 
     private final Map<String, Object> cfg;
-    private String base = Endpoints.HETZNER;
+    private String base;
 
-    public HetznerProvider(Map<String, Object> cfg) { this.cfg = cfg; }
+    /** {@code api} in cfg: another base URL, e.g. the server proxy of an Eigen Cloud Dienst (hzBase in hetzner.ts). */
+    public HetznerProvider(Map<String, Object> cfg) { this.cfg = cfg; this.base = base(cfg); }
+
+    /** Base URL for these fields: {@code api} (the Dienst's server proxy) or the real API. */
+    static String base(Map<String, Object> f) {
+        String api = f == null ? null : Json.str(f, "api");
+        return (api != null && !api.isEmpty() ? api : Endpoints.HETZNER).replaceAll("/+$", "");
+    }
 
     /** Overrides the API base URL (tests). */
     public HetznerProvider baseUrl(String base) {
@@ -97,7 +104,7 @@ public final class HetznerProvider implements Provider {
     /** Live server types with prices in a region (x86, not deprecated), cheapest first. */
     public static List<Catalog.SizeOption> fetchSizes(Map<String, Object> cfg, String region) throws IOException {
         List<Catalog.SizeOption> out = new ArrayList<>();
-        Object j = Catalog.getJson(Endpoints.HETZNER + "/server_types?per_page=50", Http.headers("authorization", "Bearer " + Json.jsString(cfg.get("token"))));
+        Object j = Catalog.getJson(base(cfg) + "/server_types?per_page=50", Http.headers("authorization", "Bearer " + Json.jsString(cfg.get("token"))));
         for (Object t : Json.listAt(j, "server_types")) {
             if (Json.truthy(Json.path(t, "deprecation")) || !"x86".equals(Json.str(t, "architecture"))) continue;
             Object price = null;
@@ -119,11 +126,11 @@ public final class HetznerProvider implements Provider {
     /** GET /servers (log in, view servers), GET /server_types (sizes and prices). */
     public static List<Object> check(Map<String, Object> f) {
         Map<String, String> h = Http.headers("authorization", "Bearer " + Adapters.fieldJs(f, "token"));
-        KeyCheck.Look s = KeyCheck.look(Endpoints.HETZNER + "/servers?per_page=1", h);
+        KeyCheck.Look s = KeyCheck.look(base(f) + "/servers?per_page=1", h);
         String[] rest = {"servers", KeyCheck.SERVERS, "sizes", KeyCheck.SIZES, "rights", KeyCheck.RIGHTS};
         if (s.status == 401) return KeyCheck.loginFailed(KEY, rest);
         if (!s.good()) return KeyCheck.loginFailed(KeyCheck.failText(s), rest);
-        KeyCheck.Look t = KeyCheck.look(Endpoints.HETZNER + "/server_types?per_page=50", h);
+        KeyCheck.Look t = KeyCheck.look(base(f) + "/server_types?per_page=50", h);
         return Json.list(KeyCheck.row("login", KeyCheck.LOGIN, true), KeyCheck.row("servers", KeyCheck.SERVERS, true),
                 t.good() ? KeyCheck.row("sizes", KeyCheck.SIZES, true, KeyCheck.count(t.json, "server_types") + " formaten") : KeyCheck.row("sizes", KeyCheck.SIZES, false, KeyCheck.failText(t)),
                 KeyCheck.row("rights", KeyCheck.RIGHTS, null, RIGHTS));

@@ -13,10 +13,17 @@ public final class UpCloudProvider implements Provider {
     static final Adapters.Adapter ADAPTER = new Adapters.Adapter("upcloud", new Adapters.Servers(UpCloudProvider::new, UpCloudProvider::fetchSizes, UpCloudProvider::check), true, null);
 
     private final Map<String, Object> cfg;
-    private String base = Endpoints.UPCLOUD;
+    private String base;
     private long pollDelayMs = 3000;
 
-    public UpCloudProvider(Map<String, Object> cfg) { this.cfg = cfg; }
+    /** {@code api} in cfg: another base URL, e.g. the server proxy of an Eigen Cloud Dienst (upcBase in upcloud.ts). */
+    public UpCloudProvider(Map<String, Object> cfg) { this.cfg = cfg; this.base = base(cfg); }
+
+    /** Base URL for these fields: {@code api} (the Dienst's server proxy) or the real API. */
+    static String base(Map<String, Object> f) {
+        String api = f == null ? null : Json.str(f, "api");
+        return (api != null && !api.isEmpty() ? api : Endpoints.UPCLOUD).replaceAll("/+$", "");
+    }
 
     /** Overrides the API base URL (tests). */
     public UpCloudProvider baseUrl(String base) {
@@ -118,7 +125,7 @@ public final class UpCloudProvider implements Provider {
     /** Plans (no prices in the API: "prijs onbekend"), smallest first. */
     public static List<Catalog.SizeOption> fetchSizes(Map<String, Object> cfg, String region) throws IOException {
         List<Catalog.SizeOption> out = new ArrayList<>();
-        Object j = Catalog.getJson(Endpoints.UPCLOUD + "/plan", Http.headers("authorization", auth(cfg)));
+        Object j = Catalog.getJson(base(cfg) + "/plan", Http.headers("authorization", auth(cfg)));
         for (Object p : Json.listAt(j, "plans", "plan")) {
             String name = Json.str(p, "name");
             if (name == null || !PLAN.matcher(name).find()) continue;
@@ -138,13 +145,14 @@ public final class UpCloudProvider implements Provider {
      */
     public static List<Object> check(Map<String, Object> f) {
         Map<String, String> h = Http.headers("authorization", auth(f));
-        KeyCheck.Look a = KeyCheck.look(Endpoints.UPCLOUD + "/account", h);
+        String base = base(f);
+        KeyCheck.Look a = KeyCheck.look(base + "/account", h);
         String[] rest = {"servers", KeyCheck.SERVERS, "sizes", KeyCheck.SIZES, "rights", KeyCheck.RIGHTS};
         if (a.status == 401) return KeyCheck.loginFailed("UpCloud herkent deze sleutel niet. Maak een nieuw token: UpCloud Hub → Account → API-tokens.", rest);
         if (a.status == 403) return KeyCheck.loginFailed("UpCloud staat API-toegang voor dit account niet toe. Zet bij Account → Permissions 'API-toegang' aan.", rest);
         if (!a.good()) return KeyCheck.loginFailed(KeyCheck.failText(a), rest);
-        KeyCheck.Look s = KeyCheck.look(Endpoints.UPCLOUD + "/server", h);
-        KeyCheck.Look p = KeyCheck.look(Endpoints.UPCLOUD + "/plan", h);
+        KeyCheck.Look s = KeyCheck.look(base + "/server", h);
+        KeyCheck.Look p = KeyCheck.look(base + "/plan", h);
         return Json.list(KeyCheck.row("login", KeyCheck.LOGIN, true),
                 s.good() ? KeyCheck.row("servers", KeyCheck.SERVERS, true)
                         : s.status == 403 ? KeyCheck.row("servers", KeyCheck.SERVERS, false, "Dit account mag geen servers bekijken. Geef het toegang: UpCloud Hub → People → Permissions.")
