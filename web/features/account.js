@@ -1,4 +1,5 @@
 import { passkeySupported, addPasskey } from "./passkey.js";
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export function createAccountTools({ api, esc, me, section, reloadShared }) {
   const security = section("beveiliging", "Beveiliging");
   const sharing = section("delen", "Delen");
@@ -15,6 +16,9 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
         ${pk.blocked ? `<p class="muted">${esc(pk.blocked)}</p>` : passkeySupported() ? `<form id="passkeyForm" class="form narrow-form">${field("label", "Naam (bijv. Mijn telefoon)", "text", 'maxlength="80"')}${password}${code}<button class="primary">Passkey toevoegen</button></form>` : ""}` : "";
       security.innerHTML = `<h2>Beveiliging</h2>${extra}<p class="error" role="status"></p>${passkeys}<h3>Tweede inlogstap</h3><p>${s.mfa ? `Ingeschakeld · ${s.recoveryCodes} herstelcodes over.` : "Voeg een authenticator-app toe, met herstelcodes voor als je je telefoon kwijt bent."}</p><form id="mfaForm" class="form narrow-form">${password}${code}<button class="primary" name="action" value="${s.mfa ? "disable" : "enrol"}">${s.mfa ? "Tweede stap uitschakelen" : "Authenticator instellen"}</button></form><div id="mfaPending"></div>
         <h3>Apparaten en sessies</h3><p>Wachtwoordwijzigingen trekken oude sessies en sync-wachtwoorden in. Bij oudere sessies verschijnt een apparaat na opnieuw inloggen.</p><ul class="feature-list">${s.sessions.map((r) => `<li><span class="grow">${esc(r.label)} ${r.current ? "(dit apparaat)" : ""}<small>Laatst gebruikt ${new Date(r.lastUsed).toLocaleString("nl-NL")}</small></span>${r.current ? "" : `<button class="ghost danger" data-session="${esc(r.id)}">Uitloggen</button>`}</li>`).join("")}</ul><button id="revokeDevices" class="ghost">Andere apparaten en sync-wachtwoorden uitloggen</button>
+        <h3 id="iphone">iPhone of iPad</h3><p>Zet je mail, agenda en contacten in één keer in de apps van je iPhone of iPad, en Eigen Cloud op je beginscherm. Het profiel krijgt een eigen app-wachtwoord dat je hieronder weer kunt intrekken.</p>${isApple ? "" : `<p class="muted">Open deze pagina in Safari op je iPhone of iPad. Je kunt het profiel ook hier downloaden en met AirDrop naar je iPhone sturen.</p>`}
+        <form id="appleForm" class="form narrow-form">${password}${code}${s.mailClients?.available ? '<label class="check"><input type="checkbox" name="mail" checked> Mail</label>' : ""}<label class="check"><input type="checkbox" name="webclip" checked> Eigen Cloud op het beginscherm</label><button class="primary">iPhone-profiel downloaden</button></form>
+        <details class="note"><summary>Zo installeer je het profiel</summary><ol><li>Tik op <b>Sta toe</b> als Safari vraagt of je het profiel wilt downloaden.</li><li>Open <b>Instellingen</b>. Bovenaan staat <b>Profiel gedownload</b>; tik erop.</li><li>Tik op <b>Installeer</b> en vul de toegangscode van je iPhone in. Apple meldt dat het profiel niet ondertekend is; dat klopt, het komt van je eigen cloud.</li></ol>${s.mailClients?.available ? "" : "<p>Mail komt erbij zodra je domein gekoppeld is; maak dan een nieuw profiel.</p>"}</details>
         <h3>Andere apps: agenda, contacten en mail</h3><p>Gebruik je mailadres als gebruikersnaam en maak hieronder een apart wachtwoord. CalDAV: <code>${esc(location.origin)}/dav/calendars/${me().id}/</code><br>CardDAV: <code>${esc(location.origin)}/dav/addressbooks/${me().id}/</code></p>
         ${s.mailClients ? `<p>Mailprogramma's zoals Thunderbird, Apple Mail, Outlook of FairEmail: inkomende mail (IMAP) <code>${esc(s.mailClients.host)}</code> poort ${s.mailClients.imapPort}, uitgaande mail (SMTP) <code>${esc(s.mailClients.host)}</code> poort ${s.mailClients.smtpPort}, allebei met SSL/TLS en een normaal wachtwoord.${s.mailClients.available ? "" : " Dit werkt zodra je domein gekoppeld is en de server een certificaat heeft."}</p>` : ""}
         <ul class="feature-list">${s.credentials.map((c) => `<li><span class="grow">${esc(c.label)}<small>${esc(JSON.parse(c.scopes).join(", "))} · verloopt ${new Date(c.expires).toLocaleDateString("nl-NL")}</small></span><button class="ghost danger" data-credential="${esc(c.id)}">Intrekken</button></li>`).join("")}</ul>
@@ -37,6 +41,12 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
       security.querySelector("#revokeDevices").onclick = async () => {
         if (!confirm("Andere apparaten moeten opnieuw inloggen. CalDAV- en CardDAV-clients krijgen een nieuw sync-wachtwoord. Doorgaan?")) return;
         try { await api("/api/security/sessions/revoke-others", { method: "POST", body: {} }); await renderSecurity(); } catch (err) { error(security, err); }
+      };
+      security.querySelector("#appleForm").onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target.elements;
+        try { const r = await api("/api/security/apple-profile", { method: "POST", body: { password: f.password.value, code: f.code.value, label: isApple ? (/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone") : "iPhone of iPad", mail: !!f.mail?.checked, webclip: f.webclip.checked } });
+          e.target.reset(); location.href = r.url; setTimeout(() => renderSecurity(), 1500);
+        } catch (err) { error(security, err); }
       };
       security.querySelector("#credentialForm").onsubmit = async (e) => {
         e.preventDefault(); const f = e.target.elements;

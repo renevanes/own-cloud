@@ -10,6 +10,7 @@ import { base32Encode, otpauthUri, verifyTotp } from "./totp.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
 import QRCode from "qrcode";
+import { appleProfileRoutes, profileTicket } from "./appleProfile.js";
 
 type Mfa = { user_id: number; secret: string | null; pending: string | null; last_step: number; recovery: string; updated: number };
 const key = () => crypto.createHash("sha256").update(`mfa:${config.sessionSecret}`).digest();
@@ -45,6 +46,8 @@ export function revokeAll(id: number) {
   })();
 }
 
+const mailClientsAvailable = () => !!process.env.TLS_CERT_FILE && fs.existsSync(process.env.TLS_CERT_FILE) && process.env.DISABLE_IMAP !== "1";
+
 export function accountSecurityRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.addHook("preHandler", async (req) => { if (["POST", "PUT"].includes(req.method)) checkRateLimit(`security:${uid(req)}`); });
@@ -62,7 +65,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
       sessions: db.prepare("SELECT id,label,created,last_used AS lastUsed,expires FROM auth_sessions WHERE user_id = ? AND revoked = 0 AND generation = ? AND expires > ? ORDER BY created DESC").all(uid(req), getUser(uid(req))!.sessionGen, Date.now())
         .map((s: any) => ({ ...s, current: s.id === req.sessionId })),
       credentials: db.prepare("SELECT id,label,scopes,created,expires FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ?").all(uid(req), getUser(uid(req))!.sessionGen, Date.now()),
-      mailClients: { host: config.hostname, imapPort: 993, smtpPort: 465, available: !!process.env.TLS_CERT_FILE && fs.existsSync(process.env.TLS_CERT_FILE) && process.env.DISABLE_IMAP !== "1" } };
+      mailClients: { host: config.hostname, imapPort: 993, smtpPort: 465, available: mailClientsAvailable() } };
   });
   app.delete<{ Params: { id: string } }>("/api/security/sessions/:id", async (req, reply) => {
     const r = db.prepare("UPDATE auth_sessions SET revoked = 1 WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
@@ -110,6 +113,22 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     db.prepare("INSERT INTO app_credentials VALUES (?,?,?,?,?,?,?,?)").run(credentialId, id, hash(token), req.body.label, JSON.stringify(req.body.scopes), Date.now(), Date.now() + 365 * 864e5, getUser(id)!.sessionGen);
     return { id: credentialId, password: token, username: getUser(id)!.address };
   });
+  /** iPhone/iPad: maakt een app-wachtwoord en een downloadlink (5 minuten) voor een configuratieprofiel. */
+  app.post<{ Body: { password: string; code?: string; label?: string; mail?: boolean; webclip?: boolean } }>("/api/security/apple-profile", {
+    schema: { body: object({ password: string(1024), code: string(100), label: string(80), mail: { type: "boolean" }, webclip: { type: "boolean" } }, ["password"]) },
+  }, async (req, reply) => {
+    const id = uid(req);
+    if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
+    const mail = req.body.mail !== false && mailClientsAvailable();
+    const scopes = ["caldav", "carddav", ...(mail ? ["mail"] : [])];
+    const token = `app-${crypto.randomBytes(32).toString("base64url")}`;
+    const credentialId = crypto.randomUUID();
+    const label = req.body.label?.trim() || "iPhone of iPad";
+    db.prepare("INSERT INTO app_credentials VALUES (?,?,?,?,?,?,?,?)").run(credentialId, id, hash(token), label, JSON.stringify(scopes), Date.now(), Date.now() + 365 * 864e5, getUser(id)!.sessionGen);
+    const ticket = profileTicket({ u: id, c: credentialId, s: token, p: { mail, caldav: true, carddav: true, webclip: req.body.webclip !== false } });
+    return { id: credentialId, mail, url: `/api/security/apple-profile?t=${ticket}` };
+  });
+  appleProfileRoutes(app);
   app.delete<{ Params: { id: string } }>("/api/security/credentials/:id", async (req, reply) => {
     const r = db.prepare("DELETE FROM app_credentials WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
     return r.changes ? { ok: true } : reply.code(404).send({ error: "Niet gevonden" });
