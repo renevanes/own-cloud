@@ -225,4 +225,4 @@ Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere Europese
 
 - **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
 - **iPhone-app** — nog geen eigen app. Wel een iPhone-profiel (Account → Beveiliging) dat mail, agenda, contacten en de webapp in één keer op een iPhone of iPad zet.
-- **Automatische gezichtsherkenning** — tags en lokale tekstherkenning zijn beschikbaar; gezichten worden nog niet automatisch herkend.
+- **Zoeken op inhoud** — foto's vinden met woorden als strand of verjaardag. Gezichtsherkenning (Foto's → Personen, alleen als je die zelf aanzet, helemaal op je eigen server) en lokale tekstherkenning zijn er al.

@@ -31,6 +31,7 @@ import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
 import { exportRoutes } from "./export.js";
 import { photoToolRoutes, drainMedia } from "./photos/tools.js";
+import { faceRoutes, drainFaces } from "./photos/faces/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
 
@@ -115,6 +116,7 @@ export async function buildApp() {
   await app.register(davRoutes);
   await app.register(async (s) => exportRoutes(s));
   await app.register(async (s) => photoToolRoutes(s));
+  await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
@@ -123,6 +125,8 @@ export async function buildApp() {
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
+  const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
+  faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;
 }

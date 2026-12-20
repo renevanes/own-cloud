@@ -36,7 +36,7 @@ export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
-  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string } }>("/api/photos", async (req, reply) => {
+  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string } }>("/api/photos", async (req, reply) => {
     const q = req.query;
     const limit = Math.min(Number(q.limit ?? 120), 500);
     if (q.album && !resourceAccess("album", Number(q.album), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
@@ -48,6 +48,7 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.favorites) where.push("is_favorite = 1");
     if (q.videos) where.push("is_video = 1");
     if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?))"); const like = `%${q.q}%`; params.push(like, like, like, like); }
+    if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
     return db.prepare(`SELECT ${LIST_COLS} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
   });

@@ -38,6 +38,7 @@
     "mailauth": "^4.13.3",
     "mailparser": "^3.9.36",
     "nodemailer": "^10.0.16",
+    "onnxruntime-node": "^1.31.1",
     "qrcode": "^1.5.4",
     "rrule": "^2.8.1",
     "sharp": "^0.35.5",

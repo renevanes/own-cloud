@@ -1,0 +1,84 @@
+// Personen in je foto's: gezichtsherkenning op je eigen cloud, alleen als je die zelf aanzet.
+export function createFaces({ api, esc, head, onFilter }) {
+  const button = document.createElement("button"); button.className = "ghost"; button.textContent = "Personen"; button.id = "facesButton";
+  const filter = document.createElement("select"); filter.id = "photoPersonFilter"; filter.setAttribute("aria-label", "Foto's van een persoon"); filter.hidden = true;
+  head.prepend(button); head.prepend(filter);
+  const dlg = document.createElement("dialog"); dlg.id = "facesDialog"; dlg.className = "dlg wide-dialog"; document.body.append(dlg);
+  let polling;
+  filter.onchange = () => onFilter?.();
+
+  async function people() {
+    try {
+      const s = await api("/api/faces"), selected = filter.value;
+      filter.hidden = !s.enabled || !s.people.length;
+      filter.innerHTML = '<option value="">Alle personen</option>' + s.people.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.count})</option>`).join("");
+      filter.value = s.people.some((p) => String(p.id) === selected) ? selected : "";
+      return s;
+    } catch { button.hidden = true; return null; } // oudere cloud zonder gezichtsherkenning
+  }
+
+  const face = (id, label) => `<img class="face-crop" src="/api/faces/${id}/image" alt="${esc(label)}" width="80" height="80" loading="lazy">`;
+  async function render(message = "") {
+    clearTimeout(polling);
+    const s = await people(); if (!s) { dlg.close(); return; }
+    const top = `<div class="row"><h2 class="grow">Personen</h2><button class="ghost" data-close>Sluiten</button></div><p class="error" role="status">${esc(message)}</p>`;
+    if (!s.enabled) {
+      dlg.innerHTML = `${top}<p>Je cloud kan gezichten in je foto's herkennen, zodat je foto's op persoon kunt zoeken. Dat gebeurt helemaal op je eigen cloud; je foto's en gezichten gaan nergens anders heen.</p>
+        <p>Gezichten zijn gevoelige gegevens. Zet dit alleen aan als de mensen op je foto's dat goed vinden. Zet je het later uit, dan wissen we alle herkende gezichten en namen.</p>
+        ${s.available ? "" : '<p class="note">Gezichtsherkenning is nog niet geïnstalleerd op deze cloud. Na de volgende update werkt het vanzelf.</p>'}
+        <button class="primary" data-enable>Gezichtsherkenning aanzetten</button>`;
+    } else {
+      const busy = s.progress.done < s.progress.total;
+      dlg.innerHTML = `${top}${s.available ? "" : '<p class="note">Gezichtsherkenning is nog niet geïnstalleerd op deze cloud. Na de volgende update gaat het vanzelf verder.</p>'}
+        <p class="muted">${busy ? `Bezig met bekijken: ${s.progress.done} van ${s.progress.total} foto's.` : `Alle ${s.progress.total} foto's zijn bekeken.`}</p>
+        <h3>Met naam</h3>${s.people.length ? `<ul class="face-grid">${s.people.map((p) => `<li>${p.cover ? face(p.cover, p.name) : ""}<button class="link" data-person="${p.id}">${esc(p.name)}</button><small>${p.count} foto${p.count === 1 ? "" : "'s"}</small><span class="row"><button class="ghost small" data-rename="${p.id}" data-name="${esc(p.name)}">Naam wijzigen</button><button class="ghost small" data-unname="${p.id}">Naam weghalen</button></span></li>`).join("")}</ul>` : '<p class="muted">Nog niemand. Geef hieronder een groep een naam.</p>'}
+        <h3>Wie is dit?</h3>${s.groups.length ? `<p class="muted">Gezichten die op elkaar lijken staan in een groep. Geef dezelfde naam aan twee groepen om ze samen te voegen.</p><ul class="face-grid">${s.groups.map((g) => `<li>${face(g.cover, "Onbekend gezicht")}<small>${g.count} foto's</small><form class="face-name" data-cluster="${g.cluster}"><input name="name" placeholder="Naam" aria-label="Naam" maxlength="80" list="facePeopleNames" required><button class="ghost small">Opslaan</button></form><button class="link small" data-check="${g.cluster}">Bekijken</button></li>`).join("")}</ul><datalist id="facePeopleNames">${s.people.map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>` : `<p class="muted">${busy ? "Groepen verschijnen zodra er genoeg foto's bekeken zijn." : "Geen nieuwe groepen."}</p>`}
+        <div id="faceCheck"></div>
+        <details><summary>Uitzetten</summary><p>Zet je gezichtsherkenning uit, dan wissen we alle herkende gezichten, groepen en namen. Je foto's zelf blijven staan.</p><button class="ghost danger" data-disable>Uitzetten en alles wissen</button></details>`;
+      if (busy && dlg.open) polling = setTimeout(() => render(), 5000);
+    }
+    dlg.querySelector("[data-close]").onclick = () => dlg.close();
+  }
+
+  dlg.addEventListener("close", () => clearTimeout(polling));
+  dlg.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".face-name"); if (!form) return; e.preventDefault();
+    try { await api("/api/faces/name", { method: "POST", body: { cluster: Number(form.dataset.cluster), name: form.elements.name.value } }); await render(); } catch (err) { await render(err.message); }
+  });
+  dlg.addEventListener("click", async (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    try {
+      if (t.dataset.enable !== undefined) { await api("/api/faces/settings", { method: "PUT", body: { enabled: true } }); await render(); }
+      else if (t.dataset.disable !== undefined) {
+        if (!confirm("Alle herkende gezichten en namen wissen?")) return;
+        await api("/api/faces/settings", { method: "PUT", body: { enabled: false } }); filter.value = ""; onFilter?.(); await render();
+      } else if (t.dataset.person) { await people(); filter.value = t.dataset.person; dlg.close(); onFilter?.(); }
+      else if (t.dataset.rename) {
+        const name = prompt("Nieuwe naam (een bestaande naam voegt de twee samen)", t.dataset.name); if (!name?.trim()) return;
+        await api(`/api/faces/people/${t.dataset.rename}`, { method: "PATCH", body: { name } }); await render();
+      } else if (t.dataset.unname) { await api(`/api/faces/people/${t.dataset.unname}`, { method: "DELETE" }); await render(); }
+      else if (t.dataset.check) {
+        const rows = await api(`/api/faces/list?cluster=${t.dataset.check}`);
+        dlg.querySelector("#faceCheck").innerHTML = `<h3>Gezichten in deze groep</h3><p class="muted">Hoort er iemand niet bij? Tik op Niet deze persoon.</p><ul class="face-grid">${rows.map((r) => `<li>${face(r.id, "Gezicht")}<button class="ghost small" data-remove="${r.id}" data-again="${t.dataset.check}">Niet deze persoon</button></li>`).join("")}</ul>`;
+      } else if (t.dataset.remove) { await api(`/api/faces/${t.dataset.remove}/remove`, { method: "POST", body: {} }); t.closest("li").remove(); }
+    } catch (err) { dlg.querySelector("[role=status]").textContent = err.message; }
+  });
+  button.onclick = async () => { dlg.innerHTML = "Laden…"; dlg.showModal(); await render(); };
+
+  /** In de fotoweergave: wie staat erop, met een naam geven voor een los gezicht. */
+  async function onPhoto(photoId, root, canEdit, isCurrent = () => true) {
+    if (filter.hidden && button.hidden) return;
+    let rows; try { rows = await api(`/api/photos/${photoId}/faces`); } catch { return; }
+    if (!rows.length || !isCurrent()) return;
+    const box = document.createElement("div"); box.className = "photo-faces";
+    box.innerHTML = `<b>Op deze foto:</b> ${rows.map((r) => r.name ? `<button class="link" data-person="${r.personId}">${esc(r.name)}</button>` : canEdit ? `<form class="face-name inline" data-face="${r.id}">${face(r.id, "Gezicht zonder naam")}<input name="name" placeholder="Wie is dit?" aria-label="Naam" maxlength="80" required><button class="ghost small">Opslaan</button></form>` : "").join(" ")}`;
+    box.onclick = (e) => { const b = e.target.closest("[data-person]"); if (!b) return; filter.value = b.dataset.person; document.querySelector("#photoDlg").close(); onFilter?.(); };
+    box.onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target;
+      try { await api("/api/faces/name", { method: "POST", body: { face: Number(f.dataset.face), name: f.elements.name.value } }); box.remove(); await people(); onPhoto(photoId, root, canEdit, isCurrent); } catch (err) { f.elements.name.setCustomValidity(err.message); f.reportValidity(); }
+    };
+    root.append(box);
+  }
+
+  return { people, onPhoto, person: () => filter.value };
+}
