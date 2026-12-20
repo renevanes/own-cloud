@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.41",
+    "date": "2026-12-20",
+    "changes": [
+      "Op de telefoon zijn Beveiliging, Gezondheid en het overzicht in Beheer korter: elk onderdeel klapt uit als je erop tikt, en er staat er steeds maar één open"
+    ]
+  },
+  {
     "version": "1.40",
     "date": "2026-12-20",
     "changes": [
