@@ -1,4 +1,5 @@
 import { passkeySupported, addPasskey } from "./passkey.js";
+import { foldSections } from "./fold.js";
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export function createAccountTools({ api, esc, me, section, reloadShared }) {
   const security = section("beveiliging", "Beveiliging");
@@ -8,6 +9,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
   const field = (name, label, type = "text", attrs = "") => `<label>${label}<input name="${name}" type="${type}" ${attrs}></label>`;
   const password = field("password", "Wachtwoord", "password", 'autocomplete="current-password" required maxlength="1024"');
   const code = field("code", "Tweede inlogcode of herstelcode (als ingesteld)", "text", 'autocomplete="one-time-code" maxlength="100"');
+  const securityFold = {};
   async function renderSecurity(extra = "") {
     try {
       const [s, pk] = await Promise.all([api("/api/security"), api("/api/security/passkeys").catch(() => null)]);
@@ -23,6 +25,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
         ${s.mailClients ? `<p>Mailprogramma's zoals Thunderbird, Apple Mail, Outlook of FairEmail: inkomende mail (IMAP) <code>${esc(s.mailClients.host)}</code> poort ${s.mailClients.imapPort}, uitgaande mail (SMTP) <code>${esc(s.mailClients.host)}</code> poort ${s.mailClients.smtpPort}, allebei met SSL/TLS en een normaal wachtwoord.${s.mailClients.available ? "" : " Dit werkt zodra je domein gekoppeld is en de server een certificaat heeft."}</p>` : ""}
         <ul class="feature-list">${s.credentials.map((c) => `<li><span class="grow">${esc(c.label)}<small>${esc(JSON.parse(c.scopes).join(", "))} · verloopt ${new Date(c.expires).toLocaleDateString("nl-NL")}</small></span><button class="ghost danger" data-credential="${esc(c.id)}">Intrekken</button></li>`).join("")}</ul>
         <form id="credentialForm" class="form narrow-form">${field("label", "Naam van het apparaat", "text", 'required maxlength="80"')}${password}${code}<label class="check"><input type="checkbox" name="caldav" checked> Agenda's (CalDAV)</label><label class="check"><input type="checkbox" name="carddav" checked> Contacten (CardDAV)</label>${s.mailClients ? '<label class="check"><input type="checkbox" name="mail"> Mail (mailprogramma)</label>' : ""}<button class="primary">App-wachtwoord maken</button></form><div id="credentialSecret"></div>`;
+      foldSections(security, securityFold);
       security.querySelector("#mfaForm").onsubmit = async (e) => {
         e.preventDefault(); const body = Object.fromEntries(new FormData(e.target));
         try {

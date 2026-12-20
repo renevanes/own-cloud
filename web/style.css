@@ -419,3 +419,9 @@ button.small { padding: 4px 8px; font-size: 13px; }
   #logout { display: none; }
   .side.open { inset: 0 30% 72px 0; }
 }
+/* Uitklapblokken op de telefoon (features/fold.js): één kopje per regel, de inhoud pas na een tik. */
+details.fold { border-top: 1px solid var(--line); }
+details.fold:last-of-type { border-bottom: 1px solid var(--line); }
+details.fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+details.fold[open] > summary { margin-bottom: 4px; }
+details.fold[open] { padding-bottom: 14px; }

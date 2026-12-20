@@ -95,7 +95,13 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await expect(page.locator("#meerList")).toContainText("Je cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
   await page.locator('#meerList a[href="#instellingen/beveiliging"]').click();
+  // Op de telefoon is elk onderdeel een uitklapblok; er staat er hooguit één open.
+  await expect(page.locator("#mfaForm")).toBeHidden();
+  await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
   await expect(page.locator("#mfaForm")).toBeVisible();
+  await page.locator("details.fold summary", { hasText: "Passkeys" }).click();
+  await expect(page.locator("#mfaForm")).toBeHidden();
+  await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
   await page.locator("#secBack").click();
   await expect(page.locator("#meerList")).toBeVisible();
   await page.locator('#meerList a[href="#contacten"]').click();
