@@ -1,2 +1,0 @@
-Nieuw bij Foto's: Personen. Zet je gezichtsherkenning aan, dan herkent je eigen cloud gezichten (niets gaat naar een andere dienst). Geef een groep gezichten een naam en zoek daarna foto's op persoon.
-Gezichtsherkenning staat standaard uit. Zet je hem uit, dan worden alle herkende gezichten en namen gewist.
