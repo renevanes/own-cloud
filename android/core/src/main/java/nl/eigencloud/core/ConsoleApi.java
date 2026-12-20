@@ -295,6 +295,19 @@ public final class ConsoleApi {
         return vault.isUnlocked();
     }
 
+    /** Voor de app: het bewaarde inlogwachtwoord van je cloud, als de kluis open is en {@code base} die cloud is; anders null. */
+    public synchronized String cloudLogin(String base) {
+        if (!unlocked() || base == null || !base.equals(Console.appUrl(cfg()))) return null;
+        return Wachtwoorden.login(cfg());
+    }
+
+    /** Voor de app: een gewijzigd inlogwachtwoord van je cloud ook in de kluis zetten. False als de kluis dicht is of het een andere cloud is. */
+    public synchronized boolean updateCloudLogin(String base, String wachtwoord) throws IOException {
+        if (!unlocked() || base == null || !base.equals(Console.appUrl(cfg()))) return false;
+        if (Wachtwoorden.zetLogin(cfg(), wachtwoord)) save();
+        return true;
+    }
+
     public synchronized void touch() { lastUse = System.currentTimeMillis(); }
 
     /** One console API call: method, path ("/api/…") and JSON body text (may be empty). */

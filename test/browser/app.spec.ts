@@ -102,3 +102,22 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await expect(page.locator("#contactForm")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("in the app: the phone remembers the login, logs in again by itself and keeps a changed password", async ({ page }) => {
+  await page.addInitScript(() => {
+    // Bewaard in sessionStorage: uitloggen herlaadt de pagina.
+    const push = (c: any[]) => { const all = JSON.parse(sessionStorage.phoneCalls ?? "[]"); all.push(c); sessionStorage.phoneCalls = JSON.stringify(all); };
+    (window as any).EigenPhone = { info: () => "null", set: () => {}, signIn: () => { push(["signIn"]); return false; },
+      loggedIn: (...a: any[]) => push(["loggedIn", ...a]), passwordChanged: (...a: any[]) => push(["passwordChanged", ...a]), loggedOut: () => push(["loggedOut"]) };
+  });
+  const calls = () => page.evaluate(() => JSON.parse(sessionStorage.phoneCalls ?? "[]"));
+  await page.reload(); await expect(page.locator("#app")).toBeVisible();
+  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await expect.poll(async () => (await calls()).map((c: any[]) => c[0]).slice(0, 2)).toEqual(["loggedOut", "signIn"]);
+  await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await expect.poll(async () => (await calls()).at(-1)).toEqual(["loggedIn", "", "browser-test-password", true]);
+  await page.goto("/#instellingen/account"); await expect(page.locator("#pwForm")).toBeVisible();
+  await page.locator("#pwForm input[name=current]").fill("browser-test-password"); await page.locator("#pwForm input[name=next]").fill("nieuw-wachtwoord-123");
+  await page.locator("#pwForm button.primary").click(); await expect(page.locator("#pwMsg")).toHaveText("Wachtwoord gewijzigd.");
+  expect((await calls()).at(-1)).toEqual(["passwordChanged", "nieuw-wachtwoord-123", true]);
+});

@@ -2751,6 +2751,7 @@ async function renderDash() {
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
   renderAanbiederTeaser();
   renderTodo();
+  let sawLaunching = false;
   const draw = async () => {
     let s;
     try { s = await api("/api/status"); } catch { return; }
@@ -2768,6 +2769,9 @@ async function renderDash() {
       : s.state === "unreachable" ? `Geen enkele server reageert${s.manifest ? ` (laatst gezien ${time(s.manifest.updated)})` : ""}. Dat kan een storing zijn. Je kunt je cloud vanuit de back-up opnieuw starten.`
       : s.state === "starting" ? "Even geduld; dit duurt meestal 5 à 10 minuten."
       : s.state === "falling-asleep" ? "Alles wordt weggeschreven en gecontroleerd. Daarna gaan de servers uit." : "";
+    // Op de telefoon: zodra de nieuwe cloud klaar is meteen erheen, ingelogd en op Mail (de app logt zelf in).
+    if (s.launch && !s.launch.done) sawLaunching = true;
+    else if (NATIVE && sawLaunching && s.launch?.done && s.state === "awake" && s.appUrl) { sawLaunching = false; NATIVE.openCloud(s.appUrl); }
     $("#side").innerHTML = `
       <h1>${title}</h1><p class="state">${sentence}</p>
       <div class="actions">

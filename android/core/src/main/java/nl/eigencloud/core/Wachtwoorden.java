@@ -71,6 +71,35 @@ public final class Wachtwoorden {
         return Json.obj("ok", true);
     }
 
+    /** Het bewaarde wachtwoord om in je cloud in te loggen, of null. Alleen voor de app: die logt er zelf mee in. */
+    public static String login(Map<String, Object> c) {
+        List<Object> eigen = Json.listAt(c, "console", "wachtwoorden");
+        if (eigen == null) return null;
+        String w = null;
+        for (Object o : eigen) if (LOGIN_NAAM.equals(Json.path(o, "naam")) && Json.path(o, "wachtwoord") instanceof String) w = (String) Json.path(o, "wachtwoord");
+        return w; // de laatste telt
+    }
+
+    /**
+     * Het inlogwachtwoord bijwerken na een wijziging in je cloud (de app geeft het door), of bewaren als het er nog niet
+     * was. Opslaan doet de aanroeper. Geeft true als er iets veranderde.
+     */
+    public static boolean zetLogin(Map<String, Object> c, String wachtwoord) {
+        if (wachtwoord == null || wachtwoord.length() < 8 || wachtwoord.length() > 200) return false;
+        List<Object> eigen = Json.listAt(c, "console", "wachtwoorden");
+        Map<String, Object> laatste = null;
+        if (eigen != null) for (Object o : eigen) if (LOGIN_NAAM.equals(Json.path(o, "naam")) && Json.asMap(o) != null) laatste = Json.asMap(o);
+        if (laatste == null) {
+            String from = Json.str(c, "appEnv", "MAIL_FROM");
+            bewaar(c, LOGIN_NAAM, from == null ? "" : from, wachtwoord);
+            return true;
+        }
+        if (wachtwoord.equals(laatste.get("wachtwoord"))) return false;
+        laatste.put("wachtwoord", wachtwoord);
+        laatste.put("at", System.currentTimeMillis());
+        return true;
+    }
+
     /** Het gemaakte inlogwachtwoord bewaren bij het opzetten (body.bewaarWachtwoord, zoals bewaarLogin in server.ts). */
     public static void bewaarLogin(Map<String, Object> c, Map<String, Object> body) {
         if (!Boolean.TRUE.equals(body.get("bewaarWachtwoord"))) return;
