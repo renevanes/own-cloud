@@ -145,6 +145,7 @@ dialog::backdrop { background: #0008; }
 .node .dot.removing, .node .dot.failed, .node .dot.stale { background: var(--danger); }
 .node .acts { display: flex; gap: 4px; }
 .node .acts button { padding: 4px 8px; font-size: 13px; }
+.node .warn-text { margin: 0; color: var(--warn); line-height: 1.4; }
 .nodes-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .nodes-cols h3 { margin: 6px 0 8px; font-size: 15px; }
 .store-list { display: grid; gap: 6px; }

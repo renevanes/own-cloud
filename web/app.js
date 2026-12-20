@@ -498,7 +498,8 @@ async function loadCluster() {
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
         ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
       <div class="tech">${esc(n.id)} · ${esc(n.size ?? "")}${n.ipv4 ? " · " + esc(n.ipv4) : ""}${c.update?.nodes?.[n.id]?.version ? " · versie " + esc(c.update.nodes[n.id].version) : ""}</div>
-      ${n.status === "ready" ? `<div class="acts"><button class="ghost" data-move="${n.id}">↪ Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
+      ${n.mailPortsClosed ? `<p class="warn-text"><small>Mailprogramma's (zoals Thunderbird of Outlook) kunnen deze server niet bereiken: de firewall van deze oudere server laat poort 993 en 465 nog niet door. Vernieuwen zet een nieuwe server op dezelfde plek, met die poorten open; je gegevens gaan vanzelf mee.</small></p>` : ""}
+      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">⟳ Vernieuwen</button>` : ""}<button class="ghost" data-move="${n.id}">↪ Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
     </div>`;
   }).join("");
 
@@ -564,7 +565,12 @@ async function initNodes() {
     if (confirm("Cluster laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake")) startJob("sleep");
   };
   $("#nodeCards").onclick = async (e) => {
-    const mv = e.target.closest("[data-move]")?.dataset.move, rm = e.target.closest("[data-remove]")?.dataset.remove;
+    const mv = e.target.closest("[data-move]")?.dataset.move, rm = e.target.closest("[data-remove]")?.dataset.remove, rn = e.target.closest("[data-renew]")?.dataset.renew;
+    if (rn) {
+      const n = cluster.nodes.find((x) => x.id === rn);
+      if (n && confirm(`${rn} vernieuwen?\n\nEr komt een nieuwe server op dezelfde plek (${n.provider} / ${n.region}). Die haalt de gegevens op en neemt het over; daarna verdwijnt de oude. Dat duurt meestal een paar minuten.`))
+        startJob("move", { nodeId: rn, to: { provider: n.provider, region: n.region, size: n.size, ...(n.country ? { country: n.country } : {}), kind: n.kind } });
+    }
     if (mv) { const n = cluster.nodes.find((x) => x.id === mv); const p = await choosePlacement(`${mv} verhuizen naar…`, n.kind); if (p) startJob("move", { nodeId: mv, ...(p === "auto" ? {} : { to: p }) }); }
     if (rm && confirm(`${rm} verwijderen? Het beleid maakt eventueel automatisch een vervanger.`)) startJob("remove", { nodeId: rm });
   };

@@ -5,6 +5,7 @@ import { choosePlacement, createJob, type JobType } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
+import { mailPorts } from "./mailports.js";
 
 let svc: ClusterService | null = null;
 export function setClusterService(s: ClusterService) {
@@ -26,6 +27,7 @@ export function clusterRoutes(app: FastifyInstance) {
     if (!svc?.db) return { enabled: false };
     const db = svc.db;
     const st = svc.raft.status();
+    const ports = mailPorts(svc);
     const nodes = svc.nodes("1=1").filter((n) => n.status !== "removed" || Date.now() - n.updated < 7 * 864e5).map((n) => {
       const p = svc!.raft.peers.get(n.id);
       return {
@@ -34,6 +36,8 @@ export function clusterRoutes(app: FastifyInstance) {
         isSelf: n.id === svc!.self.id,
         lastContact: n.id === svc!.self.id ? Date.now() : p?.lastContact ?? null,
         lag: n.kind === "data" && p ? Math.max(0, st.lastSeq - p.ackSeq) : n.id === svc!.self.id ? 0 : null,
+        // Firewall van vóór versie 1.30: mailprogramma's komen er niet in (vernieuwen lost het op).
+        mailPortsClosed: n.kind === "data" && ports[n.id]?.state === "dicht",
       };
     });
     return {

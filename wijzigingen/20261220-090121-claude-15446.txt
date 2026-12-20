@@ -1,0 +1,1 @@
+Oudere servers die mailprogramma's (zoals Thunderbird of Outlook) nog niet doorlaten, worden nu herkend. In het beheer staat bij zo'n server een knop Vernieuwen: er komt een nieuwe server op dezelfde plek met de poorten open, en je gegevens gaan vanzelf mee.

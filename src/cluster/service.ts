@@ -27,6 +27,7 @@ import { place, role } from "./places.js";
 import { gmailHooks, kickGmail } from "../gmail/sync.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
+import { pollMailPorts } from "./mailports.js";
 import { estimate, parseBudget, serverPrice, storeOfferId } from "./costs.js";
 import { adapters, getAdapter } from "./adapters.js";
 
@@ -331,6 +332,8 @@ export class ClusterService {
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
     if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
+    // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
+    if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
     if (!this.timers.release) this.timers.release = Date.now() - 6 * 3600e3 + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? 6 * 3600e3))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await updates.maybeStartUpdate(this).catch(() => {});
