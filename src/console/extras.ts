@@ -222,6 +222,8 @@ export async function dienstChangeBundle(c: AdminConfig, bundle: string) {
   const o = order(c);
   const r = await dienst(`/v1/orders/${o.id}/bundle`, { token: o.token, base: o.base, body: { bundle } });
   const kit = (await dienst(`/v1/orders/${o.id}/kit`, { token: o.token, base: o.base })) as Kit;
+  // Een andere bundel kan ook servers bij een andere aanbieder hebben (UpCloud of Hetzner via de Dienst).
+  for (const p of kit.providers ?? []) c.providers[p.id] = { ...p.fields };
   c.policy = { ...c.policy, placement: kit.placement, minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses };
   c.console.dienst = { ...c.console.dienst, bundle };
   return { ok: true, bundle: r.bundle, effective: r.effective, policy: { minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses } };
@@ -251,6 +253,8 @@ export interface Kit {
   nameservers: string[];
   delegated: boolean;
   provider: { id: string; fields: Record<string, string> };
+  /** Alle aanbieders met servers in de bundel (UpCloud en Hetzner via de serverproxy van de Dienst); ontbreekt bij oudere diensten. */
+  providers?: { id: string; fields: Record<string, string> }[];
   storage: { offer: string; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; dir?: string }[];
   placement: Placement[];
   policy: { minDataNodes: number; witnesses: number };
@@ -286,7 +290,7 @@ export async function dienstApply(c: AdminConfig, addStore: AddStoreFn, localKit
  * dienst, mail-relay en het aantal gebruikers. Ook voor overstappen (dan op een kopie, de "nieuwe plek").
  */
 export async function applyKit(c: AdminConfig, kit: Kit, addStore: AddStoreFn) {
-  c.providers[kit.provider.id] = { ...kit.provider.fields };
+  for (const p of [kit.provider, ...(kit.providers ?? [])]) c.providers[p.id] = { ...p.fields };
   const results: string[] = [];
   for (const st of kit.storage) {
     const r = await addStore({ offer: st.offer, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey, purpose: st.purpose, ...(st.dir ? { dir: st.dir } : {}) });

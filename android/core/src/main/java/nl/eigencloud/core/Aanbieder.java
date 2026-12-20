@@ -31,7 +31,7 @@ public final class Aanbieder {
     public static final String SERVER_SIZE = "DEV1-S";
     public static final String BACKUP_REGION = "fr-par";
     private static final List<String> STEPS = java.util.Arrays.asList("bedrijf", "accounts", "adres", "server", "opzetten", "klaar");
-    private static final String[] ACCOUNT_FIELDS = {"scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom"};
+    private static final String[] ACCOUNT_FIELDS = {"scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom", "upcloudToken", "hetznerToken"};
 
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", Pattern.CASE_INSENSITIVE);
     private static final Pattern UUID = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
@@ -45,7 +45,7 @@ public final class Aanbieder {
             "BROKER_OWNER_EMAIL", "BROKER_ADMIN_EMAIL", "BROKER_BRAND_NAME", "BROKER_MAIL_FROM",
             "BROKER_COMPANY_NAME", "BROKER_COMPANY_ADDRESS", "BROKER_COMPANY_KVK", "BROKER_COMPANY_VAT", "BROKER_VAT_PERCENT", "BROKER_ENFORCE",
             "MOLLIE_API_KEY", "DESEC_TOKEN", "SCW_SECRET_KEY", "SCW_ORGANIZATION_ID", "BROKER_SMTP_URL", "OPENPROVIDER_USERNAME", "OPENPROVIDER_PASSWORD",
-            "BROKER_ADRES_URL", "BROKER_ADRES_PUBLIEK");
+            "UPCLOUD_TOKEN", "HETZNER_TOKEN", "BROKER_ADRES_URL", "BROKER_ADRES_PUBLIEK");
 
     /** How the console reaches the Dienst (tests point the public address at a local server). */
     public interface Reach { String base(String url); }
@@ -244,6 +244,8 @@ public final class Aanbieder {
         filled.put("mollie", nonEmpty(Json.str(a, "accounts", "mollieKey")));
         filled.put("desec", nonEmpty(Json.str(a, "accounts", "desecToken")));
         filled.put("smtp", nonEmpty(smtpOf(c, a)));
+        filled.put("upcloud", nonEmpty(Json.str(a, "accounts", "upcloudToken")));
+        filled.put("hetzner", nonEmpty(Json.str(a, "accounts", "hetznerToken")));
         for (Map.Entry<String, Boolean> e : filled.entrySet()) if (e.getValue() && !Boolean.TRUE.equals(Json.path(ch, e.getKey()))) return false;
         return !Boolean.FALSE.equals(Json.path(ch, "adres"));
     }
@@ -322,7 +324,8 @@ public final class Aanbieder {
                         "desecToken", mask(Json.str(acc, "desecToken")),
                         "smtp", smtpDisplay(smtp), "smtpFromCloud", !nonEmpty(Json.str(acc, "smtpUrl")) && Json.truthy(Json.path(c, "console", "mailRelay")),
                         "openproviderUser", acc.get("openproviderUser") != null ? acc.get("openproviderUser") : "", "openproviderPass", mask(Json.str(acc, "openproviderPass")),
-                        "adresUrl", acc.get("adresUrl") != null ? acc.get("adresUrl") : "", "mailFrom", mailFromOf(c, a)),
+                        "adresUrl", acc.get("adresUrl") != null ? acc.get("adresUrl") : "", "mailFrom", mailFromOf(c, a),
+                        "upcloudToken", mask(Json.str(acc, "upcloudToken")), "hetznerToken", mask(Json.str(acc, "hetznerToken"))),
                 "checked", checked != null ? checked : Json.obj(),
                 "ready", Json.obj("bedrijf", companyReady(a), "accounts", accountsOk(c, a), "adres", nonEmpty(url), "server", serverReady(a), "backup", a.get("backup") != null, "klanten", accountsReady(a)),
                 "hosting", hostingView(a, offers),
@@ -572,6 +575,24 @@ public final class Aanbieder {
         return Json.obj("id", id, "label", label, "ok", ok, "detail", detail);
     }
 
+    /**
+     * Servers for customers at UpCloud or Hetzner (optional; checkServerToken in aanbieder.ts): the token stays with the
+     * Dienst, customers only reach it through the server proxy (src/broker/servers.ts). Read only.
+     */
+    static Map<String, Object> checkServerToken(String id, String token) {
+        String label = "upcloud".equals(id) ? "UpCloud" : "Hetzner";
+        try {
+            String url = "upcloud".equals(id) ? UpCloudProvider.base(null) + "/account" : HetznerProvider.base(null) + "/servers?per_page=1";
+            Res r = http("GET", url, Http.headers("authorization", "Bearer " + token), null, 15_000);
+            if (r.status == 401) return check(id, label, false, label + " herkent dit token niet");
+            if (r.status == 403) return check(id, label, false, "upcloud".equals(id) ? "Zet bij UpCloud Hub → Account → Permissions 'API-toegang' aan" : "Dit token mag niets; maak een token met lezen en schrijven");
+            if (!r.ok()) return check(id, label, false, label + " antwoordt " + r.status);
+            return check(id, label, true, "Token werkt: je kunt servers bij deze aanbieder in je bundels kiezen");
+        } catch (IOException | RuntimeException e) {
+            return check(id, label, false, label + " is niet bereikbaar");
+        }
+    }
+
     static Map<String, Object> checkScaleway(String key, String org) {
         String id = "scaleway", label = "Scaleway";
         if (!UUID.matcher(key).matches() || !UUID.matcher(org).matches()) return check(id, label, false, "Vul de geheime sleutel en het organisatie-ID in (allebei 8-4-4-4-12 tekens)");
@@ -692,6 +713,8 @@ public final class Aanbieder {
         if (nonEmpty(Json.str(acc, "desecToken"))) checks.add(checkDesec(Json.str(acc, "desecToken")));
         String smtp = smtpOf(c, a);
         if (nonEmpty(smtp)) checks.add(checkSmtp(smtp));
+        if (nonEmpty(Json.str(acc, "upcloudToken"))) checks.add(checkServerToken("upcloud", Json.str(acc, "upcloudToken")));
+        if (nonEmpty(Json.str(acc, "hetznerToken"))) checks.add(checkServerToken("hetzner", Json.str(acc, "hetznerToken")));
         if (nonEmpty(Json.str(acc, "openproviderUser")) || nonEmpty(Json.str(acc, "openproviderPass"))) checks.add(checkOpenprovider(nz(Json.str(acc, "openproviderUser")), nz(Json.str(acc, "openproviderPass"))));
         if (nonEmpty(Json.str(acc, "adresUrl"))) checks.add(checkAdres(Json.str(acc, "adresUrl")));
         Map<String, Object> checked = Json.obj();
@@ -961,6 +984,9 @@ public final class Aanbieder {
             env.add(new String[] {"OPENPROVIDER_USERNAME", Json.str(acc, "openproviderUser")});
             env.add(new String[] {"OPENPROVIDER_PASSWORD", Json.str(acc, "openproviderPass")});
         }
+        // Servers voor klanten ook bij UpCloud of Hetzner (alleen als ingevuld: oudere Diensten kennen deze namen niet).
+        if (nonEmpty(Json.str(acc, "upcloudToken"))) env.add(new String[] {"UPCLOUD_TOKEN", Json.str(acc, "upcloudToken")});
+        if (nonEmpty(Json.str(acc, "hetznerToken"))) env.add(new String[] {"HETZNER_TOKEN", Json.str(acc, "hetznerToken")});
         // De adressendienst op deze server gaat voor een ingevuld adres: de Dienst praat er rechtstreeks mee.
         if (Json.map(a, "adressen") != null) {
             env.add(new String[] {"BROKER_ADRES_URL", ADRESSEN_LOCAL});

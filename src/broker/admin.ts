@@ -17,7 +17,7 @@ import { DEFAULT_LIST_URL } from "./config.js";
 import { type InvoiceRow, readInvoice, renderInvoiceHtml, toCents, fromCents, vatSplit } from "./invoice.js";
 import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
-import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts } from "./placement.js";
+import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts, providerReady } from "./placement.js";
 import { registerJuridisch } from "./juridisch.js";
 import { operationsOverview } from "./operations.js";
 import {
@@ -38,7 +38,7 @@ export const STATUS_LABELS: Record<string, string> = {
 
 // ───────── Kosten ─────────
 
-/** Geschatte maandkosten bij Scaleway (excl. btw) volgens de servers en opslag van de bundel. */
+/** Geschatte maandkosten bij de aanbieders (excl. btw) volgens de servers en opslag van de bundel. */
 export function estimateCost(ctx: Ctx, b: Bundle | undefined) {
   if (!b) return null;
   const table = ctx.cfg.costs;
@@ -450,7 +450,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     bundles: ctx.cfg.bundles.map((b) => ({ ...b, ...priceAndMargin(ctx, b.monthly.value, b), orders: (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE bundle = ? AND status NOT IN ('cancelled','failed','awaiting_payment')").get(b.id) as { n: number }).n })),
     costs: ctx.cfg.costs, vatPercent: ctx.cfg.vatPercent,
   })));
-  // Waar de servers van een bundel komen: regio's van Scaleway (uit de registry) met de formaten en live prijzen.
+  // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud en Hetzner (uit de registry) met formaten en prijzen.
   app.get("/v1/admin/placement", admin("offering", async () => placementOptions(ctx)));
   app.put<{ Params: { id: string }; Body: any }>("/v1/admin/bundles/:id", admin("offering", async (s, req) => {
     const before = bundleOf(ctx, req.params.id);
@@ -459,7 +459,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (body.placement !== undefined) {
       // Nieuwe plek van de servers: controleren (regio's, formaten, genoeg geheugen), aantallen in "includes" mee.
       const sizes = await placementSizes(ctx).catch(() => null);
-      raw.placement = input(() => checkPlacement(body.placement, sizes));
+      raw.placement = input(() => checkPlacement(body.placement, sizes, providerReady(ctx)));
       raw.includes = { ...raw.includes, dataServers: raw.placement.filter((p: any) => p.kind === "data").length, witnesses: raw.placement.filter((p: any) => p.kind === "witness").length };
       if (sizes) fillCosts(ctx, raw.placement, sizes);
     }

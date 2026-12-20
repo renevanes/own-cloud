@@ -1,83 +1,125 @@
 /**
- * Waar de servers en opslag van een bundel komen ("Aanbod en prijzen" in het beheer). De Dienst zet clouds van klanten
- * op bij Scaleway (src/broker/provision.ts), dus de keuzes komen uit de Scaleway-adapter in de registry: regio's
- * (src/cluster/adapters/scaleway.ts) met de formaten en live prijzen (`fetchSizes`, met SCW_SECRET_KEY van de Dienst).
+ * Waar de servers en opslag van een bundel komen ("Aanbod en prijzen" in het beheer). Servers kunnen bij Scaleway (eigen
+ * project van de klant, src/broker/provision.ts) en bij UpCloud en Hetzner (via de serverproxy, src/broker/servers.ts),
+ * ook gemengd. De keuzes komen uit de adapters in de registry: regio's met de formaten en live prijzen (`fetchSizes`, met
+ * de sleutel van de Dienst). Opslag blijft bij Scaleway.
  * Controle bij het bewaren: bekende regio's en formaten, minstens twee servers met gegevens (≥ 2 GB geheugen) en een
  * witness, en de werkkopie en back-up op verschillende plekken.
  */
 import { getAdapter } from "../cluster/adapters.js";
 import type { SizeOption } from "../cluster/adapters/types.js";
 import type { Ctx } from "./context.js";
-import type { BundlePlacement } from "./config.js";
+import { SERVER_PROVIDERS, type BundlePlacement, type ServerProviderId } from "./config.js";
+import { hasProvider, isProxied, providerName } from "./servers.js";
 import { setSetting } from "./db.js";
 
-/** Te vervangen in tests: formaten en prijzen in een regio. */
+/** Te vervangen in tests: formaten en prijzen in een regio bij een aanbieder (met de sleutel van de Dienst). */
 export const placementNet = {
-  sizes: (secretKey: string, region: string, api: string): Promise<SizeOption[]> => getAdapter("scaleway")!.servers!.fetchSizes({ secretKey, api }, region),
+  sizes: (provider: ServerProviderId, fields: Record<string, string>, region: string): Promise<SizeOption[]> => getAdapter(provider)!.servers!.fetchSizes(fields, region),
 };
 
 const MAX_SERVERS = 9;
 const CACHE_MS = 10 * 60_000;
-let cache: { at: number; key: string; sizes: Record<string, SizeOption[]> } | null = null;
+type Sizes = Record<string, SizeOption[]>;
+const cache = new Map<ServerProviderId, { at: number; key: string; sizes: Sizes }>();
 
-const scw = () => getAdapter("scaleway")!;
-export const serverRegions = () => scw().servers!.regions;
-export const storageRegions = () => scw().storage!.regions;
+const adapter = (p: ServerProviderId) => getAdapter(p)!;
+export const serverRegions = (p: ServerProviderId = "scaleway") => adapter(p).servers!.regions;
+/** Opslag blijft bij Scaleway Object Storage (eigen project van de klant, met een sleutel die alleen daar werkt). */
+export const storageRegions = () => adapter("scaleway").storage!.regions;
 
-/** Formaten per regio (10 minuten bewaard). Gooit een fout als de Dienst geen Scaleway-sleutel heeft of niets krijgt. */
-export async function placementSizes(ctx: Ctx): Promise<Record<string, SizeOption[]>> {
-  const key = ctx.cfg.scaleway.secretKey;
-  if (!key) throw new Error("De Dienst heeft geen Scaleway-sleutel");
-  if (cache && cache.key === `${ctx.cfg.scaleway.url} ${key}` && Date.now() - cache.at < CACHE_MS) return cache.sizes;
-  const out: Record<string, SizeOption[]> = {};
+/** Sleutel van de Dienst voor een aanbieder (velden zoals de adapter ze kent), of null als hij er geen heeft. */
+function dienstFields(ctx: Ctx, p: ServerProviderId): Record<string, string> | null {
+  if (p === "scaleway") return ctx.cfg.scaleway.secretKey ? { secretKey: ctx.cfg.scaleway.secretKey, api: ctx.cfg.scaleway.url } : null;
+  return hasProvider(ctx, p) ? { token: ctx.cfg[p].token, api: ctx.cfg[p].url } : null;
+}
+
+/** Formaten per regio bij één aanbieder (10 minuten bewaard). Gooit een fout zonder sleutel of als niets lukt. */
+export async function providerSizes(ctx: Ctx, p: ServerProviderId): Promise<Sizes> {
+  const f = dienstFields(ctx, p);
+  if (!f) throw new Error(`De Dienst heeft geen ${providerName(p)}-sleutel`);
+  const key = JSON.stringify(f);
+  const hit = cache.get(p);
+  if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.sizes;
+  const out: Sizes = {};
   let any = false;
-  await Promise.all(serverRegions().map(async (r) => {
-    try { out[r.id] = await placementNet.sizes(key, r.id, ctx.cfg.scaleway.url); any = true; } catch { /* deze regio niet */ }
+  await Promise.all(serverRegions(p).map(async (r) => {
+    try { out[r.id] = await placementNet.sizes(p, f, r.id); any = true; } catch { /* deze regio niet */ }
   }));
-  if (!any) throw new Error("Prijzen ophalen bij Scaleway lukt niet");
-  cache = { at: Date.now(), key: `${ctx.cfg.scaleway.url} ${key}`, sizes: out };
+  if (!any) throw new Error(`Prijzen ophalen bij ${providerName(p)} lukt niet`);
+  cache.set(p, { at: Date.now(), key, sizes: out });
   return out;
 }
 
-/** Voor de editor: regio's met formaten en prijzen (of een foutmelding), en de plekken voor opslag. */
+/** Formaten van alle aanbieders waar de Dienst een sleutel voor heeft (per aanbieder, dan per regio). */
+export async function placementSizes(ctx: Ctx): Promise<Partial<Record<ServerProviderId, Sizes>>> {
+  const out: Partial<Record<ServerProviderId, Sizes>> = {};
+  await Promise.all(SERVER_PROVIDERS.map(async (p) => { try { out[p] = await providerSizes(ctx, p); } catch { /* niet bij deze aanbieder */ } }));
+  return out;
+}
+
+/**
+ * Voor de editor: per aanbieder de regio's met formaten en prijzen (of een foutmelding), en de plekken voor opslag.
+ * UpCloud en Hetzner staan erbij met `ready: false` zolang de Dienst er geen token voor heeft.
+ */
 export async function placementOptions(ctx: Ctx) {
-  let sizes: Record<string, SizeOption[]> | null = null, error: string | null = null;
-  try { sizes = await placementSizes(ctx); } catch (e) { error = (e as Error).message; }
+  const providers = await Promise.all(SERVER_PROVIDERS.map(async (p) => {
+    const ready = !!dienstFields(ctx, p);
+    let sizes: Sizes | null = null, error: string | null = null;
+    if (!ready) error = p === "scaleway" ? "De Dienst heeft geen Scaleway-sleutel" : `Vul eerst het ${providerName(p)}-token van de Dienst in`;
+    else try { sizes = await providerSizes(ctx, p); } catch (e) { error = (e as Error).message; }
+    return {
+      id: p, name: adapter(p).name, ready, error,
+      regions: serverRegions(p).map((r) => ({ id: r.id, label: r.label, city: r.city, country: r.country, sizes: sizes?.[r.id] ?? null })),
+    };
+  }));
+  const scw = providers[0];
   return {
-    provider: "scaleway", name: scw().name, error,
-    regions: serverRegions().map((r) => ({ id: r.id, label: r.label, city: r.city, country: r.country, sizes: sizes?.[r.id] ?? null })),
+    // Oudere beheerpagina's: alleen Scaleway.
+    provider: "scaleway", name: scw.name, error: scw.error, regions: scw.regions,
+    providers,
     storage: storageRegions().map((r) => ({ id: r.id, label: r.label, country: r.country })),
     rules: { minData: 2, minWitness: 1, max: MAX_SERVERS, dataRamGb: 2 },
   };
 }
 
 /**
- * Een lijst servers controleren en netjes maken: [{region, size, kind}] → BundlePlacement (land uit de regio). Met
- * `sizes` (live formaten) ook of het formaat in die regio bestaat en of een server met gegevens genoeg geheugen heeft.
+ * Een lijst servers controleren en netjes maken: [{provider, region, size, kind}] → BundlePlacement (land uit de regio;
+ * zonder provider: Scaleway). Met `sizes` (live formaten) ook of het formaat in die regio bestaat en of een server met
+ * gegevens genoeg geheugen heeft. `ready` zegt welke aanbieders de Dienst kan gebruiken (standaard alle).
  */
-export function checkPlacement(raw: unknown, sizes: Record<string, SizeOption[]> | null): BundlePlacement[] {
+export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProviderId, Sizes>> | null, ready: (p: ServerProviderId) => boolean = () => true): BundlePlacement[] {
   if (!Array.isArray(raw) || !raw.length) throw new Error("Kies minstens drie servers: twee met gegevens en een witness");
   if (raw.length > MAX_SERVERS) throw new Error(`Hooguit ${MAX_SERVERS} servers per bundel`);
   const out = raw.map((p: any, i: number) => {
     const n = `Server ${i + 1}`;
     const kind = p?.kind === "witness" ? "witness" : p?.kind === "data" ? "data" : null;
     if (!kind) throw new Error(`${n}: kies "gegevens" of "witness"`);
-    const r = serverRegions().find((x) => x.id === String(p?.region ?? ""));
-    if (!r) throw new Error(`${n}: kies een regio van Scaleway`);
-    const size = String(p?.size ?? "").trim().toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9-]{1,30}$/.test(size)) throw new Error(`${n}: kies een formaat`);
-    const known = sizes?.[r.id];
+    const provider = (p?.provider ?? "scaleway") as ServerProviderId;
+    if (!SERVER_PROVIDERS.includes(provider)) throw new Error(`${n}: kies Scaleway, UpCloud of Hetzner`);
+    if (!ready(provider)) throw new Error(`${n}: vul eerst het ${providerName(provider)}-token van de Dienst in`);
+    const r = serverRegions(provider).find((x) => x.id === String(p?.region ?? ""));
+    if (!r) throw new Error(`${n}: kies een regio van ${providerName(provider)}`);
+    let size = String(p?.size ?? "").trim();
+    if (provider === "scaleway") size = size.toUpperCase();
+    if (provider === "hetzner") size = size.toLowerCase();
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{1,30}$/.test(size)) throw new Error(`${n}: kies een formaat`);
+    const known = sizes?.[provider]?.[r.id];
     if (known) {
-      const s = known.find((x) => x.size.toUpperCase() === size);
+      const s = known.find((x) => x.size.toUpperCase() === size.toUpperCase());
       if (!s) throw new Error(`${n}: formaat ${size} bestaat niet in ${r.label}`);
+      size = s.size;
       if (kind === "data" && s.ramGb < 2) throw new Error(`${n}: een server met gegevens heeft minstens 2 GB geheugen nodig (${size} heeft ${s.ramGb} GB)`);
     }
-    return { provider: "scaleway" as const, region: r.id, size, country: r.country, kind } satisfies BundlePlacement;
+    return { provider, region: r.id, size, country: r.country, kind } satisfies BundlePlacement;
   });
   if (out.filter((p) => p.kind === "data").length < 2) throw new Error("Een bundel heeft minstens twee servers met gegevens nodig");
   if (!out.some((p) => p.kind === "witness")) throw new Error("Een bundel heeft een witness nodig: die beslist mee bij een storing");
   return out;
 }
+
+/** Kan de Dienst servers bij deze aanbieder maken? (Scaleway altijd: het project van de klant.) */
+export const providerReady = (ctx: Ctx) => (p: ServerProviderId) => p === "scaleway" || (isProxied(p) && hasProvider(ctx, p));
 
 /** Werkkopie (replica) en back-up: elk één keer, op een plek van Scaleway Object Storage, niet op dezelfde plek. */
 export function checkStorage(raw: unknown): { region: string; purpose: "replica" | "backup" }[] {
@@ -95,12 +137,12 @@ export function checkStorage(raw: unknown): { region: string; purpose: "replica"
 }
 
 /** Ontbrekende formaten in de kostentabel aanvullen met de live prijs (voor de marge in het beheer). */
-export function fillCosts(ctx: Ctx, placement: BundlePlacement[], sizes: Record<string, SizeOption[]>) {
+export function fillCosts(ctx: Ctx, placement: BundlePlacement[], sizes: Partial<Record<ServerProviderId, Sizes>>) {
   let changed = false;
   const servers = { ...ctx.cfg.costs.servers };
   for (const p of placement) {
     if (servers[p.size]) continue;
-    const s = sizes[p.region]?.find((x) => x.size.toUpperCase() === p.size);
+    const s = sizes[p.provider]?.[p.region]?.find((x) => x.size.toUpperCase() === p.size.toUpperCase());
     if (s?.monthly != null) { servers[p.size] = s.monthly.toFixed(2); changed = true; }
   }
   if (!changed) return;

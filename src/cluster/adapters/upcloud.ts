@@ -6,11 +6,14 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 
 /** Basisadres van de UpCloud-API (in tests een nepserver via EIGEN_UPCLOUD_API; in de app Endpoints.UPCLOUD). */
 export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upcloud.com/1.3").replace(/\/+$/, "");
+/** Basisadres voor deze velden: `api` (de serverproxy van een Eigen Cloud Dienst) of de echte API. */
+export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());
 
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
-  private base = upcApi();
-  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string }) {}
+  private base: string;
+  /** `api`: anders dan de echte API, bijv. de serverproxy van een Eigen Cloud Dienst (dan geen eigen SSH-sleutel). */
+  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string; api?: string }) { this.base = upcBase(cfg); }
   private h() {
     const auth = this.cfg.token ? `Bearer ${this.cfg.token}` : "Basic " + Buffer.from(`${this.cfg.username}:${this.cfg.password}`).toString("base64");
     return { authorization: auth, "content-type": "application/json" };
@@ -77,13 +80,14 @@ export const upcAuth = (f: Record<string, string>) => f.token ? `Bearer ${f.toke
  */
 async function upcloudCheck(f: Record<string, string>): Promise<KeyCheck[]> {
   const h = { authorization: upcAuth(f) };
-  const a = await look(`${upcApi()}/account`, h);
+  const base = upcBase(f);
+  const a = await look(`${base}/account`, h);
   const rest: [string, string][] = [["servers", L.servers], ["sizes", L.sizes], ["rights", L.rights]];
   if (a.status === 401) return loginFailed("UpCloud herkent deze sleutel niet. Maak een nieuw token: UpCloud Hub → Account → API-tokens.", rest);
   if (a.status === 403) return loginFailed("UpCloud staat API-toegang voor dit account niet toe. Zet bij Account → Permissions 'API-toegang' aan.", rest);
   if (!good(a.status)) return loginFailed(failText(a), rest);
-  const s = await look(`${upcApi()}/server`, h);
-  const p = await look(`${upcApi()}/plan`, h);
+  const s = await look(`${base}/server`, h);
+  const p = await look(`${base}/plan`, h);
   return [
     row("login", L.login, true),
     good(s.status) ? row("servers", L.servers, true) : s.status === 403 ? row("servers", L.servers, false, "Dit account mag geen servers bekijken. Geef het toegang: UpCloud Hub → People → Permissions.") : row("servers", L.servers, false, failText(s)),
@@ -109,7 +113,7 @@ export const upcloud: ProviderAdapter = {
     ],
     create: (f) => new UpCloudProvider(f as never),
     async fetchSizes(cfg) {
-      const j = await getJson(`${upcApi()}/plan`, { authorization: upcAuth(cfg) });
+      const j = await getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) });
       return (j.plans.plan as any[])
         .filter((p) => /^\d+xCPU-\d+GB$/.test(p.name))
         .map((p) => ({ size: p.name, label: `${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: null }))

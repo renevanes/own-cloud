@@ -1711,6 +1711,7 @@ const A_HELP = {
   smtpZelf: `Voor inlogcodes, facturen en meldingen, bijvoorbeeld Scaleway Transactional Email of de SMTP-server van je mailprovider: smtp://gebruiker:wachtwoord@server:587. Of laat de app het bij Scaleway regelen.`,
   dns: `Op dit adres vinden je klanten je Dienst. Kies wie het in de DNS zet. Met een DNS-aanbieder doet de console het zelf, ook als je server later een ander IP-adres krijgt.`,
   openprovider: `Alleen nodig als klanten via jou een domein kopen. Zet bij Openprovider het IP-adres van je server op de lijst. <a href="https://cp.openprovider.eu" target="_blank" rel="noopener">Openprovider</a>`,
+  servers: `Standaard staan de servers van je klanten bij Scaleway, in een eigen project per klant. Met een token van UpCloud of Hetzner kun je in je bundels ook servers daar kiezen (alleen Europese datacenters). Het token blijft bij je Dienst; elke klant ziet alleen zijn eigen servers. <a href="https://hub.upcloud.com" target="_blank" rel="noopener">UpCloud</a> · <a href="https://console.hetzner.com" target="_blank" rel="noopener">Hetzner</a>`,
   adres: `Gratis adressen (naam.eigencloud.nl) voor je klanten, via de centrale adressendienst. Leeg laten = vanzelf: staat je Dienst op de lijst van aanbieders, dan gebruikt hij de adressendienst van het project.`,
   adressen: `Alleen voor de beheerders van het open-sourceproject. De gratis-adressendienst geeft klanten van <b>alle</b> aanbieders een gratis adres (bijvoorbeeld vanes.eigencloud.nl) dat ze houden als ze van aanbieder wisselen. Hij draait mee op de server van je Dienst. Je hebt nodig: een eigen domein voor die adressen, bij deSEC (de "gedeelde zone", bijvoorbeeld eigencloud.nl), en een deSEC-token van dat account dat tokens mag beheren. Vraag deSEC om een hogere zonelimiet: elk gratis adres is een zone. <a href="https://desec.io/tokens" target="_blank" rel="noopener">Tokens bij deSEC</a>`,
 };
@@ -1813,6 +1814,10 @@ async function renderAanbieder(msg) {
         <small class="muted">${A_HELP.adres}</small>
         ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
       </div></details>
+      <details ${ac.upcloudToken || ac.hetznerToken ? "open" : ""}><summary>Optioneel: servers voor klanten ook bij UpCloud of Hetzner</summary><div class="fields" style="margin-top:10px">
+        <small class="muted">${A_HELP.servers}</small>
+        <div class="row">${field("upcloudToken", "UpCloud-token", ac.upcloudToken)}${field("hetznerToken", "Hetzner-token", ac.hetznerToken)}</div>
+      </div></details>
       <ul class="results" id="aChecks"></ul>
       <p class="msg"></p>${nav(undefined, "Controleren en verder")}</form>`;
     wire();
@@ -1822,7 +1827,7 @@ async function renderAanbieder(msg) {
     $("#af").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      const body = Object.fromEntries(["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "mailFrom", "openproviderUser", "openproviderPass", "adresUrl"].map((n) => [n, f[n].value]));
+      const body = Object.fromEntries(["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "mailFrom", "openproviderUser", "openproviderPass", "adresUrl", "upcloudToken", "hetznerToken"].map((n) => [n, f[n].value]));
       // Mailserver: leeg laten = de bewaarde houden (het wachtwoord staat er niet in het scherm bij).
       if (f.smtpCloud?.checked && !f.smtpUrl.value.trim()) body.smtpUrl = "";
       else if (f.smtpUrl.value.trim()) body.smtpUrl = f.smtpUrl.value;
@@ -2204,6 +2209,8 @@ function hubAccounts(pane, a) {
       <div class="row">${field("openproviderUser", "Gebruiker", ac.openproviderUser)}${field("openproviderPass", "Wachtwoord", ac.openproviderPass, 'type="password"')}</div>
       <h3 style="margin:0">Gratis adressen <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.adres}</small>
       ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
+      <h3 style="margin:0">Servers bij UpCloud of Hetzner <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.servers}</small>
+      <div class="row">${field("upcloudToken", "UpCloud-token", ac.upcloudToken)}${field("hetznerToken", "Hetzner-token", ac.hetznerToken)}</div>
       <ul class="results" id="hChecks">${lastChecks ? resultItems(lastChecks) : ""}</ul>
       <p class="msg"></p><div><button class="btn primary">Opslaan en controleren</button></div></form>`;
   lastChecks = null;
@@ -2211,7 +2218,7 @@ function hubAccounts(pane, a) {
   $("#hf").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    const body = Object.fromEntries(["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "mailFrom", "openproviderUser", "openproviderPass", "adresUrl"].map((n) => [n, f[n].value]));
+    const body = Object.fromEntries(["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "mailFrom", "openproviderUser", "openproviderPass", "adresUrl", "upcloudToken", "hetznerToken"].map((n) => [n, f[n].value]));
     if (f.smtpUrl.value.trim()) body.smtpUrl = f.smtpUrl.value;
     try {
       const r = await busy($("button.primary", f), () => api("/api/aanbieder/accounts", { method: "POST", body }));

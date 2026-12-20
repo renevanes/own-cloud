@@ -1,0 +1,2 @@
+Aanbieders kunnen de servers van hun klanten nu ook bij UpCloud of Hetzner zetten (alleen Europese datacenters), naast of in plaats van Scaleway. Vul daarvoor bij Aanbieder worden → Accounts het token in en kies de plek per bundel bij Aanbod.
+Elke klant ziet en beheert daarbij alleen zijn eigen servers.

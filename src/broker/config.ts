@@ -9,7 +9,13 @@ import { backupTarget, type BackupTarget } from "./backup.js";
 
 export interface Money { currency: "EUR"; value: string }
 
-export interface BundlePlacement { provider: "scaleway"; region: string; size: string; country: string; kind: "data" | "witness" }
+/**
+ * Waar de servers van een bundel staan. Scaleway: in het eigen project van de klant (met een eigen sleutel); UpCloud en
+ * Hetzner: in het account van de Dienst, via de serverproxy (src/broker/servers.ts) die alleen de eigen servers toont.
+ */
+export type ServerProviderId = "scaleway" | "upcloud" | "hetzner";
+export const SERVER_PROVIDERS: ServerProviderId[] = ["scaleway", "upcloud", "hetzner"];
+export interface BundlePlacement { provider: ServerProviderId; region: string; size: string; country: string; kind: "data" | "witness" }
 
 export interface Bundle {
   id: string;
@@ -63,6 +69,9 @@ export interface BrokerConfig {
   openprovider: { username: string; password: string; url: string };
   desec: { token: string; url: string };
   scaleway: { secretKey: string; organizationId: string; url: string; permissionSets: string[] };
+  /** Servers bij UpCloud en Hetzner (optioneel): het API-token van de Dienst; klanten komen er alleen via de serverproxy bij. */
+  upcloud: { token: string; url: string };
+  hetzner: { token: string; url: string };
   smtpUrl: string | null;
   mailFrom: string;
   adminEmail: string | null;
@@ -154,6 +163,7 @@ export function normalizeBundle(b: any, where = "bundel"): Bundle {
   const extra = b.extraUserMonthly?.value ?? (typeof b.extraUserMonthly === "string" ? b.extraUserMonthly : null);
   if (extra !== null && extra !== undefined && !MONEY.test(String(extra))) throw new Error(`${where}: bundel ${b.id}: prijs per extra gebruiker als "2.50"`);
   for (const p of b.placement) {
+    if (p?.provider !== undefined && !SERVER_PROVIDERS.includes(p.provider)) throw new Error(`${where}: bundel ${b.id}: aanbieder ${p.provider} kennen we niet (${SERVER_PROVIDERS.join(", ")})`);
     if (!p?.region || !p?.size || !["data", "witness"].includes(p.kind)) throw new Error(`${where}: bundel ${b.id}: elke server heeft region, size en kind (data of witness)`);
   }
   return {
@@ -161,7 +171,7 @@ export function normalizeBundle(b: any, where = "bundel"): Bundle {
     monthly: { currency: "EUR", value: String(b.monthly.value) },
     includes,
     extraUserMonthly: extra ? { currency: "EUR", value: String(extra) } : null,
-    placement: b.placement.map((p: any) => ({ provider: "scaleway", region: String(p.region), size: String(p.size), country: String(p.country ?? ""), kind: p.kind })),
+    placement: b.placement.map((p: any) => ({ provider: SERVER_PROVIDERS.includes(p.provider) ? p.provider : "scaleway", region: String(p.region), size: String(p.size), country: String(p.country ?? ""), kind: p.kind })),
     storage: b.storage.map((x: any) => ({ region: x.region, purpose: x.purpose })),
   };
 }
@@ -256,6 +266,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
       url: trim(env.SCW_API_URL || "https://api.scaleway.com"),
       permissionSets: (env.SCW_PERMISSION_SETS || "InstancesFullAccess,BlockStorageFullAccess,ObjectStorageFullAccess,TransactionalEmailFullAccess").split(",").map((s) => s.trim()).filter(Boolean),
     },
+    upcloud: { token: env.UPCLOUD_TOKEN?.trim() || "", url: trim(env.UPCLOUD_API_URL || "https://api.upcloud.com/1.3") },
+    hetzner: { token: env.HETZNER_TOKEN?.trim() || "", url: trim(env.HETZNER_API_URL || "https://api.hetzner.cloud/v1") },
     smtpUrl: env.BROKER_SMTP_URL || null,
     mailFrom: env.BROKER_MAIL_FROM || "Eigen Cloud Dienst <noreply@localhost>",
     adminEmail: env.BROKER_ADMIN_EMAIL || null,

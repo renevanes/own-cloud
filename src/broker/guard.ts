@@ -6,6 +6,7 @@
 import { type OrderRow, orderState, event, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl } from "./context.js";
 import { trySend } from "./mail.js";
+import { projectServers, powerOffServer } from "./ops.js";
 
 export interface GuardFinding { orderId: string; domain: string; running: number; allowed: number; poweredOff: string[] }
 
@@ -15,23 +16,18 @@ export async function runGuard(ctx: Ctx): Promise<GuardFinding[]> {
   for (const o of orders) {
     const st = orderState(o);
     const b = bundleOf(ctx, o.bundle);
-    if (!st.projectId || !b) continue;
+    if ((!st.projectId && !st.serverTokenHash) || !b) continue;
     try {
-      const zones = [...new Set(b.placement.map((p) => p.region))];
-      const running: { zone: string; id: string; name: string; created: string }[] = [];
-      for (const zone of zones) {
-        for (const s of await ctx.apis.scaleway.servers(zone, st.projectId)) {
-          if (s.state === "running" || s.state === "starting") running.push({ zone, id: s.id, name: s.name, created: s.creation_date ?? "" });
-        }
-      }
+      // Alle aanbieders samen (Scaleway-project, en UpCloud/Hetzner via het label van de bestelling).
+      const running = (await projectServers(ctx, o)).filter((s) => s.state === "running" || s.state === "starting").map((s) => ({ ...s, created: s.created ?? "" }));
       const allowed = b.includes.dataServers + b.includes.witnesses + 1;
       if (running.length <= allowed) continue;
       const f: GuardFinding = { orderId: o.id, domain: o.domain, running: running.length, allowed, poweredOff: [] };
       if (ctx.cfg.enforce) {
         const extra = [...running].sort((a, b2) => b2.created.localeCompare(a.created)).slice(0, running.length - allowed);
         for (const s of extra) {
-          await ctx.apis.scaleway.serverAction(s.zone, s.id, "poweroff");
-          f.poweredOff.push(`${s.zone}/${s.id}`);
+          await powerOffServer(ctx, s);
+          f.poweredOff.push(`${s.provider === "scaleway" ? "" : `${s.provider}:`}${s.zone}/${s.id}`);
         }
       }
       event(ctx.db, o.id, "guard-too-many", f);

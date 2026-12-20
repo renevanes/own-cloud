@@ -380,7 +380,7 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   const b = await createBroker(cfg);
   t.after(async () => { await b.close(); await up.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const sizes = await pl.placementSizes(b.ctx);
-  assert.deepEqual(sizes["nl-ams-1"].map((s) => s.size), ["STARDUST1-S", "DEV1-S", "DEV1-M", "PLAY2-MICRO"], "live van Scaleway (via SCW_API_URL van de Dienst)");
+  assert.deepEqual(sizes.scaleway!["nl-ams-1"].map((s) => s.size), ["STARDUST1-S", "DEV1-S", "DEV1-M", "PLAY2-MICRO"], "live van Scaleway (via SCW_API_URL van de Dienst)");
   const o = await pl.placementOptions(b.ctx);
   assert.equal(o.error, null);
   assert.deepEqual(o.regions.map((r) => r.id), ["nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "pl-waw-1"]);

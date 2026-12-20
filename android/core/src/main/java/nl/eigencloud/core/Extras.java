@@ -313,6 +313,10 @@ public final class Extras {
         Map<String, Object> kit = Json.asMap(dienst(base, "GET", "/v1/orders/" + o[1] + "/kit", null, o[0]));
         Map<String, Object> pol = Json.map(c, "policy");
         if (pol == null) { pol = ClusterConfig.defaultPolicy(); c.put("policy", pol); }
+        // Another bundle can have servers at another provider too (UpCloud or Hetzner via the Dienst).
+        Map<String, Object> provs = Json.map(c, "providers");
+        if (provs == null) { provs = Json.obj(); c.put("providers", provs); }
+        for (Object p : Json.listAt(kit, "providers")) provs.put(Json.str(p, "id"), Json.copy(Json.map(p, "fields")));
         pol.put("placement", Json.copy(Json.listAt(kit, "placement")));
         Map<String, Object> counts = Json.obj("minDataNodes", Json.num(kit, "policy", "minDataNodes"), "witnesses", Json.num(kit, "policy", "witnesses"));
         pol.putAll(counts);
@@ -364,6 +368,8 @@ public final class Extras {
         Map<String, Object> providers = Json.map(c, "providers");
         if (providers == null) { providers = Json.obj(); c.put("providers", providers); }
         providers.put(Json.str(kit, "provider", "id"), Json.copy(Json.map(kit, "provider", "fields")));
+        // All providers with servers in the bundle (UpCloud and Hetzner via the Dienst's server proxy); older Diensten omit it.
+        for (Object p : Json.listAt(kit, "providers")) providers.put(Json.str(p, "id"), Json.copy(Json.map(p, "fields")));
         List<Object> names = new ArrayList<>();
         for (Object st : Json.listAt(kit, "storage")) {
             Console.StoreSetup r = Console.addStore(c, catalog, Json.str(st, "offer"), Json.str(st, "region"), null, Json.str(st, "accessKey"), Json.str(st, "secretKey"), null, Json.str(st, "purpose"));
