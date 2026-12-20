@@ -21,7 +21,8 @@ if (!out) { console.error("gebruik: android-nodig.ts <info.json>"); process.exit
 const f = await fakeNodig();
 const s3 = fakeS3();
 const s3url = `http://127.0.0.1:${await s3.listening}`;
-Object.assign(process.env, f.env);
+// GitHub ook nagebootst (zoals test/benodigdheden.test.ts): anders vraagt de test het echte voorstel #12 op.
+Object.assign(process.env, f.env, { EIGEN_GITHUB_API: `${f.base}/github` });
 const aan = await import("../src/console/aanbieder.js");
 const nodig = await import("../src/console/benodigdheden.js");
 const gratis = await import("../src/console/gratis.js");

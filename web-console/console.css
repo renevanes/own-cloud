@@ -297,3 +297,5 @@ form.weergave label.check small { flex-basis: 100%; color: var(--muted); }
 .todo-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .todo-list a, .todo-list div { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; background: var(--panel); }
 .todo-list a:hover { border-color: var(--accent); }
+.quick-more { margin-top: 14px; }
+.quick-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 700; }

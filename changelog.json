@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.37",
+    "date": "2026-12-20",
+    "changes": [
+      "Opzetten: de stappen Herstelsleutel en Waar draait je cloud zijn korter, met minder tekst en minder scrollen."
+    ]
+  },
+  {
     "version": "1.36",
     "date": "2026-12-20",
     "changes": [
