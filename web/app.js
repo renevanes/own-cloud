@@ -126,9 +126,9 @@ function switchTab(target) {
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
   if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
-  if (tab === "instellingen") showSettings(sub || (isOwner() ? "gezondheid" : "account"));
+  if (tab === "instellingen") showSettings(sub || "meer");
 }
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h.startsWith("instellingen")) switchTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes)/.test(h)) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
 window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
@@ -621,7 +621,70 @@ async function refreshHealthBanner(fresh = false) {
     b.className = "health-banner fail";
     b.innerHTML = `<span>${summary.fail === 1 ? "Er is één probleem" : `Er zijn ${summary.fail} problemen`} met je cloud.</span><a href="#instellingen/gezondheid">Bekijken en oplossen</a>`;
   } else b.hidden = true;
-  if (!$("#tab-instellingen").hidden) renderHealth();
+  if (!$("#tab-instellingen").hidden) { renderHealth(); if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer(); }
+}
+
+// ═════════════ MEER ═════════════
+/**
+ * Meer: alles wat niet Mail, Agenda of Foto's is, in één lijst met groepen. Wat je zelden nodig hebt staat
+ * dichtgeklapt onder Geavanceerd. Elke regel opent een onderdeel (met "‹ Meer" terug) of een scherm van de app.
+ */
+function renderMeer() {
+  const owner = isOwner(), app = !!phone;
+  const has = (id) => !!$(`.settings-sec[data-sec="${id}"]`);
+  const row = (label, opts = {}) => {
+    const tag = opts.act ? "button" : "a";
+    const attr = opts.act ? `type="button" data-act="${opts.act}"` : `href="${opts.href}"`;
+    return `<li><${tag} ${attr} class="meer-row"><span class="grow">${esc(label)}${opts.sub ? `<small>${esc(opts.sub)}</small>` : ""}</span>${opts.value ? `<span class="val">${esc(opts.value)}</span>` : ""}<span class="chev" aria-hidden="true">›</span></${tag}></li>`;
+  };
+  const group = (title, rows) => (rows.filter(Boolean).length ? `<h2>${esc(title)}</h2><ul class="meer-group">${rows.filter(Boolean).join("")}</ul>` : "");
+  const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub }) : "");
+  let status = "";
+  if (owner) {
+    const sm = healthData?.summary;
+    const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
+    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
+    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, back-ups en servers</small></span><span class="chev" aria-hidden="true">›</span></a>`;
+  }
+  let p = {};
+  if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
+  const onOff = (on) => (on ? "Aan" : "Uit");
+  const name = me?.name || me?.address || "";
+  $("#meerList").innerHTML = `
+    <a class="meer-me" href="#instellingen/account"><span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(name)}</b><small>Je account</small></span><span class="chev" aria-hidden="true">›</span></a>
+    ${status}
+    ${group(app ? "Op deze telefoon" : "Op je telefoon", app ? [
+      row("Foto-back-up", { href: "#instellingen/telefoon", value: onOff(p.backup?.photos) }),
+      row("Agenda en contacten in je telefoon", { href: "#instellingen/telefoon", value: onOff(p.calendar?.on || p.contacts?.on) }),
+      row("Meldingen en updates", { href: "#instellingen/telefoon", value: onOff(p.notify?.mail) }),
+      typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { act: "onphone" }) : "",
+      typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { act: "gmail" }) : "",
+    ] : [sec("telefoon", "App en agenda op je telefoon")])}
+    ${group("Je cloud", [
+      row("Contacten", { href: "#contacten" }),
+      sec("delen", "Delen met familie"),
+      sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
+      owner ? sec("gebruikers", "Gebruikers") : "",
+      owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { href: "#nodes" }) : "",
+      app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { act: "console" }) : "",
+    ])}
+    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
+    <details class="meer-more"><summary>Geavanceerd</summary><ul class="meer-group">
+      ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
+      ${owner ? sec("gmail", "Gmail koppelen") : ""}
+      ${owner ? sec("opslag", "Opslag en spamcontrole") : ""}
+      ${sec("tijdmachine", "Tijdmachine")}
+      ${sec("offline", "Offline op dit apparaat")}
+      ${sec("gegevens", "Je gegevens meenemen")}
+    </ul></details>
+    <p class="meer-out"><button type="button" class="ghost danger" data-act="logout">Uitloggen</button></p>`;
+  $("#meerList").onclick = (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "logout") $("#logout").click();
+    else if (act === "console") phone.openConsole();
+    else if (act === "onphone") phone.openOnPhone("#fotos");
+    else if (act === "gmail") phone.openGmail();
+  };
 }
 
 function renderHealth() {
@@ -656,9 +719,13 @@ const RELAYS = {
 
 function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
-  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner")) sec = "account";
+  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner")) sec = "meer";
+  if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "meer";
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
+  // Elk onderdeel heeft bovenaan een weg terug naar Meer (ook de terugknop van Android gaat daarheen).
+  $("#secBack").hidden = sec === "meer";
+  if (sec === "meer") renderMeer();
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") loadUploads();
@@ -1127,6 +1194,13 @@ function renderTm() {
 // ═════════ Android-app: wat alleen op de telefoon kan ═════════
 
 const phone = window.EigenPhone ?? null;
+// In de app: bij Agenda en Foto's kun je wisselen tussen je cloud en wat op deze telefoon staat (Google-agenda, galerij).
+if (phone && typeof phone.openOnPhone === "function") {
+  $$(".where").forEach((w) => {
+    w.hidden = false;
+    w.querySelector("[data-onphone]").onclick = (e) => phone.openOnPhone(e.currentTarget.dataset.onphone);
+  });
+}
 if (phone) {
   document.documentElement.classList.add("in-app");
   window.addEventListener("eigenphone", (e) => {

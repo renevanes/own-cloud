@@ -373,3 +373,49 @@ form.weergave .link { background: none; border: 0; padding: 0; color: var(--acce
 .face-name.inline .face-crop { width: 40px; height: 40px; }
 .photo-faces { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 button.small { padding: 4px 8px; font-size: 13px; }
+
+/* ───────── Meer ───────── */
+.meer { max-width: 640px; width: 100%; }
+#meerList { display: grid; gap: 10px; }
+#meerList h2 { font-size: 14px; color: var(--muted); margin: 14px 4px 0; }
+.meer-group { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.meer-group li + li { border-top: 1px solid var(--line); }
+.meer-row, .meer-me, .meer-status { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; width: 100%; box-sizing: border-box; color: var(--text); text-decoration: none; background: none; border: 0; border-radius: 0; font: inherit; text-align: left; cursor: pointer; }
+.meer-row:hover, .meer-me:hover { background: var(--sunk); }
+.meer-row .grow, .meer-me .grow, .meer-status .grow { flex: 1; display: grid; gap: 2px; }
+.meer-row small, .meer-me small, .meer-status small { color: var(--muted); font-size: 13px; }
+.meer-row .val { color: var(--muted); font-size: 14px; }
+.chev { color: var(--muted); font-size: 20px; line-height: 1; }
+.meer-me { padding: 4px; }
+.meer-me .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.meer-status { background: var(--sunk); border-radius: 12px; }
+.meer-status i { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+.meer-status.ok { background: var(--accent-soft); }
+.meer-status.ok i { background: var(--accent); }
+.meer-status.warn { background: var(--warn-soft); }
+.meer-status.warn i { background: var(--warn); }
+.meer-status.fail { background: var(--danger-soft); }
+.meer-status.fail i { background: var(--danger); }
+.meer-more { margin-top: 14px; }
+.meer-more summary { min-height: 44px; display: flex; align-items: center; padding: 0 4px; color: var(--muted); cursor: pointer; }
+.meer-out { margin: 18px 0 0; }
+.sec-back { display: inline-block; margin: 0 0 12px; color: var(--accent); text-decoration: none; font-weight: 700; padding: 6px 0; }
+@media (min-width: 901px) { .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
+
+/* In de app: wisselen tussen je cloud en deze telefoon (Agenda, Foto's) */
+.where { display: grid; grid-template-columns: 1fr 1fr; background: var(--sunk); border-radius: 12px; padding: 4px; margin: 0 0 10px; max-width: 420px; }
+.where button { min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; }
+.where button.on { background: var(--panel); color: var(--text); font-weight: 700; }
+
+/* Telefoon: de knoppen onderin, met woorden, binnen bereik van je duim. Contacten en Waar draai ik staan dan onder Meer. */
+@media (max-width: 900px) {
+  #app > .topbar { order: 10; border-bottom: 0; border-top: 1px solid var(--line); padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); position: static; }
+  .tabs { justify-content: space-around; gap: 0; }
+  .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; font-size: 20px; background: none; position: relative; }
+  .tabs button span { display: block !important; font-size: 12px; }
+  .tabs button.active { background: var(--accent-soft); }
+  .tabs .wide-only { display: none; }
+  .tabs .health-dot { position: absolute; top: 8px; right: calc(50% - 18px); margin: 0; }
+  #logout { display: none; }
+  .side.open { inset: 0 30% 72px 0; }
+}

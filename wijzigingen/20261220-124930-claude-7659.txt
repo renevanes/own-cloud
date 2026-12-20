@@ -1,0 +1,4 @@
+De app is overzichtelijker: onderin vier knoppen met woorden (Mail, Agenda, Foto's, Meer), en onder Meer staat alles in één lijst met groepen. Wat je zelden nodig hebt staat dichtgeklapt onder Geavanceerd.
+Een nieuwe cloud opzetten gaat in vier stappen: je adres, je herstelsleutel, waar je cloud draait en starten. Een gratis adres is de standaard. Domein koppelen en mail versturen via een relay doe je na het starten; ze staan dan bij Nog af te maken op het overzicht.
+Het beginscherm stelt één vraag: heb je al een Eigen Cloud? Aanbieder worden staat klein onderaan.
+Bij Agenda en Foto's wissel je in de app tussen je cloud en wat op deze telefoon staat.

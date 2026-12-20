@@ -84,3 +84,21 @@ test("face recognition: switch it on under Personen, name a group, and find the 
   await expect(page.locator("#photoAnnotations .photo-faces")).toContainText("Anna");
   expect(errors).toEqual([]);
 });
+
+test("Meer: one grouped list on a phone, every part opens with a way back, and the tabs sit at the bottom", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#mail"); await expect(page.locator("#app")).toBeVisible();
+  const bar = await page.locator(".topbar").boundingBox(); expect(bar!.y).toBeGreaterThan(700);
+  await expect(page.locator('[data-tab="contacten"]')).toBeHidden();
+  await page.locator('[data-tab="instellingen"]').click();
+  await expect(page.locator("#meerList")).toContainText("Je cloud");
+  await expect(page.locator("#settingsNav")).toBeHidden();
+  await page.locator('#meerList a[href="#instellingen/beveiliging"]').click();
+  await expect(page.locator("#mfaForm")).toBeVisible();
+  await page.locator("#secBack").click();
+  await expect(page.locator("#meerList")).toBeVisible();
+  await page.locator('#meerList a[href="#contacten"]').click();
+  await expect(page.locator("#contactForm")).toBeVisible();
+  expect(errors).toEqual([]);
+});
