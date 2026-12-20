@@ -1,0 +1,25 @@
+package nl.eigencloud.app;
+
+import android.app.Application;
+import android.util.Log;
+
+import nl.rene.kern.Kern;
+
+/**
+ * Start van de app: vult het contract van de kern (het basisframework uit René Tools, map kern/) in, vóór al het
+ * andere (kern/OVERSTAPPEN.md stap 3). Nu alleen het logboek en veilige draden; bijwerken loopt nog via de eigen
+ * {@link Updater} (ghcr.io), dus Updater.app() van de kern wordt bewust niet gezet: zonder werkt de kern-updater niet.
+ */
+public final class App extends Application {
+    static final String TAG = "EigenCloud";
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // Alleen vaste woorden van de kern, nooit gegevens: naar het Android-logboek.
+        Kern.logboek((c, soort, tekst) -> Log.i(TAG, "kern " + soort + ": " + tekst));
+        Kern.draden(r -> () -> {
+            try { r.run(); } catch (Throwable t) { Log.w(TAG, "kern DRAAD: " + t.getClass().getSimpleName()); }
+        });
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kern/ is een gecontroleerde kopie van het basisframework uit René Tools (zie kern/LEESMIJ.md): hier niet te wijzigen,
+     dus lint slaat hem over. Wat de kern op oudere Android-versies doet, bewaakt hij zelf met versiecontroles. -->
+<lint>
+    <issue id="all">
+        <ignore path="**/kern/java/**" />
+        <ignore regexp=".*/kern/java/nl/rene/kern/.*" />
+    </issue>
+</lint>

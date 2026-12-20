@@ -102,6 +102,8 @@ jobs:
       - run: pipx install "moto[server]"
       - name: Java-kern (versleuteling, aanbieders, opslag, console) tegen de echte TypeScript-code
         run: android/core/test.sh
+      - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
+        run: android/kern-test.sh
 
   apk:
     needs: [versie, core]
