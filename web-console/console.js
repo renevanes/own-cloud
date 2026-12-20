@@ -634,8 +634,7 @@ async function stepKey(dienst = false, mode = "show") {
     <div class="key">${k.groups.map((g, i) => `<div>${g}<small>groep ${i + 1}</small></div>`).join("")}</div>
     <p class="muted">Controlegetal ${k.check}</p>
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
-    <div class="note">Druk het herstelblad af of schrijf de sleutel over, en bewaar het op twee plekken: thuis bij je belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
-    <p class="muted"><small>Geen printer bij de hand? Kies bij afdrukken voor "Opslaan als PDF" en druk hem later af.</small></p>
+    <p class="muted">Bewaar hem op papier op twee plekken, niet als foto op je telefoon. Geen printer? Kies "Opslaan als pdf".</p>
     <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad opslaan of afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem bewaard"}</button></div>
     ${k.confirmed ? "" : `<p class="muted">Controleren of je hem goed hebt bewaard kan later; tot dan herinnert de app je eraan. <button type="button" class="link" id="kCheck">Nu controleren</button></p>`}`);
   // "Ik heb hem bewaard": gewoon verder. De controle (één groep overtypen) komt later, met een herinnering op het overzicht.
@@ -761,23 +760,18 @@ async function stepRegelen() {
         <p><small>${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p></button>`).join("")}</div>
     </section>` : !usable.length && waiting.length ? `<p class="note">${esc(waiting.map((a) => a.naam).join(", "))} ${waiting.length === 1 ? "is" : "zijn"} nog niet beschikbaar. Regel het voorlopig zelf hieronder; overstappen naar een aanbieder kan later altijd.</p>`
     : state.dienst ? `<p class="note warn">De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.</p>` : "";
-  const quickHtml = `<section class="quick" id="quick">
+  const quickOpen = q || !info;
+  const quickHtml = `${quickOpen ? "" : `<details class="quick-more"><summary>Of zelf, met één sleutel bij Scaleway</summary>`}<section class="quick" id="quick">
       <h2>${q ? "✓ Alles staat klaar bij Scaleway" : info ? "Of zelf, met één sleutel bij Scaleway" : "Eén sleutel, de app regelt de rest"}</h2>
       ${q ? `<p class="muted">Opslag in Amsterdam en Parijs, servers in Amsterdam${config.mailRelay ? " en mail via Scaleway" : ""}. Je betaalt Scaleway rechtstreeks.</p>
         <div class="next"><button class="btn primary" id="qnext">Verder</button><button class="link" id="qagain">Andere sleutel gebruiken</button></div>`
       : quickForm()}
-    </section>`;
+    </section>${quickOpen ? "" : "</details>"}`;
   root.innerHTML = wizardShell("regelen", `
     <h1>Waar draait je cloud?</h1>
-    <p class="lead">Je cloud heeft servers, opslag voor back-ups en een manier om mail te versturen nodig. ${info ? "Dat kunnen wij voor je regelen, of de app zet het klaar bij een aanbieder van jezelf." : "De app zet dat zelf voor je klaar."} Je gegevens zijn altijd versleuteld met jouw sleutel${info ? "; ook de dienst kan ze niet lezen" : ""}.</p>
-    <div class="panel" style="margin:0 0 18px"><b>Je keuzes</b>
-      <ul style="margin:6px 0 0;padding-left:1.2em">
-        ${info ? `<li><b>Bij ${esc(info.name)}</b>: het snelst. Geen accounts of sleutels, één bedrag per maand.</li>` : ""}
-        <li><b>Zelf hosten met één sleutel</b>: je opent een account bij Scaleway en plakt één sleutel; de app regelt de rest.</li>
-        <li><b>Zelf per onderdeel</b>: voor wie aanbieders wil combineren. Onderaan de pagina.</li>
-      </ul><small class="muted">Overstappen kan later altijd, met al je gegevens.</small></div>
+    <p class="lead">Altijd in Europa, versleuteld met jouw sleutel. Overstappen kan later altijd.</p>
     ${q ? quickHtml + dienstHtml : dienstHtml + quickHtml}
-    <p class="advanced"><button class="link" id="zelf">Zelf per onderdeel kiezen</button> <span class="muted">— voor wie aanbieders wil combineren (${esc([...new Set([...state.offers.servers, ...state.offers.stores].map((o) => o.name.split(" ")[0]))].join(", "))})</span></p>`);
+    <p class="advanced"><button class="link" id="zelf">Zelf per onderdeel kiezen</button></p>`);
   $("#zelf").onclick = async () => { if (q) await api("/api/quick/off", { method: "POST" }); config = await api("/api/config"); go("opslag"); };
   $("#otherAanbieder")?.addEventListener("click", () => chooseAanbieder(list));
   root.onclick = async (e) => {
@@ -842,11 +836,11 @@ function chooseAanbieder(list) {
 }
 
 function quickForm() {
-  return `<p class="muted" style="margin-top:0">Je maakt zelf een account aan; de app doet de rest. Bij Scaleway (Frankrijk, datacenters in Amsterdam en Parijs) staat straks alles: opslag, servers en mail. Je betaalt hen rechtstreeks, meestal tussen de 15 en 25 euro per maand.</p>
+  return `<p class="muted" style="margin-top:0">Bij Scaleway in Amsterdam en Parijs. Je betaalt hen zelf, meestal 15 tot 25 euro per maand.</p>
     <ol class="guide">
-      <li><b>Maak een account bij Scaleway.</b> Daarvoor heb je je naam en een betaalmethode nodig; dat kan de app niet voor je doen.
-        <div><button type="button" class="btn" data-open="${esc(state.scaleway.signup)}">Account maken</button> <span class="muted">Heb je er al een? Dan kun je deze stap overslaan.</span></div></li>
-      <li><b>Maak een API-sleutel.</b> Kies <i>Generate API key</i>, laat hem voor jezelf gelden (je eigen gebruiker) en bij <i>Object Storage</i> voor je standaardproject. Kopieer de twee sleutels die Scaleway dan één keer laat zien.
+      <li><b>Maak een account bij Scaleway.</b> Heb je er al een, sla dit dan over.
+        <div><button type="button" class="btn" data-open="${esc(state.scaleway.signup)}">Account maken</button></div></li>
+      <li><b>Maak een API-sleutel</b> voor jezelf, met <i>Object Storage</i> voor je standaardproject.
         <div><button type="button" class="btn" data-open="${esc(state.scaleway.keys)}">Sleutelpagina openen</button></div></li>
       <li><b>Kom terug.</b> ${NATIVE ? "De app vult gekopieerde sleutels vanzelf in." : "Plak de sleutels hieronder."}</li>
     </ol>
