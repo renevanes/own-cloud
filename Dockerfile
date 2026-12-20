@@ -7,12 +7,21 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
+# Gezichtsherkenning: alleen de CPU-bibliotheek voor dit platform houden (zonder CUDA/Windows/macOS scheelt ruim 500 MB)
+# en de twee modellen ophalen (gecontroleerd op SHA-256).
+COPY scripts/face-models.mjs ./scripts/
+RUN ORT=node_modules/onnxruntime-node/bin/napi-v6 && ARCH=$(node -p process.arch) \
+  && find "$ORT" -mindepth 1 -maxdepth 1 ! -name linux -exec rm -rf {} + \
+  && find "$ORT/linux" -mindepth 1 -maxdepth 1 ! -name "$ARCH" -exec rm -rf {} + \
+  && rm -f "$ORT/linux/$ARCH"/libonnxruntime_providers_cuda.so "$ORT/linux/$ARCH"/libonnxruntime_providers_tensorrt.so \
+  && node scripts/face-models.mjs models
 
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/models ./models
 COPY package.json ./
 COPY web ./web
 COPY web-dienst ./web-dienst

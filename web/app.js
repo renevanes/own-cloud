@@ -379,6 +379,7 @@ async function loadPhotos(reset = false) {
   const p = new URLSearchParams({ limit: "150" });
   if (features.photos.search()) p.set("q", features.photos.search());
   if (features.photos.tag()) p.set("tag", features.photos.tag());
+  if (features.photos.person?.()) p.set("person", features.photos.person());
   if (ph.filter) p.set(ph.filter, "1");
   if (ph.album) p.set("album", ph.album);
   const last = ph.items.at(-1);

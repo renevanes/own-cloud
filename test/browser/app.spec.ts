@@ -64,3 +64,23 @@ test("a passkey replaces the password: add it under Beveiliging, then log in wit
   await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
   await page.locator("#passkeyLogin").click(); await expect(page.locator("#app")).toBeVisible();
 });
+
+test("face recognition: switch it on under Personen, name a group, and find the photos by name", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  expect((await request.post("/__test/faces")).ok()).toBeTruthy();
+  await page.locator(".tabs [data-tab=fotos]").click(); await page.locator("#facesButton").click();
+  await expect(page.locator("#facesDialog")).toContainText("helemaal op je eigen cloud");
+  await page.locator("#facesDialog [data-enable]").click();
+  await expect(page.locator("#facesDialog [data-disable]")).toBeAttached();
+  expect((await (await request.post("/__test/drain-faces")).json()).done).toBe(3);
+  await page.locator("#facesDialog [data-close]").click(); await page.locator("#facesButton").click();
+  await expect(page.locator("#facesDialog")).toContainText("Alle 3 foto's zijn bekeken");
+  await page.locator("#facesDialog .face-name input").fill("Anna"); await page.locator("#facesDialog .face-name button").click();
+  await expect(page.locator("#facesDialog [data-person]")).toHaveText("Anna");
+  await page.locator("#facesDialog [data-person]").click();
+  await expect(page.locator("#photoPersonFilter")).toBeVisible();
+  await expect(page.locator("#photoGrid .ph")).toHaveCount(3);
+  await page.locator("#photoGrid .ph").first().click();
+  await expect(page.locator("#photoAnnotations .photo-faces")).toContainText("Anna");
+  expect(errors).toEqual([]);
+});

@@ -1,10 +1,14 @@
+import { createFaces } from "./faces.js";
 export function createPhotoTools({ api, esc, show }) {
   const head = document.querySelector(".photo-head"), annotations = document.querySelector("#photoAnnotations");
   const mapButton = document.createElement("button"); mapButton.className = "ghost"; mapButton.textContent = "Kaart"; head.prepend(mapButton);
   const search = document.createElement("input"); search.type = "search"; search.placeholder = "Zoek in namen, beschrijving en tekst"; search.setAttribute("aria-label", "Foto's zoeken"); search.id = "photoTextSearch"; head.prepend(search);
   const tagFilter = document.createElement("select"); tagFilter.id = "photoTagFilter"; tagFilter.setAttribute("aria-label", "Foto's met een tag"); head.prepend(tagFilter);
+  let loader;
+  const faces = createFaces({ api, esc, head, onFilter: () => loader?.() });
   const map = document.createElement("dialog"); map.id = "photoMap"; map.className = "dlg wide-dialog"; document.body.append(map);
   async function tags() {
+    faces.people();
     try { const selected = tagFilter.value, rows = await api("/api/photos/tags"); tagFilter.innerHTML = '<option value="">Alle tags</option>' + rows.map((r) => `<option value="${esc(r.tag)}">${esc(r.tag)} (${r.count})</option>`).join(""); tagFilter.value = selected; } catch { /* older cloud */ }
   }
   mapButton.onclick = async () => {
@@ -28,9 +32,10 @@ export function createPhotoTools({ api, esc, show }) {
       annotations.innerHTML = `<form id="photoTagsForm" class="row"><label class="grow">Tags, bijvoorbeeld personen (komma's ertussen)<input name="tags" value="${esc(a.tags.join(", "))}" ${a.canEdit ? "" : "readonly"}></label>${a.canEdit ? '<button class="ghost">Tags opslaan</button>' : ""}</form><div class="row"><span class="grow">Tekstherkenning gebeurt op je eigen server.</span>${a.canEdit && !p.is_video ? '<button id="photoOcr" class="ghost">Tekst herkennen</button>' : ""}</div><p role="status" id="annotationStatus">${a.ocr ? esc(({ queued: "Wacht op tekstherkenning", running: "Tekst wordt herkend", done: "Tekst herkend", failed: a.ocr.error })[a.ocr.status] ?? a.ocr.status) : ""}</p>${a.text ? `<details><summary>Herkende tekst</summary><pre>${esc(a.text)}</pre></details>` : ""}`;
       annotations.querySelector("form").onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/photos/${p.id}/tags`, { method: "PUT", body: { tags: e.target.elements.tags.value.split(",").map((s) => s.trim()).filter(Boolean) } }); annotations.querySelector("#annotationStatus").textContent = "Tags opgeslagen."; tags(); } catch (err) { annotations.querySelector("#annotationStatus").textContent = err.message; } };
       annotations.querySelector("#photoOcr")?.addEventListener("click", async (e) => { e.target.disabled = true; try { await api(`/api/photos/${p.id}/ocr`, { method: "POST", body: {} }); annotate(p); } catch (err) { annotations.querySelector("#annotationStatus").textContent = err.message; } });
+      faces.onPhoto(p.id, annotations, a.canEdit, () => current === p.id);
       if (["queued", "running"].includes(a.ocr?.status) && document.querySelector("#photoDlg").open) polling = setTimeout(() => annotate(p), 3000);
     } catch (err) { if (current === p.id) annotations.textContent = err.message; }
   }
   document.querySelector("#photoDlg").addEventListener("close", () => { current = null; clearTimeout(polling); });
-  return { annotate, tags, search: () => search.value, tag: () => tagFilter.value, onSearch: (load) => { let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); }; tagFilter.onchange = load; } };
+  return { annotate, tags, search: () => search.value, tag: () => tagFilter.value, person: () => faces.person(), onSearch: (load) => { loader = load; let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); }; tagFilter.onchange = load; } };
 }

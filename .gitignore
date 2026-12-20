@@ -14,3 +14,4 @@ android/signing/*.pfx
 android/signing/signing.properties
 playwright-report/
 test-results/
+/models/*.onnx

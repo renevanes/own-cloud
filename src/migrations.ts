@@ -124,6 +124,24 @@ export function migrateFeatures(db: Database.Database) {
       deleted INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, folder, uid), UNIQUE (user_id, folder, message_id)
     );
+  ` }, { id: 8, name: "Gezichtsherkenning", sql: `
+    CREATE TABLE IF NOT EXISTS face_users (user_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS face_people (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE (user_id, name)
+    );
+    CREATE TABLE IF NOT EXISTS face_scans (
+      photo_id INTEGER PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, status TEXT NOT NULL,
+      faces INTEGER NOT NULL DEFAULT 0, error TEXT, updated INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS face_scans_user ON face_scans(user_id);
+    CREATE TABLE IF NOT EXISTS faces (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE, user_id INTEGER NOT NULL,
+      x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, score REAL NOT NULL, embedding TEXT NOT NULL,
+      cluster INTEGER, person_id INTEGER REFERENCES face_people(id) ON DELETE SET NULL, manual INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS faces_photo ON faces(photo_id);
+    CREATE INDEX IF NOT EXISTS faces_user ON faces(user_id, cluster);
+    CREATE INDEX IF NOT EXISTS faces_person ON faces(person_id);
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
