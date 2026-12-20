@@ -1438,6 +1438,28 @@ async function renderTodo() {
   }).join("")}</ul></div>`;
 }
 
+/**
+ * Korte schermen in de app: elk kopje (h2) in {@code root} met wat eronder staat wordt een uitklapblok, en op het
+ * overzicht staat er steeds hooguit één open. Op de computer verandert er niets. Welk blok open stond, blijft
+ * onthouden ({@code dashFold}), ook als het overzicht zichzelf elke paar seconden opnieuw tekent.
+ */
+const dashFold = { open: null };
+function foldPhone(root, skip = []) {
+  if (!NATIVE || !root) return;
+  for (const h of [...root.children].filter((e) => e.tagName === "H2" && !skip.includes(e.textContent))) {
+    const d = document.createElement("details"); d.className = "fold";
+    const sm = document.createElement("summary"); sm.textContent = h.textContent; d.append(sm);
+    for (let n = h.nextSibling; n && !(n.nodeType === 1 && n.tagName === "H2");) { const next = n.nextSibling; d.append(n); n = next; }
+    h.replaceWith(d);
+    if (dashFold.open === sm.textContent) d.open = true;
+    d.addEventListener("toggle", () => {
+      if (!d.open) { if (dashFold.open === sm.textContent) dashFold.open = null; return; }
+      dashFold.open = sm.textContent;
+      document.querySelectorAll(".dash details.fold[open]").forEach((o) => { if (o !== d) o.open = false; });
+    });
+  }
+}
+
 function launchView(l) {
   return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? "✓" : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
 }
@@ -1503,6 +1525,7 @@ async function renderAbo(msg) {
     ${b.payments?.length ? `<h2>Betalingen</h2><ul class="items">${b.payments.map((p) => `<li><span class="flag">${p.status === "paid" ? "✓" : p.status === "failed" ? "✕" : "·"}</span>
       <b>${eurStr(p.amount)}</b><span class="sub">${day(p.date)} · ${esc(PAY_STATUS[p.status] ?? p.status)}${p.description ? " · " + esc(p.description) : ""}</span>
       <span class="end">${p.invoiceId ? `<button class="link" data-invoice="${esc(p.invoiceId)}">Factuur</button>` : ""}</span></li>`).join("")}</ul>` : ""}`;
+  foldPhone(box);
   const extra = $("#aboExtra"), amsg = $("#amsg");
   const fail = (err) => { amsg.textContent = err.message; amsg.className = "msg err"; };
   box.onclick = async (e) => {
@@ -2596,6 +2619,7 @@ async function renderAanbiederTeaser() {
     : a.started ? `<h2>Je dienst</h2><div class="panel"><p style="margin:0">Je bent bezig je eigen Dienst op te zetten.</p><div><a class="btn" href="#aanbieder">Verder met opzetten</a></div></div>`
     : `<h2>Aanbieder worden</h2><div class="panel"><p style="margin:0">Draai zelf een Eigen Cloud Dienst: mensen nemen dan bij jou een cloud, met jouw prijzen en jouw naam.</p><div><a class="btn" href="#aanbieder">Aanbieder worden</a></div></div>`;
   wireVerhuis(box, a, () => renderAanbiederTeaser());
+  foldPhone(box);
 }
 
 /** Op het overzicht: alle gekoppelde sleutels (servers, DNS, opslag), elk met "Sleutels controleren". */
@@ -2634,6 +2658,7 @@ async function renderKosten(msg) {
     <form class="fields" id="budgetForm"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="bijvoorbeeld 25" value="${k.budget != null ? esc(String(k.budget).replace(".", ",")) : ""}"><small class="muted">Kom je erboven, dan krijg je een melding per mail. Leeg laten: geen budget.</small></label>
       <div><button class="btn">Budget opslaan</button></div></form>
     <p class="msg ${msg?.ok ? "ok" : ""}" id="kmsg">${esc(msg?.text ?? "")}</p>`;
+  foldPhone(box);
   $("#budgetForm").onsubmit = async (ev) => {
     ev.preventDefault();
     const v = ev.target.budget.value.trim();
@@ -2748,6 +2773,7 @@ async function renderWachtwoorden() {
 
 async function renderDash() {
   root.innerHTML = `<div class="dash"><div class="mapwrap" id="map"></div><section>${keyReminder()}<div id="todo"></div><div id="side"><p class="muted">Status ophalen…</p></div>${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
+  foldPhone($("#keys"));
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
   renderAanbiederTeaser();
   renderTodo();
@@ -2793,6 +2819,7 @@ async function renderDash() {
         <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>
       ${s.live?.events?.length ? `<h2>Wat er gebeurde</h2><ul class="events">${s.live.events.slice(0, 10).map((e) => `<li class="${e.level}"><time>${time(e.ts)}</time>${esc(e.message)}</li>`).join("")}</ul>` : ""}
       <p class="msg" id="dmsg"></p>`;
+    foldPhone($("#side"), ["Opstarten"]);
     $("#wake")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/wake", { method: "POST" })); draw(); } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
     $("#upd")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "update" } })); $("#dmsg").textContent = "Bijwerken gestart: één server tegelijk."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
     $("#drillNow")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "drill" } })); $("#dmsg").textContent = "Back-uptest gestart; het resultaat verschijnt hieronder."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; } });

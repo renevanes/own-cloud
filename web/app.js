@@ -695,6 +695,7 @@ function renderMeer() {
   };
 }
 
+const phoneScreen = () => matchMedia("(max-width: 900px)").matches;
 function renderHealth() {
   if (!healthData) return;
   const { checks, summary, checkedAt } = healthData;
@@ -703,16 +704,21 @@ function renderHealth() {
     : `Alles in orde · gecontroleerd om ${fmtTime(checkedAt)}`;
   const groups = ["Mail", "Domein", "Back-up", "Servers", "Meldingen", "Kosten"];
   const order = { fail: 0, warn: 1, ok: 2, skip: 3 };
+  let opened = false;
   $("#healthList").innerHTML = groups.map((g) => {
     const items = checks.filter((c) => c.group === g).sort((a, b) => order[a.status] - order[b.status]);
     if (!items.length) return "";
-    return `<div><h3>${g}</h3><ul class="checks">${items.map((c) => `
+    // Telefoon: per onderdeel een uitklapblok; alleen het eerste onderdeel dat aandacht nodig heeft staat open.
+    const attention = items.filter((c) => c.status === "fail" || c.status === "warn").length;
+    const openIt = attention && !opened && (opened = true);
+    const head = phoneScreen() ? `<details class="fold"${openIt ? " open" : ""}><summary>${g} · ${attention ? `${attention} let op` : "in orde"}</summary>` : `<div><h3>${g}</h3>`;
+    return `${head}<ul class="checks">${items.map((c) => `
       <li class="${c.status}"><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span>
         <span class="title">${esc(c.title)}</span>
         ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}
         <span class="detail">${esc(c.detail)}</span>
         ${c.manual ? `<div class="records"><span class="muted"><small>Zet dit record bij je DNS-beheerder:</small></span>${c.manual.map((r, i) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code id="rec-${c.id}-${i}">${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div>` : ""}
-      </li>`).join("")}</ul></div>`;
+      </li>`).join("")}</ul>${phoneScreen() ? "</details>" : "</div>"}`;
   }).join("");
 }
 
