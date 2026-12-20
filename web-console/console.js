@@ -150,6 +150,7 @@ async function render() {
   config = await api("/api/config");
   STEPS = stepsFor(config);
   void updateDienstLink();
+  if (hash === "wachtwoorden") return renderWachtwoorden();
   // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
   if (config.alleenDienst) {
@@ -458,7 +459,9 @@ function renderCreate(upgrade = false) {
       <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" placeholder="vanes.nl" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
-      <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password" required><small>Minstens 10 tekens. Dit gebruik je dagelijks, ook op je telefoon.</small></label>
+      <p class="muted" style="margin:0">Je wachtwoord om in je cloud in te loggen maakt de console zelf. Het staat veilig in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Je vindt het terug bij Wachtwoorden.</p>
+      <details class="passopt"><summary>Liever zelf een wachtwoord kiezen</summary><div class="fields" style="margin-top:10px">
+      <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password"><small>Minstens 10 tekens.</small></label></div></details>
       <details id="alertBox"><summary id="alertSum">Meldingen bij problemen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label><span id="alertTitle">Meldingen bij problemen naar</span><input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
       </div></details>
@@ -499,7 +502,8 @@ function renderCreate(upgrade = false) {
   upd();
   f.onsubmit = async (e) => {
     e.preventDefault();
-    const body = { domain: f.domain.value, domainMode: f.domainMode.value, mailbox: f.mailbox.value, appPassword: f.appPassword.value, alertEmail: f.alertEmail.value };
+    const own = f.appPassword.value;
+    const body = { domain: f.domain.value, domainMode: f.domainMode.value, mailbox: f.mailbox.value, appPassword: own || makePassword(), bewaarWachtwoord: !own, alertEmail: f.alertEmail.value };
     if (upgrade) {
       try {
         const r = await busy($("button.primary", f), () => api("/api/setup/cloud", { method: "POST", body }));
@@ -839,7 +843,7 @@ function quickForm() {
   return `<p class="muted" style="margin-top:0">Bij Scaleway in Amsterdam en Parijs. Je betaalt hen zelf, meestal 15 tot 25 euro per maand.</p>
     <ol class="guide">
       <li><b>Maak een account bij Scaleway.</b> Heb je er al een, sla dit dan over.
-        <div><button type="button" class="btn" data-open="${esc(state.scaleway.signup)}">Account maken</button></div></li>
+        <div><button type="button" class="btn" data-open="${esc(state.scaleway.signup)}">Account maken</button> ${pwLink("Scaleway")}</div></li>
       <li><b>Maak een API-sleutel</b> voor jezelf, met <i>Object Storage</i> voor je standaardproject.
         <div><button type="button" class="btn" data-open="${esc(state.scaleway.keys)}">Sleutelpagina openen</button></div></li>
       <li><b>Kom terug.</b> ${NATIVE ? "De app vult gekopieerde sleutels vanzelf in." : "Plak de sleutels hieronder."}</li>
@@ -1166,7 +1170,7 @@ async function stepServers() {
       $("#linkForm").innerHTML = `<form class="panel" id="lf"><b>${esc(o.name)} koppelen</b>
         ${o.keyHelp ? `<p class="muted" style="margin:0">${esc(o.keyHelp)}</p>` : ""}
         ${fieldInputs(o.fields)}
-        ${o.signupUrl ? `<p class="muted" style="margin:0">Nog geen account? <a href="${esc(o.signupUrl)}" target="_blank" rel="noopener">Naar ${esc(o.name)}</a>.</p>` : ""}
+        ${o.signupUrl ? `<p class="muted" style="margin:0">Nog geen account? <a href="${esc(o.signupUrl)}" target="_blank" rel="noopener">Naar ${esc(o.name)}</a>. ${pwLink(o.name)}</p>` : ""}
         <ul class="results" id="lres"></ul><p class="msg"></p><div><button class="btn">Koppelen en prijzen ophalen</button></div></form>`;
       const lf = $("#lf");
       lf.onsubmit = async (ev) => {
@@ -2108,7 +2112,7 @@ async function renderHub(hash, msg) {
   root.innerHTML = `<div class="hubwrap">
     <header class="hubhead">
       <div><small class="muted">Je dienst</small><h1>${esc(a.company?.name ?? "Je dienst")}</h1><span class="muted">${esc(host)}${a.server ? "" : " · verwijderd"}</span></div>
-      <div class="actions" style="margin:0">${a.server ? `<button class="btn primary" id="hOpen">Beheer openen</button>` : ""}${back}</div>
+      <div class="actions" style="margin:0">${a.server ? `<button class="btn primary" id="hOpen">Beheer openen</button>` : ""}<a class="btn" href="#wachtwoorden">Wachtwoorden</a>${back}</div>
     </header>
     ${proefBar(a, `<a class="btn" href="#aanbieder/server">Bekijken</a>`)}${pendingBar(a)}
     <p class="msg ${msg?.ok ? "ok" : msg ? "err" : ""}" id="hmsg">${esc(msg?.text ?? "")}</p>
@@ -2640,6 +2644,108 @@ async function renderKosten(msg) {
   };
 }
 
+// ═════════ Wachtwoorden ═════════
+
+/** Zonder tekens die op elkaar lijken (I/l/1, O/0): 24 + 24 + 8 = 56 tekens. */
+const PW_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+/** Een sterk wachtwoord dat je nog kunt overtypen: vier groepjes van vijf (ruim 110 bits), met hoofdletter, kleine letter en cijfer. */
+function makePassword() {
+  const b = new Uint8Array(1);
+  const pick = () => { do crypto.getRandomValues(b); while (b[0] >= 224); return PW_CHARS[b[0] % 56]; };
+  for (;;) {
+    const p = Array.from({ length: 4 }, () => Array.from({ length: 5 }, pick).join("")).join("-");
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p) && /\d/.test(p)) return p;
+  }
+}
+
+/** Naar het klembord; in de app als gevoelig gemarkeerd (Android toont het dan niet in de melding). */
+async function copySecret(text) {
+  try { if (NATIVE?.copySecret) { NATIVE.copySecret(text); return true; } } catch { /* oude app */ }
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+/** Link "Wachtwoord laten maken" naast een "Account maken": opent het venster met de naam al ingevuld. */
+const pwLink = (naam) => `<a class="link" href="#" data-pwnew="${esc(naam)}">Wachtwoord laten maken</a>`;
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("[data-pwnew]");
+  if (!a) return;
+  e.preventDefault();
+  pwNewDialog(a.dataset.pwnew);
+});
+
+/** Eén wachtwoord in een venster: tonen, kopiëren, en (behalve deSEC) wissen. */
+function pwDialog(w, id, vast, onChange) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "confirm";
+  dlg.innerHTML = `<h2>${esc(w.naam)}</h2>
+    ${w.gebruiker ? `<p class="muted" style="margin:0">${esc(w.gebruiker)}</p>` : ""}
+    <p><code class="pw" style="font-size:1.15em;user-select:all;word-break:break-all">${esc(w.wachtwoord)}</code></p>
+    <p class="msg"></p>
+    <div class="row"><button class="btn primary" data-r="copy">Kopiëren</button>${vast ? "" : `<button class="btn danger" data-r="del">Wissen</button>`}<button class="btn quiet" data-r="close">Sluiten</button></div>`;
+  document.body.append(dlg);
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.showModal();
+  const m = dlg.querySelector(".msg");
+  dlg.onclick = async (e) => {
+    const r = e.target.dataset?.r;
+    if (r === "close") dlg.close();
+    if (r === "copy") { const ok = await copySecret(w.wachtwoord); m.textContent = ok ? "Gekopieerd." : "Kopiëren lukte niet; selecteer het wachtwoord en kopieer het zelf."; m.className = "msg " + (ok ? "ok" : "err"); }
+    if (r === "del") {
+      if (!confirm(`Het wachtwoord van ${w.naam} wissen? Weet je het zelf niet meer, dan kun je het niet meer opvragen.`)) return;
+      try { await api("/api/wachtwoorden/wissen", { method: "POST", body: { id } }); dlg.close(); onChange?.(); } catch (err) { m.textContent = err.message; m.className = "msg err"; }
+    }
+  };
+}
+
+/** Een nieuw wachtwoord laten maken (bijvoorbeeld voor een account bij een aanbieder); bewaard in de kluis. */
+function pwNewDialog(naam = "", onChange) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "confirm";
+  dlg.innerHTML = `<h2>Wachtwoord laten maken</h2>
+    <form class="fields" id="pwf">
+      <label>Waarvoor<input name="naam" maxlength="60" placeholder="bijvoorbeeld UpCloud" value="${esc(naam)}" required></label>
+      <label>Gebruikersnaam of e-mailadres (mag leeg)<input name="gebruiker" autocomplete="off" autocapitalize="off"></label>
+      <p class="msg"></p>
+      <div class="row"><button class="btn primary">Maken en bewaren</button><button type="button" class="btn quiet" data-r="close">Annuleren</button></div>
+    </form>`;
+  document.body.append(dlg);
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.showModal();
+  dlg.querySelector("[data-r=close]").onclick = () => dlg.close();
+  const f = dlg.querySelector("form");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const w = { naam: f.naam.value.trim(), gebruiker: f.gebruiker.value.trim(), wachtwoord: makePassword() };
+    try {
+      const r = await busy(f.querySelector("button.primary"), () => api("/api/wachtwoorden", { method: "POST", body: w }));
+      dlg.close();
+      onChange?.();
+      pwDialog(w, r.id, false, onChange);
+    } catch (err) { formMsg(f, err.message); }
+  };
+}
+
+/** Wachtwoorden die de console maakte, bewaard in de kluis (op de telefoon achter je vingerafdruk). Kort: alleen namen; tik om te tonen. */
+async function renderWachtwoorden() {
+  let r;
+  try { r = await api("/api/wachtwoorden"); } catch (err) { root.innerHTML = `<section class="center"><p class="msg err">${esc(err.message)}</p></section>`; return; }
+  root.innerHTML = `<section class="center" style="max-width:620px">
+    <h1>Wachtwoorden</h1>
+    <p class="lead">Gemaakt door de console en bewaard in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Tik op een naam om het wachtwoord te zien.</p>
+    <ul class="items">${r.items.length ? r.items.map((w) => `<li><span class="flag">🔑</span><a href="#" data-pw="${esc(w.id)}"><b>${esc(w.naam)}</b></a><span class="sub">${esc(w.gebruiker || "")}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen wachtwoorden</span></li>`}</ul>
+    <div class="actions"><button class="btn primary" id="pwNew">Nieuw wachtwoord laten maken</button><a class="btn" href="#" id="back">Terug</a></div>
+    <p class="msg" id="pwmsg"></p>
+  </section>`;
+  $("#pwNew").onclick = () => pwNewDialog("", renderWachtwoorden);
+  root.querySelectorAll("[data-pw]").forEach((a) => a.onclick = async (e) => {
+    e.preventDefault();
+    const it = r.items.find((x) => x.id === a.dataset.pw);
+    try { pwDialog(await api("/api/wachtwoorden/toon", { method: "POST", body: { id: it.id } }), it.id, it.vast, renderWachtwoorden); }
+    catch (err) { $("#pwmsg").textContent = err.message; $("#pwmsg").className = "msg err"; }
+  });
+}
+
 async function renderDash() {
   root.innerHTML = `<div class="dash"><div class="mapwrap" id="map"></div><section>${keyReminder()}<div id="todo"></div><div id="side"><p class="muted">Status ophalen…</p></div>${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
@@ -2670,6 +2776,7 @@ async function renderDash() {
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
         ${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>` : ""}
         <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>
+        <a class="btn" href="#wachtwoorden">Wachtwoorden</a>
         ${NATIVE ? "" : `<a class="btn" href="/api/download-db" download>Database downloaden</a>`}
         <a class="btn" href="#opslag">Instellingen</a>
       </div>

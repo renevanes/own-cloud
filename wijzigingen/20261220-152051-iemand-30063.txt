@@ -1,0 +1,2 @@
+Bij het opzetten maakt de console zelf een sterk wachtwoord om in je cloud in te loggen. Het staat in je kluis (op de telefoon achter je vingerafdruk) en je vraagt het later op bij Wachtwoorden.
+Maak je een account bij een aanbieder, zoals UpCloud, dan kan de console daar ook een wachtwoord voor maken en bewaren.

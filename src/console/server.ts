@@ -35,6 +35,7 @@ import * as gratis from "./gratis.js";
 import * as github from "./github.js";
 import * as voorwaarden from "./voorwaarden.js";
 import { zonelimiet } from "./zonelimiet.js";
+import * as wachtwoorden from "./wachtwoorden.js";
 import { findAdminConfig } from "../cluster/admin.js";
 import { consoleSettings } from "../cluster/admin.js";
 import { clusterStatus, findLeader, prepareStore, probeCluster, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, sendJob, adminProof, pushAdminConfig } from "../cluster/admin.js";
@@ -392,7 +393,13 @@ function normalizeDomain(input: string | undefined, mode: string) {
   return d;
 }
 
-type CloudInput = { domain: string; domainMode?: "own" | "free" | "buy" | "sub"; mailbox: string; alertEmail?: string; appPassword: string };
+/** `bewaarWachtwoord`: het scherm maakte het inlogwachtwoord zelf; de kluis bewaart het (later op te vragen bij Wachtwoorden). */
+type CloudInput = { domain: string; domainMode?: "own" | "free" | "buy" | "sub"; mailbox: string; alertEmail?: string; appPassword: string; bewaarWachtwoord?: boolean };
+
+/** Het gemaakte inlogwachtwoord in de kluis bewaren (bij bewaarWachtwoord). */
+function bewaarLogin(c: AdminConfig, b: CloudInput) {
+  if (b.bewaarWachtwoord === true) wachtwoorden.bewaar(c, wachtwoorden.LOGIN_NAAM, c.appEnv.MAIL_FROM ?? "", b.appPassword);
+}
 
 /** Een nieuwe kluis voor een cloud (eerste stap "Jij en je adres"); gooit een fout in gewone taal. */
 function cloudConfig(b: CloudInput): AdminConfig {
@@ -500,7 +507,7 @@ export async function buildConsole() {
   app.post<{ Body: CloudInput & { passphrase: string; useKey?: boolean } }>("/api/setup/create", async (req, reply) => {
     if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis. Ontgrendel hem." });
     let cfg: AdminConfig;
-    try { cfg = cloudConfig(req.body ?? ({} as CloudInput)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    try { cfg = cloudConfig(req.body ?? ({} as CloudInput)); bewaarLogin(cfg, req.body); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     try { vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     newSession(reply);
     return { ok: true };
@@ -630,6 +637,23 @@ export async function buildConsole() {
       if (!c.console.keyConfirmed) c.console.keyCheckLater = true;
       save();
       return { ok: true, later: !c.console.keyConfirmed };
+    });
+    // ── Wachtwoorden (gemaakt door de console, bewaard in de kluis) ──
+    s.get("/api/wachtwoorden", async () => wachtwoorden.lijst(cfg()));
+    s.post<{ Body: { id?: string } }>("/api/wachtwoorden/toon", async (req, reply) => {
+      try { return wachtwoorden.toon(cfg(), req.body?.id); } catch (e) { return reply.code(404).send({ error: (e as Error).message }); }
+    });
+    s.post<{ Body: { naam?: string; gebruiker?: string; wachtwoord?: string } }>("/api/wachtwoorden", async (req, reply) => {
+      let r;
+      try { r = wachtwoorden.bewaar(cfg(), req.body?.naam, req.body?.gebruiker, req.body?.wachtwoord); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+      save();
+      return r;
+    });
+    s.post<{ Body: { id?: string } }>("/api/wachtwoorden/wissen", async (req, reply) => {
+      let r;
+      try { r = wachtwoorden.wis(cfg(), req.body?.id); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+      save();
+      return r;
     });
     s.get("/api/recovery-sheet", async (_req, reply) => {
       const c = cfg();
@@ -1026,6 +1050,7 @@ export async function buildConsole() {
       Object.assign(c, { cluster: n.cluster, domain: n.domain, appEnv: n.appEnv });
       Object.assign(c.console, { appPasswordHash: n.console.appPasswordHash, alertEmail: n.console.alertEmail, domainMode: n.console.domainMode, step: c.console.keyConfirmed || c.console.keyCheckLater ? "regelen" : "sleutel" });
       delete c.console.alleenDienst;
+      bewaarLogin(c, req.body);
       save();
       return { ok: true, step: c.console.step };
     });

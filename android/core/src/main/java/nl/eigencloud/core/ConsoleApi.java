@@ -400,6 +400,7 @@ public final class ConsoleApi {
                 if ("free".equals(mode) && (alert == null || alert.isEmpty())) return err(400, "Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
                 Map<String, Object> c = Console.newAdminConfig(domain, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
                 Json.map(c, "console").put("domainMode", mode);
+                Wachtwoorden.bewaarLogin(c, b);
                 // useKey: geen wachtwoordzin; de herstelsleutel opent de kluis (in de app samen met je vingerafdruk).
                 vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
                 touch();
@@ -508,6 +509,23 @@ public final class ConsoleApi {
                 save();
                 return ok(Json.obj("ask", ask));
             }
+            case "GET /api/wachtwoorden":
+                return ok(Wachtwoorden.lijst(c));
+            case "POST /api/wachtwoorden/toon": {
+                Map<String, Object> w = Wachtwoorden.toon(c, b.get("id"));
+                return w == null ? err(404, "Dat wachtwoord is er niet (meer)") : ok(w);
+            }
+            case "POST /api/wachtwoorden": {
+                Map<String, Object> r = Wachtwoorden.bewaar(c, b.get("naam"), b.get("gebruiker"), b.get("wachtwoord"));
+                save();
+                return ok(r);
+            }
+            case "POST /api/wachtwoorden/wissen": {
+                Map<String, Object> r = Wachtwoorden.wis(c, b.get("id"));
+                save();
+                return ok(r);
+            }
+
             case "POST /api/key/later": {
                 boolean later = Console.keyLater(c);
                 save();
@@ -995,6 +1013,7 @@ public final class ConsoleApi {
                 String alert = Json.str(b, "alertEmail");
                 if ("free".equals(mode) && (alert == null || alert.isEmpty())) return err(400, "Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
                 String step = Console.addCloud(c, domain, mode, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
+                Wachtwoorden.bewaarLogin(c, b);
                 save();
                 return ok(Json.obj("ok", true, "step", step));
             }
