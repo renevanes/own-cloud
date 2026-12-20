@@ -162,6 +162,7 @@ public final class ConsoleActivity extends Activity {
                 if ("GET".equals(method) && "/api/state".equals(path)) { updateBiometricState(autoBio); autoBio = false; }
                 ConsoleApi.Reply r = backend.handle(method, path, body);
                 reply(id, r.status, r.body);
+                CloudLogin.applyPending(ConsoleActivity.this, backend); // een in de app gewijzigd wachtwoord ook in Wachtwoorden
             });
         }
 
@@ -185,16 +186,31 @@ public final class ConsoleActivity extends Activity {
             main.post(() -> printDocument(title == null ? "Eigen Cloud" : title, html));
         }
 
+        /**
+         * Je cloud openen in de app, ingelogd en op Mail: met het wachtwoord uit de kluis (Wachtwoorden) logt de app
+         * zelf in en houdt hij een kopie bij voor later (zie {@link CloudLogin}). Zonder bewaard wachtwoord: inlogscherm.
+         */
         @JavascriptInterface
         public void openCloud(String url) {
             if (!onOurPage()) return;
+            String u;
             try {
-                String u = CloudApi.normalize(url);
-                Prefs.setStr(ConsoleActivity.this, Prefs.CLOUD_URL, u);
-                startActivity(new Intent(ConsoleActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                u = CloudApi.normalize(url);
             } catch (IllegalArgumentException e) {
                 openExternal(Uri.parse(url));
+                return;
             }
+            Prefs.setStr(ConsoleActivity.this, Prefs.CLOUD_URL, u);
+            pool.execute(() -> {
+                CloudLogin.applyPending(ConsoleActivity.this, backend);
+                String pw = backend.cloudLogin(u);
+                if (pw != null) {
+                    CloudLogin.remember(ConsoleActivity.this, u, "", pw);
+                    if (CloudApi.sessionToken(u) == null) CloudLogin.again(ConsoleActivity.this, u);
+                }
+                main.post(() -> startActivity(new Intent(ConsoleActivity.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.EXTRA_HASH, "#mail")));
+            });
         }
 
         /** Tekst op het klembord (voor "Plakken" bij de Scaleway-sleutels); leeg als er niets is of het niet mag. */

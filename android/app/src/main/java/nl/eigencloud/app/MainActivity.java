@@ -113,7 +113,13 @@ public final class MainActivity extends Activity {
         String cloud = Prefs.cloudUrl(this);
         if (cloud == null) { web.loadUrl(Assets.ORIGIN + "/start.html"); return; }
         String hash = i != null ? i.getStringExtra(EXTRA_HASH) : null;
-        web.loadUrl(cloud + "/" + (hash != null && hash.startsWith("#") ? hash : ""));
+        String url = cloud + "/" + (hash != null && hash.startsWith("#") ? hash : "");
+        if (CloudApi.sessionToken(cloud) != null) { web.loadUrl(url); return; }
+        // Niet (meer) ingelogd: eerst zelf inloggen met het bewaarde wachtwoord, dan pas laden (geen inlogscherm).
+        new Thread(() -> {
+            CloudLogin.ensure(this, cloud);
+            main.post(() -> web.loadUrl(url));
+        }, "eigen-inloggen").start();
     }
 
     /**
@@ -447,6 +453,48 @@ public final class MainActivity extends Activity {
                     event(Json.obj("type", "connect", "error", e.getMessage()));
                 }
             }).start();
+        }
+
+        /**
+         * Het inlogscherm van de cloud staat open (sessie verlopen of ingetrokken). Kan de app zelf inloggen met het
+         * bewaarde wachtwoord, dan doet hij dat en herlaadt de pagina. Geeft false als dat niet kan (dan typ je zelf).
+         */
+        @JavascriptInterface
+        public boolean signIn() {
+            if (!trusted()) return false;
+            String cloud = Prefs.cloudUrl(MainActivity.this);
+            if (!CloudLogin.mayRetry(MainActivity.this, cloud)) return false;
+            new Thread(() -> { if (CloudLogin.again(MainActivity.this, cloud)) main.post(() -> web.reload()); else event(Json.obj("type", "signIn", "ok", false)); }).start();
+            return true;
+        }
+
+        /** Je logde zelf in met je wachtwoord: de app onthoudt het (versleuteld op deze telefoon) om later zelf in te loggen. */
+        @JavascriptInterface
+        public void loggedIn(String user, String password, boolean owner) {
+            if (!trusted() || password == null) return;
+            String cloud = Prefs.cloudUrl(MainActivity.this);
+            new Thread(() -> {
+                CloudLogin.remember(MainActivity.this, cloud, user, password);
+                if (owner) CloudLogin.changed(MainActivity.this, cloud, password); // ook Wachtwoorden in Beheer bijhouden
+            }).start();
+        }
+
+        /** Je wijzigde je wachtwoord (Instellingen, Account). {@code owner}: dan ook Wachtwoorden in Beheer bijwerken. */
+        @JavascriptInterface
+        public void passwordChanged(String password, boolean owner) {
+            if (!trusted() || password == null) return;
+            String cloud = Prefs.cloudUrl(MainActivity.this);
+            new Thread(() -> {
+                if (owner) CloudLogin.changed(MainActivity.this, cloud, password);
+                else CloudLogin.remember(MainActivity.this, cloud, null, password);
+            }).start();
+        }
+
+        /** Je logde zelf uit: niet meer vanzelf inloggen (tot je weer inlogt of je cloud opent vanuit Beheer). */
+        @JavascriptInterface
+        public void loggedOut() {
+            if (!trusted()) return;
+            new Thread(() -> CloudLogin.forget(MainActivity.this)).start();
         }
 
         @JavascriptInterface

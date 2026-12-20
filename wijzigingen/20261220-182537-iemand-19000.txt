@@ -1,0 +1,3 @@
+De app logt zelf in bij je cloud met het wachtwoord uit Wachtwoorden; je hoeft het niet meer te typen, ook niet als je sessie na een maand verloopt
+Na het opzetten opent de app je cloud meteen, al ingelogd, op Mail
+Wijzig je je wachtwoord in de app, dan staat het nieuwe wachtwoord ook bij Wachtwoorden in Beheer

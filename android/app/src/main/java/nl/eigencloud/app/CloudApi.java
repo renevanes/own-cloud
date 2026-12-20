@@ -16,8 +16,8 @@ import nl.eigencloud.core.Http;
 import nl.eigencloud.core.Json;
 
 /**
- * De cloud-API vanuit de achtergrond (foto-back-up, agenda, meldingen). Inloggen gebeurt in de app zelf; het
- * sessie-token uit dat cookie werkt ook als Bearer-token (zie src/auth.ts), dus de app bewaart geen wachtwoord.
+ * De cloud-API vanuit de achtergrond (foto-back-up, agenda, meldingen). Inloggen gebeurt in de app zelf (of door
+ * {@link CloudLogin}); het sessie-token uit dat cookie werkt ook als Bearer-token (zie src/auth.ts).
  */
 final class CloudApi {
     final String base;

@@ -85,6 +85,20 @@ public class ConsoleApiTest {
                 T.eq("rene@vanes.test", Json.str(fakeItems.get(0), "gebruiker"), "login user = mail address");
                 T.eq(true, Json.path(fakeItems.get(1), "vast"), "desec fixed");
                 T.eq("desec-geheim", Json.str(Wachtwoorden.toon(fake, "desec"), "wachtwoord"), "desec password");
+                // De app logt zelf in met het bewaarde wachtwoord en houdt het bij na een wijziging in de cloud.
+                T.eq("Kd7mq-x3vBn-p9raS-wz4hT", Wachtwoorden.login(fake), "stored login password");
+                T.eq(false, Wachtwoorden.zetLogin(fake, "Kd7mq-x3vBn-p9raS-wz4hT"), "same password: no change");
+                T.eq(true, Wachtwoorden.zetLogin(fake, "nieuw-wachtwoord-123"), "changed password");
+                T.eq("nieuw-wachtwoord-123", Wachtwoorden.login(fake), "login updated");
+                T.eq(2, Json.listAt(Wachtwoorden.lijst(fake), "items").size(), "updated, not added");
+                T.eq(false, Wachtwoorden.zetLogin(fake, "kort"), "too short ignored");
+                T.eq(null, api.cloudLogin("https://cloud.vanes.test"), "own password chosen: nothing stored");
+                T.eq(false, api.updateCloudLogin("https://cloud.elders.test", "nieuw-wachtwoord-123"), "other cloud ignored");
+                T.eq(true, api.updateCloudLogin("https://cloud.vanes.test", "nieuw-wachtwoord-123"), "vault updated");
+                T.eq("nieuw-wachtwoord-123", api.cloudLogin("https://cloud.vanes.test"), "vault now has the login");
+                T.eq(null, api.cloudLogin("https://cloud.elders.test"), "other cloud: no password");
+                String loginId = Json.str(Json.listAt(call(200, "GET", "/api/wachtwoorden", null), "items").get(0), "id");
+                call(200, "POST", "/api/wachtwoorden/wissen", Json.obj("id", loginId));
 
                 // ── Herstelsleutel ──
                 Map<String, Object> key = call(200, "GET", "/api/key", null);

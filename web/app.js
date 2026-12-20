@@ -57,7 +57,11 @@ async function showLogin() {
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
+  // In de app: met het bewaarde wachtwoord logt de app zelf opnieuw in (daarna herlaadt de pagina).
+  if (!phoneSignInTried && (phoneSignInTried = true) && window.EigenPhone?.signIn?.()) $("#loginError").textContent = "Bezig met inloggen…";
 }
+let phoneSignInTried = false;
+window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
 let booted = false;
 async function boot() {
   try { me = (await api("/api/me")).user; } catch { return showLogin(); }
@@ -79,7 +83,11 @@ $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = { password: $("#password").value, code: $("#loginCode").value };
   if (!$("#loginUser").hidden && $("#loginUser").value.trim()) body.user = $("#loginUser").value.trim();
-  try { await api("/api/login", { method: "POST", body }); $("#password").value = ""; $("#loginError").textContent = ""; boot(); }
+  try {
+    await api("/api/login", { method: "POST", body }); $("#password").value = ""; $("#loginError").textContent = "";
+    await boot();
+    window.EigenPhone?.loggedIn?.(body.user ?? "", body.password, isOwner()); // de app onthoudt het om later zelf in te loggen
+  }
   catch (err) { $("#loginError").textContent = err.message; if (err.mfaRequired) { $("#loginFactor").hidden = false; $("#loginCode").focus(); } }
 });
 $("#passkeyLogin").onclick = async () => {
@@ -87,7 +95,7 @@ $("#passkeyLogin").onclick = async () => {
   try { await loginWithPasskey(); $("#password").value = ""; boot(); }
   catch (err) { $("#loginError").textContent = err.message; }
 };
-$("#logout").onclick = async () => { await features.clearOffline(); await api("/api/logout", { method: "POST" }); booted && location.reload(); showLogin(); };
+$("#logout").onclick = async () => { window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); booted && location.reload(); showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
 async function showInvite(code) {
@@ -810,7 +818,12 @@ const fmtBytes = (n) => bytes(n);
 function initAccount() {
   $("#pwForm").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/api/settings/password", { method: "POST", body: { current: e.target.elements.current.value, next: e.target.elements.next.value, code: e.target.elements.code.value } }); e.target.reset(); msg($("#pwMsg"), "Wachtwoord gewijzigd.", true); }
+    const next = e.target.elements.next.value;
+    try {
+      await api("/api/settings/password", { method: "POST", body: { current: e.target.elements.current.value, next, code: e.target.elements.code.value } });
+      e.target.reset(); msg($("#pwMsg"), "Wachtwoord gewijzigd.", true);
+      window.EigenPhone?.passwordChanged?.(next, isOwner()); // app en Wachtwoorden in Beheer houden het bij
+    }
     catch (err) { msg($("#pwMsg"), err.message, false); }
   };
   $("#nameForm").onsubmit = async (e) => {
