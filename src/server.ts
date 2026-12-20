@@ -22,6 +22,7 @@ import { usersRoutes } from "./usersRoutes.js";
 import { installApiSchemas, ownerOnly } from "./apiContract.js";
 import { installOperations } from "./operations.js";
 import { accountSecurityRoutes } from "./security/account.js";
+import { touchIcon } from "./security/appleProfile.js";
 import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
@@ -44,6 +45,11 @@ export async function buildApp() {
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
   installOperations(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
+  // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
+  app.get("/apple-touch-icon.png", async (_req, reply) => {
+    const png = await touchIcon();
+    return png ? reply.type("image/png").header("Cache-Control", "public, max-age=86400").send(png) : reply.code(404).send();
+  });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
