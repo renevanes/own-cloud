@@ -22,8 +22,8 @@ package nl.eigencloud.app;
 public final class BuildConfig { public static final String VERSION_NAME = "0.0.0"; public static final int VERSION_CODE = 1; public static final String UPDATE_REPO = "x/y"; public static final String UPDATE_IMAGE = "x/y-app"; public static final String DIENST_URL = ""; }
 J
 set +e
-javac -Xlint:all -Xlint:-options -Xlint:-deprecation -Werror --release 11 -classpath "$JAR" -encoding UTF-8 -d "$OUT/classes" \
-  $(find "$HERE/core/src/main/java" "$HERE/app/src/main/java" "$OUT/stubs-src" -name '*.java') > "$OUT/javac.log" 2>&1
+javac -Xlint:all -Xlint:-options -Xlint:-deprecation -Xlint:-serial -Werror --release 11 -classpath "$JAR" -encoding UTF-8 -d "$OUT/classes" \
+  $(find "$HERE/core/src/main/java" "$HERE/../kern/java" "$HERE/app/src/main/java" "$OUT/stubs-src" -name '*.java') > "$OUT/javac.log" 2>&1
 rc=$?
 set -e
 grep -v '^Picked up' "$OUT/javac.log" || true

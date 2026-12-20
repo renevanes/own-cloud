@@ -40,6 +40,21 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.
 
+## Basisframework (kern/ uit René Tools)
+
+`kern/` is het gedeelde basisframework van Rene's apps (Java `nl.rene.kern`, interface-scripts, hulpscripts). Het komt
+als **gecontroleerde kopie** uit `renevanes/renes-tools` (versie en commit in `kern/KOPIE.json`); lees `kern/LEESMIJ.md`
+en `kern/OVERSTAPPEN.md`.
+
+- **Wijzig niets in `kern/`.** `android/kern-test.sh` (ook in de CI) faalt dan. Iets in de kern nodig of fout? Pas het
+  aan in René Tools volgens `kern/BIJDRAGEN.md` (alleen als Rene dat vraagt) en haal daarna een nieuwe kopie:
+  `git clone --depth=1 https://github.com/renevanes/renes-tools /tmp/tools && python3 /tmp/tools/kern/hulp/kopie.py maak .`
+  Lees bij een nieuwe kopie `kern/WIJZIGINGEN.md` vanaf de oude versie.
+- De app bouwt `kern/java` mee (`android/app/build.gradle`, `android/compile-check.sh`); het contract vult
+  `android/app/.../App.java` in. Stand (20-12-2026, stap 1): logboek en draden. Bijwerken loopt nog via de eigen
+  `Updater` (ghcr.io); de kern-updater, `WachtzinKluis` en de interface-scripts van de kern worden nog niet gebruikt.
+- `android/core` (Http, Json, DNS, GitHub, de kluis van de console) blijft van Eigen Cloud zelf.
+
 ## Kwaliteitsregels
 
 - **Teksten** voor gebruikers: Nederlands, gewone taal, zinnen met een hoofdletter alleen aan het begin.
@@ -59,6 +74,7 @@ npm ci
 npm run typecheck && npm test        # Node
 npm run test:browser                 # Playwright (Chromium)
 android/core/test.sh                 # Java-kern tegen de echte TypeScript-code (Java 17, moto[server])
+android/kern-test.sh                 # basisframework kern/: kopie klopt + eigen tests (haalt android-all van Maven Central)
 android/compile-check.sh             # app tegen android.jar; zonder Android SDK wordt hij overgeslagen (CI bouwt echt)
 ```
 

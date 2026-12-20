@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Draait de tests van de kern (kern/tests/jvm, het basisframework uit René Tools) en controleert dat kern/ precies de
+# kopie is die Tools gaf (kern/hulp/kopie.py). De tests hebben echte Android-klassen nodig (org.json e.d.), geen stubs:
+#   KERN_ANDROID_JAR=/pad/naar/android-all.jar android/kern-test.sh
+# Zonder KERN_ANDROID_JAR haalt het script android-all (Robolectric, Android 14) eenmalig van Maven Central.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/.." && pwd)"
+cd "$REPO"
+python3 kern/hulp/kopie.py controleer kern
+OUT="$HERE/build/kern-test"
+JAR="${KERN_ANDROID_JAR:-$OUT/android-all-14.jar}"
+if [ ! -f "$JAR" ]; then
+  mkdir -p "$OUT"
+  URL="https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar"
+  curl -fsSL --retry 4 --retry-delay 5 -o "$JAR.tmp" "$URL"
+  echo "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977  $JAR.tmp" | sha256sum -c --quiet - || { rm -f "$JAR.tmp"; echo "FAIL kern-test: android-all heeft een andere SHA-256"; exit 1; }
+  mv "$JAR.tmp" "$JAR"
+fi
+rm -rf "$OUT/classes" && mkdir -p "$OUT/classes"
+if ! javac -nowarn -encoding UTF-8 --release 11 -cp "$JAR" -d "$OUT/classes" \
+    $(find kern/java kern/tests/jvm -name '*.java') > "$OUT/javac.log" 2>&1; then
+  grep -v "UnsupportedAppUsage\|^Picked up" "$OUT/javac.log"; echo "FAIL kern-test (compileren)"; exit 1
+fi
+fail=0
+for f in $(cd kern/tests/jvm && find . -name '*Test.java' | sort); do
+  cls=$(echo "${f#./}" | sed 's|\.java$||; s|/|.|g')
+  if out=$(timeout 180 java -cp "$OUT/classes:$JAR" "$cls" 2>&1); then echo "✓ ${cls##*.}"
+  else echo "✗ ${cls##*.}"; echo "$out" | grep -v "^Picked up" | tail -15; fail=1; fi
+done
+[ $fail = 0 ] && echo "PASS kern-test" || { echo "FAIL kern-test"; exit 1; }

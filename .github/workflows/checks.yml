@@ -49,6 +49,8 @@ jobs:
         with: { gradle-version: "8.9" }
       - run: npm ci && pipx install "moto[server]"
       - run: android/core/test.sh
+      - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
+        run: android/kern-test.sh
       - name: Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
       - run: gradle --no-daemon :app:lintDebug :app:assembleDebug

@@ -1,0 +1,35 @@
+<!-- kern-venster: toast -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="vgbar" id="vg" hidden><div class="vg-r"><b id="vg-wat" aria-live="polite"></b><span id="vg-stand"></span></div><div class="upd-prog vg-prog" id="vg-prog" role="progressbar" aria-labelledby="vg-wat" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+<!-- kern-venster: lagen -->
+<div class="undo" id="undo" role="status" aria-live="polite"><span id="undo-t"></span><button id="undo-b" type="button">Ongedaan maken</button></div>
+
+<div class="sheet" id="sheet" onclick="if(event.target===this&&Date.now()-sheetAt>500)closeSheet()">
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><h3 id="sheet-title"></h3><p id="sheet-sub"></p><div id="sheet-acts"></div>
+    <button class="cancel" onclick="closeSheet()">Annuleren</button></div>
+</div>
+<div class="lockscr" id="lockscr">
+  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+  <h2>__APP__ is vergrendeld</h2>
+  <p id="lock-msg" role="status" aria-live="polite"></p>
+  <button id="lock-btn" onclick="Android.lockUnlock()">Ontgrendelen</button>
+  <div class="lockpad" id="lock-pad" style="display:none">
+    <div class="lockdots" id="lock-dots" aria-hidden="true"></div>
+    <div class="lockkeys" id="lock-keys" role="group" aria-label="App-code"></div>
+    <button class="lockbio" id="lock-bio" onclick="Android.lockBio()" style="display:none">Vingerafdruk of gezicht</button>
+  </div>
+</div>
+<!-- kern-venster: vraag -->
+<div class="modal" id="modal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <p id="modal-text"></p>
+    <div id="cmh-keuze" hidden></div>
+    <div id="cmh-wacht" class="ui-wacht" hidden></div>
+    <input type="text" id="modal-input" class="search" aria-labelledby="modal-title" style="display:none;margin-bottom:0">
+    <div class="modal-btns">
+      <button class="big ghost" id="modal-cancel">Annuleren</button>
+      <button class="big" id="modal-ok">OK</button>
+    </div>
+  </div>
+</div>

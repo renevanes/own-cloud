@@ -51,6 +51,8 @@ android {
     sourceSets {
         main {
             java.srcDirs += "../core/src/main/java"
+            // Het gedeelde basisframework van René Tools (kern/, een gecontroleerde kopie; zie kern/OVERSTAPPEN.md).
+            java.srcDirs += "../../kern/java"
             assets.srcDirs += "$buildDir/generated/eigen-assets"
         }
     }
