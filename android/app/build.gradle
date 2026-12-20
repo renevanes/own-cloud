@@ -80,6 +80,7 @@ android {
 
     lint {
         abortOnError true
+        lintConfig file("lint.xml")
         disable "SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency", "OldTargetApi"
     }
 }
