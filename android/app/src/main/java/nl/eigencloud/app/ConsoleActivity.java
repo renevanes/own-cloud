@@ -212,6 +212,25 @@ public final class ConsoleActivity extends Activity {
             }
         }
 
+        /** Een wachtwoord naar het klembord, gemarkeerd als gevoelig (Android 13+ toont het dan niet in beeld). */
+        @JavascriptInterface
+        public void copySecret(String text) {
+            if (!onOurPage() || text == null) return;
+            main.post(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm == null) return;
+                    ClipData clip = ClipData.newPlainText("Wachtwoord", text);
+                    android.os.PersistableBundle extras = new android.os.PersistableBundle();
+                    extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                    clip.getDescription().setExtras(extras);
+                    cm.setPrimaryClip(clip);
+                } catch (RuntimeException ignored) {
+                    // geen klembord
+                }
+            });
+        }
+
         /** Uitnodiging van een aanbieder (eigencloud://uitnodiging-link): {"dienst":"https://…","code":"…"} of null. */
         @JavascriptInterface
         public String pendingInvite() {

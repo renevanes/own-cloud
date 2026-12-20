@@ -64,6 +64,28 @@ public class ConsoleApiTest {
                 T.eq("vanes.test", st.get("domain"), "domain normalised");
                 T.eq("sleutel", st.get("step"), "next step: key");
 
+                // ── Wachtwoorden (zelfde routes en JSON als wachtwoorden.ts) ──
+                T.eq(0, Json.listAt(call(200, "GET", "/api/wachtwoorden", null), "items").size(), "own password not stored");
+                T.eq("Een wachtwoord heeft 8 tot 200 tekens", call(400, "POST", "/api/wachtwoorden", Json.obj("naam", "UpCloud", "wachtwoord", "kort")).get("error"), "password length");
+                String pwId = Json.str(call(200, "POST", "/api/wachtwoorden", Json.obj("naam", "UpCloud", "gebruiker", "rene@elders.example", "wachtwoord", "Ab3de-fGh4j-kMn5p-qRs6t")), "id");
+                T.check(pwId != null && pwId.matches("[0-9a-f]{12}"), "password id");
+                Map<String, Object> pwList = call(200, "GET", "/api/wachtwoorden", null);
+                Map<String, Object> pwItem = Json.asMap(Json.listAt(pwList, "items").get(0));
+                T.eq("[id, naam, gebruiker, at, vast]", pwItem.keySet().toString(), "list item keys");
+                T.check(!Json.stringify(pwList).contains("Ab3de"), "list shows no passwords");
+                T.eq("{\"naam\":\"UpCloud\",\"gebruiker\":\"rene@elders.example\",\"wachtwoord\":\"Ab3de-fGh4j-kMn5p-qRs6t\"}", Json.stringify(call(200, "POST", "/api/wachtwoorden/toon", Json.obj("id", pwId))), "toon");
+                call(404, "POST", "/api/wachtwoorden/toon", Json.obj("id", "bestaatniet"));
+                call(400, "POST", "/api/wachtwoorden/wissen", Json.obj("id", "desec"));
+                T.eq("{\"ok\":true}", Json.stringify(call(200, "POST", "/api/wachtwoorden/wissen", Json.obj("id", pwId))), "wissen");
+                call(400, "POST", "/api/wachtwoorden/wissen", Json.obj("id", pwId));
+                Map<String, Object> fake = Json.obj("appEnv", Json.obj("MAIL_FROM", "rene@vanes.test"), "console", Json.obj("desec", Json.obj("email", "rene@elders.example", "password", "desec-geheim", "at", 5L)));
+                Wachtwoorden.bewaarLogin(fake, Json.obj("appPassword", "Kd7mq-x3vBn-p9raS-wz4hT", "bewaarWachtwoord", true));
+                List<Object> fakeItems = Json.listAt(Wachtwoorden.lijst(fake), "items");
+                T.eq(2, fakeItems.size(), "login + desec");
+                T.eq("rene@vanes.test", Json.str(fakeItems.get(0), "gebruiker"), "login user = mail address");
+                T.eq(true, Json.path(fakeItems.get(1), "vast"), "desec fixed");
+                T.eq("desec-geheim", Json.str(Wachtwoorden.toon(fake, "desec"), "wachtwoord"), "desec password");
+
                 // ── Herstelsleutel ──
                 Map<String, Object> key = call(200, "GET", "/api/key", null);
                 List<Object> groups = Json.listAt(key, "groups");

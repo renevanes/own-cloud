@@ -38,6 +38,8 @@ export interface ConsoleState {
   preset?: string;
   firstLaunch?: { at: number; nodeId: string; provider: string; region: string; clusterUrl?: string; apiUrl?: string };
   appPasswordHash?: string;
+  /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */
+  wachtwoorden?: import("./wachtwoorden.js").Wachtwoord[];
   alertEmail?: string;
   /** Budget in euro per maand voor de kostenschatting (Kosten op het overzicht); weg = geen budget. */
   budget?: number;
