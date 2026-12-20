@@ -43,9 +43,9 @@
         <button data-tab="mail" class="active">✉️ <span>Mail</span></button>
         <button data-tab="agenda">📅 <span>Agenda</span></button>
         <button data-tab="fotos">🖼️ <span>Foto's</span></button>
-        <button data-tab="contacten">👤 <span>Contacten</span></button>
-        <button data-tab="nodes" hidden>🐌 <span>Waar draai ik</span></button>
-        <button data-tab="instellingen">⚙️ <span>Instellingen</span><i class="health-dot" id="healthDot" hidden></i></button>
+        <button data-tab="contacten" class="wide-only">👤 <span>Contacten</span></button>
+        <button data-tab="nodes" class="wide-only" hidden>🐌 <span>Waar draai ik</span></button>
+        <button data-tab="instellingen">☰ <span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
       </nav>
       <button id="logout" class="ghost" title="Uitloggen">⎋</button>
     </header>
@@ -77,6 +77,7 @@
 
     <!-- AGENDA -->
     <main id="tab-agenda" class="tab" hidden>
+      <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#agenda">Op deze telefoon</button></div>
       <div class="cal-head">
         <button id="calPrev" class="ghost">‹</button>
         <h2 id="calTitle"></h2>
@@ -91,6 +92,7 @@
 
     <!-- FOTO'S -->
     <main id="tab-fotos" class="tab" hidden>
+      <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#fotos">Op deze telefoon</button></div>
       <div class="photo-head">
         <select id="photoFilter">
           <option value="">Alle foto's</option>
@@ -157,7 +159,10 @@
 
     <!-- INSTELLINGEN -->
     <main id="tab-instellingen" class="tab settings" hidden>
-      <nav class="settings-nav" id="settingsNav">
+      <!-- De lijst onder Meer (in app.js: renderMeer). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
+      <a class="sec-back" id="secBack" href="#instellingen" hidden>‹ Meer</a>
+      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div></section>
+      <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mail</a>
         <a href="#instellingen/gmail" data-sec="gmail" data-owner>Gmail</a>

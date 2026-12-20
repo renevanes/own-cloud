@@ -10,9 +10,11 @@
   function setup() {
     if (info.console && info.dienstOnly) {
       $("#setup b").textContent = "Ook een eigen cloud maken";
+      $(".ask").textContent = "Wat wil je doen?";
       $("#setup .muted").textContent = "Mail, agenda en foto's voor jezelf, met dezelfde kluis. Je Dienst blijft zoals hij is.";
     } else if (info.console) {
       $("#setup b").textContent = "Beheer openen";
+      $(".ask").textContent = "Wat wil je doen?";
       $("#setup .muted").textContent = "Je cloud starten, laten slapen of wakker maken, en instellingen van je servers.";
     }
   }
@@ -158,9 +160,22 @@
     m.textContent = d.error;
     m.className = "msg err";
   });
+  // Nieuwe cloud: meteen naar de eerste stap ("Kies je adres"), zonder dezelfde vraag in Beheer nog eens.
   $("#setup").addEventListener("click", function () {
-    if (info.console && info.dienstOnly && phone.openConsoleAt) phone.openConsoleAt("#jij"); else phone.openConsole();
+    if ((!info.console || info.dienstOnly) && phone.openConsoleAt) phone.openConsoleAt("#jij"); else phone.openConsole();
   });
+  // "Ja, verbinden" en "Eerst alleen op deze telefoon" klappen hun keuzes open onder de knop.
+  function toggle(btn, panel, focus) {
+    btn.addEventListener("click", function () {
+      var open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.classList.toggle("on", open);
+      if (open && focus) focus();
+    });
+  }
+  toggle($("#haveCloud"), $("#connect"), function () { $("#connect input").focus(); });
+  toggle($("#phoneOnly"), $("#onPhone"));
   $("#provider").addEventListener("click", openProvider);
   $("#dienstOwn").addEventListener("click", openProvider);
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
@@ -169,7 +184,7 @@
 
   // ── Op deze telefoon: agenda, foto's en opslag (OnPhoneActivity) ──
   var onPhone = typeof phone.openOnPhone === "function";
-  $("#onPhone").hidden = !onPhone;
+  $("#phoneOnly").hidden = !onPhone;
   $("#onPhoneAbout").hidden = !onPhone;
   document.querySelectorAll("[data-onphone]").forEach(function (b) { b.addEventListener("click", function () { phone.openOnPhone(b.dataset.onphone); }); });
   var gmail = typeof phone.openGmail === "function";

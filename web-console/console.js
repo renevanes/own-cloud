@@ -101,12 +101,22 @@ const BASE_STEPS = [
   { id: "mail", label: "Mail versturen" },
   { id: "starten", label: "Starten" },
 ];
-/** Met één sleutel of via de dienst regelt de console opslag, servers en mail zelf: die stappen vallen dan weg. */
+/**
+ * De volgorde van het opzetten. Domein koppelen en mail versturen horen er niet meer in: die regel je na het starten
+ * (ze staan dan bij "Nog af te maken" op het overzicht). Met één sleutel of via de dienst regelt de console opslag
+ * en servers zelf: die stappen vallen dan ook weg.
+ */
 let STEPS = BASE_STEPS;
+const LATER_STEPS = ["domein", "mail"];
 function stepsFor(c) {
   const auto = c?.quick || c?.dienst?.applied;
-  return BASE_STEPS.filter((x) => !(auto && ["opslag", "servers", "mail"].includes(x.id)));
+  return BASE_STEPS.filter((x) => !LATER_STEPS.includes(x.id) && !(auto && ["opslag", "servers"].includes(x.id)));
 }
+/** Wat je ziet bovenin: vier stappen. Opslag en servers horen bij "Waar je cloud draait". */
+const MAIN_STEPS = [["jij", "Je adres"], ["sleutel", "Herstelsleutel"], ["regelen", "Waar je cloud draait"], ["starten", "Starten"]];
+const mainOf = (id) => (["opslag", "servers"].includes(id) ? "regelen" : id);
+/** Na een stap die ook later kan (domein, mail): tijdens het opzetten naar Starten, anders terug naar het overzicht. */
+const afterLaterStep = () => (state.done ? goHash("") : go("starten"));
 const nextOf = (id) => STEPS[STEPS.findIndex((s) => s.id === id) + 1]?.id ?? "starten";
 const prevOf = (id) => STEPS[STEPS.findIndex((s) => s.id === id) - 1]?.id ?? null;
 
@@ -149,8 +159,9 @@ async function render() {
     return renderHub(isDienstHash(hash) ? hash : "aanbieder");
   }
   if (isDienstHash(hash)) return renderHub(hash);
-  if (state.done && !STEPS.some((s) => s.id === hash)) return renderDash();
-  renderStep(STEPS.some((s) => s.id === hash) ? hash : state.step ?? "sleutel");
+  const known = (h) => STEPS.some((s) => s.id === h) || LATER_STEPS.includes(h);
+  if (state.done && !known(hash)) return renderDash();
+  renderStep(known(hash) ? hash : STEPS.some((s) => s.id === state.step) ? state.step : state.step === "domein" || state.step === "mail" ? "starten" : state.step ?? "sleutel");
 }
 
 // ═════════ Terug en vooruit ═════════
@@ -375,12 +386,15 @@ function renderLock() {
 }
 
 function wizardShell(current, inner) {
-  const idx = STEPS.findIndex((s) => s.id === current);
-  return `<div class="wizard"><ol class="trail" aria-label="Stappen">
-    ${STEPS.map((s, i) => `<li class="${i < idx ? "done" : i === idx ? "now" : ""}" ${i === idx ? 'aria-current="step"' : ""}>
-      <span class="pip">${i < idx ? "✓" : ""}</span>${i < idx && (s.id !== "jij" || state?.vault) ? `<a href="#${s.id}">${s.label}</a>` : `<span class="t">${s.label}</span>`}</li>`).join("")}
-  </ol><section class="pane">${inner}
-    ${state?.vault && !state.done && !config?.alleenDienst ? `<nav class="wiz-nav">${idx > 0 ? `<button type="button" class="link" data-wiz="prev">Vorige stap</button>` : "<span></span>"}<button type="button" class="link quiet" data-wiz="reset">Opnieuw beginnen</button></nav>` : ""}
+  // Na het starten (domein of mail later regelen): geen stappen, wel een weg terug naar het overzicht.
+  if (state?.done) return `<div class="wizard solo"><section class="pane"><p><a class="link" href="#" data-back>Terug naar het overzicht</a></p>${inner}</section></div>`;
+  const idx = MAIN_STEPS.findIndex(([id]) => id === mainOf(current));
+  const pct = Math.round(((idx < 0 ? MAIN_STEPS.length - 1 : idx) + 1) * 100 / MAIN_STEPS.length);
+  return `<div class="wizard solo"><section class="pane">
+    <div class="stepbar"><p class="steptitle">Stap ${idx + 1} van ${MAIN_STEPS.length} · ${esc(MAIN_STEPS[idx]?.[1] ?? "")}</p>
+      <div class="stepline" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
+    ${inner}
+    ${state?.vault && !config?.alleenDienst ? `<nav class="wiz-nav">${prevOf(current) ? `<button type="button" class="link" data-wiz="prev">Vorige stap</button>` : "<span></span>"}<button type="button" class="link quiet" data-wiz="reset">Opnieuw beginnen</button></nav>` : ""}
   </section></div>`;
 }
 
@@ -433,20 +447,20 @@ const DOMAIN_HINTS = {
 function renderCreate(upgrade = false) {
   root.innerHTML = wizardShell("jij", `
     ${upgrade ? `<p><a class="link" href="#aanbieder">Terug naar je dienst</a></p>` : ""}
-    <h1>Jij en je adres</h1>
-    <p class="lead">Je cloud krijgt een eigen adres op internet. Daaraan hangen je mailadres en de link naar je cloud. Meer is nu niet nodig; de rest kan later.</p>
+    <h1>Kies je adres</h1>
+    <p class="lead">Hieraan hangen je mailadres en de link naar je cloud. Meer is nu niet nodig; de rest kan later.</p>
     <form class="fields" id="f">
       <fieldset class="radios">
-        <label class="check"><input type="radio" name="domainMode" value="own" checked> Ik heb een eigen domein</label>
+        <label class="check"><input type="radio" name="domainMode" value="free" checked> Gratis adres, meteen klaar</label>
+        <label class="check"><input type="radio" name="domainMode" value="own"> Ik heb een eigen domein</label>
         ${state.dienst ? `<label class="check"><input type="radio" name="domainMode" value="buy"> Nieuw domein kopen</label>` : ""}
-        <label class="check"><input type="radio" name="domainMode" value="free"> Gratis adres</label>
       </fieldset>
       <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" placeholder="vanes.nl" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password" required><small>Minstens 10 tekens. Dit gebruik je dagelijks, ook op je telefoon.</small></label>
-      <details id="alertBox"><summary>Meldingen bij problemen (kan later)</summary><div class="fields" style="margin-top:10px">
-      <label>Meldingen bij problemen naar<input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
+      <details id="alertBox"><summary id="alertSum">Meldingen bij problemen (kan later)</summary><div class="fields" style="margin-top:10px">
+      <label><span id="alertTitle">Meldingen bij problemen naar</span><input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
       </div></details>
       ${upgrade ? "" : vaultFields("Kluis van deze console")}
       <p class="msg"></p>
@@ -463,7 +477,9 @@ function renderCreate(upgrade = false) {
     $("#domHint").textContent = DOMAIN_HINTS[m];
     f.alertEmail.required = m === "free";
     if (m === "free") $("#alertBox").open = true;
-    $("#alertHint").textContent = m === "free" ? "Nodig: hiermee maakt de console je gratis deSEC-account aan. Gebruik een adres buiten je nieuwe domein." : "Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.";
+    $("#alertSum").textContent = m === "free" ? "Je huidige mailadres" : "Meldingen bij problemen (kan later)";
+    $("#alertTitle").textContent = m === "free" ? "Je huidige mailadres, voor meldingen" : "Meldingen bij problemen naar";
+    $("#alertHint").textContent = m === "free" ? "Bijvoorbeeld je Gmail. Hiermee maakt de console je gratis adres aan, en meldingen komen ook aan als je nieuwe mail nog niet werkt." : "Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.";
     $("#at").textContent = "@" + (full() || "…");
     $("#avail").textContent = "";
     clearTimeout(checkTimer);
@@ -620,13 +636,15 @@ async function stepKey(dienst = false, mode = "show") {
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
     <div class="note">Druk het herstelblad af of schrijf de sleutel over, en bewaar het op twee plekken: thuis bij je belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
     <p class="muted"><small>Geen printer bij de hand? Kies bij afdrukken voor "Opslaan als PDF" en druk hem later af.</small></p>
-    <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem opgeschreven"}</button></div>
-    ${k.confirmed ? "" : `<p class="muted"><button type="button" class="link quiet" id="kSkip">Later doen</button> Je kunt nu al verder. Tot je de sleutel hebt gecontroleerd, herinnert de app je eraan.</p>`}`);
-  $("#kNext").onclick = () => (k.confirmed ? afterKey(dienst) : goHash("sleutelcontrole"));
-  $("#kSkip")?.addEventListener("click", async (e) => {
-    try { await busy(e.target, () => api("/api/key/later", { method: "POST" })); config = await api("/api/config"); afterKey(dienst); }
+    <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad opslaan of afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem bewaard"}</button></div>
+    ${k.confirmed ? "" : `<p class="muted">Controleren of je hem goed hebt bewaard kan later; tot dan herinnert de app je eraan. <button type="button" class="link" id="kCheck">Nu controleren</button></p>`}`);
+  // "Ik heb hem bewaard": gewoon verder. De controle (één groep overtypen) komt later, met een herinnering op het overzicht.
+  $("#kNext").onclick = async (e) => {
+    if (k.confirmed) return afterKey(dienst);
+    try { if (config?.keyCheck !== "later") await busy(e.target, () => api("/api/key/later", { method: "POST" })); config = await api("/api/config"); afterKey(dienst); }
     catch (err) { alert(err.message); }
-  });
+  };
+  $("#kCheck")?.addEventListener("click", () => goHash("sleutelcontrole"));
 }
 
 /** Even controleren: de sleutel is niet in beeld; de server kiest welke groep we vragen. */
@@ -1179,7 +1197,7 @@ async function stepServers() {
       catch (err) { $("#pmsg").textContent = err.message; $("#pmsg").className = "msg err"; }
     }
   };
-  $("#nx").onclick = () => go("domein");
+  $("#nx").onclick = () => go("starten");
 }
 
 async function stepDns() {
@@ -1191,7 +1209,7 @@ async function stepDns() {
       <div id="nsBox"></div>
       <div class="next"><button class="btn primary" id="nx">Verder</button></div>`);
     api("/api/dns/check").then((r) => nsPanel(r, d, "de dienst")).catch(() => {});
-    $("#nx").onclick = () => go(nextOf("domein"));
+    $("#nx").onclick = afterLaterStep;
     return;
   }
   const free = config.domainMode === "free";
@@ -1221,7 +1239,7 @@ async function stepDns() {
     <div id="nsBox"></div>
     <div class="next"><button class="btn primary" id="nx" ${config.dnsMode ? "" : "disabled"}>Verder</button>${config.dnsMode ? "" : `<button type="button" class="link quiet" id="dLater">Later doen</button>`}</div>
     ${config.dnsMode ? "" : `<p class="muted" style="margin:0"><small>Je cloud kan ook zonder starten. Je mail en je adres werken pas als het domein gekoppeld is; dat regel je later bij Instellingen.</small></p>`}`);
-  $("#dLater")?.addEventListener("click", () => go(nextOf("domein")));
+  $("#dLater")?.addEventListener("click", afterLaterStep);
   const done = (r) => { $("#nx").disabled = false; nsPanel(r, d, "deSEC"); };
   if (free) {
     if (config.dnsMode === "desec") api("/api/dns/check").then((r) => nsPanel({ ...r, delegated: true }, d, "deSEC")).catch(() => {});
@@ -1262,7 +1280,7 @@ async function stepDns() {
       }
     };
   }
-  $("#nx").onclick = () => go(nextOf("domein"));
+  $("#nx").onclick = afterLaterStep;
 }
 
 /** Invoervelden voor inloggegevens van een aanbieder (uit de registry: label, geheim, uitleg, optioneel). */
@@ -1375,8 +1393,8 @@ function stepMail() {
       $("#nx").disabled = false;
     } catch (err) { formMsg(f, err.message); }
   };
-  $("#skip").onclick = async () => { await api("/api/mail", { method: "POST", body: { relay: null } }); go("starten"); };
-  $("#nx").onclick = () => go("starten");
+  $("#skip").onclick = async () => { await api("/api/mail", { method: "POST", body: { relay: null } }); afterLaterStep(); };
+  $("#nx").onclick = afterLaterStep;
 }
 
 async function stepLaunch() {
@@ -1399,6 +1417,28 @@ async function stepLaunch() {
 }
 
 // ═════════ Dashboard ═════════
+
+/**
+ * "Nog af te maken": wat bij het opzetten naar later is geschoven (domein koppelen, mail versturen, meldadres).
+ * Het lijstje verdwijnt vanzelf als alles af is.
+ */
+const TODO = {
+  dns: { label: "Domein koppelen", text: "Nodig om mail van buiten te ontvangen en je adres te laten werken.", href: "#domein" },
+  mail: { label: "Mail versturen via een relay", text: "Dan komt je mail beter aan. Zonder relay verstuurt je server hem zelf.", href: "#mail" },
+  meldingen: { label: "Adres voor meldingen bij problemen", text: "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Meer, Geavanceerd, Mail." },
+};
+async function renderTodo() {
+  const box = $("#todo");
+  if (!box || config?.alleenDienst) return;
+  let list;
+  try { list = await api("/api/checklist"); } catch { return; }
+  const open = list.filter((x) => TODO[x.id] && !x.ok);
+  if (!open.length || !$("#todo")) return;
+  box.innerHTML = `<div class="panel todo"><h2>Nog af te maken</h2><p class="muted" style="margin:0">Je cloud werkt al. Dit kan later.</p><ul class="todo-list">${open.map((x) => {
+    const t = TODO[x.id];
+    return `<li>${t.href ? `<a href="${t.href}">` : "<div>"}<b>${esc(t.label)}</b><span class="muted">${esc(t.text)}</span>${t.href ? "</a>" : "</div>"}</li>`;
+  }).join("")}</ul></div>`;
+}
 
 function launchView(l) {
   return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? "✓" : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
@@ -2607,9 +2647,10 @@ async function renderKosten(msg) {
 }
 
 async function renderDash() {
-  root.innerHTML = `<div class="dash"><div class="mapwrap" id="map"></div><section>${keyReminder()}<div id="side"><p class="muted">Status ophalen…</p></div>${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
+  root.innerHTML = `<div class="dash"><div class="mapwrap" id="map"></div><section>${keyReminder()}<div id="todo"></div><div id="side"><p class="muted">Status ophalen…</p></div>${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
   renderAanbiederTeaser();
+  renderTodo();
   const draw = async () => {
     let s;
     try { s = await api("/api/status"); } catch { return; }

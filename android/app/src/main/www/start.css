@@ -21,5 +21,9 @@
 #about #dienstForm .actions { margin: 0; }
 .start .choices { display: grid; gap: 12px; }
 .start .choice b { overflow-wrap: anywhere; }
-.start .onphone { margin-top: 30px; }
+.start .onphone { margin-top: 0; }
 .start .onphone h2 { font-size: var(--fs-1); margin: 0 0 10px; }
+.start h2.ask { font-size: var(--fs-1); margin: 8px 0 12px; }
+.start .choice.on { border-color: var(--accent); }
+.start #connect, .start #onPhone { margin: 0 0 6px 12px; }
+.smalllinks { margin-top: 28px; text-align: center; font-size: 15px; }
