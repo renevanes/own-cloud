@@ -110,6 +110,29 @@ test("DAV discovery, conditional CalDAV updates, XML hardening, and scoped CardD
   ok(await call("GET", cardPath, undefined, member, basic), 401);
 });
 
+test("iPhone profile bundles mail, agenda, contacts and web clip with its own revocable app password", async () => {
+  ok(await call("POST", "/api/security/apple-profile", { password: "wrong" }, member), 400);
+  const r = ok(await call("POST", "/api/security/apple-profile", { password: "member-password", label: "iPhone" }, member));
+  assert.match(r.url, /^\/api\/security\/apple-profile\?t=[\w-]+$/);
+  ok(await call("GET", r.url, undefined, owner), 410);
+  const got = await call("GET", r.url, undefined, member, { host: "cloud.family.test" }); ok(got);
+  assert.equal(got.headers["content-type"], "application/x-apple-aspen-config");
+  const profile = got.body;
+  assert.match(profile, /com\.apple\.caldav\.account/); assert.match(profile, /com\.apple\.carddav\.account/); assert.match(profile, /com\.apple\.webClip\.managed/);
+  assert.doesNotMatch(profile, /com\.apple\.mail\.managed/);
+  assert.match(profile, new RegExp(`https://cloud\\.family\\.test/dav/principals/${memberId}/`));
+  const secret = /<key>CalDAVPassword<\/key>\s*<string>(app-[\w-]+)<\/string>/.exec(profile)![1];
+  const basic = { authorization: `Basic ${Buffer.from(`member@family.test:${secret}`).toString("base64")}` };
+  ok(await call("PROPFIND", `/dav/principals/${memberId}/`, "", member, { ...basic, depth: "0", "content-type": "application/xml" }), 207);
+  const again = await call("GET", r.url, undefined, member, { host: "cloud.family.test" }); ok(again);
+  assert.equal(/<key>PayloadUUID<\/key>\s*<string>([^<]+)/.exec(again.body)![1], /<key>PayloadUUID<\/key>\s*<string>([^<]+)/.exec(profile)![1]);
+  ok(await call("DELETE", `/api/security/credentials/${r.id}`, {}, member));
+  ok(await call("GET", r.url, undefined, member), 410);
+  ok(await call("PROPFIND", `/dav/principals/${memberId}/`, "", member, { ...basic, depth: "0", "content-type": "application/xml" }), 401);
+  const icon = await app.inject({ method: "GET", url: "/apple-touch-icon.png" });
+  assert.equal(icon.statusCode, 200); assert.equal(icon.headers["content-type"], "image/png");
+});
+
 test("family sharing requires acceptance and read-only shares reject edits and disappear after revocation", async () => {
   const calendar = ok(await call("POST", "/api/calendars", { name: "Family" })).id;
   const event = ok(await call("POST", "/api/events", { title: "Family lunch", calendar_id: calendar, start: 1793520000000, end: 1793523600000 })).id;
