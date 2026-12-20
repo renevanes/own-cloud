@@ -364,6 +364,8 @@ public class BenodigdhedenTest {
             Endpoints.AANBIEDERS = Json.str(env, "EIGEN_AANBIEDERS_URL");
             Endpoints.UPCLOUD = Json.str(env, "EIGEN_UPCLOUD_API");
             Endpoints.EXOSCALE = Json.str(env, "EIGEN_EXO_API");
+            // Nooit de echte GitHub: voorstel #12 bestaat daar echt (en is samengevoegd).
+            Endpoints.GITHUB = Json.str(inf, "base") + "/github";
             final String dienst = Json.str(inf, "dienst");
             Aanbieder.reach = url -> dienst;
             Aanbieder.plainSmtp = SmtpCheck.Security.NONE;
