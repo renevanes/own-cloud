@@ -1,1 +1,0 @@
-De app staat nu op hetzelfde basisframework als René Tools, zodat verbeteringen daaruit later makkelijk meekomen
