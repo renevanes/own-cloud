@@ -1,0 +1,45 @@
+name: Live-test bij een aanbieder
+# Met de hand te starten (Actions → Live-test bij een aanbieder → Run workflow). Gebruikt de sleutel uit de
+# repository-secrets (Settings → Secrets and variables → Actions): UPCLOUD_TOKEN en/of HCLOUD_TOKEN.
+# Eerst alleen lezen (scripts/live-check.ts); met "server" ook één server maken en weer weghalen
+# (scripts/live-server.ts, kleinste formaat, een paar cent). Geheimen worden nooit afgedrukt.
+on:
+  workflow_dispatch:
+    inputs:
+      aanbieder:
+        description: "Aanbieder"
+        type: choice
+        options: [upcloud, hetzner]
+        default: upcloud
+      regio:
+        description: "Regio (leeg = de eerste, bij UpCloud Amsterdam)"
+        type: string
+        default: ""
+      server:
+        description: "Ook een echte server maken en weer weghalen"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: live-test
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      AANBIEDER: ${{ inputs.aanbieder }}
+      REGIO: ${{ inputs.regio }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Sleutel controleren (alleen lezen)
+        run: npm run live-check -- "$AANBIEDER"
+      - name: Server maken, laten opstarten en weghalen
+        if: ${{ inputs.server }}
+        run: npm run live-server -- "$AANBIEDER" "$REGIO"

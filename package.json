@@ -18,6 +18,7 @@
     "adressen": "tsx src/adressen/main.ts",
     "adressen:cli": "tsx src/adressen/cli.ts",
     "live-check": "tsx scripts/live-check.ts",
+    "live-server": "tsx scripts/live-server.ts",
     "test:browser": "playwright test"
   },
   "keywords": [],

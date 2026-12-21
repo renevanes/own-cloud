@@ -1,0 +1,89 @@
+/**
+ * Eén echte server aanmaken en weer weghalen bij een aanbieder — voor beheerders van deze code, niet voor gebruikers.
+ * Aanvulling op scripts/live-check.ts (dat alleen leest). Kost een paar cent: het kleinste formaat, een paar minuten.
+ *
+ *   UPCLOUD_TOKEN=… npm run live-server -- upcloud [regio]
+ *   HCLOUD_TOKEN=…  npm run live-server -- hetzner [regio]
+ *
+ * Stappen: oude testservers (label cluster=live-test) opruimen → kleinste formaat kiezen → server maken met dezelfde
+ * code als de console (adapter.create) → wachten tot hij opstart (poort 22 bereikbaar) → weghalen (adapter.destroy) →
+ * controleren dat hij weg is. Weghalen gebeurt altijd, ook als een stap misgaat. Geheimen worden nooit afgedrukt.
+ * Draait ook als GitHub Action "Live-test bij een aanbieder" (.github/workflows/live-test.yml).
+ */
+import net from "node:net";
+import { getAdapter } from "../src/cluster/adapters.js";
+import type { Provider } from "../src/cluster/adapters/types.js";
+
+const env = (k: string) => process.env[k]?.trim() || "";
+const fieldsFor: Record<string, () => Record<string, string> | null> = {
+  upcloud: () => env("UPCLOUD_TOKEN") ? { token: env("UPCLOUD_TOKEN") } : null,
+  hetzner: () => env("HCLOUD_TOKEN") ? { token: env("HCLOUD_TOKEN") } : null,
+};
+const CLUSTER = "live-test";
+const t0 = Date.now();
+const log = (s: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)}s] ${s}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const id = process.argv[2] ?? "upcloud";
+const fields = fieldsFor[id]?.();
+const adapter = getAdapter(id);
+if (!adapter?.servers || !fields) {
+  console.log(`${id}: onbekend of geen sleutel gezet (zie bovenaan scripts/live-server.ts)`);
+  process.exit(2);
+}
+const region = process.argv[3] || adapter.servers.regions[0].id;
+
+function port22(ip: string, ms = 4000): Promise<boolean> {
+  return new Promise((res) => {
+    const s = net.connect({ host: ip, port: 22, timeout: ms });
+    s.once("connect", () => { s.destroy(); res(true); });
+    s.once("timeout", () => { s.destroy(); res(false); });
+    s.once("error", () => res(false));
+  });
+}
+
+async function cleanup(p: Provider) {
+  const old = await p.list(CLUSTER);
+  for (const s of old) { log(`Oude testserver ${s.nodeId || s.serverId} weghalen`); await p.destroy(s.serverId); }
+  return old.length;
+}
+
+let ok = true;
+const p = adapter.servers.create(fields);
+let serverId: string | undefined;
+try {
+  await cleanup(p);
+  const sizes = await adapter.servers.fetchSizes(fields, region);
+  if (!sizes.length) throw new Error(`Geen formaten in ${region}`);
+  const size = sizes[0].size;
+  log(`${adapter.name}: server maken in ${region}, formaat ${size} (${sizes[0].label})`);
+  const node = "n" + Date.now().toString(36);
+  const info = await p.create({ cluster: CLUSTER, nodeId: node, kind: "witness", region, size, userData: "#cloud-config\nruncmd:\n  - echo eigen-cloud-live-test\n" });
+  serverId = info.serverId;
+  log(`✓ Aangemaakt: IPv4 ${info.ipv4 ?? "nog geen"}, IPv6 ${info.ipv6 ? "ja" : "nee"}, land ${info.country ?? "?"}`);
+  if (!info.ipv4) { ok = false; log("✗ Geen publiek IPv4-adres gekregen"); }
+  const listed = (await p.list(CLUSTER)).some((s) => s.serverId === serverId && s.nodeId === node);
+  log(`${listed ? "✓" : "✗"} Terug te vinden met het label cluster=${CLUSTER}`);
+  if (!listed) ok = false;
+  if (info.ipv4) {
+    let up = false;
+    for (let i = 0; i < 60 && !up; i++) { up = await port22(info.ipv4); if (!up) await sleep(5000); }
+    log(`${up ? "✓ Opgestart (SSH-poort bereikbaar)" : "✗ Na 5 minuten nog niet bereikbaar op poort 22"}`);
+    if (!up) ok = false;
+  }
+} catch (e) {
+  ok = false;
+  log(`✗ ${(e as Error).message.slice(0, 300)}`);
+} finally {
+  try {
+    if (serverId) { log("Server weghalen"); await p.destroy(serverId); }
+    const left = (await p.list(CLUSTER)).length;
+    log(left ? `✗ Er staan nog ${left} testservers; haal ze weg in het beheer van ${adapter.name}` : "✓ Weggehaald, er staat niets meer");
+    if (left) ok = false;
+  } catch (e) {
+    ok = false;
+    log(`✗ Weghalen lukte niet: ${(e as Error).message.slice(0, 300)}. Kijk in het beheer van ${adapter.name} of er nog een server "${CLUSTER}-…" staat.`);
+  }
+}
+console.log(ok ? "\nAlles in orde." : "\nEr ging iets mis (✗ hierboven).");
+process.exit(ok ? 0 : 1);
