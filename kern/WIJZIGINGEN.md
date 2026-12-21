@@ -1,5 +1,10 @@
 # Wijzigingen van de kern
 
+## 2.2.0 (20-12-2026)
+- `Embedden` en `EmbedAanbieder`: teksten omzetten naar getallen met één model voor al je apps. Eén app heeft het
+  model en biedt het aan (`Embedden.aanbieden`, `Embedden.toestaan` met pakket en SHA-256 van het certificaat); andere
+  apps vragen het met `Embedden.vraag`. Alleen toegelaten apps, alles op de telefoon. Tools biedt zijn zoekmodel aan.
+
 ## 2.1.0 (20-12-2026)
 - Nieuwe onderdelen (alleen toevoegingen, het contract blijft): `Voorlezen` en `Zinnen` (de stem van de telefoon, zin
   voor zin), `Scherm` (scherm aan, balkkleur, delen, trillen), `Snelkoppeling`, `Doorgeven` (melden via een eigen

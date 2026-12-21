@@ -6,14 +6,9 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
-import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
-import android.security.keystore.KeyProperties;
-
-import java.security.KeyStore;
 
 import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
@@ -55,31 +50,10 @@ final class Biometrics {
     static void forget(Context c) {
         Prefs.setStr(c, "bio.data", null);
         Prefs.setStr(c, "bio.iv", null);
-        try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            ks.deleteEntry(ALIAS);
-        } catch (Exception ignored) {
-            // er was geen sleutel
-        }
+        Keystore.delete(ALIAS);
     }
 
-    private static SecretKey key(boolean create) throws Exception {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(ALIAS)) return (SecretKey) ks.getKey(ALIAS, null);
-        if (!create) return null;
-        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setUserAuthenticationRequired(true)
-                .setInvalidatedByBiometricEnrollment(true);
-        if (Build.VERSION.SDK_INT >= 30) spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
-        g.init(spec.build());
-        return g.generateKey();
-    }
+    private static SecretKey key(boolean create) throws Exception { return Keystore.aes(ALIAS, create, true); }
 
     /** Slaat {@code secret} op achter biometrie (vraagt één keer om je vingerafdruk). */
     static void enroll(Activity a, byte[] secret, Done done) {

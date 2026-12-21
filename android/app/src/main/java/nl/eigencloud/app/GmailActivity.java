@@ -19,7 +19,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -71,14 +70,8 @@ public final class GmailActivity extends Activity {
         Notify.channels(this);
         backend = GmailBackend.get(this);
         if (GmailBackend.configured(this)) GmailJob.schedule(this);
-        web = new WebView(this);
-        setContentView(web);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setBlockNetworkLoads(false);
+        web = Assets.webView(this);
+        web.getSettings().setBlockNetworkLoads(false);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {

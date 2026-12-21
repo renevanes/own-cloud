@@ -107,36 +107,16 @@ final class Updater {
 
     /** Klein bestand ophalen en omleidingen volgen (alleen https). */
     private static byte[] getFollowing(String url, int max) throws IOException {
-        for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(15_000);
-            c.setReadTimeout(20_000);
-            try {
-                int st = c.getResponseCode();
-                if (st >= 300 && st < 400) {
-                    String loc = c.getHeaderField("location");
-                    if (loc == null || !loc.startsWith("https://")) throw new IOException("Ongeldige omleiding");
-                    url = loc;
-                    continue;
-                }
-                if (st == 404) throw new IOException("Geen release gevonden op GitHub (is de repository openbaar?)");
-                if (st != 200) throw new IOException("GitHub antwoordt " + st);
-                try (InputStream in = c.getInputStream()) {
-                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int k;
-                    while ((k = in.read(buf)) > 0) {
-                        if (out.size() + k > max) throw new IOException("update-informatie te groot");
-                        out.write(buf, 0, k);
-                    }
-                    return out.toByteArray();
-                }
-            } finally {
-                c.disconnect();
-            }
+        File tmp = File.createTempFile("info", null);
+        try {
+            fetch(url, null, null, null, tmp, max);
+            try (FileInputStream in = new FileInputStream(tmp)) { return Bytes.readAll(in); }
+        } catch (NotFound e) {
+            throw new IOException("Geen release gevonden op GitHub (is de repository openbaar?)");
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
         }
-        throw new IOException("Te veel omleidingen");
     }
 
     private static Release newestRegistryOrCloud(Context c) throws IOException {
@@ -208,69 +188,62 @@ final class Updater {
         downloadUrl(REGISTRY + "/v2/" + BuildConfig.UPDATE_IMAGE + "/blobs/" + digest, tok, digest, out, max);
     }
 
-    /** Downloaden met omleidingen; het token gaat alleen naar ghcr.io. Controleert de SHA-256. */
     private static void downloadUrl(String url, String tok, String digest, File out, long max) throws IOException {
-        for (int hop = 0; hop < 5; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(20_000);
-            c.setReadTimeout(60_000);
-            if (tok != null && url.startsWith(REGISTRY)) c.setRequestProperty("authorization", "Bearer " + tok);
-            int st = c.getResponseCode();
-            if (st >= 300 && st < 400) {
-                String loc = c.getHeaderField("location");
-                c.disconnect();
-                if (loc == null || !loc.startsWith("https://")) throw new IOException("Ongeldige omleiding");
-                url = loc;
-                continue;
-            }
-            if (st != 200) { c.disconnect(); throw new IOException("Downloaden mislukt (" + st + ")"); }
-            MessageDigest sha;
-            try { sha = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e); }
-            long n = 0;
-            try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
-                byte[] buf = new byte[256 * 1024];
-                int k;
-                while ((k = in.read(buf)) > 0) {
-                    n += k;
-                    if (n > max) throw new IOException("Bestand groter dan verwacht");
-                    sha.update(buf, 0, k);
-                    os.write(buf, 0, k);
-                }
-            } finally {
-                c.disconnect();
-            }
-            // De verwachte SHA-256 komt uit update.json of (bij ghcr.io) uit de naam van de blob.
-            if (!("sha256:" + Bytes.hex(sha.digest())).equals(digest)) throw new IOException("Controle van de download mislukt (SHA-256 klopt niet)");
-            return;
-        }
-        throw new IOException("Te veel omleidingen");
+        fetch(url, tok == null ? null : "Bearer " + tok, REGISTRY, digest, out, max);
     }
 
     private static void downloadFromCloud(Release r, File out) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(r.viaCloud.base + "/app/eigen-cloud.apk").openConnection();
-        try {
-            c.setConnectTimeout(20_000);
-            c.setReadTimeout(60_000);
-            c.setRequestProperty("authorization", "Bearer " + r.viaCloud.token());
-            if (c.getResponseCode() != 200) throw new IOException("Downloaden van je cloud mislukt (" + c.getResponseCode() + ")");
-            MessageDigest sha;
-            try { sha = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e); }
-            try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
-                byte[] buf = new byte[256 * 1024];
-                int k;
-                long n = 0;
-                while ((k = in.read(buf)) > 0) {
-                    n += k;
-                    if (n > 200L * 1024 * 1024) throw new IOException("Bestand groter dan verwacht");
-                    sha.update(buf, 0, k);
-                    os.write(buf, 0, k);
+        String base = r.viaCloud.base;
+        fetch(base + "/app/eigen-cloud.apk", "Bearer " + r.viaCloud.token(), base, r.apkDigest, out, 200L * 1024 * 1024);
+    }
+
+    private static final class NotFound extends IOException {
+        NotFound() { super("Niet gevonden (404)"); }
+    }
+
+    /**
+     * Downloaden naar {@code out}, met omleidingen (alleen https) en hooguit {@code max} bytes. {@code auth} gaat alleen
+     * mee naar adressen die met {@code authFor} beginnen (dus niet naar de opslag waar ghcr.io naar doorstuurt). Met
+     * {@code digest} ("sha256:…") wordt de download gecontroleerd.
+     */
+    private static void fetch(String url, String auth, String authFor, String digest, File out, long max) throws IOException {
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            try {
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(20_000);
+                c.setReadTimeout(60_000);
+                if (auth != null && url.startsWith(authFor)) c.setRequestProperty("authorization", auth);
+                int st = c.getResponseCode();
+                if (st >= 300 && st < 400) {
+                    String loc = c.getHeaderField("location");
+                    if (loc == null || !loc.startsWith("https://")) throw new IOException("Ongeldige omleiding");
+                    url = loc;
+                    continue;
                 }
+                if (st == 404) throw new NotFound();
+                if (st != 200) throw new IOException("Downloaden mislukt (" + st + ")");
+                MessageDigest sha;
+                try { sha = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e); }
+                long n = 0;
+                try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
+                    byte[] buf = new byte[256 * 1024];
+                    int k;
+                    while ((k = in.read(buf)) > 0) {
+                        n += k;
+                        if (n > max) throw new IOException("Bestand groter dan verwacht");
+                        sha.update(buf, 0, k);
+                        os.write(buf, 0, k);
+                    }
+                }
+                // De verwachte SHA-256 komt uit update.json of (bij ghcr.io) uit de naam van de blob.
+                if (digest != null && !("sha256:" + Bytes.hex(sha.digest())).equals(digest)) throw new IOException("Controle van de download mislukt (SHA-256 klopt niet)");
+                return;
+            } finally {
+                c.disconnect();
             }
-            if (!("sha256:" + Bytes.hex(sha.digest())).equals(r.apkDigest)) throw new IOException("Controle van de download mislukt (SHA-256 klopt niet)");
-        } finally {
-            c.disconnect();
         }
+        throw new IOException("Te veel omleidingen");
     }
 
     // ───────── Installeren ─────────

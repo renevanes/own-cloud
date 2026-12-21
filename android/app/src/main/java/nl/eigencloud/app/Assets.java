@@ -1,8 +1,11 @@
 package nl.eigencloud.app;
 
+import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +20,24 @@ final class Assets {
     private Assets() {}
 
     static final String ORIGIN = "https://appassets.androidplatform.net";
+
+    /**
+     * Een WebView als inhoud van {@code a}, met dezelfde veilige instellingen voor elk scherm van de app: JavaScript en
+     * opslag aan, geen toegang tot bestanden op de telefoon, video pas na een tik, en "EigenCloudApp/versie" in de
+     * User-Agent (zo weet je cloud dat de app vraagt).
+     */
+    static WebView webView(Activity a) {
+        WebView web = new WebView(a);
+        a.setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setUserAgentString(s.getUserAgentString() + " EigenCloudApp/" + BuildConfig.VERSION_NAME);
+        return web;
+    }
 
     static boolean ours(Uri u) {
         return u != null && "https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost());

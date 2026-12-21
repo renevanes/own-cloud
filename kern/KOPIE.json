@@ -1,21 +1,23 @@
 {
  "bestanden": {
   "BIJDRAGEN.md": "058b3941b1d34de9d1901a3533b1ad8fdff336137aa91cd74bbf44fcb356104d",
-  "LEESMIJ.md": "9e2540b8c05c5fe04b2f9476ef418c6a80997d252ca52a88029f309664195641",
-  "OVERSTAPPEN.md": "2b05b128ae541a9ee632a848420d13b7e4d15cd007db13fd16d59d4096798e07",
-  "ROUTEKAART.md": "08fa611a26897b65fb24dc77b8ba53a425ccd29b2c4113ccd2aa6d10470f1f0f",
-  "VERSION": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c",
-  "WIJZIGINGEN.md": "d6488a88d4a98b76e330a692debf84b1812a26a30067b68e71c013ef10f0d5af",
+  "LEESMIJ.md": "055fe36bb42913f964a5b696f54d21e01c389146f373754313e791dc18e42a45",
+  "OVERSTAPPEN.md": "a4767e6d4dec50742ff3e0e0c630dd74b233c4a8c49cdbf12096d28eec694801",
+  "ROUTEKAART.md": "ef6c7675f7b6a9ceb9eaf3fd8b8f8dbd84cf4866631205b0b64d33d3e2fee486",
+  "VERSION": "c4a2383a03bdb6739d16a0e24058e4b9c7da4e63d203e0be2f448868cc03c530",
+  "WIJZIGINGEN.md": "a46b130f5433d256d86d9d7d49458d331742b746c9cf299cabb170322224ac8a",
   "hulp/kopie.py": "5f5d3a402dad9173a9ab31961c9199bc3b3c017fab1f587b42a2a6da8a0b4516",
   "hulp/updatelijst.py": "14cb27f3152265f808ef8d19a7191573321ef2e7bd26856c7a9f440baf2fd3e0",
   "hulp/vensters.html": "7d85f39c713a3241dfd6f37e10bc6c5510a468f4465b92d1144c63e80a46c6c8",
   "hulp/web.py": "fccd292109a56a0f7477f87fd54a8d034be57631492caab2f8cc16239d5c9e93",
   "java/nl/rene/kern/Diagnose.java": "93f17e11cb6ed8eb66dff9ef4065321c291d01c47dc6e50ab4cfe5ebcb469564",
-  "java/nl/rene/kern/Doorgeven.java": "cbf8ffcc6dcc29d74ddae10598c8b943f8ae39524c8bf6287bc37b921d8793f6",
+  "java/nl/rene/kern/Doorgeven.java": "d35e9ebde7ca5c02f94c3a49f4f141f3d98a1b85e65763ba3fe1b05b586ec635",
   "java/nl/rene/kern/Doorwerken.java": "1c6904c0aa614d0ce38c305b1600e4ba17198c87df1252de7adfecf52efd39c2",
+  "java/nl/rene/kern/EmbedAanbieder.java": "5861edc4da3cbf1aa51e642841cbf45dcedbf02659fb3d7c70a1da10c550d1ac",
+  "java/nl/rene/kern/Embedden.java": "d249dcbfd60767e81bc1d402fb3c16d66578f8c39613b3ba27b2685915f536d5",
   "java/nl/rene/kern/FoutInstellingen.java": "5e6309439396d8850fe2528ae71736fa3b0f63a0a718407f3fb7eac2a55b79cf",
   "java/nl/rene/kern/JsonFileStore.java": "4f05f7401aa7ea2b5e5fa7ff2dacdfe9d2cd965033c76d4d39439300e125af5e",
-  "java/nl/rene/kern/Kern.java": "b8ad07fee6acb974421ca8ec3000ae4b17d9c50ca57d5b4f67bc2a07c7b64fd7",
+  "java/nl/rene/kern/Kern.java": "a735a910c22a105ce29ba289b964e7ef7d56efc75d2fb41185197efb16a1156b",
   "java/nl/rene/kern/LijstPagina.java": "03053f8f13d0fd86b02c6e797d71173f9c22c623afd75d36a4863c600aaa5e8e",
   "java/nl/rene/kern/Lock.java": "b17e712f05caea2d8a803c317b987ad81699c11f36847cacceaab8f1836ba1d2",
   "java/nl/rene/kern/Logboek.java": "3075e0d9631386d8ed9e23782be3ee380717546de052ad05a80f3c61e074965e",
@@ -38,6 +40,7 @@
   "java/nl/rene/kern/ZoekWoorden.java": "69c013235d0291baf8ef5e762001b64a248016f8efcdbbc1a894c7578678d970",
   "tests/jvm/nl/rene/kern/DoorgevenTest.java": "a5fc3acc98173bd426007c5b2e6f7e50b3e3d85930cdd85bb7199fe05bf5be11",
   "tests/jvm/nl/rene/kern/DoorwerkenTest.java": "e79230213b013d65e1912dffaf1d5499684595859752fa5cf36debde0dc3b127",
+  "tests/jvm/nl/rene/kern/EmbeddenTest.java": "a23198b76d4161216f9695388d68f741d21430e8a30d154efc2978c572ddbfe6",
   "tests/jvm/nl/rene/kern/KernTest.java": "ec5ae07385319778d9d068755b95aa2e8cb34c9fa86b754e5504122c1ec89fc0",
   "tests/jvm/nl/rene/kern/LijstPaginaTest.java": "b23b4f01d10a697d71096d83947a564b6a1d41178fb638b1469e20e0a095c6ef",
   "tests/jvm/nl/rene/kern/LockCryptoTest.java": "4f2d930ca72fcdcf690a8bda3b4b118e60034c80877a183868fabbb4324af22e",
@@ -61,6 +64,6 @@
   "web/volgorde.txt": "b30db52a1c41098aeb5edbaadca3457cba5a5c10ca40e5957eb6073deeafb99c"
  },
  "bron": "renevanes/renes-tools",
- "commit": "1b7d2c59cd08ac244b67f30d873d8290c64ad59a",
- "versie": "2.1.0"
+ "commit": "dd8ed430868879680d7dbdeff519f385768f0354",
+ "versie": "2.2.0"
 }

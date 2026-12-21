@@ -54,7 +54,7 @@ public final class Doorgeven {
         } finally { if (c != null) c.disconnect(); }
     }
 
-    private static boolean opHoofddraad() {
+    static boolean opHoofddraad() {
         try { return android.os.Looper.getMainLooper() != null && android.os.Looper.myLooper() == android.os.Looper.getMainLooper(); }
         catch (Throwable e) { return false; }
     }
