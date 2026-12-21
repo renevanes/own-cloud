@@ -26,6 +26,7 @@ andere apps over. Tot die tijd werkt geen agent in Spelletjes, Eigen Cloud of Sc
 | Snelkoppeling naar een onderdeel op het startscherm | Spelletjes (per spel), Tools (Opdracht geven) | ja (`Snelkoppeling`, 2.1.0; Tools gebruikt hem) | klaar |
 | Kleine brugfuncties: scherm aan houden, balkkleur, tekst delen, JSON opslaan/openen | Spelletjes, Tools | ja (`Scherm`, 2.1.0), behalve JSON opslaan/openen (heeft het resultaat van de bestandskiezer van de app nodig) | klaar |
 | Doorwerken op de achtergrond, voortgang | Tools | ja | klaar |
+| Embedden met lokale AI (één model voor alle apps) | Tools (Slim zoeken) | ja (`Embedden`, 2.2.0: Tools rekent, andere apps vragen het; keuze van Rene, 20-12-2026) | klaar |
 | Http/Json-hulpjes, DNS via HTTPS, GitHub-client | Eigen Cloud (`core`) | deels (in `Updater`/`Statistiek`) | nee, alleen Eigen Cloud |
 | Kinderprofielen, speeltijd, spellen, lessen, clouddiensten | Spelletjes, Schakel, Eigen Cloud | nee | nee: hoort bij de app |
 

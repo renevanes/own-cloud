@@ -17,7 +17,6 @@ import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -70,14 +69,7 @@ public final class OnPhoneActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Notify.channels(this);
-        web = new WebView(this);
-        setContentView(web);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        web = Assets.webView(this);
         web.setWebViewClient(new Client());
         web.addJavascriptInterface(new Bridge(), "EigenDevice");
         web.loadUrl(Assets.ORIGIN + "/telefoon.html" + validHash(getIntent().getStringExtra(EXTRA_HASH)));

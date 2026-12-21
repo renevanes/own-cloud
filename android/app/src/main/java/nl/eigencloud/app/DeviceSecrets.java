@@ -2,16 +2,12 @@ package nl.eigencloud.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 
 import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
@@ -43,18 +39,7 @@ public final class DeviceSecrets {
 
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE); }
 
-    private static synchronized SecretKey key() throws GeneralSecurityException, IOException {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(ALIAS)) return (SecretKey) ks.getKey(ALIAS, null);
-        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        g.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build());
-        return g.generateKey();
-    }
+    private static synchronized SecretKey key() throws GeneralSecurityException, IOException { return Keystore.aes(ALIAS, true, false); }
 
     /** Versleutelt {@code value} voor {@code name}: base64(iv ‖ ciphertext+tag). */
     public static String encrypt(String name, String value) throws GeneralSecurityException, IOException {
@@ -102,12 +87,6 @@ public final class DeviceSecrets {
     /** Alles wissen (opnieuw instellen van de app). */
     public static void clear(Context c) {
         prefs(c).edit().clear().apply();
-        try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            ks.deleteEntry(ALIAS);
-        } catch (GeneralSecurityException | IOException | RuntimeException ignored) {
-            // er was geen sleutel
-        }
+        Keystore.delete(ALIAS);
     }
 }

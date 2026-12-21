@@ -18,7 +18,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -120,14 +119,7 @@ public final class DienstActivity extends Activity {
         }
         dienst = Uri.parse(base);
         setTitle("Beheer " + dienst.getHost());
-        web = new WebView(this);
-        setContentView(web);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " EigenCloudApp/" + BuildConfig.VERSION_NAME);
+        web = Assets.webView(this);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { currentUrl = url == null ? "" : url; }
@@ -226,15 +218,9 @@ public final class DienstActivity extends Activity {
         return "dienst:" + Bytes.sha256Hex(origin.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)).substring(0, 32);
     }
 
-    private static KeyStore keyStore() throws Exception {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        return ks;
-    }
-
     /** De publieke sleutel (SPKI, DER) als base64; maakt het sleutelpaar aan als het er nog niet is. */
     private String publicKey() throws Exception {
-        KeyStore ks = keyStore();
+        KeyStore ks = Keystore.open();
         String alias = alias();
         if (ks.containsAlias(alias)) {
             Certificate cert = ks.getCertificate(alias);
@@ -254,7 +240,7 @@ public final class DienstActivity extends Activity {
     }
 
     private void forgetKey() {
-        try { keyStore().deleteEntry(alias()); } catch (Exception ignored) { /* er was geen sleutel */ }
+        Keystore.delete(alias());
     }
 
     private void sign(String challenge) {
@@ -262,7 +248,7 @@ public final class DienstActivity extends Activity {
         if (challenge == null || !challenge.matches("[A-Za-z0-9_=-]{8,512}")) { deliver("eigenDienstSigned", null, "Ongeldige inlogvraag"); return; }
         final Signature sig;
         try {
-            KeyStore ks = keyStore();
+            KeyStore ks = Keystore.open();
             PrivateKey key = (PrivateKey) ks.getKey(alias(), null);
             if (key == null) { deliver("eigenDienstSigned", null, "Deze telefoon is nog niet gekoppeld aan deze dienst"); return; }
             sig = Signature.getInstance("SHA256withECDSA");

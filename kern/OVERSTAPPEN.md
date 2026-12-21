@@ -48,6 +48,13 @@ repository; Tools zelf verandert er niet door.
   in plaats van `web.zip`.
 - **Eigen Cloud**: `WachtzinKluis` leest de bestaande kluis (zelfde formaat, extra gegevens "vault"); stil installeren met
   `Updater.stilToestaan(true)`. Http/Json/DNS/GitHub uit de eigen `core` blijven daar.
+- **Lokale AI (elke app, sinds 2.2.0)**: wil een app zoeken op betekenis, dan downloadt hij geen eigen model maar vraagt
+  hij Tools (`Embedden.vraag(c, "nl.rene.tools", "F7:8F:8F:09:83:20:FB:85:37:2E:4A:35:A4:5E:44:84:29:B3:CF:F3:33:E2:AD:30:E3:A7:1F:2D:75:AC:CC:C7", …)`
+  = het certificaat van Tools, zoals in `publish.sh`; met de `<queries>`-regel uit `LEESMIJ.md`). `BEZIG` = Tools
+  gebruikt het model zelf (de assistent, de zoekindex): later opnieuw proberen. Tools laat alleen
+  apps toe die in `EmbedVoorApps.APPS` staan (pakket + SHA-256 van het certificaat): een nieuwe app daar toevoegen is
+  een wijziging in Tools (`BIJDRAGEN.md`). Spelletjes en Eigen Cloud staan er al in. Zonder Tools of zonder model geeft
+  het een foutcode; de app laat dan zien dat zoeken op betekenis niet kan.
 
 ## Een nieuwere kern
 Zelfde stap 1 opnieuw (de kopie wordt vervangen), lees `WIJZIGINGEN.md` vanaf je oude versie, en pas het contract aan

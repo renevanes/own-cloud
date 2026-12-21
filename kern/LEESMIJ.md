@@ -75,6 +75,16 @@ repository kan worden, of dat een andere app hem kan overnemen.
   klaargezette update zonder tik installeren (Android 12+, niet met de app in beeld). Standaard uit; Tools zet het nooit aan.
 - `WachtzinKluis`: een bestand versleuteld met een wachtwoordzin (PBKDF2 + AES-GCM), met openen via een bewaarde
   sleutel voor de vingerafdruk.
+- `Embedden` (sinds 2.2.0): teksten omzetten naar vectoren met één model voor al je apps. De app met het model zet
+  `Embedden.aanbieden(motor, mag)` en per toegelaten app `Embedden.toestaan(pakket, sha256)`, en in zijn manifest
+  `<provider android:name="nl.rene.kern.EmbedAanbieder" android:authorities="<pakket>.kern.embedden" android:exported="true" />`.
+  Een andere app vraagt `Embedden.vraag(c, "<pakket van de aanbieder>", "<SHA-256 van zijn certificaat>", teksten, dims)`
+  (niet op de hoofddraad; de teksten gaan alleen naar precies die app, ook als een andere app de naam opeist) met in
+  zijn manifest `<queries><provider android:authorities="<pakket van de aanbieder>.kern.embedden" /></queries>`. De
+  uitkomst noemt het model (`model`): vectoren van een ander model zijn niet te vergelijken. Grenzen: `MAX_TEKSTEN`,
+  `MAX_TEKST`, `MAX_SAMEN`, dims 32–1024. Foutcodes (`GEEN_AANBIEDER`, `GEWEIGERD`, `UIT`, `GEEN_MODEL`, `BEZIG` (de
+  aanbieder gebruikt het model zelf: later opnieuw), `ONGELDIG`, `HOOFDDRAAD`, `MISLUKT`): de tekst maakt de app.
+  De aanbieder roept `toestaan` vóór `aanbieden` aan: tot dan wacht een vraag hooguit 5 seconden. Tools biedt zijn zoekmodel aan (`EmbedVoorApps`).
 
 ## Versie bijhouden
 - Patch: een fout opgelost, niets anders voor de app. Minor: iets bij, de app hoeft niets. Hoofd: de app moet iets
