@@ -1,1 +1,0 @@
-Onder de motorkap opgeruimd: het basisframework is bijgewerkt en de app doet een paar dingen nu op één plek in plaats van op meerdere

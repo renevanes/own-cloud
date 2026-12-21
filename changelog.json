@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.42",
+    "date": "2026-12-21",
+    "changes": [
+      "Onder de motorkap opgeruimd: het basisframework is bijgewerkt en de app doet een paar dingen nu op één plek in plaats van op meerdere"
+    ]
+  },
+  {
     "version": "1.41",
     "date": "2026-12-20",
     "changes": [
