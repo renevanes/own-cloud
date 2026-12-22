@@ -5,11 +5,11 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
 import { config } from "../config.js";
 import { requireAuth, uid } from "../auth.js";
-import { getUser } from "../users.js";
+import { getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
-import { compose, deliverPrepared, senderFor, type OutgoingMail } from "./send.js";
+import { compose, deliverPrepared, neverConnected, senderFor, type OutgoingMail } from "./send.js";
 import { storeRawMessage } from "./store.js";
 import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
@@ -88,8 +88,7 @@ export async function processOutbox(id: string) {
         if (!runtime.isLeader()) return;
         const err = e as Error & { responseCode?: number; code?: string; command?: string };
         // A connection loss after DATA has an unknown outcome; never retry it automatically.
-        const beforeConnection = ["EDNS", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"].includes(err.code ?? "");
-        const status = err.responseCode && err.responseCode >= 500 ? "failed" : err.responseCode || beforeConnection ? "retry" : "uncertain";
+        const status = err.responseCode && err.responseCode >= 500 ? "failed" : err.responseCode || neverConnected(err) ? "retry" : "uncertain";
         db.prepare("UPDATE mail_delivery SET status=?,error=?,updated=? WHERE outbox_id=? AND address=?").run(status, err.message.slice(0, 1000), Date.now(), id, d.address);
       }
     }
@@ -134,6 +133,15 @@ export function outboxRoutes(app: FastifyInstance) {
       .run(req.body.delivered ? "sent" : "pending", req.params.id, req.body.address);
     if (!result.changes) return reply.code(409).send({ error: "Deze ontvanger wacht niet op controle" });
     db.prepare("UPDATE mail_outbox SET status='queued',next_attempt=0 WHERE id=?").run(req.params.id); return { ok: true };
+  });
+  /** Niet meer versturen, of een afgehandeld bericht uit de lijst halen. De kopie in Verzonden blijft staan. */
+  app.delete<{ Params: { id: string } }>("/api/mail/outbox/:id", async (req, reply) => {
+    const row = db.prepare("SELECT id,raw_path,status FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as Outbox | undefined;
+    if (!row) return reply.code(404).send({ error: "Niet gevonden" });
+    if (row.status === "processing" || running.has(row.id)) return reply.code(409).send({ error: "Dit bericht wordt net verstuurd. Probeer het zo nog eens." });
+    db.prepare("DELETE FROM mail_outbox WHERE id=?").run(row.id);
+    removeUnreferencedFiles([row.raw_path]);
+    return { ok: true };
   });
   app.get("/api/mail/drafts", async (req) => db.prepare("SELECT id,mail,updated FROM mail_drafts WHERE user_id=? ORDER BY updated DESC").all(uid(req)).map((r: any) => ({ ...r, mail: JSON.parse(r.mail) })));
   app.put<{ Params: { id: string }; Body: any }>("/api/mail/drafts/:id", { schema: { body: mailInput } }, async (req, reply) => {

@@ -11,6 +11,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Annuleren en Sluiten zijn gewone knoppen: Enter in een veld kiest dan altijd de hoofdknop, nooit annuleren of verwijderen.
+$$('dialog button[value="cancel"]').forEach((b) => (b.onclick = () => b.closest("dialog").close("cancel")));
+
 const pendingRequests = new Map();
 async function api(path, opts = {}) {
   const headers = new Headers(opts.headers ?? {}), method = opts.method ?? "GET";
@@ -49,7 +52,7 @@ let me = null;
 const isOwner = () => !!me?.owner;
 const features = createFeatures({ api, esc, me: () => me, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); loadCalendar(); }
-  if (loaded.fotos) { const rows = await api("/api/albums"); $("#albumFilter").innerHTML = '<option value="">Geen album</option>' + rows.map((a) => `<option value="${a.id}">${esc(a.name)} (${a.count})</option>`).join(""); }
+  if (loaded.fotos) { const rows = await api("/api/albums"); fillAlbums(rows); }
 } });
 
 async function showLogin() {
@@ -336,11 +339,10 @@ function setAllDayInputs(allDay) {
 }
 $("#eventForm").elements.all_day.onchange = (e) => setAllDayInputs(e.target.checked);
 
-$("#eventForm").addEventListener("submit", async (e) => {
-  const action = e.submitter?.value;
-  if (action === "cancel") return;
-  e.preventDefault();
-  const f = e.target, id = f.elements.id.value;
+$("#eventForm").addEventListener("submit", (e) => { e.preventDefault(); eventAction("save"); });
+$("#deleteEvent").onclick = () => eventAction("delete");
+async function eventAction(action) {
+  const f = $("#eventForm"), id = f.elements.id.value;
   try {
   if (action === "delete") {
     const occ = f.elements.occurrence.value;
@@ -361,7 +363,7 @@ $("#eventForm").addEventListener("submit", async (e) => {
   $("#eventDlg").close();
   loadCalendar();
   } catch (err) { $("#eventError").textContent = err.message; }
-});
+}
 
 async function initAgenda() {
   cal.calendars = await api("/api/calendars");
@@ -424,6 +426,12 @@ function showPhoto(i) {
   if (i > ph.items.length - 10) loadPhotos();
 }
 
+function fillAlbums(rows) {
+  $("#albumFilter").innerHTML = `<option value="">Alle albums</option>` + rows.map((a) => `<option value="${a.id}">${esc(a.name)} (${a.count})</option>`).join("");
+  $("#albumFilter").value = ph.album;
+  if (ph.album && !$("#albumFilter").value) { ph.album = $("#albumFilter").value = ""; loadPhotos(true); }
+}
+
 async function uploadFiles(files) {
   const list = [...files];
   let done = 0, added = 0, dup = 0;
@@ -441,7 +449,7 @@ async function uploadFiles(files) {
 async function initPhotos() {
   features.photos.tags(); features.photos.onSearch(() => loadPhotos(true));
   const albums = await api("/api/albums");
-  $("#albumFilter").innerHTML = `<option value="">Alle albums</option>` + albums.map((a) => `<option value="${a.id}">${esc(a.name)} (${a.count})</option>`).join("");
+  fillAlbums(albums);
   $("#photoFilter").onchange = (e) => { ph.filter = e.target.value; loadPhotos(true); };
   $("#albumFilter").onchange = (e) => { ph.album = e.target.value; loadPhotos(true); };
   $("#uploadInput").onchange = (e) => uploadFiles(e.target.files);
@@ -459,7 +467,7 @@ async function initPhotos() {
     $("#photoDlg").close(); loadPhotos(true);
   };
   document.addEventListener("keydown", (e) => {
-    if (!$("#photoDlg").open) return;
+    if (!$("#photoDlg").open || e.target.closest?.("input, textarea, select, video")) return; // pijltjes in een tekstveld horen bij de tekst
     if (e.key === "ArrowLeft") showPhoto(ph.index - 1);
     if (e.key === "ArrowRight") showPhoto(ph.index + 1);
   });
@@ -506,12 +514,15 @@ async function loadCluster() {
   const active = c.nodes.filter((n) => n.status !== "removed");
   foldNodes();
   const countries = [...new Set(active.map((n) => n.country).filter(Boolean))];
+  const data = active.filter((n) => n.kind === "data").length, witness = active.filter((n) => n.kind === "witness").length;
+  const priced = active.filter((n) => n.monthly_cost != null);
   $("#clusterSummary").innerHTML = [
     `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "😴 slaapt" : "🐌 wakker"}</span>`,
     `<span class="pill">Leider: <b>${esc(c.nodes.find((n) => n.isLeader)?.place ?? c.leader)}</b></span>`,
-    `<span class="pill">${active.filter((n) => n.kind === "data").length} dataservers, ${active.filter((n) => n.kind === "witness").length} witness</span>`,
+    `<span class="pill">${data} ${data === 1 ? "dataserver" : "dataservers"}${witness ? `, ${witness} ${witness === 1 ? "witness" : "witnesses"}` : ""}</span>`,
     `<span class="pill">${countries.map((x) => FLAGS[x] || x).join(" ")} ${countries.length} ${countries.length === 1 ? "land" : "landen"}</span>`,
-    `<span class="pill">${eur(c.monthlyCost)} / maand</span>`,
+    // Niet elke aanbieder geeft een prijs door; dan geen € 0,00 beweren.
+    priced.length ? `<span class="pill">${priced.length < active.length ? "vanaf " : ""}${eur(c.monthlyCost)} / maand</span>` : "",
     c.blobQueue ? `<span class="pill warn">${c.blobQueue} bestanden wachten op upload</span>` : "",
     c.recovery?.oldestPendingAt ? `<span class="pill warn">Oudste upload: ${fmtDate(c.recovery.oldestPendingAt)}</span>` : "",
     c.recovery ? `<span class="pill ${c.recovery.verified ? "ok" : "warn"}">Volledig herstel ${c.recovery.verified ? "gecontroleerd" : "nog niet bevestigd"}${c.recovery.verifiedAt ? " · " + fmtDate(c.recovery.verifiedAt) : ""}</span>` : "",
@@ -575,6 +586,7 @@ function choosePlacement(title, kind) {
       opts.map((p, i) => `<option value="${i}">${FLAGS[p.country] || ""} ${esc(p.provider)} / ${esc(p.region)} · ${esc(p.size)}</option>`).join("");
     $("#placeHint").textContent = "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.";
     const dlg = $("#placeDlg");
+    dlg.returnValue = ""; // anders telt Escape als de vorige keuze
     dlg.onclose = () => resolve(dlg.returnValue === "ok" ? ($("#placeSelect").value === "auto" ? "auto" : opts[Number($("#placeSelect").value)]) : null);
     dlg.showModal();
   });

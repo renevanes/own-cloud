@@ -209,7 +209,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
         detail: `${spf ? spf + " — " : ""}tijdens de proefperiode naast Gmail is dit nog niet nodig. Regel het voordat je overstapt.` });
     } else {
       checks.push({ id: "dns.spf", group: "Mail", title: "Afzender is toegestaan (SPF)", status: spfOk ? "ok" : "fail",
-        detail: spf ? spf : "Geen SPF-record: ontvangers zien je mail sneller als spam", fix: spfOk ? undefined : dnsFix, manual: spfOk || auto ? undefined : manualFor("", "TXT") });
+        detail: spf ? spf : "Geen SPF-record: ontvangers zien je mail sneller als spam", fix: spfOk ? undefined : dnsFix, manual: spfOk || auto ? undefined : manualFor("", "TXT").map((m) => ({ ...m, value: unquote(m.value) })) });
     }
 
     // DKIM

@@ -1,0 +1,7 @@
+Enter in een afspraak slaat hem op. Eerst werd Verwijderen gekozen.
+In een nieuw bericht ga je met Enter naar het volgende veld, en sluit je het venster, dan blijft je tekst bewaard bij Concepten.
+Mail aan jezelf of aan iemand anders in je cloud komt direct aan, ook als mail van buiten nog niet werkt.
+Kan een bericht niet weg omdat er geen verbinding is, dan probeert je cloud het later opnieuw. In Postvak uit kun je het versturen ook stoppen.
+Tijdmachine: het vroegste moment dat je kunt kiezen werkt nu ook.
+Foto's: pijltjestoetsen in het vakje voor tags bladeren niet meer naar een andere foto.
+Waar draai ik toont geen € 0,00 meer als de prijs niet bekend is.
