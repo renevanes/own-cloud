@@ -5,3 +5,4 @@ Kan een bericht niet weg omdat er geen verbinding is, dan probeert je cloud het 
 Tijdmachine: het vroegste moment dat je kunt kiezen werkt nu ook.
 Foto's: pijltjestoetsen in het vakje voor tags bladeren niet meer naar een andere foto.
 Waar draai ik toont geen € 0,00 meer als de prijs niet bekend is.
+Gezondheid: zolang je mail van en naar buiten nog niet hebt aangezet, telt dat niet meer als probleem.

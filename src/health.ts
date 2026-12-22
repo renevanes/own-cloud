@@ -160,6 +160,9 @@ const unquote = (v: string) => v.replace(/"\s*"/g, "").replace(/^"|"$/g, "");
 
 // ───────── Controles ─────────
 
+const NO_MX = "Geen MX-record gevonden";
+const NO_SPF = "Geen SPF-record: ontvangers zien je mail sneller als spam";
+
 async function txtOf(name: string) {
   return (await net.resolver.resolveTxt(name).catch(() => [] as string[][])).map((p) => p.join(""));
 }
@@ -186,7 +189,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
           : "Je mail komt nog bij Google binnen en wordt opgehaald (proefperiode)" });
     } else {
       checks.push({ id: "dns.mx", group: "Domein", title: "Mail komt bij jou binnen (MX)", status: mxOk ? "ok" : "fail",
-        detail: mxOk ? `MX wijst naar mail.${d}` : mx.length ? `MX wijst naar ${mx.map((m) => m.exchange).join(", ")}` : "Geen MX-record gevonden",
+        detail: mxOk ? `MX wijst naar mail.${d}` : mx.length ? `MX wijst naar ${mx.map((m) => m.exchange).join(", ")}` : NO_MX,
         fix: mxOk ? undefined : dnsFix, manual: mxOk || auto ? undefined : manualFor("", "MX") });
     }
 
@@ -209,7 +212,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
         detail: `${spf ? spf + " — " : ""}tijdens de proefperiode naast Gmail is dit nog niet nodig. Regel het voordat je overstapt.` });
     } else {
       checks.push({ id: "dns.spf", group: "Mail", title: "Afzender is toegestaan (SPF)", status: spfOk ? "ok" : "fail",
-        detail: spf ? spf : "Geen SPF-record: ontvangers zien je mail sneller als spam", fix: spfOk ? undefined : dnsFix, manual: spfOk || auto ? undefined : manualFor("", "TXT").map((m) => ({ ...m, value: unquote(m.value) })) });
+        detail: spf ? spf : NO_SPF, fix: spfOk ? undefined : dnsFix, manual: spfOk || auto ? undefined : manualFor("", "TXT").map((m) => ({ ...m, value: unquote(m.value) })) });
     }
 
     // DKIM
@@ -254,6 +257,16 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const relay = mailSettings().relay;
   checks.push({ id: "mail.relay", group: "Mail", title: "Uitgaande mail", status: relay ? "ok" : "warn",
     detail: relay ? `Via ${relay.replace(/\/\/[^@]*@/, "//")}` : "Rechtstreeks verzenden: werkt alleen als poort 25 open is, en verhuizen kost reputatie. Stel een relay in." });
+
+  // Mail van buiten is nooit ingericht (geen MX, SPF, DKIM-sleutel of relay): een keuze, geen storing. Dus geen rood; de regels
+  // blijven staan voor wie mail wil aanzetten. Beheert de cloud de DNS zelf, dan horen ze er te zijn en blijft het een probleem.
+  const by = (id: string) => checks.find((c) => c.id === id);
+  if (d && !auto && !trial && !relay && !dkimPublic() && by("dns.mx")?.detail === NO_MX && by("dns.spf")?.detail === NO_SPF) {
+    for (const id of ["dns.mx", "dns.spf", "dns.dkim", "dns.dmarc", "dns.ptr", "mail.relay"]) {
+      const c = by(id);
+      if (c && c.status !== "ok") { c.status = "skip"; c.detail = "Mail van en naar buiten staat nog uit. Dit is pas nodig als je die aanzet."; }
+    }
+  }
 
   // Gmail-koppeling
   const gmail = gmailCheck();
