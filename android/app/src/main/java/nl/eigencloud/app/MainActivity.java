@@ -2,6 +2,7 @@ package nl.eigencloud.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.Intent;
@@ -44,10 +45,6 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private volatile String currentUrl = "";
     private String pendingFlag;
-    /** De voorgekozen cloud zolang je er nog niet bent ingelogd. Pas na het inloggen is het jouw cloud (Prefs.CLOUD_URL). */
-    private volatile String preset;
-    /** Al vanzelf naar de voorgekozen cloud gegaan: "terug" vanaf het inlogscherm toont dan de andere keuzes. */
-    private volatile boolean presetTried;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -59,9 +56,9 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         web.addJavascriptInterface(new Phone(), "EigenPhone");
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, disposition, mime));
-        if (b != null) { preset = b.getString("preset"); presetTried = b.getBoolean("presetTried"); web.restoreState(b); }
+        if (b != null) web.restoreState(b);
         else open(getIntent());
-        if (b == null) invite(getIntent());
+        if (b == null && !invite(getIntent())) link(getIntent());
         // Altijd inplannen: ook zonder cloud (tijdens het opzetten) moet de app zichzelf bijwerken.
         SyncJob.schedule(this);
         WhatsNew.maybeShow(this);
@@ -71,7 +68,7 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
-        if (invite(i)) return; // de huidige pagina blijft staan; de console gaat erboven open
+        if (invite(i) || link(i)) return; // de huidige pagina blijft staan; de console gaat erboven open
         open(i);
     }
 
@@ -79,8 +76,6 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
-        out.putString("preset", preset);
-        out.putBoolean("presetTried", presetTried);
     }
 
     @Override
@@ -96,7 +91,6 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        adoptPreset(false);
         UpdateCheck.paused(this);
         CookieManager.getInstance().flush();
     }
@@ -109,8 +103,6 @@ public final class MainActivity extends Activity {
 
     private void open(Intent i) {
         String cloud = Prefs.cloudUrl(this);
-        preset = null;
-        presetTried = false;
         if (cloud == null) { web.loadUrl(Assets.ORIGIN + "/start.html"); return; }
         String hash = i != null ? i.getStringExtra(EXTRA_HASH) : null;
         String url = cloud + "/" + (hash != null && hash.startsWith("#") ? hash : "");
@@ -139,10 +131,52 @@ public final class MainActivity extends Activity {
         }
         Prefs.setStr(this, Prefs.INVITE_DIENST, dienst);
         Prefs.setStr(this, Prefs.INVITE_CODE, code);
-        Prefs.setStr(this, Prefs.PRESET_OFF, "1"); // je neemt een cloud bij deze aanbieder
         Toast.makeText(this, "Uitnodiging van " + Uri.parse(dienst).getHost(), Toast.LENGTH_SHORT).show();
         ConsoleActivity.open(this);
         return true;
+    }
+
+    /**
+     * Koppellink uit je eigen cloud (Instellingen, Telefoon): {@code eigencloud://verbinden?cloud=<https-adres, url-gecodeerd>}.
+     * Er staat alleen een adres in, geen wachtwoord of sleutel; inloggen doe je daarna zelf. Omdat iedereen zo'n link kan
+     * maken, vraagt de app altijd eerst of het adres klopt, en vervangt hij nooit een cloud die al verbonden is.
+     */
+    private boolean link(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
+        if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
+        Uri u = i.getData();
+        if (!"eigencloud".equals(u.getScheme()) || !"verbinden".equals(u.getHost())) return false;
+        String url = validDienst(u.getQueryParameter("cloud"));
+        if (url == null || url.indexOf('/', "https://".length()) >= 0) {
+            Toast.makeText(this, "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud.", Toast.LENGTH_LONG).show();
+            return true;
+        }
+        String host = url.substring("https://".length()), now = Prefs.cloudUrl(this);
+        if (now != null) {
+            Toast.makeText(this, now.equals(url) ? "Deze telefoon is al verbonden met " + host
+                    : "Deze telefoon is al verbonden met " + now.replaceFirst("^https?://", "") + ". Koppel hem eerst los bij Instellingen, Telefoon.", Toast.LENGTH_LONG).show();
+            return true;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("Verbinden met " + host + "?")
+                .setMessage("Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.")
+                .setPositiveButton("Verbinden", (d, w) -> new Thread(() -> {
+                    try {
+                        connectTo(url);
+                    } catch (IOException e) {
+                        main.post(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
+                    }
+                }).start())
+                .setNegativeButton("Annuleren", null)
+                .show();
+        return true;
+    }
+
+    /** Controleren of er een Eigen Cloud draait, hem onthouden en openen. Blokkeert: niet op de UI-thread. */
+    private void connectTo(String url) throws IOException {
+        CloudApi.probe(url);
+        Prefs.setStr(this, Prefs.CLOUD_URL, url);
+        main.post(() -> { SyncJob.schedule(this); web.loadUrl(url + "/"); });
     }
 
     /** Alleen een https-adres zonder inlognaam, query of anker; zonder / aan het eind. */
@@ -156,18 +190,8 @@ public final class MainActivity extends Activity {
         return "https://" + d.getHost().toLowerCase(java.util.Locale.ROOT) + (d.getPort() == -1 ? "" : ":" + d.getPort()) + path;
     }
 
-    /** Ingelogd bij de voorgekozen cloud: vanaf nu is het de cloud van deze app. */
-    private void adoptPreset(boolean loggedIn) {
-        String url = preset;
-        if (url == null || Prefs.cloudUrl(this) != null || !(loggedIn || CloudApi.sessionToken(url) != null)) return;
-        preset = null;
-        Prefs.setStr(this, Prefs.CLOUD_URL, url);
-        main.post(() -> { SyncJob.schedule(this); web.clearHistory(); }); // "terug" gaat niet meer naar het startscherm
-    }
-
     private boolean isCloud(Uri u) {
         String cloud = Prefs.cloudUrl(this);
-        if (cloud == null) cloud = preset;
         if (cloud == null || u == null) return false;
         Uri c = Uri.parse(cloud);
         return c.getScheme().equals(u.getScheme()) && c.getHost().equals(u.getHost()) && c.getPort() == u.getPort();
@@ -308,7 +332,6 @@ public final class MainActivity extends Activity {
         public String info() {
             if (!trusted()) return "null";
             MainActivity c = MainActivity.this;
-            adoptPreset(false);
             String cloud = Prefs.cloudUrl(c);
             Map<String, Object> backup = Json.obj("photos", Prefs.flag(c, Prefs.BACKUP_PHOTOS), "videos", Prefs.flag(c, Prefs.BACKUP_VIDEOS),
                     "wifiOnly", Prefs.flag(c, Prefs.BACKUP_WIFI_ONLY), "chargingOnly", Prefs.flag(c, Prefs.BACKUP_CHARGING_ONLY),
@@ -316,7 +339,6 @@ public final class MainActivity extends Activity {
                     "last", Prefs.num(c, "backup.last"), "state", Prefs.str(c, "backup.state"), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
             return Json.stringify(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
                     "android", android.os.Build.VERSION.RELEASE, "device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, "cloud", cloud,
-                    "preset", Prefs.presetCloud(), "presetAuto", cloud == null && !presetTried && !"1".equals(Prefs.str(c, Prefs.PRESET_OFF)),
                     "backgroundLogin", cloud != null && CloudApi.sessionToken(cloud) != null,
                     "backup", backup,
                     "calendar", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR), "permitted", CalendarSync.permitted(c), "last", Prefs.num(c, "calendar.last"),
@@ -473,44 +495,11 @@ public final class MainActivity extends Activity {
             if (!trusted()) return;
             new Thread(() -> {
                 try {
-                    String url = CloudApi.normalize(address);
-                    CloudApi.probe(url);
-                    preset = null; // een ander adres gekozen
-                    Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, url);
-                    main.post(() -> { SyncJob.schedule(MainActivity.this); web.loadUrl(url + "/"); });
+                    connectTo(CloudApi.normalize(address));
                 } catch (IOException | IllegalArgumentException e) {
                     event(Json.obj("type", "connect", "error", e.getMessage()));
                 }
             }).start();
-        }
-
-        /** Startscherm: naar de voorgekozen cloud, zonder adres te typen. Een fout komt als event {type:"preset"}. */
-        @JavascriptInterface
-        public void connectPreset() {
-            String url = Prefs.presetCloud();
-            if (!trusted() || url == null) return;
-            presetTried = true;
-            Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, null);
-            new Thread(() -> {
-                try {
-                    CloudApi.probe(url);
-                    main.post(() -> {
-                        // Intussen toch iets anders gekozen, of al een cloud gekoppeld: dan niet meer omschakelen.
-                        if (Prefs.str(MainActivity.this, Prefs.PRESET_OFF) != null || Prefs.cloudUrl(MainActivity.this) != null) return;
-                        preset = url;
-                        web.loadUrl(url + "/");
-                    });
-                } catch (IOException e) {
-                    event(Json.obj("type", "preset", "error", e.getMessage()));
-                }
-            }).start();
-        }
-
-        /** Startscherm: je kiest zelf iets anders. De app gaat dan niet meer vanzelf naar de voorgekozen cloud. */
-        @JavascriptInterface
-        public void ownChoice() {
-            if (!trusted()) return;
-            Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1");
         }
 
         /**
@@ -530,7 +519,6 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedIn(String user, String password, boolean owner) {
             if (!trusted() || password == null) return;
-            adoptPreset(true);
             String cloud = Prefs.cloudUrl(MainActivity.this);
             new Thread(() -> {
                 CloudLogin.remember(MainActivity.this, cloud, user, password);
@@ -584,8 +572,6 @@ public final class MainActivity extends Activity {
                     c.getSystemService(android.app.NotificationManager.class).cancelAll();
                     SyncJob.schedule(c); // updates van de app blijven komen
                 }
-                preset = null;
-                presetTried = false;
                 web.clearHistory();
                 web.loadUrl(Assets.ORIGIN + "/start.html");
             });
@@ -599,8 +585,6 @@ public final class MainActivity extends Activity {
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
-                Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
-                preset = null;
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);
                 new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();

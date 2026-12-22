@@ -40,6 +40,8 @@ label.check input { width: auto; }
 .card > .muted { margin: 0 0 12px; }
 .card input, .card button { min-height: 48px; }
 .card .error { margin: 0; }
+#loginApp { margin: 0; }
+#loginApp .btn { width: 100%; min-height: 48px; color: inherit; }
 
 /* Indeling: een smalle balk links, de inhoud op een wit vel */
 #app { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); height: 100%; }
