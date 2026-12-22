@@ -149,16 +149,33 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   assert.match(st.ip!, /^198\.51\.100\./, "het IP-adres komt terug voor de DNS-regel, maar niet in het logboek");
   assert.ok(!regels.join("\n").includes(st.ip!));
 
-  // Bijwerken: opdracht naar de leider, wachten tot de nieuwe versie draait; mislukt het, dan zegt hij dat.
-  const stand = (current: string, extra = {}) => ({ manifest: null, leaderUrl: "http://leider", live: { update: { current, available: null, mode: "auto", window: [0, 24], failed: null, running: null, ...extra } } });
-  const reeks = (...s: any[]) => async () => (s.length > 1 ? s.shift() : s[0]);
-  await mijnCloud("status", { ...met, toestand: reeks(stand("1.56")) as never });
-  assert.ok(regels.includes("  Versie 1.56; werkt zichzelf bij"));
+  // Bijwerken via het webadres: inloggen, opdracht geven, wachten tot de nieuwe versie draait, en weer uitloggen.
+  const stand = (current: string, extra = {}) => ({ update: { current, mode: "auto", window: [3, 5], failed: null, running: null, ...extra } });
+  const cloud = (standen: any[], update = { status: 200, json: {} as any }) => {
+    const paden: string[] = [];
+    return { paden, vraag: async (_ip: string, _host: string, pad: string, body?: any, token?: string) => {
+      paden.push(pad);
+      if (pad === "/healthz") return { status: 200, json: { ok: true } };
+      if (pad === "/api/login/info") return { status: 200, json: { version: "1.56" } };
+      if (pad === "/api/login") return body.password === WW ? { status: 200, json: { token: "tok" } } : { status: 401, json: {} };
+      assert.equal(token, "tok", pad);
+      if (pad === "/api/cluster/update") return update;
+      if (pad === "/api/logout") return { status: 200, json: {} };
+      const s = standen.length > 1 ? standen.shift() : standen[0];
+      if (!s) throw new Error("even weg");
+      return { status: 200, json: s };
+    } };
+  };
+  await mijnCloud("status", { ...met, vraag: cloud([]).vraag });
+  assert.ok(regels.includes("  Versie 1.56"));
   const oudeFout = { failed: { version: "1.55", at: 1 } };
-  await mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: true }), toestand: reeks(stand("1.56", oudeFout), stand("1.56", oudeFout), stand("1.57", { running: {} }), stand("1.57")) as never });
+  const goedeUpdate = cloud([stand("1.56", oudeFout), stand("1.56", oudeFout), null, stand("1.57", { running: {} }), stand("1.57")]);
+  await mijnCloud("bijwerken", { ...met, vraag: goedeUpdate.vraag });
   assert.match(regels.at(-1)!, /draait nu versie 1\.57/);
-  await mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: false, error: "alle servers draaien al versie 1.57" }), toestand: reeks(stand("1.57")) as never });
+  assert.equal(goedeUpdate.paden.at(-1), "/api/logout");
+  await mijnCloud("bijwerken", { ...met, vraag: cloud([stand("1.57")], { status: 400, json: { error: "Je servers draaien al de nieuwste versie" } }).vraag });
   assert.match(regels.at(-1)!, /de nieuwste versie/);
-  await assert.rejects(mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: true }), toestand: reeks(stand("1.57"), stand("1.57", { failed: { version: "1.58", at: 2 } })) as never }), /1\.58 startte niet goed/);
+  await assert.rejects(mijnCloud("bijwerken", { ...met, vraag: cloud([stand("1.57"), stand("1.57", { failed: { version: "1.58", at: 2 } })]).vraag }), /1\.58 startte niet goed/);
+  await assert.rejects(mijnCloud("bijwerken", { ...met, vraag: async (_i: string, _h: string, pad: string) => ({ status: pad === "/healthz" ? 200 : 401, json: {} }) }), /Nu bijwerken/);
   assert.equal(upc.upc.size, 1);
 });
