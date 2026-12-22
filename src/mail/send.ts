@@ -5,7 +5,7 @@ import nodemailer from "nodemailer";
 import { config } from "../config.js";
 import { storeRawMessage } from "./store.js";
 import { getSetting } from "../db.js";
-import { OWNER_ID, getUser } from "../users.js";
+import { OWNER_ID, getUser, listUsers } from "../users.js";
 
 export interface OutgoingMail {
   to: string[];
@@ -96,6 +96,13 @@ export async function signPrepared(raw: Buffer, from: string): Promise<Buffer> {
   return info.message as Buffer;
 }
 
+/** Er kwam nooit verbinding tot stand (bijv. poort 25 dicht): het bericht is dus zeker niet aangekomen en mag later opnieuw. */
+export function neverConnected(e: unknown): boolean {
+  const err = e as Error & { code?: string; syscall?: string; notSent?: boolean };
+  return !!err.notSent || ["EDNS", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"].includes(err.code ?? "") || err.syscall === "connect"
+    || (err.code === "ETIMEDOUT" && ["Connection timeout", "Greeting never received"].includes(err.message));
+}
+
 /** Aflevering rechtstreeks bij de MX-server van elk ontvangend domein. */
 export async function deliverDirect(raw: Buffer, recipients: string[], from = mailSettings().from) {
   const byDomain = new Map<string, string[]>();
@@ -120,12 +127,12 @@ export async function deliverDirect(raw: Buffer, recipients: string[], from = ma
         const error = e as Error & { responseCode?: number; code?: string };
         // A disconnect may follow acceptance of DATA. Only an explicit rejection or
         // a failure before connecting makes trying another MX safe.
-        if (!error.responseCode && !["EDNS", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"].includes(error.code ?? "")) throw e;
+        if (!error.responseCode && !neverConnected(error)) throw e;
         lastError = error;
         errors.push(`${host}: ${(e as Error).message}`);
       }
     }
-    if (!ok) throw Object.assign(lastError ?? new Error(), { message: `Aflevering aan ${domain} mislukt — ${errors.join("; ")}` });
+    if (!ok) throw Object.assign(lastError ?? new Error(), { notSent: !(lastError as { responseCode?: number } | undefined)?.responseCode, message: `Aflevering aan ${domain} mislukt — ${errors.join("; ")}` });
   }
 }
 
@@ -137,7 +144,26 @@ export async function sendMail(mail: OutgoingMail, userId = OWNER_ID): Promise<n
   return (db.prepare("SELECT sent_id FROM mail_outbox WHERE id=?").get(queued.id) as { sent_id: number | null }).sent_id;
 }
 
+/**
+ * Mail aan jezelf of aan een andere gebruiker van deze cloud gaat meteen in de mailbox: die hoeft het internet niet op, en
+ * komt dus ook aan als de MX nog niet goed staat of poort 25 dicht zit. Alleen adressen die hier echt bestaan: een
+ * onbekend adres op je domein kan bij een andere mailserver horen. Naast Gmail komt je mail nog bij Google binnen.
+ */
+async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
+  const { gmailMode } = await import("../health.js");
+  if (gmailMode() === "naast") return false;
+  const [local, domainName] = recipient.toLowerCase().split("@");
+  const name = local.replace(/\+.*$/, "");
+  if (!config.mailDomains.includes(domainName) || !listUsers().some((u) => u.status !== "disabled" && u.localpart === name)) return false;
+  const { deliverInbound, withEnvelope } = await import("./inbound.js");
+  try { await deliverInbound(withEnvelope(raw, [recipient])); }
+  // Niets is de deur uit en opslaan is herhaalbaar: gewoon later nog eens.
+  catch (e) { throw Object.assign(e as Error, { responseCode: 451 }); }
+  return true;
+}
+
 export async function deliverPrepared(raw: Buffer, recipient: string, from: string, userId: number) {
+  if (await deliverLocal(raw, recipient)) return;
   const relay = senderFor(userId).relay;
   if (!relay) return deliverDirect(raw, [recipient], from);
   const result = await nodemailer.createTransport(relay).sendMail({ envelope: { from: envelopeFrom(from), to: [recipient] }, raw });
