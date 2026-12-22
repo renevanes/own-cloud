@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.48",
+    "date": "2026-12-22",
+    "changes": [
+      "Geen lange pagina's meer op de telefoon: Meer, Telefoon, Contacten, Gezondheid, Gmail en de andere instellingen passen op ongeveer één scherm. Je ziet eerst de kopjes en opent wat je nodig hebt",
+      "Agenda en foto's op deze telefoon hebben knoppen bovenaan, en afspraken en contacten blader je per bladzijde",
+      "Het opzetten van je cloud, het overzicht van Beheer en alle pagina's voor aanbieders zijn ook kort, met steeds één onderdeel open"
+    ]
+  },
+  {
     "version": "1.47",
     "date": "2026-12-22",
     "changes": [
