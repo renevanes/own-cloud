@@ -1,2 +1,0 @@
-De app is standaard gekoppeld aan je eigen cloud: open hem en je hoeft alleen nog in te loggen. Dat geldt ook als de app al op je telefoon staat en nog niet verbonden was
-Een andere cloud verbinden, er zelf een opzetten of aanbieder worden kan nog steeds: ga terug vanaf het inlogscherm
