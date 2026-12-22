@@ -12,8 +12,10 @@ OUT="$HERE/build/kern-test"
 JAR="${KERN_ANDROID_JAR:-$OUT/android-all-14.jar}"
 if [ ! -f "$JAR" ]; then
   mkdir -p "$OUT"
-  URL="https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar"
-  curl -fsSL --retry 4 --retry-delay 5 -o "$JAR.tmp" "$URL"
+  PAD="org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar"
+  # Maven Central weigert GitHub-machines soms (429); dan de kopie van Google. De SHA-256 hieronder geldt voor beide.
+  curl -fsSL --retry 2 --retry-delay 5 -o "$JAR.tmp" "https://repo1.maven.org/maven2/$PAD" \
+    || curl -fsSL --retry 4 --retry-delay 5 -o "$JAR.tmp" "https://maven-central.storage-download.googleapis.com/maven2/$PAD"
   echo "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977  $JAR.tmp" | sha256sum -c --quiet - || { rm -f "$JAR.tmp"; echo "FAIL kern-test: android-all heeft een andere SHA-256"; exit 1; }
   mv "$JAR.tmp" "$JAR"
 fi
