@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.49",
+    "date": "2026-12-22",
+    "changes": [
+      "De status van je eigen cloud kan het adres van je server versleuteld doorgeven, zodat het niet in openbare logboeken komt"
+    ]
+  },
+  {
     "version": "1.48",
     "date": "2026-12-22",
     "changes": [
