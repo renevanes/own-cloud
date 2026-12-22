@@ -171,3 +171,39 @@ ol.steps { padding-left: 22px; display: grid; gap: 8px; }
 .placement .prow > label:nth-child(3) { flex: 2 1 220px; }
 textarea.doc { min-height: 460px; font-size: 15px; line-height: 1.55; tab-size: 2; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--sunk); padding: 0 4px; border-radius: 4px; }
+
+/* ── Korte schermen op de telefoon (kort.js) ── */
+details.fold { border-top: 1px solid var(--line); }
+details.fold > summary { min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; cursor: pointer; }
+details.fold > summary::after { content: ""; flex: none; margin: 0 6px 0 auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.fold[open] > summary::after { transform: rotate(-135deg); }
+details.fold[open] { padding-bottom: 10px; }
+.blader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 14px; }
+.alleen-tel { display: none; }
+@media (max-width: 900px) {
+  .alleen-tel { display: revert; }
+  .alleen-pc { display: none; }
+  table.data input { min-height: 36px; padding: 6px 10px; }
+  table.data th, table.data td { padding: 7px 10px; }
+  main { padding: 10px 14px 20px; }
+  p.lead { font-size: 14px; margin-bottom: 10px; }
+  h3 { margin-top: 10px; }
+  .cards { gap: 6px; }
+  .card { padding: 8px 12px; gap: 0; }
+  .card .big { font-size: 20px; }
+  .fields, .panel { gap: 10px; }
+  .panel { padding: 12px 14px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; margin: 2px 0 10px; scrollbar-width: none; }
+  .tabs a { flex: none; }
+  .note { margin: 8px 0; }
+  .msg:empty { display: none; }
+  dl.facts { grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+  dl.facts dd { margin: 0; }
+  .list > li > a, .list > li > .item { padding: 8px 4px; }
+  .list .sub { font-size: 13px; }
+  details.fold > .panel { border: 0; padding: 0; background: none; }
+  details.fold > form.bundle > .row:first-child { display: none; }
+  textarea { min-height: 80px; }
+  textarea.doc { min-height: 30vh; }
+  .thread li { padding: 8px 12px; }
+}

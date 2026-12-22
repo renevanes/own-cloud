@@ -424,6 +424,9 @@ details.fold { border-top: 1px solid var(--line); }
 details.fold:last-of-type { border-bottom: 1px solid var(--line); }
 details.fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 details.fold[open] > summary { margin-bottom: 4px; }
+details.fold > summary::after { content: ""; flex: none; margin: 0 6px 0 auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.fold > summary:has(.fold-state)::after { margin-left: 10px; }
+details.fold[open] > summary::after { transform: rotate(-135deg); }
 details.fold[open] { padding-bottom: 14px; }
 
 /* Foutlogboek */
@@ -432,3 +435,50 @@ details.fold[open] { padding-bottom: 14px; }
 .fout-nieuw { color: var(--warn); font-size: 13px; }
 .fout-titel { overflow-wrap: anywhere; }
 .fout-tekst { max-height: 220px; overflow: auto; padding: 10px; background: var(--sunk); border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Korte schermen op de telefoon */
+.fold-state { margin-left: auto; font-weight: 400; font-size: 14px; color: var(--muted); }
+.fold-state.fout-nieuw { color: var(--warn); }
+.contact-bar, .contact-pager { display: flex; gap: 10px; align-items: center; }
+.contact-bar input { flex: 1; min-width: 0; }
+.contact-pager { justify-content: space-between; }
+.contact-pager[hidden] { display: none; }
+@media (min-width: 901px) { .contact-bar, .contact-pager { display: none; } }
+@media (max-width: 900px) {
+  details.fold > summary { min-height: 46px; }
+  .meer-fold > summary { padding: 0 4px; }
+  .meer-fold:last-of-type, .meer-fold { border-bottom: 0; }
+  .meer-fold .meer-row { min-height: 44px; padding: 4px 14px; }
+  .meer-out { margin-top: 6px; }
+  .phone-app { gap: 0; }
+  .phone-app > details.fold > :not(summary) { margin: 0 0 12px; }
+  .form fieldset.folded { border: 0; border-radius: 0; padding: 0; min-width: 0; }
+  .form fieldset.folded > details[open] > :not(summary) { margin-bottom: 12px; }
+  .form:has(fieldset.folded) { gap: 8px; }
+  fieldset.folded small, fieldset.folded label.check { display: block; }
+  fieldset.folded label.check input { width: auto; }
+  .checks > li.klap { display: block; padding: 0; }
+  .klap summary { display: flex; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; }
+  fieldset.folded .relay-fields:not([hidden]) { display: grid; gap: 10px; }
+  .klap .detail { margin: 0 0 10px; }
+  .klap .act { display: block; margin: 0 0 12px; }
+  .acts-more > summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); cursor: pointer; }
+  .user-list { gap: 6px; margin: 6px 0; }
+  .user-list li { grid-template-columns: 1fr auto; }
+  .user-list li:has(> details[open]) { grid-template-columns: 1fr; }
+  .settings-sec[data-sec="gebruikers"]:has(#userForm details[open]) .user-list { display: none; }
+  fieldset.folded + fieldset.folded > details.fold { border-bottom: 0; }
+  fieldset.folded > details.fold:last-of-type { border-bottom: 0; }
+  .user-list li { padding: 8px 12px; }
+  /* Eén fout open: de andere regels even weg, zodat de uitleg op het scherm past. */
+  #foutenLijst:has(> details[open]) > details:not([open]) { display: none; }
+  .contacts { padding: 14px; }
+  .contacts > h2 { margin: 0 0 10px; }
+  .contacts > p.muted, #contactForm, .contacts.bewerken .contact-bar, .contacts.bewerken .contact-pager, .contacts.bewerken #contactList { display: none; }
+  .contacts.bewerken #contactForm { display: grid; }
+  .contacts .feature-list { margin: 8px 0; }
+  .contacts .feature-list li { padding: 4px 0; }
+  .contacts .feature-list [data-edit] { padding: 6px 0; min-width: 0; overflow-wrap: anywhere; }
+  .nodes-fold .tech { display: none; }
+  .nodes-fold .log { max-height: 280px; }
+}

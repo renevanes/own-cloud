@@ -1,6 +1,7 @@
 // Eigen Cloud — beheerconsole
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { renderNodig, regelVenster, verhuisVenster, NODIG_CSS } from "./nodig.js";
+import { telefoon, vouw, vouwKaders } from "./kort.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}</style>`);
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -269,9 +270,8 @@ function vaultFields(title) {
   if (!fingerVault()) return `<h2 style="margin:0">${title}</h2>
       <p class="muted" style="margin:0">De console bewaart je sleutels en API-tokens versleuteld op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
       ${pass("required")}`;
-  return `<h2 style="margin:0">Beveiligd met je vingerafdruk</h2>
-      <p class="muted" style="margin:0">Je hoeft geen wachtwoordzin te bedenken. Je sleutels staan versleuteld op deze telefoon en gaan open met je vingerafdruk of gezicht. Lukt dat een keer niet, dan gebruik je je herstelsleutel. Die krijg je zo meteen.</p>
-      <details class="passopt"><summary>Liever een wachtwoordzin</summary><div class="fields" style="margin-top:10px">${pass("")}</div></details>`;
+  return `<p class="muted" style="margin:0"><b>Beveiligd met je vingerafdruk.</b> Lukt dat een keer niet, dan gebruik je je herstelsleutel. Die krijg je zo meteen.</p>
+      <details class="passopt kort"><summary>Liever een wachtwoordzin</summary><div class="fields" style="margin-top:10px">${pass("")}</div></details>`;
 }
 
 /** Wat de kluis-velden naar de server sturen: { passphrase } of { useKey: true }. Gooit een fout als iets niet klopt. */
@@ -443,7 +443,7 @@ const DEDYN_DICHT = true;
 const DEDYN_UITLEG = "deSEC geeft tijdelijk geen nieuwe gratis namen onder dedyn.io uit.";
 
 const DOMAIN_HINTS = {
-  own: "Straks zet je bij de partij waar je domein staat de nameservers om. De console vertelt precies wat je moet invullen. Nog geen domein? Een .nl-domein kost bij een registrar een paar euro per jaar.",
+  own: "Het koppelen komt later; de console vertelt dan precies wat je moet invullen. Een .nl-domein kost een paar euro per jaar.",
   buy: "De Eigen Cloud Dienst registreert hem voor je; de kosten zitten in je abonnement.",
   free: "Gratis van deSEC (open source, non-profit, Berlijn). Prima om te beginnen. Voor mail is een eigen domein beter: sommige ontvangers vertrouwen gratis adressen minder.",
 };
@@ -464,11 +464,10 @@ function renderCreate(upgrade = false) {
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
       ${DEDYN_DICHT ? `<p class="muted" style="margin:0"><small>Een gratis adres kan nu niet: ${DEDYN_UITLEG}</small></p>` : ""}
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
-      <p class="muted" style="margin:0" id="aannameUitleg">Velden met <b>Aanname</b> hebben we alvast voor je ingevuld. Pas ze gerust aan, nu of later bij Jij en je adres.</p>
-      <p class="muted" style="margin:0">Je wachtwoord om in je cloud in te loggen maakt de console zelf. Het staat veilig in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Je vindt het terug bij Wachtwoorden.</p>
-      <details class="passopt"><summary>Liever zelf een wachtwoord kiezen</summary><div class="fields" style="margin-top:10px">
+      <details class="passopt kort"><summary>Liever zelf een wachtwoord kiezen</summary><div class="fields" style="margin-top:10px">
+      <p class="muted" style="margin:0">Kies je niets, dan maakt de console je wachtwoord en bewaart het in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Je vindt het terug bij Wachtwoorden.</p>
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password"><small>Minstens 10 tekens.</small></label></div></details>
-      <details id="alertBox"><summary>Je huidige mailadres, voor meldingen (kan later)</summary><div class="fields" style="margin-top:10px">
+      <details id="alertBox" class="kort"><summary>Je huidige mailadres, voor meldingen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label>Je huidige mailadres<input type="email" name="alertEmail" placeholder="bijvoorbeeld je Gmail"><small>Meldingen bij problemen komen hier aan, ook als je nieuwe mail nog niet werkt. Het moet een adres buiten je nieuwe domein zijn.</small></label>
       </div></details>
       ${upgrade ? "" : vaultFields("Kluis van deze console")}
@@ -554,6 +553,7 @@ function renderRecover() {
     <p class="lead">Met je herstelsleutel en de toegang tot één opslag haalt de console alle instellingen terug.</p>
     ${state.dienst ? `<p><button type="button" class="btn" id="viaDienst">Herstellen via de Eigen Cloud Dienst</button><br><small>Heb je een pakket bij de dienst? Dan heb je alleen je e-mailadres en je herstelsleutel nodig.</small></p>` : ""}
     <form class="fields" id="f">
+      <h2 style="margin:8px 0 0">Je herstelsleutel</h2>
       <label>Herstelsleutel<input name="key" placeholder="8 groepen van 8 tekens" autocomplete="off" required><small>Spaties maken niet uit.</small></label>
       <h2 style="margin:8px 0 0">Een opslag waar je back-ups staan</h2>
       ${storeFields(offers)}
@@ -564,6 +564,7 @@ function renderRecover() {
       <div><button class="btn primary">Herstellen</button> <button type="button" class="link" id="back">Terug</button></div>
     </form></section>`;
   const f = $("#f");
+  vouw(f, "h2");
   wireStoreFields(f, offers);
   $("#back").onclick = () => goHash("");
   if ($("#viaDienst")) $("#viaDienst").onclick = () => goHash("herstellen-dienst");
@@ -1117,14 +1118,14 @@ function stepStores() {
   const v = storeVerdict(config.stores);
   root.innerHTML = wizardShell("opslag", `
     <h1>Opslag voor back-ups</h1>
-    <p class="lead">Je cloud schrijft elke wijziging versleuteld weg naar opslag buiten je servers. Daaruit kan hij zich altijd herstellen, ook als alle servers weg zijn.</p>
+    <p class="lead">Hier staat een versleutelde kopie van alles, buiten je servers. Daaruit kan je cloud zich altijd herstellen.</p>
     ${config.stores.length ? `<ul class="items">${config.stores.map((s) => `<li><span class="flag">${FLAGS[s.country] ?? "🗄️"}</span><b>${esc(s.name)}</b>
       <span class="sub">${s.purpose === "backup" ? "Back-up, onveranderbaar" : "Werkkopie"} · ${esc(s.bucket ?? s.dir ?? "")}</span>
       <span class="end">${s.type === "s3" ? `${checkButton("storage", s.name, s.name)} ` : ""}<button class="link" data-del="${esc(s.name)}">Verwijderen</button></span></li>`).join("")}</ul>` : ""}
     <div id="checkBox"></div>
     <p class="verdict ${v.good ? "good" : ""}">${esc(v.text)}</p>
-    <form class="panel" id="f">
-      <b>Opslag toevoegen</b>
+    <form class="panel" id="f" data-titel="Opslag toevoegen">
+      <b class="kop">Opslag toevoegen</b>
       ${storeFields(offers)}
       <fieldset class="radios">
         <label class="check"><input type="radio" name="purpose" value="replica" ${config.stores.some((s) => s.purpose === "replica") ? "" : "checked"}> Werkkopie</label>
@@ -1136,6 +1137,7 @@ function stepStores() {
       <div><button class="btn">Koppelen en testen</button></div>
     </form>
     <div class="next"><button class="btn primary" id="nx" ${config.stores.some((s) => s.purpose === "replica") ? "" : "disabled"}>Verder</button></div>`);
+  vouwKaders($(".pane"), { open: v.good ? -1 : 0 });
   const f = $("#f");
   wireStoreFields(f, offers);
   const help = () => { const o = offers.find((x) => x.id === f.offer.value); $("#help").innerHTML = `${esc(o.help)} ${o.signupUrl ? `<a href="${o.signupUrl}" target="_blank" rel="noopener">Naar ${esc(o.name.split(" ")[0])}</a>` : ""}`; };
@@ -1163,9 +1165,10 @@ async function stepServers() {
   const { presets, chosen } = await api("/api/presets");
   root.innerHTML = wizardShell("servers", `
     <h1>Servers</h1>
-    <p class="lead">Koppel één of meer Europese aanbieders. Daarna kies je hoe je cloud verspreid wordt; de prijzen komen rechtstreeks van de aanbieder.</p>
+    <p class="lead">Koppel één of meer Europese aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
+    <h2 class="alleen-tel">Aanbieders koppelen</h2>
     <ul class="items">${offers.map((o) => `<li><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
-      <b>${esc(o.name)}</b><span class="sub">${esc(o.owner)} · servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span>
+      <b>${esc(o.name)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
       <span class="end">${config.providers[o.id] ? `<span class="muted">✓ gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
     <div id="linkForm"></div>
     <h2>Hoe wil je je cloud verspreiden?</h2>
@@ -1177,16 +1180,18 @@ async function stepServers() {
     <p class="muted"><small>Plus opslagkosten (meestal enkele euro's per maand). Twee data-servers houden elkaar bij; de witness beslist mee bij een storing.</small></p>
     <p class="msg" id="pmsg"></p>
     <div class="next"><button class="btn primary" id="nx" ${chosen ? "" : "disabled"}>Verder</button></div>`);
+  vouw($(".pane"), "h2", { open: Object.keys(config.providers).length ? 1 : 0 });
   root.onclick = async (e) => {
     const link = e.target.dataset?.link, unlink = e.target.dataset?.unlink, preset = e.target.closest?.("[data-preset]")?.dataset.preset;
     if (link) {
       const o = offers.find((x) => x.id === link);
-      $("#linkForm").innerHTML = `<form class="panel" id="lf"><b>${esc(o.name)} koppelen</b>
+      $("#linkForm").innerHTML = `<form class="panel" id="lf"><button type="button" class="link alleen-tel" data-lijst>Terug naar de aanbieders</button><b>${esc(o.name)} koppelen</b>
         ${o.keyHelp ? `<p class="muted" style="margin:0">${esc(o.keyHelp)}</p>` : ""}
         ${fieldInputs(o.fields)}
         ${o.signupUrl ? `<p class="muted" style="margin:0">Nog geen account? <a href="${esc(o.signupUrl)}" target="_blank" rel="noopener">Naar ${esc(o.name)}</a>. ${pwLink(o.name)}</p>` : ""}
         <ul class="results" id="lres"></ul><p class="msg"></p><div><button class="btn">Koppelen en prijzen ophalen</button></div></form>`;
       const lf = $("#lf");
+      lf.querySelector("[data-lijst]").onclick = () => { $("#linkForm").innerHTML = ""; };
       lf.onsubmit = async (ev) => {
         ev.preventDefault();
         const fields = Object.fromEntries(o.fields.map((fl) => [fl.key, lf[fl.key].value]));
@@ -1286,6 +1291,7 @@ async function stepDns() {
         $("#nx").disabled = false;
         if (m === "manual") $("#nsBox").innerHTML = `<div class="note">Na het starten laat je cloud onder <b>Instellingen → Gezondheid</b> precies zien welke records je moet zetten.</div>`;
         else nsPanel(r, d, whoOf(m));
+        $("#nsBox").scrollIntoView?.({ block: "nearest" });
       } catch (err) {
         formMsg(f, err.message);
         if (err.data?.checks) $("#dres").innerHTML = checkItems(err.data.checks);
@@ -1379,20 +1385,21 @@ function stepMail() {
   const cur = !r ? "scaleway" : r.host === RELAYS.scaleway.host ? "scaleway" : r.host === RELAYS.brevo.host ? "brevo" : "custom";
   root.innerHTML = wizardShell("mail", `
     <h1>Mail versturen</h1>
-    <p class="lead">Mail ontvangen doen je servers zelf. Voor versturen raden we een Europese relay aan: dan komt je mail goed aan, ook direct na een verhuizing naar een nieuwe server.</p>
+    <p class="lead">Ontvangen doen je servers zelf. Verstuur je via een Europese relay, dan komt je mail beter aan.</p>
     <form class="fields" id="f">
       <label>Relay<select name="preset">${Object.entries(RELAYS).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>
+      <details class="kort" id="relayServer"><summary>Server, poort en SPF-regel</summary><div class="fields" style="margin-top:10px">
       <div class="row"><label>Server<input name="host" required></label><label style="flex:0 0 110px">Poort<input name="port" type="number" required></label></div>
-      <div class="row"><label>Gebruikersnaam<input name="user" autocomplete="off"></label><label>Wachtwoord<input name="password" type="password" autocomplete="off" ${r ? 'placeholder="ongewijzigd"' : ""}></label></div>
       <label class="check"><input type="checkbox" name="secure"> Versleuteld vanaf het begin (poort 465)</label>
-      <label>Extra SPF-regel<input name="spf" placeholder="bijv. include:spf.brevo.com"><small>Je relay vermeldt welke regel er in je DNS bij moet; je cloud zet hem er zelf in.</small></label>
+      <label>Extra SPF-regel<input name="spf" placeholder="bijv. include:spf.brevo.com"><small>Je relay vermeldt welke regel er in je DNS bij moet; je cloud zet hem er zelf in.</small></label></div></details>
+      <div class="row"><label>Gebruikersnaam<input name="user" autocomplete="off"></label><label>Wachtwoord<input name="password" type="password" autocomplete="off" ${r ? 'placeholder="ongewijzigd"' : ""}></label></div>
       ${config.alertEmail ? `<label class="check"><input type="checkbox" name="test" checked> Stuur een testbericht naar ${esc(config.alertEmail)}</label>` : ""}
       <p class="msg"></p>
       <div><button class="btn">Testen en opslaan</button></div>
     </form>
     <div class="next"><button class="btn primary" id="nx" ${config.mailRelay ? "" : "disabled"}>Verder</button><button class="link" id="skip">Overslaan, rechtstreeks versturen</button></div>`);
   const f = $("#f");
-  const fill = (k, force) => { const p = RELAYS[k]; if (p.host && (force || !r)) { f.host.value = p.host; f.port.value = p.port; f.secure.checked = p.secure; f.spf.value = p.spf ?? ""; } };
+  const fill = (k, force) => { const p = RELAYS[k]; if (p.host && (force || !r)) { f.host.value = p.host; f.port.value = p.port; f.secure.checked = p.secure; f.spf.value = p.spf ?? ""; } $("#relayServer").open = k === "custom"; };
   if (r) { f.host.value = r.host; f.port.value = r.port; f.user.value = r.user; f.secure.checked = r.secure; f.spf.value = config.spfExtra; }
   fill(cur, false);
   f.preset.onchange = () => fill(f.preset.value, true);
@@ -1446,10 +1453,12 @@ async function renderTodo() {
   try { list = await api("/api/checklist"); } catch { return; }
   const open = list.filter((x) => TODO[x.id] && !x.ok);
   if (!open.length || !$("#todo")) return;
-  box.innerHTML = `<div class="panel todo"><h2>Nog af te maken</h2><p class="muted" style="margin:0">Je cloud werkt al. Dit kan later.</p><ul class="todo-list">${open.map((x) => {
+  const tel = telefoon();
+  box.innerHTML = `${tel ? `<h2>Nog af te maken (${open.length})</h2>` : ""}<div class="panel todo">${tel ? "" : `<h2>Nog af te maken</h2>`}<p class="muted" style="margin:0">Je cloud werkt al. Dit kan later.</p><ul class="todo-list">${open.map((x) => {
     const t = TODO[x.id];
     return `<li>${t.href ? `<a href="${t.href}">` : "<div>"}<b>${esc(t.label)}</b><span class="muted">${esc(t.text)}</span>${t.href ? "</a>" : "</div>"}</li>`;
   }).join("")}</ul></div>`;
+  foldPhone(box);
 }
 
 /**
@@ -1459,7 +1468,7 @@ async function renderTodo() {
  */
 const dashFold = { open: null };
 function foldPhone(root, skip = []) {
-  if (!NATIVE || !root) return;
+  if (!telefoon() || !root) return;
   for (const h of [...root.children].filter((e) => e.tagName === "H2" && !skip.includes(e.textContent))) {
     const d = document.createElement("details"); d.className = "fold";
     const sm = document.createElement("summary"); sm.textContent = h.textContent; d.append(sm);
@@ -1825,7 +1834,7 @@ async function renderAanbieder(msg) {
   rememberDienst(a);
   if (!a.started || location.hash.slice(1).startsWith("aanbieder/nodig")) {
     // Eerste scherm (en #aanbieder/nodig tijdens de stappen): wat je nodig hebt, met per onderdeel "Regelen".
-    box.innerHTML = `${a.started ? `<p style="margin:0"><button type="button" class="link" id="aBack">Terug naar de stappen</button></p>` : `<div class="panel"><p style="margin:0">Draai zelf een Eigen Cloud Dienst: mensen nemen dan bij jou een cloud, met jouw prijzen en jouw naam, en betalen via je eigen Mollie. De console zet de Dienst op een eigen server bij een Europese aanbieder naar keuze, maakt elk uur een back-up en houdt hem bij.</p></div>`}
+    box.innerHTML = `${a.started ? `<p style="margin:0"><button type="button" class="link" id="aBack">Terug naar de stappen</button></p>` : `<div class="panel alleen-pc"><p style="margin:0">Draai zelf een Eigen Cloud Dienst: mensen nemen dan bij jou een cloud, met jouw prijzen en jouw naam, en betalen via je eigen Mollie. De console zet de Dienst op een eigen server bij een Europese aanbieder naar keuze, maakt elk uur een back-up en houdt hem bij.</p></div>`}
       <h2 class="astep">Wat je nodig hebt</h2><div id="nodigBox"></div>`;
     $("#aBack")?.addEventListener("click", () => goHash("aanbieder"));
     renderNodig($("#nodigBox"), nodigCtx(a), { start: !a.started, open: location.hash.split("/")[2] ?? null });
@@ -1848,7 +1857,7 @@ async function renderAanbieder(msg) {
     box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Alleen een naam en je e-mailadres zijn nodig om te beginnen. De rest komt op je facturen en kan later.</p>
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"></label>
       <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"></label>
-      <details ${co.kvk || co.vat || (co.address ?? []).length ? "open" : ""}><summary>Gegevens voor facturen (kan later)</summary><div class="fields" style="margin-top:10px">
+      <details ${(co.kvk || co.vat || (co.address ?? []).length) && !telefoon() ? "open" : ""}><summary>Gegevens voor facturen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
       <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
       <div class="row"><label>Btw-percentage op je facturen<input name="vatPercent" inputmode="decimal" value="${esc(co.vatPercent ?? "21")}"><small>Je prijzen zijn inclusief deze btw.</small></label></div>
@@ -1872,36 +1881,37 @@ async function renderAanbieder(msg) {
   if (a.step === "accounts") {
     const ac = a.accounts ?? {};
     const field = (name, label, value, extra = "") => `<label>${label}<input name="${name}" value="${esc(value ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false" ${extra}></label>`;
-    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Alles hier is <b>optioneel om te beginnen</b>. Je Dienst draait ook zonder; deze accounts heb je pas nodig als je klanten wilt aannemen. Vul in wat je al hebt; elke sleutel wordt meteen gecontroleerd en versleuteld in je kluis bewaard.</p>
+    box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Deze accounts heb je pas nodig als je klanten wilt aannemen. Vul in wat je al hebt; de rest kan later.</p>
       <div><button type="button" class="btn" id="aLater">Overslaan, later koppelen</button></div>
-      <h3 style="margin:0">Scaleway</h3><small class="muted">${A_HELP.scaleway}</small>
+      <h3 style="margin:0">Scaleway${heb(ac.scalewaySecretKey)}</h3><small class="muted">${A_HELP.scaleway}</small>
       ${regelKnop("scaleway", ac.scalewaySecretKey ? "Opnieuw regelen met één sleutel" : "Regel het met één sleutel")}
-      <details ${ac.scalewaySecretKey ? "open" : ""}><summary>Of vul de sleutel van de Dienst zelf in</summary><div class="fields" style="margin-top:10px"><small class="muted">${A_HELP.scalewayHand}</small>
+      <details ${ac.scalewaySecretKey && !telefoon() ? "open" : ""}><summary>Of vul de Scaleway-sleutel zelf in</summary><div class="fields" style="margin-top:10px">${uitleg(A_HELP.scalewayHand)}
       <div class="row">${field("scalewaySecretKey", "Geheime sleutel", ac.scalewaySecretKey, 'placeholder="8-4-4-4-12 tekens"')}${field("scalewayOrgId", "Organisatie-ID", ac.scalewayOrgId)}</div></div></details>
-      <h3 style="margin:0">Mollie</h3><small class="muted">${A_HELP.mollie}</small>
+      <h3 style="margin:0">Mollie${heb(ac.mollieKey)}</h3><small class="muted">${A_HELP.mollie}</small>
       ${field("mollieKey", "API-sleutel", ac.mollieKey, 'placeholder="test_…"')}
       ${regelKnop("mollie", "Nagaan wat er bij Mollie nog aan moet")}
-      <h3 style="margin:0">deSEC</h3><small class="muted">${A_HELP.desec}</small>
+      <h3 style="margin:0">deSEC${heb(ac.desecToken)}</h3>${uitleg(A_HELP.desec)}
       ${ac.desecToken ? "" : regelKnop("desec", "Nog geen deSEC-account? Laat de app er een maken")}
       ${field("desecToken", "Token", ac.desecToken)}
-      <h3 style="margin:0">Mail versturen</h3><small class="muted">${config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf}</small>
+      <h3 style="margin:0">Mail versturen${heb(ac.smtp)}</h3>${uitleg(config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf)}
       ${regelKnop("mail", "Regel de mail via Scaleway")}
       ${config?.mailRelay ? `<label class="check"><input type="checkbox" name="smtpCloud" ${!ac.smtp || ac.smtpFromCloud ? "checked" : ""}> Via de mail van mijn eigen cloud${ac.smtpFromCloud ? ` (${esc(ac.smtp)})` : ""}</label>` : ""}
       <div class="row">${field("smtpUrl", "Andere mailserver", "", `placeholder="${ac.smtp && !ac.smtpFromCloud ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
-      <details ${ac.openproviderUser || ac.adresUrl ? "open" : ""}><summary>Optioneel: domeinen verkopen en gratis adressen</summary><div class="fields" style="margin-top:10px">
+      <details ${(ac.openproviderUser || ac.adresUrl) && !telefoon() ? "open" : ""}><summary>Optioneel: domeinen verkopen en gratis adressen</summary><div class="fields" style="margin-top:10px">
         <small class="muted">${A_HELP.openprovider}</small>
         <div class="row">${field("openproviderUser", "Openprovider-gebruiker", ac.openproviderUser)}${field("openproviderPass", "Wachtwoord", ac.openproviderPass, 'type="password"')}</div>
         <small class="muted">${A_HELP.adres}</small>
         ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
       </div></details>
-      <details ${ac.upcloudToken || ac.hetznerToken ? "open" : ""}><summary>Optioneel: servers voor klanten ook bij UpCloud of Hetzner</summary><div class="fields" style="margin-top:10px">
-        <small class="muted">${A_HELP.servers}</small>
+      <details ${(ac.upcloudToken || ac.hetznerToken) && !telefoon() ? "open" : ""}><summary>Optioneel: servers bij UpCloud of Hetzner</summary><div class="fields" style="margin-top:10px">
+        ${uitleg(A_HELP.servers)}
         <div class="row">${field("upcloudToken", "UpCloud-token", ac.upcloudToken)}${field("hetznerToken", "Hetzner-token", ac.hetznerToken)}</div>
       </div></details>
       <ul class="results" id="aChecks"></ul>
       <p class="msg"></p>${nav(undefined, "Controleren en verder")}</form>`;
     wire();
     $("#aLater").onclick = () => aStep("adres").catch((e) => formMsg($("#af"), e.message));
+    vouw($("#af"), "h3", { open: -1 });
     wireRegel($("#af"), a, () => renderAanbieder());
     $("#af").smtpUrl.oninput = (e) => { if (e.target.value.trim() && $("#af").smtpCloud) $("#af").smtpCloud.checked = false; };
     $("#af").onsubmit = async (e) => {
@@ -1925,8 +1935,8 @@ async function renderAanbieder(msg) {
       <label>Adres van je Dienst<input name="url" value="${esc(a.url ?? "")}" placeholder="dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required></label>
       ${a.server ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
       <div id="aDns" class="fields"></div>
-      <details ${a.adressen ? "open" : ""}><summary>Ook de gratis-adressendienst draaien</summary><div class="fields" style="margin-top:10px">
-        <small class="muted">${A_HELP.adressen}</small>
+      <details ${a.adressen && !telefoon() ? "open" : ""}><summary>Ook de gratis-adressendienst draaien</summary><div class="fields" style="margin-top:10px">
+        ${uitleg(A_HELP.adressen)}
         <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> Ja, draai de gratis-adressendienst op de server van mijn Dienst</label>
         <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
           <label>deSEC-token voor die zone<input name="adrToken" value="${esc(a.adressen?.desecToken ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
@@ -1938,6 +1948,8 @@ async function renderAanbieder(msg) {
     wire();
     aanname($("#af").url, a.defaultUrl, "Afgeleid van je eigen domein. Later te wijzigen.");
     const dnsUi = dnsChooser($("#aDns"), a, $("#af").url);
+    vouw($("#aDns"), "h3");
+    vouw($("#af"), "h3");
     $("#af").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
@@ -2009,6 +2021,7 @@ function aanbiederServer(box, a, head, nav, wire) {
     <p class="msg"></p>${nav()}</form>`;
   wire();
   const f = $("#af");
+  vouw(f, "h3");
   const offer = () => servers.find((o) => o.id === f.provider.value);
   const now = () => (h && h.provider === f.provider.value ? `<p class="muted" style="margin:0">Nu gekozen: ${esc(h.name)}, ${esc(h.regionLabel)} (${esc(h.size)}, ${esc(eur(h.monthly))} per maand)</p>` : "");
   const keys = () => {
@@ -2093,6 +2106,11 @@ function nodigCtx(a) {
     openUrl: (u) => (NATIVE ? NATIVE.openUrl(u) : window.open(u, "_blank", "noopener")) };
 }
 
+/** Een langere uitleg: op de telefoon achter een tik. */
+const uitleg = (t) => (telefoon() ? `<details class="uitleg"><summary>Uitleg</summary><small class="muted">${t}</small></details>` : `<small class="muted">${t}</small>`);
+/** Achter een kopje: dit account is al ingevuld. */
+const heb = (v) => (v ? ` <small class="heb">✓ ingevuld</small>` : "");
+
 /** Knop "Laat de app het regelen" bij een account (stap Accounts, Je dienst → Accounts en sleutels): opent het paneel uit Wat je nodig hebt. */
 const regelKnop = (id, label) => `<div><button type="button" class="btn" data-regel="${esc(id)}">${esc(label)}</button></div>`;
 function wireRegel(form, a, onDone) {
@@ -2141,7 +2159,7 @@ async function renderHub(hash, msg) {
   const back = config?.alleenDienst ? "" : `<a class="link" href="#">${state.done ? "Naar je cloud" : "Terug naar je cloud opzetten"}</a>`;
   if (!a.hub || a.step !== "klaar") {
     const exists = a.server || a.removed;
-    root.innerHTML = `<div class="hubwrap setup"><header class="hubhead"><div><h1>${exists ? "Je dienst wijzigen" : a.started ? "Je dienst opzetten" : "Aanbieder worden"}</h1>
+    root.innerHTML = `<div class="hubwrap setup${a.started ? " bezig" : ""}"><header class="hubhead"><div><h1>${exists ? "Je dienst wijzigen" : a.started ? "Je dienst opzetten" : "Aanbieder worden"}</h1>
         ${a.started ? "" : `<p class="lead">Je eigen Eigen Cloud Dienst, met je eigen naam en prijzen. Een eigen cloud is niet nodig.</p>`}</div>
         <div class="actions" style="margin:0">${exists ? `<button class="btn" id="hBack">Terug naar je dienst</button>` : ""}${back}</div></header>
       ${config?.alleenDienst ? keyReminder() : ""}<div id="aanbieder"></div>${config?.alleenDienst && !a.started ? cloudLater() : ""}</div>`;
@@ -2152,7 +2170,7 @@ async function renderHub(hash, msg) {
   // "Wat je nodig hebt" staat in de console zelf (niet in de onderdelen van de server): na het Overzicht.
   a.hub = [...a.hub.slice(0, 1), { id: "nodig", label: "Wat je nodig hebt", waar: "console", link: null, pending: false }, ...a.hub.slice(1)];
   const host = (a.url ?? "").replace(/^https:\/\//, "");
-  root.innerHTML = `<div class="hubwrap">
+  root.innerHTML = `<div class="hubwrap${cur === "overzicht" ? " begin" : " deel"}">
     <header class="hubhead">
       <div><small class="muted">Je dienst</small><h1>${esc(a.company?.name ?? "Je dienst")}</h1><span class="muted">${esc(host)}${a.server ? "" : " · verwijderd"}</span></div>
       <div class="actions" style="margin:0">${a.server ? `<button class="btn primary" id="hOpen">Beheer openen</button>` : ""}<a class="btn" href="#wachtwoorden">Wachtwoorden</a>${back}</div>
@@ -2225,11 +2243,13 @@ function hubOverzicht(pane, a) {
   pane.innerHTML = `${sectionHead(a, "overzicht")}
     ${keyReminder()}
     <div id="aStatus">${a.lastHealth ? statusList(a, a.lastHealth) : `<p class="muted" style="margin:0">Status ophalen…</p>`}</div>
+    <h2 class="hubtitle small alleen-tel">Cijfers</h2>
     <div class="cards" id="hCards">${cards(null)}</div>
     <h2 class="hubtitle small">Alles voor je dienst</h2>
-    <p class="muted hubsub">Met ↗ open je het beheer van je Dienst op die pagina${NATIVE ? " (met je vingerafdruk)" : ""}.</p>
+    <p class="muted hubsub blijf">Met ↗ open je het beheer van je Dienst op die pagina${NATIVE ? " (met je vingerafdruk)" : ""}.</p>
     <div class="tiles">${a.hub.filter((x) => x.id !== "overzicht").map(tile).join("")}</div>
     ${config?.alleenDienst ? cloudLater() : ""}`;
+  vouw(pane, "h2.small", { open: 1, stop: ".cloudlater" });
   pane.querySelectorAll(".tiles [data-link]").forEach((b) => b.onclick = () => openBeheer(b.dataset.link));
   if (!a.server) { $("#aStatus").innerHTML = `<p style="margin:0">Je Dienst is verwijderd. De back-ups staan nog in <b>${esc(a.backup?.bucket ?? "je opslag")}</b>; met <a href="#aanbieder/server">Opnieuw opzetten</a> komt alles terug op een nieuwe server.</p>`; return; }
   const refresh = async () => {
@@ -2250,14 +2270,16 @@ const savedMsg = (a) => ({ ok: true, text: a.server ? "Opgeslagen. Pas het toe m
 function hubBedrijf(pane, a) {
   const co = a.company ?? {};
   pane.innerHTML = `${sectionHead(a, "bedrijf")}
-    <form class="fields" id="hf"><p class="muted" style="margin:0">Deze gegevens komen op de facturen aan je klanten. De eigenaar krijgt de inlogcode voor het beheer.</p>
+    <form class="fields" id="hf"><h3 style="margin:0">Naam en eigenaar</h3>
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"><small>Ook de naam van je Dienst in de app en in mails.</small></label>
+      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"><small>Krijgt meldingen en logt in op het beheer.</small></label>
+      <h3 style="margin:0">Voor je facturen</h3>
       <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
       <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
-      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"><small>Krijgt meldingen en logt in op het beheer.</small></label>
       <div class="row"><label>Btw-percentage op je facturen<input name="vatPercent" inputmode="decimal" value="${esc(co.vatPercent ?? "21")}"><small>Je prijzen zijn inclusief deze btw.</small></label></div>
       <label class="check"><input type="checkbox" name="enforce" ${co.enforce ? "checked" : ""}> Extra servers van klanten echt uitzetten</label>
       <p class="msg"></p><div><button class="btn primary">Opslaan</button></div></form>`;
+  vouw($("#hf"), "h3");
   $("#hf").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -2272,29 +2294,30 @@ function hubAccounts(pane, a) {
   const ac = a.accounts ?? {};
   const field = (name, label, value, extra = "") => `<label>${label}<input name="${name}" value="${esc(value ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false" ${extra}></label>`;
   pane.innerHTML = `${sectionHead(a, "accounts")}
-    <form class="fields" id="hf"><p class="muted" style="margin:0">Sleutels staan versleuteld in je kluis; je ziet alleen de laatste vier tekens. Leeg laten of zo laten = niet wijzigen. Elke sleutel wordt meteen gecontroleerd.</p>
+    <form class="fields" id="hf"><p class="muted" style="margin:0">Je sleutels staan versleuteld in je kluis; je ziet alleen de laatste vier tekens.</p>
       <h3 style="margin:0">Mollie <small class="muted">${ac.mollieMode === "live" ? "· live: echte betalingen" : ac.mollieMode === "test" ? "· testsleutel" : ""}</small></h3><small class="muted">${A_HELP.mollie}</small>
       ${field("mollieKey", "API-sleutel", ac.mollieKey, 'placeholder="test_… of live_…"')}
       ${regelKnop("mollie", "Nagaan wat er bij Mollie nog aan moet")}
-      <h3 style="margin:0">deSEC</h3><small class="muted">${A_HELP.desec}</small>
+      <h3 style="margin:0">deSEC${heb(ac.desecToken)}</h3>${uitleg(A_HELP.desec)}
       ${ac.desecToken ? "" : regelKnop("desec", "Nog geen deSEC-account? Laat de app er een maken")}
       ${field("desecToken", "Token", ac.desecToken)}
-      <h3 style="margin:0">Scaleway</h3><small class="muted">${A_HELP.scaleway}</small>
+      <h3 style="margin:0">Scaleway${heb(ac.scalewaySecretKey)}</h3><small class="muted">${A_HELP.scaleway}</small>
       ${regelKnop("scaleway", ac.scalewaySecretKey ? "Opnieuw regelen met één sleutel" : "Regel het met één sleutel")}
-      <details ${ac.scalewaySecretKey ? "open" : ""}><summary>Of vul de sleutel van de Dienst zelf in</summary><div class="fields" style="margin-top:10px"><small class="muted">${A_HELP.scalewayHand}</small>
+      <details ${ac.scalewaySecretKey && !telefoon() ? "open" : ""}><summary>Of vul de Scaleway-sleutel zelf in</summary><div class="fields" style="margin-top:10px">${uitleg(A_HELP.scalewayHand)}
       <div class="row">${field("scalewaySecretKey", "Geheime sleutel", ac.scalewaySecretKey)}${field("scalewayOrgId", "Organisatie-ID", ac.scalewayOrgId)}</div></div></details>
-      <h3 style="margin:0">Mail versturen</h3><small class="muted">${config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf}</small>
+      <h3 style="margin:0">Mail versturen${heb(ac.smtp)}</h3>${uitleg(config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf)}
       ${regelKnop("mail", "Regel de mail via Scaleway")}
       <div class="row">${field("smtpUrl", "Mailserver", "", `placeholder="${ac.smtp ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "smtp://gebruiker:wachtwoord@server:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
       <h3 style="margin:0">Openprovider <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.openprovider}</small>
       <div class="row">${field("openproviderUser", "Gebruiker", ac.openproviderUser)}${field("openproviderPass", "Wachtwoord", ac.openproviderPass, 'type="password"')}</div>
       <h3 style="margin:0">Gratis adressen <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.adres}</small>
       ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
-      <h3 style="margin:0">Servers bij UpCloud of Hetzner <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.servers}</small>
+      <h3 style="margin:0">Servers bij UpCloud of Hetzner <small class="muted">· optioneel</small></h3>${uitleg(A_HELP.servers)}
       <div class="row">${field("upcloudToken", "UpCloud-token", ac.upcloudToken)}${field("hetznerToken", "Hetzner-token", ac.hetznerToken)}</div>
       <ul class="results" id="hChecks">${lastChecks ? resultItems(lastChecks) : ""}</ul>
       <p class="msg"></p><div><button class="btn primary">Opslaan en controleren</button></div></form>`;
   lastChecks = null;
+  vouw($("#hf"), "h3", { open: -1 });
   wireRegel($("#hf"), a, (flash) => renderHub("aanbieder/accounts", flash ? { ok: true, text: "Geregeld." } : null));
   $("#hf").onsubmit = async (e) => {
     e.preventDefault();
@@ -2312,10 +2335,10 @@ function hubAccounts(pane, a) {
 function hubAdressen(pane, a) {
   const x = a.hub.find((y) => y.id === "adressendienst");
   pane.innerHTML = `${sectionHead(a, "adressendienst")}
-    <p style="margin:0"><small class="muted">${A_HELP.adressen}</small></p>
+    <div>${uitleg(A_HELP.adressen)}</div>
     ${a.adressen ? `<p style="margin:0">Draait op <b>${esc(a.adressen.host)}</b> met de gedeelde zone <b>${esc(a.adressen.zone)}</b>.</p>` : `<p style="margin:0">Draait nu niet op de server van je Dienst.</p>`}
     ${x?.link ? `<div><button class="btn" id="hAdrOpen">Uitgegeven adressen bekijken ↗</button></div>` : ""}
-    <form class="fields panel" id="hf">
+    <form class="fields panel" id="hf" data-titel="Aan, uit en instellingen">
       <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> De gratis-adressendienst draait op de server van mijn Dienst</label>
       <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
         <label>deSEC-token voor die zone<input name="adrToken" value="${esc(a.adressen?.desecToken ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
@@ -2325,6 +2348,7 @@ function hubAdressen(pane, a) {
       <p class="msg"></p><div><button class="btn primary">Opslaan</button></div></form>`;
   $("#hAdrOpen")?.addEventListener("click", () => openBeheer(x.link));
   zoneLimit(pane, a);
+  vouwKaders(pane);
   $("#hf").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -2360,7 +2384,7 @@ function dnsChooser(box, a, urlInput = null) {
     : o.id === "desec" && key === "token" && a.accounts?.desecToken ? "Leeg laten: het deSEC-token van Accounts"
     : o.id === "scaleway" && key === "secretKey" && a.accounts?.scalewaySecretKey ? "Leeg laten: de Scaleway-sleutel van Accounts"
     : config?.providers?.[o.id]?.[key] ? "Leeg laten: de sleutel van je cloud" : "");
-  box.innerHTML = `<h3 style="margin:0">Wie zet het adres in de DNS?</h3><small class="muted">${A_HELP.dns}</small>
+  box.innerHTML = `<h3 style="margin:0">Wie zet het adres in de DNS?</h3>${uitleg(A_HELP.dns)}
     <label>DNS<select name="dnsProv">
       ${a.cloudDns ? `<option value="cloud">Mijn eigen cloud (${esc(config?.domain ?? "")})</option>` : ""}
       ${offers.map((o) => `<option value="${esc(o.id)}">${esc(dnsLabel(o.id))}</option>`).join("")}
@@ -2427,6 +2451,7 @@ function hubServer(pane, a) {
       <div class="actions" style="margin:0"><button class="btn${a.wijzigingen === "opnieuw" || !a.server ? " primary" : ""}" id="hAgain">Opnieuw opzetten</button>${a.server ? `<button class="btn danger" id="hDel">Dienst verwijderen</button>` : ""}</div>
       <div id="hExtra"></div>
     </div>`;
+  vouwKaders(pane, { open: a.wijzigingen === "opnieuw" || !a.server ? 3 : 0 });
   wireVerhuis(pane, a, () => renderHub("aanbieder/server", { ok: true, text: "Verhuisd. De nieuwe server start op; over een paar minuten is je Dienst weer bereikbaar." }));
   $("#hMove").onclick = () => aStep("server").catch((e) => hubMsg(e.message));
   $("#hAddr").onclick = () => aStep("adres").catch((e) => hubMsg(e.message));
@@ -2545,13 +2570,15 @@ async function hubLijst(pane, a) {
       <div><b>2. Je regel op de lijst</b><br><small class="muted">Naam en contact komen uit je huisstijl (beheer), de sleutel uit je Dienst.</small></div>
       ${r ? `<form class="fields" id="lF"><div class="row"><label style="flex:0 0 90px">Land<input name="land" maxlength="2" value="${esc(r.land ?? "NL")}" autocapitalize="characters"></label>
           <label>Omschrijving<input name="omschrijving" maxlength="140" value="${esc(r.omschrijving ?? "")}" placeholder="Eén zin, in gewone taal"></label></div>
-        <pre class="regel" id="lPre">${esc(JSON.stringify(r, null, 2))}</pre>
+        <details class="alleen-pc-open"><summary>Zo komt je regel op de lijst</summary><pre class="regel" id="lPre">${esc(JSON.stringify(r, null, 2))}</pre></details>
         <p class="msg"></p>
         <div class="actions" style="margin:0"><button class="btn primary" ${g.gekoppeld ? "" : "disabled"}>${knop}</button>${pr?.status === "open" && g.beheerder ? `<button type="button" class="btn" id="lMerge">Zelf samenvoegen</button>` : ""}</div>
         ${g.gekoppeld ? "" : `<small class="muted">Koppel eerst GitHub (stap 1).</small>`}</form>`
       : `<p class="msg err" style="margin:0">${esc(v.dienstFout ?? "")}</p>`}
     </div>
     <p class="muted" style="margin:0"><small>Liever met de hand? ${x?.link ? `<button type="button" class="link" id="lHand">Op de lijst in het beheer ↗</button> geeft de hele lijst om te plakken in` : "Plak je regel in"} <a href="${esc(v.editUrl)}" target="_blank" rel="noopener">aanbieders.json op GitHub</a>.</small></p>`;
+  vouwKaders(box, { open: g.gekoppeld ? 1 : 0 });
+  if (!telefoon()) box.querySelectorAll(".alleen-pc-open").forEach((d) => { d.open = true; });
   $("#lHand")?.addEventListener("click", () => openBeheer(x.link));
   const again = (msg) => renderHub("aanbieder/lijst", msg);
   const gf = $("#ghF");
@@ -2601,9 +2628,9 @@ function zoneLimit(pane, a) {
   const welke = [...(a.adressen ? [["adressen", `Gedeelde zone ${a.adressen.zone}`, "Elk gratis adres is een eigen zone in dit account."]] : []),
     ...(a.accounts?.desecToken ? [["dienst", "Je eigen deSEC-account", "Elke klant met een eigen domein krijgt een zone in dit account."]] : [])];
   if (!welke.length) return;
-  pane.insertAdjacentHTML("beforeend", `<h2 class="hubtitle small">Zones bij deSEC</h2>
-    <p class="muted hubsub">deSEC heeft een limiet op het aantal zones per account. Vraag op tijd een hogere aan.</p>
-    ${welke.map(([w, title, why]) => `<div class="panel" data-zone="${w}"><div><b>${esc(title)}</b><br><small class="muted">${esc(why)}</small></div>
+  pane.insertAdjacentHTML("beforeend", `<h2 class="hubtitle small alleen-pc">Zones bij deSEC</h2>
+    <p class="muted hubsub alleen-pc">deSEC heeft een limiet op het aantal zones per account. Vraag op tijd een hogere aan.</p>
+    ${welke.map(([w, title, why]) => `<div class="panel" data-zone="${w}" data-titel="${esc(`Zones: ${title.charAt(0).toLowerCase()}${title.slice(1)}`)}"><div><b>${esc(title)}</b><br><small class="muted">${esc(why)}</small></div>
       <ul class="results"><li class="busy" data-zstat>Ophalen…</li></ul>
       <div class="row"><label>Hoeveel zones verwacht je over een jaar?<input type="number" min="1" step="1" name="verwacht" inputmode="numeric"></label></div>
       <div><a class="btn" data-zmail href="#">Hogere zonelimiet aanvragen</a></div>
@@ -2831,8 +2858,10 @@ async function renderWachtwoorden() {
 }
 
 async function renderDash() {
-  root.innerHTML = `<div class="dash"><div class="mapwrap" id="map"></div><section>${keyReminder()}<div id="todo"></div><div id="side"><p class="muted">Status ophalen…</p></div>${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
+  const tel = telefoon();
+  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
   foldPhone($("#keys"));
+  foldPhone($("#kaart"));
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
   renderAanbiederTeaser();
   renderTodo();
@@ -2857,31 +2886,34 @@ async function renderDash() {
     // Op de telefoon: zodra de nieuwe cloud klaar is meteen erheen, ingelogd en op Mail (de app logt zelf in).
     if (s.launch && !s.launch.done) sawLaunching = true;
     else if (NATIVE && sawLaunching && s.launch?.done && s.state === "awake" && s.appUrl) { sawLaunching = false; NATIVE.openCloud(s.appUrl); }
+    // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
+    const onderhoud = `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>` : ""}
+        <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>`;
+    const versies = `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? `Bezig met bijwerken naar ${esc(s.live.update.latest?.version ?? "")}…` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.mode === "auto" ? ", wordt 's nachts automatisch bijgewerkt" : ""}`}</small></p>` : ""}
+      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "mislukt"}</small></p>` : ""}`;
     $("#side").innerHTML = `
       <h1>${title}</h1><p class="state">${sentence}</p>
       <div class="actions">
         ${s.state === "awake" && s.appUrl ? `<a class="btn primary" href="${esc(s.appUrl)}" target="_blank" rel="noopener" data-cloud>Open mijn cloud</a>` : ""}
         ${s.state === "asleep" || s.state === "unreachable" ? `<button class="btn primary" id="wake">Wakker maken</button>` : ""}
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
-        ${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>` : ""}
-        <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>
+        ${tel ? "" : onderhoud}
         <a class="btn" href="#wachtwoorden">Wachtwoorden</a>
         ${NATIVE ? "" : `<a class="btn" href="/api/download-db" download>Database downloaden</a>`}
         <a class="btn" href="#opslag">Instellingen</a>
       </div>
       ${s.launch && (!s.launch.done || s.state !== "awake") ? `<h2>Opstarten</h2>${launchView(s.launch)}` : ""}
       ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} probleem${bad === 1 ? "" : "en"} en ${warn} aandachtspunt${warn === 1 ? "" : "en"}` : warn ? `${warn} aandachtspunt${warn === 1 ? "" : "en"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
-      ${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? `Bezig met bijwerken naar ${esc(s.live.update.latest?.version ?? "")}…` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.mode === "auto" ? ", wordt 's nachts automatisch bijgewerkt" : ""}`}</small></p>` : ""}
-      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "mislukt"}</small></p>` : ""}
+      ${tel ? `<p class="msg" id="dmsg"></p>` : versies}
       <h2>Servers</h2>
       <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? "🖥️"}</span><b>${esc(placeName(n))}</b>
         <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>
       ${s.live?.events?.length ? `<h2>Wat er gebeurde</h2><ul class="events">${s.live.events.slice(0, 10).map((e) => `<li class="${e.level}"><time>${time(e.ts)}</time>${esc(e.message)}</li>`).join("")}</ul>` : ""}
-      <p class="msg" id="dmsg"></p>`;
+      ${tel ? `<h2>Back-up, slapen en versie</h2><div class="actions">${onderhoud}</div>${versies}` : `<p class="msg" id="dmsg"></p>`}`;
     foldPhone($("#side"), ["Opstarten"]);
     $("#wake")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/wake", { method: "POST" })); draw(); } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
     $("#upd")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "update" } })); $("#dmsg").textContent = "Bijwerken gestart: één server tegelijk."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
-    $("#drillNow")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "drill" } })); $("#dmsg").textContent = "Back-uptest gestart; het resultaat verschijnt hieronder."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; } });
+    $("#drillNow")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "drill" } })); $("#dmsg").textContent = "Back-uptest gestart; het resultaat verschijnt hier vanzelf."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; } });
     $("#sleep")?.addEventListener("click", async (e) => {
       if (!confirm("Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en gecontroleerd. Daarna worden alle servers verwijderd en betaal je alleen voor opslag. Mail en je cloud zijn dan niet bereikbaar tot je hem wakker maakt.")) return;
       try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "sleep" } })); $("#dmsg").textContent = "Gaat slapen…"; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; }

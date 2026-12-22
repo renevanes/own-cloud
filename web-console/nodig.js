@@ -2,6 +2,8 @@
 // Wat via een API kan, doet de app; wat de persoon zelf moet doen (account openen, ID-controle) wordt een begeleide stap.
 // De server-kant staat in src/console/benodigdheden.ts (en android/core Benodigdheden.java, met dezelfde JSON).
 
+import { telefoon, vouw } from "./kort.js";
+
 export const NODIG_CSS = `
 .nodig { display: grid; gap: 14px; }
 .nodig .sum { display: grid; gap: 8px; }
@@ -63,6 +65,28 @@ export const NODIG_CSS = `
 .tegoed { height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
 .tegoed i { display: block; height: 100%; background: var(--accent); }
 .tegoed.laag i { background: var(--warn); }
+.nterug { display: none; }
+@media (max-width: 820px) {
+  .nodig { gap: 10px; }
+  .nlist { gap: 0; }
+  .nrow { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  .nlist > .nrow:first-child { border-top: 0; }
+  .nrow .head { grid-template-columns: 28px 1fr auto; align-items: center; padding: 8px 0; }
+  .nrow .head .btn { grid-column: auto; padding: 7px 10px; font-size: 14px; }
+  .nrow .ico { width: 26px; height: 26px; font-size: 14px; }
+  .nrow .txt { cursor: pointer; }
+  .nrow .txt b::after { content: " ⌄"; color: var(--muted); }
+  .nrow .txt .d { font-size: 13px; }
+  .nrow:not(.info) .txt .u, .nrow:not(.info) .txt .k, .nrow:not(.info) .txt .route { display: none; }
+  .nrow:not(.info) .txt .d { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  /* Eén onderdeel regelen: de rest van de lijst even weg, met een knop terug. */
+  .nodig:has(.nrow.uit) > :not(:has(.nrow.uit)), .nlist:has(.nrow.uit) > .nrow:not(.uit), .nodig:has(.nrow.uit) summary:has(+ .fields .nrow.uit), .nrow.uit .head .btn { display: none; }
+  .nrow.uit .body { border-top: 0; padding: 0; gap: 10px; }
+  .nterug { display: block; justify-self: start; }
+  .nodig fieldset.nmodus { gap: 6px; }
+  .nkeus { padding: 8px 10px; }
+  .nodig ol.guide { gap: 8px; margin-bottom: 0; }
+}
 dialog.nvenster[open] { max-height: 92vh; overflow: auto; }
 dialog.nvenster .nrow { border: 0; background: none; }
 dialog.nvenster .nrow .body { border-top: 0; padding: 4px 0 0; }
@@ -97,6 +121,7 @@ export async function renderNodig(box, ctx, opts = {}) {
   box.innerHTML = `<div class="nodig">
     ${l.waarschuwing ? `<div class="note warn nwarn"><div><b>${esc(l.waarschuwing.titel)}</b><br><small>${esc(l.waarschuwing.tekst)}</small></div>
       <div class="actions"><button type="button" class="btn primary" data-verhuis>Verhuizen naar een betaalde server</button></div></div>` : ""}
+    <h3 class="opt alleen-tel">Hoe wil je beginnen? <small class="muted">${gratis ? "Zo gratis mogelijk" : "Standaard"}</small></h3>
     <fieldset class="nmodus"><legend>Hoe wil je beginnen?</legend>
       <label class="nkeus${gratis ? " on" : ""}"><input type="radio" name="nmodus" value="gratis" ${gratis ? "checked" : ""}><b>Zo gratis mogelijk beginnen</b>
         <small>Een gratis adres bij deSEC, een server op starttegoed en gratis mail. Later verhuist de app je Dienst met één tik naar een betaalde server.</small></label>
@@ -106,9 +131,9 @@ export async function renderNodig(box, ctx, opts = {}) {
     ${gratis && l.kosten ? `<div class="ngratis"><b>${esc(l.kosten.tekst)}</b><ul>${l.kosten.regels.map((r) => `<li>${esc(r)}</li>`).join("")}</ul><small class="muted">${esc(l.kosten.buiten)}</small></div>` : ""}
     <div class="sum"><b>${l.klaar === l.totaal ? "Klaar om te beginnen" : `Om te beginnen: ${l.klaar} van ${l.totaal} geregeld`}</b>
       <div class="bar2" role="progressbar" aria-valuemin="0" aria-valuemax="${l.totaal}" aria-valuenow="${l.klaar}"><i style="width:${pct}%"></i></div>
-      <small class="muted">Wat via een koppeling kan, regelt de app. Een account openen (met je naam, betaalgegevens of een ID-controle) doe je zelf; de app opent de juiste pagina en ziet daarna zelf dat het gelukt is.</small>
-      ${opts.start ? `<div><button type="button" class="btn primary" data-start>Beginnen</button></div>` : ""}</div>
-    <h3 class="opt">Nodig om te beginnen</h3>
+      <small class="muted alleen-pc">Wat via een koppeling kan, regelt de app. Een account openen (met je naam, betaalgegevens of een ID-controle) doe je zelf; de app opent de juiste pagina en ziet daarna zelf dat het gelukt is.</small>
+      ${opts.start ? `<div class="alleen-pc"><button type="button" class="btn primary" data-start>Beginnen</button></div>` : ""}</div>
+    <h3 class="opt">Nodig om te beginnen <small class="muted alleen-tel">${l.klaar} van ${l.totaal}</small></h3>
     <ul class="nlist">${must.map(row).join("")}</ul>
     ${later.length ? `<h3 class="opt">Voor klanten, kan later${l.klanten ? ` (${l.klanten.klaar} van ${l.klanten.totaal})` : ""}</h3>
     <p class="muted" style="margin:0"><small>Je Dienst draait ook zonder. Dit heb je nodig zodra je klanten wilt aannemen.</small></p>
@@ -118,6 +143,14 @@ export async function renderNodig(box, ctx, opts = {}) {
     <p style="margin:0"><button type="button" class="link" id="nFresh">Opnieuw nagaan</button></p>
     ${opts.start ? `<div class="actions" style="margin:0"><button type="button" class="btn primary big" data-start>Beginnen</button></div>` : ""}
   </div>`;
+  const lijst = box.querySelector(".nodig");
+  vouw(lijst, "h3.opt", { open: 1, stop: ".sum, .actions, p:has(#nFresh)" });
+  if (telefoon()) box.querySelectorAll(".nrow .txt").forEach((t) => {
+    t.setAttribute("role", "button");
+    t.tabIndex = 0;
+    t.onclick = () => t.setAttribute("aria-expanded", String(t.closest(".nrow").classList.toggle("info")));
+    t.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); t.click(); } };
+  });
   box.querySelector("#nFresh").onclick = () => renderNodig(box, ctx, { ...opts, fresh: true, open: null });
   box.querySelectorAll("input[name=nmodus]").forEach((r) => r.onchange = async () => {
     try { await ctx.api("/api/aanbieder/modus", { method: "POST", body: { modus: r.value } }); } catch { /* blijft zoals het was */ }
@@ -171,13 +204,17 @@ function act(box, ctx, x, l, opts) {
   if (!opening) return;
   body.hidden = false;
   li.classList.add("uit");
+  const blok = li.closest("details");
+  if (blok) { box.querySelectorAll("details.kort[open]").forEach((d) => { if (d !== blok && !d.contains(blok)) d.open = false; }); blok.open = true; }
   // Na een gelukte actie: de lijst opnieuw nagaan, dit paneel weer open, met de uitkomst (flash) bovenaan.
   const again = (flash) => renderNodig(box, ctx, { ...opts, fresh: true, open: x.id, flash: typeof flash === "string" ? flash : null });
   again.rows = () => updateRows(box, ctx);
   const P = PANELS[x.id];
   if (P) P(body, ctx, again, l);
   if (opts.flash) { body.insertAdjacentHTML("afterbegin", `<div class="flash">${opts.flash}</div>`); opts.flash = null; }
-  body.scrollIntoView?.({ block: "nearest" });
+  body.insertAdjacentHTML("afterbegin", `<button type="button" class="link nterug">Terug naar de lijst</button>`);
+  body.firstElementChild.onclick = () => act(box, ctx, x, l, opts);
+  li.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Titel van een onderdeel in een venster (regelVenster). */

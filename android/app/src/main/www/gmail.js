@@ -601,5 +601,6 @@
   });
 
   if (!G) { document.body.innerHTML = "<main class='gm-main'><p>Open dit scherm in de Eigen Cloud-app.</p></main>"; return; }
+  window.kort($("#settings"), 0);
   route();
 })();
