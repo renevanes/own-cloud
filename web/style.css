@@ -42,6 +42,8 @@ label.check input { width: auto; }
 .card input, .card button { min-height: 48px; }
 .card .error { margin: 0; }
 #loginApp { margin: 0; }
+#loginKeuzes { margin: 0; text-align: center; }
+#loginKeuzes a { color: var(--accent); }
 #loginApp .btn { width: 100%; min-height: 48px; color: inherit; }
 
 /* Indeling: een smalle balk links, de inhoud op een wit vel */

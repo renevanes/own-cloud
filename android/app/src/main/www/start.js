@@ -74,6 +74,23 @@
     if (info.presetAuto && !location.hash) goPreset();
   }
 
+  // ── "Nieuwe of andere cloud" (Meer, of het inlogscherm) terwijl deze telefoon al een cloud heeft ──
+  if (info.cloud && home === "welcome") {
+    var host = info.cloud.replace(/^https?:\/\//, "");
+    $("#backToCloud").hidden = false;
+    $("#backToCloud span").textContent = host;
+    $("#backToCloud button").addEventListener("click", function () { phone.retry(); });
+    $(".ask").textContent = "Wat wil je doen?";
+    if (!info.console) $("#setup b").textContent = "Nieuwe cloud opzetten";
+    $("#haveCloud b").textContent = "Andere cloud verbinden";
+    $("#haveCloud .muted").textContent = "De app kan met één cloud tegelijk verbonden zijn.";
+    // Eerst netjes loskoppelen: anders gaan bijvoorbeeld je foto's ongemerkt naar de andere cloud.
+    $("#haveCloud").addEventListener("click", function (e) {
+      e.stopImmediatePropagation();
+      if (confirm("Deze telefoon eerst loskoppelen van " + host + "?\n\nJe cloud zelf blijft gewoon bestaan. Daarna kies je een andere.")) phone.forget();
+    });
+  }
+
   // ── Over Eigen Cloud ──
   function reload() { try { info = JSON.parse(phone.info()) || {}; } catch (e) { /* oud */ } renderAbout(); provider(); setup(); }
   function when(ms) {
