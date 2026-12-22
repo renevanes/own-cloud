@@ -1,2 +1,0 @@
-Foutlogboek: loopt de app vast, dan zie je onder Meer, Geavanceerd wanneer dat was en wat er misging. Het gaat alleen naar je eigen cloud, zonder persoonlijke gegevens.
-Je krijgt een melding als de app vastliep. Versturen naar je cloud kun je uitzetten in het foutlogboek.
