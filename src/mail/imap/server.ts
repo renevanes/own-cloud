@@ -7,6 +7,7 @@ import { runtime } from "../../cluster/runtime.js";
 import { isNotLeader } from "../../cluster/fence.js";
 import { ensureLocal } from "../../blobs.js";
 import { checkRateLimit } from "../../security/rateLimit.js";
+import { visitorKey } from "../../net.js";
 import { appCredentialFor } from "../../security/appCredentials.js";
 import { storeRawMessage } from "../store.js";
 import { mailEvents } from "../events.js";
@@ -441,7 +442,7 @@ class Session {
   writable() { const s = this.needSel(); if (s.readOnly) throw no("Map is alleen-lezen"); return s; }
 
   async login(user: string, pass: string) {
-    try { checkRateLimit(`imap:${this.ip}`, 20); checkRateLimit(`imap-user:${user.toLowerCase()}`, 20); }
+    try { checkRateLimit(`imap:${visitorKey(this.ip)}`, 20); checkRateLimit(`imap-user:${user.toLowerCase()}`, 20); }
     catch { await new Promise((r) => setTimeout(r, 1000)); throw no("Te veel pogingen, probeer het later", "AUTHENTICATIONFAILED"); }
     if (runtime.featureMissing(IMAP_FEATURE)) throw no("Mailprogramma's werken na de update van alle servers", "UNAVAILABLE");
     if (runtime.enabled && !runtime.isLeader()) throw no("Even niet beschikbaar, probeer het zo opnieuw", "UNAVAILABLE");

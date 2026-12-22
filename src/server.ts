@@ -89,6 +89,9 @@ export async function buildApp() {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("X-Frame-Options", "SAMEORIGIN");
+    // Een privécloud hoort niet in zoekmachines; en eenmaal via HTTPS bezocht, altijd via HTTPS.
+    reply.header("X-Robots-Tag", "noindex, nofollow");
+    if (process.env.NODE_ENV === "production") reply.header("Strict-Transport-Security", "max-age=31536000");
     reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
     if (req.url.startsWith("/api/") || req.url.startsWith("/ical/")) reply.header("Cache-Control", "no-store");
     if (req.url.startsWith("/api/")) reply.header("X-Eigen-Api-Version", "1");

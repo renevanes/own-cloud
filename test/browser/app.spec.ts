@@ -226,3 +226,11 @@ test("mail aan jezelf komt in de inbox en gaat uit de lijst van Postvak uit", as
   await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#messages")).toContainText("Aan mezelf");
   await page.locator('[data-kind="outbox"]').click(); await page.locator("#mailToolsDialog [data-cancel]").click(); await expect(page.locator("#mailToolBody")).toContainText("Geen uitgaande berichten.");
 });
+
+test("mail naar buiten staat uit tot de eigenaar het met zijn wachtwoord aanzet", async ({ page }) => {
+  await page.goto("/#instellingen/mail"); await expect(page.locator("#mailOutState")).toContainText("Uit.");
+  await page.locator("#mailOutBtn").click(); await expect(page.locator("#mailOutMsg")).toContainText("Controleer je wachtwoord");
+  await page.locator("#mailOutPassword").fill("browser-test-password"); await page.locator("#mailOutBtn").click();
+  await expect(page.locator("#mailOutState")).toContainText("Aan."); await expect(page.locator("#mailOutAsk")).toBeHidden();
+  await page.locator("#mailOutBtn").click(); await expect(page.locator("#mailOutState")).toContainText("Uit.");
+});

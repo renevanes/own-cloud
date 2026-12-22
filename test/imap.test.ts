@@ -132,6 +132,7 @@ test("IDLE meldt nieuwe mail", async () => {
 });
 
 test("versturen vanuit een mailprogramma: eigen adres verplicht, daarna in het postvak uit", async () => {
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('mail_out', 'on')").run();
   const t = (p = pass) => nodemailer.createTransport({ host: "127.0.0.1", port: smtpPort, secure: false, ignoreTLS: true, auth: { user, pass: p } });
   await assert.rejects(t("fout").sendMail({ from: "owner@family.test", to: "x@outside.test", subject: "x", text: "x" }), /535|app-wachtwoord/);
   await assert.rejects(t().sendMail({ from: "iemand@anders.test", to: "x@outside.test", subject: "x", text: "x" }), /eigen adres/);

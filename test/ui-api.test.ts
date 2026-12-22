@@ -32,6 +32,8 @@ before(async () => {
 after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("instellingen: relay wordt gemaskeerd opgeslagen, wachtwoord wijzigen, testmail via relay", async () => {
+  // Het slot op mail naar buiten blijft dicht bij een nieuwe relay (zie misbruik.test.ts); hier staat het open.
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('mail_out', 'on')").run();
   let received = "";
   const relay = new SMTPServer({ authOptional: true, disabledCommands: ["STARTTLS"], logger: false, onAuth: (_a, _s, cb) => cb(null, { user: "x" }),
     onData(stream, _s, cb) { stream.on("data", (c: Buffer) => (received += c)); stream.on("end", () => cb()); } });

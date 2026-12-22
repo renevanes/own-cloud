@@ -5,6 +5,8 @@ import { db, getSetting, setSetting } from "./db.js";
 import { OWNER_ID, getUser, findLogin, hasExtraUsers, userByInvite, userRow, type User } from "./users.js";
 import { hasMfa, secondFactor, revokeAll } from "./security/account.js";
 import { runtime } from "./cluster/runtime.js";
+import { visitorKey } from "./net.js";
+import { checkRateLimit } from "./security/rateLimit.js";
 
 const SESSION_DAYS = 30;
 
@@ -156,26 +158,34 @@ export function setSessionCookie(reply: FastifyReply, token: string) {
 
 // Eenvoudige rem op inlogpogingen.
 const attempts = new Map<string, { n: number; until: number; expires: number }>();
+// Ook een rem per account, voor wie vanaf veel adressen tegelijk raadt. Waar al eens goed is ingelogd blijft inloggen dan kunnen.
+const ACCOUNT_FAILS = 50;
+const accountFails = new Map<number, { n: number; expires: number }>();
+const trusted = new Set<string>();
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
   app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
-    const previous = attempts.get(req.ip);
+    const visitor = visitorKey(req.ip);
+    const previous = attempts.get(visitor);
     const a = previous && previous.expires > Date.now() ? previous : undefined;
     if (a && a.until > Date.now()) return reply.code(429).send({ error: "Te veel pogingen, probeer het later opnieuw." });
-    const fail = (error: string, extra: Record<string, unknown> = {}) => {
-      const n = (a?.n ?? 0) + 1;
-      if (attempts.size >= 5000) attempts.delete(attempts.keys().next().value!);
-      attempts.set(req.ip, { n, until: n >= 5 ? Date.now() + 15 * 60e3 : 0, expires: Date.now() + 15 * 60e3 });
-      return reply.code(401).send({ error, ...extra });
-    };
-
     const login = String(req.body?.user ?? req.body?.email ?? "").trim();
     // Zonder naam of adres: de eigenaar (zoals voorheen, met alleen een wachtwoord).
     const user = login ? findLogin(login) : getUser(OWNER_ID);
     if (user?.id === OWNER_ID && !getSetting("password_hash")) return reply.code(503).send({ error: "Nog geen wachtwoord ingesteld. Draai: npm run set-password" });
+    const failed = user && accountFails.get(user.id);
+    const recent = failed && failed.expires > Date.now() ? failed : undefined;
+    if (recent && recent.n >= ACCOUNT_FAILS && !trusted.has(`${user!.id}:${visitor}`)) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
+    const fail = (error: string, extra: Record<string, unknown> = {}) => {
+      const n = (a?.n ?? 0) + 1;
+      if (attempts.size >= 5000) attempts.delete(attempts.keys().next().value!);
+      if (user) accountFails.set(user.id, { n: (recent?.n ?? 0) + 1, expires: recent?.expires ?? Date.now() + 3600e3 });
+      attempts.set(visitor, { n, until: n >= 5 ? Date.now() + 15 * 60e3 : 0, expires: Date.now() + 15 * 60e3 });
+      return reply.code(401).send({ error, ...extra });
+    };
     const stored = user ? passwordHashOf(user.id) : undefined;
     const password = String(req.body?.password ?? "");
     if (!user || !stored || !password || !verifyPassword(password, stored)) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
@@ -184,7 +194,9 @@ export function authRoutes(app: FastifyInstance) {
     if (hasMfa(user.id) && !secondFactor(user.id, req.body.code ?? "")) {
       return fail("Vul de code uit je authenticator-app of een herstelcode in.", { mfaRequired: true });
     }
-    attempts.delete(req.ip);
+    attempts.delete(visitor);
+    if (trusted.size >= 1000) trusted.delete(trusted.values().next().value!);
+    trusted.add(`${user.id}:${visitor}`);
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
     return { token };
@@ -215,6 +227,7 @@ export function authRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Params: { code: string }; Body: { password?: string } }>("/api/invite/:code", async (req, reply) => {
+    checkRateLimit(`invite:${visitorKey(req.ip)}`, 30);
     const r = userByInvite(req.params.code);
     if (!r) return reply.code(404).send({ error: expired });
     try { setUserPassword(r.id, String(req.body?.password ?? "")); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }

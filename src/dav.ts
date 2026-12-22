@@ -6,6 +6,8 @@ import { db } from "./db.js";
 import { requireAuth, tokenFrom, tokenUser, uid } from "./auth.js";
 import { appCredential } from "./security/appCredentials.js";
 import { getUser } from "./users.js";
+import { visitorKey } from "./net.js";
+import { checkRateLimit } from "./security/rateLimit.js";
 import { resourceAccess, resourceOwner } from "./sharing.js";
 import { exportIcs, importIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
@@ -91,6 +93,8 @@ async function davUser(req: FastifyRequest, reply: FastifyReply) {
     const credential = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = credential.indexOf(":");
     const found = colon > 0 ? appCredential(credential.slice(0, colon), credential.slice(colon + 1)) : null;
     if (found) return found;
+    // Alleen mislukte pogingen tellen mee: agenda-apps vragen vaak iets op.
+    checkRateLimit(`dav:${visitorKey(req.ip)}`, 60);
   }
   reply.code(401).header("WWW-Authenticate", 'Basic realm="Eigen Cloud", charset="UTF-8"').send("Gebruik een app-wachtwoord uit Account → Andere agenda- en contact-apps.");
   return null;

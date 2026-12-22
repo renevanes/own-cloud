@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { db, setSetting } from "../db.js";
+import { keepMailOut } from "../mail/slot.js";
 import {
   cleanPassword, enableSendViaGmail, friendlyError, gmailConfig, gmailHooks, isRunning, kickGmail, maskCalendarUrl,
   pruneCalendars, readStatus, restoreSendSettings, testConnection, validCalendarUrl, type FollowedCalendar, type GmailMode,
@@ -76,6 +77,7 @@ export function gmailRoutes(app: FastifyInstance) {
 
     const sendViaGmail = b.sendViaGmail ?? cur.sendViaGmail;
     db.transaction(() => {
+      keepMailOut();
       if (mode === "vangnet" && cur.mode !== "vangnet") {
         // Alleen mail die vanaf nu binnenkomt gaat naar Gmail.
         const max = (db.prepare("SELECT COALESCE(MAX(id), 0) AS n FROM messages").get() as { n: number }).n;
