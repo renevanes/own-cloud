@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.57",
+    "date": "2026-12-22",
+    "changes": [
+      "Je cloud kijkt elke 5 minuten of er een nieuwe versie is en werkt zich meteen bij, ook overdag. Liever alleen 's nachts? Dat kies je bij Waar draait je cloud, onder Software",
+      "Op elk scherm van je cloud staat nu welke versie hij draait, ook bij het inloggen. Is hij net bijgewerkt, dan ververs je de pagina met één tik"
+    ]
+  },
+  {
     "version": "1.56",
     "date": "2026-12-22",
     "changes": [
