@@ -111,6 +111,7 @@ public final class SyncJob extends JobService {
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "sync.error", "Je cloud was niet bereikbaar (" + e.getMessage() + ")");
         }
+        Foutlogboek.stuur(c, api);
         try {
             if (eager || System.currentTimeMillis() - Prefs.num(c, "calendar.last") > 14 * 60_000L) CalendarSync.run(c, api);
         } catch (IOException | RuntimeException e) {

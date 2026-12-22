@@ -1,0 +1,74 @@
+/**
+ * Foutlogboek: wanneer de app op je telefoon vastliep, en waar. De app stuurt het zelf (Foutlogboek.java); dezelfde fout
+ * staat er één keer, met hoe vaak hij voorkwam. Korte schermen: steeds een paar regels, de technische tekst zit dichtgeklapt.
+ */
+import { datumTijd } from "/shared/weergave.js";
+
+const SOORT = { CRASH: "App liep vast", HANGT: "App reageerde niet", DRAAD: "Fout op de achtergrond", SCHERM: "Fout in een scherm" };
+const PER_PAGINA = 5;
+
+/** Fouten in de code van een scherm naar het foutlogboek van de app. Geen verbinding of een geweigerd wachtwoord is geen fout in de code. */
+export function vangSchermfouten() {
+  const phone = window.EigenPhone;
+  if (typeof phone?.fout !== "function") return;
+  const gehad = new Set();
+  const meld = (e) => {
+    if (!(e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError)) return;
+    if (/failed to fetch|networkerror|load failed|dynamically imported/i.test(e.message)) return;
+    const scherm = (location.hash.match(/^#[a-z]+(?:\/[a-z]+)?/) ?? [""])[0];
+    // V8 zet naam en bericht al boven de stapel; "at" ingesprongen, zoals in Java.
+    const stapel = String(e.stack ?? "").split("\n").filter((r) => /^\s*at /.test(r)).slice(0, 15).map((r) => `\t${r.trim()}`).join("\n");
+    const tekst = `${e.name}: ${e.message}${scherm ? `\nScherm: ${scherm}` : ""}\n${stapel}`;
+    if (gehad.has(tekst)) return;
+    gehad.add(tekst);
+    phone.fout(tekst);
+  };
+  window.addEventListener("error", (ev) => meld(ev.error));
+  window.addEventListener("unhandledrejection", (ev) => meld(ev.reason));
+}
+
+export function createFouten({ api, esc, section }) {
+  const root = section("fouten", "Foutlogboek");
+  let data = null, tonen = PER_PAGINA;
+
+  const info = () => { try { return JSON.parse(window.EigenPhone?.info?.() ?? "null")?.fouten ?? null; } catch { return null; } };
+  const kopie = (f) => `${SOORT[f.soort] ?? f.soort}, ${f.aantal}×, laatst ${new Date(f.laatst).toISOString()}\nVersie ${f.versie}, ${f.toestel}, Android ${f.android}\n\n${f.tekst}`;
+
+  function teken(melding = "") {
+    const app = info(), fouten = data?.fouten ?? [];
+    root.innerHTML = `<h2>Foutlogboek</h2>
+      <p class="muted">Loopt de app vast, dan zie je hier wanneer en waarom. Alleen jij ziet dit. Adressen, nummers en bestandsnamen haalt de app eruit.</p>
+      ${app ? `<label class="switch"><input type="checkbox" id="foutenAan" ${app.on ? "checked" : ""}><span><b>Fouten naar je cloud sturen</b></span></label>
+        ${app.on && app.wacht ? `<p class="phone-state">${app.wacht === 1 ? "Eén melding wacht" : `${app.wacht} meldingen wachten`} nog op versturen.</p>` : ""}` : ""}
+      ${fouten.length ? `<div id="foutenLijst">${fouten.slice(0, tonen).map((f) => `<details class="fold" data-id="${esc(f.id)}">
+        <summary><span class="fout-kop"><b>${esc(SOORT[f.soort] ?? f.soort)}${f.nieuw ? ' <span class="fout-nieuw">nieuw</span>' : ""}</b><small>${esc(datumTijd(f.laatst))}${f.aantal > 1 ? ` · ${f.aantal} keer` : ""} · versie ${esc(f.versie)}</small></span></summary>
+        <p class="fout-titel">${esc(f.titel)}</p><p class="muted"><small>${esc(f.toestel)}${f.android ? ` · Android ${esc(f.android)}` : ""}</small></p>
+        <pre class="fout-tekst" tabindex="0">${esc(f.tekst)}</pre>
+        <div class="row-actions"><button type="button" class="ghost" data-kopie>Kopiëren</button><button type="button" class="ghost" data-weg>Weghalen</button></div></details>`).join("")}</div>
+        <div class="row-actions">${fouten.length > tonen ? `<button type="button" class="ghost" id="foutenMeer">Oudere fouten</button>` : ""}<button type="button" class="ghost" id="foutenLeeg">Alles weghalen</button></div>`
+        : `<p>${data ? "Er ging nog niets mis." : "Bezig met laden…"}</p>`}
+      <p class="form-msg" role="status">${esc(melding)}</p>`;
+  }
+
+  const doe = async (werk) => { try { data = await werk(); teken(); } catch (err) { teken(err.message); } };
+  root.addEventListener("change", (e) => { if (e.target.id === "foutenAan") window.EigenPhone.set("fouten", e.target.checked); });
+  root.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const f = data?.fouten.find((x) => x.id === b.closest("[data-id]")?.dataset.id);
+    if (b.id === "foutenMeer") { tonen += PER_PAGINA; teken(); }
+    else if (b.id === "foutenLeeg") { if (confirm("Alle fouten weghalen uit je foutlogboek?")) await doe(() => api("/api/fouten", { method: "DELETE" })); }
+    else if (f && "weg" in b.dataset) await doe(() => api(`/api/fouten/${f.id}`, { method: "DELETE" }));
+    else if (f && "kopie" in b.dataset) { try { await navigator.clipboard.writeText(kopie(f)); b.textContent = "Gekopieerd"; } catch { b.textContent = "Kopiëren lukt niet"; } }
+  });
+
+  return {
+    /** Hoeveel nieuwe fouten er zijn (voor de regel onder Meer). */
+    count: async () => (await api("/api/fouten")).nieuw,
+    show: async (name) => {
+      if (name !== "fouten") return;
+      tonen = PER_PAGINA; teken();
+      await doe(() => api("/api/fouten"));
+      if (data?.nieuw) await api("/api/fouten/gezien", { method: "POST" }).catch(() => {});
+    },
+  };
+}

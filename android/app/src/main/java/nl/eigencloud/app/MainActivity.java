@@ -304,6 +304,7 @@ public final class MainActivity extends Activity {
                     "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
+                    "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
                     "biometric", Biometrics.available(c), "console", ConsoleBackend.get(c).vault.exists(),
                     "dienst", Prefs.str(c, Prefs.DIENST_URL),
@@ -392,6 +393,20 @@ public final class MainActivity extends Activity {
         public void whatsNew() {
             if (!trusted()) return;
             main.post(() -> WhatsNew.showAll(MainActivity.this));
+        }
+
+        /** Een fout in een scherm van je cloud: naar het foutlogboek. */
+        @JavascriptInterface
+        public void fout(String tekst) {
+            if (!trusted()) return;
+            Foutlogboek.scherm(getApplicationContext(), tekst);
+        }
+
+        /** Het foutlogboek van deze telefoon tonen (Over Eigen Cloud). */
+        @JavascriptInterface
+        public void foutenTonen() {
+            if (!trusted()) return;
+            main.post(() -> Foutlogboek.toon(MainActivity.this));
         }
 
         @JavascriptInterface
@@ -510,6 +525,7 @@ public final class MainActivity extends Activity {
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
                     Prefs.get(c).edit().clear().apply();
+                    Foutlogboek.wis(c);
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();
                     c.getSystemService(android.app.NotificationManager.class).cancelAll();

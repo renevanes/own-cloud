@@ -56,6 +56,9 @@ en `kern/OVERSTAPPEN.md`.
   nog niet gebruikt. Waarom niet, en wat daarvoor eerst in de kern moet: het verslag van 21-12-2026
   (kern-updater zonder reservebron, `WachtzinKluis` gebruikt `org.json` dat `android/core` niet heeft, kern-interface
   is gebouwd voor de opmaak van Tools).
+- Foutlogboek: `Foutlogboek.java` en `FoutTekst.java` gebruiken van de kern alleen het zuivere deel van `Logboek` (opmaak,
+  opschonen, wat is nieuw). Versturen gaat naar de eigen cloud (`src/fouten.ts`), niet via de kern naar GitHub. Tests die de
+  kern en Android-klassen nodig hebben staan in `android/app/src/jvmtest` en draaien mee in `android/kern-test.sh`.
 - `android/core` (Http, Json, DNS, GitHub, de kluis van de console) blijft van Eigen Cloud zelf.
 
 ## Kwaliteitsregels

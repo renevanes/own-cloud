@@ -142,6 +142,13 @@ export function migrateFeatures(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS faces_photo ON faces(photo_id);
     CREATE INDEX IF NOT EXISTS faces_user ON faces(user_id, cluster);
     CREATE INDEX IF NOT EXISTS faces_person ON faces(person_id);
+  ` }, { id: 9, name: "Foutlogboek van de app", sql: `
+    CREATE TABLE IF NOT EXISTS app_errors (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, device TEXT NOT NULL, android TEXT NOT NULL, version TEXT NOT NULL,
+      soort TEXT NOT NULL, text TEXT NOT NULL, groep TEXT NOT NULL, at INTEGER NOT NULL, received INTEGER NOT NULL,
+      seen INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS app_errors_user ON app_errors(user_id, at);
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;

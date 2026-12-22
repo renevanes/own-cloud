@@ -174,6 +174,11 @@ docker compose run --rm -v $T:/takeout app node dist/import/cli.js fotos  "/take
 - **Agenda in je telefoonagenda:** abonneer je op `https://cloud.jouwdomein.nl/ical/<ICAL_TOKEN>/agenda.ics` (bijv. met de app *ICSx⁵*). Afspraken maak je in de webapp; de feed is alleen-lezen.
 - **API voor een eigen app** (bijv. een module in Rene's Tools): `POST /api/login` geeft een `token`; stuur daarna `Authorization: Bearer <token>` mee. Endpoints staan in `src/*/routes.ts`.
 
+**Foutlogboek.** Loopt de app vast, dan staat onder **Meer → Geavanceerd → Foutlogboek** wanneer en waar in de code. De app
+bewaart dat op de telefoon en stuurt het naar je eigen cloud, nergens anders heen. E-mailadressen, webadressen, nummers en
+bestandsnamen gaan er al op de telefoon uit. Iedereen ziet alleen zijn eigen telefoons; na 90 dagen verdwijnt een melding.
+Nog geen cloud? Dan staat het logboek onder **Over Eigen Cloud**.
+
 ### 6. Back-ups
 
 Alles staat in `data/`. Simpelste aanpak: Hetzner **Storage Box** + dagelijkse `restic`- of `borg`-back-up van `data/`. Maak voor de database een consistente kopie:

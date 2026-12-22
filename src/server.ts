@@ -25,6 +25,7 @@ import { accountSecurityRoutes } from "./security/account.js";
 import { touchIcon } from "./security/appleProfile.js";
 import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
+import { foutenRoutes } from "./fouten.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
@@ -109,6 +110,7 @@ export async function buildApp() {
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => pushRoutes(s));
+  await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
   await app.register(async (s) => filterRoutes(s));

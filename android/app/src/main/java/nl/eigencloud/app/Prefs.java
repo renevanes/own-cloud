@@ -17,6 +17,8 @@ final class Prefs {
     static final String NOTIFY_MAIL = "notifyMail";
     static final String NOTIFY_HEALTH = "notifyHealth";
     static final String PUSH = "push";
+    /** Fouten van de app naar je eigen cloud sturen (Foutlogboek). */
+    static final String ERRORS = "fouten";
     static final String UPDATES = "updates";
     static final String AUTO_INSTALL = "autoInstall";
     /** Laatst geopende Eigen Cloud Dienst (beheer voor aanbieders). */
@@ -35,7 +37,7 @@ final class Prefs {
     static String cloudUrl(Context c) { return get(c).getString(CLOUD_URL, null); }
 
     static boolean flag(Context c, String key) {
-        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
+        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(ERRORS) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
         return get(c).getBoolean(key, def);
     }
 
