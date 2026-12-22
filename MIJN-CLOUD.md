@@ -42,6 +42,7 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
 | Aanname | Standaard | Wijzigen |
 |---|---|---|
 | Domein | `mijn.esape.nl` (alleen in deze repository; in een kopie vul je het zelf in) | `CLOUD_DOMEIN` (secret of variabele), daarna **opnieuw** |
+| Cloud waar de app bij de eerste start heen gaat | `https://cloud.mijn.esape.nl` (alleen in deze repository) | op de telefoon: *Meer → Telefoon → Loskoppelen* en een andere kiezen; voor iedereen: variabele `EIGEN_CLOUD_URL` (of `geen`), daarna een nieuwe versie |
 | Naam voor de @ | `rene` | variabele `CLOUD_NAAM`, vóór de eerste keer opzetten |
 | Plek van de server | Amsterdam (`nl-ams1`) | variabele `CLOUD_REGIO` vóór het opzetten, later *Verhuizen* in de app |
 | Formaat | het kleinste met 2 GB geheugen, schijf 50 GB | later *Verhuizen* in de app |

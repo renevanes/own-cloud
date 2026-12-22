@@ -2,9 +2,12 @@
 
 Een app voor je eigen cloud, zonder Google Play-diensten of Firebase. Twee delen:
 
-**Koppelen** — log op je computer in bij je cloud, open *Instellingen → Telefoon* en scan de QR-code. De app vraagt of het adres klopt
-en daarna log je in. In de code en de link (`eigencloud://verbinden?cloud=…`) staat alleen het adres. De openbare app zelf kent
-geen adres van een cloud; iemand anders die hem installeert, krijgt gewoon het startscherm.
+**Eerste start** — is bij het bouwen een cloud gekozen (`EIGEN_CLOUD_URL`, alleen het adres; zie [MIJN-CLOUD.md](../MIJN-CLOUD.md)),
+dan gaat de app daar meteen heen en hoef je alleen in te loggen. Met *Iets anders kiezen*, of *terug* vanaf het inlogscherm, verbind
+je met een andere cloud, zet je er zelf een op of word je aanbieder. Pas na het inloggen is de telefoon gekoppeld.
+
+**Een andere cloud koppelen** — log op je computer in bij je cloud, open *Instellingen → Telefoon* en scan de QR-code. De app vraagt of het adres klopt
+en daarna log je in. In de code en de link (`eigencloud://verbinden?cloud=…`) staat alleen het adres.
 
 **Je cloud** — mail, agenda en foto's (dezelfde schermen als in de browser), plus wat alleen een app kan:
 
