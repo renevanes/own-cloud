@@ -68,7 +68,7 @@ export interface ClusterInfo {
   wantWitness: number;
   autoHeal: boolean;
   unreachable: string[];
-  update?: { available: string | null; mode: string; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; available: string | null; mode: string; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
   /** Geschatte kosten per maand tegen het budget (alleen als er een budget is ingesteld; zie cluster/costs.ts). */
   costs?: { total: number; complete: boolean; budget: number } | null;
 }
@@ -325,9 +325,9 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     const base = { id: "software", group: "Servers" as const, title: "Software bijgewerkt" };
     if (u.failed) checks.push({ ...base, status: "warn", detail: `Bijwerken naar ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}); de vorige versie draait gewoon door.`, fix: { action: "update:run", label: "Opnieuw proberen" } });
     else if (u.running) checks.push({ ...base, status: "ok", detail: `Wordt nu bijgewerkt naar ${u.available ?? "de nieuwste versie"}` });
-    else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? "; wordt 's nachts automatisch geïnstalleerd" : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
+    else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? `; wordt automatisch geïnstalleerd${u.window && u.window[1] - u.window[0] < 24 ? ` tussen ${u.window[0]}:00 en ${u.window[1]}:00` : ", binnen een paar minuten"}` : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });
-    else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? "Automatisch bijwerken staat uit" : "Je servers draaien de nieuwste versie" });
+    else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
   }
   if (cluster.costs) checks.push(costCheck(cluster.costs));
   return checks;

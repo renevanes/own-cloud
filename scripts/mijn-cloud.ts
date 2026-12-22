@@ -1,7 +1,7 @@
 /**
  * Mijn cloud opzetten, bekijken of opnieuw starten; zie MIJN-CLOUD.md. Draait in GitHub ("Mijn cloud"), of zelf:
  *
- *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|herstarten|opnieuw
+ *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|bijwerken|herstarten|opnieuw
  *
  * De logboeken van GitHub zijn openbaar: er komen geen adressen, IP-adressen of sleutels in.
  */
@@ -37,7 +37,7 @@ async function dnsGegevens(ip: string, domein: string) {
 }
 let code = 0;
 try {
-  if (actie !== "opzetten" && actie !== "status" && actie !== "herstarten" && actie !== "opnieuw") throw new Error("Kies opzetten, status, herstarten of opnieuw");
+  if (actie !== "opzetten" && actie !== "status" && actie !== "bijwerken" && actie !== "herstarten" && actie !== "opnieuw") throw new Error("Kies opzetten, status, bijwerken, herstarten of opnieuw");
   const r = await mijnCloud(actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"),
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),

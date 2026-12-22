@@ -1,7 +1,7 @@
 /**
  * Servers bijwerken naar de nieuwste versie, één voor één ("rolling update"):
- *  - de leider kijkt elke 6 uur of er een nieuwe versie is (in de image-registry, of EIGEN_RELEASE_URL);
- *  - volgens je instelling (automatisch 's nachts, alleen melden, of uit) start hij een update-job;
+ *  - de leider kijkt elke 5 minuten of er een nieuwe versie is (in de image-registry, of EIGEN_RELEASE_URL);
+ *  - volgens je instelling (automatisch, meteen of alleen in bepaalde uren; alleen melden; of uit) start hij een update-job;
  *  - eerst de witness, dan de andere dataservers, de leider zelf als laatste (na het overdragen van de leiding; heeft
  *    de cloud maar één dataserver, dan werkt die zichzelf bij en is de cloud even offline);
  *  - per server: bijwerken op de plek zelf (zelfde IP-adres, geen gegevens kopiëren) als de server dat kan,
@@ -16,7 +16,7 @@ import { VERSION, compareVersions } from "../version.js";
 import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface Release { version: string; image: string; caddyImage?: string | null; checked?: number }
+export interface Release { version: string; image: string; caddyImage?: string | null }
 export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[] }
 
 /**
@@ -139,10 +139,12 @@ export function updateMode(svc: ClusterService): UpdateMode {
   const m = svc.getSetting("update_mode");
   return m === "melden" || m === "uit" ? m : "auto";
 }
-/** Venster voor automatische updates, uren in Nederlandse tijd: "3-5" = tussen 03:00 en 05:00. */
+/** Hoe vaak de leider naar een nieuwe versie kijkt. */
+export const RELEASE_CHECK_MS = 5 * 60_000;
+/** Venster voor automatische updates, uren in Nederlandse tijd: "0-24" (standaard) = meteen, "3-5" = tussen 03:00 en 05:00. */
 export function updateWindow(svc: ClusterService): [number, number] {
-  const m = /^(\d{1,2})-(\d{1,2})$/.exec(svc.getSetting("update_window") ?? "3-5");
-  return m ? [Number(m[1]), Number(m[2])] : [3, 5];
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec(svc.getSetting("update_window") ?? "");
+  return m ? [Number(m[1]), Number(m[2])] : [0, 24];
 }
 export function inWindow(win: [number, number], now = new Date()) {
   const h = Number(new Intl.DateTimeFormat("nl-NL", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Amsterdam" }).format(now));
@@ -155,8 +157,9 @@ export const updateTarget = (svc: ClusterService) => j<Release>(svc.getSetting("
 export const imageTar = (svc: ClusterService) => j<{ version: string }>(svc.getSetting("image_tar"));
 
 function setSetting(svc: ClusterService, key: string, value: unknown) {
-  svc.db!.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-    .run(key, value == null ? "" : typeof value === "string" ? value : JSON.stringify(value));
+  const text = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+  if ((svc.getSetting(key) ?? "") === text) return; // elke 5 minuten kijken hoeft geen elke 5 minuten schrijven te zijn
+  svc.db!.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, text);
 }
 
 /**
@@ -200,13 +203,13 @@ export async function fetchNodeInfo(svc: ClusterService, n: NodeRow): Promise<No
   return rpc<NodeInfo>(svc.keys.cluster, n.cluster_url, { type: "nodeInfo" }, 3000);
 }
 
-/** Elke 6 uur (leider): nieuwste versie opzoeken en zo nodig een update starten of melden. */
+/** Elke 5 minuten (leider): nieuwste versie opzoeken en zo nodig een update starten of melden. */
 export async function checkForUpdates(svc: ClusterService, opts: { force?: boolean } = {}) {
   const mode = updateMode(svc);
   if (mode === "uit" && !opts.force) return null;
   let rel: Release;
   try {
-    rel = { ...(await latestRelease(svc)), checked: Date.now() };
+    rel = await latestRelease(svc);
     setSetting(svc, "release_latest", rel);
     setSetting(svc, "release_error", "");
   } catch (e) {
@@ -231,12 +234,21 @@ export function openUpdateJob(svc: ClusterService) {
   return svc.db!.prepare("SELECT id, state FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() as { id: string; state: string } | undefined;
 }
 
+/** Een update begint alleen als alle servers gezond zijn. */
+function readyToUpdate(svc: ClusterService) {
+  const ready = svc.nodes("status = 'ready'");
+  return ready.filter((n) => n.kind === "data").length >= Math.min(2, svc.policy().minDataNodes)
+    && ready.every((n) => n.id === svc.self.id || Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) <= 30_000);
+}
+
 export async function maybeStartUpdate(svc: ClusterService) {
   const rel = updateAvailable(svc);
   if (!rel || openUpdateJob(svc) || svc.getSetting("cluster_mode") === "sleeping") return;
   const mode = updateMode(svc);
   const failed = j<{ version: string }>(svc.getSetting("update_failed"));
-  if (mode === "auto" && failed?.version !== rel.version && inWindow(updateWindow(svc))) {
+  if (failed?.version === rel.version) return; // lukte niet; staat bij Gezondheid, met een knop om het opnieuw te proberen
+  if (mode === "auto" && inWindow(updateWindow(svc))) {
+    if (!readyToUpdate(svc)) return; // bij de volgende controle opnieuw, zonder elke keer een mislukte taak
     const { createJob } = await import("./jobs.js");
     createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null, auto: true });
   } else if (svc.getSetting("update_announced") !== rel.version) {
@@ -272,12 +284,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
 
   if (!s.step) {
     if (svc.getSetting("cluster_mode") === "sleeping") return { fail: "je cloud slaapt" };
-    const pol = svc.policy();
-    const ready = svc.nodes("status = 'ready'");
-    const unreachable = ready.filter((n) => n.id !== svc.self.id && Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) > 30_000);
-    if (ready.filter((n) => n.kind === "data").length < Math.min(2, pol.minDataNodes) || unreachable.length) {
-      return { fail: "niet alle servers zijn gezond; de update is uitgesteld" };
-    }
+    if (!readyToUpdate(svc)) return { fail: "niet alle servers zijn gezond; de update is uitgesteld" };
     setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null });
     setSetting(svc, "update_failed", "");
     svc.event("update", `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);

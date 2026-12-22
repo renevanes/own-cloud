@@ -66,11 +66,36 @@ $("#appHere").hidden = !canOpenApp;
 $("#appScan").hidden = canOpenApp;
 $("#appQr").hidden = canOpenApp;
 
+// ───────────── Versie van de cloud ─────────────
+/** Overal in beeld welke versie de cloud draait. Is hij bijgewerkt terwijl deze pagina open stond, dan ververst een tik de pagina. */
+let versieGeladen = null, versieNu = null;
+function toonVersie(v) {
+  if (!v) return;
+  versieGeladen ??= v; versieNu = v;
+  const nieuw = v !== versieGeladen;
+  $$("[data-versie]").forEach((el) => {
+    el.hidden = false;
+    el.classList.toggle("nieuw", nieuw);
+    el.innerHTML = `<span>Cloudversie</span> <b>${esc(v)}</b>${nieuw ? " <span>Vernieuwen</span>" : ""}`;
+    el.title = nieuw ? "Je cloud is bijgewerkt. Vernieuw de pagina." : `Je cloud draait versie ${v}`;
+  });
+}
+const kijkVersie = () => { if (!document.hidden) fetch("/api/login/info").then((r) => r.json()).then((i) => toonVersie(i.version)).catch(() => {}); };
+setInterval(kijkVersie, 60_000);
+document.addEventListener("visibilitychange", kijkVersie);
+$$("button[data-versie]").forEach((b) => (b.onclick = () => {
+  if (versieNu !== versieGeladen) return location.reload();
+  if ($('[data-tab="nodes"]').hidden) { location.hash = isOwner() ? "instellingen/gezondheid" : "instellingen"; return; }
+  location.hash = "nodes";
+  setTimeout(() => $("#software").scrollIntoView({ block: "start" }), 400);
+}));
+
 async function showLogin() {
   $("#loginApp").hidden = !(linking && canOpenApp);
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
+  toonVersie(info.version);
   $("#passkeyLogin").hidden = !passkeySupported();
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
@@ -82,7 +107,7 @@ let phoneSignInTried = false;
 window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
 let booted = false;
 async function boot() {
-  try { me = (await api("/api/me")).user; } catch { return showLogin(); }
+  try { const r = await api("/api/me"); me = r.user; toonVersie(r.version); } catch { return showLogin(); }
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
@@ -580,15 +605,17 @@ function renderUpdate(u) {
   const versions = [...new Set(Object.values(u.nodes).map((n) => n.version).filter(Boolean))];
   const line = u.running ? `Bezig met bijwerken naar <b>${esc(u.latest?.version ?? "")}</b>${u.running.current ? ` — nu ${esc(u.running.current)}` : ""}`
     : u.failed ? `<span class="error">Versie ${esc(u.failed.version)} kwam op ${esc(u.failed.node)} niet goed op (${esc(u.failed.error)}).</span> De update is gestopt; je servers draaien gewoon door op de vorige versie.`
-    : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar${u.mode === "auto" ? ` en wordt tussen ${u.window[0]}:00 en ${u.window[1]}:00 geïnstalleerd` : ""}.`
-    : `Alle servers draaien de nieuwste versie${versions.length === 1 ? ` (${esc(versions[0])})` : ""}.`;
+    : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar${u.mode === "auto" ? u.window[1] - u.window[0] >= 24 ? " en wordt binnen een paar minuten geïnstalleerd" : ` en wordt tussen ${u.window[0]}:00 en ${u.window[1]}:00 geïnstalleerd` : ""}.`
+    : "Dat is de nieuwste versie.";
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
-  $("#updateBox").innerHTML = `<p>${line}</p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
+  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
   const f = $("#updateForm");
   if (document.activeElement?.form !== f) {
     f.elements.mode.value = u.mode;
-    f.elements.window.value = u.window.join("-");
+    const win = u.window.join("-"), sel = f.elements.window;
+    if (![...sel.options].some((o) => o.value === win)) sel.add(new Option(`Tussen ${u.window[0]}:00 en ${u.window[1]}:00`, win));
+    sel.value = win;
   }
   $(".win", f).hidden = f.elements.mode.value !== "auto";
   $("#updateNow").hidden = !(u.available && !u.running);
@@ -637,7 +664,7 @@ async function initNodes() {
   $("#updateForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    try { await api("/api/cluster/update", { method: "POST", body: { mode: f.elements.mode.value, window: f.elements.window.value || "3-5" } }); umsg("Opgeslagen.", true); loadCluster(); }
+    try { await api("/api/cluster/update", { method: "POST", body: { mode: f.elements.mode.value, window: f.elements.window.value } }); umsg("Opgeslagen.", true); loadCluster(); }
     catch (err) { umsg(err.message, false); }
   };
   $("#updateCheck").onclick = async (e) => {

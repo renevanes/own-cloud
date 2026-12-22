@@ -116,12 +116,12 @@ Binnen een paar minuten vult het cluster zich zelf aan tot het aantal in `policy
 ## Bijwerken naar een nieuwe versie
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt
-elke 6 uur in de registry (het pakket moet op openbaar staan) of er een nieuwere versie is, en doet dan wat jij
+elke 5 minuten in de registry (het pakket moet op openbaar staan) of er een nieuwere versie is, en doet dan wat jij
 hebt ingesteld onder **🐌 Waar draai ik → Software**:
 
 | Stand | Wat er gebeurt |
 |---|---|
-| Automatisch bijwerken (standaard) | 's nachts tussen 03:00 en 05:00 (instelbaar) |
+| Automatisch bijwerken (standaard) | meteen, dag en nacht; of alleen 's nachts tussen 03:00 en 05:00 (instelbaar) |
 | Alleen melden | melding in de gebeurtenissen en bij Gezondheid; jij kiest **Nu bijwerken** |
 | Uit | niet kijken, niet bijwerken |
 

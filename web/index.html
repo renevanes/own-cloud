@@ -17,6 +17,7 @@
       <i data-merk></i>
       <h1>Eigen Cloud</h1>
       <p class="muted">Je mail, agenda en foto's, in eigen beheer.</p>
+      <p class="versie-login" data-versie hidden></p>
       <p id="loginApp" hidden><a class="btn ghost" data-openapp href="#"><i data-icoon="telefoon"></i>Openen in de Eigen Cloud-app</a></p>
       <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
@@ -42,8 +43,10 @@
   </section>
 
   <div id="app" hidden>
+    <button type="button" class="versie versie-boven" data-versie hidden></button>
     <header class="topbar">
       <i data-merk></i>
+      <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
         <button data-tab="mail" class="active"><i data-icoon="mail"></i><span>Mail</span></button>
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
@@ -142,7 +145,7 @@
             </div>
             <button class="ghost">Opslaan</button>
           </form>
-          <h3>Software</h3>
+          <h3 id="software">Software</h3>
           <div id="updateBox" class="update-box"></div>
           <form id="updateForm" class="policy">
             <div class="seg">
@@ -150,7 +153,7 @@
               <label><input type="radio" name="mode" value="melden"> Alleen melden</label>
               <label><input type="radio" name="mode" value="uit"> Uit</label>
             </div>
-            <label class="win">Tussen (uur, Nederlandse tijd)<input name="window" placeholder="3-5" inputmode="numeric"><small>Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.</small></label>
+            <label class="win">Wanneer<select name="window"><option value="0-24">Meteen, dag en nacht</option><option value="3-5">'s Nachts tussen 3:00 en 5:00</option></select><small>Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.</small></label>
             <div class="row-actions"><button class="ghost">Opslaan</button><button type="button" class="ghost" id="updateCheck">Nu kijken</button><button type="button" class="primary" id="updateNow" hidden>Nu bijwerken</button></div>
             <p class="form-msg" id="updateMsg" role="status"></p>
           </form>

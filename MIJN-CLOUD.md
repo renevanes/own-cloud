@@ -16,9 +16,10 @@ Zet bij *Settings → Secrets and variables → Actions* deze secrets:
 
 Kies daarna *Actions → Mijn cloud → Run workflow*:
 
-- **status**: draait de cloud, en van wanneer is de laatste back-up?
+- **status**: draait de cloud, welke versie, en van wanneer is de laatste back-up?
 - **opzetten**: maakt opslag en een server en wacht tot je kunt inloggen. Is de server weg, dan komt alles terug uit de
   back-up. Bestaat de server al, dan verandert er niets.
+- **bijwerken**: zet meteen de nieuwste versie erop. Meestal niet nodig: de cloud doet dat zelf.
 - **herstarten**: zet de server uit en weer aan, met behoud van alles. Handig als je de DNS-regel pas later hebt gezet: de cloud
   vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
@@ -52,8 +53,8 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
 
 ## Goed om te weten
 
-- **Nieuwe versies** haalt de cloud zelf op: 's nachts tussen 03:00 en 05:00, zoals elke cloud. Met één server is hij
-  dan even weg. Start een nieuwe versie niet goed, dan zet hij de vorige terug.
+- **Nieuwe versies** haalt de cloud zelf op: hij kijkt elke 5 minuten en werkt zich meteen bij, dag en nacht. Met één server is hij
+  dan even weg. Liever alleen 's nachts? Kies dat bij *Waar draait je cloud → Software*. Start een nieuwe versie niet goed, dan zet hij de vorige terug.
 - **Mail**: UpCloud blokkeert poort 25 tot support die opent. Tot dan komt er geen mail binnen.
 - **Mail naar buiten** staat uit tot je hem zelf aanzet met je wachtwoord (*Instellingen → Mail*). Mail binnen de cloud werkt wel.
   Daarna gelden per gebruiker hooguit 100 ontvangers per uur en 300 per dag (`src/mail/slot.ts`).
