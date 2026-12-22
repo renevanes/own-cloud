@@ -75,6 +75,15 @@ test("gezondheid: controles met nagebootste DNS, handmatige records, DKIM-sleute
   } as never;
   health.net.tlsDaysLeft = async () => 60;
 
+  // Mail van buiten nooit ingericht: geen storing. Is er al iets gedaan (hier: een relay), dan wel.
+  const set = txt["vanes.test"], mx = health.net.resolver.resolveMx, relayWas = db.prepare("SELECT value FROM settings WHERE key = 'mail_relay'").pluck().get();
+  const mailStatus = async () => { const c = (await call("GET", "/api/health?fresh=1")).json().checks; return ["dns.mx", "dns.spf", "dns.dkim"].map((id) => c.find((x: { id: string }) => x.id === id).status); };
+  txt["vanes.test"] = []; health.net.resolver.resolveMx = async () => [];
+  assert.deepEqual(await mailStatus(), ["fail", "fail", "fail"]);
+  db.prepare("UPDATE settings SET value = '' WHERE key = 'mail_relay'").run();
+  assert.deepEqual(await mailStatus(), ["skip", "skip", "skip"]);
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'mail_relay'").run(relayWas); txt["vanes.test"] = set; health.net.resolver.resolveMx = mx;
+
   let h = (await call("GET", "/api/health?fresh=1")).json();
   const by = (id: string) => h.checks.find((c: { id: string }) => c.id === id);
   assert.equal(by("dns.mx").status, "ok");

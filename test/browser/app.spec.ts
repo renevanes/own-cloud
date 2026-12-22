@@ -204,3 +204,25 @@ test("linking the app: a QR code on the computer, a button on an Android phone, 
   await expect(tel.tab.locator("#appQr")).toBeHidden();
   await tel.context.close();
 });
+
+test("Enter slaat een afspraak op en verwijdert hem niet; Enter in een nieuw bericht sluit het venster niet", async ({ page }) => {
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click();
+  await page.locator("#eventForm input[name=title]").fill("Tandarts"); await page.keyboard.press("Enter");
+  await expect(page.locator("#eventDlg")).toBeHidden(); await expect(page.locator("#dayList .item")).toContainText("Tandarts");
+  await page.locator("#dayList .item").click(); await page.locator("#eventForm input[name=title]").fill("Tandarts verzet"); await page.keyboard.press("Enter");
+  await expect(page.locator("#eventDlg")).toBeHidden(); await expect(page.locator("#dayList .item")).toContainText("Tandarts verzet");
+  await page.locator("#dayList .item").click(); await page.locator("#deleteEvent").click(); await expect(page.locator("#dayList .item")).toHaveCount(0);
+
+  await page.locator('[data-tab="mail"]').click(); await page.locator("#compose").click();
+  await page.locator("#composeForm input[name=subject]").fill("Snel gesloten"); await page.keyboard.press("Enter");
+  await expect(page.locator("#composeForm textarea")).toBeFocused();
+  await page.keyboard.type("Laatste zin"); await page.locator("#composeForm button[value=cancel]").click(); await expect(page.locator("#composeDlg")).toBeHidden();
+  await expect(page.locator("#mailToolStatus")).toContainText("Concepten"); await page.locator('[data-kind="drafts"]').click();
+  await page.locator("#mailToolsDialog [data-open]").click(); await expect(page.locator("#composeForm textarea")).toHaveValue("Laatste zin");
+});
+
+test("mail aan jezelf komt in de inbox en gaat uit de lijst van Postvak uit", async ({ page }) => {
+  await page.locator("#compose").click(); await page.locator("#composeForm input[name=to]").fill("owner@browser.test"); await page.locator("#composeForm input[name=subject]").fill("Aan mezelf");
+  await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#messages")).toContainText("Aan mezelf");
+  await page.locator('[data-kind="outbox"]').click(); await page.locator("#mailToolsDialog [data-cancel]").click(); await expect(page.locator("#mailToolBody")).toContainText("Geen uitgaande berichten.");
+});

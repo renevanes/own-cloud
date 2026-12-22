@@ -171,6 +171,28 @@ test("durable outbox records recipient failures and retries only undelivered rec
   } finally { setSetting("mail_relay", ""); await new Promise<void>((r) => relay.close(r)); }
 });
 
+test("mail aan jezelf en aan een andere gebruiker blijft binnen de cloud, zonder relay of poort 25", async () => {
+  const inbox = async (token: string) => (ok(await call("GET", "/api/mail/messages?folder=inbox", undefined, token)) as any[]).filter((m) => m.subject === "Binnen de cloud").length;
+  // Relay die niet bestaat: alles wat toch naar buiten gaat, mislukt.
+  setSetting("mail_relay", "smtp://127.0.0.1:1");
+  try {
+    const sent = ok(await call("POST", "/api/mail/send", { to: ["owner@family.test", "member@family.test"], subject: "Binnen de cloud", text: "Hallo" }));
+    assert.equal(sent.status, "sent"); assert.equal(await inbox(owner), 1); assert.equal(await inbox(member), 1);
+
+    // Een onbekend adres op het domein kan elders bestaan, en naast Gmail komt je mail nog bij Google binnen.
+    const elsewhere = ok(await call("POST", "/api/mail/send", { to: ["colleague@family.test"], subject: "Elders", text: "Hallo" }));
+    assert.equal(elsewhere.status, "retry");
+    setSetting("gmail_mode", "naast");
+    const trial = ok(await call("POST", "/api/mail/send", { to: ["owner@family.test"], subject: "Proefperiode", text: "Hallo" }));
+    assert.equal(trial.status, "retry");
+
+    // Een bericht dat blijft hangen is te stoppen, maar niet door een ander.
+    ok(await call("DELETE", `/api/mail/outbox/${trial.outboxId}`, undefined, member), 404);
+    for (const id of [elsewhere.outboxId, trial.outboxId]) ok(await call("DELETE", `/api/mail/outbox/${id}`));
+    assert.equal(db.prepare("SELECT COUNT(*) FROM mail_delivery WHERE outbox_id IN (?,?)").pluck().get(elsewhere.outboxId, trial.outboxId), 0);
+  } finally { setSetting("mail_relay", ""); setSetting("gmail_mode", "uit"); }
+});
+
 test("saved drafts isolate accounts and detect stale revisions", async () => {
   const draft = ok(await call("PUT", "/api/mail/drafts/draft-example", { to: [], subject: "Unsaved thought", text: "Draft" }));
   ok(await call("PUT", "/api/mail/drafts/draft-example", { to: [], text: "Changed" }));
