@@ -92,6 +92,7 @@ $$("button[data-versie]").forEach((b) => (b.onclick = () => {
 
 async function showLogin() {
   $("#loginApp").hidden = !(linking && canOpenApp);
+  $("#loginKeuzes").hidden = !window.EigenPhone; // in de app: terug naar de keuzes van het startscherm
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
@@ -758,6 +759,7 @@ function renderMeer() {
       owner ? sec("gebruikers", "Gebruikers") : "",
       owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
+      app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
     ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">

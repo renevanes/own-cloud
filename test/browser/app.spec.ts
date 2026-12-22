@@ -108,6 +108,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator("#secBack").click();
   await expect(page.locator("#meerList")).toBeVisible();
   await page.locator("#meerList summary", { hasText: "Je cloud" }).click();
+  await expect(page.locator('#meerList a[href$="start.html#keuzes"]')).toBeVisible();
   await page.locator('#meerList a[href="#contacten"]').click();
   await expect(page.locator("#contactForm")).toBeHidden();
   await page.locator("#tab-contacten button", { hasText: "Nieuw" }).click();
@@ -137,6 +138,8 @@ test("in the app: the phone remembers the login, logs in again by itself and kee
   await page.reload(); await expect(page.locator("#app")).toBeVisible();
   await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
   await expect.poll(async () => (await calls()).map((c: any[]) => c[0]).slice(0, 2)).toEqual(["loggedOut", "signIn"]);
+  // De andere keuzes (nieuwe cloud, andere cloud, aanbieder) blijven bereikbaar, ook zonder in te loggen.
+  await expect(page.locator("#loginKeuzes a")).toHaveAttribute("href", /start\.html#keuzes$/); await expect(page.locator("#loginKeuzes")).toBeVisible();
   await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await expect.poll(async () => (await calls()).at(-1)).toEqual(["loggedIn", "", "browser-test-password", true]);
   await page.goto("/#instellingen/account"); await expect(page.locator("#pwForm")).toBeVisible();

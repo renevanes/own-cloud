@@ -49,6 +49,31 @@ test("iets anders kiezen kan altijd en wordt onthouden", async ({ page }) => {
   expect(await calls(page)).toEqual([["connectPreset"], ["ownChoice"], ["ownChoice"], ["openConsoleAt", "#jij"]]);
 });
 
+test("vanuit je cloud naar de keuzes: niets gaat vanzelf, terug kan, en een andere cloud vraagt eerst om los te koppelen", async ({ page }) => {
+  await start(page, { preset: PRESET, presetAuto: false, cloud: PRESET }, "#keuzes");
+  await expect(page.locator("#setup")).toContainText("Nieuwe cloud opzetten");
+  await expect(page.locator("#provider")).toBeVisible();
+  await expect(page.locator("#presetGo")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.3);
+  page.once("dialog", (d) => d.dismiss());
+  await page.locator("#haveCloud").click();
+  await expect(page.locator("#connect")).toBeHidden();
+  expect(await calls(page)).toEqual([]);
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#haveCloud").click();
+  await page.locator("#setup").click();
+  await page.locator("#provider").click();
+  await page.locator("#backToCloud button").click();
+  expect(await calls(page)).toEqual([["forget"], ["openConsoleAt", "#jij"], ["openConsoleAt", "#aanbieder"], ["retry"]]);
+
+  // Nog niet ingelogd bij de standaardcloud: ook vanaf het inlogscherm gaat er niets vanzelf.
+  await page.goto("about:blank");
+  await start(page, { preset: PRESET, presetAuto: true }, "#keuzes");
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#backToCloud")).toBeHidden();
+  expect(await calls(page)).toEqual([]);
+});
+
 test("terug vanaf het inlogscherm, een eigen cloud of een app zonder voorkeuze: niets gaat vanzelf", async ({ page }) => {
   await start(page, { preset: PRESET, presetAuto: false });
   await expect(page.locator("#presetGo")).toBeVisible();
