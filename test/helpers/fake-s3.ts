@@ -2,6 +2,7 @@
  * Een heel kleine S3-nepserver (path-style, zonder handtekeningcontrole) voor tests van de beheerconsole:
  * buckets aanmaken/verwijderen, versiebeheer, object-lock in GOVERNANCE-modus en ListObjectVersions.
  */
+import crypto from "node:crypto";
 import http from "node:http";
 
 type Version = { id: string; body: Buffer | null; lockedUntil: number };
@@ -57,6 +58,9 @@ export function fakeS3() {
       if (!b) return err(404, "NoSuchBucket");
       const vs = b.objects.get(key) ?? [];
       if (req.method === "PUT") {
+        // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
+        const md5 = req.headers["content-md5"];
+        if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");
         const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: b.retentionDays ? Date.now() + b.retentionDays * 86400_000 : 0 };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200);

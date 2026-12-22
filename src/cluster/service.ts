@@ -12,7 +12,7 @@ import {
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
 import { makeSnapshot, listChain, prune, storedUpTo, uploadSegment } from "./backup.js";
-import { makeStore, type ObjectStore } from "./stores.js";
+import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, signGet, verifyGet } from "./transport.js";
 import { makeProvider, type Provider } from "./providers.js";
@@ -283,6 +283,29 @@ export class ClusterService {
   }
 
   private adminV = 0;
+  /** Opslag waarvan nog niet is nagekeken of alle bestanden er staan. */
+  private toCheck = new Set<string>();
+
+  /**
+   * Een extra back-up koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
+   * gegevens: dan verandert er niets en zie je alleen hoe ver de back-up is.
+   */
+  async linkBackup(store: StoreConfig) {
+    if (!this.raft.isLeader() || !this.db) throw new Error("Even geduld: het cluster wisselt van leider");
+    const cur = this.cfg.stores.find((s) => s.name === store.name);
+    if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
+    if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
+      const stores = [...this.cfg.stores.filter((s) => s.name !== store.name), store];
+      this.db.prepare("INSERT INTO settings (key, value) VALUES ('admin_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+        .run(JSON.stringify({ v: Math.max(Date.now(), this.adminV + 1), stores, providers: this.cfg.providers, dns: this.cfg.dns }));
+      await this.applyAdminConfig();
+      this.manifestDirty = true;
+      this.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
+    }
+    const lag = Math.max(0, lastSeq(this.db) - (this.storeProgress.get(store.name) ?? 0));
+    const files = this.blobQueueLength();
+    return { ok: true, lag, files, complete: lag === 0 && files === 0 && !this.toCheck.has(store.name) };
+  }
   /** Neemt opslag/aanbieders/DNS uit de (gerepliceerde) beheerconfiguratie over. Draait op elke data-node. */
   async applyAdminConfig() {
     // Wakker worden na overstappen: tot de leider de nieuwe configuratie heeft vastgelegd, geldt die uit het opstarten.
@@ -293,10 +316,16 @@ export class ClusterService {
     if (a.v <= this.adminV) return;
     this.adminV = a.v;
     if (a.stores) {
-      const before = new Set(this.stores.map((s) => s.name));
+      const plek = (s: ObjectStore) => JSON.stringify([s.name, s.config.endpoint, s.config.bucket, s.config.prefix, s.config.dir]);
+      const before = new Set(this.stores.map(plek));
       this.cfg.stores = a.stores;
       this.stores = a.stores.map(makeStore);
-      if (this.raft.isLeader()) for (const s of this.stores) if (!before.has(s.name)) this.storeProgress.set(s.name, await storedUpTo(s).catch(() => 0));
+      if (this.raft.isLeader()) for (const s of this.stores) if (!before.has(plek(s))) {
+        // Nieuwe opslag: hij krijgt meteen een volledige back-up (uploadSegments) en alle bestanden die er al waren.
+        this.storeProgress.set(s.name, await storedUpTo(s).catch(() => 0));
+        this.toCheck.add(s.name);
+        this.timers.reconcile = 0;
+      }
     }
     if (a.providers) { this.cfg.providers = a.providers; this.providerCache.clear(); }
     if (a.dns) this.cfg.dns = a.dns;
@@ -410,6 +439,7 @@ export class ClusterService {
       }
     }
     if (!anySnapshot) await this.snapshot();
+    this.toCheck = new Set(this.stores.map((s) => s.name));
     this.dnsDirty = true;
     this.manifestDirty = true;
     this.timers.reconcile = Date.now() - 12 * 3600e3 + 30_000;
@@ -423,9 +453,11 @@ export class ClusterService {
     for (const s of this.stores) {
       const from = this.storeProgress.get(s.name) ?? 0;
       const entries = entriesAfter(db, from, 2000);
-      if (!entries.length) continue;
-      if (entries[0].seq !== from + 1) {
-        // Onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
+      if (!entries.length && (from > 0 || !lastSeq(db))) continue;
+      if (!from || entries[0].seq !== from + 1) {
+        // Lukt het niet, dan niet elke paar tellen opnieuw een volledige kopie maken.
+        if (!from && !this.due(`firstSnapshot:${s.name}`, 5 * 60_000)) continue;
+        // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
         await this.snapshot([s]);
         continue;
       }
@@ -588,11 +620,14 @@ export class ClusterService {
         const ins = db.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)");
         let n = 0;
         for (const r of refs) if (!have.has(r) && fs.existsSync(path.join(this.dataDir, r))) { ins.run(r, Date.now()); n++; }
-        if (n) this.event("reconcile", `${n} bestanden ontbraken in ${s.name}; worden opnieuw geüpload`, "warn");
+        if (n && this.toCheck.has(s.name)) this.event("reconcile", `${n} bestanden worden naar ${s.name} gekopieerd`);
+        else if (n) this.event("reconcile", `${n} bestanden ontbraken in ${s.name}; worden opnieuw geüpload`, "warn");
+        this.toCheck.delete(s.name);
       } catch (e) {
         this.event("reconcile", `Controle ${s.name} mislukt: ${(e as Error).message}`, "warn");
       }
     }
+    if (this.toCheck.size) this.timers.reconcile = Date.now() - 12 * 3600e3 + 10 * 60_000; // over tien minuten nog eens
   }
 
   private purgeTrash() {

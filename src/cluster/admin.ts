@@ -11,6 +11,9 @@ import { imageUrls, userData } from "./cloudinit.js";
 import { rpc } from "./transport.js";
 import { parseBudget, serverPrices } from "./costs.js";
 
+/** Extra back-up koppelen via het gewone webadres (zie routes.ts); buiten /api/cluster, want daar moet je ingelogd zijn. */
+export const BACKUP_ROUTE = "/api/beheer/extra-backup";
+
 export interface Manifest {
   cluster: string; state: "awake" | "asleep"; term: number; lastSeq: number; updated: number; leader: string;
   nodes: { id: string; kind: string; provider: string; region: string | null; country: string | null; ipv4: string | null; clusterUrl?: string | null; status: string }[];
