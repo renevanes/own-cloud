@@ -18,6 +18,12 @@ app.post("/__test/reset", async () => {
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));
   return { token, id };
 });
+// Een uitnodiging in de inbox, over drie dagen om 10 uur.
+app.post("/__test/invite", async () => {
+  const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "METHOD:REQUEST", "BEGIN:VEVENT", "UID:browser-invite", "SEQUENCE:0", `DTSTART:${day}T100000Z`, `DTEND:${day}T110000Z`, "SUMMARY:Overleg <img src=x onerror=window.inviteXss=1>", "LOCATION:Kantoor Utrecht", "ORGANIZER;CN=Anna de Vries:mailto:anna@outside.test", "ATTENDEE:mailto:owner@browser.test", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  return { id: await storeRawMessage(Buffer.from(`From: Anna de Vries <anna@outside.test>\r\nTo: owner@browser.test\r\nSubject: Uitnodiging: Overleg\r\nMessage-ID: <invite@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nKom je ook?\r\n--b\r\nContent-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n${ics}\r\n--b--\r\n`)) };
+});
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
 const { setFaceEngine, drainFaces } = await import("../../src/photos/faces/index.js");
 const { addPhotoFromFile } = await import("../../src/photos/store.js");
