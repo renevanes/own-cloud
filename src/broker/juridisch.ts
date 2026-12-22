@@ -101,7 +101,7 @@ export function renderBody(body: string): string {
 /** De openbare pagina (of een voorbeeld in het beheer) in de huisstijl van de Dienst. */
 export function renderPage(ctx: Ctx, kind: Soort, doc: { body: string; version: number | null; at: number | null }, opts: { older?: boolean } = {}) {
   const b = getBrand(ctx);
-  const accent = b.accentColor && /^#[0-9a-f]{6}$/i.test(b.accentColor) ? b.accentColor : "#3f6f4a";
+  const accent = b.accentColor && /^#[0-9a-f]{6}$/i.test(b.accentColor) ? b.accentColor : "#0c6b4e";
   const meta = doc.version === null ? "Voorbeeld — nog niet gepubliceerd" : `Versie ${doc.version} · laatst gewijzigd op ${dateNl(doc.at!)}`;
   let html = renderBody(doc.body);
   const metaHtml = `<p class="meta">${esc(meta)}</p>`;
@@ -114,12 +114,11 @@ export function renderPage(ctx: Ctx, kind: Soort, doc: { body: string; version: 
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(TITELS[kind])} — ${esc(b.name)}</title><meta name="theme-color" content="${accent}">
 <style>
-@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;font-display:swap;src:url("/beheer/fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2")}
-@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;font-display:swap;src:url("/beheer/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2")}
-:root{--bg:#f3f5f2;--panel:#fbfcfa;--line:#d9e1db;--text:#1d2a2f;--muted:#5b6b70;--accent:${accent};--mark:#f6ead2}
-@media (prefers-color-scheme:dark){:root{--bg:#121a1c;--panel:#18232a;--line:#2a3a42;--text:#e4ece8;--muted:#9db0ad;--accent:color-mix(in srgb,${accent} 45%,#ffffff);--mark:#3a2e14}}
+@font-face{font-family:"Geist";font-weight:100 900;font-display:swap;src:url("/beheer/fonts/geist-latin-wght-normal.woff2") format("woff2")}
+:root{--bg:#f3f5f4;--panel:#ffffff;--line:#e1e6e4;--text:#101916;--muted:#5a6763;--accent:${accent};--mark:#fcf0da}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1110;--panel:#141b19;--line:#27322e;--text:#e8efec;--muted:#97a7a1;--accent:color-mix(in srgb,${accent} 45%,#ffffff);--mark:#3a2e14}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;font:17px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+body{margin:0;font:17px/1.6 "Geist",system-ui,sans-serif;background:var(--bg);color:var(--text)}
 header{border-top:4px solid var(--accent);border-bottom:1px solid var(--line);background:var(--panel)}
 header div{max-width:46rem;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:12px;min-height:64px}
 header img{max-height:36px;max-width:140px}header b{font-size:19px;overflow-wrap:anywhere}

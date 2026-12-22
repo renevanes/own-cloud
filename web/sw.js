@@ -1,6 +1,6 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.27", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js"];
+const PUBLIC = "eigen-shell-1.51", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);

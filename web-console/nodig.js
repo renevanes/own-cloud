@@ -2,6 +2,7 @@
 // Wat via een API kan, doet de app; wat de persoon zelf moet doen (account openen, ID-controle) wordt een begeleide stap.
 // De server-kant staat in src/console/benodigdheden.ts (en android/core Benodigdheden.java, met dezelfde JSON).
 
+import { icoon } from "/shared/iconen.js";
 import { telefoon, vouw } from "./kort.js";
 
 export const NODIG_CSS = `
@@ -10,13 +11,13 @@ export const NODIG_CSS = `
 .nodig .sum b { font-size: var(--fs-1); }
 .nodig .bar2 { height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
 .nodig .bar2 i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
-.nodig h3.opt { margin: 10px 0 0; font-size: var(--fs-0); color: var(--muted); font-weight: 700; }
+.nodig h3.opt { margin: 10px 0 0; font-size: var(--fs-0); color: var(--muted); font-weight: 600; }
 .nlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.nrow { border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
+.nrow { border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
 .nrow.uit { border-color: var(--accent); }
 .nrow .head { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px; align-items: start; padding: 14px 14px 14px 12px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.nrow .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 16px; border: 2px solid var(--line); color: var(--muted); background: var(--bg); }
+.nrow .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 16px; border: 2px solid var(--line); color: var(--muted); background: var(--bg); }
 .nrow.ok .ico { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .nrow.bijna .ico { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
 .nrow .txt { display: grid; gap: 3px; min-width: 0; }
@@ -26,12 +27,12 @@ export const NODIG_CSS = `
 .nrow.bijna .txt .d { color: var(--warn); }
 .nrow .txt .k { color: var(--muted); font-size: 13px; }
 .nrow .head .btn { padding: 7px 12px; white-space: nowrap; }
-.nrow .body { border-top: 1.5px solid var(--line); padding: 16px; display: grid; gap: 14px; }
+.nrow .body { border-top: 1px solid var(--line); padding: 16px; display: grid; gap: 14px; }
 .nrow .body .flash { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
 .nrow .body .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .nrow .body .row > label { flex: 1 1 160px; }
-.chipbig { display: inline-block; padding: 3px 10px; border-radius: 99px; font-weight: 700; font-size: 13px; letter-spacing: .04em; }
-.chipbig.test { background: var(--warn-soft); color: var(--warn); border: 1.5px solid var(--warn); }
+.chipbig { display: inline-block; padding: 3px 10px; border-radius: 99px; font-weight: 600; font-size: 13px; letter-spacing: .04em; }
+.chipbig.test { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
 .chipbig.live { background: var(--accent); color: var(--accent-ink); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; margin: 0; }
 .kv dt { color: var(--muted); }
@@ -43,8 +44,8 @@ export const NODIG_CSS = `
 .recs code { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .nrow .head { grid-template-columns: 30px 1fr; } .nrow .head .btn { grid-column: 2; justify-self: start; } }
 .nmodus { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.nmodus legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
-.nkeus { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--panel); cursor: pointer; }
+.nmodus legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.nkeus { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); cursor: pointer; }
 .nkeus input { margin: 3px 0 0; accent-color: var(--accent); width: auto; }
 .nkeus b { font-size: 15px; }
 .nkeus small { grid-column: 2; color: var(--muted); font-size: 13px; }
@@ -55,10 +56,10 @@ export const NODIG_CSS = `
 .ngratis small { font-size: 12px; }
 .nwarn { margin: 0; display: grid; gap: 10px; }
 .nwarn .actions { margin: 0; }
-.nrow .txt .route { justify-self: start; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--text); }
+.nrow .txt .route { justify-self: start; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--text); }
 .nrow .txt .route.niet { background: var(--sunk); color: var(--muted); }
 .proefkeus { display: grid; gap: 10px; }
-.proefkeus .pk { border: 1.5px solid var(--line); border-radius: var(--radius-l); padding: 12px 14px; display: grid; gap: 6px; background: var(--panel); }
+.proefkeus .pk { border: 1px solid var(--line); border-radius: var(--radius-l); padding: 12px 14px; display: grid; gap: 6px; background: var(--panel); }
 .proefkeus .pk.on { border-color: var(--accent); }
 .proefkeus .pk p { margin: 0; font-size: 14px; }
 .proefkeus .pk small { color: var(--muted); font-size: 13px; }
@@ -75,7 +76,7 @@ export const NODIG_CSS = `
   .nrow .head .btn { grid-column: auto; padding: 7px 10px; font-size: 14px; }
   .nrow .ico { width: 26px; height: 26px; font-size: 14px; }
   .nrow .txt { cursor: pointer; }
-  .nrow .txt b::after { content: " ⌄"; color: var(--muted); }
+  .nrow .txt b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   .nrow .txt .d { font-size: 13px; }
   .nrow:not(.info) .txt .u, .nrow:not(.info) .txt .k, .nrow:not(.info) .txt .route { display: none; }
   .nrow:not(.info) .txt .d { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -92,7 +93,7 @@ dialog.nvenster .nrow { border: 0; background: none; }
 dialog.nvenster .nrow .body { border-top: 0; padding: 4px 0 0; }
 `;
 
-const ICON = { ok: "✓", bijna: "!", open: "○" };
+const ICON = { ok: icoon("vink", "klein"), bijna: "!", open: "" };
 const STATUS_TEXT = { ok: "Geregeld", bijna: "Bijna", open: "Nog niet" };
 let timer = null;
 
@@ -175,7 +176,7 @@ async function updateRows(box, ctx) {
     if (!li) continue;
     li.classList.remove("ok", "bijna", "open");
     li.classList.add(x.status);
-    li.querySelector(".ico").textContent = ICON[x.status];
+    li.querySelector(".ico").innerHTML = ICON[x.status];
     li.querySelector(".txt .d").textContent = x.detail;
     const k = li.querySelector(".txt .k");
     if (k && x.kosten) k.textContent = `Kosten: ${x.kosten}`;

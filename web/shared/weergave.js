@@ -27,7 +27,7 @@ export function toepassen(p = weergave()) {
   r.toggleAttribute("data-zwart", !!p.zwart);
   r.style.setProperty("--zoom", String(ZOOM[p.tekst] ?? 1));
   const donker = p.thema === "donker" || (p.thema !== "licht" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelector("meta[name=theme-color]")?.setAttribute("content", donker ? (p.zwart ? "#000000" : "#121a1c") : "#3f6f4a");
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", donker ? (p.zwart ? "#000000" : "#0c1110") : "#f3f5f4");
 }
 
 // Andere tabbladen, en het thema van de telefoon dat wisselt.

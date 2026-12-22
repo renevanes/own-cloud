@@ -1,0 +1,5 @@
+Alles ziet er moderner en strakker uit: nieuwe kleuren, een nieuw lettertype en één set strakke iconen in plaats van plaatjes
+De app heeft een nieuw icoon: een wolk met een slakkenhuis erin
+Mail toont een rondje met de eerste letter van de afzender, en op de telefoon staat er een knop om meteen een bericht te schrijven
+Op de computer staan Mail, Agenda, Foto's en Meer nu links in een smalle balk
+Op de telefoon passen de knoppen van Agenda en Foto's weer netjes op het scherm

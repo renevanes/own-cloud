@@ -334,7 +334,7 @@ export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpErro
     const brand = getBrand(ctx);
     const e = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
     const app = `eigencloud://uitnodiging?dienst=${encodeURIComponent(ctx.cfg.publicUrl)}&code=${encodeURIComponent(i?.code ?? "")}`;
-    const accent = brand.accentColor && /^#[0-9a-f]{6}$/i.test(brand.accentColor) ? brand.accentColor : "#3f6f4a";
+    const accent = brand.accentColor && /^#[0-9a-f]{6}$/i.test(brand.accentColor) ? brand.accentColor : "#0c6b4e";
     reply.header("content-type", "text/html; charset=utf-8").header("referrer-policy", "no-referrer");
     return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Uitnodiging van ${e(brand.name)}</title>
 <style>body{font:17px/1.55 system-ui,sans-serif;margin:0;background:#f3f5f2;color:#1d2b24}main{max-width:520px;margin:8vh auto;padding:0 20px}h1{font-size:30px;line-height:1.15}.btn{display:inline-block;background:${accent};color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}.muted{color:#5d6b63}ol{padding-left:22px}code{font-size:20px;letter-spacing:.06em}img{max-height:56px}</style></head>

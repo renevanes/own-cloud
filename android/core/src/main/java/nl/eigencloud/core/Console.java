@@ -233,7 +233,7 @@ public final class Console {
                 + "h1{font-size:28px;margin:0 0 4px}.sub{color:#5b6b70;margin:0 0 28px}\n"
                 + ".key{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.key div{border:1.5px solid #1d2a2f;border-radius:8px;padding:12px 8px;text-align:center;font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums}\n"
                 + ".key small{display:block;font-size:11px;color:#5b6b70;letter-spacing:0}\n"
-                + "ol li{margin:6px 0}.box{border-left:4px solid #3f6f4a;background:#eef3ef;padding:12px 16px;border-radius:6px;margin:22px 0}\n"
+                + "ol li{margin:6px 0}.box{background:#e1f2eb;padding:12px 16px;border-radius:6px;margin:22px 0}\n"
                 + "@media print{button{display:none}body{margin:0 auto}}\n"
                 + "</style></head><body>\n"
                 + "<h1>Herstelblad</h1><p class=\"sub\">Eigen Cloud van " + esc(domain != null ? domain : Json.jsString(c.get("cluster"))) + " · gemaakt op " + dateText + "</p>\n"
