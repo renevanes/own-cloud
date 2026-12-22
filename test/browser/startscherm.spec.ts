@@ -1,0 +1,69 @@
+import { existsSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
+
+/** Het startscherm van de Android-app (android/app/src/main/www), met een nagebootste brug naar de app. */
+const ORIGIN = "https://appassets.androidplatform.net";
+const PRESET = "https://cloud.voorbeeld.test";
+
+async function start(page: Page, info: object, hash = "") {
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    // Zelfde volgorde als copyWebAssets in android/app/build.gradle.
+    const file = [`android/app/src/main/www${path}`, `web-console${path}`, `web${path}`].find((f) => existsSync(f));
+    return file ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.addInitScript((i) => {
+    const calls: unknown[][] = ((window as any).calls = []);
+    const names = ["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openOnPhone", "openGmail", "retry", "forget"];
+    (window as any).EigenPhone = Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => { calls.push([n, ...a]); }]));
+    (window as any).EigenPhone.info = () => JSON.stringify(i);
+  }, info);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto(`${ORIGIN}/start.html${hash}`);
+}
+const calls = (page: Page) => page.evaluate(() => (window as any).calls);
+const presetEvent = (page: Page, error: string) =>
+  page.evaluate((e) => window.dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "preset", error: e } })), error);
+
+test("eerste start gaat vanzelf naar de voorgekozen cloud; een fout toont de keuzes met opnieuw proberen", async ({ page }) => {
+  await start(page, { preset: PRESET, presetAuto: true });
+  await expect(page.locator("#connecting")).toContainText("cloud.voorbeeld.test");
+  await expect(page.locator("#welcome")).toBeHidden();
+  expect(await calls(page)).toEqual([["connectPreset"]]);
+  await presetEvent(page, "Geen verbinding.");
+  await expect(page.locator("#connecting")).toBeHidden();
+  await expect(page.locator("#presetGo")).toContainText("Inloggen op cloud.voorbeeld.test");
+  await expect(page.locator("#presetText")).toHaveText("Geen verbinding. Tik om het opnieuw te proberen.");
+  await expect(page.locator("#setup")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.3);
+  await page.locator("#presetGo").click();
+  await expect(page.locator("#connecting")).toBeVisible();
+  expect(await calls(page)).toEqual([["connectPreset"], ["connectPreset"]]);
+});
+
+test("iets anders kiezen kan altijd en wordt onthouden", async ({ page }) => {
+  await start(page, { preset: PRESET, presetAuto: true });
+  await page.locator("#presetOther").click();
+  await expect(page.locator("#welcome")).toBeVisible();
+  await page.locator("#setup").click();
+  expect(await calls(page)).toEqual([["connectPreset"], ["ownChoice"], ["ownChoice"], ["openConsoleAt", "#jij"]]);
+});
+
+test("terug vanaf het inlogscherm, een eigen cloud of een app zonder voorkeuze: niets gaat vanzelf", async ({ page }) => {
+  await start(page, { preset: PRESET, presetAuto: false });
+  await expect(page.locator("#presetGo")).toBeVisible();
+  expect(await calls(page)).toEqual([]);
+
+  await start(page, { preset: PRESET, presetAuto: false }, "#offline");
+  await expect(page.locator("#presetText")).toContainText("niet bereikbaar");
+
+  await page.goto("about:blank");
+  await start(page, { preset: PRESET, presetAuto: false, cloud: "https://cloud.ander.test" }, "#offline");
+  await expect(page.locator("#offline")).toBeVisible();
+
+  await page.goto("about:blank");
+  await start(page, { preset: null, presetAuto: true });
+  await expect(page.locator("#haveCloud")).toContainText("Ja, verbinden");
+  await expect(page.locator("#presetGo")).toBeHidden();
+  expect(await calls(page)).toEqual([]);
+});

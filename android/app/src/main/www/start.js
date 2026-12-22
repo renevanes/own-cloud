@@ -44,6 +44,7 @@
 
   var home = location.hash === "#offline" && info.cloud ? "offline" : "welcome";
   function show(id) {
+    $("#connecting").hidden = id !== "connecting";
     $("#welcome").hidden = id !== "welcome";
     $("#offline").hidden = id !== "offline";
     $("#about").hidden = id !== "about";
@@ -52,6 +53,26 @@
     window.scrollTo(0, 0);
   }
   show(location.hash === "#over" ? "about" : home);
+  // Laden van je cloud mislukt terwijl dit scherm nog openstond: alleen het anker verandert, dus zelf opnieuw tekenen.
+  window.addEventListener("hashchange", function () { if (location.hash === "#offline") location.reload(); });
+
+  // ── De voorgekozen cloud van deze app: bij de eerste start meteen erheen, alleen inloggen blijft over ──
+  var PRESET_TEXT = "Je hoeft alleen in te loggen.";
+  function presetMsg(error) {
+    $("#presetText").textContent = error ? error + " Tik om het opnieuw te proberen." : PRESET_TEXT;
+    $("#presetText").className = error ? "msg err" : "muted";
+  }
+  function goPreset() { presetMsg(""); show("connecting"); phone.connectPreset(); }
+  function ownChoice() { if (info.preset && !info.cloud) phone.ownChoice(); }
+  if (info.preset && !info.cloud) {
+    document.querySelectorAll(".presethost").forEach(function (s) { s.textContent = info.preset.replace(/^https:\/\//, ""); });
+    $("#presetGo").hidden = false;
+    $("#haveCloud b").textContent = "Andere cloud verbinden";
+    presetMsg(location.hash === "#offline" ? "Je cloud is nu niet bereikbaar." : "");
+    $("#presetGo").addEventListener("click", goPreset);
+    $("#presetOther").addEventListener("click", function () { ownChoice(); show("welcome"); });
+    if (info.presetAuto && !location.hash) goPreset();
+  }
 
   // ── Over Eigen Cloud ──
   function reload() { try { info = JSON.parse(phone.info()) || {}; } catch (e) { /* oud */ } renderAbout(); provider(); setup(); }
@@ -156,6 +177,11 @@
       $("#dienstOpen").hidden = false;
       return;
     }
+    if (d.type === "preset") {
+      presetMsg(d.error);
+      if (!$("#connecting").hidden) show("welcome");
+      return;
+    }
     if (d.type !== "connect") return;
     var btn = form.querySelector("button");
     btn.disabled = false;
@@ -166,6 +192,7 @@
   });
   // Nieuwe cloud: meteen naar de eerste stap ("Kies je adres"), zonder dezelfde vraag in Beheer nog eens.
   $("#setup").addEventListener("click", function () {
+    ownChoice();
     if ((!info.console || info.dienstOnly) && phone.openConsoleAt) phone.openConsoleAt("#jij"); else phone.openConsole();
   });
   // "Ja, verbinden" en "Eerst alleen op deze telefoon" klappen hun keuzes open onder de knop.
@@ -179,7 +206,7 @@
     });
   }
   toggle($("#haveCloud"), $("#connect"), function () { $("#connect input").focus(); });
-  toggle($("#phoneOnly"), $("#onPhone"));
+  toggle($("#phoneOnly"), $("#onPhone"), ownChoice);
   $("#provider").addEventListener("click", openProvider);
   $("#dienstOwn").addEventListener("click", openProvider);
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
