@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.50",
+    "date": "2026-12-22",
+    "changes": [
+      "De app gaat bij de eerste start meteen naar je eigen cloud. Je hoeft alleen nog in te loggen",
+      "Een andere cloud verbinden, er zelf een opzetten of aanbieder worden kan nog steeds: tik op Iets anders kiezen, of ga terug vanaf het inlogscherm"
+    ]
+  },
+  {
     "version": "1.49",
     "date": "2026-12-22",
     "changes": [
