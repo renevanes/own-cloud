@@ -104,6 +104,8 @@ regel je het zelf. Zie [CONTRIBUTING.md](CONTRIBUTING.md#op-de-lijst-van-aanbied
 
 Meer over hoe het cluster werkt: [CLUSTER.md](CLUSTER.md).
 
+**Je eigen cloud vanuit GitHub opzetten** (voor de eigenaar van deze repository of een kopie): zie [MIJN-CLOUD.md](MIJN-CLOUD.md).
+
 ---
 
 ## Handmatig: één losse server (voor gevorderden)

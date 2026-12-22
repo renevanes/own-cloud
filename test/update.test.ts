@@ -127,3 +127,31 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.match(sw.detail, /lukte niet/);
   });
 });
+
+test("cloud met één server: werkt zichzelf bij en houdt zijn gegevens", { skip: process.env.SKIP_CLUSTER === "1", timeout: 240_000 }, async (t) => {
+  release("1.0.0.1", 1);
+  Object.assign(process.env, { EIGEN_VERSION: "1.0.0.1", EIGEN_LOCAL_UPDATER: "1", EIGEN_RELEASE_URL: `file://${releaseFile}`, EIGEN_RELEASE_CHECK_MS: "3000", EIGEN_UPDATE_HEALTH_MS: "15000", EIGEN_BROKEN_VERSION: "1.0.0.3", EIGEN_UPDATE_TIMEOUT_MS: "120000" });
+  const h = await startFirstNode(path.join(base, "alleen"), { minDataNodes: 1, witnesses: 0 });
+  t.after(() => killAll(h));
+  const url = `http://127.0.0.1:${h.first.http}`;
+  const db = <T>(sql: string) => readDb(path.join(h.first.dir, "data"), (d) => d.prepare(sql).get() as T);
+  await waitFor("server klaar", () => db<{ n: number }>("SELECT COUNT(*) AS n FROM nodes WHERE status = 'ready'")?.n === 1);
+  execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
+  const token = (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
+  const status = async () => (await api(url, "/api/cluster/status", { token })).json;
+  assert.equal((await api(url, "/api/events", { method: "POST", token, body: { title: "Blijft staan", start: Date.UTC(2026, 10, 3, 9), end: Date.UTC(2026, 10, 3, 10) } })).status, 200);
+
+  const bijwerken = async (versie: string, n: number) => {
+    release(versie, n);
+    await waitFor(`${versie} gevonden`, async () => { const r = await api(url, "/api/cluster/update", { method: "POST", token, body: { mode: "melden", check: true } }); return r.json?.update?.available === versie; });
+    assert.equal((await api(url, "/api/cluster/update", { method: "POST", token, body: { now: true } })).status, 200);
+  };
+  await bijwerken("1.0.0.2", 2);
+  const st = await waitFor("bijgewerkt", async () => { const s = await status(); return s.update.current === "1.0.0.2" && s.jobs.find((j: any) => j.type === "update")?.status === "done" && s; }, 120_000, 1000);
+  assert.equal(st.nodes.filter((n: any) => n.status === "ready").length, 1, "geen tweede server gemaakt");
+  assert.deepEqual((await api(url, `/api/events?from=${Date.UTC(2026, 10, 1)}&to=${Date.UTC(2026, 10, 30)}`, { token })).json.map((e: any) => e.title), ["Blijft staan"]);
+
+  await bijwerken("1.0.0.3", 4);
+  const terug = await waitFor("teruggezet", async () => { const s = await status(); return s.jobs.some((j: any) => j.type === "update" && j.status === "failed") && s; }, 120_000, 1000);
+  assert.equal(terug.update.current, "1.0.0.2", "kapotte versie: vorige versie teruggezet");
+});

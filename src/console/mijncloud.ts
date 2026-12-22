@@ -1,0 +1,257 @@
+/**
+ * Mijn cloud: de eigen cloud van de eigenaar van deze repository, opgezet vanuit GitHub (workflow "Mijn cloud") met
+ * alleen drie geheimen: UPCLOUD_TOKEN, DESEC_TOKEN en CLOUD_WACHTWOORD. Zie MIJN-CLOUD.md.
+ *
+ * Er blijft niets achter op de computer die dit draait. Alles wat bewaard moet blijven staat in de opslag bij UpCloud:
+ * de herstelsleutel (versleuteld met CLOUD_WACHTWOORD) en daarmee de beheerconfiguratie, precies zoals de console die
+ * bewaart. Elke stap is herhaalbaar. Er start nooit een tweede server naast een bestaande.
+ */
+import crypto from "node:crypto";
+import https from "node:https";
+import { hashPassword } from "../auth.js";
+import { getAdapter } from "../cluster/adapters.js";
+import { desecApi } from "../cluster/adapters/desec.js";
+import { sleep } from "../cluster/adapters/http.js";
+import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
+import { provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
+import { DEFAULT_POLICY } from "../cluster/config.js";
+import { open, randomKeyHex, seal } from "../cluster/crypto.js";
+import { makeProvider } from "../cluster/providers.js";
+import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
+import { pickSize } from "./catalog.js";
+import type { AdminConfig } from "./vault.js";
+
+export type Actie = "opzetten" | "status" | "opnieuw";
+export interface Antwoord { status: number; json: any }
+export interface Opties {
+  upcloudToken: string;
+  desecToken: string;
+  wachtwoord: string;
+  /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC, anders een aangenomen naam onder dedyn.io. */
+  domein?: string;
+  /** Eigenaar van de repository: daar leiden we de aangenomen naam van af. */
+  eigenaar?: string;
+  /** Deel vóór de @ van je adres. */
+  naam?: string;
+  regio?: string;
+  log: (regel: string) => void;
+  /** Voor tests. */
+  opslagUrl?: (adres: string) => string;
+  vraag?: (ip: string, host: string, pad: string, body?: unknown) => Promise<Antwoord>;
+  wachtMs?: number;
+  maxWachtMs?: number;
+}
+
+const SLEUTEL = "beheer/sleutel.json";
+const SCRYPT = { N: 1 << 17, r: 8, p: 1 };
+const afleiden = (ww: string, salt: Buffer, k: { N: number; r: number; p: number }) =>
+  crypto.scryptSync(ww.normalize("NFKC"), salt, 32, { N: k.N, r: k.r, p: k.p, maxmem: 256 * 1024 * 1024 });
+
+export function verpakSleutel(masterKey: string, wachtwoord: string): Buffer {
+  const salt = crypto.randomBytes(16);
+  return Buffer.from(JSON.stringify({ v: 1, ...SCRYPT, salt: salt.toString("hex"), data: seal(afleiden(wachtwoord, salt, SCRYPT), masterKey, "mijn-cloud").toString("base64") }));
+}
+export function openSleutel(buf: Buffer, wachtwoord: string): string {
+  const j = JSON.parse(buf.toString("utf8")) as { N: number; r: number; p: number; salt: string; data: string };
+  const key = afleiden(wachtwoord, Buffer.from(j.salt, "hex"), j);
+  try { return open(key, Buffer.from(j.data, "base64"), "mijn-cloud").toString("utf8"); } catch {
+    throw new Error("CLOUD_WACHTWOORD past niet bij je bestaande cloud. Zet het wachtwoord terug waarmee je hem hebt opgezet.");
+  }
+}
+
+/** Rechtstreeks naar het IP-adres van de server, met de echte naam en een geldig certificaat (dus zonder op DNS te wachten). */
+export function vraagServer(ip: string, host: string, pad: string, body?: unknown): Promise<Antwoord> {
+  return new Promise((res, rej) => {
+    const data = body === undefined ? undefined : JSON.stringify(body);
+    const r = https.request({ host: ip, servername: host, path: pad, method: data ? "POST" : "GET", timeout: 10_000,
+      headers: { host, ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
+      const delen: Buffer[] = [];
+      a.on("data", (d: Buffer) => delen.push(d));
+      a.on("end", () => { let json: any = null; try { json = JSON.parse(Buffer.concat(delen).toString("utf8")); } catch { /* geen json */ } res({ status: a.statusCode ?? 0, json }); });
+      a.on("error", rej);
+    });
+    r.on("timeout", () => r.destroy(new Error("geen antwoord")));
+    r.on("error", rej);
+    r.end(data);
+  });
+}
+
+/** Namen onder dedyn.io die we zelf proberen als er nog niets gekozen is, op volgorde. */
+export function aangenomenNamen(eigenaar: string | undefined) {
+  const n = (eigenaar ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "").slice(0, 40) || "mijn-eigen-cloud";
+  return [n, `${n}-cloud`, `cloud-${n}`, `${n}-eigen`].map((x) => `${x}.dedyn.io`);
+}
+
+async function kiesDomein(o: Opties, bestaand: string | undefined, log: (s: string) => void): Promise<string> {
+  const vraagDesec = (method: string, body?: unknown) => fetch(`${desecApi()}/domains/`, {
+    method, headers: { authorization: `Token ${o.desecToken}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) });
+  const r = await vraagDesec("GET");
+  if (r.status === 401 || r.status === 403) throw new Error("deSEC herkent DESEC_TOKEN niet. Maak een nieuw token op desec.io onder Token Management.");
+  if (!r.ok) throw new Error(`deSEC antwoordt ${r.status}`);
+  const namen = ((await r.json()) as { name: string }[]).map((d) => d.name);
+  const wens = o.domein?.trim().toLowerCase() || bestaand;
+  if (wens && namen.includes(wens)) { log("Adres gevonden bij deSEC"); return wens; }
+  if (wens && !wens.endsWith(".dedyn.io")) throw new Error("Het domein uit CLOUD_DOMEIN staat niet in je deSEC-account. Voeg het daar eerst toe en zet de nameservers goed.");
+  if (!wens && namen.length === 1) { log("Adres gevonden bij deSEC"); return namen[0]; }
+  if (!wens && namen.length) throw new Error("Je deSEC-account heeft meer dan één domein. Zet het domein voor je cloud in CLOUD_DOMEIN.");
+  const keuzes = wens ? [wens] : aangenomenNamen(o.eigenaar);
+  for (const [i, name] of keuzes.entries()) {
+    const m = await vraagDesec("POST", { name });
+    if (m.ok) { log(wens ? "Je gekozen adres vastgelegd bij deSEC" : `Adres aangenomen en vastgelegd bij deSEC (keuze ${i + 1} van ${keuzes.length})`); return name; }
+    if (m.status === 403) throw new Error("deSEC staat geen nieuwe naam toe. Geef het token bij Token Management het recht om domeinen aan te maken, of maak de naam zelf aan op desec.io.");
+    if (m.status !== 400 && m.status !== 409) throw new Error(`Naam vastleggen bij deSEC lukte niet (${m.status})`);
+  }
+  throw new Error("De naam onder dedyn.io is bezet. Kies zelf een andere naam en zet die in CLOUD_DOMEIN.");
+}
+
+/** Een nieuwe sleutel bij UpCloud werkt soms pas na een paar tellen. */
+async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= keer) throw e; await sleep(wachtMs); }
+  }
+}
+
+export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean }> {
+  for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["DESEC_TOKEN", o.desecToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
+  if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
+  const naam = o.naam || "rene";
+  if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
+  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, regio = o.regio || "nl-ams1";
+  const stap = (s: string) => o.log(`✓ ${s}`);
+
+  // Vaste naam, los van het adres: zo kan het adres later veranderen.
+  const cluster = "mijn-cloud";
+
+  const upc = getAdapter("upcloud")!;
+  const velden = { token: o.upcloudToken, disk: "50" };
+  const servers = makeProvider("upcloud", velden);
+  let bestaand = await servers.list(cluster);
+  stap(`Ingelogd bij UpCloud (${bestaand.length ? "je server bestaat al" : "nog geen server"})`);
+
+  const opslag = new UpCloudOpslag(velden, wacht);
+  const opslagNaam = `eigen-cloud-${cluster}`;
+  if (actie !== "opzetten" && !(await opslag.zoek(opslagNaam))) {
+    o.log("○ Er is nog geen cloud. Kies 'opzetten' om hem te maken.");
+    return { domein: null, draait: false };
+  }
+  const plek = await opslag.zorgVoor(opslagNaam);
+  const bucket = `${cluster}-gegevens`;
+  await opslag.zorgVoorBucket(plek.uuid, bucket);
+  stap(`Opslag voor je back-ups ${plek.nieuw ? "aangemaakt" : "gevonden"} (${plek.land})`);
+
+  const opslagConfig = (k: { accessKey: string; secretKey: string }): StoreConfig => ({
+    name: `upcloud-${plek.regio}`, type: "s3", purpose: "replica", country: plek.land,
+    endpoint: (o.opslagUrl ?? ((a) => `https://${a}`))(plek.adres), region: plek.regio, bucket, ...k,
+  });
+
+  // Tijdelijke sleutel voor deze keer; de cloud zelf heeft een eigen sleutel.
+  const beheer = opslagConfig(await opslag.nieuweSleutel(plek.uuid, "beheer"));
+  try {
+    const store = makeStore(beheer);
+    const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
+    const masterKey = verpakt ? openSleutel(verpakt, o.wachtwoord) : null;
+    // Vorige keer gestopt tussen de sleutel en de configuratie? Dan verder met dezelfde sleutel.
+    const c = masterKey && (await store.head("admin-config.enc")) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
+    const manifest = c ? await readManifest(c) : null;
+
+    const domein = actie === "status" && c ? c.domain! : await kiesDomein(o, c?.domain, stap);
+    const host = `cloud.${domein}`;
+    const anderAdres = !!c && c.domain !== domein;
+
+    const ipVan = (m: Manifest | null) => m?.nodes.find((n) => n.status !== "removed" && n.kind === "data" && n.ipv4)?.ipv4 ?? null;
+    const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
+
+    if (actie === "opzetten" && bestaand.length && anderAdres) throw new Error("Je cloud draait nog op zijn vorige adres. Kies 'opnieuw' om hem op het nieuwe adres te zetten; hij is dan ongeveer tien minuten weg.");
+    if (actie === "status" || (actie === "opzetten" && bestaand.length)) {
+      const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
+      const ok = await leeft(ip);
+      if (manifest) o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
+      if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
+      else o.log("○ Er draait nu geen server. Kies 'opzetten': dan komt je cloud terug uit de back-up.");
+      return { domein, draait: ok };
+    }
+
+    if (actie === "opnieuw" && bestaand.length) {
+      if (!anderAdres && await leeft(ipVan(manifest))) throw new Error("Je cloud draait gewoon. 'Opnieuw' is alleen bedoeld voor een server die niet meer antwoordt, of voor een ander adres.");
+      for (const s of bestaand) await servers.destroy(s.serverId);
+      bestaand = await servers.list(cluster);
+      if (bestaand.length) throw new Error("De oude server kon niet worden weggehaald");
+      stap("Oude server weggehaald");
+    }
+    // Staat er ook iets bij een andere aanbieder, dan mag hier geen tweede leider bij komen.
+    if (manifest?.state === "awake" && manifest.nodes.some((n) => n.status !== "removed" && n.provider !== "upcloud")) {
+      throw new Error("Je cloud heeft ook servers bij een andere aanbieder. Beheer hem dan met de app of de console.");
+    }
+
+    const maat = pickSize(await upc.servers!.fetchSizes(velden, regio), "data");
+    if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
+    const cfg = c ?? await verseConfig(masterKey ?? await nieuweSleutel(store), domein, maat.size);
+    // Een ander adres of een vernieuwd token geldt boven wat er in de back-up staat.
+    const gewijzigd = !!c && (anderAdres || c.providers.upcloud?.token !== o.upcloudToken || c.dns.some((d) => d.type === "desec" && !d.api && d.token !== o.desecToken));
+    if (gewijzigd) Object.assign(cfg, adres(domein), { providers: { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...velden } } });
+    await saveAdminCopy(cfg);
+
+    const eerste = { provider: "upcloud", region: regio, size: maat.size, country: servers.country(regio) };
+    const gestart = await provisionFirstNode(cfg, {
+      ...eerste, term: manifest ? manifest.term + 1 : 0,
+      ...(manifest ? {} : { initialSettings: { mail_from: cfg.appEnv.MAIL_FROM, password_hash: hashPassword(o.wachtwoord) } }),
+      ...(manifest && gewijzigd ? { adminOverride: { settings: anderAdres ? { mail_from: cfg.appEnv.MAIL_FROM } : {} } } : {}),
+    });
+    const ip = gestart.info.ipv4;
+    if (!ip) throw new Error("De server kreeg geen IP-adres");
+    cfg.console.firstLaunch = { at: Date.now(), nodeId: gestart.nodeId, provider: "upcloud", region: regio, clusterUrl: gestart.clusterUrl, apiUrl: `https://${ip}` };
+    await saveAdminCopy(cfg);
+    stap(`Server gemaakt in ${upc.servers!.regions.find((r) => r.id === regio)?.city ?? regio} (${maat.label})`);
+
+    o.log("  Wachten tot je cloud antwoordt (meestal 5 tot 10 minuten)");
+    const eind = Date.now() + (o.maxWachtMs ?? 25 * 60_000);
+    while (!(await leeft(ip))) {
+      if (Date.now() > eind) throw new Error("Je server draait, maar je cloud antwoordt nog niet. Kies over een kwartier 'status'; antwoordt hij dan nog niet, kies dan 'opnieuw'.");
+      await sleep(wacht);
+    }
+    stap("Je cloud antwoordt, met een geldig certificaat");
+    if (!manifest) {
+      const r = await tot(async () => {
+        const a = await vraag(ip, host, "/api/login", { password: o.wachtwoord });
+        if (a.status >= 500) throw new Error(`inloggen gaf ${a.status}`);
+        return a;
+      }, wacht);
+      if (r.status !== 200) throw new Error(`Je cloud draait, maar inloggen met CLOUD_WACHTWOORD lukt niet (${r.status})`);
+      stap("Inloggen met je wachtwoord werkt");
+    }
+    return { domein, draait: true };
+  } finally {
+    await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+  }
+
+  /** Eerste keer: herstelsleutel maken en eerst veilig wegzetten, dan pas gebruiken. */
+  async function nieuweSleutel(store: ObjectStore): Promise<string> {
+    const masterKey = randomKeyHex();
+    await store.put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+    const terug = await store.getBuffer(SLEUTEL);
+    if (!terug || openSleutel(terug, o.wachtwoord) !== masterKey) throw new Error("De sleutel van je cloud kon niet veilig worden opgeslagen");
+    stap("Sleutel voor je versleutelde back-ups gemaakt");
+    return masterKey;
+  }
+
+  /** Alles in de configuratie wat van het adres afhangt. */
+  function adres(domein: string) {
+    return {
+      domain: domein,
+      dns: [{ type: "desec", name: "desec", token: o.desecToken, zone: domein }],
+      appEnv: { MAIL_DOMAINS: domein, MAIL_FROM: `${naam}@${domein}`, HOSTNAME_FQDN: `mail.${domein}`, NODE_ENV: "production" },
+    };
+  }
+
+  async function verseConfig(masterKey: string, domein: string, size: string): Promise<AdminConfig> {
+    return {
+      cluster, nodeId: "beheer", kind: "data", masterKey, clusterPort: 7946, advertise: { clusterUrl: "" }, seeds: [], ...adres(domein),
+      stores: [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud"))],
+      providers: { upcloud: velden },
+      image: { ref: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" } as AdminConfig["image"],
+      // Eén server en geen witness: genoeg voor één persoon. Uitbreiden kan later in de app (Waar draai ik).
+      policy: { ...DEFAULT_POLICY, minDataNodes: 1, witnesses: 0, placement: [{ provider: "upcloud", region: regio, size, country: servers.country(regio), kind: "data" }] },
+      console: { step: "klaar", done: true, keyConfirmed: true, dnsMode: "desec", domainMode: domein.endsWith(".dedyn.io") ? "free" : "own" },
+    };
+  }
+}

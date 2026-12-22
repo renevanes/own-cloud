@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token") {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -17,6 +17,45 @@ export function fakeServers(token = "dienst-token") {
     { uuid: "0aaaaaaa-0000-4000-8000-000000000001", title: "Ubuntu Server 24.04 kopie van de Dienst", access: "private", type: "template" },
   ];
   const upcLabels = (s: any) => Object.fromEntries((s.labels?.label ?? []).map((l: any) => [l.key, l.value]));
+
+  // UpCloud Managed Object Storage: instantie → buckets en gebruikers met beleid en sleutels (geheim alleen bij het maken).
+  const diensten = new Map<string, any>();
+  const opslag = (c: FakeCall, p: string): [number, unknown] => {
+    if (p === "/regions") return [200, [{ name: "apac-1" }, { name: "europe-1" }, { name: "europe-2" }]];
+    if (p === "" && c.method === "GET") return [200, [...diensten.values()].map((d) => d.dienst)];
+    if (p === "" && c.method === "POST") {
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(c.body.name) || !c.body.region) return [400, { title: "Validation error" }];
+      const dienst = { uuid: uuid(), ...c.body, operational_state: "pending", endpoints: [] };
+      diensten.set(dienst.uuid, { dienst, buckets: [] as string[], gebruikers: new Map<string, any>() });
+      return [201, dienst];
+    }
+    const [, id, soort, naam, sub, sleutel] = p.split("/");
+    const d = diensten.get(id);
+    if (!d) return [404, { title: "not found" }];
+    if (!soort) {
+      const nu = { ...d.dienst };
+      Object.assign(d.dienst, { operational_state: "running", endpoints: [{ domain_name: "nep.upcloudobjects.com", mode: "api", type: "public" }] });
+      return [200, nu];
+    }
+    if (soort === "buckets") {
+      if (c.method === "GET") return [200, d.buckets.map((name: string) => ({ name }))];
+      d.buckets.push(c.body.name); extra.bucket?.(c.body.name);
+      return [201, { name: c.body.name }];
+    }
+    if (soort === "users" && !naam) { d.gebruikers.set(c.body.username, { policies: [], keys: [] }); return [201, { username: c.body.username }]; }
+    const g = d.gebruikers.get(naam);
+    if (!g) return [404, { title: "not found" }];
+    if (!sub) return [200, { username: naam }];
+    if (sub === "policies") {
+      if (c.method === "GET") return [200, g.policies];
+      g.policies.push({ name: c.body.name }); return [200, null];
+    }
+    if (c.method === "GET") return [200, g.keys.map((k: any) => ({ access_key_id: k.access_key_id, status: "Active" }))];
+    if (c.method === "DELETE") { g.keys = g.keys.filter((k: any) => k.access_key_id !== sleutel); return [204, null]; }
+    const k = { access_key_id: `AK${++n}`, secret_access_key: `geheim-${n}`, status: "Active" };
+    g.keys.push(k);
+    return [201, k];
+  };
 
   const handle = (c: FakeCall, url: URL): [number, unknown] => {
     if (c.auth !== `Bearer ${token}`) return [401, { error: { code: "unauthorized", message: "invalid token" } }];
@@ -57,6 +96,7 @@ export function fakeServers(token = "dienst-token") {
     // ── UpCloud ──
     if (p === "/upc/account") return [200, { account: { username: "dienst-hoofdaccount", credits: 1000 } }];
     if (p === "/upc/plan") return [200, { plans: { plan: [{ name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 }, { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 }] } }];
+    if (p.startsWith("/upc/object-storage-2")) return opslag(c, p.slice("/upc/object-storage-2".length));
     if (p === "/upc/storage/template") return [200, { storages: { storage: templates } }];
     if ((m = /^\/upc\/storage\/([0-9a-f-]{36})$/.exec(p))) {
       const t = templates.find((x) => x.uuid === m![1]);
@@ -100,5 +140,5 @@ export function fakeServers(token = "dienst-token") {
     });
   });
   const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { calls, hz, upc, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { calls, hz, upc, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
