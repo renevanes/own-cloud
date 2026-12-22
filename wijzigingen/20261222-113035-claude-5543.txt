@@ -1,1 +1,0 @@
-Uitloggen blijft niet meer hangen als je het vlak na het openen doet.

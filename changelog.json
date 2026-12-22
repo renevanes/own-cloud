@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.47",
+    "date": "2026-12-22",
+    "changes": [
+      "Uitloggen blijft niet meer hangen als je het vlak na het openen doet."
+    ]
+  },
+  {
     "version": "1.46",
     "date": "2026-12-22",
     "changes": [
