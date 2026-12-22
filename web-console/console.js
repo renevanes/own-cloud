@@ -2893,10 +2893,10 @@ async function renderDash() {
     // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
     const onderhoud = `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>` : ""}
         <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>`;
-    const versies = `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? `Bezig met bijwerken naar ${esc(s.live.update.latest?.version ?? "")}…` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.mode === "auto" ? ", wordt 's nachts automatisch bijgewerkt" : ""}`}</small></p>` : ""}
+    const versies = `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? `Bezig met bijwerken naar ${esc(s.live.update.latest?.version ?? "")}…` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.mode === "auto" ? `, wordt ${s.live.update.window?.[0] === 0 && s.live.update.window[1] === 24 ? "" : "'s nachts "}automatisch bijgewerkt` : ""}`}</small></p>` : ""}
       ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "mislukt"}</small></p>` : ""}`;
     $("#side").innerHTML = `
-      <h1>${title}</h1><p class="state">${sentence}</p>
+      <h1>${title}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${sentence}</p>
       <div class="actions">
         ${s.state === "awake" && s.appUrl ? `<a class="btn primary" href="${esc(s.appUrl)}" target="_blank" rel="noopener" data-cloud>Open mijn cloud</a>` : ""}
         ${s.state === "asleep" || s.state === "unreachable" ? `<button class="btn primary" id="wake">Wakker maken</button>` : ""}

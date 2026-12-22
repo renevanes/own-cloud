@@ -234,3 +234,20 @@ test("mail naar buiten staat uit tot de eigenaar het met zijn wachtwoord aanzet"
   await expect(page.locator("#mailOutState")).toContainText("Aan."); await expect(page.locator("#mailOutAsk")).toBeHidden();
   await page.locator("#mailOutBtn").click(); await expect(page.locator("#mailOutState")).toContainText("Uit.");
 });
+
+test("the cloud version is visible on login and on every screen; after an update one tap refreshes the page", async ({ page }) => {
+  const versie = (await (await page.request.get("/api/login/info")).json()).version; expect(versie).toMatch(/^\d+\.\d+/);
+  for (const size of [{ width: 390, height: 780 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    for (const hash of ["mail", "agenda", "fotos", "contacten", "instellingen", "instellingen/beveiliging"]) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      await expect(page.locator(".versie:visible")).toHaveCount(1); await expect(page.locator(".versie:visible")).toContainText(versie);
+    }
+  }
+  await page.evaluate(() => { const echt = window.fetch; window.fetch = (u, o) => (u === "/api/login/info" ? Promise.resolve(Response.json({ version: "99.1" })) : echt(u, o)); });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.locator(".versie:visible")).toContainText("99.1"); await expect(page.locator(".versie:visible")).toContainText("Vernieuwen");
+  await Promise.all([page.waitForEvent("load"), page.locator(".versie:visible").click()]);
+  await expect(page.locator(".versie:visible")).toHaveText(`Cloudversie ${versie}`);
+  await page.locator("#logout").click(); await expect(page.locator(".versie-login")).toContainText(versie);
+});

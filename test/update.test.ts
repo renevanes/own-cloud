@@ -11,7 +11,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { api, killAll, readDb, startFirstNode, waitFor, nodeDirs } from "./helpers/cluster.js";
 import { compareVersions } from "../src/version.js";
-import { parseRef } from "../src/cluster/updates.js";
+import { inWindow, parseRef } from "../src/cluster/updates.js";
 import { updatePrefix as prefixFromCloudinit, userData } from "../src/cluster/cloudinit.js";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -35,6 +35,12 @@ test("hulpjes: versies vergelijken, image-verwijzingen, updater in cloud-init", 
   assert.match(ud, /docker pull ghcr\.io\/renevanes\/eigen-cloud@sha256/);
   assert.match(ud, /printf '%s\\n' 'ghcr\.io\/renevanes\/' > \/opt\/eigen\/update-allowed/);
   assert.match(ud, /PathModified=\/opt\/eigen\/data\/update-request\.json/);
+});
+
+test("bijwerken: standaard op elk uur, met een venster alleen dan", () => {
+  for (let h = 0; h < 24; h++) assert.ok(inWindow([0, 24], new Date(Date.UTC(2026, 0, 1, h))));
+  assert.ok(inWindow([3, 5], new Date(Date.UTC(2026, 0, 1, 2, 30))), "03:30 in Nederland");
+  assert.ok(!inWindow([3, 5], new Date(Date.UTC(2026, 0, 1, 12))));
 });
 
 test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kapotte versie", { skip: process.env.SKIP_CLUSTER === "1", timeout: 600_000 }, async (t) => {
@@ -140,6 +146,10 @@ test("cloud met één server: werkt zichzelf bij en houdt zijn gegevens", { skip
   const token = (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
   const status = async () => (await api(url, "/api/cluster/status", { token })).json;
   assert.equal((await api(url, "/api/events", { method: "POST", token, body: { title: "Blijft staan", start: Date.UTC(2026, 10, 3, 9), end: Date.UTC(2026, 10, 3, 10) } })).status, 200);
+
+  // Zonder iets in te stellen: een nieuwe versie wordt vanzelf en meteen geïnstalleerd, op elk uur van de dag.
+  release("1.0.0.1.5", 6);
+  await waitFor("vanzelf bijgewerkt", async () => { const s = await status(); return s.update.current === "1.0.0.1.5" && !s.update.running && s; }, 120_000, 1000);
 
   const bijwerken = async (versie: string, n: number) => {
     release(versie, n);

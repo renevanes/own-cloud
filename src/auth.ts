@@ -7,6 +7,7 @@ import { hasMfa, secondFactor, revokeAll } from "./security/account.js";
 import { runtime } from "./cluster/runtime.js";
 import { visitorKey } from "./net.js";
 import { checkRateLimit } from "./security/rateLimit.js";
+import { VERSION } from "./version.js";
 
 const SESSION_DAYS = 30;
 
@@ -165,7 +166,7 @@ const trusted = new Set<string>();
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers() }));
+  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), version: VERSION() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);
@@ -213,7 +214,7 @@ export function authRoutes(app: FastifyInstance) {
   app.get("/api/me", { preHandler: requireAuth }, async (req) => {
     const u = getUser(uid(req))!;
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, mailFrom: u.address, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

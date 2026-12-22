@@ -148,5 +148,17 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   assert.equal(st.draait, true);
   assert.match(st.ip!, /^198\.51\.100\./, "het IP-adres komt terug voor de DNS-regel, maar niet in het logboek");
   assert.ok(!regels.join("\n").includes(st.ip!));
+
+  // Bijwerken: opdracht naar de leider, wachten tot de nieuwe versie draait; mislukt het, dan zegt hij dat.
+  const stand = (current: string, extra = {}) => ({ manifest: null, leaderUrl: "http://leider", live: { update: { current, available: null, mode: "auto", window: [0, 24], failed: null, running: null, ...extra } } });
+  const reeks = (...s: any[]) => async () => (s.length > 1 ? s.shift() : s[0]);
+  await mijnCloud("status", { ...met, toestand: reeks(stand("1.56")) as never });
+  assert.ok(regels.includes("  Versie 1.56; werkt zichzelf bij"));
+  const oudeFout = { failed: { version: "1.55", at: 1 } };
+  await mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: true }), toestand: reeks(stand("1.56", oudeFout), stand("1.56", oudeFout), stand("1.57", { running: {} }), stand("1.57")) as never });
+  assert.match(regels.at(-1)!, /draait nu versie 1\.57/);
+  await mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: false, error: "alle servers draaien al versie 1.57" }), toestand: reeks(stand("1.57")) as never });
+  assert.match(regels.at(-1)!, /de nieuwste versie/);
+  await assert.rejects(mijnCloud("bijwerken", { ...met, opdracht: async () => ({ ok: true }), toestand: reeks(stand("1.57"), stand("1.57", { failed: { version: "1.58", at: 2 } })) as never }), /1\.58 startte niet goed/);
   assert.equal(upc.upc.size, 1);
 });
