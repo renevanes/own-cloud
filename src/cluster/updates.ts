@@ -2,7 +2,8 @@
  * Servers bijwerken naar de nieuwste versie, één voor één ("rolling update"):
  *  - de leider kijkt elke 6 uur of er een nieuwe versie is (in de image-registry, of EIGEN_RELEASE_URL);
  *  - volgens je instelling (automatisch 's nachts, alleen melden, of uit) start hij een update-job;
- *  - eerst de witness, dan de andere dataservers, de leider zelf als laatste (na het overdragen van de leiding);
+ *  - eerst de witness, dan de andere dataservers, de leider zelf als laatste (na het overdragen van de leiding; heeft
+ *    de cloud maar één dataserver, dan werkt die zichzelf bij en is de cloud even offline);
  *  - per server: bijwerken op de plek zelf (zelfde IP-adres, geen gegevens kopiëren) als de server dat kan,
  *    anders vervangen door een nieuwe server met de nieuwe versie;
  *  - komt een server niet gezond terug, dan zet die zelf de vorige versie terug en stopt de update.
@@ -302,10 +303,14 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
       const infos = nodeInfos(svc);
       const target = svc.nodes("status = 'ready' AND kind = 'data'").filter((x) => x.id !== svc.self.id)
         .sort((a, b) => Number(infos[b.id]?.version === p.version) - Number(infos[a.id]?.version === p.version))[0];
-      if (!target) return { fail: "geen andere dataserver om de leiding aan over te dragen" };
-      svc.event("update", `Leiding naar ${target.id}, zodat ook deze server bijgewerkt kan worden`);
-      await svc.raft.transferTo(target.id);
-      return { state: { ...s, queue } }; // de nieuwe leider gaat verder met deze job
+      if (target) {
+        svc.event("update", `Leiding naar ${target.id}, zodat ook deze server bijgewerkt kan worden`);
+        await svc.raft.transferTo(target.id);
+        return { state: { ...s, queue } }; // de nieuwe leider gaat verder met deze job
+      }
+      // Cloud met één dataserver: die werkt zichzelf bij op de plek zelf (even offline) en gaat na de herstart verder
+      // met deze job. Vervangen kan hier niet, dus zonder updater stopt de update.
+      if (svc.policy().minDataNodes > 1 || !localNodeInfo().updater) return { fail: "geen andere dataserver om de leiding aan over te dragen" };
     }
     let info: NodeInfo | null = null;
     try { info = await fetchNodeInfo(svc, n); } catch { /* onbereikbaar: vervangen */ }

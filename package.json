@@ -19,6 +19,7 @@
     "adressen:cli": "tsx src/adressen/cli.ts",
     "live-check": "tsx scripts/live-check.ts",
     "live-server": "tsx scripts/live-server.ts",
+    "mijn-cloud": "tsx scripts/mijn-cloud.ts",
     "test:browser": "playwright test"
   },
   "keywords": [],

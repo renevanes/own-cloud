@@ -1,0 +1,78 @@
+import { api, sleep } from "./http.js";
+import { upcAuth, upcBase } from "./upcloud.js";
+
+/**
+ * Managed Object Storage bij UpCloud aanmaken met alleen het API-token (developers.upcloud.com/1.3/21-managed-object-storage):
+ * instantie → bucket → gebruiker met toegangssleutel. Alles is herhaalbaar: wat er al is, wordt gebruikt.
+ */
+
+interface Dienst { uuid: string; name: string; region: string; operational_state: string; endpoints?: { domain_name: string; type: string; mode?: string }[] }
+
+/** Voorkeur: Frankfurt (dicht bij Amsterdam, maar een ander land), daarna de andere regio's in de EU. */
+const REGIOS: [string, string][] = [["europe-2", "DE"], ["europe-1", "FI"], ["europe-3", "SE"], ["europe-4", "DK"]];
+const BELEID = "ECSS3FullAccess";
+
+export class UpCloudOpslag {
+  private base: string;
+  private headers: Record<string, string>;
+  constructor(fields: Record<string, string>, private wachtMs = 5000) {
+    this.base = `${upcBase(fields)}/object-storage-2`;
+    this.headers = { authorization: upcAuth(fields), "content-type": "application/json" };
+  }
+  private call(method: string, path: string, body?: unknown, okStatus: number[] = []) {
+    return api(`${this.base}${path}`, { method, headers: this.headers, body: body === undefined ? undefined : JSON.stringify(body), okStatus });
+  }
+
+  async zoek(naam: string): Promise<Dienst | null> {
+    const { json } = await this.call("GET", "?limit=100");
+    return (json as Dienst[]).find((d) => d.name === naam && !/^delete/.test(d.operational_state)) ?? null;
+  }
+
+  /** De instantie met deze naam, zo nodig nieuw; wacht tot hij draait en een openbaar adres heeft. */
+  async zorgVoor(naam: string, maxMs = 15 * 60_000) {
+    let d = await this.zoek(naam);
+    const nieuw = !d;
+    if (!d) {
+      const { json } = await this.call("GET", "/regions");
+      const er = new Set((json as { name: string }[]).map((r) => r.name));
+      const regio = REGIOS.find(([r]) => er.has(r));
+      if (!regio) throw new Error("UpCloud heeft geen opslag in de EU voor dit account");
+      d = (await this.call("POST", "", {
+        name: naam, region: regio[0], configured_status: "started", termination_protection: false,
+        networks: [{ name: "openbaar", type: "public", family: "IPv4" }], labels: [{ key: "gemaakt-door", value: "eigen-cloud" }],
+      })).json as Dienst;
+    }
+    const tot = Date.now() + maxMs;
+    for (;;) {
+      const adres = d.endpoints?.find((e) => e.type === "public" && (e.mode ?? "api") === "api")?.domain_name;
+      if (d.operational_state === "running" && adres) return { uuid: d.uuid, regio: d.region, land: REGIOS.find(([r]) => r === d!.region)?.[1] ?? "EU", adres, nieuw };
+      if (Date.now() > tot) throw new Error(`De opslag bij UpCloud is nog niet klaar (stand: ${d.operational_state}). Probeer het later opnieuw.`);
+      await sleep(this.wachtMs);
+      d = (await this.call("GET", `/${d.uuid}`)).json as Dienst;
+    }
+  }
+
+  async zorgVoorBucket(uuid: string, naam: string) {
+    const { json } = await this.call("GET", `/${uuid}/buckets`);
+    if ((json as { name: string }[]).some((b) => b.name === naam)) return;
+    await this.call("POST", `/${uuid}/buckets`, { name: naam });
+  }
+
+  /** Gebruiker met volledige toegang tot deze instantie en één verse sleutel; eerdere sleutels van die gebruiker vervallen. */
+  async nieuweSleutel(uuid: string, gebruiker: string): Promise<{ accessKey: string; secretKey: string }> {
+    const pad = `/${uuid}/users/${gebruiker}`;
+    const { status } = await this.call("GET", pad, undefined, [404]);
+    if (status === 404) await this.call("POST", `/${uuid}/users`, { username: gebruiker });
+    const { json: beleid } = await this.call("GET", `${pad}/policies`);
+    if (!(beleid as { name: string }[]).some((p) => p.name === BELEID)) await this.call("POST", `${pad}/policies`, { name: BELEID });
+    await this.sleutelsWeg(uuid, gebruiker);
+    const { json: k } = await this.call("POST", `${pad}/access-keys`);
+    return { accessKey: k.access_key_id, secretKey: k.secret_access_key };
+  }
+
+  async sleutelsWeg(uuid: string, gebruiker: string) {
+    const pad = `/${uuid}/users/${gebruiker}/access-keys`;
+    const { json } = await this.call("GET", pad);
+    for (const k of json as { access_key_id: string }[]) await this.call("DELETE", `${pad}/${encodeURIComponent(k.access_key_id)}`, undefined, [404]);
+  }
+}

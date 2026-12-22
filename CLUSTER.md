@@ -131,6 +131,7 @@ Zo gaat een update:
    hetzelfde krijgt, ook servers die tijdens de update nieuw worden aangemaakt.
 2. Eén server tegelijk: eerst de witness, dan de andere dataservers, de leider als laatste (na het overdragen van
    de leiding). Je cloud blijft al die tijd werken.
+   Heeft je cloud maar één dataserver, dan werkt die zichzelf bij en is je cloud een paar minuten weg.
 3. **Op de plek zelf**: de app vraagt de updater op de server (`/opt/eigen/eigen-update.sh`, door cloud-init
    geïnstalleerd, gestart via systemd) om de nieuwe images te laden. Die accepteert alleen vaste versies uit de
    eigen registry-map, start ze, en kijkt tot 5 minuten of de server gezond terugkomt met de nieuwe versie. Zo

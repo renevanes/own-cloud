@@ -12,8 +12,8 @@ export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
   private base: string;
-  /** `api`: anders dan de echte API, bijv. de serverproxy van een Eigen Cloud Dienst (dan geen eigen SSH-sleutel). */
-  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string; api?: string }) { this.base = upcBase(cfg); }
+  /** `api`: anders dan de echte API, bijv. de serverproxy van een Eigen Cloud Dienst (dan geen eigen SSH-sleutel). `disk`: schijf in GB (standaard 25). */
+  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string; api?: string; disk?: string }) { this.base = upcBase(cfg); }
   private h() {
     const auth = this.cfg.token ? `Bearer ${this.cfg.token}` : "Basic " + Buffer.from(`${this.cfg.username}:${this.cfg.password}`).toString("base64");
     return { authorization: auth, "content-type": "application/json" };
@@ -33,7 +33,7 @@ export class UpCloudProvider implements Provider {
       server: {
         zone: s.region, title: `${s.cluster}-${s.nodeId}`, hostname: `${s.nodeId}.${s.cluster}`, plan: s.size, metadata: "yes", user_data: s.userData,
         labels: { label: [{ key: "cluster", value: s.cluster }, { key: "node", value: s.nodeId }, { key: "kind", value: s.kind }] },
-        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: 25, tier: "maxiops" }] },
+        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: Number(this.cfg.disk) || 25, tier: "maxiops" }] },
         networking: { interfaces: { interface: [
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } },
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv6" }] } },
