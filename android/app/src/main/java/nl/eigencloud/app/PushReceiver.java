@@ -26,7 +26,7 @@ public final class PushReceiver extends BroadcastReceiver {
                 String id = intent.getStringExtra("id");
                 String d = Push.distributor(c);
                 if (id != null && d != null) c.sendBroadcast(new Intent(Push.MESSAGE_ACK).setPackage(d).putExtra("token", token).putExtra("id", id));
-                SyncJob.runNow(c);
+                SyncJob.runPush(c);
                 return;
             }
             case "org.unifiedpush.android.connector.REGISTRATION_FAILED":

@@ -1,0 +1,63 @@
+# De echte app op een Android-telefoon in de lucht (emulator), tegen de echte cloud-code: agenda en contacten in twee
+# richtingen, foto-back-up, delen, meldingen (ook direct, via ntfy) en opnieuw inloggen. Zie test/toestel/telefoon.ts.
+# Draait bij voorstellen die daaraan raken, en met de hand (Actions → App op een toestel → Run workflow).
+name: App op een toestel
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - android/app/**
+      - kern/java/**
+      - test/toestel/**
+      - .github/workflows/toestel.yml
+      - src/auth.ts
+      - src/calendar/**
+      - src/dav.ts
+      - src/photos/**
+      - src/push.ts
+      - web/app.js
+permissions:
+  contents: read
+concurrency:
+  group: toestel-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  toestel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: "8.9" }
+      - run: npm ci
+      - name: Android SDK en systeem
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools" "emulator" "system-images;android-34;default;x86_64" > /dev/null
+      - name: Toestel starten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n proef -k "system-images;android-34;default;x86_64" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+      - name: App bouwen
+        working-directory: android
+        run: gradle --no-daemon -q :app:assembleDebug
+      # ntfy is de app die directe meldingen aflevert; F-Droid geeft de versie die zij zelf bouwen. Lukt dat niet, dan zonder.
+      - name: ntfy ophalen
+        run: |
+          CODE=$(curl -fsS --retry 2 https://f-droid.org/api/v1/packages/io.heckel.ntfy | python3 -c 'import json,sys;print(json.load(sys.stdin)["suggestedVersionCode"])') \
+            && curl -fsSL --retry 2 -o ntfy.apk "https://f-droid.org/repo/io.heckel.ntfy_$CODE.apk" || { rm -f ntfy.apk; echo "::warning::ntfy niet opgehaald; directe meldingen worden nu niet geprobeerd."; }
+      - name: Proberen
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb root && adb wait-for-device
+          adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
+          npx tsx test/toestel/telefoon.ts android/app/build/outputs/apk/debug/app-debug.apk $( [ -f ntfy.apk ] && echo ntfy.apk )
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: toestel, path: "toestel-uitvoer" , if-no-files-found: ignore }

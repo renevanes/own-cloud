@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  * en meteen als er een nieuwe foto bij komt).
  */
 public final class SyncJob extends JobService {
-    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, SHARE_BASE = 100;
+    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, SHARE_BASE = 100;
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
     private volatile boolean stopped;
 
@@ -60,6 +60,17 @@ public final class SyncJob extends JobService {
                 .build());
     }
 
+    /**
+     * Seintje van je cloud (directe melding): alleen even naar de mail kijken. Als spoedtaak, want een gewone taak laat
+     * Android wachten zolang de telefoon stilligt met het scherm uit.
+     */
+    static void runPush(Context c) {
+        JobInfo.Builder b = new JobInfo.Builder(PUSH, new ComponentName(c, SyncJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
+        if (android.os.Build.VERSION.SDK_INT >= 31) b.setExpedited(true);
+        else b.setOverrideDeadline(1_000);
+        c.getSystemService(JobScheduler.class).schedule(b.build());
+    }
+
     /** Gedeelde foto's uploaden; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
     static void share(Context c, ClipData clip) {
         PersistableBundle extras = new PersistableBundle();
@@ -74,8 +85,21 @@ public final class SyncJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        stopped = false;
         Context c = getApplicationContext();
+        if (params.getJobId() == PUSH) { // niet achter een lange foto-back-up aansluiten
+            new Thread(() -> {
+                try {
+                    CloudApi api = CloudApi.fromApp(c);
+                    if (api != null) Watch.mail(c, api);
+                } catch (IOException | RuntimeException e) {
+                    // de gewone ronde (elk kwartier) kijkt ook
+                } finally {
+                    jobFinished(params, false);
+                }
+            }, "eigen-seintje").start();
+            return true;
+        }
+        stopped = false;
         POOL.execute(() -> {
             boolean again = false;
             try {
@@ -91,6 +115,7 @@ public final class SyncJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
+        if (params.getJobId() == PUSH) return false;
         stopped = true;
         return true; // later opnieuw
     }

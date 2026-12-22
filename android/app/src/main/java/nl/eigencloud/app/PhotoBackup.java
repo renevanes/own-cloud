@@ -15,7 +15,6 @@ import android.webkit.MimeTypeMap;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Locale;
 import java.util.Map;
 
 import nl.eigencloud.core.Json;
@@ -126,8 +125,9 @@ final class PhotoBackup {
                         progress(c, done, total, name);
                         Uri uri = ContentUris.withAppendedId(collection(kind), id);
                         if (original && Build.VERSION.SDK_INT >= 29) uri = MediaStore.setRequireOriginal(uri); // behoudt de plaats (GPS) in de foto
-                        try (InputStream in = cr.openInputStream(uri)) {
-                            if (in == null) throw new IOException("niet leesbaar");
+                        // De echte grootte van het bestand, niet die uit de lijst: die loopt soms achter (net bewerkt).
+                        try (android.content.res.AssetFileDescriptor fd = open(cr, uri); InputStream in = fd.createInputStream()) {
+                            size = fd.getLength();
                             Map<String, Object> r = api.upload(fileName(name, mime, id), mime, taken > 0 ? taken : modified > 0 ? modified : added * 1000, in, size);
                             if (Json.truthy(r.get("duplicate"))) res.duplicates++;
                             else if (r.get("error") != null) res.failed++;
@@ -135,10 +135,18 @@ final class PhotoBackup {
                         } catch (CloudApi.NotLoggedIn e) {
                             res.stopped = "Log opnieuw in in de app";
                             return res;
-                        } catch (IOException e) {
-                            // Netwerkfout: hier stoppen en later opnieuw, zodat er niets wordt overgeslagen.
-                            if (isNetwork(e)) { res.stopped = "verbinding weg"; return res; }
+                        } catch (CloudApi.Refused e) {
+                            if (e.status == 507) { res.stopped = e.getMessage(); return res; }
+                            // De cloud werkt zich net bij of heeft het druk: later opnieuw. Struikelt hij telkens over
+                            // precies deze foto, dan na een paar keer verder met de rest.
+                            if (!e.definitief() && !givingUp(c, kind + id, e.status)) { res.stopped = "verbinding weg"; return res; }
                             res.failed++;
+                        } catch (CloudApi.Unreadable | java.io.FileNotFoundException e) {
+                            res.failed++; // intussen verwijderd, of kapot op de telefoon
+                        } catch (IOException e) {
+                            // Verbinding weg: hier stoppen en later opnieuw, zodat er geen foto wordt overgeslagen.
+                            res.stopped = "verbinding weg";
+                            return res;
                         } catch (SecurityException e) {
                             res.failed++;
                         }
@@ -152,14 +160,24 @@ final class PhotoBackup {
             Notify.cancel(c, Notify.ID_BACKUP);
             if (res.uploaded > 0) Prefs.setNum(c, "backup.last", System.currentTimeMillis());
             Prefs.setNum(c, "backup.lastCount", res.uploaded);
+            if (res.failed > 0) Prefs.setNum(c, "backup.failed", Prefs.num(c, "backup.failed") + res.failed);
         }
         return res;
     }
 
-    private static boolean isNetwork(IOException e) {
-        String m = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
-        return e instanceof java.net.SocketException || e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException
-                || e instanceof javax.net.ssl.SSLException || m.contains("uploaden mislukt (5");
+    private static android.content.res.AssetFileDescriptor open(ContentResolver cr, Uri uri) throws IOException {
+        android.content.res.AssetFileDescriptor fd = cr.openAssetFileDescriptor(uri, "r");
+        if (fd == null) throw new java.io.FileNotFoundException("niet leesbaar");
+        return fd;
+    }
+
+    /** Vijf keer een echte fout (500) van de cloud op dezelfde foto: overslaan. Even niet bereikbaar (502-504) telt niet. */
+    private static boolean givingUp(Context c, String photo, int status) {
+        if (status != 500) return false;
+        long n = photo.equals(Prefs.str(c, "backup.stuck")) ? Prefs.num(c, "backup.stuckCount") + 1 : 1;
+        Prefs.setStr(c, "backup.stuck", photo);
+        Prefs.setNum(c, "backup.stuckCount", n);
+        return n >= 5;
     }
 
     static String fileName(String name, String mime, long id) {

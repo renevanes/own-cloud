@@ -15,3 +15,4 @@ android/signing/signing.properties
 playwright-report/
 test-results/
 /models/*.onnx
+toestel-uitvoer/

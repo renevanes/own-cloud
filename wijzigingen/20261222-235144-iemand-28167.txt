@@ -1,0 +1,5 @@
+Contacten van je cloud kun je nu ook echt maken en wijzigen in de contacten-app van je telefoon
+Is je cloud even weg, dan blijft wat je op je telefoon in je agenda of contacten wijzigde staan en gaat het later alsnog mee
+Een herhalende afspraak en een herinnering die je op je telefoon maakt, komen nu goed in je cloud
+Foto's worden niet meer overgeslagen als de verbinding wegvalt tijdens de back-up
+Je krijgt nu ook een melding bij de allereerste mail, geen meldingen meer voor oude mail die wordt opgehaald, en directe meldingen komen ook als je telefoon stilligt

@@ -1381,10 +1381,13 @@ function renderPhone() {
   if (!i) return;
   const b = i.backup, sw = (flag, on, label, sub = "") =>
     `<label class="switch"><input type="checkbox" data-flag="${flag}" ${on ? "checked" : ""}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span></label>`;
+  // Alleen wat je moet weten: niet dat hij later verder gaat of net pas aan staat.
+  const stuck = b.state === "verbinding weg" ? "Je cloud was even niet bereikbaar; de app probeert het straks weer" : /^(Log opnieuw|Je cloud heeft)/.test(b.state ?? "") ? b.state : "";
   const backupLine = !b.photos ? "" : b.blocker ? `<p class="phone-state warn">${esc(b.blocker)}${b.pending > 0 ? ` · nog ${b.pending} te gaan` : ""}</p>`
-    : `<p class="phone-state">${b.pending > 0 ? `Nog ${b.pending} te gaan · ` : "Alles staat erin · "}laatste back-up ${when(b.last)}</p>`;
+    : `<p class="phone-state${stuck ? " warn" : ""}">${stuck ? `${esc(stuck)} · ` : ""}${b.pending > 0 ? `Nog ${b.pending} te gaan · ` : b.failed ? "" : "Alles staat erin · "}laatste back-up ${when(b.last)}${b.failed ? ` · ${b.failed} ${b.failed === 1 ? "bestand kon" : "bestanden konden"} niet mee` : ""}</p>`;
   box.innerHTML = `
     ${i.backgroundLogin ? "" : `<p class="note">Log hier één keer in en sluit de app niet af met uitloggen: dan kan de app op de achtergrond je foto's, agenda en mail bijwerken.</p>`}
+    ${i.backgroundLogin && i.sync?.error ? `<p class="phone-state warn">${esc(i.sync.error)}</p>` : ""}
     <div class="phone-block">
       <h3>Foto's en video's</h3>
       ${phoneAskScope ? `<div class="phone-ask"><p>Wat moet er naar je cloud?</p>
