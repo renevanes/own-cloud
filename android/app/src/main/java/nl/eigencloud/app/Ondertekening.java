@@ -16,8 +16,9 @@ import java.util.Arrays;
 final class Ondertekening {
     private Ondertekening() {}
 
+    /** Android 9 leest de handtekening van een los APK-bestand alleen als ook de oude vlag erbij staat. */
     @SuppressWarnings("deprecation")
-    static int vlag() { return Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES; }
+    static int vlag() { return PackageManager.GET_SIGNATURES | (Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : 0); }
 
     /** Beide gelezen met {@link #vlag()}. Bij twijfel (niets te lezen) altijd nee. */
     @SuppressWarnings("deprecation")
