@@ -49,7 +49,7 @@
     $("#offline").hidden = id !== "offline";
     $("#about").hidden = id !== "about";
     $(".foot").hidden = id === "about";
-    $(".snail").style.display = id === "about" ? "none" : "";
+    $("#beeldmerk").style.display = id === "about" ? "none" : "";
     window.scrollTo(0, 0);
   }
   show(location.hash === "#over" ? "about" : home);

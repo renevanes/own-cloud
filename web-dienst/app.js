@@ -2,6 +2,8 @@
 // Praat met /v1/admin/… met "Authorization: Staff <token>". Zie BROKER.md (Beheer door de aanbieder).
 
 import { kort, bladeren } from "./kort.js";
+import { icoon, vulIconen } from "./iconen.js";
+vulIconen();
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -166,7 +168,7 @@ function applyBrand(b) {
   document.title = `Beheer — ${b.name}`;
   const logo = $("#brandLogo");
   if (b.logoUrl) logo.innerHTML = `<img src="${esc(new URL(b.logoUrl).pathname + new URL(b.logoUrl).search)}" alt="">`;
-  if (b.accentColor) { $("meta[name=theme-color]").content = b.accentColor; logo.querySelector("svg")?.style.setProperty("stroke", b.accentColor); }
+  if (b.accentColor) { $("meta[name=theme-color]").content = b.accentColor; logo.querySelector("svg")?.style.setProperty("--merk", b.accentColor); }
 }
 
 // ───────── Inloggen ─────────
@@ -307,26 +309,26 @@ const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag",
 // ───────── Navigatie ─────────
 
 const PAGES = [
-  { id: "overzicht", label: "Overzicht", perm: "announcements.read" },
-  { id: "klanten", label: "Klanten", perm: "customers.read" },
-  { id: "hulpvragen", label: "Hulpvragen", perm: "tickets", count: "openTickets" },
-  { id: "berichten", label: "Berichten", perm: "announcements.read" },
-  { id: "geld", label: "Geld", perm: "money" },
-  { id: "kosten", label: "Kosten", perm: "costs" },
-  { id: "aanbod", label: "Aanbod", perm: "offering" },
-  { id: "uitnodigingen", label: "Uitnodigingen", perm: "invites" },
-  { id: "huisstijl", label: "Huisstijl", perm: "brand" },
-  { id: "voorwaarden", label: "Voorwaarden en privacy", perm: "brand" },
-  { id: "medewerkers", label: "Medewerkers", perm: "staff" },
-  { id: "logboek", label: "Logboek", perm: "audit" },
-  { id: "lijst", label: "Op de lijst", perm: "brand" },
-  { id: "adressen", label: "Adressendienst", perm: "adressen", when: () => !!me?.adressendienst },
+  { id: "overzicht", label: "Overzicht", icon: "overzicht", perm: "announcements.read" },
+  { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
+  { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
+  { id: "berichten", label: "Berichten", icon: "bericht", perm: "announcements.read" },
+  { id: "geld", label: "Geld", icon: "euro", perm: "money" },
+  { id: "kosten", label: "Kosten", icon: "kosten", perm: "costs" },
+  { id: "aanbod", label: "Aanbod", icon: "pakket", perm: "offering" },
+  { id: "uitnodigingen", label: "Uitnodigingen", icon: "kaartje", perm: "invites" },
+  { id: "huisstijl", label: "Huisstijl", icon: "palet", perm: "brand" },
+  { id: "voorwaarden", label: "Voorwaarden en privacy", icon: "recht", perm: "brand" },
+  { id: "medewerkers", label: "Medewerkers", icon: "personen", perm: "staff" },
+  { id: "logboek", label: "Logboek", icon: "logboek", perm: "audit" },
+  { id: "lijst", label: "Op de lijst", icon: "lijst", perm: "brand" },
+  { id: "adressen", label: "Adressendienst", icon: "wereld", perm: "adressen", when: () => !!me?.adressendienst },
 ];
 let counts = {};
 function renderNav(current) {
   const parent = { klant: "klanten", hulpvraag: "hulpvragen" }[current] ?? current;
   $("#nav").innerHTML = PAGES.filter((p) => can(p.perm) && (!p.when || p.when())).map((p) =>
-    `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${esc(p.label)}${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
+    `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${icoon(p.icon)}<span class="grow">${esc(p.label)}</span>${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
 }
 
 async function start() {
@@ -413,7 +415,7 @@ async function klant(id) {
   const o = d.order;
   const h = d.health;
   const a = d.actions;
-  let html = `<p><a class="link" href="#/klanten">← Alle klanten</a></p>
+  let html = `<p><a class="link" href="#/klanten">${icoon("links", "klein")} Alle klanten</a></p>
     <h1>${esc(o.domain)}</h1><p class="lead">${statusChip(o.status, o.statusLabel)} ${o.error ? `<span class="muted">${esc(o.error)}</span>` : ""}</p>`;
   if (a) {
     const btns = [
@@ -555,7 +557,7 @@ async function hulpvragen() {
 
 async function hulpvraag(id) {
   const t = await api(`/v1/admin/tickets/${encodeURIComponent(id)}`);
-  root.innerHTML = `<p><a class="link" href="#/hulpvragen">← Alle hulpvragen</a></p><h1>${esc(t.subject)}</h1>
+  root.innerHTML = `<p><a class="link" href="#/hulpvragen">${icoon("links", "klein")} Alle hulpvragen</a></p><h1>${esc(t.subject)}</h1>
     <p class="lead"><span class="chip ${t.status === "open" ? "warn" : ""}">${esc(t.statusLabel)}</span> ${esc(t.customer.email)}${t.orderId ? ` · <a class="link" href="#/klant/${esc(t.orderId)}">${esc(t.domain ?? t.orderId)}</a>` : ""}</p>
     <ul class="thread" data-per="3" data-eind>${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name)} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
     <form class="panel fields" id="f"><label>Je antwoord<textarea name="message" required maxlength="5000"></textarea></label>
@@ -854,7 +856,7 @@ async function huisstijl() {
     <h2 class="alleen-tel">Naam, kleur en contact</h2>
     <form class="panel fields" id="f">
       <label>Naam van je bedrijf of dienst<input name="name" value="${esc(b.name)}" maxlength="80" placeholder="${esc(defaults.name)}"></label>
-      <label>Accentkleur<span class="row" style="align-items:center"><input type="color" id="pick" value="${esc(b.accentColor ?? "#3f6f4a")}"><input name="accentColor" id="hex" value="${esc(b.accentColor ?? "")}" placeholder="#3f6f4a" maxlength="7" style="flex:1 1 120px"></span><small>Kies een kleur waar witte tekst goed op leesbaar is.</small></label>
+      <label>Accentkleur<span class="row" style="align-items:center"><input type="color" id="pick" value="${esc(b.accentColor ?? "#0c6b4e")}"><input name="accentColor" id="hex" value="${esc(b.accentColor ?? "")}" placeholder="#0c6b4e" maxlength="7" style="flex:1 1 120px"></span><small>Kies een kleur waar witte tekst goed op leesbaar is.</small></label>
       <div class="row"><label>E-mail voor klanten<input name="email" type="email" value="${esc(b.contact.email ?? "")}"></label><label>Telefoon<input name="phone" type="tel" value="${esc(b.contact.phone ?? "")}"></label></div>
       <label>Website<input name="website" type="url" value="${esc(b.contact.website ?? "")}" placeholder="https://"></label>
       <div class="row"><label>Algemene voorwaarden<input name="termsUrl" type="url" value="${esc(ownLink("termsUrl"))}" placeholder="${esc(defaults.termsUrl ?? "https://")}"></label>
@@ -913,7 +915,7 @@ async function voorwaarden(tab) {
       <div class="hint">${kind === "verwerkersovereenkomst" ? "Je voorwaarden en je privacyverklaring verwijzen naar deze pagina. Hij geldt voor wat er in de clouds van je klanten staat."
         : own ? `In de app staat je eigen link uit <a href="#/huisstijl">Huisstijl</a>: ${esc(ownUrl)}. Die gaat voor; maak hem daar leeg om deze pagina te gebruiken.`
         : d.published ? "Deze pagina staat in de app en bij het bestellen." : "Zodra je publiceert, staat deze pagina in de app en bij het bestellen."}</div>
-      ${d.published ? `<div><a class="btn small" href="${esc(path)}" target="_blank" rel="noopener">Bekijken ↗</a></div>` : ""}
+      ${d.published ? `<div><a class="btn small" href="${esc(path)}" target="_blank" rel="noopener">Bekijken ${icoon("extern", "klein")}</a></div>` : ""}
     </div>
     <form class="panel fields" id="jf">
       <div class="row"><button type="button" class="btn" id="gen">Maak een voorbeeld</button><button type="button" class="btn" id="prev">Bekijken zoals klanten het zien</button></div>
@@ -1095,7 +1097,7 @@ async function lijst() {
     <p class="lead">In de app kiezen nieuwe klanten een aanbieder uit een openbare lijst. Je zet jezelf erop met een voorstel dat de beheerders van het project goedkeuren.</p>
     <div class="note"><b>Sneller in de app:</b> in de Eigen Cloud-app of de beheerconsole doe je dit in één tik bij <b>Je dienst → Op de lijst</b>. Hieronder kan het ook met de hand.</div>
     ${!r.voorwaarden?.termsUrl || !r.voorwaarden?.privacyUrl ? `<p class="note warn">Zet eerst je <a href="#/voorwaarden">voorwaarden en privacyverklaring</a> klaar: de beheerders van de lijst kijken daarnaar.</p>` : ""}
-    ${r.opLijst ? (r.actueel ? `<p class="note">✓ Je staat op de lijst, en je regel klopt.</p>` : `<p class="note warn">Je staat op de lijst, maar je regel is niet meer actueel${r.sleutelKlopt ? "" : " (de sleutel klopt niet: gratis adressen werken dan niet)"}. Werk hem bij zoals hieronder.</p>`) : ""}
+    ${r.opLijst ? (r.actueel ? `<p class="note">${icoon("vink", "klein")} Je staat op de lijst, en je regel klopt.</p>` : `<p class="note warn">Je staat op de lijst, maar je regel is niet meer actueel${r.sleutelKlopt ? "" : " (de sleutel klopt niet: gratis adressen werken dan niet)"}. Werk hem bij zoals hieronder.</p>`) : ""}
     <h2 class="alleen-tel">Je regel</h2>
     <form class="panel fields" id="lf"><div class="row"><label>Land<input name="land" value="${esc(entry.land ?? "NL")}" maxlength="2" style="max-width:5em"></label>
       <label>Omschrijving <small>(één zin, gewone taal)</small><input name="omschrijving" value="${esc(entry.omschrijving ?? "")}" maxlength="140"></label></div>

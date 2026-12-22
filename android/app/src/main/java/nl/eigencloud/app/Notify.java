@@ -43,7 +43,7 @@ final class Notify {
     }
 
     static Notification.Builder builder(Context c, String channel) {
-        return new Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_notify).setColor(0xff3f6f4a);
+        return new Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_notify).setColor(0xff0c6b4e);
     }
 
     static void show(Context c, int id, Notification n) {

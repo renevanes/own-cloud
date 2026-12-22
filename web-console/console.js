@@ -2,6 +2,8 @@
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { renderNodig, regelVenster, verhuisVenster, NODIG_CSS } from "./nodig.js";
 import { telefoon, vouw, vouwKaders } from "./kort.js";
+import { icoon, vulIconen } from "/shared/iconen.js";
+vulIconen();
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}</style>`);
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -293,9 +295,9 @@ function renderStart() {
     <h1>Je eigen cloud, op jouw plek in Europa.</h1>
     <p class="lead">Mail, agenda en foto's op servers die jij kiest. Kies wat je wilt doen; de app helpt je stap voor stap. Wat niet meteen nodig is, kun je later regelen.</p>
     <div class="choices">
-      <button class="choice" id="new"><b>Een eigen cloud voor mij of mijn gezin</b><span class="muted">Het snelst bij een aanbieder: geen accounts of sleutels, betalen met iDEAL. Zelf hosten kan ook, met één sleutel bij Scaleway. Dat kies je na de eerste stap.</span></button>
-      <button class="choice" id="provider"><b>Aanbieder worden</b><span class="muted">Bied zelf clouds aan, met je eigen naam en prijzen. Snel beginnen: een naam, een adres en een server. Betalingen en de rest koppel je later. Een eigen cloud is niet nodig.</span></button>
-      <button class="choice" id="recover"><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
+      <button class="choice" id="new"><span class="tegel">${icoon("wolk")}</span><b>Een eigen cloud voor mij of mijn gezin</b><span class="muted">Het snelst bij een aanbieder: geen accounts of sleutels, betalen met iDEAL. Zelf hosten kan ook, met één sleutel bij Scaleway. Dat kies je na de eerste stap.</span></button>
+      <button class="choice" id="provider"><span class="tegel">${icoon("bedrijf")}</span><b>Aanbieder worden</b><span class="muted">Bied zelf clouds aan, met je eigen naam en prijzen. Snel beginnen: een naam, een adres en een server. Betalingen en de rest koppel je later. Een eigen cloud is niet nodig.</span></button>
+      <button class="choice" id="recover"><span class="tegel">${icoon("sleutel")}</span><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
     </div></section>`;
   $("#new").onclick = () => goHash("jij");
   $("#recover").onclick = () => goHash("herstellen");
@@ -774,7 +776,7 @@ async function stepRegelen() {
     : state.dienst ? `<p class="note warn">De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.</p>` : "";
   const quickOpen = q || !info;
   const quickHtml = `${quickOpen ? "" : `<details class="quick-more"><summary>Of zelf, met één sleutel bij Scaleway</summary>`}<section class="quick" id="quick">
-      <h2>${q ? "✓ Alles staat klaar bij Scaleway" : info ? "Of zelf, met één sleutel bij Scaleway" : "Eén sleutel, de app regelt de rest"}</h2>
+      <h2>${q ? "Alles staat klaar bij Scaleway" : info ? "Of zelf, met één sleutel bij Scaleway" : "Eén sleutel, de app regelt de rest"}</h2>
       ${q ? `<p class="muted">Opslag in Amsterdam en Parijs, servers in Amsterdam${config.mailRelay ? " en mail via Scaleway" : ""}. Je betaalt Scaleway rechtstreeks.</p>
         <div class="next"><button class="btn primary" id="qnext">Verder</button><button class="link" id="qagain">Andere sleutel gebruiken</button></div>`
       : quickForm()}
@@ -1119,7 +1121,7 @@ function stepStores() {
   root.innerHTML = wizardShell("opslag", `
     <h1>Opslag voor back-ups</h1>
     <p class="lead">Hier staat een versleutelde kopie van alles, buiten je servers. Daaruit kan je cloud zich altijd herstellen.</p>
-    ${config.stores.length ? `<ul class="items">${config.stores.map((s) => `<li><span class="flag">${FLAGS[s.country] ?? "🗄️"}</span><b>${esc(s.name)}</b>
+    ${config.stores.length ? `<ul class="items">${config.stores.map((s) => `<li><span class="flag">${FLAGS[s.country] ?? icoon("opslag")}</span><b>${esc(s.name)}</b>
       <span class="sub">${s.purpose === "backup" ? "Back-up, onveranderbaar" : "Werkkopie"} · ${esc(s.bucket ?? s.dir ?? "")}</span>
       <span class="end">${s.type === "s3" ? `${checkButton("storage", s.name, s.name)} ` : ""}<button class="link" data-del="${esc(s.name)}">Verwijderen</button></span></li>`).join("")}</ul>` : ""}
     <div id="checkBox"></div>
@@ -1169,7 +1171,7 @@ async function stepServers() {
     <h2 class="alleen-tel">Aanbieders koppelen</h2>
     <ul class="items">${offers.map((o) => `<li><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
       <b>${esc(o.name)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
-      <span class="end">${config.providers[o.id] ? `<span class="muted">✓ gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
+      <span class="end">${config.providers[o.id] ? `<span class="muted">${icoon("vink", "klein")} gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
     <div id="linkForm"></div>
     <h2>Hoe wil je je cloud verspreiden?</h2>
     <div class="presets">${presets.map((p) => `<button class="preset" data-preset="${p.id}" aria-pressed="${chosen === p.id}" ${p.placement.length ? "" : "disabled"}>
@@ -1309,7 +1311,7 @@ function fieldInputs(fields, { optional = false, placeholder = () => "" } = {}) 
 /** Waar je domein naar moet wijzen, en of dat al zo is. */
 function nsPanel(r, d, who) {
   if (!r?.ns) return;
-  $("#nsBox").innerHTML = `<div class="panel"><b>${r.delegated ? `✓ ${esc(d)} wijst naar ${esc(who)}` : "Nog één ding bij je registrar"}</b>
+  $("#nsBox").innerHTML = `<div class="panel"><b>${r.delegated ? `${esc(d)} wijst naar ${esc(who)}` : "Nog één ding bij je registrar"}</b>
     ${r.delegated ? "" : `<p style="margin:0">Log in bij de partij waar je ${esc(d)} hebt geregistreerd en vervang de nameservers door:</p><div class="ns">${r.ns.map((n) => `<code>${esc(n)}</code>`).join("")}</div>
     <p class="muted" style="margin:0"><small>Dat kan tot een dag duren. Je kunt intussen gewoon verder; je cloud controleert het zelf.</small></p><div><button class="btn" id="chk">Nu controleren</button></div>`}</div>`;
   $("#chk")?.addEventListener("click", async (e) => { const c = await busy(e.target, () => api("/api/dns/check")); nsPanel(c, d, who); });
@@ -1357,7 +1359,7 @@ function desecWait(box, done) {
       const r = await busy(e.target, () => api("/api/desec/finish", { method: "POST" }));
       if (r.pending) { msg.textContent = "Nog niet bevestigd. Duurt het lang? Kijk ook in je spammap."; msg.className = "msg err"; const rn = $("#rename", box); if (rn) rn.hidden = false; return; }
       config = await api("/api/config");
-      box.innerHTML = `<p class="msg ok">✓ Account aangemaakt en gekoppeld.</p>`;
+      box.innerHTML = `<p class="msg ok">${icoon("vink", "klein")} Account aangemaakt en gekoppeld.</p>`;
       done(r);
     } catch (err) { msg.textContent = err.message; msg.className = "msg err"; }
   };
@@ -1484,7 +1486,7 @@ function foldPhone(root, skip = []) {
 }
 
 function launchView(l) {
-  return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? "✓" : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
+  return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? icoon("vink", "klein") : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
 }
 
 /** Afrekenen bij Mollie: in de app zelf (en daarna vanzelf terug), op de computer in een nieuw tabblad. */
@@ -1545,7 +1547,7 @@ async function renderAbo(msg) {
       <div id="aboExtra"></div>
       <p class="msg ${msg?.ok ? "ok" : msg ? "err" : ""}" id="amsg">${esc(msg?.text ?? "")}</p>
     </div>
-    ${b.payments?.length ? `<h2>Betalingen</h2><ul class="items">${b.payments.map((p) => `<li><span class="flag">${p.status === "paid" ? "✓" : p.status === "failed" ? "✕" : "·"}</span>
+    ${b.payments?.length ? `<h2>Betalingen</h2><ul class="items">${b.payments.map((p) => `<li><span class="flag">${p.status === "paid" ? icoon("vink") : p.status === "failed" ? icoon("sluit") : "·"}</span>
       <b>${eurStr(p.amount)}</b><span class="sub">${day(p.date)} · ${esc(PAY_STATUS[p.status] ?? p.status)}${p.description ? " · " + esc(p.description) : ""}</span>
       <span class="end">${p.invoiceId ? `<button class="link" data-invoice="${esc(p.invoiceId)}">Factuur</button>` : ""}</span></li>`).join("")}</ul>` : ""}`;
   foldPhone(box);
@@ -1843,7 +1845,7 @@ async function renderAanbieder(msg) {
   if (a.step === "klaar" && a.hub) return renderHub(isDienstHash(location.hash.slice(1)) ? location.hash.slice(1) : "aanbieder", msg);
   if (a.step === "klaar") a.step = "opzetten";
   const i = A_STEPS.findIndex(([id]) => id === a.step);
-  const head = `<ol class="atrail" aria-label="Stappen">${A_STEPS.map(([, l], k) => `<li class="${k < i ? "done" : k === i ? "now" : ""}" ${k === i ? 'aria-current="step"' : ""}><span class="pip">${k < i ? "✓" : k + 1}</span><span class="t">${esc(l)}</span></li>`).join("")}</ol>
+  const head = `<ol class="atrail" aria-label="Stappen">${A_STEPS.map(([, l], k) => `<li class="${k < i ? "done" : k === i ? "now" : ""}" ${k === i ? 'aria-current="step"' : ""}><span class="pip">${k < i ? icoon("vink", "klein") : k + 1}</span><span class="t">${esc(l)}</span></li>`).join("")}</ol>
     <h2 class="astep">Stap ${i + 1} van ${A_STEPS.length}: ${esc(A_STEPS[i][1])}</h2><p class="muted" style="margin:0"><a class="link" href="#aanbieder/nodig">Wat je nodig hebt</a></p>`;
   const nav = (canNext, nextLabel = "Volgende") => `<div class="actions" style="margin:0"><button type="button" class="btn" id="aPrev"${i > 0 || a.server || a.removed ? "" : " data-stop"}>${i > 0 ? "Vorige" : a.server || a.removed ? "Terug" : "Stoppen"}</button><button class="btn primary" ${canNext === false ? "disabled" : ""}>${nextLabel}</button></div>`;
   const wire = () => {
@@ -2096,6 +2098,8 @@ const HUB_TEXT = {
   kosten: "Wat je Dienst en je klanten kosten",
   updates: "Versie en automatisch bijwerken",
 };
+/** Het icoon bij een onderdeel van "Je dienst". */
+const HUB_ICON = { overzicht: "overzicht", nodig: "lijst", bedrijf: "bedrijf", accounts: "sleutel", aanbod: "pakket", huisstijl: "palet", voorwaarden: "recht", medewerkers: "personen", klanten: "persoon", hulpvragen: "vraag", berichten: "bericht", adressendienst: "wereld", lijst: "lijst", server: "server", kosten: "kosten", updates: "ververs" };
 /** Waar de gegevens van een onderdeel staan. */
 const WAAR = { console: "In je kluis", dienst: "In het beheer", beide: "Hier en in het beheer" };
 HUB_TEXT.nodig = "Alles om aanbieder te zijn, met wat nog moet";
@@ -2109,7 +2113,7 @@ function nodigCtx(a) {
 /** Een langere uitleg: op de telefoon achter een tik. */
 const uitleg = (t) => (telefoon() ? `<details class="uitleg"><summary>Uitleg</summary><small class="muted">${t}</small></details>` : `<small class="muted">${t}</small>`);
 /** Achter een kopje: dit account is al ingevuld. */
-const heb = (v) => (v ? ` <small class="heb">✓ ingevuld</small>` : "");
+const heb = (v) => (v ? ` <small class="heb">${icoon("vink", "klein")} ingevuld</small>` : "");
 
 /** Knop "Laat de app het regelen" bij een account (stap Accounts, Je dienst → Accounts en sleutels): opent het paneel uit Wat je nodig hebt. */
 const regelKnop = (id, label) => `<div><button type="button" class="btn" data-regel="${esc(id)}">${esc(label)}</button></div>`;
@@ -2179,8 +2183,8 @@ async function renderHub(hash, msg) {
     <p class="msg ${msg?.ok ? "ok" : msg ? "err" : ""}" id="hmsg">${esc(msg?.text ?? "")}</p>
     <div class="hub">
       <nav class="hubnav" aria-label="Onderdelen van je dienst">${a.hub.map((x) => x.waar === "dienst"
-        ? `<button type="button" class="hubitem" data-link="${esc(x.link ?? "")}" ${x.link ? "" : "disabled"}>${esc(x.label)}<span class="ext" aria-label="opent het beheer">↗</span></button>`
-        : `<a class="hubitem${x.id === cur ? " now" : ""}" href="#aanbieder/${esc(x.id)}" ${x.id === cur ? 'aria-current="page"' : ""}>${esc(x.label)}${x.pending ? `<i class="dot" title="Nog niet toegepast"></i>` : ""}</a>`).join("")}</nav>
+        ? `<button type="button" class="hubitem" data-link="${esc(x.link ?? "")}" ${x.link ? "" : "disabled"}>${icoon(HUB_ICON[x.id])}${esc(x.label)}<span class="ext" role="img" aria-label="opent het beheer">${icoon("extern", "klein")}</span></button>`
+        : `<a class="hubitem${x.id === cur ? " now" : ""}" href="#aanbieder/${esc(x.id)}" ${x.id === cur ? 'aria-current="page"' : ""}>${icoon(HUB_ICON[x.id])}${esc(x.label)}${x.pending ? `<i class="dot" title="Nog niet toegepast"></i>` : ""}</a>`).join("")}</nav>
       <section class="hubpane" id="hubPane"></section>
     </div></div>`;
   $("#hOpen")?.addEventListener("click", () => openBeheer(a.beheerUrl));
@@ -2236,8 +2240,8 @@ function cards(o) {
 }
 
 const tile = (x) => x.waar === "dienst"
-  ? `<button type="button" class="tile" data-link="${esc(x.link ?? "")}" ${x.link ? "" : "disabled"}><b>${esc(x.label)} <span class="ext">↗</span></b><small>${esc(HUB_TEXT[x.id] ?? "")}</small></button>`
-  : `<a class="tile" href="#aanbieder/${esc(x.id)}"><b>${esc(x.label)}${x.pending ? `<i class="dot" title="Nog niet toegepast"></i>` : ""}</b><small>${esc(HUB_TEXT[x.id] ?? "")}</small></a>`;
+  ? `<button type="button" class="tile" data-link="${esc(x.link ?? "")}" ${x.link ? "" : "disabled"}><span class="tegel">${icoon(HUB_ICON[x.id])}</span><b>${esc(x.label)} ${icoon("extern", "klein ext")}</b><small>${esc(HUB_TEXT[x.id] ?? "")}</small></button>`
+  : `<a class="tile" href="#aanbieder/${esc(x.id)}"><span class="tegel">${icoon(HUB_ICON[x.id])}</span><b>${esc(x.label)}${x.pending ? `<i class="dot" title="Nog niet toegepast"></i>` : ""}</b><small>${esc(HUB_TEXT[x.id] ?? "")}</small></a>`;
 
 function hubOverzicht(pane, a) {
   pane.innerHTML = `${sectionHead(a, "overzicht")}
@@ -2246,7 +2250,7 @@ function hubOverzicht(pane, a) {
     <h2 class="hubtitle small alleen-tel">Cijfers</h2>
     <div class="cards" id="hCards">${cards(null)}</div>
     <h2 class="hubtitle small">Alles voor je dienst</h2>
-    <p class="muted hubsub blijf">Met ↗ open je het beheer van je Dienst op die pagina${NATIVE ? " (met je vingerafdruk)" : ""}.</p>
+    <p class="muted hubsub blijf">Met ${icoon("extern", "klein ext")} open je het beheer van je Dienst op die pagina${NATIVE ? " (met je vingerafdruk)" : ""}.</p>
     <div class="tiles">${a.hub.filter((x) => x.id !== "overzicht").map(tile).join("")}</div>
     ${config?.alleenDienst ? cloudLater() : ""}`;
   vouw(pane, "h2.small", { open: 1, stop: ".cloudlater" });
@@ -2337,7 +2341,7 @@ function hubAdressen(pane, a) {
   pane.innerHTML = `${sectionHead(a, "adressendienst")}
     <div>${uitleg(A_HELP.adressen)}</div>
     ${a.adressen ? `<p style="margin:0">Draait op <b>${esc(a.adressen.host)}</b> met de gedeelde zone <b>${esc(a.adressen.zone)}</b>.</p>` : `<p style="margin:0">Draait nu niet op de server van je Dienst.</p>`}
-    ${x?.link ? `<div><button class="btn" id="hAdrOpen">Uitgegeven adressen bekijken ↗</button></div>` : ""}
+    ${x?.link ? `<div><button class="btn" id="hAdrOpen">Uitgegeven adressen bekijken ${icoon("extern", "klein ext")}</button></div>` : ""}
     <form class="fields panel" id="hf" data-titel="Aan, uit en instellingen">
       <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> De gratis-adressendienst draait op de server van mijn Dienst</label>
       <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
@@ -2495,11 +2499,11 @@ function hubKosten(pane, a) {
   const h = a.hosting ?? {}, x = a.hub.find((y) => y.id === "kosten");
   pane.innerHTML = `${sectionHead(a, "kosten")}
     <ul class="items">
-      <li><span class="flag">${FLAGS[h.country] ?? "🖥️"}</span><b>Server van je Dienst</b><span class="sub">${esc(h.name ?? "")} ${esc(h.city ?? "")} (${esc(h.size ?? "")}), excl. btw</span><span class="end">${eur(h.monthly)}</span></li>
-      <li><span class="flag">🗄️</span><b>Back-ups</b><span class="sub">${esc(a.backup?.name ?? "")}: een paar MB per uur, meestal minder dan een euro per maand</span><span class="end"></span></li>
+      <li><span class="flag">${FLAGS[h.country] ?? icoon("server")}</span><b>Server van je Dienst</b><span class="sub">${esc(h.name ?? "")} ${esc(h.city ?? "")} (${esc(h.size ?? "")}), excl. btw</span><span class="end">${eur(h.monthly)}</span></li>
+      <li><span class="flag">${icoon("opslag")}</span><b>Back-ups</b><span class="sub">${esc(a.backup?.name ?? "")}: een paar MB per uur, meestal minder dan een euro per maand</span><span class="end"></span></li>
     </ul>
     <p style="margin:0">Wat de clouds van je klanten bij Scaleway kosten, naast wat ze jou betalen (marge per bundel), staat in het beheer.</p>
-    ${x?.link ? `<div><button class="btn" id="hK">Kosten in het beheer ↗</button></div>` : ""}`;
+    ${x?.link ? `<div><button class="btn" id="hK">Kosten in het beheer ${icoon("extern", "klein ext")}</button></div>` : ""}`;
   $("#hK")?.addEventListener("click", () => openBeheer(x.link));
 }
 
@@ -2524,7 +2528,7 @@ async function hubVoorwaarden(pane, a) {
     <p style="margin:0">Je Dienst zet je algemene voorwaarden, privacyverklaring en verwerkersovereenkomst op een eigen pagina. In het beheer maak je met één tik een voorbeeld uit je bedrijfsgegevens, je prijzen en de partijen waar alles staat. Lees het na en publiceer het; de app en het bestellen linken er dan vanzelf naartoe.</p>
     <p class="note warn" style="margin:0"><small>Een voorbeeld is geen juridisch advies. Laat het nakijken.</small></p>
     <div class="panel"><div id="hJur"><p class="muted" style="margin:0">Ophalen…</p></div>
-      ${x?.link ? `<div><button class="btn primary" id="hJurOpen">Maken of wijzigen in het beheer ↗</button></div>` : ""}</div>`;
+      ${x?.link ? `<div><button class="btn primary" id="hJurOpen">Maken of wijzigen in het beheer ${icoon("extern", "klein ext")}</button></div>` : ""}</div>`;
   $("#hJurOpen")?.addEventListener("click", () => openBeheer(x.link));
   let j;
   try { j = await api("/api/aanbieder/juridisch"); } catch (err) { if ($("#hJur")) $("#hJur").innerHTML = `<p class="msg err" style="margin:0">${esc(err.message)}</p>`; return; }
@@ -2576,7 +2580,7 @@ async function hubLijst(pane, a) {
         ${g.gekoppeld ? "" : `<small class="muted">Koppel eerst GitHub (stap 1).</small>`}</form>`
       : `<p class="msg err" style="margin:0">${esc(v.dienstFout ?? "")}</p>`}
     </div>
-    <p class="muted" style="margin:0"><small>Liever met de hand? ${x?.link ? `<button type="button" class="link" id="lHand">Op de lijst in het beheer ↗</button> geeft de hele lijst om te plakken in` : "Plak je regel in"} <a href="${esc(v.editUrl)}" target="_blank" rel="noopener">aanbieders.json op GitHub</a>.</small></p>`;
+    <p class="muted" style="margin:0"><small>Liever met de hand? ${x?.link ? `<button type="button" class="link" id="lHand">Op de lijst in het beheer ${icoon("extern", "klein ext")}</button> geeft de hele lijst om te plakken in` : "Plak je regel in"} <a href="${esc(v.editUrl)}" target="_blank" rel="noopener">aanbieders.json op GitHub</a>.</small></p>`;
   vouwKaders(box, { open: g.gekoppeld ? 1 : 0 });
   if (!telefoon()) box.querySelectorAll(".alleen-pc-open").forEach((d) => { d.open = true; });
   $("#lHand")?.addEventListener("click", () => openBeheer(x.link));
@@ -2678,9 +2682,9 @@ function keysSection() {
   if (!servers.length && !dns && !stores.length) return "";
   const li = (flag, name, sub, btn) => `<li><span class="flag">${flag}</span><b>${esc(name)}</b><span class="sub">${esc(sub)}</span><span class="end">${btn}</span></li>`;
   return `<div id="keys"><h2>Sleutels</h2><ul class="items">
-    ${servers.map((o) => li(FLAGS[o.home] ?? "🖥️", o.name, "Servers", checkButton("servers", o.id, o.name))).join("")}
-    ${dns ? li(FLAGS[dns.home] ?? "🌐", dns.name.replace(/ \(.*\)$/, ""), "DNS", checkButton("dns", dns.id, dns.name.replace(/ \(.*\)$/, ""))) : ""}
-    ${stores.map((s) => li(FLAGS[s.country] ?? "🗄️", s.name, s.purpose === "backup" ? "Opslag, back-up" : "Opslag, werkkopie", checkButton("storage", s.name, s.name))).join("")}
+    ${servers.map((o) => li(FLAGS[o.home] ?? icoon("server"), o.name, "Servers", checkButton("servers", o.id, o.name))).join("")}
+    ${dns ? li(FLAGS[dns.home] ?? icoon("wereld"), dns.name.replace(/ \(.*\)$/, ""), "DNS", checkButton("dns", dns.id, dns.name.replace(/ \(.*\)$/, ""))) : ""}
+    ${stores.map((s) => li(FLAGS[s.country] ?? icoon("opslag"), s.name, s.purpose === "backup" ? "Opslag, back-up" : "Opslag, werkkopie", checkButton("storage", s.name, s.name))).join("")}
   </ul><div id="checkBox"></div></div>`;
 }
 
@@ -2700,7 +2704,7 @@ async function renderKosten(msg) {
     <p class="muted" style="margin-top:0"><small>Geschat per maand, met de prijslijsten van de aanbieders. Uitgaand verkeer telt niet mee. Opslag gemeten om ${time(k.updatedAt)}.</small></p>
     ${k.sleeping ? `<p class="note">Je cloud slaapt: de servers kosten nu niets, de opslag wel.</p>` : ""}
     ${k.overBudget ? `<p class="note warn">De geschatte kosten (${eur(k.total)}) zijn hoger dan je budget van ${eur(k.budget)} per maand.</p>` : ""}
-    <ul class="items">${k.providers.length ? k.providers.map((p) => `<li><span class="flag">${FLAGS[home(p.id)] ?? "🧾"}</span><b>${esc(p.name)}</b><span class="sub">${esc(sub(p))}</span><span class="end">${eur(p.total)}</span></li>`).join("") : `<li><span></span><span class="muted">Nog niets dat geld kost</span></li>`}
+    <ul class="items">${k.providers.length ? k.providers.map((p) => `<li><span class="flag">${FLAGS[home(p.id)] ?? icoon("bon")}</span><b>${esc(p.name)}</b><span class="sub">${esc(sub(p))}</span><span class="end">${eur(p.total)}</span></li>`).join("") : `<li><span></span><span class="muted">Nog niets dat geld kost</span></li>`}
       <li><span></span><b>Totaal per maand</b><span class="sub">${k.complete ? "" : "Van een deel is de prijs onbekend; dat telt niet mee. "}${k.budget != null ? `Budget ${eur(k.budget)}` : "Geen budget ingesteld"}</span><span class="end"><b>${eur(k.total)}</b></span></li></ul>
     <form class="fields" id="budgetForm"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="bijvoorbeeld 25" value="${k.budget != null ? esc(String(k.budget).replace(".", ",")) : ""}"><small class="muted">Kom je erboven, dan krijg je een melding per mail. Leeg laten: geen budget.</small></label>
       <div><button class="btn">Budget opslaan</button></div></form>
@@ -2844,7 +2848,7 @@ async function renderWachtwoorden() {
   root.innerHTML = `<section class="center" style="max-width:620px">
     <h1>Wachtwoorden</h1>
     <p class="lead">Gemaakt door de console en bewaard in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Tik op een naam om het wachtwoord te zien.</p>
-    <ul class="items">${r.items.length ? r.items.map((w) => `<li><span class="flag">🔑</span><a href="#" data-pw="${esc(w.id)}"><b>${esc(w.naam)}</b></a><span class="sub">${esc(w.gebruiker || "")}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen wachtwoorden</span></li>`}</ul>
+    <ul class="items">${r.items.length ? r.items.map((w) => `<li><span class="flag">${icoon("sleutel")}</span><a href="#" data-pw="${esc(w.id)}"><b>${esc(w.naam)}</b></a><span class="sub">${esc(w.gebruiker || "")}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen wachtwoorden</span></li>`}</ul>
     <div class="actions"><button class="btn primary" id="pwNew">Nieuw wachtwoord laten maken</button><a class="btn" href="#" id="back">Terug</a></div>
     <p class="msg" id="pwmsg"></p>
   </section>`;
@@ -2906,7 +2910,7 @@ async function renderDash() {
       ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} probleem${bad === 1 ? "" : "en"} en ${warn} aandachtspunt${warn === 1 ? "" : "en"}` : warn ? `${warn} aandachtspunt${warn === 1 ? "" : "en"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
       ${tel ? `<p class="msg" id="dmsg"></p>` : versies}
       <h2>Servers</h2>
-      <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? "🖥️"}</span><b>${esc(placeName(n))}</b>
+      <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? icoon("server")}</span><b>${esc(placeName(n))}</b>
         <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>
       ${s.live?.events?.length ? `<h2>Wat er gebeurde</h2><ul class="events">${s.live.events.slice(0, 10).map((e) => `<li class="${e.level}"><time>${time(e.ts)}</time>${esc(e.message)}</li>`).join("")}</ul>` : ""}
       ${tel ? `<h2>Back-up, slapen en versie</h2><div class="actions">${onderhoud}</div>${versies}` : `<p class="msg" id="dmsg"></p>`}`;

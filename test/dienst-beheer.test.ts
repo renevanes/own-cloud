@@ -815,7 +815,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.match(page.headers.get("content-security-policy")!, /script-src 'self'/);
     const html = await page.text();
     assert.match(html, /<html lang="nl">/);
-    for (const f of ["app.js", "dienst.css", "tokens.css"]) assert.equal((await fetch(`${PUBLIC}/beheer/${f}`)).status, 200, f);
-    assert.equal((await fetch(`${PUBLIC}/beheer/fonts/atkinson-hyperlegible-latin-400-normal.woff2`)).status, 200);
+    for (const f of ["app.js", "dienst.css", "tokens.css", "iconen.js", "icon.svg"]) assert.equal((await fetch(`${PUBLIC}/beheer/${f}`)).status, 200, f);
+    assert.equal((await fetch(`${PUBLIC}/beheer/fonts/geist-latin-wght-normal.woff2`)).status, 200);
   });
 });

@@ -1,29 +1,29 @@
 /* Eigen Cloud — gedeelde ontwerptokens (app en beheerconsole) */
-@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("fonts/geist-latin-wght-normal.woff2") format("woff2"); }
 
 :root {
-  --font: "Atkinson Hyperlegible", system-ui, sans-serif;
-  /* Schelp: koel licht papier; inkt: diep leisteen; mos = gezond/actie; amber = let op; baksteen = gevaar */
-  --bg: #f3f5f2;
-  --panel: #fbfcfa;
-  --sunk: #e9eee9;
-  --line: #d9e1db;
-  --text: #1d2a2f;
-  --muted: #5b6b70;
-  --accent: #3f6f4a;
+  --font: "Geist", system-ui, sans-serif;
+  /* Neutraal grijs, wit papier, donkere inkt en één diep groen voor actie en gezond; amber = let op; rood = gevaar */
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --sunk: #edf0ef;
+  --line: #e1e6e4;
+  --text: #101916;
+  --muted: #5a6763;
+  --accent: #0c6b4e;
   --accent-ink: #ffffff;
-  --accent-soft: #dfeae0;
-  --warn: #c2810c;
-  --warn-soft: #f6ead2;
-  --danger: #b3392f;
-  --danger-soft: #f5dfdc;
-  --trail: #8fae94;
-  --radius-s: 6px;
-  --radius: 10px;
-  --radius-l: 16px;
-  --step: 1.25;
+  --accent-soft: #e1f2eb;
+  --warn: #a86400;
+  --warn-soft: #fcf0da;
+  --danger: #c0342a;
+  --danger-soft: #fce9e7;
+  --trail: #9cc3b4;
+  --shadow: 0 1px 2px rgb(16 25 22 / .05), 0 8px 24px -12px rgb(16 25 22 / .18);
+  --shadow-l: 0 2px 6px rgb(16 25 22 / .06), 0 28px 64px -24px rgb(16 25 22 / .35);
+  --radius-s: 8px;
+  --radius: 12px;
+  --radius-l: 18px;
+  --step: 1.22;
   --fs-0: 15px;
   --fs-1: calc(var(--fs-0) * var(--step));
   --fs-2: calc(var(--fs-1) * var(--step));
@@ -33,25 +33,44 @@
 /* Donker: zoals het toestel (data-thema="auto" of niets), of zelf gekozen (web/shared/weergave.js). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-thema=licht]) {
-    --bg: #121a1c; --panel: #18232a; --sunk: #1f2c33; --line: #2a3a42; --text: #e4ece8; --muted: #9db0ad;
-    --accent: #7fb38a; --accent-ink: #10201a; --accent-soft: #1f3a2a; --warn: #e3a845; --warn-soft: #3a2e14;
-    --danger: #ec7f74; --danger-soft: #3d1f1c; --trail: #4f7a5c; color-scheme: dark;
+    --bg: #0c1110; --panel: #141b19; --sunk: #1d2623; --line: #27322e; --text: #e8efec; --muted: #97a7a1;
+    --accent: #52c9a0; --accent-ink: #05231a; --accent-soft: #14342a; --warn: #e9ae4b; --warn-soft: #35290f;
+    --danger: #f28479; --danger-soft: #3b1c19; --trail: #3f7a65; color-scheme: dark;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px -12px rgb(0 0 0 / .6); --shadow-l: 0 28px 64px -24px #000;
   }
-  :root[data-zwart]:not([data-thema=licht]) { --bg: #000; --panel: #0b1012; --sunk: #12191c; --line: #233038; }
+  :root[data-zwart]:not([data-thema=licht]) { --bg: #000; --panel: #0a0f0d; --sunk: #141b19; --line: #212b28; }
 }
 :root[data-thema=donker] {
-  --bg: #121a1c; --panel: #18232a; --sunk: #1f2c33; --line: #2a3a42; --text: #e4ece8; --muted: #9db0ad;
-  --accent: #7fb38a; --accent-ink: #10201a; --accent-soft: #1f3a2a; --warn: #e3a845; --warn-soft: #3a2e14;
-  --danger: #ec7f74; --danger-soft: #3d1f1c; --trail: #4f7a5c; color-scheme: dark;
+  --bg: #0c1110; --panel: #141b19; --sunk: #1d2623; --line: #27322e; --text: #e8efec; --muted: #97a7a1;
+  --accent: #52c9a0; --accent-ink: #05231a; --accent-soft: #14342a; --warn: #e9ae4b; --warn-soft: #35290f;
+  --danger: #f28479; --danger-soft: #3b1c19; --trail: #3f7a65; color-scheme: dark;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px -12px rgb(0 0 0 / .6); --shadow-l: 0 28px 64px -24px #000;
 }
-:root[data-thema=donker][data-zwart] { --bg: #000; --panel: #0b1012; --sunk: #12191c; --line: #233038; }
+:root[data-thema=donker][data-zwart] { --bg: #000; --panel: #0a0f0d; --sunk: #141b19; --line: #212b28; }
 :root[data-thema=licht] { color-scheme: light; }
 /* Tekstgrootte (weergave.js): de hele pagina iets groter of kleiner, ook waar vaste maten staan. */
 body { zoom: var(--zoom, 1); }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; font-family: var(--font); font-size: var(--fs-0); line-height: 1.5; color: var(--text); background: var(--bg); }
+body { margin: 0; font-family: var(--font); font-size: var(--fs-0); line-height: 1.5; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+b, strong { font-weight: 600; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -.018em; }
+::placeholder { color: var(--muted); opacity: .8; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .num { font-variant-numeric: tabular-nums; }
+
+/* Keuzelijsten: overal hetzelfde pijltje in plaats van dat van de browser. */
+select:not([multiple]):not([size]) { appearance: none; -webkit-appearance: none; text-overflow: ellipsis; padding-right: 34px; background-repeat: no-repeat; background-position: right 11px center; background-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c8984' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+
+/* Iconen en beeldmerk (iconen.js) */
+.ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.28em; }
+.ic.klein { width: 15px; height: 15px; vertical-align: -.16em; }
+.ic.vol { fill: currentColor; }
+.merk { width: 32px; height: 32px; flex: none; display: block; }
+.merk rect { fill: var(--merk, #0c6b4e); }
+.merk .wolk { fill: #fff; }
+.merk .huis { fill: none; stroke: var(--merk, #0c6b4e); stroke-width: 2.3; stroke-linecap: round; }
+.tegel { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }

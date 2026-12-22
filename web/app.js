@@ -4,8 +4,10 @@ import { createFeatures } from "./features/index.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { vangSchermfouten } from "./features/fouten.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
+import { icoon, vulIconen } from "/shared/iconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
+vulIconen(); // vóór de onderdelen hieronder knoppen gaan toevoegen
 vangSchermfouten(); // vóór al het andere: ook een fout bij het starten komt in het foutlogboek
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -98,7 +100,7 @@ $("#passkeyLogin").onclick = async () => {
   try { await loginWithPasskey(); $("#password").value = ""; boot(); }
   catch (err) { $("#loginError").textContent = err.message; }
 };
-$("#logout").onclick = async () => { window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); booted && location.reload(); showLogin(); };
+$("#logout").onclick = async () => { window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
 async function showInvite(code) {
@@ -145,15 +147,18 @@ window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().ca
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
 // ═════════════ MAIL ═════════════
-const FOLDER_NAMES = { inbox: "📥 Inbox", sent: "📤 Verzonden", archive: "🗄️ Archief", drafts: "📝 Concepten", spam: "⚠️ Spam", trash: "🗑️ Prullenbak" };
+const FOLDERS = { inbox: ["inbox", "Inbox"], sent: ["verzonden", "Verzonden"], archive: ["archief", "Archief"], drafts: ["schrijf", "Concepten"], spam: ["spam", "Spam"], trash: ["prullenbak", "Prullenbak"] };
+const folderName = (f) => (FOLDERS[f] ? icoon(FOLDERS[f][0]) + FOLDERS[f][1] : esc(f));
+/** Rondje met de eerste letter; dezelfde afzender krijgt altijd dezelfde tint. */
+const avatar = (name) => { const t = String(name || "?").replace(/^[^\p{L}\p{N}]+/u, "") || "?"; return `<span class="ava" style="--tint:${[...t].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 360, 7)}" aria-hidden="true">${esc([...t][0].toUpperCase())}</span>`; };
 const mail = { folder: "inbox", label: null, q: "", items: [], current: null };
 
 async function loadFolders() {
   const { folders, labels } = await api("/api/mail/folders");
   $("#folders").innerHTML = folders.map((f) =>
-    `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${FOLDER_NAMES[f.folder]}<span class="count">${f.unread || ""}</span></li>`).join("") +
-    `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">⭐ Met ster</li>`;
-  $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
+    `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
+    `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">${icoon("ster")}Met ster</li>`;
+  $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
 
 async function loadMessages(append = false) {
@@ -166,10 +171,11 @@ async function loadMessages(append = false) {
   const rows = await api("/api/mail/messages?" + p);
   mail.items = append ? mail.items.concat(rows) : rows;
   $("#moreMail").hidden = rows.length < 50;
+  const who = (m) => (mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr);
   $("#messages").innerHTML = mail.items.map((m) => `
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""}">
-      <span class="from">${m.is_starred ? "⭐ " : ""}${esc(mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr)}</span>
-      <span class="date">${m.attachment_count ? "📎 " : ""}${fmtDate(m.date)}</span>
+      ${avatar(who(m))}<span class="from">${esc(who(m))}</span>
+      <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${fmtDate(m.date)}</span>
       <span class="subj">${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
 }
@@ -185,20 +191,20 @@ async function openMessage(id) {
   r.classList.remove("empty");
   r.innerHTML = `
     <div class="actions">
-      <button class="ghost back" data-act="back">‹ Terug</button>
-      <button class="ghost" data-act="reply">↩ Beantwoorden</button>
-      <button class="ghost" data-act="forward">↪ Doorsturen</button>
-      <button class="ghost" data-act="archive">🗄️ Archiveren</button>
-      <button class="ghost" data-act="star">${m.is_starred ? "★" : "☆"}</button>
-      <button class="ghost" data-act="unread">Ongelezen</button>
-      <button class="ghost danger" data-act="delete">🗑 ${m.folder === "trash" ? "Definitief" : ""}</button>
-      ${m.folder === "spam" ? `<button class="ghost" data-act="notspam">Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam">⚠️ Spam</button>` : ""}
+      <button class="ghost back" data-act="back">${icoon("links")}Terug</button>
+      <button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>
+      <button class="ghost" data-act="forward">${icoon("doorsturen")}Doorsturen</button>
+      <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
+      <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
+      <button class="ghost" data-act="unread" title="Ongelezen" aria-label="Markeren als ongelezen">${icoon("ongelezen")}</button>
+      <button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>
+      ${m.folder === "spam" ? `<button class="ghost" data-act="notspam">Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
     <h2>${esc(m.subject)}</h2>
-    <div class="meta"><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div>
+    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}</div>`).join("")}</div>` : ""}
-    ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">📎 ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
+    ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
     ${m.body_html
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
@@ -228,7 +234,7 @@ async function openMessage(id) {
     if (act === "spam" || act === "notspam") await api(`/api/mail/messages/${m.id}/spam`, { method: "POST", body: { spam: act === "spam" } });
     if (act === "delete") { if (m.folder === "trash" && !confirm("Definitief verwijderen?")) return; await api("/api/mail/messages/" + m.id, { method: "DELETE" }); }
     mail.current = null;
-    r.className = "reader empty"; r.innerHTML = `<p class="muted">Selecteer een bericht</p>`;
+    r.className = "reader empty"; r.innerHTML = `<p class="muted">${icoon("mail")}Selecteer een bericht</p>`;
     $("#tab-mail").classList.remove("reading");
     loadMessages(); loadFolders();
   };
@@ -238,7 +244,7 @@ function openCompose(pre = {}) { return features.composer(pre); }
 
 function initMail() {
   const menu = document.createElement("button");
-  menu.className = "ghost back"; menu.type = "button"; menu.textContent = "☰";
+  menu.className = "ghost back icoonknop"; menu.type = "button"; menu.innerHTML = icoon("meer"); menu.setAttribute("aria-label", "Mappen");
   menu.onclick = () => $(".side").classList.toggle("open");
   $("#mailSearch").style.display = "flex"; $("#mailSearch").prepend(menu);
 
@@ -253,6 +259,7 @@ function initMail() {
   $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (li) openMessage(Number(li.dataset.id)); };
   $("#mailSearch").onsubmit = (e) => { e.preventDefault(); mail.q = $("#mailQ").value.trim(); loadFolders(); loadMessages(); };
   $("#moreMail").onclick = () => loadMessages(true);
+  $("#composeFab").onclick = () => openCompose();
   $("#compose").onclick = () => openCompose();
   loadFolders(); loadMessages();
   setInterval(() => { if (!$("#tab-mail").hidden && !mail.q) { loadFolders(); if (!mail.current) loadMessages(); } }, 60_000);
@@ -293,7 +300,7 @@ function renderDayList() {
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
   $("#dayList").innerHTML = `<h3 style="margin:8px 0 2px">${ds.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</h3>` +
     (evs.map((e, i) => `<div class="item" data-i="${cal.events.indexOf(e)}" style="border-left-color:${color(e.calendar_id)}">
-      <b>${esc(e.title)}</b> ${e.recurring ? "🔁" : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · 📍 " + esc(e.location) : ""}</small>
+      <b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}</small>
     </div>`).join("") || `<p class="muted">Geen afspraken</p>`);
 }
 
@@ -403,7 +410,7 @@ async function loadPhotos(reset = false) {
     const m = new Date(r.taken_at).toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
     if (m !== lastMonth) { html += `<h3>${m}</h3>`; lastMonth = m; }
     html += `<div class="ph" data-i="${ph.items.length}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(r.filename)}</div>`}
-      <span class="badge">${r.is_video ? "▶" : ""}${r.is_favorite ? " ★" : ""}</span></div>`;
+      <span class="badge">${r.is_video ? icoon("speel", "klein vol") : ""}${r.is_favorite ? icoon("ster", "klein vol") : ""}</span></div>`;
     ph.items.push(r);
   }
   $("#photoGrid").insertAdjacentHTML("beforeend", html);
@@ -418,7 +425,7 @@ function showPhoto(i) {
   $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
   features.photos.annotate(p);
   $("#pvInfo").textContent = `${fmtFull(p.taken_at)}${p.camera ? " · " + p.camera : ""}${p.description ? " · " + p.description : ""}`;
-  $("#pvFav").textContent = p.is_favorite ? "★" : "☆";
+  $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
   $("#pvDownload").href = src + "?download=1";
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
   if (i > ph.items.length - 10) loadPhotos();
@@ -434,7 +441,7 @@ async function uploadFiles(files) {
     for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; }
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
-  $("#uploadStatus").textContent = `✅ ${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
+  $("#uploadStatus").textContent = `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
   loadPhotos(true);
 }
 
@@ -507,7 +514,7 @@ async function loadCluster() {
   foldNodes();
   const countries = [...new Set(active.map((n) => n.country).filter(Boolean))];
   $("#clusterSummary").innerHTML = [
-    `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "😴 slaapt" : "🐌 wakker"}</span>`,
+    `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "Slaapt" : "Wakker"}</span>`,
     `<span class="pill">Leider: <b>${esc(c.nodes.find((n) => n.isLeader)?.place ?? c.leader)}</b></span>`,
     `<span class="pill">${active.filter((n) => n.kind === "data").length} dataservers, ${active.filter((n) => n.kind === "witness").length} witness</span>`,
     `<span class="pill">${countries.map((x) => FLAGS[x] || x).join(" ")} ${countries.length} ${countries.length === 1 ? "land" : "landen"}</span>`,
@@ -523,17 +530,17 @@ async function loadCluster() {
     const stale = n.status === "ready" && !n.isSelf && n.lastContact && Date.now() - n.lastContact > 15000;
     const roleText = n.kind === "witness" ? "Witness · beslist mee bij storingen" : n.isLeader ? "Dataserver · leidt nu" : "Dataserver · houdt alles bij";
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
-      <div class="top"><span class="flag">${FLAGS[n.country] || "🖥️"}</span><span class="name">${esc(n.place || n.id)}</span></div>
+      <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><span class="name">${esc(n.place || n.id)}</span></div>
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
         ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
       <div class="tech">${esc(n.id)} · ${esc(n.size ?? "")}${n.ipv4 ? " · " + esc(n.ipv4) : ""}${c.update?.nodes?.[n.id]?.version ? " · versie " + esc(c.update.nodes[n.id].version) : ""}</div>
       ${n.mailPortsClosed ? `<p class="warn-text"><small>Mailprogramma's (zoals Thunderbird of Outlook) kunnen deze server niet bereiken: de firewall van deze oudere server laat poort 993 en 465 nog niet door. Vernieuwen zet een nieuwe server op dezelfde plek, met die poorten open; je gegevens gaan vanzelf mee.</small></p>` : ""}
-      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">⟳ Vernieuwen</button>` : ""}<button class="ghost" data-move="${n.id}">↪ Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
+      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}<button class="ghost" data-move="${n.id}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
     </div>`;
   }).join("");
 
-  $("#storeList").innerHTML = c.stores.map((s) => `<div class="store"><span>${FLAGS[s.country] || "🗄️"} <b>${esc(s.name)}</b> · ${s.purpose === "backup" ? "back-up (onveranderbaar)" : "werkkopie"}</span>
-    <span class="${s.uploadedSeq != null && c.lastSeq - s.uploadedSeq > 50 ? "error" : "muted"}">${s.uploadedSeq == null ? "?" : c.lastSeq - s.uploadedSeq === 0 ? "✓ bij" : `${c.lastSeq - s.uploadedSeq} achter`}</span></div>`).join("");
+  $("#storeList").innerHTML = c.stores.map((s) => `<div class="store"><span>${FLAGS[s.country] || icoon("opslag")} <b>${esc(s.name)}</b> · ${s.purpose === "backup" ? "back-up (onveranderbaar)" : "werkkopie"}</span>
+    <span class="${s.uploadedSeq != null && c.lastSeq - s.uploadedSeq > 50 ? "error" : "muted"}">${s.uploadedSeq == null ? "?" : c.lastSeq - s.uploadedSeq === 0 ? "bij" : `${c.lastSeq - s.uploadedSeq} achter`}</span></div>`).join("");
 
   const f = $("#policyForm");
   if (document.activeElement?.form !== f) {
@@ -634,7 +641,7 @@ async function initNodes() {
 
 
 // ═════════════ GEZONDHEID ═════════════
-const GLYPH = { ok: "✓", warn: "!", fail: "✕", skip: "–" };
+const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
 let healthData = null;
 
 async function refreshHealthBanner(fresh = false) {
@@ -664,7 +671,7 @@ function renderMeer() {
   const row = (label, opts = {}) => {
     const tag = opts.act ? "button" : "a";
     const attr = opts.act ? `type="button" data-act="${opts.act}"` : `href="${opts.href}"${opts.part ? ` data-part="${esc(opts.part)}"` : ""}`;
-    return `<li><${tag} ${attr} class="meer-row"><span class="grow">${esc(label)}${opts.sub ? `<small>${esc(opts.sub)}</small>` : ""}</span>${opts.value ? `<span class="val">${esc(opts.value)}</span>` : ""}<span class="chev" aria-hidden="true">›</span></${tag}></li>`;
+    return `<li><${tag} ${attr} class="meer-row">${opts.icon ? `<span class="tegel">${icoon(opts.icon)}</span>` : ""}<span class="grow">${esc(label)}${opts.sub ? `<small>${esc(opts.sub)}</small>` : ""}</span>${opts.value ? `<span class="val">${esc(opts.value)}</span>` : ""}${icoon("rechts", "chev")}</${tag}></li>`;
   };
   // Op de telefoon klapt elke groep uit; er staat er één open, zodat de lijst op één scherm past.
   const group = (title, rows) => {
@@ -672,35 +679,36 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub }) : "");
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mail: "mail", gmail: "wissel", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
     const sm = healthData?.summary;
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
     const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
-    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, back-ups en servers</small></span><span class="chev" aria-hidden="true">›</span></a>`;
+    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
   if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
   const onOff = (on) => (on ? "Aan" : "Uit");
   const name = me?.name || me?.address || "";
   $("#meerList").innerHTML = `
-    <a class="meer-me" href="#instellingen/account"><span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(name)}</b><small>Je account</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="meer-me" href="#instellingen/account"><span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(name)}</b><small>Je account</small></span>${icoon("rechts", "chev")}</a>
     ${status}
     ${group(app ? "Op deze telefoon" : "Op je telefoon", app ? [
-      row("Foto-back-up", { href: "#instellingen/telefoon", part: "Foto's en video's", value: onOff(p.backup?.photos) }),
-      row("Agenda en contacten in je telefoon", { href: "#instellingen/telefoon", part: "Agenda", value: onOff(p.calendar?.on || p.contacts?.on) }),
-      row("Meldingen en updates", { href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.mail) }),
-      typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { act: "onphone" }) : "",
-      typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { act: "gmail" }) : "",
+      row("Foto-back-up", { icon: "foto", href: "#instellingen/telefoon", part: "Foto's en video's", value: onOff(p.backup?.photos) }),
+      row("Agenda en contacten in je telefoon", { icon: "agenda", href: "#instellingen/telefoon", part: "Agenda", value: onOff(p.calendar?.on || p.contacts?.on) }),
+      row("Meldingen en updates", { icon: "bel", href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.mail) }),
+      typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { icon: "telefoon", act: "onphone" }) : "",
+      typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
     ${group("Je cloud", [
-      row("Contacten", { href: "#contacten" }),
+      row("Contacten", { icon: "contacten", href: "#contacten" }),
       sec("delen", "Delen met familie"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
-      owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { href: "#nodes" }) : "",
-      app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { act: "console" }) : "",
+      owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
+      app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
     ])}
     ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
@@ -708,11 +716,11 @@ function renderMeer() {
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
       ${owner ? sec("opslag", "Opslag en spamcontrole") : ""}
       ${sec("tijdmachine", "Tijdmachine")}
-      ${has("fouten") ? row("Foutlogboek", { href: "#instellingen/fouten", sub: "Wanneer de app vastliep", value: foutenNieuw ? `${foutenNieuw} nieuw` : "" }) : ""}
+      ${has("fouten") ? row("Foutlogboek", { icon: "fout", href: "#instellingen/fouten", sub: "Wanneer de app vastliep", value: foutenNieuw ? `${foutenNieuw} nieuw` : "" }) : ""}
       ${sec("offline", "Offline op dit apparaat")}
       ${sec("gegevens", "Je gegevens meenemen")}
     </ul></details>
-    <p class="meer-out"><button type="button" class="ghost danger" data-act="logout">Uitloggen</button></p>`;
+    <p class="meer-out"><button type="button" class="ghost danger" data-act="logout">${icoon("uit")}Uitloggen</button></p>`;
   if (phoneScreen()) oneOpen($$("#meerList details"), meerFold); else if (foutenNieuw) $("#meerMore").open = true;
   $("#meerList").onclick = (e) => {
     const part = e.target.closest("[data-part]")?.dataset.part;
@@ -1019,7 +1027,7 @@ function gcalRow(c = { name: "", url: "" }) {
   li.className = "cal-row";
   li.innerHTML = `<label>Naam<input name="gcalName" value="${esc(c.name)}" placeholder="bijv. Werk"></label>
     <label>Geheim iCal-adres<input name="gcalUrl" value="${esc(c.url)}" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" spellcheck="false"></label>
-    <button type="button" class="ghost danger" title="Niet meer volgen" aria-label="Niet meer volgen">✕</button>`;
+    <button type="button" class="ghost danger" title="Niet meer volgen" aria-label="Niet meer volgen">${icoon("sluit")}</button>`;
   $("button", li).onclick = () => li.remove();
   $("#gcalRows").append(li);
 }

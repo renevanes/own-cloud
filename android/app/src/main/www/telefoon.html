@@ -11,7 +11,7 @@
 <body>
   <main class="tel">
     <header class="tel-bar">
-      <button class="link quiet" id="back" type="button">Terug</button>
+      <button class="backbtn" id="back" type="button" aria-label="Terug" title="Terug"><i data-icoon="links"></i></button>
       <h1 id="title">Op deze telefoon</h1>
     </header>
 
@@ -19,9 +19,9 @@
     <section id="v-home" class="view">
       <p class="lead">Je agenda en foto's ook op je telefoon, ook zonder internet. Met een eigen reservekopie, los van Google.</p>
       <div class="choices">
-        <a class="choice" href="#agenda"><b>Agenda op deze telefoon</b><span class="muted" id="sumAgenda">Even kijken…</span></a>
-        <a class="choice" href="#fotos"><b>Foto's op deze telefoon</b><span class="muted" id="sumFotos">Even kijken…</span></a>
-        <a class="choice" href="#opslag"><b>Opslag op deze telefoon</b><span class="muted" id="sumOpslag">Wat de app inneemt, en ruimte vrijmaken.</span></a>
+        <a class="choice" href="#agenda"><span class="tegel"><i data-icoon="agenda"></i></span><b>Agenda op deze telefoon</b><span class="muted" id="sumAgenda">Even kijken…</span></a>
+        <a class="choice" href="#fotos"><span class="tegel"><i data-icoon="foto"></i></span><b>Foto's op deze telefoon</b><span class="muted" id="sumFotos">Even kijken…</span></a>
+        <a class="choice" href="#opslag"><span class="tegel"><i data-icoon="opslag"></i></span><b>Opslag op deze telefoon</b><span class="muted" id="sumOpslag">Wat de app inneemt, en ruimte vrijmaken.</span></a>
       </div>
     </section>
 
@@ -80,11 +80,12 @@
     <div class="viewer-bar">
       <button class="btn small" data-act="v-close">Sluiten</button>
       <span id="vInfo"></span>
-      <span class="viewer-nav"><button class="btn small" data-act="v-prev" aria-label="Vorige">‹</button><button class="btn small" data-act="v-next" aria-label="Volgende">›</button></span>
+      <span class="viewer-nav"><button class="btn small" data-act="v-prev" aria-label="Vorige"><i data-icoon="links"></i></button><button class="btn small" data-act="v-next" aria-label="Volgende"><i data-icoon="rechts"></i></button></span>
     </div>
     <div class="viewer-body" id="vBody"></div>
   </div>
 
+  <script type="module" src="/iconen.js"></script>
   <script src="/telefoon.js"></script>
 </body>
 </html>

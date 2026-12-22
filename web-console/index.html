@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3f6f4a">
+  <meta name="theme-color" content="#f3f5f4">
   <title>Eigen Cloud beheer</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='17' cy='15' r='9' fill='none' stroke='%233f6f4a' stroke-width='3'/%3E%3Cpath d='M17 15a4 4 0 1 1 4-4' fill='none' stroke='%233f6f4a' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M3 26h26' stroke='%233f6f4a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="console.css">
 </head>
 <body>
   <header class="bar">
-    <button class="backbtn" id="backBtn" type="button" aria-label="Terug" title="Terug" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="17" cy="15" r="9"/><path d="M17 15a4 4 0 1 1 4-4"/><path d="M3 26h26"/></svg>Eigen Cloud <span>beheer</span></a>
+    <button class="backbtn" id="backBtn" type="button" aria-label="Terug" title="Terug" hidden><i data-icoon="links"></i></button>
+    <a class="brand" href="#"><i data-merk></i>Eigen Cloud <span>beheer</span></a>
     <span class="grow"></span>
     <a class="link dienstlink" id="dienstLink" href="#aanbieder" hidden>Aanbieder worden</a>
-    <button class="backbtn" id="viewBtn" type="button" aria-label="Weergave en regio" title="Weergave en regio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+    <button class="backbtn" id="viewBtn" type="button" aria-label="Weergave en regio" title="Weergave en regio"><i data-icoon="weergave"></i></button>
     <button class="link" id="lockBtn" hidden>Op slot</button>
   </header>
   <main id="root" aria-live="polite"></main>

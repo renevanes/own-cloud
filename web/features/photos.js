@@ -1,8 +1,9 @@
+import { icoon } from "/shared/iconen.js";
 import { createFaces } from "./faces.js";
 export function createPhotoTools({ api, esc, show }) {
-  const head = document.querySelector(".photo-head"), annotations = document.querySelector("#photoAnnotations");
-  const mapButton = document.createElement("button"); mapButton.className = "ghost"; mapButton.textContent = "Kaart"; head.prepend(mapButton);
-  const search = document.createElement("input"); search.type = "search"; search.placeholder = "Zoek in namen, beschrijving en tekst"; search.setAttribute("aria-label", "Foto's zoeken"); search.id = "photoTextSearch"; head.prepend(search);
+  const head = document.querySelector(".photo-filters"), annotations = document.querySelector("#photoAnnotations");
+  const mapButton = document.createElement("button"); mapButton.className = "ghost"; mapButton.innerHTML = `${icoon("kaart")}Kaart`; head.prepend(mapButton);
+  const search = document.createElement("input"); search.type = "search"; search.placeholder = "Zoek in namen, beschrijving en tekst"; search.setAttribute("aria-label", "Foto's zoeken"); search.id = "photoTextSearch"; head.before(search);
   const tagFilter = document.createElement("select"); tagFilter.id = "photoTagFilter"; tagFilter.setAttribute("aria-label", "Foto's met een tag"); head.prepend(tagFilter);
   let loader;
   const faces = createFaces({ api, esc, head, onFilter: () => loader?.() });

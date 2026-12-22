@@ -1,3 +1,4 @@
+import { icoon } from "/shared/iconen.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const base64 = (file) => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
@@ -76,7 +77,7 @@ export function createMailTools({ api, esc, reload }) {
     for (const key of ["to", "cc", "subject", "text", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     summary(); $("#composeError").textContent = ""; dialog.showModal(); (pre.to ? form.elements.text : form.elements.to).focus();
   }
-  const controls = document.createElement("div"); controls.innerHTML = `<button class="ghost block" data-kind="drafts">Concepten</button><button class="ghost block" data-kind="outbox">Postvak uit</button><button class="ghost block" data-kind="rules">Mailregels</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
+  const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind) render(kind); };
   return { open };
 }
