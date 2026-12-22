@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.58",
+    "date": "2026-12-22",
+    "changes": [
+      "Je cloud vanuit GitHub meteen bijwerken werkt nu ook als alleen het gewone webadres bereikbaar is"
+    ]
+  },
+  {
     "version": "1.57",
     "date": "2026-12-22",
     "changes": [
