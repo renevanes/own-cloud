@@ -9,6 +9,7 @@ import * as health from "./health.js";
 import { runtime } from "./cluster/runtime.js";
 import { secondFactor } from "./security/account.js";
 import { checkRateLimit } from "./security/rateLimit.js";
+import { OUT_PER_DAY, OUT_PER_HOUR, keepMailOut, mailOutOpen } from "./mail/slot.js";
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
 export const clusterHealth: {
@@ -57,6 +58,7 @@ export function settingsRoutes(app: FastifyInstance) {
       dkim: { selector: health.dkimSelector(), hasKey: !!health.dkimPublic() },
       icalUrl: icalUrl(req),
       cluster: runtime.enabled,
+      mailOut: { open: mailOutOpen(), perHour: OUT_PER_HOUR, perDay: OUT_PER_DAY },
       // Tijdelijk versturen via Gmail (Instellingen → Gmail): dan is je eigen adres apart bewaard.
       gmailSend: getSetting("gmail_prev_send") !== undefined ? { ownFrom: getSetting("gmail_own_from") ?? null } : null,
     };
@@ -75,11 +77,13 @@ export function settingsRoutes(app: FastifyInstance) {
       setSetting("alert_email", b.alertEmail.trim());
     }
     if (b.spfExtra !== undefined) setSetting("spf_extra", b.spfExtra.trim());
+    if (b.relay !== undefined) keepMailOut();
     if (b.relay === null) setSetting("mail_relay", "");
     else if (b.relay) {
       const old = maskRelay(mailSettings().relay);
       let pass = b.relay.password;
-      if (!pass && old?.hasPassword) pass = decodeURIComponent(new URL(mailSettings().relay!).password);
+      // Het bewaarde wachtwoord hoort bij die server en gaat nooit naar een andere.
+      if (!pass && old?.hasPassword && old.host === b.relay.host) pass = decodeURIComponent(new URL(mailSettings().relay!).password);
       const proto = b.relay.secure ? "smtps" : "smtp";
       const auth = b.relay.user ? `${encodeURIComponent(b.relay.user)}:${encodeURIComponent(pass ?? "")}@` : "";
       setSetting("mail_relay", `${proto}://${auth}${b.relay.host}:${b.relay.port}`);

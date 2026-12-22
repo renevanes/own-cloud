@@ -862,6 +862,20 @@ function initMailSettings() {
   f.elements.alertEmail.value = settings.alertEmail;
   f.elements.spfExtra.value = settings.spfExtra;
   $("#mailGmailNote").hidden = !settings.gmailSend;
+  const showOut = () => {
+    const { open, perHour, perDay } = settings.mailOut;
+    $("#mailOutState").textContent = open ? `Aan. Per gebruiker hooguit ${perHour} ontvangers per uur en ${perDay} per dag.` : "Uit. Mail binnen je cloud werkt gewoon; er gaat niets naar andere adressen, ook geen meldingen.";
+    $("#mailOutAsk").hidden = open; $("#mailOutBtn").textContent = open ? "Uitzetten" : "Aanzetten";
+  };
+  showOut();
+  $("#mailOutBtn").onclick = async () => {
+    const open = !settings.mailOut.open;
+    try {
+      const r = await api("/api/security/mail-out", { method: "POST", body: open ? { open, password: $("#mailOutPassword").value, code: $("#mailOutCode").value } : { open } });
+      settings.mailOut.open = r.open; $("#mailOutPassword").value = ""; $("#mailOutCode").value = ""; showOut();
+      msg($("#mailOutMsg"), r.open ? "Mail naar buiten staat aan." : "Mail naar buiten staat uit.", true);
+    } catch (e) { msg($("#mailOutMsg"), e.message); }
+  };
   const r = settings.relay;
   const preset = !r ? "none" : r.host === RELAYS.scaleway.host ? "scaleway" : r.host === RELAYS.brevo.host ? "brevo" : "custom";
   f.elements.preset.value = preset;

@@ -54,6 +54,8 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
 - **Nieuwe versies** haalt de cloud zelf op: 's nachts tussen 03:00 en 05:00, zoals elke cloud. Met één server is hij
   dan even weg. Start een nieuwe versie niet goed, dan zet hij de vorige terug.
 - **Mail**: UpCloud blokkeert poort 25 tot support die opent. Tot dan komt er geen mail binnen.
+- **Mail naar buiten** staat uit tot je hem zelf aanzet met je wachtwoord (*Instellingen → Mail*). Mail binnen de cloud werkt wel.
+  Daarna gelden per gebruiker hooguit 100 ontvangers per uur en 300 per dag (`src/mail/slot.ts`).
 - **Proefaccount**: na de proef haalt UpCloud server én opslag weg als er niet is gestort. De back-up staat bij dezelfde
   aanbieder en is dan ook weg.
 - **Openbare logboeken**: de workflow toont geen IP-adressen of sleutels. Het domein is wel openbaar: het staat in de

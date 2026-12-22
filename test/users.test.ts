@@ -290,6 +290,7 @@ test("uitgaande mail: afzender is het eigen adres, bewaard in de eigen map Verzo
   await new Promise<void>((r) => relay.listen(0, "127.0.0.1", () => r()));
   const port = (relay.server.address() as { port: number }).port;
   assert.equal((await call(owner, "PUT", "/api/settings", { relay: { host: "127.0.0.1", port, secure: false } })).statusCode, 200);
+  setSetting("mail_out", "on");
   let r = await call(as(tokens.anna), "POST", "/api/mail/send", { to: "oma@elders.nl", subject: "Groetjes van Anna", text: "Hoi oma" });
   assert.equal(r.statusCode, 200, r.body);
   r = await call(owner, "POST", "/api/mail/send", { to: "oma@elders.nl", subject: "Groetjes van Rene", text: "Hoi" });

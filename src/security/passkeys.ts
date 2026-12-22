@@ -8,6 +8,7 @@ import { secondFactor } from "./account.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
+import { visitorKey } from "../net.js";
 
 /**
  * Inloggen met een passkey (WebAuthn): de vingerafdruk, het gezicht of de pincode van je telefoon of computer in
@@ -93,7 +94,7 @@ export function passkeyRoutes(app: FastifyInstance) {
   app.post<{ Body: { challenge: string; id: string; clientDataJSON: string; authenticatorData: string; signature: string; userHandle?: string } }>("/api/login/passkey", {
     schema: { body: object({ challenge: string(400), id: string(1400), clientDataJSON: string(8000), authenticatorData: string(8000), signature: string(2000), userHandle: string(200) }, ["challenge", "id", "clientDataJSON", "authenticatorData", "signature"]) },
   }, async (req, reply) => {
-    checkRateLimit(`passkey:${req.ip}`);
+    checkRateLimit(`passkey:${visitorKey(req.ip)}`);
     const b = req.body, rp = rpId(req);
     takeChallenge(b.challenge, "get");
     const clientData = unb64u(b.clientDataJSON), authData = unb64u(b.authenticatorData), signature = unb64u(b.signature);

@@ -9,6 +9,7 @@ import { seal, open } from "../cluster/crypto.js";
 import { base32Encode, otpauthUri, verifyTotp } from "./totp.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
+import { mailOutOpen, setMailOut } from "../mail/slot.js";
 import QRCode from "qrcode";
 import { appleProfileRoutes, profileTicket } from "./appleProfile.js";
 
@@ -71,6 +72,16 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     const r = db.prepare("UPDATE auth_sessions SET revoked = 1 WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
     return { ok: true };
+  });
+  /** Mail naar buiten aan of uit. Aanzetten vraagt het wachtwoord: een gestolen sessie is dan niet genoeg om te spammen. */
+  app.post<{ Body: { open: boolean; password?: string; code?: string } }>("/api/security/mail-out", {
+    schema: { body: object({ open: { type: "boolean" }, password: string(1024), code: string(100) }, ["open"]) },
+  }, async (req, reply) => {
+    const id = uid(req);
+    if (id !== OWNER_ID) return reply.code(403).send({ error: "Dit kan alleen de eigenaar van de cloud." });
+    if (req.body.open && !confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
+    setMailOut(req.body.open);
+    return { ok: true, open: mailOutOpen() };
   });
   app.post("/api/security/sessions/revoke-others", async (req, reply) => {
     revokeAll(uid(req)); return { ok: true, token: fresh(uid(req), reply) };

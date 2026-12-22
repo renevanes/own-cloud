@@ -4,6 +4,7 @@ import { SMTPServer } from "smtp-server";
 import { simpleParser, type AddressObject } from "mailparser";
 import { config } from "../config.js";
 import { runtime } from "../cluster/runtime.js";
+import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { appCredentialFor } from "../security/appCredentials.js";
 import { getUser, OWNER_ID } from "../users.js";
@@ -74,7 +75,7 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
     maxClients: 50,
     socketTimeout: 120_000,
     onAuth(auth, session, cb) {
-      try { checkRateLimit(`submit:${session.remoteAddress}`, 20); } catch { return cb(fail("Te veel pogingen, probeer het later", 454)); }
+      try { checkRateLimit(`submit:${visitorKey(session.remoteAddress)}`, 20); } catch { return cb(fail("Te veel pogingen, probeer het later", 454)); }
       if (runtime.featureMissing(IMAP_FEATURE)) return cb(fail("Werkt na de update van alle servers", 454));
       if (runtime.enabled && !runtime.isLeader()) return cb(fail("Even niet beschikbaar, probeer het zo opnieuw", 454));
       const id = appCredentialFor(auth.username ?? "", auth.password ?? "", "mail");

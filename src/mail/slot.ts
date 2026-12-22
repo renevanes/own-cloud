@@ -1,0 +1,43 @@
+import { db, getSetting, setSetting } from "../db.js";
+import { mailSettings } from "./send.js";
+
+/**
+ * Slot en limiet op mail naar buiten, zodat een cloud niet gebruikt kan worden om te spammen (ook niet met een gestolen sessie).
+ *
+ * Dicht: geen enkel bericht verlaat de cloud; mail tussen gebruikers van dezelfde cloud werkt gewoon. Zonder keuze van de
+ * eigenaar is het slot open als er een mailserver (relay) is ingesteld, en anders dicht. Openen kan alleen de eigenaar, met
+ * zijn wachtwoord. Oudere servers kennen deze instellingen niet en negeren ze.
+ */
+const HOUR = 3600_000;
+export const OUT_PER_HOUR = 100;
+export const OUT_PER_DAY = 300;
+
+export function mailOutOpen(): boolean {
+  const choice = getSetting("mail_out");
+  return choice === undefined ? !!mailSettings().relay : choice === "on";
+}
+
+export function setMailOut(open: boolean) { setSetting("mail_out", open ? "on" : "off"); }
+
+/** Vóór het wijzigen van de mailserver: de huidige stand vastleggen, zodat een andere mailserver het slot niet stil opent. */
+export function keepMailOut() { if (getSetting("mail_out") === undefined) setMailOut(mailOutOpen()); }
+
+export function assertMailOut() {
+  if (!mailOutOpen()) throw Object.assign(new Error("Mail naar buiten staat uit. De eigenaar zet dit aan bij Instellingen → Mail."), { statusCode: 403, responseCode: 550 });
+}
+
+/** Telt ontvangers buiten de cloud per gebruiker. Staat los van het postvak uit, want daar kun je berichten weghalen. */
+export function countMailOut(userId: number, recipients: number, now = Date.now()) {
+  if (!recipients) return;
+  db.transaction(() => {
+    const hour = Math.floor(now / HOUR), key = `mail_out_count_${userId}`;
+    const saved = JSON.parse(getSetting(key) ?? "{}") as Record<string, number>;
+    const recent = Object.fromEntries(Object.entries(saved).filter(([h]) => Number(h) > hour - 24));
+    const day = Object.values(recent).reduce((a, n) => a + n, 0);
+    const refuse = (when: string) => { throw Object.assign(new Error(`Je hebt het maximale aantal ontvangers buiten je cloud bereikt. Probeer het ${when} opnieuw.`), { statusCode: 429, responseCode: 451 }); };
+    if (day + recipients > OUT_PER_DAY) refuse("morgen");
+    if ((recent[hour] ?? 0) + recipients > OUT_PER_HOUR) refuse("over een uur");
+    recent[hour] = (recent[hour] ?? 0) + recipients;
+    setSetting(key, JSON.stringify(recent));
+  })();
+}

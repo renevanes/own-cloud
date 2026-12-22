@@ -9,7 +9,8 @@ import { getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
-import { compose, deliverPrepared, neverConnected, senderFor, type OutgoingMail } from "./send.js";
+import { compose, deliverPrepared, isLocalRecipient, neverConnected, senderFor, type OutgoingMail } from "./send.js";
+import { assertMailOut, countMailOut } from "./slot.js";
 import { storeRawMessage } from "./store.js";
 import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
@@ -39,6 +40,9 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
+  let outside = 0;
+  for (const recipient of recipients) if (!(await isLocalRecipient(recipient))) outside++;
+  if (outside) assertMailOut();
   const release = reserveSpace(userId, raw.length);
   try {
     if (getUser(userId)?.status !== "active") throw Object.assign(new Error("Dit account is niet meer actief"), { statusCode: 401 });
@@ -47,6 +51,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
     fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, raw, { mode: 0o600 }); fsyncFile(file);
     const id = crypto.randomUUID(), now = Date.now();
     db.transaction(() => {
+      countMailOut(userId, outside);
       db.prepare("INSERT INTO mail_outbox (id,user_id,request_hash,mail,raw_path,message_id,status,created,updated,size) VALUES (?,?,?,?,?,?,'queued',?,?,?)")
         .run(id, userId, hash, JSON.stringify(summary), relData(file), messageId, now, now, raw.length);
       const ins = db.prepare("INSERT INTO mail_delivery (outbox_id,address,status,updated) VALUES (?,?,'pending',?)");

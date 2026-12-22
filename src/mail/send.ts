@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { storeRawMessage } from "./store.js";
 import { getSetting } from "../db.js";
 import { OWNER_ID, getUser, listUsers } from "../users.js";
+import { assertMailOut } from "./slot.js";
 
 export interface OutgoingMail {
   to: string[];
@@ -149,12 +150,16 @@ export async function sendMail(mail: OutgoingMail, userId = OWNER_ID): Promise<n
  * komt dus ook aan als de MX nog niet goed staat of poort 25 dicht zit. Alleen adressen die hier echt bestaan: een
  * onbekend adres op je domein kan bij een andere mailserver horen. Naast Gmail komt je mail nog bij Google binnen.
  */
-async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
+export async function isLocalRecipient(recipient: string): Promise<boolean> {
   const { gmailMode } = await import("../health.js");
   if (gmailMode() === "naast") return false;
   const [local, domainName] = recipient.toLowerCase().split("@");
   const name = local.replace(/\+.*$/, "");
-  if (!config.mailDomains.includes(domainName) || !listUsers().some((u) => u.status !== "disabled" && u.localpart === name)) return false;
+  return config.mailDomains.includes(domainName) && listUsers().some((u) => u.status !== "disabled" && u.localpart === name);
+}
+
+async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
+  if (!(await isLocalRecipient(recipient))) return false;
   const { deliverInbound, withEnvelope } = await import("./inbound.js");
   try { await deliverInbound(withEnvelope(raw, [recipient])); }
   // Niets is de deur uit en opslaan is herhaalbaar: gewoon later nog eens.
@@ -164,6 +169,7 @@ async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
 
 export async function deliverPrepared(raw: Buffer, recipient: string, from: string, userId: number) {
   if (await deliverLocal(raw, recipient)) return;
+  assertMailOut();
   const relay = senderFor(userId).relay;
   if (!relay) return deliverDirect(raw, [recipient], from);
   const result = await nodemailer.createTransport(relay).sendMail({ envelope: { from: envelopeFrom(from), to: [recipient] }, raw });
@@ -172,6 +178,7 @@ export async function deliverPrepared(raw: Buffer, recipient: string, from: stri
 
 /** Systeemmelding (bijv. gezondheidsalarm) naar een extern adres. Wordt niet in 'Verzonden' bewaard. */
 export async function sendNotice(to: string, subject: string, text: string) {
+  assertMailOut();
   const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
   const info = await builder.sendMail({ from: `Eigen Cloud <${mailSettings().from}>`, to, subject, text, messageId: `<${crypto.randomUUID()}@${config.hostname}>`, dkim: dkimOptions() });
   const raw = info.message as Buffer;
