@@ -188,3 +188,11 @@ test("tijdmachine op een losse server legt uit wat er nodig is", async () => {
   assert.equal(r.available, false);
   assert.match(r.reason, /beheerconsole/);
 });
+
+test("app koppelen: de QR-code is alleen voor wie is ingelogd", async () => {
+  assert.equal((await app.inject({ method: "GET", url: "/api/settings/app-qr" })).statusCode, 401);
+  const r = await call("GET", "/api/settings/app-qr");
+  assert.equal(r.statusCode, 200);
+  assert.match(r.headers["content-type"] as string, /svg/);
+  assert.match(r.body, /<svg/);
+});

@@ -132,7 +132,6 @@ jobs:
           EIGEN_UPDATE_REPO: ${{ github.repository }}
           EIGEN_UPDATE_IMAGE: ${{ github.repository_owner }}/eigen-cloud-app
           EIGEN_DIENST_URL: ${{ vars.EIGEN_DIENST_URL }}
-          EIGEN_CLOUD_URL: ${{ vars.EIGEN_CLOUD_URL || (github.repository == 'renevanes/own-cloud' && 'https://cloud.mijn.esape.nl') || '' }}
         run: |
           set -o pipefail
           gradle --no-daemon :app:lintRelease :app:assembleRelease 2>&1 | tee build.log || {

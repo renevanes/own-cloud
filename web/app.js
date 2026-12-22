@@ -52,7 +52,17 @@ const features = createFeatures({ api, esc, me: () => me, reloadMail: () => { if
   if (loaded.fotos) { const rows = await api("/api/albums"); $("#albumFilter").innerHTML = '<option value="">Geen album</option>' + rows.map((a) => `<option value="${a.id}">${esc(a.name)} (${a.count})</option>`).join(""); }
 } });
 
+// Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
+// (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
+const linking = new URLSearchParams(location.search).has("koppelen");
+const canOpenApp = !window.EigenPhone && /Android/i.test(navigator.userAgent);
+$$("[data-openapp]").forEach((a) => { a.href = "eigencloud://verbinden?cloud=" + encodeURIComponent(location.origin); });
+$("#appHere").hidden = !canOpenApp;
+$("#appScan").hidden = canOpenApp;
+$("#appQr").hidden = canOpenApp;
+
 async function showLogin() {
+  $("#loginApp").hidden = !(linking && canOpenApp);
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
@@ -76,7 +86,7 @@ async function boot() {
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true;
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
-  switchTab(location.hash.slice(1) || "mail");
+  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : "mail"));
   if (isOwner()) {
     refreshHealthBanner();
     setInterval(refreshHealthBanner, 5 * 60_000);
@@ -814,6 +824,7 @@ async function initSettings() {
   initAccount();
   if (isOwner()) initUsers();
   if (settings.owner) initMailSettings();
+  if (!canOpenApp && !phone) $("#appQr").innerHTML = await (await fetch("/api/settings/app-qr")).text();
   if (settings.icalUrl) {
     $("#icalUrl").value = settings.icalUrl;
     $("#icalQr").innerHTML = await (await fetch("/api/settings/ical-qr")).text();

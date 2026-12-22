@@ -175,3 +175,32 @@ test("logging out works when the offline worker is active but never took over th
   await page.reload(); await expect(page.locator("#app")).toBeVisible();
   await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
 });
+
+test("linking the app: a QR code on the computer, a button on an Android phone, and never a secret in the link", async ({ page, browser }) => {
+  await page.goto("/#instellingen/telefoon");
+  // De app zelf (window.EigenPhone) heeft deze knoppen niet nodig; bekijk het dus als gewone browser.
+  const open = async (userAgent?: string) => {
+    const context = await browser.newContext({ baseURL: "http://127.0.0.1:4137", ...(userAgent ? { userAgent, viewport: { width: 390, height: 780 } } : {}) });
+    return { context, tab: await context.newPage() };
+  };
+  const login = async (tab: typeof page) => { await tab.locator("#password").fill("browser-test-password"); await tab.locator("#loginForm button.primary").click(); };
+
+  const pc = await open();
+  await pc.tab.goto("/?koppelen"); await expect(pc.tab.locator("#login")).toBeVisible();
+  await expect(pc.tab.locator("#loginApp")).toBeHidden();
+  await login(pc.tab); await expect(pc.tab.locator("#app")).toBeVisible();
+  await pc.tab.goto("/#instellingen/telefoon");
+  await expect(pc.tab.locator("#appQr svg")).toBeVisible();
+  await pc.context.close();
+
+  const tel = await open("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36");
+  await tel.tab.goto("/"); await expect(tel.tab.locator("#login")).toBeVisible();
+  await expect(tel.tab.locator("#loginApp")).toBeHidden();
+  await tel.tab.goto("/?koppelen");
+  await expect(tel.tab.locator("#loginApp a")).toBeVisible();
+  expect(await tel.tab.locator("#loginApp a").getAttribute("href")).toBe("eigencloud://verbinden?cloud=http%3A%2F%2F127.0.0.1%3A4137");
+  await login(tel.tab);
+  await expect(tel.tab.locator("#appHere a")).toBeVisible();
+  await expect(tel.tab.locator("#appQr")).toBeHidden();
+  await tel.context.close();
+});

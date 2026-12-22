@@ -63,6 +63,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="eigencloud" android:host="uitnodiging" />
             </intent-filter>
+            <!-- Koppellink uit je eigen cloud (alleen het adres): eigencloud://verbinden?cloud=<https-adres> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eigencloud" android:host="verbinden" />
+            </intent-filter>
         </activity>
 
         <!-- Beheer van een Eigen Cloud Dienst (voor aanbieders en hun medewerkers) -->

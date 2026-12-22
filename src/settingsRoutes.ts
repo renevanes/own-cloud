@@ -112,6 +112,12 @@ export function settingsRoutes(app: FastifyInstance) {
     }
   });
 
+  // De app op je telefoon koppelen: alleen het adres van deze cloud, nooit een wachtwoord of token.
+  app.get("/api/settings/app-qr", async (req, reply) => {
+    reply.type("image/svg+xml");
+    return QRCode.toString(`${publicBase(req)}/?koppelen`, { type: "svg", margin: 1, color: { dark: "#1c2b2d", light: "#ffffff" } });
+  });
+
   app.get("/api/settings/ical-qr", async (req, reply) => {
     const url = icalUrl(req);
     if (!url) return reply.code(404).send();

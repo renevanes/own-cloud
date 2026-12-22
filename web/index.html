@@ -15,6 +15,7 @@
     <form id="loginForm" class="card">
       <h1>Eigen Cloud</h1>
       <p class="muted">Mail · Agenda · Foto's</p>
+      <p id="loginApp" hidden><a class="btn primary" data-openapp href="#">Openen in de Eigen Cloud-app</a></p>
       <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
       <label id="loginFactor" hidden>Tweede inlogcode of herstelcode<input id="loginCode" autocomplete="one-time-code" maxlength="100"></label>
@@ -304,6 +305,15 @@
         <p>Met de app gaan je foto's vanzelf naar je cloud, staat je agenda in de agenda-app van je telefoon en krijg je een melding bij nieuwe mail. Zonder Google-diensten. Je kunt er ook je cloud mee opzetten en beheren.</p>
         <p id="apkLine" hidden><a class="btn primary" href="/app/eigen-cloud.apk" download>App downloaden (apk)</a> <span class="muted" id="apkVersion"></span></p>
         <p class="muted" id="apkNone"><small>Deze server heeft nog geen app om te downloaden. Hij komt mee met de volgende versie van je servers.</small></p>
+        <div class="phone-grid">
+          <div>
+            <h3>App verbinden met deze cloud</h3>
+            <p id="appScan">Installeer eerst de app. Scan daarna de code met de camera van je telefoon en tik op <b>Openen in de Eigen Cloud-app</b>. Je hoeft dan alleen nog in te loggen.</p>
+            <p id="appHere" hidden><a class="btn primary" data-openapp href="#">Openen in de Eigen Cloud-app</a></p>
+            <p class="muted"><small>In de code staat alleen het adres van je cloud, geen wachtwoord.</small></p>
+          </div>
+          <div class="qr" id="appQr"></div>
+        </div>
         <div class="phone-grid">
           <div>
             <h3>Agenda op je telefoon</h3>
