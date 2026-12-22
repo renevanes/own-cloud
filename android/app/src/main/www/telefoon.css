@@ -78,3 +78,15 @@
 .viewer-body img, .viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .viewer-body .ask { display: grid; gap: 12px; max-width: 320px; }
 .viewer-body .ask .btn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* Korte schermen: steeds één onderdeel in beeld */
+.tabs3 { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--sunk); border-radius: 12px; padding: 4px; margin: 4px 0 8px; }
+.tabs3 button { min-height: 40px; border-radius: 9px; color: var(--muted); font-size: 15px; }
+.tabs3 button.on { background: var(--panel); color: var(--text); font-weight: 700; }
+#v-agenda .block, #v-fotos .block { border-top: 0; }
+#agFilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#agFilter > * { flex: none; }
+.ev > .bar { padding: 0; }
+.copies details > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+.copies li { padding-top: 2px; padding-bottom: 2px; }
+.parts .actions .btn { padding: 6px 12px; }

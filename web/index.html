@@ -55,8 +55,8 @@
       <h2>Contacten</h2><p class="muted">Je eigen adresboek. Gebruik CardDAV bij Beveiliging om het met je telefoon of computer te synchroniseren.</p>
       <form id="contactForm" class="form narrow-form"><input name="id" type="hidden"><input name="revision" type="hidden">
         <label>Naam<input name="name" required maxlength="1000"></label><label>E-mailadres<input name="email" type="email" maxlength="320"></label><label>Telefoon<input name="phone" type="tel" maxlength="100"></label>
-        <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div><p id="contactMessage" role="status"></p>
-      </form><ul id="contactList" class="feature-list"></ul>
+        <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div>
+      </form><p id="contactMessage" role="status"></p><ul id="contactList" class="feature-list"></ul>
     </main>
 
     <!-- MAIL -->
@@ -184,9 +184,12 @@
         <header class="sec-head"><h2>Mail</h2><p class="muted">Je adres, uitgaande mail en waar meldingen heen gaan.</p></header>
         <form id="mailForm" class="form">
           <p class="note" id="mailGmailNote" hidden>Je verstuurt nu via Gmail. Wil je weer je eigen instellingen hieronder gebruiken? Zet dan bij <a href="#instellingen/gmail">Gmail</a> het versturen via Gmail uit.</p>
+          <fieldset>
+            <legend>Adressen</legend>
           <label>Je e-mailadres<input name="mailFrom" type="email" autocomplete="email" required></label>
           <label>Meldingen bij problemen naar<input name="alertEmail" type="email" placeholder="een adres buiten je eigen domein">
             <small>Gebruik een adres dat niet van deze cloud afhangt, zodat een melding ook aankomt als je mail stuk is.</small></label>
+          </fieldset>
           <fieldset>
             <legend>Uitgaande mail</legend>
             <div class="seg" id="relayPreset">

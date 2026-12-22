@@ -19,6 +19,7 @@
     }
   }
   setup();
+  window.kort($("#about"), 0);
 
   // ── Aanbieder worden, of je eigen Dienst beheren ("ESAPE beheren") ──
   function provider() {
@@ -47,6 +48,7 @@
     $("#offline").hidden = id !== "offline";
     $("#about").hidden = id !== "about";
     $(".foot").hidden = id === "about";
+    $(".snail").style.display = id === "about" ? "none" : "";
     window.scrollTo(0, 0);
   }
   show(location.hash === "#over" ? "about" : home);

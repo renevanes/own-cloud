@@ -94,6 +94,9 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator('[data-tab="instellingen"]').click();
   await expect(page.locator("#meerList")).toContainText("Je cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
+  // Ook de lijst zelf is kort: één groep open.
+  await expect(page.locator('#meerList a[href="#instellingen/beveiliging"]')).toBeHidden();
+  await page.locator("#meerList summary", { hasText: "Instellingen" }).click();
   await page.locator('#meerList a[href="#instellingen/beveiliging"]').click();
   // Op de telefoon is elk onderdeel een uitklapblok; er staat er hooguit één open.
   await expect(page.locator("#mfaForm")).toBeHidden();
@@ -104,9 +107,23 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
   await page.locator("#secBack").click();
   await expect(page.locator("#meerList")).toBeVisible();
+  await page.locator("#meerList summary", { hasText: "Je cloud" }).click();
   await page.locator('#meerList a[href="#contacten"]').click();
+  await expect(page.locator("#contactForm")).toBeHidden();
+  await page.locator("#tab-contacten button", { hasText: "Nieuw" }).click();
   await expect(page.locator("#contactForm")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const lang: string[] = [];
+  for (const hash of ["nodes", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens"]) {
+    await page.goto(`/#${hash}`); await page.waitForTimeout(400);
+    const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+    if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);
+  }
+  expect(lang).toEqual([]);
 });
 
 test("in the app: the phone remembers the login, logs in again by itself and keeps a changed password", async ({ page }) => {

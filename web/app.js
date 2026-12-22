@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { vangSchermfouten } from "./features/fouten.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
@@ -482,11 +483,28 @@ const ago = (ms) => { if (!ms) return "nooit"; const s = Math.round((Date.now() 
 const eur = (n) => n == null ? "" : "€ " + Number(n).toFixed(2).replace(".", ",");
 let cluster = null;
 
+/** Telefoon: Waar draai ik in uitklapblokken, met de servers open; de kaart en de technische regels blijven op een groot scherm. */
+function foldNodes() {
+  const tab = $("#tab-nodes");
+  if (!phoneScreen() || tab.dataset.folded) return;
+  tab.dataset.folded = "1";
+  const box = document.createElement("div");
+  box.className = "nodes-fold";
+  const part = (title, ...els) => { const h = document.createElement("h3"); h.textContent = title; box.append(h, ...els); };
+  part("Servers", $("#nodeCards"));
+  part("Stand en kosten", $("#clusterSummary"));
+  part("Acties", $(".nodes-head .row-actions"));
+  $$(".nodes-cols > section").forEach((s) => box.append(...s.childNodes));
+  tab.replaceChildren(box);
+  foldSections(box, { open: "Servers" });
+}
+
 async function loadCluster() {
   cluster = await api("/api/cluster/status");
   if (!cluster.enabled) return;
   const c = cluster;
   const active = c.nodes.filter((n) => n.status !== "removed");
+  foldNodes();
   const countries = [...new Set(active.map((n) => n.country).filter(Boolean))];
   $("#clusterSummary").innerHTML = [
     `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "😴 slaapt" : "🐌 wakker"}</span>`,
@@ -500,7 +518,7 @@ async function loadCluster() {
     ...(c.recovery?.results ?? []).map((r) => `<span class="pill ${r.ok ? "ok" : "warn"}">${esc(r.store)}: ${r.checked ?? "?"} bestanden gecontroleerd, ${r.missing ?? "?"} ontbreken, ${r.damaged ?? "?"} beschadigd · ${r.durationMs ?? "?"} ms</span>`),
   ].join("");
 
-  $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
+  if ($("#nodeMap")) $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
   $("#nodeCards").innerHTML = active.map((n) => {
     const stale = n.status === "ready" && !n.isSelf && n.lastContact && Date.now() - n.lastContact > 15000;
     const roleText = n.kind === "witness" ? "Witness · beslist mee bij storingen" : n.isLeader ? "Dataserver · leidt nu" : "Dataserver · houdt alles bij";
@@ -639,15 +657,21 @@ async function refreshHealthBanner(fresh = false) {
  * Meer: alles wat niet Mail, Agenda of Foto's is, in één lijst met groepen. Wat je zelden nodig hebt staat
  * dichtgeklapt onder Geavanceerd. Elke regel opent een onderdeel (met "‹ Meer" terug) of een scherm van de app.
  */
+const meerFold = { open: "Je cloud" }, phoneFold = { open: null }; // welk blok open staat, op Meer en bij Telefoon
 function renderMeer() {
   const owner = isOwner(), app = !!phone;
   const has = (id) => !!$(`.settings-sec[data-sec="${id}"]`);
   const row = (label, opts = {}) => {
     const tag = opts.act ? "button" : "a";
-    const attr = opts.act ? `type="button" data-act="${opts.act}"` : `href="${opts.href}"`;
+    const attr = opts.act ? `type="button" data-act="${opts.act}"` : `href="${opts.href}"${opts.part ? ` data-part="${esc(opts.part)}"` : ""}`;
     return `<li><${tag} ${attr} class="meer-row"><span class="grow">${esc(label)}${opts.sub ? `<small>${esc(opts.sub)}</small>` : ""}</span>${opts.value ? `<span class="val">${esc(opts.value)}</span>` : ""}<span class="chev" aria-hidden="true">›</span></${tag}></li>`;
   };
-  const group = (title, rows) => (rows.filter(Boolean).length ? `<h2>${esc(title)}</h2><ul class="meer-group">${rows.filter(Boolean).join("")}</ul>` : "");
+  // Op de telefoon klapt elke groep uit; er staat er één open, zodat de lijst op één scherm past.
+  const group = (title, rows) => {
+    const list = rows.filter(Boolean).join("");
+    if (!list) return "";
+    return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
+  };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub }) : "");
   let status = "";
   if (owner) {
@@ -664,9 +688,9 @@ function renderMeer() {
     <a class="meer-me" href="#instellingen/account"><span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(name)}</b><small>Je account</small></span><span class="chev" aria-hidden="true">›</span></a>
     ${status}
     ${group(app ? "Op deze telefoon" : "Op je telefoon", app ? [
-      row("Foto-back-up", { href: "#instellingen/telefoon", value: onOff(p.backup?.photos) }),
-      row("Agenda en contacten in je telefoon", { href: "#instellingen/telefoon", value: onOff(p.calendar?.on || p.contacts?.on) }),
-      row("Meldingen en updates", { href: "#instellingen/telefoon", value: onOff(p.notify?.mail) }),
+      row("Foto-back-up", { href: "#instellingen/telefoon", part: "Foto's en video's", value: onOff(p.backup?.photos) }),
+      row("Agenda en contacten in je telefoon", { href: "#instellingen/telefoon", part: "Agenda", value: onOff(p.calendar?.on || p.contacts?.on) }),
+      row("Meldingen en updates", { href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.mail) }),
       typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { act: "onphone" }) : "",
       typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
@@ -679,7 +703,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { act: "console" }) : "",
     ])}
     ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
-    <details class="meer-more"${foutenNieuw ? " open" : ""}><summary>Geavanceerd</summary><ul class="meer-group">
+    <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
       ${owner ? sec("opslag", "Opslag en spamcontrole") : ""}
@@ -689,7 +713,10 @@ function renderMeer() {
       ${sec("gegevens", "Je gegevens meenemen")}
     </ul></details>
     <p class="meer-out"><button type="button" class="ghost danger" data-act="logout">Uitloggen</button></p>`;
+  if (phoneScreen()) oneOpen($$("#meerList details"), meerFold); else if (foutenNieuw) $("#meerMore").open = true;
   $("#meerList").onclick = (e) => {
+    const part = e.target.closest("[data-part]")?.dataset.part;
+    if (part) phoneFold.open = part;
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "logout") $("#logout").click();
     else if (act === "console") phone.openConsole();
@@ -703,12 +730,13 @@ let foutenNieuw = 0;
 async function telFouten() {
   const n = await features.fouten().catch(() => foutenNieuw);
   if (n === foutenNieuw) return;
+  if (n > foutenNieuw) meerFold.open = "Geavanceerd";
   foutenNieuw = n;
   if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer();
 }
 
-const phoneScreen = () => matchMedia("(max-width: 900px)").matches;
 function renderHealth() {
+  const manual = (c) => (c.manual ? `<div class="records"><span class="muted"><small>Zet dit record bij je DNS-beheerder:</small></span>${c.manual.map((r, i) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code id="rec-${c.id}-${i}">${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div>` : "");
   if (!healthData) return;
   const { checks, summary, checkedAt } = healthData;
   $("#healthSummary").textContent = summary.fail || summary.warn
@@ -722,16 +750,23 @@ function renderHealth() {
     if (!items.length) return "";
     // Telefoon: per onderdeel een uitklapblok; alleen het eerste onderdeel dat aandacht nodig heeft staat open.
     const attention = items.filter((c) => c.status === "fail" || c.status === "warn").length;
-    const openIt = attention && !opened && (opened = true);
-    const head = phoneScreen() ? `<details class="fold"${openIt ? " open" : ""}><summary>${g} · ${attention ? `${attention} let op` : "in orde"}</summary>` : `<div><h3>${g}</h3>`;
-    return `${head}<ul class="checks">${items.map((c) => `
+    const openIt = attention && !opened && (opened = true), small = phoneScreen();
+    const head = small ? `<details class="fold"${openIt ? " open" : ""}><summary>${g} · ${attention ? `${attention} let op` : "in orde"}</summary>` : `<div><h3>${g}</h3>`;
+    return `${head}<ul class="checks">${items.map((c) => small ? `
+      <li class="${c.status} klap"><details><summary><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span><span class="title">${esc(c.title)}</span></summary>
+        <p class="detail">${esc(c.detail)}</p>${manual(c)}
+        ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}</details></li>` : `
       <li class="${c.status}"><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span>
         <span class="title">${esc(c.title)}</span>
         ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}
         <span class="detail">${esc(c.detail)}</span>
-        ${c.manual ? `<div class="records"><span class="muted"><small>Zet dit record bij je DNS-beheerder:</small></span>${c.manual.map((r, i) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code id="rec-${c.id}-${i}">${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div>` : ""}
-      </li>`).join("")}</ul>${phoneScreen() ? "</details>" : "</div>"}`;
+        ${manual(c)}
+      </li>`).join("")}</ul>${small ? "</details>" : "</div>"}`;
   }).join("");
+  if (phoneScreen()) {
+    oneOpen($$("#healthList > details"));
+    $$("#healthList > details").forEach((g) => oneOpen($$("li details", g)));
+  }
 }
 
 // ═════════════ INSTELLINGEN ═════════════
@@ -742,6 +777,13 @@ const RELAYS = {
   brevo: { host: "smtp-relay.brevo.com", port: 587, secure: false, spf: "include:spf.brevo.com", hint: "Brevo (Frankrijk). Gebruikersnaam en SMTP-sleutel vind je onder SMTP & API." },
   custom: { hint: "Elke SMTP-relay die je vertrouwt." },
 };
+
+const gmailFold = { open: "Je Gmail-account" }, mailFold = { open: "Adressen" };
+/** Een vast onderdeel (uit index.html) één keer in uitklapblokken zetten. */
+function foldOnce(sec) {
+  const root = $(`.settings-sec[data-sec="${sec}"]`);
+  if (phoneScreen() && !root.dataset.folded) { root.dataset.folded = "1"; foldSections(root); }
+}
 
 function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
@@ -755,9 +797,11 @@ function showSettings(sec) {
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") loadUploads();
-  if (sec === "gmail") loadGmail();
+  if (sec === "gmail") { foldFieldsets($("#gmailForm"), gmailFold); foldOnce(sec); loadGmail(); }
+  if (sec === "mail") foldFieldsets($("#mailForm"), mailFold);
+  if (sec === "account") foldOnce(sec);
   if (sec === "telefoon") renderPhone();
-  if (sec === "gebruikers") loadUsers();
+  if (sec === "gebruikers") { foldFieldsets($("#userForm")); loadUsers(); }
   if (sec === "account") loadAccount();
   if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier(); weergaveKoppel(box); }
   features.settings(sec);
@@ -947,14 +991,15 @@ async function loadUsers() {
   $("#userList").innerHTML = d.users.map((u) => `
     <li class="${u.status === "disabled" ? "off" : ""}">
       <span class="who"><b>${esc(u.name)}</b>${u.owner ? `<span class="pill">eigenaar</span>` : ""}${USER_STATUS[u.status] ? `<span class="pill warn">${USER_STATUS[u.status]}</span>` : ""}<small>${esc(u.address)}</small></span>
-      <span class="acts">${u.owner ? "" : `
+      ${phoneScreen() ? `<details class="acts-more"><summary>${u.owner ? "Bekijken" : "Wijzigen"}</summary>` : ""}<span class="acts">${u.owner ? "" : `
         ${u.status === "disabled" ? `<button class="ghost" data-act="enable" data-id="${u.id}">Weer aanzetten</button>` : `
           <button class="ghost" data-act="invite" data-id="${u.id}">${u.status === "invited" ? "Nieuwe link" : "Uitnodigingslink"}</button>
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
-      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>
+      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");
+  if (phoneScreen()) oneOpen($$("#userList details"));
 }
 
 // ═════════════ GMAIL ═════════════
@@ -1317,6 +1362,16 @@ function renderPhone() {
       ${phoneUpdateMsg || i.updates.status.error ? `<p class="phone-state${i.updates.status.error && !phoneUpdateMsg ? " warn" : ""}">${esc(phoneUpdateMsg || i.updates.status.error)}</p>` : ""}
       <p><button class="link danger" id="phoneForget">Deze telefoon loskoppelen</button>${typeof phone.resetApp === "function" ? ` · <a href="https://appassets.androidplatform.net/start.html#over">Over deze app en opnieuw instellen</a>` : ""}</p>
     </div>`;
+  if (phoneScreen()) {
+    // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.mail || i.notify.health };
+    box.querySelectorAll(".phone-block").forEach((bl) => {
+      const h = bl.querySelector("h3");
+      if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";
+      bl.replaceWith(...bl.childNodes);
+    });
+    foldSections(box, phoneFold);
+  }
   box.querySelectorAll("[data-flag]").forEach((el) => el.onchange = () => {
     if (el.dataset.flag === "backupPhotos" && el.checked && !b.last && !phoneAskScope) { phoneAskScope = true; return renderPhone(); }
     phone.set(el.dataset.flag, el.checked);

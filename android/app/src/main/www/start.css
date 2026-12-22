@@ -1,4 +1,4 @@
-.start { margin-top: 8vh; padding-bottom: 40px; }
+.start { margin-top: 5vh; padding-bottom: 20px; }
 .start .snail { width: 56px; height: 56px; fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; display: block; margin: 0 0 22px; }
 .start h1 { font-size: clamp(28px, 8vw, 40px); }
 .start .lead { margin-bottom: 26px; }
@@ -27,3 +27,9 @@
 .start .choice.on { border-color: var(--accent); }
 .start #connect, .start #onPhone { margin: 0 0 6px 12px; }
 .smalllinks { margin-top: 28px; text-align: center; font-size: 15px; }
+/* Korte schermen (blokken.js) */
+#about .block.fold { padding: 0; }
+#about .block.fold[open] { padding-bottom: 12px; }
+#about .lead { margin-bottom: 14px; }
+#about h1 { margin: 6px 0; }
+.start .choices:has(> #onPhone:not([hidden])) > .choice:not(#phoneOnly) { display: none; }

@@ -33,23 +33,25 @@
         <p class="msg" id="agPermMsg"></p>
       </div>
       <div id="agMain" hidden>
-        <div class="block" id="agGoogle"></div>
-        <div class="block">
+        <div class="tabs3" role="group" aria-label="Onderdeel" data-tabs="agenda"><button type="button" data-tab="afspraken">Afspraken</button><button type="button" data-tab="agendas">Agenda's</button><button type="button" data-tab="kopie">Reservekopie</button></div>
+        <div class="block" id="agGoogle" data-part="agendas"></div>
+        <div class="block" data-part="afspraken">
           <div class="row-head"><h2>Afspraken</h2><button class="btn primary small" data-act="new-event" id="agNew">Nieuwe afspraak</button></div>
           <div class="chips" id="agFilter"></div>
           <div class="pager"><button class="btn small" data-act="ag-prev">Eerder</button><span id="agRange" class="muted"></span><button class="btn small" data-act="ag-next">Later</button></div>
           <div id="agList" class="agenda-list"></div>
         </div>
-        <div class="block" id="agBackup"></div>
-        <div class="block" id="agEigen" hidden></div>
+        <div class="block" id="agBackup" data-part="kopie"></div>
+        <div data-part="agendas"><div class="block" id="agEigen" hidden></div></div>
       </div>
     </section>
 
     <!-- Foto's -->
     <section id="v-fotos" class="view" hidden>
-      <div class="block" id="fGallery"></div>
-      <div class="block" id="fTakeout"></div>
-      <div class="block" id="fCache"></div>
+      <div class="tabs3" role="group" aria-label="Onderdeel" data-tabs="fotos"><button type="button" data-tab="galerij">Galerij</button><button type="button" data-tab="google">Van Google</button><button type="button" data-tab="cloud">Uit je cloud</button></div>
+      <div class="block" id="fGallery" data-part="galerij"></div>
+      <div class="block" id="fTakeout" data-part="google"></div>
+      <div class="block" id="fCache" data-part="cloud"></div>
     </section>
 
     <!-- Foto's uit je cloud bekijken -->

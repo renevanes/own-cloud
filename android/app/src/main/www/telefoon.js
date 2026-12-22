@@ -90,6 +90,18 @@
   var quietTimer;
   function refreshQuiet() { clearTimeout(quietTimer); quietTimer = setTimeout(function () { if ($("#sheet").hidden && $("#viewer").hidden) route(); }, 300); }
 
+  // Agenda en foto's: drie knoppen bovenaan, steeds één onderdeel in beeld (geen lange pagina).
+  var tabNow = { agenda: "", fotos: "" };
+  function showTab(name, tab) {
+    tabNow[name] = tab;
+    var v = $("#v-" + name);
+    v.querySelectorAll("[data-tab]").forEach(function (b) { var on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    v.querySelectorAll("[data-part]").forEach(function (p) { p.hidden = p.dataset.part !== tab; });
+  }
+  document.querySelectorAll("[data-tabs]").forEach(function (t) {
+    t.addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) { showTab(t.dataset.tabs, b.dataset.tab); window.scrollTo(0, 0); } });
+  });
+
   // ═════════ Overzicht ═════════
   function renderHome() {
     call("agenda.status", { peek: true }).then(function (s) {
@@ -109,7 +121,8 @@
   }
 
   // ═════════ Agenda ═════════
-  var ag = { status: null, from: 0, hidden: {}, items: [] };
+  var PER_PAGE = 6; // zoveel afspraken passen er zonder scrollen
+  var ag = { status: null, from: 0, page: 0, last: false, hidden: {}, items: [] };
   var permMsg = "";
   try { ag.hidden = JSON.parse(localStorage.getItem("agenda.hidden") || "{}") || {}; } catch (e) { ag.hidden = {}; }
   function startOfToday() { var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -130,6 +143,7 @@
       $("#agMain").hidden = !s.permitted;
       $("#agPermMsg").textContent = permMsg;
       if (!s.permitted) return;
+      showTab("agenda", tabNow.agenda || (s.accounts.length || s.others.length ? "afspraken" : "agendas"));
       renderGoogle(s);
       renderFilter();
       loadEvents();
@@ -187,11 +201,15 @@
     $("#agRange").textContent = new Date(ag.from).toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) + " – " + new Date(to - 1).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
     call("agenda.events", { from: ag.from, to: to, calendars: ids }).then(function (list) {
       ag.items = list;
+      if (ag.last) { ag.last = false; ag.page = Math.max(0, Math.ceil(list.length / PER_PAGE) - 1); }
+      ag.page = Math.min(ag.page, Math.max(0, Math.ceil(list.length / PER_PAGE) - 1));
       var byCal = {};
       allCalendars().forEach(function (c) { byCal[c.id] = c; });
       if (!list.length) { $("#agList").innerHTML = '<p class="empty">Geen afspraken in deze twee weken.</p>'; return; }
-      var h = "", lastDay = "";
-      list.forEach(function (e, i) {
+      var h = "", lastDay = "", pages = Math.ceil(list.length / PER_PAGE), first = ag.page * PER_PAGE;
+      if (pages > 1) $("#agRange").textContent += " · " + (ag.page + 1) + " van " + pages;
+      list.slice(first, first + PER_PAGE).forEach(function (e, n) {
+        var i = first + n;
         var day = dayLabel(e.begin, e.allDay);
         if (day !== lastDay) { h += '<div class="day">' + esc(day) + "</div>"; lastDay = day; }
         var w = e.allDay ? "Hele dag" : time(e.begin) + "<br>" + time(e.end);
@@ -222,12 +240,12 @@
     call("agenda.backups").then(function (list) {
       copies = list;
       if (!list.length) { $("#agCopies").innerHTML = '<p class="muted small">Nog geen reservekopieën.</p>'; return; }
-      $("#agCopies").innerHTML = '<ul class="copies">' + list.map(function (c, i) {
+      $("#agCopies").innerHTML = '<details class="fold"><summary>Terugzetten of bewaren</summary><ul class="copies">' + list.map(function (c, i) {
         var n = c.copies[0];
-        return "<li><b>" + esc(c.name) + '</b><span class="muted small">' + esc(c.account || "") + " · laatste kopie " + when(n.time) + (n.events >= 0 ? " · " + plural(n.events, "afspraak", "afspraken") : "") + " · " + plural(c.copies.length, "kopie", "kopieën") + "</span>" +
-          '<div class="actions"><button class="btn small primary" data-restore="' + i + '">Herstel uit reservekopie</button><button class="btn small" data-savefile="' + i + '">Bewaren als bestand</button></div></li>';
+        return "<li><details name=\"kopie\"><summary><b>" + esc(c.name) + '</b></summary><span class="muted small">' + esc(c.account || "") + " · laatste kopie " + when(n.time) + (n.events >= 0 ? " · " + plural(n.events, "afspraak", "afspraken") : "") + " · " + plural(c.copies.length, "kopie", "kopieën") + "</span>" +
+          '<div class="actions"><button class="btn small primary" data-restore="' + i + '">Herstel uit reservekopie</button><button class="btn small" data-savefile="' + i + '">Bewaren als bestand</button></div></details></li>';
       }).join("") + "</ul>" +
-        '<p class="muted small">Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren uit Google).</p>';
+        '<p class="muted small">Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren uit Google).</p></details>';
     }).catch(function (e) { $("#agCopies").innerHTML = '<p class="state warn">' + esc(e.message) + "</p>"; });
   }
 
@@ -386,8 +404,8 @@
     if (act === "sync-settings") call("open.syncSettings");
     if (act === "add-account") call("open.addAccount");
     if (act === "cloud-gmail") call("open.cloud", { hash: "#instellingen/gmail" });
-    if (act === "ag-prev") { ag.from -= 14 * DAY; loadEvents(); }
-    if (act === "ag-next") { ag.from += 14 * DAY; loadEvents(); }
+    if (act === "ag-prev") { if (ag.page > 0) ag.page--; else { ag.from -= 14 * DAY; ag.last = true; } loadEvents(); }
+    if (act === "ag-next") { if ((ag.page + 1) * PER_PAGE < ag.items.length) ag.page++; else { ag.from += 14 * DAY; ag.page = 0; } loadEvents(); }
     if (act === "new-event") eventForm(null, "all", 0);
     if (act === "backup-now") {
       t.disabled = true; t.textContent = "Bezig…";
@@ -421,6 +439,8 @@
   var takeoutMsg = "", takeoutTimer;
   function renderFotos() {
     call("fotos.status").then(function (s) {
+      var bezig = s.takeout && (s.takeout.phase === "doorzoeken" || s.takeout.phase === "bezig");
+      showTab("fotos", tabNow.fotos || (bezig ? "google" : "galerij"));
       renderGallery(s);
       renderTakeout(s);
       renderCache(s);

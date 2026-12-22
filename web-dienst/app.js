@@ -1,6 +1,8 @@
 // Eigen Cloud Dienst — beheer voor medewerkers van de aanbieder. Gewoon JavaScript, geen bouwstap.
 // Praat met /v1/admin/… met "Authorization: Staff <token>". Zie BROKER.md (Beheer door de aanbieder).
 
+import { kort, bladeren } from "./kort.js";
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -347,7 +349,7 @@ async function route() {
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
-  try { await fn(decodeURIComponent(arg ?? "")); }
+  try { await fn(decodeURIComponent(arg ?? "")); kort(root); }
   catch (e) { if (me) root.innerHTML = errorBox(e); }
   root.focus({ preventScroll: true });
 }
@@ -555,7 +557,7 @@ async function hulpvraag(id) {
   const t = await api(`/v1/admin/tickets/${encodeURIComponent(id)}`);
   root.innerHTML = `<p><a class="link" href="#/hulpvragen">← Alle hulpvragen</a></p><h1>${esc(t.subject)}</h1>
     <p class="lead"><span class="chip ${t.status === "open" ? "warn" : ""}">${esc(t.statusLabel)}</span> ${esc(t.customer.email)}${t.orderId ? ` · <a class="link" href="#/klant/${esc(t.orderId)}">${esc(t.domain ?? t.orderId)}</a>` : ""}</p>
-    <ul class="thread">${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name)} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
+    <ul class="thread" data-per="3" data-eind>${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name)} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
     <form class="panel fields" id="f"><label>Je antwoord<textarea name="message" required maxlength="5000"></textarea></label>
       <div class="row"><button class="btn primary" name="go" value="send">Versturen</button><button class="btn" name="go" value="close">Versturen en sluiten</button>
       <span class="grow"></span>${t.status === "closed" ? `<button type="button" class="btn small" id="reopen">Heropenen</button>` : `<button type="button" class="btn small" id="close">Sluiten zonder antwoord</button>`}</div></form>`;
@@ -592,7 +594,7 @@ async function berichten() {
         <div class="row"><button class="btn primary">Plaatsen</button></div><p class="msg" id="m"></p>
       </form></details>` : ""}
     <h2>Alle berichten</h2>
-    <ul class="list">${r.announcements.map((a) => `<li><div class="item"><span class="title">${esc(a.title)} ${a.auto ? `<span class="chip">automatisch</span>` : ""}</span>
+    <ul class="list" data-per="4">${r.announcements.map((a) => `<li><div class="item"><span class="title">${esc(a.title)} ${a.auto ? `<span class="chip">automatisch</span>` : ""}</span>
       <span class="sub">${esc(SEVERITY[a.severity])} · ${a.orderIds ? `${a.orderIds.length} klant${a.orderIds.length === 1 ? "" : "en"}` : "alle klanten"} · ${dt(a.startsAt ?? a.createdAt)}${a.endsAt ? ` tot ${dt(a.endsAt)}` : ""}<br>${esc(a.body.slice(0, 240))}</span>
       <span class="end"><span class="chip ${STATE[a.state]}">${esc(a.state)}</span>${a.state !== "afgelopen" && can("announcements") ? `<button class="btn small" data-end="${esc(a.id)}">Beëindigen</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen berichten.</li>`}</ul>`;
   const f = $("#f");
@@ -656,6 +658,7 @@ async function kosten() {
     <div class="cards"><div class="card"><span class="muted">Prijs, samen</span><span class="big">${euro(r.totals.priceExcl)}</span></div>
       <div class="card"><span class="muted">Kosten, samen</span><span class="big">${euro(r.totals.cost)}</span></div>
       <div class="card ${Number(r.totals.margin) < 0 ? "bad" : ""}"><span class="muted">Marge per maand</span><span class="big">${euro(r.totals.margin)}</span></div></div>
+    <h2 class="alleen-tel">Per klant</h2>
     <div class="table-wrap"><table class="data"><thead><tr><th>Klant</th><th>Bundel</th><th class="num">Prijs excl.</th><th class="num">Kosten</th><th class="num">Marge</th></tr></thead><tbody>
     ${r.orders.map((o) => `<tr><td><a class="link" href="#/klant/${esc(o.id)}">${esc(o.domain)}</a></td><td>${esc(o.bundle)}</td><td class="num">${euro(o.price.excl)}</td><td class="num">${o.cost ? euro(o.cost.total) : "?"}</td><td class="num ${Number(o.margin) < 0 ? "neg" : ""}">${euro(o.margin)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">Nog geen actieve klanten.</td></tr>`}
     </tbody></table></div>
@@ -696,7 +699,7 @@ async function kosten() {
 
 async function aanbod() {
   const r = await api("/v1/admin/bundles");
-  const bundleForm = (b) => `<form class="panel fields bundle" data-id="${esc(b.id)}">
+  const bundleForm = (b) => `<form class="panel fields bundle" data-id="${esc(b.id)}" data-titel="${esc(b.title)} · ${esc(euro(b.monthly))}">
     <div class="row"><h3 style="margin:0">${esc(b.title)}</h3><span class="grow"></span><small class="muted">${b.orders} actieve klant${b.orders === 1 ? "" : "en"}</small></div>
     <div class="row"><label>Naam<input name="title" value="${esc(b.title)}" required maxlength="60"></label><label>Prijs per maand (€, incl. btw)<input name="monthly" value="${esc(b.monthly.value)}" inputmode="decimal" required></label></div>
     <label>Omschrijving<textarea name="description" maxlength="400" style="min-height:70px">${esc(b.description)}</textarea></label>
@@ -848,6 +851,7 @@ async function huisstijl() {
   const { brand: b, defaults, own } = await api("/v1/admin/brand");
   const ownLink = (k) => (own ? own[k] : b[k]) ?? "";
   root.innerHTML = `<h1>Huisstijl</h1><p class="lead">Zo zien je klanten jou in de app: naam, logo, kleur en hoe ze je bereiken.</p>
+    <h2 class="alleen-tel">Naam, kleur en contact</h2>
     <form class="panel fields" id="f">
       <label>Naam van je bedrijf of dienst<input name="name" value="${esc(b.name)}" maxlength="80" placeholder="${esc(defaults.name)}"></label>
       <label>Accentkleur<span class="row" style="align-items:center"><input type="color" id="pick" value="${esc(b.accentColor ?? "#3f6f4a")}"><input name="accentColor" id="hex" value="${esc(b.accentColor ?? "")}" placeholder="#3f6f4a" maxlength="7" style="flex:1 1 120px"></span><small>Kies een kleur waar witte tekst goed op leesbaar is.</small></label>
@@ -902,7 +906,7 @@ async function voorwaarden(tab) {
   const draft = docDrafts[kind] !== undefined && docDrafts[kind] !== d.body ? docDrafts[kind] : null;
   root.innerHTML = `<h1>Voorwaarden en privacy</h1>
     <p class="lead">Je algemene voorwaarden, privacyverklaring en verwerkersovereenkomst. Je Dienst zet ze op een eigen pagina; de app en het bestellen linken er vanzelf naartoe.</p>
-    <div class="note warn"><b>Dit is een voorbeeld, geen juridisch advies. Laat het nakijken.</b><br><small>Het voorbeeld komt uit de gegevens van je Dienst: je bedrijf, je bundels en prijzen, en de partijen waar alles echt staat. Lees het na en pas aan wat niet bij jou past.</small></div>
+    <div class="note warn"><b>Dit is een voorbeeld, geen juridisch advies. Laat het nakijken.</b><br class="alleen-pc"><small class="alleen-pc">Het voorbeeld komt uit de gegevens van je Dienst: je bedrijf, je bundels en prijzen, en de partijen waar alles echt staat. Lees het na en pas aan wat niet bij jou past.</small></div>
     <nav class="tabs" aria-label="Document">${DOCS.map(([k, l]) => `<a href="#/voorwaarden/${k}"${k === kind ? ' aria-current="page"' : ""}>${esc(l)}${r.documents.find((x) => x.kind === k)?.published ? "" : " · nog niet"}</a>`).join("")}</nav>
     <div class="fields"><div class="panel">
       <div>${d.published ? `<span class="chip ok">Gepubliceerd</span> Versie ${d.version}, laatst gewijzigd op ${day(d.updatedAt)}${d.updatedBy ? ` door ${esc(d.updatedBy)}` : ""}.` : `<span class="chip">Nog niet gepubliceerd</span> Maak een voorbeeld, lees het na en publiceer het.`}</div>
@@ -1000,7 +1004,12 @@ async function logboek() {
     $("#more").hidden = r.entries.length < 100;
     if (!$("#log").children.length) $("#log").innerHTML = `<li class="muted">Nog niets.</li>`;
   };
-  $("#more").onclick = () => busy($("#more"), more);
+  $("#more").onclick = () => busy($("#more"), async () => {
+    // Op de telefoon staat het logboek per bladzijde: na het bijladen de bladzijden opnieuw indelen.
+    $(".blader")?.remove();
+    await more();
+    bladeren($("#log"));
+  });
   await more();
 }
 
@@ -1083,18 +1092,21 @@ async function lijst() {
     return `${JSON.stringify(list, null, 2)}\n`;
   };
   root.innerHTML = `<h1>Op de lijst van aanbieders</h1>
-    <p class="lead">In de app kiezen nieuwe klanten een aanbieder uit een openbare lijst. Die lijst staat in het open-sourceproject op GitHub; je zet jezelf erop met een voorstel dat de beheerders van het project goedkeuren.</p>
-    <div class="note"><b>Sneller in de app:</b> in de Eigen Cloud-app of de beheerconsole doe je dit in één tik, zonder kopiëren en plakken: <b>Je dienst → Op de lijst</b>. De app maakt het voorstel op GitHub voor je en laat zien wanneer je op de lijst staat. Hieronder kan het ook met de hand.</div>
+    <p class="lead">In de app kiezen nieuwe klanten een aanbieder uit een openbare lijst. Je zet jezelf erop met een voorstel dat de beheerders van het project goedkeuren.</p>
+    <div class="note"><b>Sneller in de app:</b> in de Eigen Cloud-app of de beheerconsole doe je dit in één tik bij <b>Je dienst → Op de lijst</b>. Hieronder kan het ook met de hand.</div>
     ${!r.voorwaarden?.termsUrl || !r.voorwaarden?.privacyUrl ? `<p class="note warn">Zet eerst je <a href="#/voorwaarden">voorwaarden en privacyverklaring</a> klaar: de beheerders van de lijst kijken daarnaar.</p>` : ""}
     ${r.opLijst ? (r.actueel ? `<p class="note">✓ Je staat op de lijst, en je regel klopt.</p>` : `<p class="note warn">Je staat op de lijst, maar je regel is niet meer actueel${r.sleutelKlopt ? "" : " (de sleutel klopt niet: gratis adressen werken dan niet)"}. Werk hem bij zoals hieronder.</p>`) : ""}
+    <h2 class="alleen-tel">Je regel</h2>
     <form class="panel fields" id="lf"><div class="row"><label>Land<input name="land" value="${esc(entry.land ?? "NL")}" maxlength="2" style="max-width:5em"></label>
       <label>Omschrijving <small>(één zin, gewone taal)</small><input name="omschrijving" value="${esc(entry.omschrijving ?? "")}" maxlength="140"></label></div>
       <p class="hint">Naam en contact komen uit je huisstijl.${entry.adressen ? ` Op deze server draait de gratis-adressendienst (${esc(entry.adressen)}); andere Diensten vinden hem via "adressen" op de standaardregel.` : ""}${entry.standaard ? " Deze regel is de standaard van de app (alleen de beheerders van het project zetten dat)." : ""}</p></form>
+    <h2 class="alleen-tel">Met de hand op de lijst</h2>
     <ol class="steps">
       <li>Kopieer ${r.nieuweLijst ? "de hele nieuwe lijst (met jouw regel erin)" : "je regel"}.</li>
       <li>Open het bestand op GitHub (je hebt een gratis GitHub-account nodig), kies het potlood, ${r.nieuweLijst ? "selecteer alles en plak de nieuwe lijst eroverheen" : "zet de regel tussen de blokhaken (met een komma ertussen als er al aanbieders staan)"}.</li>
       <li>Kies <i>Propose changes</i>. Daarmee maak je een voorstel; je hoeft niets te installeren.</li>
     </ol>
+    <h2 class="alleen-tel">Regel kopiëren</h2>
     <pre class="code" id="entry">${esc(show())}</pre>
     <p>${r.nieuweLijst ? `<button class="btn primary" id="copyAll">Hele lijst kopiëren</button> ` : ""}<button class="btn" id="copy">Regel kopiëren</button> <a class="btn" href="${esc(r.editUrl)}" target="_blank" rel="noopener">aanbieders.json openen op GitHub</a></p>
     <p class="muted"><small>De sleutel hoort bij deze dienst; daarmee herkent de gedeelde adressendienst je, zodat je klanten een gratis adres kunnen nemen en meenemen als ze overstappen. Deel nooit het bestand aanbieder.key zelf.${r.adresUrl ? ` Gratis adressen komen nu van ${esc(r.adresUrl)}.` : ""}</small></p>`;
@@ -1131,6 +1143,7 @@ async function adressen() {
     <h2>Logboek</h2><div id="alog"><button class="btn" data-log="">Laatste gebeurtenissen</button></div>`;
   $$("[data-log]").forEach((b) => b.onclick = () => busy(b, async () => {
     const l = await api(`/v1/admin/adressendienst/logboek${b.dataset.log ? `?naam=${encodeURIComponent(b.dataset.log)}` : ""}`);
+    $("#alog").closest("details")?.setAttribute("open", "");
     $("#alog").innerHTML = `<ul class="events">${l.logboek.map((e) => `<li><time>${dt(e.at)}</time>${esc(e.actie)} ${esc(e.naam ?? "")} <small class="muted">${esc(e.dienst ?? "")}</small>${e.detail ? ` <code>${esc(e.detail.slice(0, 200))}</code>` : ""}</li>`).join("") || `<li class="muted">Nog niets.</li>`}</ul>`;
     $("#alog").scrollIntoView({ behavior: "smooth" });
   }));
