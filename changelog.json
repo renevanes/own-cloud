@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.51",
+    "date": "2026-12-22",
+    "changes": [
+      "Je eigen cloud kun je vanuit GitHub herstarten, zodat hij na het zetten van je DNS-regel meteen bereikbaar wordt in plaats van uren later"
+    ]
+  },
+  {
     "version": "1.50",
     "date": "2026-12-22",
     "changes": [
