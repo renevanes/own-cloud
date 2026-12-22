@@ -24,7 +24,7 @@ FOUT=0
 klopt() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: '$2', verwacht '$3'"; FOUT=1; fi; }
 zet() { local uit; uit=$(adb install -r "$W/$1.apk" 2>&1) && grep -q Success <<<"$uit" && echo ja || { echo "nee"; echo "  $uit" | tail -2 >&2; }; }
 maker() { adb shell "CLASSPATH=/data/local/tmp/proef.jar app_process / $APP.Proef /data/local/tmp/$1.apk" 2>&1 | tr -d '\r' | tee "$W/uit" | sed -n 's/^MAKER=//p'; grep -q MAKER "$W/uit" || cat "$W/uit" >&2; }
-uid() { adb shell dumpsys package $APP | tr -d '\r' | grep -m1 -oE '(userId|appId)=[0-9]+'; }
+uid() { local d; d=$(adb shell dumpsys package $APP | tr -d '\r' | grep -oE '(userId|appId)=[0-9]+'); echo "${d%%$'\n'*}"; }  # geen grep -m1: die breekt de pijp af
 
 adb root >/dev/null; sleep 5; adb wait-for-device
 echo "Android $(adb shell getprop ro.build.version.release)"
