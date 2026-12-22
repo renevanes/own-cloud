@@ -113,7 +113,7 @@ async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise
   }
 }
 
-export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean }> {
+export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string }> {
   for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   const naam = o.naam || "rene";
@@ -173,7 +173,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       if (wachtOpDns) dnsUitleg();
       else if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
       else o.log("○ Er draait nu geen server. Kies 'opzetten': dan komt je cloud terug uit de back-up.");
-      return { domein, draait: ok };
+      return { domein, draait: ok, ...(ip && bestaand.length ? { ip } : {}) };
     }
 
     if (actie === "opnieuw" && bestaand.length) {

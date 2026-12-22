@@ -5,6 +5,8 @@
  *
  * De logboeken van GitHub zijn openbaar: er komen geen adressen, IP-adressen of sleutels in.
  */
+import crypto from "node:crypto";
+import dns from "node:dns/promises";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +20,20 @@ const verberg = (s: string) => {
   for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
   return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••").replace(/[a-z0-9.-]+\.(dedyn\.io|upcloudobjects\.com)/gi, "•••");
 };
+/**
+ * Wat je voor de DNS-regel nodig hebt (IP-adres, nameservers van het domein, waar de naam nu heen wijst), versleuteld met de
+ * openbare sleutel uit LEES_SLEUTEL (RSA, SPKI in base64). Alleen wie de geheime sleutel heeft, kan de regel lezen.
+ */
+async function dnsGegevens(ip: string, domein: string) {
+  const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
+  const regel = (naam: string, waarde: string) => console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, Buffer.from(waarde.slice(0, 180))).toString("base64")}`);
+  regel("ip", ip);
+  regel("nu", (await dns.resolve4(`cloud.${domein}`).catch((e) => [String(e.code)])).join(" "));
+  for (let zone = domein; zone.includes("."); zone = zone.slice(zone.indexOf(".") + 1)) {
+    const ns = await dns.resolveNs(zone).catch(() => []);
+    if (ns.length) { regel("nameservers", `${zone}: ${ns.join(" ")}`); break; }
+  }
+}
 let code = 0;
 try {
   if (actie !== "opzetten" && actie !== "status" && actie !== "opnieuw") throw new Error("Kies opzetten, status of opnieuw");
@@ -26,6 +42,7 @@ try {
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
     log: (s) => console.log(verberg(s)),
   });
+  if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein);
   if (actie !== "status" && !r.draait && !r.wachtOpDns) code = 1;
 } catch (e) {
   console.log(`✗ ${verberg((e as Error).message)}`);

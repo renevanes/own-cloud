@@ -9,6 +9,10 @@ on:
         type: choice
         options: [status, opzetten, opnieuw]
         default: status
+      lees_sleutel:
+        description: "Bij status: openbare RSA-sleutel om het IP-adres versleuteld te tonen (mag leeg)"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -16,7 +20,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   cloud:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # Vanaf een andere branch alleen kijken, niets maken of vervangen.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || inputs.actie == 'status'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -27,6 +32,7 @@ jobs:
       - name: Mijn cloud
         env:
           ACTIE: ${{ inputs.actie }}
+          LEES_SLEUTEL: ${{ inputs.lees_sleutel }}
           UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
           DESEC_TOKEN: ${{ secrets.DESEC_TOKEN }}
           CLOUD_WACHTWOORD: ${{ secrets.CLOUD_WACHTWOORD }}
