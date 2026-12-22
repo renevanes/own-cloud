@@ -8,8 +8,6 @@ final class Prefs {
     private Prefs() {}
 
     static final String CLOUD_URL = "cloudUrl";
-    /** "1": je koos zelf iets anders dan de voorgekozen cloud ({@link #presetCloud}); niet meer vanzelf daarheen gaan. */
-    static final String PRESET_OFF = "cloud.voorkeuze.uit";
     static final String BACKUP_PHOTOS = "backupPhotos";
     static final String BACKUP_VIDEOS = "backupVideos";
     static final String BACKUP_WIFI_ONLY = "backupWifiOnly";
@@ -37,9 +35,6 @@ final class Prefs {
     static SharedPreferences get(Context c) { return c.getApplicationContext().getSharedPreferences("eigen", Context.MODE_PRIVATE); }
 
     static String cloudUrl(Context c) { return get(c).getString(CLOUD_URL, null); }
-
-    /** De cloud waar deze app bij de eerste start meteen heen gaat (bij het bouwen gekozen), of null. */
-    static String presetCloud() { return BuildConfig.CLOUD_URL.isEmpty() ? null : BuildConfig.CLOUD_URL; }
 
     static boolean flag(Context c, String key) {
         boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(ERRORS) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);

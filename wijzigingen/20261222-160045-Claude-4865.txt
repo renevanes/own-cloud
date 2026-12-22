@@ -1,0 +1,2 @@
+De app gaat niet meer vanzelf naar één vaste cloud: wie hem installeert, krijgt gewoon het startscherm
+Je eigen telefoon verbind je met een QR-code uit je cloud (Instellingen, Telefoon). Er staat geen wachtwoord in, en de app vraagt eerst of het adres klopt
