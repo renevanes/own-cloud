@@ -290,7 +290,7 @@ function pDomeinGratis(body, ctx, again) {
   const dedyn = /^[^.]+\.dedyn\.io$/.test(host);
   const token = !!a.accounts?.desecToken;
   const naam = (a.gratisAdres?.naam ?? (dedyn ? host : "")).replace(/\.dedyn\.io$/, "");
-  body.innerHTML = `<form class="fields" id="nGa">
+  body.innerHTML = `${dedyn ? "" : `<p class="note warn" style="margin:0 0 10px">deSEC geeft tijdelijk geen nieuwe gratis namen onder dedyn.io uit. Gebruik zolang een eigen domein; dat staat hieronder.</p>`}<form class="fields" id="nGa">
       <p style="margin:0">deSEC geeft je gratis een eigen naam onder <b>dedyn.io</b>, met DNSSEC. Dat wordt het adres van je Dienst, bijvoorbeeld <b>jouwbedrijf.dedyn.io</b>. Eén gratis adres per deSEC-account.</p>
       ${token ? "" : `<p class="note warn" style="margin:0">Hiervoor heb je eerst een gratis deSEC-account nodig; de app maakt het voor je. <button type="button" class="link" id="nGaDesec">deSEC-account maken</button></p>`}
       <label>Naam van je gratis adres<div class="suffix"><input name="naam" value="${esc(naam)}" placeholder="jouwbedrijf" autocapitalize="off" spellcheck="false" autocomplete="off" required><span>.dedyn.io</span></div>
@@ -298,7 +298,7 @@ function pDomeinGratis(body, ctx, again) {
       ${a.server && host && !dedyn ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
       <div class="actions" style="margin:0"><button type="button" class="btn" id="nGaCheck" ${token ? "" : "disabled"}>Nagaan of hij vrij is</button><button class="btn primary" ${token ? "" : "disabled"}>Maak dit adres</button></div>
       <div id="nGaRes"></div><p class="msg"></p></form>
-    <details${host && !dedyn ? " open" : ""}><summary>Ik heb een eigen domein</summary><div id="nEigen" class="fields" style="margin-top:10px"></div></details>`;
+    <details${!dedyn ? " open" : ""}><summary>Ik heb een eigen domein</summary><div id="nEigen" class="fields" style="margin-top:10px"></div></details>`;
   pDomeinEigen(body.querySelector("#nEigen"), ctx, again, { leeg: dedyn });
   body.querySelector("#nGaDesec")?.addEventListener("click", () => ctx.openRow?.("desec"));
   const f = body.querySelector("#nGa"), res = body.querySelector("#nGaRes");

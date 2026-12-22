@@ -38,12 +38,16 @@ public final class Extras {
     }
 
     /** Domein wijzigen vóór de start (DNS-koppeling van het oude domein vervalt). */
-    public static void changeDomain(Map<String, Object> c, String domain, String mode) {
+    public static void changeDomain(Map<String, Object> c, String domain, String mode) { changeDomain(c, domain, mode, null); }
+
+    public static void changeDomain(Map<String, Object> c, String domain, String mode, String nieuweMailbox) {
         Map<String, Object> con = console(c);
+        String gevraagd = nieuweMailbox == null ? "" : nieuweMailbox.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!gevraagd.isEmpty() && !gevraagd.matches("[a-z0-9._+-]+")) throw new IllegalArgumentException("Vul het deel vóór de @ in, zoals rene");
         String alert = Json.str(con, "alertEmail");
         if (alert != null && alert.endsWith("@" + domain)) throw new IllegalArgumentException("Je meldadres valt onder dit domein; kies eerst een ander meldadres");
         String from = Json.str(c, "appEnv", "MAIL_FROM");
-        String mailbox = from != null && from.contains("@") ? from.substring(0, from.indexOf('@')) : "post";
+        String mailbox = !gevraagd.isEmpty() ? gevraagd : from != null && from.contains("@") && from.indexOf('@') > 0 ? from.substring(0, from.indexOf('@')) : "post";
         if (!domain.equals(c.get("domain"))) {
             c.put("dns", Json.list());
             con.remove("dnsMode");
@@ -56,6 +60,12 @@ public final class Extras {
         env.put("MAIL_FROM", mailbox + "@" + domain);
         env.put("HOSTNAME_FQDN", "mail." + domain);
         con.put("domainMode", mode);
+        // Het bewaarde inlogwachtwoord hoort bij het nieuwe adres.
+        List<Object> eigen = Json.listAt(c, "console", "wachtwoorden");
+        if (eigen != null) for (Object o : eigen) {
+            Map<String, Object> w = Json.asMap(o);
+            if (w != null && "Inloggen in je cloud".equals(w.get("naam"))) w.put("gebruiker", mailbox + "@" + domain);
+        }
     }
 
     // ───────── deSEC ─────────
@@ -109,6 +119,7 @@ public final class Extras {
             throw new IOException(e.getMessage(), e);
         }
         con.put("desec", Json.obj("email", email, "password", password, "at", System.currentTimeMillis()));
+        if (Json.str(con, "alertEmail") == null || Json.str(con, "alertEmail").isEmpty()) con.put("alertEmail", email); // nog geen meldadres: dit adres werkt
         return Json.obj("ok", true, "email", email);
     }
 

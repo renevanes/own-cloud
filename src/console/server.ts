@@ -409,7 +409,6 @@ function cloudConfig(b: CloudInput): AdminConfig {
   if ((b.appPassword ?? "").length < 10) throw new Error("Kies een inlogwachtwoord van minstens 10 tekens");
   if (b.alertEmail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(b.alertEmail)) throw new Error("Het meldadres is geen geldig e-mailadres");
   if (b.alertEmail?.endsWith("@" + domain)) throw new Error("Kies voor meldingen een adres buiten je eigen domein, zodat een melding je ook bereikt als je mail stuk is");
-  if (mode === "free" && !b.alertEmail) throw new Error("Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
   return {
     cluster: domain.split(".")[0].replace(/[^a-z0-9-]/g, "").slice(0, 20) || "eigen",
     nodeId: "beheer", kind: "data", masterKey: randomKeyHex(), clusterPort: 7946, advertise: { clusterUrl: "" }, seeds: [], domain,
@@ -772,11 +771,11 @@ export async function buildConsole() {
     });
 
     // ── Domein wijzigen (vóór de start) ──
-    s.post<{ Body: { domain: string; domainMode: "own" | "free" | "buy" | "sub" } }>("/api/setup/domain", async (req, reply) => {
+    s.post<{ Body: { domain: string; domainMode: "own" | "free" | "buy" | "sub"; mailbox?: string } }>("/api/setup/domain", async (req, reply) => {
       const c = cfg();
       if (c.console.done) return reply.code(409).send({ error: "Je cloud draait al; het domein wijzigen kan dan niet meer hier" });
       const before = c.domain;
-      try { extras.changeDomain(c, normalizeDomain(req.body.domain, req.body.domainMode), req.body.domainMode); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+      try { extras.changeDomain(c, normalizeDomain(req.body.domain, req.body.domainMode), req.body.domainMode, req.body.mailbox); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
       // Mail via Scaleway hoort bij het domein: bij een ander domein opnieuw aanmelden.
       if (c.console.quick && c.domain !== before && c.providers.scaleway?.secretKey && c.providers.scaleway.projectId) {
         await extras.scwRevokeMail(c).catch(() => null);

@@ -108,8 +108,6 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     assert.equal(st.dienst, true, "dienst is ingesteld");
     let r = await c("POST", "/api/setup/create", { domain: "Van Es!", domainMode: "free", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: "rene@elders.example", passphrase: "vier losse woorden hier" });
     assert.match(r.json.error, /letters, cijfers en streepjes/);
-    r = await c("POST", "/api/setup/create", { domain: "vanes", domainMode: "free", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", passphrase: "vier losse woorden hier" });
-    assert.match(r.json.error, /meldadres/, "zonder meldadres geen deSEC-account");
     r = await c("POST", "/api/setup/create", { domain: "bezet", domainMode: "free", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: "rene@elders.example", passphrase: "vier losse woorden hier" });
     assert.equal(r.status, 200, r.text);
     const conf = (await c("GET", "/api/config")).json;

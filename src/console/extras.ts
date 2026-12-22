@@ -60,6 +60,7 @@ export async function desecRegister(c: AdminConfig, b: { captchaId: string; solu
   const r = await fetch(`${DESEC_URL()}/auth/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (r.status !== 202 && !r.ok) throw new Error(desecError(await json(r)));
   c.console.desec = { email, password, at: Date.now() };
+  if (!c.console.alertEmail) c.console.alertEmail = email; // nog geen meldadres: dit adres werkt, dus meldingen gaan hierheen
   return { ok: true, email };
 }
 
@@ -86,8 +87,10 @@ export async function desecFinish(c: AdminConfig): Promise<string | null> {
 
 // ───────── Domein wijzigen (vóór de start) ─────────
 
-export function changeDomain(c: AdminConfig, domain: string, mode: "own" | "free" | "buy" | "sub") {
-  const mailbox = (c.appEnv.MAIL_FROM ?? "").split("@")[0] || "post";
+export function changeDomain(c: AdminConfig, domain: string, mode: "own" | "free" | "buy" | "sub", nieuweMailbox?: string) {
+  const gevraagd = String(nieuweMailbox ?? "").trim().toLowerCase();
+  if (gevraagd && !/^[a-z0-9._+-]+$/.test(gevraagd)) throw new Error("Vul het deel vóór de @ in, zoals rene");
+  const mailbox = gevraagd || (c.appEnv.MAIL_FROM ?? "").split("@")[0] || "post";
   if (c.console.alertEmail?.endsWith("@" + domain)) throw new Error("Je meldadres valt onder dit domein; kies eerst een ander meldadres");
   if (domain !== c.domain) {
     c.dns = [];
@@ -97,6 +100,8 @@ export function changeDomain(c: AdminConfig, domain: string, mode: "own" | "free
   c.domain = domain;
   c.appEnv = { ...c.appEnv, MAIL_DOMAINS: domain, MAIL_FROM: `${mailbox}@${domain}`, HOSTNAME_FQDN: `mail.${domain}` };
   c.console.domainMode = mode;
+  // Het bewaarde inlogwachtwoord hoort bij het nieuwe adres.
+  for (const w of c.console.wachtwoorden ?? []) if (w.naam === "Inloggen in je cloud") w.gebruiker = `${mailbox}@${domain}`;
 }
 
 // ───────── Eigen Cloud Dienst ─────────

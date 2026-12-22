@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.44",
+    "date": "2026-12-22",
+    "changes": [
+      "Bij het opzetten vult de app alvast in wat hij kan raden, zoals je mailadres en de naam van je Dienst; zulke velden staan gemarkeerd als aanname en je past ze gerust aan",
+      "Je mailadres (het deel vóór de @) kun je later nog wijzigen bij Jij en je adres",
+      "Een meldadres is niet meer nodig om te beginnen",
+      "Gratis adressen onder dedyn.io kunnen even niet: deSEC geeft tijdelijk geen nieuwe namen uit, dus de app raadt nu een eigen domein aan"
+    ]
+  },
+  {
     "version": "1.43",
     "date": "2026-12-22",
     "changes": [

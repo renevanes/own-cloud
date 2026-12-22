@@ -410,7 +410,6 @@ public final class ConsoleApi {
                 String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
                 String domain = Extras.normalizeDomain(Json.str(b, "domain"), mode);
                 String alert = Json.str(b, "alertEmail");
-                if ("free".equals(mode) && (alert == null || alert.isEmpty())) return err(400, "Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
                 Map<String, Object> c = Console.newAdminConfig(domain, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
                 Json.map(c, "console").put("domainMode", mode);
                 Wachtwoorden.bewaarLogin(c, b);
@@ -671,7 +670,7 @@ public final class ConsoleApi {
                 if (Json.truthy(Json.path(c, "console", "done"))) return err(409, "Je cloud draait al; het domein wijzigen kan dan niet meer hier");
                 String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
                 Object before = c.get("domain");
-                Extras.changeDomain(c, Extras.normalizeDomain(Json.str(b, "domain"), mode), mode);
+                Extras.changeDomain(c, Extras.normalizeDomain(Json.str(b, "domain"), mode), mode, Json.str(b, "mailbox"));
                 // Mail via Scaleway hoort bij het domein: bij een ander domein opnieuw aanmelden.
                 Map<String, Object> con = Json.map(c, "console");
                 String scwSecret = Json.str(c, "providers", "scaleway", "secretKey"), scwProject = Json.str(c, "providers", "scaleway", "projectId");
@@ -1024,7 +1023,6 @@ public final class ConsoleApi {
                 String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
                 String domain = Extras.normalizeDomain(Json.str(b, "domain"), mode);
                 String alert = Json.str(b, "alertEmail");
-                if ("free".equals(mode) && (alert == null || alert.isEmpty())) return err(400, "Vul een meldadres in; daarmee maakt de console je gratis deSEC-account aan");
                 String step = Console.addCloud(c, domain, mode, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
                 Wachtwoorden.bewaarLogin(c, b);
                 save();

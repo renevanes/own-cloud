@@ -63,6 +63,12 @@ public class ConsoleApiTest {
                 T.eq(false, st.get("keyLock"), "passphrase vault: keyLock false");
                 T.eq("vanes.test", st.get("domain"), "domain normalised");
                 T.eq("sleutel", st.get("step"), "next step: key");
+                // Het deel vóór de @ is later nog te wijzigen (zelfde als aannames.test.ts).
+                T.eq("Vul het deel vóór de @ in, zoals rene", call(400, "POST", "/api/setup/domain", Json.obj("domain", "vanes.test", "domainMode", "own", "mailbox", "rene van es")).get("error"), "mailbox checked");
+                call(200, "POST", "/api/setup/domain", Json.obj("domain", "vanes.test", "domainMode", "own", "mailbox", "Post"));
+                T.eq("post@vanes.test", call(200, "GET", "/api/config", null).get("mailFrom"), "mailbox changed later");
+                call(200, "POST", "/api/setup/domain", Json.obj("domain", "vanes.test", "domainMode", "own", "mailbox", "rene"));
+                T.eq("rene@vanes.test", call(200, "GET", "/api/config", null).get("mailFrom"), "mailbox back");
 
                 // ── Wachtwoorden (zelfde routes en JSON als wachtwoorden.ts) ──
                 T.eq(0, Json.listAt(call(200, "GET", "/api/wachtwoorden", null), "items").size(), "own password not stored");

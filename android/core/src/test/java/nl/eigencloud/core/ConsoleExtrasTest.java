@@ -76,13 +76,11 @@ public class ConsoleExtrasTest {
                 // ── A. Gratis: naam.dedyn.io en een deSEC-account vanuit de app ──
                 Map<String, Object> st = call(200, "GET", "/api/state", null);
                 T.eq(true, st.get("dienst"), "dienst offered");
-                Map<String, Object> e = call(400, "POST", "/api/setup/create", Json.obj("domain", "vanes", "domainMode", "free", "mailbox", "rene", "appPassword", "mijn-cloud-wachtwoord", "passphrase", "vier losse woorden hier"));
-                T.check(Json.str(e, "error").contains("meldadres"), "free name needs an alert address");
                 call(200, "POST", "/api/setup/create", Json.obj("domain", "Vanes", "domainMode", "free", "mailbox", "rene", "appPassword", "mijn-cloud-wachtwoord", "alertEmail", "rene@elders.example", "passphrase", "vier losse woorden hier"));
                 T.eq("vanes.dedyn.io", Json.str(call(200, "GET", "/api/config", null), "domain"), "free domain");
                 T.eq("free", Json.path(call(200, "GET", "/api/state", null), "domainMode"), "domainMode in state");
                 T.eq("cap-1", Json.str(call(200, "POST", "/api/desec/captcha", null), "id"), "captcha");
-                e = call(400, "POST", "/api/desec/register", Json.obj("captchaId", "cap-1", "solution", "fout"));
+                Map<String, Object> e = call(400, "POST", "/api/desec/register", Json.obj("captchaId", "cap-1", "solution", "fout"));
                 T.check(Json.str(e, "error").contains("plaatje"), "wrong captcha explained");
                 call(200, "POST", "/api/desec/register", Json.obj("captchaId", "cap-1", "solution", "ABC12"));
                 T.eq("vanes.dedyn.io", Json.str(desec.find("^POST /desec/auth/$").json, "domain"), "dedyn name requested at registration");

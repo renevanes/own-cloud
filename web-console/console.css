@@ -303,3 +303,7 @@ form.weergave label.check small { flex-basis: 100%; color: var(--muted); }
 details.fold { border-top: 1px solid var(--line); }
 details.fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 17px; cursor: pointer; }
 details.fold[open] { padding-bottom: 12px; }
+/* Velden die we alvast invulden met een aanname */
+input.aanname { border-style: dashed; }
+.aanname-tag { display: block; color: var(--muted); }
+.aanname-tag b { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .85em; font-weight: 600; }

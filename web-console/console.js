@@ -438,8 +438,12 @@ function resetDialog() {
   dlg.addEventListener("cancel", () => dlg.remove());
 }
 
+/** deSEC neemt sinds december 2026 geen nieuwe namen onder dedyn.io aan (te veel misbruik); bestaande namen werken door. */
+const DEDYN_DICHT = true;
+const DEDYN_UITLEG = "deSEC geeft tijdelijk geen nieuwe gratis namen onder dedyn.io uit.";
+
 const DOMAIN_HINTS = {
-  own: "Straks zet je bij de partij waar je domein staat de nameservers om. De console vertelt precies wat je moet invullen.",
+  own: "Straks zet je bij de partij waar je domein staat de nameservers om. De console vertelt precies wat je moet invullen. Nog geen domein? Een .nl-domein kost bij een registrar een paar euro per jaar.",
   buy: "De Eigen Cloud Dienst registreert hem voor je; de kosten zitten in je abonnement.",
   free: "Gratis van deSEC (open source, non-profit, Berlijn). Prima om te beginnen. Voor mail is een eigen domein beter: sommige ontvangers vertrouwen gratis adressen minder.",
 };
@@ -452,18 +456,20 @@ function renderCreate(upgrade = false) {
     <p class="lead">Hieraan hangen je mailadres en de link naar je cloud. Meer is nu niet nodig; de rest kan later.</p>
     <form class="fields" id="f">
       <fieldset class="radios">
-        <label class="check"><input type="radio" name="domainMode" value="free" checked> Gratis adres, meteen klaar</label>
-        <label class="check"><input type="radio" name="domainMode" value="own"> Ik heb een eigen domein</label>
+        ${DEDYN_DICHT ? "" : `<label class="check"><input type="radio" name="domainMode" value="free" checked> Gratis adres, meteen klaar</label>`}
+        <label class="check"><input type="radio" name="domainMode" value="own" ${DEDYN_DICHT ? "checked" : ""}> Ik heb een eigen domein</label>
         ${state.dienst ? `<label class="check"><input type="radio" name="domainMode" value="buy"> Nieuw domein kopen</label>` : ""}
       </fieldset>
       <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" placeholder="vanes.nl" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
+      ${DEDYN_DICHT ? `<p class="muted" style="margin:0"><small>Een gratis adres kan nu niet: ${DEDYN_UITLEG}</small></p>` : ""}
       <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
+      <p class="muted" style="margin:0" id="aannameUitleg">Velden met <b>Aanname</b> hebben we alvast voor je ingevuld. Pas ze gerust aan, nu of later bij Jij en je adres.</p>
       <p class="muted" style="margin:0">Je wachtwoord om in je cloud in te loggen maakt de console zelf. Het staat veilig in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Je vindt het terug bij Wachtwoorden.</p>
       <details class="passopt"><summary>Liever zelf een wachtwoord kiezen</summary><div class="fields" style="margin-top:10px">
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password"><small>Minstens 10 tekens.</small></label></div></details>
-      <details id="alertBox"><summary id="alertSum">Meldingen bij problemen (kan later)</summary><div class="fields" style="margin-top:10px">
-      <label><span id="alertTitle">Meldingen bij problemen naar</span><input type="email" name="alertEmail" placeholder="een adres bij een andere aanbieder"><small id="alertHint">Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.</small></label>
+      <details id="alertBox"><summary>Je huidige mailadres, voor meldingen (kan later)</summary><div class="fields" style="margin-top:10px">
+      <label>Je huidige mailadres<input type="email" name="alertEmail" placeholder="bijvoorbeeld je Gmail"><small>Meldingen bij problemen komen hier aan, ook als je nieuwe mail nog niet werkt. Het moet een adres buiten je nieuwe domein zijn.</small></label>
       </div></details>
       ${upgrade ? "" : vaultFields("Kluis van deze console")}
       <p class="msg"></p>
@@ -478,11 +484,10 @@ function renderCreate(upgrade = false) {
     f.domain.placeholder = m === "free" ? "vanes" : "vanes.nl";
     $("#domSuffix").hidden = m !== "free";
     $("#domHint").textContent = DOMAIN_HINTS[m];
-    f.alertEmail.required = m === "free";
-    if (m === "free") $("#alertBox").open = true;
-    $("#alertSum").textContent = m === "free" ? "Je huidige mailadres" : "Meldingen bij problemen (kan later)";
-    $("#alertTitle").textContent = m === "free" ? "Je huidige mailadres, voor meldingen" : "Meldingen bij problemen naar";
-    $("#alertHint").textContent = m === "free" ? "Bijvoorbeeld je Gmail. Hiermee maakt de console je gratis adres aan, en meldingen komen ook aan als je nieuwe mail nog niet werkt." : "Kies een adres buiten je nieuwe domein, zodat een melding ook aankomt als je mail stuk is.";
+    // Bij een gratis adres kiezen we zelf een vrije naam; een eigen of te kopen domein moet van jou komen.
+    if (m === "free") aanname(f.domain, naamVoorstel(f.alertEmail.value), "Een vrije naam die we voor je kozen.");
+    else geenAanname(f.domain);
+    aanname(f.mailbox, mailboxVoorstel(f.alertEmail.value), f.alertEmail.value ? "Zoals in je huidige mailadres." : "Een gangbaar adres om mee te beginnen.");
     $("#at").textContent = "@" + (full() || "…");
     $("#avail").textContent = "";
     clearTimeout(checkTimer);
@@ -499,6 +504,8 @@ function renderCreate(upgrade = false) {
   };
   f.onchange = upd;
   f.domain.oninput = upd;
+  f.mailbox.oninput = upd;
+  f.alertEmail.oninput = upd;
   upd();
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -925,9 +932,10 @@ function stepJij() {
       <fieldset class="radios">
         <label class="check"><input type="radio" name="domainMode" value="own"> Ik heb een eigen domein</label>
         ${state.dienst ? `<label class="check"><input type="radio" name="domainMode" value="buy"> Nieuw domein kopen</label>` : ""}
-        <label class="check"><input type="radio" name="domainMode" value="free"> Gratis adres</label>
+        ${DEDYN_DICHT && config.domainMode !== "free" ? "" : `<label class="check"><input type="radio" name="domainMode" value="free"> Gratis adres</label>`}
       </fieldset>
       <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
+      <label>Je e-mailadres<div class="suffix"><input name="mailbox" autocapitalize="off" required value="${esc((config.mailFrom ?? "").split("@")[0] || "post")}"><span id="at">@…</span></div></label>
       <p class="msg"></p>
       <div class="next"><button class="btn primary">Verder</button></div>
     </form>
@@ -936,12 +944,15 @@ function stepJij() {
   const mode = config.domainMode ?? "own";
   (f.querySelector(`[value="${mode}"]`) ?? f.querySelector('[value="own"]')).checked = true;
   f.domain.value = mode === "free" ? config.domain.replace(/\.dedyn\.io$/, "") : config.domain;
-  const upd = () => { const m = f.domainMode.value; $("#domTitle").textContent = m === "free" ? "Kies een naam" : "Domeinnaam"; $("#domSuffix").hidden = m !== "free"; $("#domHint").textContent = DOMAIN_HINTS[m]; };
-  f.onchange = upd;
+  const upd = () => {
+    const m = f.domainMode.value; $("#domTitle").textContent = m === "free" ? "Kies een naam" : "Domeinnaam"; $("#domSuffix").hidden = m !== "free"; $("#domHint").textContent = DOMAIN_HINTS[m];
+    const v = f.domain.value.trim().toLowerCase(); $("#at").textContent = "@" + (m === "free" && v ? v.replace(/\.dedyn\.io$/, "") + ".dedyn.io" : v || "…");
+  };
+  f.onchange = upd; f.oninput = upd;
   upd();
   f.onsubmit = async (e) => {
     e.preventDefault();
-    try { await busy($("button", f), () => api("/api/setup/domain", { method: "POST", body: { domain: f.domain.value, domainMode: f.domainMode.value } })); go("sleutel"); }
+    try { await busy($("button", f), () => api("/api/setup/domain", { method: "POST", body: { domain: f.domain.value, domainMode: f.domainMode.value, mailbox: f.mailbox.value } })); config = await api("/api/config"); go("sleutel"); }
     catch (err) { formMsg(f, err.message); }
   };
 }
@@ -956,11 +967,12 @@ function dienstLogin(bundle) {
   dienstShell(`
     <h1>Inloggen bij de dienst</h1>
     <p class="lead">We sturen je een code van zes cijfers. Een wachtwoord heb je niet nodig.</p>
-    <form class="fields" id="f"><label>E-mailadres<input type="email" name="email" required value="${esc(config.dienst?.email ?? config.alertEmail ?? "")}"></label>
+    <form class="fields" id="f"><label>E-mailadres<input type="email" name="email" required value="${esc(config.dienst?.email ?? "")}"></label>
       <p class="msg"></p><div><button class="btn primary">Stuur de code</button></div></form>
     <form class="fields" id="g" hidden><label>Code uit de mail<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
       <p class="msg"></p><div><button class="btn primary">Inloggen</button> <button type="button" class="link" id="again">Andere code sturen</button></div></form>`);
   const f = $("#f"), g = $("#g");
+  aanname(f.email, config.alertEmail, "Je meldadres. Klopt het niet, typ dan een ander.");
   f.onsubmit = async (e) => {
     e.preventDefault();
     try { await busy($("button", f), () => api("/api/dienst/login", { method: "POST", body: { email: f.email.value } })); f.hidden = true; g.hidden = false; g.code.focus(); formMsg(g, `De code is verstuurd naar ${f.email.value}.`, true); }
@@ -1036,7 +1048,8 @@ function dienstOrder(bundle) {
         <div class="row"><label>Straat<input name="street" autocomplete="address-line1"></label><label style="flex:0 0 110px">Nummer<input name="number"></label></div>
         <div class="row"><label style="flex:0 0 140px">Postcode<input name="zipcode" autocomplete="postal-code"></label><label>Plaats<input name="city" autocomplete="address-level2"></label></div>
         <div class="row"><label>Land<select name="country">${Object.entries(countries).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><label>Telefoon<input name="phone" type="tel" autocomplete="tel" placeholder="+31 6 12345678"></label></div>
-        <label>E-mailadres<input name="email" type="email" value="${esc(config.dienst?.email ?? config.alertEmail ?? "")}"></label>
+        <label>E-mailadres<input name="email" type="email" value="${esc(config.dienst?.email ?? "")}"></label>
+        <p class="muted" style="margin:0"><small>Naam, adres en telefoon vullen we niet voor je in: het register wil echte gegevens van de houder.</small></p>
       </div>
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${info?.termsUrl ? `<a href="${esc(info.termsUrl)}" target="_blank" rel="noopener">voorwaarden</a>` : "voorwaarden"}${info?.privacyUrl ? ` en de <a href="${esc(info.privacyUrl)}" target="_blank" rel="noopener">privacyverklaring</a>` : ""}</span></label>
       <p class="msg"></p>
@@ -1051,6 +1064,7 @@ function dienstOrder(bundle) {
   };
   f.onchange = upd;
   upd();
+  aanname(f.email, config.alertEmail, "Je meldadres.");
   $("#otherName")?.addEventListener("click", async () => { await api("/api/setup/domain", { method: "POST", body: { domain: `${(config.domain ?? "naam").split(".")[0]}.dedyn.io`, domainMode: "free" } }); config = await api("/api/config"); dienstOrder(bundle); });
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -1833,7 +1847,7 @@ async function renderAanbieder(msg) {
   if (a.step === "bedrijf") {
     box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Alleen een naam en je e-mailadres zijn nodig om te beginnen. De rest komt op je facturen en kan later.</p>
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"></label>
-      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? a.defaultEmail ?? "")}"></label>
+      <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"></label>
       <details ${co.kvk || co.vat || (co.address ?? []).length ? "open" : ""}><summary>Gegevens voor facturen (kan later)</summary><div class="fields" style="margin-top:10px">
       <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
       <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
@@ -1842,6 +1856,11 @@ async function renderAanbieder(msg) {
       </div></details>
       <p class="msg"></p>${nav()}</form>`;
     wire();
+    {
+      const f = $("#af"), dom = (config.domain ?? "").split(".")[0];
+      aanname(f.elements.name, dom ? `${dom.charAt(0).toUpperCase()}${dom.slice(1)} Cloud` : "Mijn Eigen Cloud", "Zo heet je Dienst in de app en in mails. Later te wijzigen bij Bedrijf.");
+      aanname(f.email, a.defaultEmail, "Je meldadres. Hier komen meldingen en de inlog voor het beheer.");
+    }
     $("#af").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
@@ -1903,7 +1922,7 @@ async function renderAanbieder(msg) {
   }
   if (a.step === "adres") {
     box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Op dit adres vinden je klanten en de app je Dienst, en log je in op het beheer.</p>
-      <label>Adres van je Dienst<input name="url" value="${esc(a.url ?? a.defaultUrl ?? "")}" placeholder="dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required></label>
+      <label>Adres van je Dienst<input name="url" value="${esc(a.url ?? "")}" placeholder="dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required></label>
       ${a.server ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
       <div id="aDns" class="fields"></div>
       <details ${a.adressen ? "open" : ""}><summary>Ook de gratis-adressendienst draaien</summary><div class="fields" style="margin-top:10px">
@@ -1917,6 +1936,7 @@ async function renderAanbieder(msg) {
       </div></details>
       <p class="msg"></p>${nav()}</form>`;
     wire();
+    aanname($("#af").url, a.defaultUrl, "Afgeleid van je eigen domein. Later te wijzigen.");
     const dnsUi = dnsChooser($("#aDns"), a, $("#af").url);
     $("#af").onsubmit = async (e) => {
       e.preventDefault();
@@ -2675,6 +2695,45 @@ async function renderKosten(msg) {
 const PW_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
 /** Een sterk wachtwoord dat je nog kunt overtypen: vier groepjes van vijf (ruim 110 bits), met hoofdletter, kleine letter en cijfer. */
+/**
+ * Een veld alvast invullen met een aanname. Het veld krijgt het label "Aanname" met uitleg; zodra je het zelf
+ * aanpast, verdwijnt dat. Een veld dat je zelf invulde, blijft zoals het is. Opnieuw aanroepen werkt een nog
+ * niet aangepaste aanname bij.
+ */
+function aanname(input, waarde, uitleg) {
+  if (!input || !waarde || (input.value.trim() && !input.classList.contains("aanname"))) return;
+  input.value = waarde;
+  input.classList.add("aanname");
+  const label = input.closest("label");
+  let tag = label?.querySelector(".aanname-tag");
+  if (label && !tag) { tag = document.createElement("small"); tag.className = "aanname-tag"; label.appendChild(tag); }
+  if (tag) tag.innerHTML = `<b>Aanname</b> ${esc(uitleg)}`;
+  if (!input.dataset.aanname) {
+    input.dataset.aanname = "1";
+    // Capture: dit gaat vóór andere input-handlers, zodat die het veld al als "zelf ingevuld" zien.
+    input.addEventListener("input", () => { input.classList.remove("aanname"); label?.querySelector(".aanname-tag")?.remove(); }, true);
+  }
+}
+
+/** Een aanname weghalen (het veld wordt weer leeg), bijvoorbeeld als hij bij een andere keuze niet meer past. */
+function geenAanname(input) {
+  if (!input?.classList.contains("aanname")) return;
+  input.value = "";
+  input.classList.remove("aanname");
+  input.closest("label")?.querySelector(".aanname-tag")?.remove();
+}
+
+/** Een vrije naam voorstellen voor een gratis adres: het begin van je mailadres als dat er is, plus een paar letters. */
+let naamStaart = null;
+function naamVoorstel(email) {
+  const rnd = naamStaart ??= Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+  const basis = String(email ?? "").split("@")[0].toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20);
+  return `${basis || "cloud"}-${rnd}`;
+}
+
+/** Het deel vóór de @ voorstellen: dat van je huidige mailadres, anders "post". */
+const mailboxVoorstel = (email) => (String(email ?? "").split("@")[0].toLowerCase().replace(/[^a-z0-9._+-]+/g, "") || "post").slice(0, 40);
+
 function makePassword() {
   const b = new Uint8Array(1);
   const pick = () => { do crypto.getRandomValues(b); while (b[0] >= 224); return PW_CHARS[b[0] % 56]; };
