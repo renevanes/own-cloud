@@ -4,7 +4,10 @@ export function createOffline({ api, esc, section }) {
   async function start() {
     if (!navigator.serviceWorker) return;
     if (!starting) starting = navigator.serviceWorker.register("/sw.js").then(async (r) => { registration = r; await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+      if (!navigator.serviceWorker.controller) await new Promise((resolve) => {
+        // Nam de worker de andere pagina's al over net voordat deze pagina erbij kwam, dan komt dit bericht nooit: niet eeuwig wachten (uitloggen wacht hierop).
+        navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }); setTimeout(resolve, 2000);
+      });
       setInterval(() => { if (navigator.onLine) message("sync").catch(() => {}); }, 60_000);
     });
     await starting; update();
