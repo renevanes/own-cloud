@@ -151,3 +151,10 @@ test("the error log shows what the phone sent, groups repeats, and reports scree
   await expect.poll(() => page.evaluate(() => (window as any).gemeld.length)).toBeGreaterThan(0);
   const gemeld = await page.evaluate(() => (window as any).gemeld); expect(gemeld.every((t: string) => t.startsWith("TypeError: Cannot read") && t.includes("Scherm: #instellingen/fouten"))).toBeTruthy();
 });
+
+test("logging out works when the offline worker is active but never took over this page", async ({ page }) => {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.addInitScript(() => Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }));
+  await page.reload(); await expect(page.locator("#app")).toBeVisible();
+  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+});
