@@ -37,6 +37,9 @@ export interface NodeRow {
   join_token_hash: string | null; monthly_cost: number | null; created: number; updated: number; last_error: string | null;
 }
 
+/** Instelling met net toegevoegde opslag die nog gevuld en getest moet worden. */
+const NEW_STORES = "new_stores";
+type AdminUpdate = { stores?: ClusterConfig["stores"]; providers?: ClusterConfig["providers"]; dns?: ClusterConfig["dns"]; placement?: unknown; settings?: Record<string, string> };
 const SHA_IN_NAME = /(?:^|\/)([0-9a-f]{64})(?:\.[a-z0-9]+)?$/;
 
 export class ClusterService {
@@ -191,9 +194,12 @@ export class ClusterService {
         return false;
       }
       if (!peerDurable) {
-        await this.uploadSegments();
-        for (const store of this.stores) if ((this.storeProgress.get(store.name) ?? 0) >= seq && !(await listChain(store)).snapshots.length) await this.snapshot([store]);
-        return this.stores.some((s) => (this.storeProgress.get(s.name) ?? 0) >= seq && this.raft.isLeader());
+        // Eén veilige kopie is genoeg voor de bevestiging; de andere opslagplaatsen volgen in de hoofdlus.
+        await this.uploadSegments(seq);
+        const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
+        if (!store) return false;
+        if (!(await listChain(store)).snapshots.length) await this.snapshot([store]);
+        return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
       }
       return true;
     };
@@ -311,6 +317,7 @@ export class ClusterService {
 
     if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
     if (this.due("snapshotCheck", 60_000) && Date.now() - this.lastSnapshotAt > pol.snapshotEveryHours * 3600e3) await this.snapshot();
+    await this.fetchSome(); // na herstel: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     await this.uploadBlobs();
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
@@ -320,6 +327,7 @@ export class ClusterService {
     if (this.manifestDirty || this.due("manifest", 60_000)) await this.writeManifest();
     if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch(() => {});
     if (this.due("reconcile", 12 * 3600e3)) await this.reconcileBlobs();
+    if (this.getSetting(NEW_STORES) && this.due("newStores", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await this.fillNewStores();
     if (this.due("purge", 3600e3)) this.purgeTrash();
     if (this.due("zombies", 30 * 60_000)) await this.cleanupZombies();
     if (!this.healthRunning && this.due("health", 15 * 60_000)) {
@@ -381,6 +389,8 @@ export class ClusterService {
           const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
           up.run("cluster_policy", JSON.stringify({ ...cur, placement: this.cfg.policy.placement, minDataNodes: this.cfg.policy.minDataNodes, witnesses: this.cfg.policy.witnesses }));
           for (const [k, v] of Object.entries(ov.settings ?? {})) up.run(k, v);
+          // Een van deze opslagplaatsen kan leeg zijn: vullen zodra alle bestanden terug zijn.
+          up.run(NEW_STORES, JSON.stringify({ names: this.cfg.stores.map((s) => s.name), at: Date.now() }));
         })();
         this.adminV = Number(JSON.parse(this.getSetting("admin_config")!).v);
         delete this.cfg.adminOverride;
@@ -418,20 +428,33 @@ export class ClusterService {
 
   // ───────── Wijzigingen en snapshots naar opslag ─────────
 
-  async uploadSegments() {
+  /**
+   * Een opslag die net een fout gaf, slaan we op de achtergrond even over. Zo houdt een storing bij de ene opslag het
+   * bijwerken van de andere niet op.
+   */
+  private storePause = new Map<string, number>();
+  private pauseStore(name: string) { this.storePause.set(name, Date.now() + (process.env.CLUSTER_FAST === "1" ? 1000 : 60_000)); }
+  private paused(name: string) { return (this.storePause.get(name) ?? 0) > Date.now(); }
+
+  /** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
+  async uploadSegments(upTo?: number) {
     const db = this.db!;
-    for (const s of this.stores) {
+    const order = [...this.stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"));
+    for (const s of order) {
+      if (upTo !== undefined && order.some((x) => (this.storeProgress.get(x.name) ?? 0) >= upTo)) break;
+      if (upTo === undefined && this.paused(s.name)) continue;
       const from = this.storeProgress.get(s.name) ?? 0;
       const entries = entriesAfter(db, from, 2000);
       if (!entries.length) continue;
-      if (entries[0].seq !== from + 1) {
-        // Onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
+      if (!from || entries[0].seq !== from + 1) {
+        // Nieuwe opslag, of onze log begint later dan wat deze opslag mist: een volledige back-up vult het gat.
         await this.snapshot([s]);
         continue;
       }
       const res = await uploadSegment([s], this.keys.db!, entries);
       const err = res.get(s.name);
       if (err) {
+        this.pauseStore(s.name);
         if (this.due(`storeErr:${s.name}`, 10 * 60_000)) this.event("store", `Upload naar ${s.name} mislukt: ${err.message}`, "warn");
       } else this.storeProgress.set(s.name, entries[entries.length - 1].seq);
     }
@@ -449,6 +472,7 @@ export class ClusterService {
         this.storeProgress.set(s.name, Math.max(this.storeProgress.get(s.name) ?? 0, snap.seq));
         ok++;
       } catch (e) {
+        this.pauseStore(s.name);
         this.event("snapshot", `Snapshot naar ${s.name} mislukt: ${(e as Error).message}`, "warn");
       }
     }
@@ -464,9 +488,18 @@ export class ClusterService {
 
   // ───────── Bestanden ─────────
 
+  private blobRetry = new Map<string, number>();
   async uploadBlobs(max = 20) {
     const db = this.db!;
-    const rows = db.prepare("SELECT rel FROM blob_queue ORDER BY added LIMIT ?").all(max) as { rel: string }[];
+    // Wat ergens niet lukte, wacht even: zo houden die bestanden nieuwere niet tegen.
+    const now = Date.now();
+    for (const [rel, until] of this.blobRetry) if (until <= now) this.blobRetry.delete(rel);
+    const rows: { rel: string }[] = [];
+    for (const r of db.prepare("SELECT rel FROM blob_queue ORDER BY added").iterate() as Iterable<{ rel: string }>) {
+      if (this.blobRetry.has(r.rel)) continue;
+      rows.push(r);
+      if (rows.length >= max) break;
+    }
     await Promise.all(rows.map(async ({ rel }) => {
       const abs = path.join(this.dataDir, rel);
       if (!fs.existsSync(abs)) {
@@ -479,15 +512,18 @@ export class ClusterService {
       const size = fs.statSync(abs).size;
       let allOk = true;
       for (const s of this.stores) {
+        if (this.paused(s.name)) { allOk = false; continue; }
         try {
           if (await s.head(`blobs/${rel}`)) continue;
           await s.put(`blobs/${rel}`, fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs!)), encryptedSize(size));
         } catch (e) {
           allOk = false;
+          this.pauseStore(s.name);
           if (this.due(`blobErr:${s.name}`, 10 * 60_000)) this.event("store", `Bestand naar ${s.name} mislukt: ${(e as Error).message}`, "warn");
         }
       }
       if (allOk) db.prepare("DELETE FROM blob_queue WHERE rel = ?").run(rel);
+      else this.blobRetry.set(rel, Date.now() + (process.env.CLUSTER_FAST === "1" ? 1000 : 60_000));
     }));
   }
 
@@ -525,11 +561,17 @@ export class ClusterService {
     for (const rel of this.referencedBlobs()) if (!fs.existsSync(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
   }
 
+  private fetchPause = 0;
   private async fetchSome() {
+    if (!this.fetchQueue.size || this.fetchPause > Date.now()) return;
     const batch = [...this.fetchQueue].slice(0, 8);
-    await Promise.all(batch.map(async (rel) => {
-      if (await this.fetchBlob(rel)) this.fetchQueue.delete(rel);
+    const ok = await Promise.all(batch.map(async (rel) => {
+      const got = await this.fetchBlob(rel);
+      this.fetchQueue.delete(rel);
+      if (!got) this.fetchQueue.add(rel); // achteraan: wat nergens te vinden is, houdt de rest niet tegen
+      return got;
     }));
+    if (!ok.some(Boolean)) this.fetchPause = Date.now() + 5000;
   }
 
   /** Haalt een bestand op bij de leider of uit de opslag, ontsleutelt en controleert de hash. */
@@ -579,20 +621,41 @@ export class ClusterService {
     return false;
   }
 
-  private async reconcileBlobs() {
+  /**
+   * Net toegevoegde opslag: alle bestanden erheen kopiëren. Is alles er, dan meteen één keer testen of terugzetten uit
+   * elke opslag werkt; daarna gebeurt dat elke week. De stand staat in de database en overleeft dus een herstart.
+   */
+  private async fillNewStores() {
+    let n: { names: string[]; at: number };
+    try { n = JSON.parse(this.getSetting(NEW_STORES)!); } catch { n = { names: [], at: 0 }; }
+    const known = n.names.filter((x) => this.stores.some((s) => s.name === x));
+    if (known.some((x) => !this.storeProgress.get(x)) || this.blobQueueLength()) return;
+    // Bestanden die nergens meer te vinden zijn, houden de test hooguit een dag op.
+    if (this.fetchQueue.size && Date.now() - n.at < 864e5) return;
+    if (!(await this.reconcileBlobs(known)) || this.blobQueueLength()) return;
+    if (known.length) createJob(this, "drill", {});
+    this.setSettingRaw(NEW_STORES, "");
+  }
+
+  /** Geeft false als een opslag niet te controleren was. `fresh`: opslag die net is toegevoegd en dus nog leeg mag zijn. */
+  private async reconcileBlobs(fresh: string[] = []): Promise<boolean> {
     const db = this.db!;
     const refs = new Set(this.referencedBlobs());
+    let ok = true;
     for (const s of this.stores) {
       try {
         const have = new Set((await s.list("blobs/")).map((o) => o.key.slice(6)));
         const ins = db.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)");
         let n = 0;
         for (const r of refs) if (!have.has(r) && fs.existsSync(path.join(this.dataDir, r))) { ins.run(r, Date.now()); n++; }
-        if (n) this.event("reconcile", `${n} bestanden ontbraken in ${s.name}; worden opnieuw geüpload`, "warn");
+        if (n && fresh.includes(s.name)) this.event("reconcile", `${n} bestanden worden gekopieerd naar de nieuwe opslag ${s.name}`);
+        else if (n) this.event("reconcile", `${n} bestanden ontbraken in ${s.name}; worden opnieuw geüpload`, "warn");
       } catch (e) {
+        ok = false;
         this.event("reconcile", `Controle ${s.name} mislukt: ${(e as Error).message}`, "warn");
       }
     }
+    return ok;
   }
 
   private purgeTrash() {
@@ -720,23 +783,7 @@ export class ClusterService {
       }
       case "adminConfig": {
         // Wijzigingen uit de beheerconsole (opslag, aanbieders, DNS, plaatsing, mailinstellingen).
-        if (!this.raft.isLeader() || !this.db) return { ok: false, error: "geen leider" };
-        if (!this.cfg.masterKey || !verifyAdminProof(this.cfg.masterKey, m.update, m.proof as { ts: number; mac: string })) return { ok: false, error: "niet ondertekend" };
-        const u = m.update as { stores?: unknown; providers?: unknown; dns?: unknown; placement?: unknown; settings?: Record<string, string> };
-        const up = this.db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-        this.db.transaction(() => {
-          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: u.stores, providers: u.providers, dns: u.dns }));
-          if (u.placement) {
-            const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
-            cur.placement = u.placement;
-            up.run("cluster_policy", JSON.stringify(cur));
-          }
-          for (const [k, v] of Object.entries(u.settings ?? {})) up.run(k, v);
-        })();
-        await this.applyAdminConfig();
-        this.dnsDirty = true;
-        this.event("config", "Instellingen bijgewerkt vanuit de beheerconsole");
-        return { ok: true };
+        return this.adminConfig(m.update as AdminUpdate, m.proof as { ts: number; mac: string });
       }
       case "setPolicy": {
         if (!this.raft.isLeader() || !this.db) return { ok: false, error: "geen leider" };
@@ -846,6 +893,29 @@ export class ClusterService {
   }
 
   // ───────── Gezondheid ─────────
+
+  /** Ondertekende wijziging van de beheerinstellingen. Wat er niet in staat, blijft zoals het is. */
+  async adminConfig(u: AdminUpdate, proof: { ts: number; mac: string } | undefined): Promise<{ ok: boolean; error?: string }> {
+    if (!this.raft.isLeader() || !this.db) return { ok: false, error: "geen leider" };
+    if (!this.cfg.masterKey || !verifyAdminProof(this.cfg.masterKey, u, proof)) return { ok: false, error: "niet ondertekend" };
+    const stores = u.stores ?? this.cfg.stores;
+    const added = stores.filter((s) => !this.stores.some((x) => x.name === s.name)).map((s) => s.name);
+    const up = this.db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+    this.db.transaction(() => {
+      up.run("admin_config", JSON.stringify({ v: Date.now(), stores, providers: u.providers ?? this.cfg.providers, dns: u.dns ?? this.cfg.dns }));
+      if (added.length) up.run(NEW_STORES, JSON.stringify({ names: added, at: Date.now() }));
+      if (u.placement) {
+        const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
+        cur.placement = u.placement;
+        up.run("cluster_policy", JSON.stringify(cur));
+      }
+      for (const [k, v] of Object.entries(u.settings ?? {})) up.run(k, v);
+    })();
+    await this.applyAdminConfig();
+    this.dnsDirty = true;
+    this.event("config", added.length ? `Opslag ${added.join(", ")} toegevoegd; je gegevens worden erheen gekopieerd` : "Instellingen bijgewerkt vanuit de beheerconsole");
+    return { ok: true };
+  }
 
   healthInfo(): health.ClusterInfo {
     const pol = this.policy();
@@ -1008,7 +1078,9 @@ export class ClusterService {
   async writeManifest(state: "awake" | "asleep" = "awake", topology?: unknown[]) {
     const body = sealJson(this.keys.manifest!, this.manifest(state, topology), "manifest");
     let ok = 0;
-    for (const s of this.stores) await s.put("manifest.enc", body).then(() => ok++, () => {});
+    // Back-upopslag bewaart elke versie: zonder nieuws hooguit eens per uur schrijven.
+    const all = this.manifestDirty || state === "asleep" || this.due("manifestBackup", 3600e3);
+    for (const s of this.stores) if (all || s.purpose !== "backup") await s.put("manifest.enc", body).then(() => ok++, () => {});
     if (ok) this.manifestDirty = false;
     return ok;
   }

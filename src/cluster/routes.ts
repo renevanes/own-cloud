@@ -5,6 +5,7 @@ import { choosePlacement, createJob, type JobType } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
+import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
 
 let svc: ClusterService | null = null;
@@ -18,6 +19,18 @@ export function clusterRoutes(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => {
     // Servers en back-ups beheren: alleen de eigenaar.
     if (req.url.startsWith("/api/cluster")) return requireOwner(req, reply);
+  });
+
+  /**
+   * Opslag wijzigen vanuit "Mijn cloud" (GitHub), via het gewone webadres: de clusterpoort is van buiten niet altijd
+   * bereikbaar. Geen login maar een handtekening met de hoofdsleutel, net als op de clusterpoort (admin.ts, adminProof).
+   */
+  app.post<{ Body: { stores?: StoreConfig[]; proof?: { ts: number; mac: string } } }>("/cluster-beheer/opslag", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+    if (!svc?.db || !svc.raft.isLeader()) return reply.code(503).send({ error: "Geen leider" });
+    const { stores, proof } = req.body ?? {};
+    if (!Array.isArray(stores) || !stores.length || typeof proof?.ts !== "number" || typeof proof.mac !== "string") return reply.code(400).send({ error: "Onvolledig" });
+    const r = await svc.adminConfig({ stores }, proof);
+    return r.ok ? r : reply.code(403).send({ error: r.error });
   });
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */

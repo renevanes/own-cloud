@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -170,12 +171,24 @@ export class S3Store implements ObjectStore {
   }
 
   async put(key: string, body: Buffer | Readable, size?: number) {
-    // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
+    // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud eerst helemaal gelezen zijn.
+    if (!Buffer.isBuffer(body) && this.purpose === "backup" && (size === undefined || size > 8 * 1024 ** 2)) return this.putSpooled(key, body);
     if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
     const extra: Record<string, string> = Buffer.isBuffer(body) ? { "content-md5": crypto.createHash("md5").update(body).digest("base64") } : {};
     const r = await this.req("PUT", key, {}, body, size, extra);
     const text = await r.body.text();
     if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+  }
+  /** Grote bestanden (video's, de database) via een tijdelijk bestand: een kleine server heeft er het geheugen niet voor. */
+  private async putSpooled(key: string, body: Readable) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "s3-"));
+    try {
+      const file = path.join(dir, "body"), md5 = crypto.createHash("md5");
+      await pipeline(body, async function* (src) { for await (const c of src) { md5.update(c as Buffer); yield c; } }, fs.createWriteStream(file));
+      const r = await this.req("PUT", key, {}, fs.createReadStream(file), fs.statSync(file).size, { "content-md5": md5.digest("base64") });
+      const text = await r.body.text();
+      if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   async get(key: string) {
     const r = await this.req("GET", key);

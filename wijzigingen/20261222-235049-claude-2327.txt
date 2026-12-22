@@ -1,0 +1,3 @@
+Je cloud kan een extra back-up bij een andere aanbieder bijhouden, waarin niets binnen 30 dagen te wissen is. Na het toevoegen kopieert hij alles en test hij zelf of terugzetten werkt.
+Je kunt het terugzetten van je hele cloud echt oefenen op een tijdelijke server, zonder dat je eigen cloud er iets van merkt.
+Een storing bij één back-upplek houdt je cloud en de andere back-up niet meer op.

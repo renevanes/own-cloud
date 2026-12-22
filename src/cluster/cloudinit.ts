@@ -75,6 +75,31 @@ ${allowedPrefix ? updaterInstall(allowedPrefix, c.clusterPort) : "# geen updates
 `;
 }
 
+/**
+ * De tijdelijke server van een oefening (oefening.ts): laat niets van buiten toe, zet de back-up terug, bewaart de uitslag
+ * en gaat uit. Mislukt het weghalen, dan staat hij na anderhalf uur in elk geval uit.
+ */
+export function oefeningUserData(image: string, url: string, token: string) {
+  return `#!/bin/bash
+# Eigen Cloud — oefening: terugzetten uit de back-up op een tijdelijke server
+set -uo pipefail
+shutdown -P +90
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y && apt-get install -y ca-certificates curl ufw
+ufw default deny incoming; ufw --force enable
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+umask 077
+mkdir -p /opt/oefening
+cat > /opt/oefening/env <<'EOF'
+OEFENING_URL=${url}
+OEFENING_TOKEN=${token}
+EOF
+docker run --rm --env-file /opt/oefening/env -v /opt/oefening/data:/data ${image} node dist/cluster/oefening.js
+rm -rf /opt/oefening
+shutdown -P now
+`;
+}
+
 /** Alleen images uit dezelfde registry-map mogen via een update binnenkomen (bijv. "ghcr.io/renevanes/"). */
 export function updatePrefix(ref: string | undefined): string | null {
   const m = /^([a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/(?:[a-z0-9._-]+\/)*)[a-z0-9._-]+(?:[:@].*)?$/.exec(ref ?? "");

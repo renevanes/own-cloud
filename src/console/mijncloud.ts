@@ -17,21 +17,28 @@ import { desecApi } from "../cluster/adapters/desec.js";
 import { sleep } from "../cluster/adapters/http.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
-import { provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
-import { DEFAULT_POLICY } from "../cluster/config.js";
-import { open, randomKeyHex, seal } from "../cluster/crypto.js";
+import { adminProof, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
+import { chainHealth, listChain } from "../cluster/backup.js";
+import { oefeningUserData } from "../cluster/cloudinit.js";
+import { DEFAULT_POLICY, keysFor } from "../cluster/config.js";
+import { open, openJson, randomKeyHex, seal, sealJson } from "../cluster/crypto.js";
+import { oefenSleutel, type OefenOpdracht, type OefenUitslag } from "../cluster/oefening.js";
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
+import { ExtraOpslag, type ScalewaySleutels } from "./extraopslag.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw";
+export const ACTIES = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "oefenen"] as const;
+export type Actie = (typeof ACTIES)[number];
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
   /** Leeg: je zet zelf één DNS-regel; de cloud haalt zijn certificaat dan over poort 80. */
   desecToken?: string;
   wachtwoord: string;
+  /** Voor de extra back-up bij Scaleway (actie back-up), en om die terug te vinden als bij UpCloud alles weg is. */
+  scaleway?: ScalewaySleutels;
   /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC. */
   domein?: string;
   /** Deel vóór de @ van je adres. */
@@ -40,6 +47,7 @@ export interface Opties {
   log: (regel: string) => void;
   /** Voor tests. */
   opslagUrl?: (adres: string) => string;
+  extraUrl?: () => string;
   vraag?: (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<Antwoord>;
   webserver?: (ip: string, host: string) => Promise<boolean>;
   zoekAdres?: (host: string) => Promise<string[]>;
@@ -47,6 +55,7 @@ export interface Opties {
   maxWachtMs?: number;
 }
 
+const tijd = (ts: number) => new Date(ts).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" });
 const SLEUTEL = "beheer/sleutel.json";
 const SCRYPT = { N: 1 << 17, r: 8, p: 1 };
 const afleiden = (ww: string, salt: Buffer, k: { N: number; r: number; p: number }) =>
@@ -157,10 +166,21 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   const beheer = opslagConfig(await opslag.nieuweSleutel(plek.uuid, "beheer"));
   try {
     const store = makeStore(beheer);
-    const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
+    let verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
+    // Niets bij UpCloud (nieuw account, of alles weg), maar wel een extra back-up elders: dan komt de cloud daaruit terug.
+    const extra = o.scaleway ? new ExtraOpslag(o.scaleway, o.log, wacht, o.extraUrl) : null;
+    const redding = !verpakt && actie === "opzetten" ? await extra?.zoek() ?? null : null;
+    if (redding && (verpakt = await makeStore(redding).getBuffer(SLEUTEL))) o.log("  Bij UpCloud staat geen back-up; je cloud komt terug uit de extra back-up bij Scaleway");
     const masterKey = verpakt ? openSleutel(verpakt, o.wachtwoord) : null;
     // Vorige keer gestopt tussen de sleutel en de configuratie? Dan verder met dezelfde sleutel.
-    const c = masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
+    const uitRedding = !!redding && !!masterKey;
+    const c = uitRedding ? ((await recoverAdminConfig(masterKey, redding)) as AdminConfig)
+      : masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
+    if (c && uitRedding) {
+      // De oude opslag bij UpCloud bestaat niet meer: een lege nieuwe ervoor in de plaats, die de cloud zelf weer vult.
+      c.stores = [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud")), c.stores.find((s) => s.bucket === redding.bucket) ?? redding];
+      await store.put(SLEUTEL, verpakt!);
+    }
     const manifest = c ? await readManifest(c) : null;
 
     const domein = actie === "status" && c ? c.domain! : await kiesDomein(o, c?.domain);
@@ -213,12 +233,49 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
         }
       } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
     }
+    if (actie === "back-up") {
+      if (!c || !masterKey || !verpakt) throw new Error("Er is nog geen cloud. Kies eerst 'opzetten'.");
+      if (!extra) throw new Error("De secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY ontbreken");
+      const ip = ipVan(manifest) ?? c.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
+      if (!ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
+      const nieuw = await extra.zorgVoor(c.stores.find((s) => s.name === extra.naam));
+      const elders = makeStore(nieuw);
+      // De herstelsleutel (versleuteld met CLOUD_WACHTWOORD) hoort erbij: zonder die sleutel is de back-up onleesbaar.
+      if (!(await elders.getBuffer(SLEUTEL))?.equals(verpakt)) await elders.put(SLEUTEL, verpakt);
+      if (openSleutel((await elders.getBuffer(SLEUTEL))!, o.wachtwoord) !== masterKey) throw new Error("De herstelsleutel kon niet veilig bij Scaleway worden bewaard");
+      const stores = JSON.parse(JSON.stringify([...c.stores.filter((s) => s.name !== extra.naam), nieuw])) as StoreConfig[];
+      const r = await vraag(ip, host, "/cluster-beheer/opslag", { stores, proof: adminProof(masterKey, { stores }) });
+      if (r.status === 404) throw new Error("Je cloud draait nog een versie die dit niet kan. Kies eerst 'bijwerken'.");
+      if (r.status !== 200) throw new Error(`Je cloud nam de extra back-up niet over (${r.status})`);
+      c.stores = stores;
+      if ((await saveAdminCopy(c)) < stores.length) throw new Error("De instellingen konden niet overal worden bewaard. Kies opnieuw 'back-up'.");
+      await extra.opruimen().catch(() => o.log("! Een oude sleutel bij Scaleway kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+      stap("Je cloud schrijft nu ook naar Scaleway");
+      o.log("  Alles kopiëren en testen of terugzetten werkt");
+      const eind = Date.now() + (o.maxWachtMs ?? 45 * 60_000);
+      for (;;) {
+        const test = await getest(c, elders);
+        if (test) {
+          if (!test.goed) throw new Error("De test van de back-ups is mislukt. Kijk in de app bij Gezondheid wat er mis is.");
+          stap("Getest: je cloud kan worden teruggezet uit elke opslag apart");
+          return { domein, draait: true };
+        }
+        if (Date.now() > eind) { o.log("○ Het kopiëren loopt nog. Je cloud gaat vanzelf door; kies later 'status'."); return { domein, draait: true }; }
+        await sleep(wacht);
+      }
+    }
+    if (actie === "oefenen") {
+      if (!c || !masterKey) throw new Error("Er is nog geen cloud. Kies eerst 'opzetten'.");
+      await oefenen(c, masterKey, store);
+      return { domein, draait: true };
+    }
     if (actie === "status" || (actie === "opzetten" && bestaand.length)) {
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       const ok = await leeft(ip);
-      if (manifest) o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
+      if (manifest) o.log(`  Laatste back-up: ${tijd(manifest.updated)}`);
       const versie = ok ? (await vraag(ip!, host, "/api/login/info").catch(() => null))?.json?.version : null;
       if (versie) o.log(`  Versie ${versie}`);
+      if (c) await extraStand(c);
       const wachtOpDns = !ok && !!ip && !c?.dns.length && await webserver(ip, host);
       if (wachtOpDns && await dnsKlopt(host, ip)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Je cloud probeert het vanzelf opnieuw; met 'herstarten' gaat dat meteen.");
       else if (wachtOpDns) dnsUitleg();
@@ -246,7 +303,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     // DNS die je in de app bij een andere aanbieder koppelde, blijft staan.
     const eigenDns = !!c && c.dns.some((d) => d.type !== "desec" || !!d.api);
     const andereDns = !!c && !eigenDns && (c.dns[0]?.token ?? "") !== (o.desecToken ?? "");
-    const gewijzigd = !!c && (anderAdres || andereDns || c.providers.upcloud?.token !== o.upcloudToken);
+    const gewijzigd = !!c && (uitRedding || anderAdres || andereDns || c.providers.upcloud?.token !== o.upcloudToken);
     if (anderAdres || andereDns) Object.assign(cfg, adres(domein));
     if (gewijzigd) cfg.providers = { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...velden } };
     await saveAdminCopy(cfg);
@@ -283,6 +340,72 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     return { domein, draait: true };
   } finally {
     await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+  }
+
+  /** Is terugzetten getest sinds deze opslag zijn eerste volledige back-up kreeg? */
+  async function getest(c: AdminConfig, elders: ObjectStore): Promise<{ goed: boolean; ts: number } | null> {
+    try {
+      const { snapshots } = await listChain(elders);
+      const d = (await readManifest(c))?.lastDrill;
+      return snapshots.length && d && d.ts > Math.min(...snapshots.map((s) => s.ts)) ? { goed: /geslaagd/.test(d.message), ts: d.ts } : null;
+    } catch { return null; }
+  }
+
+  async function extraStand(c: AdminConfig) {
+    const elders = c.stores.find((s) => s.purpose === "backup");
+    if (!elders) return o.log("○ Nog geen extra back-up bij een andere aanbieder. Kies 'back-up' om die te maken.");
+    try {
+      const s = makeStore(elders), hoofd = c.stores.find((x) => x.purpose === "replica");
+      const [hier, daar, test] = await Promise.all([hoofd ? chainHealth(makeStore(hoofd)).catch(() => null) : null, chainHealth(s), getest(c, s)]);
+      const bij = daar.recoverable > 0 && (!hier || hier.recoverable - daar.recoverable < 200);
+      o.log(`${bij ? "✓" : "✗"} Extra back-up bij een andere aanbieder: ${bij ? "helemaal bij" : "loopt achter"}${test ? `; terugzetten ${test.goed ? "getest" : "mislukte bij de test"} op ${tijd(test.ts)}` : "; terugzetten nog niet getest"}`);
+    } catch { o.log("✗ De extra back-up bij een andere aanbieder is nu niet te lezen"); }
+  }
+
+  /** De back-up echt terugzetten op een tijdelijke server; zie src/cluster/oefening.ts. */
+  async function oefenen(c: AdminConfig, masterKey: string, store: ObjectStore) {
+    const label = `${cluster}-oefening`;
+    const opruimen = async () => {
+      for (const s of await servers.list(label)) await servers.destroy(s.serverId);
+      if ((await servers.list(label)).length) throw new Error("De tijdelijke server kon niet worden weggehaald. Haal hem weg in UpCloud Hub bij Servers.");
+    };
+    await opruimen();
+    const maat = pickSize(await upc.servers!.fetchSizes(velden, regio), "data");
+    if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de tijdelijke server");
+    const id = crypto.randomBytes(4).toString("hex"), token = crypto.randomBytes(32).toString("hex");
+    const heen = `bootstrap/oefening-${id}.enc`, terug = `bootstrap/oefening-${id}.uitslag`;
+    const keys = keysFor({ masterKey }), geheim = oefenSleutel(token);
+    const opdracht: OefenOpdracht = {
+      dbKey: keys.db!.toString("hex"), blobsKey: keys.blobs!.toString("hex"), appEnv: c.appEnv,
+      // Bij UpCloud met de tijdelijke sleutel van deze keer, die straks vervalt.
+      stores: c.stores.map((s) => (s.endpoint === beheer.endpoint && s.bucket === beheer.bucket ? { ...s, accessKey: beheer.accessKey, secretKey: beheer.secretKey } : s)),
+      uitslagUrl: store.presignPut!(terug, 7200)!,
+    };
+    let uitslag: OefenUitslag | null = null;
+    try {
+      await store.put(heen, sealJson(geheim, opdracht, "oefening"));
+      await servers.create({ cluster: label, nodeId: `o-${id}`, kind: "data", region: regio, size: maat.size, userData: oefeningUserData((c.image as { ref?: string }).ref ?? "ghcr.io/renevanes/eigen-cloud:latest", store.presignGet(heen, 7200), token) });
+      stap("Tijdelijke server gemaakt; je echte cloud draait gewoon door");
+      o.log("  Je cloud daar terugzetten uit elke back-up (meestal 5 tot 15 minuten)");
+      const eind = Date.now() + (o.maxWachtMs ?? 60 * 60_000);
+      while (!uitslag) {
+        const buf = await store.getBuffer(terug).catch(() => null);
+        if (buf) uitslag = openJson<OefenUitslag>(geheim, buf, "oefening-uitslag");
+        else if (Date.now() > eind) throw new Error("De oefening duurde te lang en is gestopt. Je echte cloud heeft er niets van gemerkt.");
+        else await sleep(wacht);
+      }
+    } finally {
+      for (const k of [heen, terug]) await store.delete(k).catch(() => {});
+      await opruimen();
+      stap("Tijdelijke server weer weggehaald");
+    }
+    for (const s of uitslag.stores) {
+      const plek = s.name.startsWith("upcloud") ? "UpCloud" : s.name.startsWith("scaleway") ? "Scaleway" : "een andere opslag";
+      // De echte foutmelding kan namen van bestanden bevatten; dit logboek is openbaar.
+      if (s.ok) stap(`Teruggezet uit ${plek} in ${s.seconds < 90 ? `${s.seconds} seconden` : `${Math.round(s.seconds / 60)} minuten`}: alles tot ${tijd(s.upTo ?? 0)}, alle bestanden kloppen en de app werkt ermee`);
+      else o.log(`✗ Terugzetten uit ${plek} lukte niet: ${s.missing || s.damaged ? "er ontbreken bestanden of ze zijn beschadigd" : s.upTo && !s.app ? "de app start niet met de teruggezette gegevens" : "de back-up is niet te lezen"}`);
+    }
+    if (!uitslag.stores.length || uitslag.stores.some((s) => !s.ok)) throw new Error("De oefening is niet helemaal gelukt");
   }
 
   async function dnsKlopt(host: string, ip: string) {

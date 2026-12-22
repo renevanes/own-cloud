@@ -1,7 +1,7 @@
 /**
  * Mijn cloud opzetten, bekijken of opnieuw starten; zie MIJN-CLOUD.md. Draait in GitHub ("Mijn cloud"), of zelf:
  *
- *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|bijwerken|herstarten|opnieuw
+ *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|bijwerken|herstarten|opnieuw|back-up|oefenen
  *
  * De logboeken van GitHub zijn openbaar: er komen geen adressen, IP-adressen of sleutels in.
  */
@@ -12,13 +12,13 @@ import os from "node:os";
 import path from "node:path";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mijn-cloud-"));
-const { mijnCloud } = await import("../src/console/mijncloud.js");
+const { mijnCloud, ACTIES } = await import("../src/console/mijncloud.js");
 
 const env = (k: string) => process.env[k]?.trim() || "";
-const actie = process.argv[2] ?? "status";
+const actie = ACTIES.find((a) => a === (process.argv[2] ?? "status"));
 const verberg = (s: string) => {
-  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
-  return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••").replace(/[a-z0-9.-]+\.(dedyn\.io|upcloudobjects\.com)/gi, "•••");
+  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "CLOUD_DOMEIN", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"]) if (env(k)) s = s.split(env(k)).join("•••");
+  return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••").replace(/[a-z0-9.-]+\.(dedyn\.io|upcloudobjects\.com|scw\.cloud)/gi, "•••").replace(/mijn-cloud-backup-[0-9a-f]+/g, "•••");
 };
 /**
  * Wat je voor de DNS-regel nodig hebt (IP-adres, nameservers van het domein, waar de naam nu heen wijst), versleuteld met de
@@ -37,9 +37,11 @@ async function dnsGegevens(ip: string, domein: string) {
 }
 let code = 0;
 try {
-  if (actie !== "opzetten" && actie !== "status" && actie !== "bijwerken" && actie !== "herstarten" && actie !== "opnieuw") throw new Error("Kies opzetten, status, bijwerken, herstarten of opnieuw");
+  if (!actie) throw new Error(`Kies ${ACTIES.join(", ")}`);
+  if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const r = await mijnCloud(actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"),
+    ...(env("SCALEWAY_ACCESS_KEY") ? { scaleway: { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } } : {}),
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
     log: (s) => console.log(verberg(s)),
   });
