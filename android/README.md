@@ -2,6 +2,10 @@
 
 Een app voor je eigen cloud, zonder Google Play-diensten of Firebase. Twee delen:
 
+**Eerste start** — is bij het bouwen een cloud gekozen (`EIGEN_CLOUD_URL`, alleen het adres; zie [MIJN-CLOUD.md](../MIJN-CLOUD.md)),
+dan gaat de app daar meteen heen en hoef je alleen in te loggen. Met *Iets anders kiezen*, of *terug* vanaf het inlogscherm, verbind
+je met een andere cloud, zet je er zelf een op of word je aanbieder. Pas na het inloggen is de telefoon gekoppeld.
+
 **Je cloud** — mail, agenda en foto's (dezelfde schermen als in de browser), plus wat alleen een app kan:
 
 | | |
