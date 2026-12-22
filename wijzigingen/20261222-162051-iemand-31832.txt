@@ -1,3 +1,0 @@
-Mail naar buiten staat uit zolang je geen mailserver hebt ingesteld. Aanzetten kan alleen de eigenaar, met zijn wachtwoord, bij Instellingen, Mail.
-Per gebruiker kun je hooguit 100 ontvangers per uur en 300 per dag buiten je cloud mailen, zodat niemand je cloud kan gebruiken om te spammen.
-Wachtwoorden raden wordt ook tegengehouden als iemand het vanaf veel adressen tegelijk probeert.
