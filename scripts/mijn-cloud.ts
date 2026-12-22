@@ -1,7 +1,7 @@
 /**
  * Mijn cloud opzetten, bekijken of opnieuw starten; zie MIJN-CLOUD.md. Draait in GitHub ("Mijn cloud"), of zelf:
  *
- *   UPCLOUD_TOKEN=… DESEC_TOKEN=… CLOUD_WACHTWOORD=… npm run mijn-cloud -- opzetten|status|opnieuw
+ *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|opnieuw
  *
  * De logboeken van GitHub zijn openbaar: er komen geen adressen, IP-adressen of sleutels in.
  */
@@ -23,10 +23,10 @@ try {
   if (actie !== "opzetten" && actie !== "status" && actie !== "opnieuw") throw new Error("Kies opzetten, status of opnieuw");
   const r = await mijnCloud(actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"),
-    domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"), eigenaar: env("GITHUB_REPOSITORY_OWNER"),
+    domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
     log: (s) => console.log(verberg(s)),
   });
-  if (actie !== "status" && !r.draait) code = 1;
+  if (actie !== "status" && !r.draait && !r.wachtOpDns) code = 1;
 } catch (e) {
   console.log(`✗ ${verberg((e as Error).message)}`);
   code = 1;

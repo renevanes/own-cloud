@@ -30,7 +30,7 @@ jobs:
           UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
           DESEC_TOKEN: ${{ secrets.DESEC_TOKEN }}
           CLOUD_WACHTWOORD: ${{ secrets.CLOUD_WACHTWOORD }}
-          CLOUD_DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN }}
+          CLOUD_DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN || (github.repository == 'renevanes/own-cloud' && 'mijn.esape.nl') || '' }}
           CLOUD_NAAM: ${{ vars.CLOUD_NAAM }}
           CLOUD_REGIO: ${{ vars.CLOUD_REGIO }}
         run: npm run --silent mijn-cloud -- "$ACTIE"

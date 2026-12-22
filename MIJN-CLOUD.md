@@ -12,7 +12,6 @@ Zet bij *Settings → Secrets and variables → Actions* deze secrets:
 | Secret | Wat |
 |---|---|
 | `UPCLOUD_TOKEN` | API-token van [UpCloud](https://hub.upcloud.com) |
-| `DESEC_TOKEN` | Token van [deSEC](https://desec.io) (*Token Management*), met het recht om domeinen aan te maken |
 | `CLOUD_WACHTWOORD` | Nieuw wachtwoord van minstens 16 tekens. Je logt er de eerste keer mee in, en het versleutelt de herstelsleutel van je back-ups. **Bewaar het ook ergens anders:** zonder dit wachtwoord kan deze workflow je cloud niet terughalen |
 
 Kies daarna *Actions → Mijn cloud → Run workflow*:
@@ -22,11 +21,25 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   back-up. Bestaat de server al, dan verandert er niets.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 
+## Het adres
+
+Je cloud komt op `cloud.<domein>`, met als domein bijvoorbeeld `mijn.esape.nl`: een subdomein, zodat je bestaande website en mail
+ongemoeid blijven. Na **opzetten** zet je één keer één regel in de DNS van je domein:
+
+| Type | Naam | Waarde |
+|---|---|---|
+| A | `*.mijn` | het IPv4-adres van je server (UpCloud Hub → Servers) |
+
+Daarna haalt de cloud zelf zijn certificaat op. Na **opnieuw** heeft de server een ander IP-adres en pas je deze regel aan.
+
+Liever helemaal automatisch, of wil je later mail ontvangen? Beheer het domein dan bij [deSEC](https://desec.io) en zet het token
+in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onder dedyn.io geeft deSEC voorlopig niet meer uit.
+
 ## Aannames, en hoe je ze wijzigt
 
 | Aanname | Standaard | Wijzigen |
 |---|---|---|
-| Adres | het domein in je deSEC-account; is er geen, dan `<github-naam>.dedyn.io` (bezet: `-cloud`, `cloud-` of `-eigen` erbij) | `CLOUD_DOMEIN` (secret of variabele), daarna **opnieuw** |
+| Domein | `mijn.esape.nl` (alleen in deze repository; in een kopie vul je het zelf in) | `CLOUD_DOMEIN` (secret of variabele), daarna **opnieuw** |
 | Naam voor de @ | `rene` | variabele `CLOUD_NAAM`, vóór de eerste keer opzetten |
 | Plek van de server | Amsterdam (`nl-ams1`) | variabele `CLOUD_REGIO` vóór het opzetten, later *Verhuizen* in de app |
 | Formaat | het kleinste met 2 GB geheugen, schijf 50 GB | later *Verhuizen* in de app |
@@ -41,5 +54,6 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **Mail**: UpCloud blokkeert poort 25 tot support die opent. Tot dan komt er geen mail binnen.
 - **Proefaccount**: na de proef haalt UpCloud server én opslag weg als er niet is gestort. De back-up staat bij dezelfde
   aanbieder en is dan ook weg.
-- **Openbare logboeken**: de workflow toont geen adressen, IP-adressen of sleutels.
+- **Openbare logboeken**: de workflow toont geen IP-adressen of sleutels. Het domein is wel openbaar: het staat in de
+  workflow, en elk certificaat komt in een openbaar register.
 - **Code**: `src/console/mijncloud.ts`, `src/cluster/adapters/upcloud-opslag.ts`; test: `test/mijn-cloud.test.ts`.

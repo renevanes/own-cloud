@@ -1,12 +1,14 @@
 /**
  * Mijn cloud: de eigen cloud van de eigenaar van deze repository, opgezet vanuit GitHub (workflow "Mijn cloud") met
- * alleen drie geheimen: UPCLOUD_TOKEN, DESEC_TOKEN en CLOUD_WACHTWOORD. Zie MIJN-CLOUD.md.
+ * twee geheimen: UPCLOUD_TOKEN en CLOUD_WACHTWOORD. Het adres zet je met één DNS-regel naar de server, of (met
+ * DESEC_TOKEN) de cloud beheert zijn DNS zelf bij deSEC. Zie MIJN-CLOUD.md.
  *
  * Er blijft niets achter op de computer die dit draait. Alles wat bewaard moet blijven staat in de opslag bij UpCloud:
  * de herstelsleutel (versleuteld met CLOUD_WACHTWOORD) en daarmee de beheerconfiguratie, precies zoals de console die
  * bewaart. Elke stap is herhaalbaar. Er start nooit een tweede server naast een bestaande.
  */
 import crypto from "node:crypto";
+import http from "node:http";
 import https from "node:https";
 import { hashPassword } from "../auth.js";
 import { getAdapter } from "../cluster/adapters.js";
@@ -25,12 +27,11 @@ export type Actie = "opzetten" | "status" | "opnieuw";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
-  desecToken: string;
+  /** Leeg: je zet zelf één DNS-regel; de cloud haalt zijn certificaat dan over poort 80. */
+  desecToken?: string;
   wachtwoord: string;
-  /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC, anders een aangenomen naam onder dedyn.io. */
+  /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC. */
   domein?: string;
-  /** Eigenaar van de repository: daar leiden we de aangenomen naam van af. */
-  eigenaar?: string;
   /** Deel vóór de @ van je adres. */
   naam?: string;
   regio?: string;
@@ -38,6 +39,7 @@ export interface Opties {
   /** Voor tests. */
   opslagUrl?: (adres: string) => string;
   vraag?: (ip: string, host: string, pad: string, body?: unknown) => Promise<Antwoord>;
+  webserver?: (ip: string, host: string) => Promise<boolean>;
   wachtMs?: number;
   maxWachtMs?: number;
 }
@@ -76,32 +78,32 @@ export function vraagServer(ip: string, host: string, pad: string, body?: unknow
   });
 }
 
-/** Namen onder dedyn.io die we zelf proberen als er nog niets gekozen is, op volgorde. */
-export function aangenomenNamen(eigenaar: string | undefined) {
-  const n = (eigenaar ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "").slice(0, 40) || "mijn-eigen-cloud";
-  return [n, `${n}-cloud`, `cloud-${n}`, `${n}-eigen`].map((x) => `${x}.dedyn.io`);
+/** Zonder certificaat: stuurt de webserver dit adres al door naar https? Dan heeft de server zijn configuratie en draait hij. */
+export function webserverKlaar(ip: string, host: string): Promise<boolean> {
+  return new Promise((res) => {
+    const r = http.get({ host: ip, path: "/", headers: { host }, timeout: 10_000 }, (a) => { a.resume(); res([301, 302, 307, 308].includes(a.statusCode ?? 0)); });
+    r.on("timeout", () => r.destroy());
+    r.on("error", () => res(false));
+  });
 }
 
-async function kiesDomein(o: Opties, bestaand: string | undefined, log: (s: string) => void): Promise<string> {
-  const vraagDesec = (method: string, body?: unknown) => fetch(`${desecApi()}/domains/`, {
-    method, headers: { authorization: `Token ${o.desecToken}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) });
-  const r = await vraagDesec("GET");
+async function kiesDomein(o: Opties, bestaand: string | undefined): Promise<string> {
+  const wens = o.domein?.trim().toLowerCase() || bestaand;
+  if (wens && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(wens)) throw new Error("CLOUD_DOMEIN is geen geldig domein. Vul iets in als mijn.voorbeeld.nl.");
+  if (!o.desecToken) {
+    if (!wens) throw new Error("Zet in CLOUD_DOMEIN op welk domein je cloud moet komen, zoals mijn.voorbeeld.nl");
+    return wens;
+  }
+  const r = await fetch(`${desecApi()}/domains/`, { headers: { authorization: `Token ${o.desecToken}` }, signal: AbortSignal.timeout(30_000) });
   if (r.status === 401 || r.status === 403) throw new Error("deSEC herkent DESEC_TOKEN niet. Maak een nieuw token op desec.io onder Token Management.");
   if (!r.ok) throw new Error(`deSEC antwoordt ${r.status}`);
   const namen = ((await r.json()) as { name: string }[]).map((d) => d.name);
-  const wens = o.domein?.trim().toLowerCase() || bestaand;
-  if (wens && namen.includes(wens)) { log("Adres gevonden bij deSEC"); return wens; }
-  if (wens && !wens.endsWith(".dedyn.io")) throw new Error("Het domein uit CLOUD_DOMEIN staat niet in je deSEC-account. Voeg het daar eerst toe en zet de nameservers goed.");
-  if (!wens && namen.length === 1) { log("Adres gevonden bij deSEC"); return namen[0]; }
-  if (!wens && namen.length) throw new Error("Je deSEC-account heeft meer dan één domein. Zet het domein voor je cloud in CLOUD_DOMEIN.");
-  const keuzes = wens ? [wens] : aangenomenNamen(o.eigenaar);
-  for (const [i, name] of keuzes.entries()) {
-    const m = await vraagDesec("POST", { name });
-    if (m.ok) { log(wens ? "Je gekozen adres vastgelegd bij deSEC" : `Adres aangenomen en vastgelegd bij deSEC (keuze ${i + 1} van ${keuzes.length})`); return name; }
-    if (m.status === 403) throw new Error("deSEC staat geen nieuwe naam toe. Geef het token bij Token Management het recht om domeinen aan te maken, of maak de naam zelf aan op desec.io.");
-    if (m.status !== 400 && m.status !== 409) throw new Error(`Naam vastleggen bij deSEC lukte niet (${m.status})`);
+  if (wens) {
+    if (!namen.includes(wens)) throw new Error("Het domein van je cloud staat niet in je deSEC-account. Voeg het daar toe, of haal DESEC_TOKEN weg en zet de DNS-regel zelf.");
+    return wens;
   }
-  throw new Error("De naam onder dedyn.io is bezet. Kies zelf een andere naam en zet die in CLOUD_DOMEIN.");
+  if (namen.length !== 1) throw new Error("Zet in CLOUD_DOMEIN welk domein uit je deSEC-account je cloud moet gebruiken");
+  return namen[0];
 }
 
 /** Een nieuwe sleutel bij UpCloud werkt soms pas na een paar tellen. */
@@ -111,12 +113,12 @@ async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise
   }
 }
 
-export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean }> {
-  for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["DESEC_TOKEN", o.desecToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
+export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean }> {
+  for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
-  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, regio = o.regio || "nl-ams1";
+  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, regio = o.regio || "nl-ams1";
   const stap = (s: string) => o.log(`✓ ${s}`);
 
   // Vaste naam, los van het adres: zo kan het adres later veranderen.
@@ -154,7 +156,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const c = masterKey && (await store.head("admin-config.enc")) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
     const manifest = c ? await readManifest(c) : null;
 
-    const domein = actie === "status" && c ? c.domain! : await kiesDomein(o, c?.domain, stap);
+    const domein = actie === "status" && c ? c.domain! : await kiesDomein(o, c?.domain);
     const host = `cloud.${domein}`;
     const anderAdres = !!c && c.domain !== domein;
 
@@ -166,7 +168,9 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       const ok = await leeft(ip);
       if (manifest) o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
-      if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
+      const wachtOpDns = !ok && !!ip && !c?.dns.length && await webserver(ip, host);
+      if (wachtOpDns) dnsUitleg();
+      else if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
       else o.log("○ Er draait nu geen server. Kies 'opzetten': dan komt je cloud terug uit de back-up.");
       return { domein, draait: ok };
     }
@@ -187,8 +191,12 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
     const cfg = c ?? await verseConfig(masterKey ?? await nieuweSleutel(store), domein, maat.size);
     // Een ander adres of een vernieuwd token geldt boven wat er in de back-up staat.
-    const gewijzigd = !!c && (anderAdres || c.providers.upcloud?.token !== o.upcloudToken || c.dns.some((d) => d.type === "desec" && !d.api && d.token !== o.desecToken));
-    if (gewijzigd) Object.assign(cfg, adres(domein), { providers: { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...velden } } });
+    // DNS die je in de app bij een andere aanbieder koppelde, blijft staan.
+    const eigenDns = !!c && c.dns.some((d) => d.type !== "desec" || !!d.api);
+    const andereDns = !!c && !eigenDns && (c.dns[0]?.token ?? "") !== (o.desecToken ?? "");
+    const gewijzigd = !!c && (anderAdres || andereDns || c.providers.upcloud?.token !== o.upcloudToken);
+    if (anderAdres || andereDns) Object.assign(cfg, adres(domein));
+    if (gewijzigd) cfg.providers = { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...velden } };
     await saveAdminCopy(cfg);
 
     const eerste = { provider: "upcloud", region: regio, size: maat.size, country: servers.country(regio) };
@@ -206,6 +214,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     o.log("  Wachten tot je cloud antwoordt (meestal 5 tot 10 minuten)");
     const eind = Date.now() + (o.maxWachtMs ?? 25 * 60_000);
     while (!(await leeft(ip))) {
+      if (!cfg.dns.length && await webserver(ip, host)) { stap("Je server draait"); dnsUitleg(); return { domein, draait: false, wachtOpDns: true }; }
       if (Date.now() > eind) throw new Error("Je server draait, maar je cloud antwoordt nog niet. Kies over een kwartier 'status'; antwoordt hij dan nog niet, kies dan 'opnieuw'.");
       await sleep(wacht);
     }
@@ -224,6 +233,11 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
   }
 
+  function dnsUitleg() {
+    o.log("○ Nu nog de DNS-regel: een A-record voor *.<domein van je cloud> naar het IPv4-adres van je server. Dat adres staat in UpCloud Hub bij Servers.");
+    o.log("  Je cloud haalt daarna zelf zijn certificaat op, meestal binnen een half uur. Kies dan 'status'.");
+  }
+
   /** Eerste keer: herstelsleutel maken en eerst veilig wegzetten, dan pas gebruiken. */
   async function nieuweSleutel(store: ObjectStore): Promise<string> {
     const masterKey = randomKeyHex();
@@ -238,7 +252,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   function adres(domein: string) {
     return {
       domain: domein,
-      dns: [{ type: "desec", name: "desec", token: o.desecToken, zone: domein }],
+      dns: o.desecToken ? [{ type: "desec", name: "desec", token: o.desecToken, zone: domein }] : [],
       appEnv: { MAIL_DOMAINS: domein, MAIL_FROM: `${naam}@${domein}`, HOSTNAME_FQDN: `mail.${domein}`, NODE_ENV: "production" },
     };
   }
@@ -251,7 +265,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       image: { ref: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" } as AdminConfig["image"],
       // Eén server en geen witness: genoeg voor één persoon. Uitbreiden kan later in de app (Waar draai ik).
       policy: { ...DEFAULT_POLICY, minDataNodes: 1, witnesses: 0, placement: [{ provider: "upcloud", region: regio, size, country: servers.country(regio), kind: "data" }] },
-      console: { step: "klaar", done: true, keyConfirmed: true, dnsMode: "desec", domainMode: domein.endsWith(".dedyn.io") ? "free" : "own" },
+      console: { step: "klaar", done: true, keyConfirmed: true, dnsMode: o.desecToken ? "desec" : "manual", domainMode: "own" },
     };
   }
 }
