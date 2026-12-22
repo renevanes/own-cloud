@@ -1,0 +1,1 @@
+De status van je eigen cloud kan het adres van je server versleuteld doorgeven, zodat het niet in openbare logboeken komt

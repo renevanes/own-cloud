@@ -133,6 +133,9 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   assert.deepEqual(cfg.dns, []);
   assert.ok(!caddyfile(cfg)!.includes("tls {"), "certificaat over poort 80, zonder DNS-sleutel");
   certificaat = true;
-  assert.equal((await mijnCloud("status", met)).draait, true);
+  const st = await mijnCloud("status", met);
+  assert.equal(st.draait, true);
+  assert.match(st.ip!, /^198\.51\.100\./, "het IP-adres komt terug voor de DNS-regel, maar niet in het logboek");
+  assert.ok(!regels.join("\n").includes(st.ip!));
   assert.equal(upc.upc.size, 1);
 });
