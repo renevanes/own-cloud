@@ -127,3 +127,27 @@ test("in the app: the phone remembers the login, logs in again by itself and kee
   await page.locator("#pwForm button.primary").click(); await expect(page.locator("#pwMsg")).toHaveText("Wachtwoord gewijzigd.");
   expect((await calls()).at(-1)).toEqual(["passwordChanged", "nieuw-wachtwoord-123", true]);
 });
+
+test("the error log shows what the phone sent, groups repeats, and reports screen errors through the app", async ({ page, request }) => {
+  const auth = { authorization: `Bearer ${owner}` };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    (window as any).gemeld = []; const vlaggen: Record<string, boolean> = { fouten: true };
+    (window as any).EigenPhone = { info: () => JSON.stringify({ backup: {}, fouten: { on: vlaggen.fouten, wacht: 1 } }), set: (k: string, on: boolean) => { vlaggen[k] = on; (window as any).gezet = [k, on]; }, fout: (t: string) => (window as any).gemeld.push(t) };
+  });
+  const crash = (at: number, regel: number) => ({ soort: "CRASH", at, versie: "1.45", tekst: `Draad: main\njava.lang.NullPointerException: <img src=x>\n\tat nl.eigencloud.app.MainActivity.open(MainActivity.java:${regel})` });
+  const now = Date.now();
+  expect((await request.post("/api/fouten", { headers: auth, data: { toestel: "Fairphone 5", android: "14", fouten: [crash(now - 9000, 1), crash(now - 1000, 2)] } })).ok()).toBeTruthy();
+  await page.goto("/#instellingen/meer"); await page.reload();
+  const row = page.locator('#meerList a[href="#instellingen/fouten"]'); await expect(row).toContainText("2 nieuw"); await row.click();
+  const item = page.locator("#foutenLijst details"); await expect(item).toHaveCount(1); await expect(item).toContainText("2 keer");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
+  await item.locator("summary").click(); await expect(item.locator(".fout-titel")).toHaveText("NullPointerException: <img src=x>"); await expect(item.locator("img")).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.locator("#foutenAan").uncheck(); expect(await page.evaluate(() => (window as any).gezet)).toEqual(["fouten", false]);
+  await item.locator("[data-weg]").click(); await expect(page.locator('[data-sec="fouten"].settings-sec')).toContainText("Er ging nog niets mis");
+  // Een fout in de code gaat één keer naar de app; een gewone melding of geen verbinding niet.
+  await page.evaluate(() => { for (let i = 0; i < 2; i++) setTimeout(() => { (undefined as any).x; }); void Promise.reject(new Error("Je cloud is niet bereikbaar")); void Promise.reject(new TypeError("Failed to fetch")); });
+  await expect.poll(() => page.evaluate(() => (window as any).gemeld.length)).toBeGreaterThan(0);
+  const gemeld = await page.evaluate(() => (window as any).gemeld); expect(gemeld.every((t: string) => t.startsWith("TypeError: Cannot read") && t.includes("Scherm: #instellingen/fouten"))).toBeTruthy();
+});

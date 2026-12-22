@@ -1,9 +1,11 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { vangSchermfouten } from "./features/fouten.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
+vangSchermfouten(); // vóór al het andere: ook een fout bij het starten komt in het foutlogboek
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -677,11 +679,12 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { act: "console" }) : "",
     ])}
     ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
-    <details class="meer-more"><summary>Geavanceerd</summary><ul class="meer-group">
+    <details class="meer-more"${foutenNieuw ? " open" : ""}><summary>Geavanceerd</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
       ${owner ? sec("opslag", "Opslag en spamcontrole") : ""}
       ${sec("tijdmachine", "Tijdmachine")}
+      ${has("fouten") ? row("Foutlogboek", { href: "#instellingen/fouten", sub: "Wanneer de app vastliep", value: foutenNieuw ? `${foutenNieuw} nieuw` : "" }) : ""}
       ${sec("offline", "Offline op dit apparaat")}
       ${sec("gegevens", "Je gegevens meenemen")}
     </ul></details>
@@ -693,6 +696,15 @@ function renderMeer() {
     else if (act === "onphone") phone.openOnPhone("#fotos");
     else if (act === "gmail") phone.openGmail();
   };
+}
+
+// Hoeveel nieuwe fouten er in het foutlogboek staan; de regel onder Geavanceerd laat het zien, en Geavanceerd gaat dan open.
+let foutenNieuw = 0;
+async function telFouten() {
+  const n = await features.fouten().catch(() => foutenNieuw);
+  if (n === foutenNieuw) return;
+  foutenNieuw = n;
+  if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer();
 }
 
 const phoneScreen = () => matchMedia("(max-width: 900px)").matches;
@@ -739,7 +751,7 @@ function showSettings(sec) {
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
   // Elk onderdeel heeft bovenaan een weg terug naar Meer (ook de terugknop van Android gaat daarheen).
   $("#secBack").hidden = sec === "meer";
-  if (sec === "meer") renderMeer();
+  if (sec === "meer") { renderMeer(); telFouten(); }
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") loadUploads();

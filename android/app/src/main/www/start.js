@@ -91,6 +91,8 @@
   $("#check").addEventListener("click", function (e) { e.target.disabled = true; updMsg = "Bezig met zoeken…"; renderAbout(); phone.checkUpdate(); });
   $("#install").addEventListener("click", function (e) { e.target.disabled = true; updMsg = "Bezig met bijwerken…"; renderAbout(); phone.installUpdate(); });
   $("#news").addEventListener("click", function () { if (phone.whatsNew) phone.whatsNew(); });
+  $("#errors").hidden = !phone.foutenTonen;
+  $("#errors").addEventListener("click", function () { phone.foutenTonen(); });
   $("#autoUpd").addEventListener("change", function (e) { phone.set("updates", e.target.checked); });
   var repo = "https://github.com/" + (info.repo || "renevanes/own-cloud");
   $("#source").addEventListener("click", function (e) { e.preventDefault(); location.href = repo + "/releases"; });

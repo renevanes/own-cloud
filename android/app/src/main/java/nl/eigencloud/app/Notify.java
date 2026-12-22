@@ -15,7 +15,7 @@ final class Notify {
     private Notify() {}
 
     static final String MAIL = "mail", STATUS = "status", BACKUP = "backup", UPDATE = "update";
-    static final int ID_MAIL = 10, ID_STATUS = 11, ID_BACKUP = 12, ID_UPDATE = 13, ID_SHARE = 14;
+    static final int ID_MAIL = 10, ID_STATUS = 11, ID_BACKUP = 12, ID_UPDATE = 13, ID_SHARE = 14, ID_ERRORS = 15;
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);

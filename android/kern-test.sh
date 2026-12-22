@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Draait de tests van de kern (kern/tests/jvm, het basisframework uit René Tools) en controleert dat kern/ precies de
-# kopie is die Tools gaf (kern/hulp/kopie.py). De tests hebben echte Android-klassen nodig (org.json e.d.), geen stubs:
+# kopie is die Tools gaf (kern/hulp/kopie.py). Draait ook de tests van de app die Android-klassen nodig hebben. De tests hebben echte Android-klassen nodig (org.json e.d.), geen stubs:
 #   KERN_ANDROID_JAR=/pad/naar/android-all.jar android/kern-test.sh
 # Zonder KERN_ANDROID_JAR haalt het script android-all (Robolectric, Android 14) eenmalig van Maven Central.
 set -euo pipefail
@@ -17,13 +17,15 @@ if [ ! -f "$JAR" ]; then
   echo "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977  $JAR.tmp" | sha256sum -c --quiet - || { rm -f "$JAR.tmp"; echo "FAIL kern-test: android-all heeft een andere SHA-256"; exit 1; }
   mv "$JAR.tmp" "$JAR"
 fi
+# Klassen van de app die zonder toestel te testen zijn (tests in android/app/src/jvmtest); ze gebruiken de kern.
+APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java"
 rm -rf "$OUT/classes" && mkdir -p "$OUT/classes"
 if ! javac -nowarn -encoding UTF-8 --release 11 -cp "$JAR" -d "$OUT/classes" \
-    $(find kern/java kern/tests/jvm -name '*.java') > "$OUT/javac.log" 2>&1; then
+    $(find kern/java kern/tests/jvm android/app/src/jvmtest -name '*.java') $APP_ZUIVER > "$OUT/javac.log" 2>&1; then
   grep -v "UnsupportedAppUsage\|^Picked up" "$OUT/javac.log"; echo "FAIL kern-test (compileren)"; exit 1
 fi
 fail=0
-for f in $(cd kern/tests/jvm && find . -name '*Test.java' | sort); do
+for f in $( (cd kern/tests/jvm && find . -name '*Test.java'; cd "$REPO/android/app/src/jvmtest/java" && find . -name '*Test.java') | sort); do
   cls=$(echo "${f#./}" | sed 's|\.java$||; s|/|.|g')
   if out=$(timeout 180 java -cp "$OUT/classes:$JAR" "$cls" 2>&1); then echo "✓ ${cls##*.}"
   else echo "✗ ${cls##*.}"; echo "$out" | grep -v "^Picked up" | tail -15; fail=1; fi
