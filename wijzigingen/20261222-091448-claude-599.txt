@@ -1,2 +1,0 @@
-Een cloud met maar één server werkt zichzelf nu ook vanzelf bij; dat lukte eerst niet
-Je kunt je eigen cloud nu met één knop vanuit GitHub opzetten bij UpCloud, met versleutelde back-ups
