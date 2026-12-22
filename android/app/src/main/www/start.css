@@ -27,7 +27,7 @@
 .start .choice.on { border-color: var(--accent); }
 .start #connect, .start #onPhone { margin: 0 0 6px 12px; }
 .smalllinks { margin-top: 28px; text-align: center; font-size: 15px; }
-/* Korte schermen (kort.js) */
+/* Korte schermen (blokken.js) */
 #about .block.fold { padding: 0; }
 #about .block.fold[open] { padding-bottom: 12px; }
 #about .lead { margin-bottom: 14px; }

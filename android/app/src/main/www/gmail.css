@@ -80,6 +80,6 @@
 .steps .fields { margin-top: 6px; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 50; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--radius); max-width: 90vw; font-size: 14px; }
-/* Korte schermen (kort.js) */
+/* Korte schermen (blokken.js) */
 #settings .block.fold { padding: 0; }
 #settings .block.fold[open] { padding-bottom: 12px; }
