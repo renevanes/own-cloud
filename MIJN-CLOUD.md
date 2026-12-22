@@ -19,6 +19,8 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **status**: draait de cloud, en van wanneer is de laatste back-up?
 - **opzetten**: maakt opslag en een server en wacht tot je kunt inloggen. Is de server weg, dan komt alles terug uit de
   back-up. Bestaat de server al, dan verandert er niets.
+- **herstarten**: zet de server uit en weer aan, met behoud van alles. Handig als je de DNS-regel pas later hebt gezet: de cloud
+  vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 
 ## Het adres
