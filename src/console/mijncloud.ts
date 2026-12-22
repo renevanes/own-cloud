@@ -17,7 +17,7 @@ import { desecApi } from "../cluster/adapters/desec.js";
 import { sleep } from "../cluster/adapters/http.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
-import { clusterStatus, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, sendJob, type Manifest } from "../cluster/admin.js";
+import { provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
 import { DEFAULT_POLICY } from "../cluster/config.js";
 import { open, randomKeyHex, seal } from "../cluster/crypto.js";
 import { makeProvider } from "../cluster/providers.js";
@@ -39,10 +39,8 @@ export interface Opties {
   regio?: string;
   log: (regel: string) => void;
   /** Voor tests. */
-  toestand?: typeof clusterStatus;
-  opdracht?: typeof sendJob;
   opslagUrl?: (adres: string) => string;
-  vraag?: (ip: string, host: string, pad: string, body?: unknown) => Promise<Antwoord>;
+  vraag?: (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<Antwoord>;
   webserver?: (ip: string, host: string) => Promise<boolean>;
   zoekAdres?: (host: string) => Promise<string[]>;
   wachtMs?: number;
@@ -67,11 +65,11 @@ export function openSleutel(buf: Buffer, wachtwoord: string): string {
 }
 
 /** Rechtstreeks naar het IP-adres van de server, met de echte naam en een geldig certificaat (dus zonder op DNS te wachten). */
-export function vraagServer(ip: string, host: string, pad: string, body?: unknown): Promise<Antwoord> {
+export function vraagServer(ip: string, host: string, pad: string, body?: unknown, token?: string): Promise<Antwoord> {
   return new Promise((res, rej) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
-    const r = https.request({ host: ip, servername: host, path: pad, method: data ? "POST" : "GET", timeout: 10_000,
-      headers: { host, ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
+    const r = https.request({ host: ip, servername: host, path: pad, method: data ? "POST" : "GET", timeout: 30_000,
+      headers: { host, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
       const delen: Buffer[] = [];
       a.on("data", (d: Buffer) => delen.push(d));
       a.on("end", () => { let json: any = null; try { json = JSON.parse(Buffer.concat(delen).toString("utf8")); } catch { /* geen json */ } res({ status: a.statusCode ?? 0, json }); });
@@ -118,12 +116,15 @@ async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise
   }
 }
 
+const bijwerkStand = (u: { mode: string; window: [number, number] }) => u.mode !== "auto" ? "hij werkt zichzelf niet bij"
+  : u.window[1] - u.window[0] >= 24 ? "hij werkt zichzelf meteen bij" : `hij werkt zichzelf bij tussen ${u.window[0]}:00 en ${u.window[1]}:00`;
+
 export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string }> {
   for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
-  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, toestand = o.toestand ?? clusterStatus, opdracht = o.opdracht ?? sendJob, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
+  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
   const stap = (s: string) => o.log(`✓ ${s}`);
 
   // Vaste naam, los van het adres: zo kan het adres later veranderen.
@@ -159,7 +160,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
     const masterKey = verpakt ? openSleutel(verpakt, o.wachtwoord) : null;
     // Vorige keer gestopt tussen de sleutel en de configuratie? Dan verder met dezelfde sleutel.
-    const c = masterKey && (await store.head("admin-config.enc")) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
+    const c = masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
     const manifest = c ? await readManifest(c) : null;
 
     const domein = actie === "status" && c ? c.domain! : await kiesDomein(o, c?.domain);
@@ -187,30 +188,37 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       return { domein, draait: true, ip };
     }
     if (actie === "bijwerken") {
-      const st = c && bestaand.length ? await toestand(c) : null;
-      if (!c || !st?.leaderUrl || !st.live) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
-      const oud = st.live.update.current as string;
-      o.log(`  Je cloud draait versie ${oud}`);
-      // De cloud zoekt eerst de nieuwste versie op; duurt dat antwoord te lang, dan is de opdracht wel aangekomen.
-      const r = await opdracht(c, st.leaderUrl, "update").catch(() => null);
-      if (r && !r.ok && /draaien al versie/.test(r.error ?? "")) { stap("Dat is de nieuwste versie"); return { domein, draait: true }; }
-      if (r && !r.ok && !/loopt al/.test(r.error ?? "")) throw new Error(`Bijwerken lukte niet: ${r.error}`);
-      o.log("  Bijwerken gestart; je cloud is zo even weg");
-      const eind = Date.now() + (o.maxWachtMs ?? 20 * 60_000);
-      for (;;) {
-        await sleep(wacht);
-        const u = (await toestand(c).catch(() => null))?.live?.update;
-        if (u?.failed && u.failed.at !== st.live.update.failed?.at) throw new Error(`Versie ${u.failed.version} startte niet goed; je cloud draait weer op versie ${u.current}`);
-        if (u && !u.running && u.current !== oud) { stap(`Je cloud draait nu versie ${u.current}`); return { domein, draait: true }; }
-        if (Date.now() > eind) throw new Error("Het bijwerken duurt te lang. Kies over een kwartier 'status'.");
-      }
+      // Via het gewone webadres: de clusterpoort is van buiten niet altijd bereikbaar (UpCloud sluit hem bij een proefaccount).
+      const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
+      if (!bestaand.length || !ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
+      const login = await vraag(ip, host, "/api/login", { password: o.wachtwoord });
+      const token = login.json?.token as string | undefined;
+      if (login.status !== 200 || !token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; waarschijnlijk heb je in de app een ander wachtwoord of een tweede stap ingesteld. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
+      const stand = async () => (await vraag(ip, host, "/api/cluster/status", undefined, token).catch(() => null))?.json?.update;
+      try {
+        const begin = await stand();
+        if (!begin) throw new Error("Je cloud zegt niet welke versie hij draait");
+        o.log(`  Je cloud draait versie ${begin.current}; ${bijwerkStand(begin)}`);
+        const r = await vraag(ip, host, "/api/cluster/update", { now: true }, token);
+        if (r.status === 400 && /al de nieuwste/.test(r.json?.error ?? "")) { stap("Dat is de nieuwste versie"); return { domein, draait: true }; }
+        if (r.status !== 200 && r.status !== 409) throw new Error(`Bijwerken lukte niet: ${r.json?.error ?? r.status}`);
+        o.log("  Bijwerken gestart; je cloud is zo even weg");
+        const eind = Date.now() + (o.maxWachtMs ?? 20 * 60_000);
+        for (;;) {
+          await sleep(wacht);
+          const u = await stand();
+          if (u?.failed?.version && u.failed.at !== begin.failed?.at) throw new Error(`Versie ${u.failed.version} startte niet goed; je cloud draait versie ${u.current}`);
+          if (u && !u.running && u.current !== begin.current) { stap(`Je cloud draait nu versie ${u.current}`); return { domein, draait: true }; }
+          if (Date.now() > eind) throw new Error("Het bijwerken duurt te lang. Kies over een kwartier 'status'.");
+        }
+      } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
     }
     if (actie === "status" || (actie === "opzetten" && bestaand.length)) {
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       const ok = await leeft(ip);
       if (manifest) o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
-      const u = ok && c ? (await toestand(c).catch(() => null))?.live?.update : null;
-      if (u) o.log(`  Versie ${u.current}${u.available ? ` (versie ${u.available} staat klaar)` : ""}; ${u.mode === "auto" ? `werkt zichzelf bij${u.window[1] - u.window[0] >= 24 ? "" : ` tussen ${u.window[0]}:00 en ${u.window[1]}:00`}` : "werkt zichzelf niet bij"}`);
+      const versie = ok ? (await vraag(ip!, host, "/api/login/info").catch(() => null))?.json?.version : null;
+      if (versie) o.log(`  Versie ${versie}`);
       const wachtOpDns = !ok && !!ip && !c?.dns.length && await webserver(ip, host);
       if (wachtOpDns && await dnsKlopt(host, ip)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Je cloud probeert het vanzelf opnieuw; met 'herstarten' gaat dat meteen.");
       else if (wachtOpDns) dnsUitleg();
