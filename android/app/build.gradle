@@ -43,6 +43,12 @@ android {
         buildConfigField "String", "UPDATE_IMAGE", "\"${System.getenv("EIGEN_UPDATE_IMAGE") ?: "renevanes/eigen-cloud-app"}\""
         // Adres van de Eigen Cloud Dienst (centrale betaalde dienst); leeg = optie verborgen.
         buildConfigField "String", "DIENST_URL", "\"${System.getenv("EIGEN_DIENST_URL") ?: file("../../DIENST_URL").readLines().collect { it.trim() }.find { it && !it.startsWith("#") } ?: ""}\""
+        // Cloud waar de app bij de eerste start meteen heen gaat (alleen het adres, nooit een wachtwoord); leeg of
+        // "geen" = de app vraagt het. Zie MIJN-CLOUD.md.
+        def cloudUrl = (System.getenv("EIGEN_CLOUD_URL") ?: "").trim().replaceAll('/+$', "")
+        if (cloudUrl == "geen") cloudUrl = ""
+        if (cloudUrl && !(cloudUrl ==~ /https:\/\/[a-z0-9.-]+(:[0-9]+)?/)) throw new GradleException("EIGEN_CLOUD_URL moet een https-adres zonder pad zijn")
+        buildConfigField "String", "CLOUD_URL", "\"${cloudUrl}\""
     }
 
     buildFeatures { buildConfig true }
