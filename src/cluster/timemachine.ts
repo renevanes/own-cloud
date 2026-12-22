@@ -72,7 +72,8 @@ export function timeMachineRoutes(app: FastifyInstance) {
       try {
         const chain = await listChain(s);
         if (!chain.snapshots.length) continue;
-        return { available: true, oldest: Math.min(...chain.snapshots.map((x) => x.ts)), newest: Date.now(), store: s.name };
+        // Naar boven op hele seconden: het invoerveld kent geen milliseconden, en net vóór de eerste back-up is er niets.
+        return { available: true, oldest: Math.ceil(Math.min(...chain.snapshots.map((x) => x.ts)) / 1000) * 1000, newest: Date.now(), store: s.name };
       } catch { /* volgende */ }
     }
     return { available: false, reason: "Er is nog geen back-up gevonden. De eerste wordt binnen enkele minuten gemaakt." };

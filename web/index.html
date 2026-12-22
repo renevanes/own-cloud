@@ -105,7 +105,7 @@
           <option value="favorites">Favorieten</option>
           <option value="videos">Video's</option>
         </select>
-        <select id="albumFilter" aria-label="Album"><option value="">Geen album</option></select>
+        <select id="albumFilter" aria-label="Album"><option value="">Alle albums</option></select>
         </div>
         <label class="primary upload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
       </div>
@@ -381,7 +381,7 @@
       <p class="muted">Wil je alleen dat iemand niet meer kan inloggen? Kies dan <b>Uitschakelen</b>; dan blijft alles bewaard.</p>
       <label>Typ ter bevestiging het adres <b id="removeAddr"></b><input name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
       <p class="error" id="removeError"></p>
-      <div class="row"><span class="grow"></span><button value="cancel" formnovalidate class="ghost">Annuleren</button><button value="ok" class="primary danger-bg">Definitief verwijderen</button></div>
+      <div class="row"><span class="grow"></span><button type="button" value="cancel" class="ghost">Annuleren</button><button value="ok" class="primary danger-bg">Definitief verwijderen</button></div>
     </form>
   </dialog>
 
@@ -390,7 +390,7 @@
       <h3 id="placeTitle">Waar?</h3>
       <select name="placement" id="placeSelect"></select>
       <p class="muted" id="placeHint"></p>
-      <div class="row"><span class="grow"></span><button value="cancel" formnovalidate class="ghost">Annuleren</button><button value="ok" class="primary">Starten</button></div>
+      <div class="row"><span class="grow"></span><button type="button" value="cancel" class="ghost">Annuleren</button><button value="ok" class="primary">Starten</button></div>
     </form>
   </dialog>
 
@@ -405,7 +405,7 @@
       <input type="file" name="files" multiple>
       <input type="hidden" name="replyToId">
       <p class="error" id="composeError"></p>
-      <div class="row"><button value="cancel" formnovalidate class="ghost">Sluiten</button><button type="button" id="saveDraft" class="ghost">Concept bewaren</button><button id="sendBtn" class="primary" value="send">Versturen</button></div>
+      <div class="row"><button type="button" value="cancel" class="ghost">Sluiten</button><button type="button" id="saveDraft" class="ghost">Concept bewaren</button><button id="sendBtn" class="primary" value="send">Versturen</button></div>
     </form>
   </dialog>
 
@@ -428,9 +428,9 @@
       <input type="hidden" name="id"><input type="hidden" name="occurrence">
       <p id="eventError" class="error" role="status"></p>
       <div class="row">
-        <button value="delete" id="deleteEvent" class="ghost danger" formnovalidate hidden>Verwijderen</button>
+        <button type="button" id="deleteEvent" class="ghost danger" hidden>Verwijderen</button>
         <span class="grow"></span>
-        <button value="cancel" formnovalidate class="ghost">Annuleren</button><button value="save" class="primary">Opslaan</button>
+        <button type="button" value="cancel" class="ghost">Annuleren</button><button value="save" class="primary">Opslaan</button>
       </div>
     </form>
   </dialog>
