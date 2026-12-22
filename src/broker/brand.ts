@@ -56,7 +56,7 @@ export function updateBrand(ctx: Ctx, patch: any): Brand {
   }
   if (patch.accentColor !== undefined) {
     const c = str(patch.accentColor, 7).toLowerCase();
-    if (c && !/^#[0-9a-f]{6}$/.test(c)) throw new Error("Kies de accentkleur als #rrggbb, bijvoorbeeld #3f6f4a");
+    if (c && !/^#[0-9a-f]{6}$/.test(c)) throw new Error("Kies de accentkleur als #rrggbb, bijvoorbeeld #0c6b4e");
     next.accentColor = c || null;
   }
   for (const k of ["termsUrl", "privacyUrl"] as const) {

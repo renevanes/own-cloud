@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- De slak van Eigen Cloud: een spiraalhuisje op een spoor (zelfde vorm als het logo in de console). -->
+<!-- Het beeldmerk van Eigen Cloud: een wolk met een slakkenhuis erin (zelfde vorm als web/icon.svg). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30" android:scaleX="1.5" android:scaleY="1.5">
-        <path android:pathData="M17,15m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0"
-            android:strokeColor="#FFFFFF" android:strokeWidth="3" android:fillColor="#00000000" />
-        <path android:pathData="M17,15a4,4 0,1 1,4 -4"
-            android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000" />
-        <path android:pathData="M3,26h26"
-            android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" />
+    <group android:translateX="15.1" android:translateY="16.8" android:scaleX="1.55" android:scaleY="1.55">
+        <path android:pathData="M33.5,34.8H20.5a10.8,10.8 0,1 1,10.3 -13.9h2.7a6.95,6.95 0,1 1,0 13.9Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M20.5,29.2a5.2,5.2 0,1 1,5.2 -5.2c0,1.5 -1.2,2.6 -2.6,2.6s-2.6,-1.1 -2.6,-2.6"
+            android:strokeColor="#0b6048" android:strokeWidth="2.3" android:strokeLineCap="round" android:fillColor="#00000000" />
     </group>
 </vector>

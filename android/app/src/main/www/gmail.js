@@ -6,6 +6,10 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  // ── Iconen in de lijst (zelfde tekeningen als web/shared/iconen.js) ──
+  const ster = (vol) => `<svg class="ic${vol ? " vol" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>`;
+  const CLIP = '<svg class="ic klein" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg>';
+
   // ── Brug ──
   const pending = {};
   let seq = 0;
@@ -249,9 +253,9 @@
       return `<li class="msg-row${m.seen ? "" : " unread"}" data-id="${esc(m.id)}">
         <div class="who">${esc(who)}${m.box === "trash" && view !== "trash" ? ' <span class="tag">Prullenbak</span>' : ""}</div>
         <div class="when">${when(m.date)}</div>
-        <div class="subj">${esc(m.subject || "(geen onderwerp)")}${m.attach ? " 📎" : ""}${tags}</div>
+        <div class="subj">${esc(m.subject || "(geen onderwerp)")}${m.attach ? ` ${CLIP}` : ""}${tags}</div>
         <div class="snip">${esc(m.snippet || "")}</div>
-        <button class="star${m.flagged ? " on" : ""}" data-star="${esc(m.id)}" aria-label="${m.flagged ? "Ster weghalen" : "Ster geven"}">${m.flagged ? "★" : "☆"}</button>
+        <button class="star${m.flagged ? " on" : ""}" data-star="${esc(m.id)}" aria-label="${m.flagged ? "Ster weghalen" : "Ster geven"}">${ster(m.flagged)}</button>
       </li>`;
     }).join("");
     $("#more").hidden = !more;
@@ -327,9 +331,9 @@
       <h2>${esc(m.subject || "(geen onderwerp)")}</h2>
       ${labels.length ? `<ul class="chips">${labels.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       <div class="meta"><b>${esc(m.fromName || m.fromAddr)}</b>${m.fromName ? " &lt;" + esc(m.fromAddr) + "&gt;" : ""}<br>
-        ${m.to ? "Aan: " + esc(m.to) + "<br>" : ""}${m.cc ? "Cc: " + esc(m.cc) + "<br>" : ""}${full(m.date)}${m.flagged ? " · ★" : ""}</div>
+        ${m.to ? "Aan: " + esc(m.to) + "<br>" : ""}${m.cc ? "Cc: " + esc(m.cc) + "<br>" : ""}${full(m.date)}${m.flagged ? ` · ${ster(true)}` : ""}</div>
       ${m.fetchError ? `<p class="note">De inhoud kon niet worden opgehaald: ${esc(m.fetchError)} <button class="link" id="refetch">Opnieuw</button></p>` : ""}
-      ${(m.attachments || []).length ? `<ul class="atts">${m.attachments.map((a) => `<li><span class="name">📎 ${esc(a.name)} <small class="muted">${size(a.size)}${a.downloaded ? "" : " · nog bij Gmail"}</small></span>
+      ${(m.attachments || []).length ? `<ul class="atts">${m.attachments.map((a) => `<li><span class="name">${CLIP} ${esc(a.name)} <small class="muted">${size(a.size)}${a.downloaded ? "" : " · nog bij Gmail"}</small></span>
         <button class="btn" data-open="${esc(a.section)}">Openen</button><button class="btn" data-save="${esc(a.section)}">Bewaren</button></li>`).join("")}</ul>` : ""}
       ${m.remoteImages ? `<p class="note" id="imgNote">Afbeeldingen van internet zijn verborgen (de afzender zou zien dat je de mail opent). <button class="link" id="showImgs">Afbeeldingen tonen</button></p>` : ""}
       <iframe class="frame" id="frame" title="Bericht" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="${esc(m.contentUrl)}"></iframe>

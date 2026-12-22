@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#3f6f4a">
+  <meta name="theme-color" content="#f3f5f4">
   <title>Eigen Cloud</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <section id="login" class="login" hidden>
     <form id="loginForm" class="card">
+      <i data-merk></i>
       <h1>Eigen Cloud</h1>
-      <p class="muted">Mail · Agenda · Foto's</p>
-      <p id="loginApp" hidden><a class="btn primary" data-openapp href="#">Openen in de Eigen Cloud-app</a></p>
+      <p class="muted">Je mail, agenda en foto's, in eigen beheer.</p>
+      <p id="loginApp" hidden><a class="btn ghost" data-openapp href="#"><i data-icoon="telefoon"></i>Openen in de Eigen Cloud-app</a></p>
       <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
       <label id="loginFactor" hidden>Tweede inlogcode of herstelcode<input id="loginCode" autocomplete="one-time-code" maxlength="100"></label>
@@ -27,6 +29,7 @@
 
   <section id="invite" class="login" hidden>
     <form id="inviteForm" class="card">
+      <i data-merk></i>
       <h1>Welkom</h1>
       <p id="inviteWho" class="muted"></p>
       <input type="text" id="inviteAddress" autocomplete="username" readonly hidden>
@@ -40,15 +43,16 @@
 
   <div id="app" hidden>
     <header class="topbar">
+      <i data-merk></i>
       <nav class="tabs">
-        <button data-tab="mail" class="active">✉️ <span>Mail</span></button>
-        <button data-tab="agenda">📅 <span>Agenda</span></button>
-        <button data-tab="fotos">🖼️ <span>Foto's</span></button>
-        <button data-tab="contacten" class="wide-only">👤 <span>Contacten</span></button>
-        <button data-tab="nodes" class="wide-only" hidden>🐌 <span>Waar draai ik</span></button>
-        <button data-tab="instellingen">☰ <span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
+        <button data-tab="mail" class="active"><i data-icoon="mail"></i><span>Mail</span></button>
+        <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
+        <button data-tab="fotos"><i data-icoon="foto"></i><span>Foto's</span></button>
+        <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
+        <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
+        <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
       </nav>
-      <button id="logout" class="ghost" title="Uitloggen">⎋</button>
+      <button id="logout" class="ghost" title="Uitloggen" aria-label="Uitloggen"><i data-icoon="uit"></i></button>
     </header>
     <div id="healthBanner" class="health-banner" hidden></div>
     <p id="offlineBanner" class="health-banner" role="status" hidden></p>
@@ -63,29 +67,30 @@
     <!-- MAIL -->
     <main id="tab-mail" class="tab">
       <aside class="side">
-        <button id="compose" class="primary block">+ Nieuw bericht</button>
+        <button id="compose" class="primary block"><i data-icoon="schrijf"></i>Nieuw bericht</button>
         <ul id="folders" class="navlist"></ul>
         <h4>Labels</h4>
         <ul id="labels" class="navlist"></ul>
       </aside>
       <section class="list-pane">
+        <button type="button" id="composeFab" class="primary fab" aria-label="Nieuw bericht"><i data-icoon="schrijf"></i></button>
         <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail"></form>
         <ul id="messages" class="messages"></ul>
         <button id="moreMail" class="ghost block" hidden>Meer laden</button>
       </section>
-      <section id="reader" class="reader empty"><p class="muted">Selecteer een bericht</p></section>
+      <section id="reader" class="reader empty"><p class="muted"><i data-icoon="mail"></i>Selecteer een bericht</p></section>
     </main>
 
     <!-- AGENDA -->
     <main id="tab-agenda" class="tab" hidden>
       <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#agenda">Op deze telefoon</button></div>
       <div class="cal-head">
-        <button id="calPrev" class="ghost">‹</button>
+        <button id="calPrev" class="ghost icoonknop" aria-label="Vorige maand"><i data-icoon="links"></i></button>
         <h2 id="calTitle"></h2>
-        <button id="calNext" class="ghost">›</button>
+        <button id="calNext" class="ghost icoonknop" aria-label="Volgende maand"><i data-icoon="rechts"></i></button>
         <button id="calToday" class="ghost">Vandaag</button>
         <span class="grow"></span>
-        <button id="newEvent" class="primary">+ Afspraak</button>
+        <button id="newEvent" class="primary" aria-label="Afspraak maken"><i data-icoon="plus"></i><span>Afspraak</span></button>
       </div>
       <div class="cal-grid" id="calGrid"></div>
       <div id="dayList" class="day-list"></div>
@@ -95,14 +100,15 @@
     <main id="tab-fotos" class="tab" hidden>
       <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#fotos">Op deze telefoon</button></div>
       <div class="photo-head">
-        <select id="photoFilter">
+        <div class="photo-filters">
+        <select id="photoFilter" aria-label="Soort">
           <option value="">Alle foto's</option>
-          <option value="favorites">★ Favorieten</option>
+          <option value="favorites">Favorieten</option>
           <option value="videos">Video's</option>
         </select>
-        <select id="albumFilter"><option value="">Alle albums</option></select>
-        <span class="grow"></span>
-        <label class="primary upload">⬆ Uploaden<input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
+        <select id="albumFilter" aria-label="Album"><option value="">Alle albums</option></select>
+        </div>
+        <label class="primary upload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
       </div>
       <p id="uploadStatus" class="muted"></p>
       <div id="photoGrid" class="photo-grid"></div>
@@ -161,7 +167,7 @@
     <!-- INSTELLINGEN -->
     <main id="tab-instellingen" class="tab settings" hidden>
       <!-- De lijst onder Meer (in app.js: renderMeer). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
-      <a class="sec-back" id="secBack" href="#instellingen" hidden>‹ Meer</a>
+      <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i>Meer</a>
       <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
@@ -449,9 +455,9 @@
 
   <dialog id="photoDlg" class="viewer">
     <div class="viewer-bar">
-      <button id="pvPrev" class="ghost">‹</button><span id="pvInfo" class="grow"></span>
-      <button id="pvFav" class="ghost">☆</button><a id="pvDownload" class="ghost btn">⬇</a><button id="pvDelete" class="ghost danger">🗑</button>
-      <button id="pvNext" class="ghost">›</button><button id="pvClose" class="ghost">✕</button>
+      <button id="pvPrev" class="ghost icoonknop" aria-label="Vorige foto"><i data-icoon="links"></i></button><span id="pvInfo" class="grow"></span>
+      <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
+      <button id="pvNext" class="ghost icoonknop" aria-label="Volgende foto"><i data-icoon="rechts"></i></button><button id="pvClose" class="ghost icoonknop" aria-label="Sluiten"><i data-icoon="sluit"></i></button>
     </div>
     <div id="pvMedia" class="viewer-media"></div>
     <div id="photoAnnotations" class="photo-annotations"></div>

@@ -11,11 +11,11 @@
 <body class="gm">
   <header class="gm-bar">
     <button class="icon" id="menuBtn" aria-label="Mappen" aria-controls="drawer" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <i data-icoon="meer"></i>
     </button>
     <h1 id="title">Gmail</h1>
     <button class="icon" id="searchBtn" aria-label="Zoeken">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <i data-icoon="zoek"></i>
     </button>
   </header>
 
@@ -67,17 +67,17 @@
       <ul id="msgs" class="msgs"></ul>
       <p class="center-text"><button class="btn" id="more" hidden>Meer laden</button></p>
       <p class="empty muted" id="empty" hidden>Geen berichten.</p>
-      <button class="fab" id="composeBtn">Schrijven</button>
+      <button class="fab" id="composeBtn"><i data-icoon="schrijf"></i>Schrijven</button>
     </section>
 
     <!-- Lezen -->
     <section id="read" hidden>
       <div class="actions sticky">
-        <button class="btn" data-act="back">‹ Terug</button>
+        <button class="btn" data-act="back"><i data-icoon="links"></i>Terug</button>
         <span class="grow"></span>
         <button class="btn" data-act="archive" id="archiveBtn">Archiveren</button>
         <button class="btn" data-act="trash" id="trashBtn">Verwijderen</button>
-        <button class="btn" data-act="more" aria-label="Meer">⋯</button>
+        <button class="btn" data-act="more" aria-label="Meer"><i data-icoon="puntjes"></i></button>
       </div>
       <div id="sheet" class="sheet" hidden></div>
       <article id="message"></article>
@@ -110,7 +110,7 @@
 
     <!-- Instellingen -->
     <section id="settings" hidden>
-      <p><button class="btn" id="settingsBack">‹ Terug</button></p>
+      <p><button class="btn" id="settingsBack"><i data-icoon="links"></i>Terug</button></p>
       <h2>Instellingen</h2>
       <div class="block">
         <h3>Account</h3>
@@ -160,6 +160,7 @@
   </main>
 
   <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="/iconen.js"></script>
   <script src="/blokken.js"></script>
   <script src="/gmail.js"></script>
 </body>

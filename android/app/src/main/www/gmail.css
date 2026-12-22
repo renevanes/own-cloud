@@ -3,7 +3,7 @@
 .gm-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .gm-bar h1 { flex: 1; margin: 0; font-size: var(--fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius); color: var(--text); }
-.icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.icon .ic { width: 22px; height: 22px; }
 .icon:active { background: var(--sunk); }
 .gm-main { max-width: 760px; margin: 0 auto; padding: 0 12px; }
 .small { font-size: var(--fs-small); }
@@ -16,7 +16,7 @@
 .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .3); }
 .boxes { list-style: none; margin: 0; padding: 0; }
 .boxes li button { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 12px 18px; text-align: left; color: var(--text); }
-.boxes li button.on { background: var(--accent-soft); font-weight: 700; }
+.boxes li button.on { background: var(--accent-soft); font-weight: 600; }
 .boxes li.sep { border-top: 1px solid var(--line); margin: 6px 0; }
 .boxes .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .drawer-foot { display: grid; gap: 12px; padding: 16px 18px; border-top: 1px solid var(--line); margin-top: 8px; justify-items: start; }
@@ -39,17 +39,17 @@
 .msg-row .snip { grid-area: snip; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msg-row .star { grid-area: star; align-self: center; width: 40px; height: 40px; font-size: 20px; color: var(--muted); }
 .msg-row .star.on { color: var(--warn); }
-.msg-row.unread .who, .msg-row.unread .subj { font-weight: 700; }
+.msg-row.unread .who, .msg-row.unread .subj { font-weight: 600; }
 .msg-row.unread { border-left: 3px solid var(--accent); padding-left: 7px; }
 .msg-row .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
 .empty { text-align: center; padding: 40px 0; }
-.fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 10; padding: 15px 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
+.fab { display: inline-flex; align-items: center; gap: 10px; position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 10; padding: 15px 20px; border-radius: 18px; background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
 
 /* Lezen */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .actions.sticky { position: sticky; top: 61px; z-index: 5; background: var(--bg); padding: 6px 0; margin: 0; }
 .actions .btn { padding: 8px 12px; }
-.sheet { display: grid; gap: 6px; padding: 10px; margin: 6px 0; border: 1.5px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
+.sheet { display: grid; gap: 6px; padding: 10px; margin: 6px 0; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
 .sheet .btn { justify-content: flex-start; }
 .sheet .labels { display: flex; flex-wrap: wrap; gap: 6px; }
 #message h2 { font-size: var(--fs-1); margin: 12px 0 6px; overflow-wrap: anywhere; }
@@ -66,7 +66,7 @@
 .frame { width: 100%; border: 0; min-height: 200px; background: #fff; border-radius: var(--radius); display: block; }
 .thread { list-style: none; padding: 0; margin: 14px 0; border-top: 1px solid var(--line); }
 .thread li { padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
-.thread li.cur { font-weight: 700; cursor: default; }
+.thread li.cur { font-weight: 600; cursor: default; }
 .reply-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
 
 /* Instellingen */

@@ -10,25 +10,25 @@
 </head>
 <body>
   <main class="center start">
-    <svg class="snail" viewBox="0 0 32 32" aria-hidden="true"><circle cx="17" cy="15" r="9"/><path d="M17 15a4 4 0 1 1 4-4"/><path d="M3 26h26"/></svg>
+    <div id="beeldmerk"><i data-merk></i></div>
 
     <section id="welcome">
       <h1>Welkom bij Eigen Cloud</h1>
       <p class="lead">Mail, agenda en foto's op servers die jij kiest, in Europa.</p>
       <h2 class="ask">Heb je al een Eigen Cloud?</h2>
       <div class="choices">
-        <button class="choice" id="haveCloud" aria-expanded="false" aria-controls="connect"><b>Ja, verbinden</b><span class="muted">Vul het adres van je cloud in.</span></button>
+        <button class="choice" id="haveCloud" aria-expanded="false" aria-controls="connect"><span class="tegel"><i data-icoon="wolk"></i></span><b>Ja, verbinden</b><span class="muted">Vul het adres van je cloud in.</span></button>
         <form class="fields" id="connect" hidden>
           <label>Adres van je cloud<input name="address" inputmode="url" autocapitalize="off" autocomplete="url" spellcheck="false" placeholder="vanes.nl" required></label>
           <p class="msg" role="status"></p>
           <div><button class="btn primary big">Verbinden</button></div>
         </form>
-        <button class="choice" id="setup"><b>Nee, nieuwe opzetten</b><span class="muted">Vanaf deze telefoon, in vier stappen. De rest kan later.</span></button>
-        <button class="choice" id="phoneOnly" aria-expanded="false" aria-controls="onPhone" hidden><b>Eerst alleen op deze telefoon</b><span class="muted">Je Gmail, Google-agenda en foto's hier bekijken. Een cloud kan later.</span></button>
+        <button class="choice" id="setup"><span class="tegel"><i data-icoon="plus"></i></span><b>Nee, nieuwe opzetten</b><span class="muted">Vanaf deze telefoon, in vier stappen. De rest kan later.</span></button>
+        <button class="choice" id="phoneOnly" aria-expanded="false" aria-controls="onPhone" hidden><span class="tegel"><i data-icoon="telefoon"></i></span><b>Eerst alleen op deze telefoon</b><span class="muted">Je Gmail, Google-agenda en foto's hier bekijken. Een cloud kan later.</span></button>
         <div class="choices onphone" id="onPhone" hidden>
-          <button class="choice" data-onphone="#agenda"><b>Agenda op deze telefoon</b><span class="muted">Je Google-agenda bekijken en wijzigen, met een eigen reservekopie. Zonder wachtwoord.</span></button>
-          <button class="choice" data-onphone="#fotos"><b>Foto's op deze telefoon</b><span class="muted">Je galerij, je foto's uit Google Foto's halen, en je foto's uit je cloud.</span></button>
-          <button class="choice" id="gmailOpen" hidden><b>Gmail op deze telefoon</b><span class="muted">Je Gmail lezen en versturen op de telefoon, ook zonder internet. Met een app-wachtwoord van Google, los van je cloud.</span></button>
+          <button class="choice" data-onphone="#agenda"><span class="tegel"><i data-icoon="agenda"></i></span><b>Agenda op deze telefoon</b><span class="muted">Je Google-agenda bekijken en wijzigen, met een eigen reservekopie. Zonder wachtwoord.</span></button>
+          <button class="choice" data-onphone="#fotos"><span class="tegel"><i data-icoon="foto"></i></span><b>Foto's op deze telefoon</b><span class="muted">Je galerij, je foto's uit Google Foto's halen, en je foto's uit je cloud.</span></button>
+          <button class="choice" id="gmailOpen" hidden><span class="tegel"><i data-icoon="mail"></i></span><b>Gmail op deze telefoon</b><span class="muted">Je Gmail lezen en versturen op de telefoon, ook zonder internet. Met een app-wachtwoord van Google, los van je cloud.</span></button>
         </div>
       </div>
       <p class="smalllinks"><button class="link" id="provider"><span id="providerTitle">Aanbieder worden</span></button><span id="providerText" hidden></span></p>
@@ -106,6 +106,7 @@
 
     <p class="foot"><button class="link quiet" id="aboutLink">Over Eigen Cloud · versie <span id="footVer"></span></button></p>
   </main>
+  <script type="module" src="/iconen.js"></script>
   <script src="/blokken.js"></script>
   <script src="/start.js"></script>
 </body>

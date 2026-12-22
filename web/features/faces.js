@@ -1,6 +1,7 @@
 // Personen in je foto's: gezichtsherkenning op je eigen cloud, alleen als je die zelf aanzet.
+import { icoon } from "/shared/iconen.js";
 export function createFaces({ api, esc, head, onFilter }) {
-  const button = document.createElement("button"); button.className = "ghost"; button.textContent = "Personen"; button.id = "facesButton";
+  const button = document.createElement("button"); button.className = "ghost"; button.innerHTML = `${icoon("personen")}Personen`; button.id = "facesButton";
   const filter = document.createElement("select"); filter.id = "photoPersonFilter"; filter.setAttribute("aria-label", "Foto's van een persoon"); filter.hidden = true;
   head.prepend(button); head.prepend(filter);
   const dlg = document.createElement("dialog"); dlg.id = "facesDialog"; dlg.className = "dlg wide-dialog"; document.body.append(dlg);

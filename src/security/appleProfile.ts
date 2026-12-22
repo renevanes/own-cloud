@@ -92,7 +92,7 @@ let iconCache: Promise<Buffer | undefined> | undefined;
 /** Het app-icoon als PNG (iOS kent geen SVG-iconen voor het beginscherm). */
 export function touchIcon(): Promise<Buffer | undefined> {
   iconCache ??= sharp(fs.readFileSync(path.resolve(here, "../../web/icon.svg")), { density: 300 })
-    .resize(180, 180).flatten({ background: "#2563eb" }).png().toBuffer().catch(() => undefined);
+    .resize(180, 180).flatten({ background: "#0c6b4e" }).png().toBuffer().catch(() => undefined);
   return iconCache;
 }
 
