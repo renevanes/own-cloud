@@ -59,10 +59,11 @@ de hoogste versie:
 2. het pakket `eigen-cloud-app` op **ghcr.io** (als dat op Public staat);
 3. **je eigen cloud** (`/app/update.json`, ingelogd; elk server-image bevat de app van dezelfde build).
 
-Hij controleert altijd de SHA-256 en of de nieuwe versie met dezelfde sleutel is ondertekend. Via wifi installeert hij
+Hij controleert altijd de SHA-256 en of de nieuwe versie van dezelfde maker komt (dezelfde sleutel, of de
+aangewezen opvolger). Via wifi installeert hij
 zichzelf (vanaf Android 12 zonder tik, nadat je één keer *apps installeren* hebt toegestaan); anders zie je
 *Nieuwe versie* met wat er nieuw is en een knop **Bijwerken**. Bij elke versie meldt GitHub Actions of de app en de
-servers hun updates zonder inloggen kunnen ophalen. De vaste ondertekensleutel staat in `android/signing/`.
+servers hun updates zonder inloggen kunnen ophalen. Over de handtekening: `android/signing/README.md`.
 
 ## Installeren
 

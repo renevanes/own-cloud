@@ -3,7 +3,7 @@
 #      samengevoegd voorstel met wijzigingen/*.txt krijgt hier zijn nummer (zie AGENTS.md). Bestaat versie X.Y al bij
 #      een andere commit en beschrijft de push niets, dan stopt alles hier
 #   1. testen (Node en de Java-kern van de app)
-#   2. de Android-app bouwen en ondertekenen (vaste sleutel, zie android/signing/README.md)
+#   2. de Android-app bouwen en ondertekenen (zie android/signing/README.md)
 #   3. de app publiceren als pakket op ghcr.io (eigen-cloud-app) — daar haalt de app zelf zijn updates op
 #   4. de server-images bouwen (met de app erin, zodat je hem van je eigen cloud kunt downloaden)
 # Zet de pakketten eigen-cloud, eigen-caddy en eigen-cloud-app op ghcr.io één keer op "Public"
@@ -116,19 +116,9 @@ jobs:
         with: { gradle-version: "8.9" }
       - name: Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-      - name: Ondertekensleutel (officieel uit secrets, anders de openbare testsleutel)
-        env: { KS: "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" }
-        run: |
-          if [ -z "$KS" ]; then echo "::warning::Geen ondertekensecrets: de app wordt ondertekend met de OPENBARE testsleutel (android/signing/test). Zet de vier secrets voor een officiële sleutel (android/signing/README.md)."; exit 0; fi
-          umask 077
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/eigen.keystore"
-          echo "ANDROID_KEYSTORE=$RUNNER_TEMP/eigen.keystore" >> "$GITHUB_ENV"
       - name: Bouwen (lint + release-APK)
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EIGEN_UPDATE_REPO: ${{ github.repository }}
           EIGEN_UPDATE_IMAGE: ${{ github.repository_owner }}/eigen-cloud-app
           EIGEN_DIENST_URL: ${{ vars.EIGEN_DIENST_URL }}
@@ -137,6 +127,9 @@ jobs:
           set -o pipefail
           gradle --no-daemon :app:lintRelease :app:assembleRelease 2>&1 | tee build.log || {
             grep -E "error:|e: |What went wrong|FAILURE|ERROR" -A4 build.log | head -60 | sed 's/^/::error::/'; exit 1; }
+      - name: Eigen handtekening (na de overstap; anders de openbare testsleutel)
+        env: { ANDROID_SLEUTEL: "${{ secrets.ANDROID_SLEUTEL }}" }
+        run: scripts/app-ondertekenen.sh android/app/build/outputs/apk/release/app-release.apk
       - name: update.json (met wat er nieuw is)
         env: { V: "${{ needs.versie.outputs.name }}", CODE: "${{ needs.versie.outputs.code }}" }
         run: |

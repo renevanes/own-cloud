@@ -1,60 +1,46 @@
-# Ondertekening en overgang naar een nieuwe sleutel
+# Handtekening van de app
 
-## Nu: openbare testsleutel (tijdelijke vereenvoudiging)
+Android werkt een app alleen bij als de nieuwe versie van dezelfde maker komt. Dat bewijst de handtekening.
 
-Zolang de vier secrets hieronder niet in GitHub staan, ondertekent CI de app met de **openbare testsleutel**
-in [test/](test/) (wachtwoord en alias: `eigen-cloud-test`; vingerafdruk in
-[test/certificate-sha256.txt](test/certificate-sha256.txt)). Zo komt er wél elke versie een app uit.
+## Testsleutel en eigen sleutel
 
-Wat dat betekent:
-- De automatische updates blijven veilig: de app haalt ze alleen uit de releases van deze repository,
-  via HTTPS en met de SHA-256 uit `update.json`.
-- Iedereen kan een APK met deze sleutel ondertekenen. Installeer Eigen Cloud dus **alleen** uit de
-  releases van renevanes/own-cloud (of via de app zelf), nooit een APK die je van iemand anders krijgt.
-- Niet geschikt voor Google Play of Google's ontwikkelaarsverificatie: daarvoor is een privésleutel nodig.
+- Tot de overstap tekent de CI met de **openbare testsleutel** in [test/](test/). Iedereen kan daarmee een APK tekenen die
+  Android als "dezelfde maker" ziet. Installeer Eigen Cloud daarom alleen via de app zelf of uit de releases van
+  renevanes/own-cloud.
+- Na de overstap tekent de CI met de **eigen sleutel** van Rene (secret `ANDROID_SLEUTEL`). De testsleutel is dan waardeloos.
 
-Zodra de secrets er staan, gebruikt CI vanzelf de officiële sleutel (en controleert hij tegen
-[certificate-sha256.txt](certificate-sha256.txt)). Die overstap vraagt één keer de app verwijderen en
-opnieuw installeren; je cloudgegevens blijven op de servers, de beheerkluis herstel je met je herstelsleutel.
+Of de overstap gedaan is, staat in de repository: bestaat [eigen/](eigen/) met `certificaat.pem` en `overstap.lineage`, dan
+is hij gedaan. Beide bestanden zijn openbaar en bevatten geen geheim.
 
-## Officiële sleutel
+## De app blijft staan
 
-De eerder gepubliceerde sleutel is blootgesteld. Gebruik hem niet voor nieuwe releases.
-Hij staat nog in oude Git-commits; verwijderen trekt eerdere kopieën niet in.
+De testsleutel wijst de eigen sleutel aan als opvolger (sleutelwissel van APK Signature Scheme v3, vanaf Android 9). Een
+telefoon met de oude app werkt dus gewoon bij: niets verwijderen, gegevens blijven staan. Daarna:
 
-Release-builds gebruiken uitsluitend ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD,
-ANDROID_KEY_ALIAS en ANDROID_KEY_PASSWORD. Zonder alle vier stopt de build.
-GitHub Actions verwacht ANDROID_KEYSTORE_BASE64 plus de drie wachtwoord/alias-secrets.
-Sla de nieuwe sleutel ook versleuteld buiten GitHub op. Debug-builds hebben hun eigen sleutel.
+- weigert de telefoon elke APK met alleen de testsleutel (de testsleutel krijgt geen recht om terug te gaan);
+- hoort `overstap.lineage` bij **elke** volgende versie, ook jaren later, want er kan altijd nog een telefoon met een oude
+  versie zijn. Haal `eigen/` dus nooit weg. Zonder secret stopt de CI, want terug naar de testsleutel kan niet.
 
-Maak de sleutel buiten de repository met scripts/android-signing.sh. Het script toont geen
-wachtwoorden of sleutelinhoud. Voeg de waarden zelf toe onder GitHub → Settings → Secrets
-and variables → Actions. Gebruik een uniek wachtwoord en bescherm de release-branch.
+Uitzonderingen: Android 8 kent geen opvolging en blijft de testhandtekening zien. En de updater in versie 1.59 en ouder
+herkent een opvolger nog niet; die telefoon opent de nieuwe APK één keer zelf (over de oude heen, zonder te verwijderen).
 
-Voor versie 1.17 is een nieuwe sleutel gemaakt. De openbare SHA-256-vingerafdruk staat in
-[certificate-sha256.txt](certificate-sha256.txt); Gradle weigert een andere sleutel, ook bij
-samengestelde taken zoals `assemble`. Het private sleutelbestand en de wachtwoorden horen
-uitsluitend in een veilige externe back-up en de vier GitHub Actions-secrets.
+`proef/proef.sh` speelt dit na op nagebootste telefoons; de workflow "Handtekening van de app" draait het bij elk voorstel dat
+de ondertekening raakt.
 
-Een private JSON met de vier secret-namen kan met `chmod 600` worden beschermd en met
-`python3 scripts/android-ci-secrets.py /veilige/map/ci-secrets.json --repo renevanes/own-cloud`
-worden geïnstalleerd. Dit gebruikt je ingelogde GitHub CLI en stuurt waarden via stdin;
-het toont de waarden niet. `ANDROID_KEYSTORE_BASE64` is base64 van het volledige nieuwe
-PKCS12-keystorebestand. Lokaal gebruik je het bestandspad als `ANDROID_KEYSTORE`.
-Maak je later een andere sleutel, leg dan bewust ook de nieuwe certificaatvingerafdruk vast.
+## De overstap doen (één keer)
 
-## Bestaande installaties
+1. Breng eerst een versie uit met de updater die een opvolger herkent, en wacht tot de telefoons die hebben.
+2. Rene opent [sleutel-maken.html](sleutel-maken.html) in zijn browser. De sleutel ontstaat daar en gaat nergens heen. Hij
+   bewaart hem in zijn wachtwoordkluis en plakt hem in GitHub als secret `ANDROID_SLEUTEL`
+   (Settings → Secrets and variables → Actions).
+3. Start de workflow "Handtekening van de app" met de hand. Die toont `certificaat.pem` en `overstap.lineage` (base64).
+4. Leg beide vast in `android/signing/eigen/`. De eerstvolgende versie draagt de eigen handtekening.
 
-De updater accepteert uitsluitend dezelfde ondertekenaar. Een blootgestelde oude sleutel
-is geen betrouwbare basis om een nieuwe ondertekenaar automatisch goed te keuren.
+## De sleutel bewaren
 
-1. Inventariseer bestaande installaties en maak een versleutelde kluis-export.
-2. Publiceer de nieuwe certificaatvingerafdruk via een onafhankelijk gecontroleerd kanaal.
-3. Installeer de nieuwe APK na controle. Weigert Android de gewijzigde ondertekening,
-   verwijder dan de oude app en installeer opnieuw.
-4. Herstel de kluis en meld de cloud opnieuw aan; cloudgegevens blijven op de servers.
-5. Trek oude app-sessies in via Account → Apparaten; controleer foto-back-up en agenda-sync.
+- GitHub laat een secret nooit meer zien. De kopie in de wachtwoordkluis is de enige reserve. Is de sleutel echt weg, dan moet
+  iedereen de app één keer verwijderen en opnieuw installeren.
+- De sleutel hoort nooit in de repository, een log, een gesprek of een projectmap. Ook niet versleuteld.
+- Is hij uitgelekt: maak een nieuwe en breid de opvolging uit met `apksigner rotate --in eigen/overstap.lineage`.
 
-De updater accepteert geen willekeurige certificaten uit netwerkmetadata en schakelt de
-handtekeningcontrole nooit uit. De testinstallaties mogen voor deze overgang schoon worden hersteld.
-Zie [RELEASE-1.17.md](../../RELEASE-1.17.md) voor de servermigratie en beperkingen van terugzetten.
+De sleutel van vóór versie 1.17 is ooit openbaar geworden en die van 1.17 is nooit gebruikt. Gebruik geen van beide.

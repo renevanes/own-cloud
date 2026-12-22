@@ -88,5 +88,6 @@ android/compile-check.sh             # app tegen android.jar; zonder Android SDK
 
 - Sandboxes zonder Android SDK of met beperkte netwerktoegang: de CI (GitHub Actions) bouwt en lint de app altijd;
   vertrouw daarop voor wat lokaal niet kan, en zeg het in je verslag.
-- De app wordt in de testfase ondertekend met een openbare testsleutel zolang de vier ondertekensecrets ontbreken
+- Handtekening van de app: zolang `android/signing/eigen/` ontbreekt is dat de openbare testsleutel; staat die map er, dan
+  tekent de CI met het secret `ANDROID_SLEUTEL`. Haal die map nooit weg: dan weigeren telefoons elke update
   (android/signing/README.md).
