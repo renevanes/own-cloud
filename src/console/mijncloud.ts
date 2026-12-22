@@ -136,6 +136,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     o.log("○ Er is nog geen cloud. Kies 'opzetten' om hem te maken.");
     return { domein: null, draait: false };
   }
+  if (actie === "opzetten") o.log("  Opslag klaarzetten (de eerste keer kan dat bij UpCloud een halfuur duren)");
   const plek = await opslag.zorgVoor(opslagNaam);
   const bucket = `${cluster}-gegevens`;
   await opslag.zorgVoorBucket(plek.uuid, bucket);

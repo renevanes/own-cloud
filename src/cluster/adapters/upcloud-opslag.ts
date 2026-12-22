@@ -19,8 +19,17 @@ export class UpCloudOpslag {
     this.base = `${upcBase(fields)}/object-storage-2`;
     this.headers = { authorization: upcAuth(fields), "content-type": "application/json" };
   }
-  private call(method: string, path: string, body?: unknown, okStatus: number[] = []) {
-    return api(`${this.base}${path}`, { method, headers: this.headers, body: body === undefined ? undefined : JSON.stringify(body), okStatus });
+  private async call(method: string, path: string, body?: unknown, okStatus: number[] = []) {
+    for (let poging = 1; ; poging++) {
+      try {
+        return await api(`${this.base}${path}`, { method, headers: this.headers, body: body === undefined ? undefined : JSON.stringify(body), okStatus });
+      } catch (e) {
+        // UpCloud geeft tijdens het klaarzetten soms even een 5xx. Alleen lezen is veilig om te herhalen.
+        const fout = (e as Error).message;
+        if (method !== "GET" || poging >= 6 || / → 4\d\d /.test(fout)) throw e;
+        await sleep(this.wachtMs * poging);
+      }
+    }
   }
 
   async zoek(naam: string): Promise<Dienst | null> {
@@ -29,7 +38,7 @@ export class UpCloudOpslag {
   }
 
   /** De instantie met deze naam, zo nodig nieuw; wacht tot hij draait en een openbaar adres heeft. */
-  async zorgVoor(naam: string, maxMs = 15 * 60_000) {
+  async zorgVoor(naam: string, maxMs = 35 * 60_000) {
     let d = await this.zoek(naam);
     const nieuw = !d;
     if (!d) {

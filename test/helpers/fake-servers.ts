@@ -33,6 +33,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     const d = diensten.get(id);
     if (!d) return [404, { title: "not found" }];
     if (!soort) {
+      // Zoals de echte API op 22-12-2026: tijdens het klaarzetten soms een 500.
+      if (!d.haperde) { d.haperde = true; return [500, { title: "Your request could not be fulfilled due to a technical issue." }]; }
       const nu = { ...d.dienst };
       Object.assign(d.dienst, { operational_state: "running", endpoints: [{ domain_name: "nep.upcloudobjects.com", mode: "api", type: "public" }] });
       return [200, nu];
