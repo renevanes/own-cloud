@@ -125,6 +125,14 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       s.state = "stopped";
       return [200, { server: s }];
     }
+    if ((m = /^\/upc\/server\/([0-9a-f-]{36})\/restart$/.exec(p)) && c.method === "POST") {
+      const s = upc.get(m[1]);
+      if (!s) return [404, { error: { error_code: "SERVER_NOT_FOUND", error_message: "not found" } }];
+      const r = c.body?.restart_server ?? {};
+      if (r.stop_type !== "hard" && !r.timeout) return [400, { error: { error_code: "TIMEOUT_MISSING", error_message: "timeout" } }];
+      s.herstart = (s.herstart ?? 0) + 1;
+      return [200, { server: s }];
+    }
     return [404, { error: { message: `nep: ${c.method} ${p} onbekend` } }];
   };
 

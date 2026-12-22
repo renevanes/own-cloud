@@ -1,0 +1,1 @@
+Je eigen cloud kun je vanuit GitHub herstarten, zodat hij na het zetten van je DNS-regel meteen bereikbaar wordt in plaats van uren later

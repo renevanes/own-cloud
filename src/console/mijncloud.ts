@@ -8,12 +8,14 @@
  * bewaart. Elke stap is herhaalbaar. Er start nooit een tweede server naast een bestaande.
  */
 import crypto from "node:crypto";
+import { resolve4 } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { hashPassword } from "../auth.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { desecApi } from "../cluster/adapters/desec.js";
 import { sleep } from "../cluster/adapters/http.js";
+import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
 import { DEFAULT_POLICY } from "../cluster/config.js";
@@ -23,7 +25,7 @@ import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores
 import { pickSize } from "./catalog.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "opnieuw";
+export type Actie = "opzetten" | "status" | "herstarten" | "opnieuw";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -40,6 +42,7 @@ export interface Opties {
   opslagUrl?: (adres: string) => string;
   vraag?: (ip: string, host: string, pad: string, body?: unknown) => Promise<Antwoord>;
   webserver?: (ip: string, host: string) => Promise<boolean>;
+  zoekAdres?: (host: string) => Promise<string[]>;
   wachtMs?: number;
   maxWachtMs?: number;
 }
@@ -118,7 +121,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
-  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, regio = o.regio || "nl-ams1";
+  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
   const stap = (s: string) => o.log(`✓ ${s}`);
 
   // Vaste naam, los van het adres: zo kan het adres later veranderen.
@@ -165,12 +168,29 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
 
     if (actie === "opzetten" && bestaand.length && anderAdres) throw new Error("Je cloud draait nog op zijn vorige adres. Kies 'opnieuw' om hem op het nieuwe adres te zetten; hij is dan ongeveer tien minuten weg.");
+    if (actie === "herstarten") {
+      const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
+      if (!bestaand.length || !ip) throw new Error("Er is geen server om te herstarten. Kies 'opzetten'.");
+      if (await leeft(ip)) throw new Error("Je cloud draait gewoon; herstarten is niet nodig.");
+      if (!c?.dns.length && !(await dnsKlopt(host, ip))) { dnsUitleg(); return { domein, draait: false, wachtOpDns: true, ip }; }
+      const beheerder = new UpCloudProvider(velden);
+      for (const s of bestaand) await beheerder.restart(s.serverId);
+      stap("Server herstart; hij vraagt nu meteen een nieuw certificaat aan");
+      const eind = Date.now() + (o.maxWachtMs ?? 15 * 60_000);
+      while (!(await leeft(ip))) {
+        if (Date.now() > eind) throw new Error("Je server is herstart, maar je cloud antwoordt nog niet met een geldig certificaat. Kies over een half uur 'status'.");
+        await sleep(wacht);
+      }
+      stap("Je cloud antwoordt, met een geldig certificaat");
+      return { domein, draait: true, ip };
+    }
     if (actie === "status" || (actie === "opzetten" && bestaand.length)) {
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       const ok = await leeft(ip);
       if (manifest) o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
       const wachtOpDns = !ok && !!ip && !c?.dns.length && await webserver(ip, host);
-      if (wachtOpDns) dnsUitleg();
+      if (wachtOpDns && await dnsKlopt(host, ip)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Je cloud probeert het vanzelf opnieuw; met 'herstarten' gaat dat meteen.");
+      else if (wachtOpDns) dnsUitleg();
       else if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
       else o.log("○ Er draait nu geen server. Kies 'opzetten': dan komt je cloud terug uit de back-up.");
       return { domein, draait: ok, ...(ip && bestaand.length ? { ip } : {}) };
@@ -232,6 +252,10 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     return { domein, draait: true };
   } finally {
     await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+  }
+
+  async function dnsKlopt(host: string, ip: string) {
+    return (await zoekAdres(host).catch(() => [] as string[])).includes(ip);
   }
 
   function dnsUitleg() {

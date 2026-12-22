@@ -132,7 +132,18 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   const cfg = openJson<ClusterConfig>(deriveKey(Buffer.from(token, "hex"), "bootstrap"), s3.buckets.get(BUCKET)!.objects.get(`bootstrap/${node}.enc`)!.at(-1)!.body!, "bootstrap");
   assert.deepEqual(cfg.dns, []);
   assert.ok(!caddyfile(cfg)!.includes("tls {"), "certificaat over poort 80, zonder DNS-sleutel");
+
+  // DNS-regel later gezet: herstarten haalt meteen het certificaat, zonder de server te vervangen.
+  const adres = srv.ip_addresses.ip_address[0].address;
+  assert.equal((await mijnCloud("herstarten", { ...met, zoekAdres: async () => ["192.0.2.1"] })).wachtOpDns, true);
+  assert.equal(srv.herstart, undefined, "eerst de DNS-regel");
+  const goed = { ...met, zoekAdres: async () => [adres] };
+  await mijnCloud("status", goed);
+  assert.match(regels.at(-1)!, /De DNS-regel klopt/);
+  assert.equal((await mijnCloud("herstarten", { ...goed, vraag: async () => { if (!srv.herstart) throw new Error("geen certificaat"); return { status: 200, json: {} }; } })).draait, true);
+  assert.equal(srv.herstart, 1);
   certificaat = true;
+  await assert.rejects(mijnCloud("herstarten", goed), /draait gewoon/);
   const st = await mijnCloud("status", met);
   assert.equal(st.draait, true);
   assert.match(st.ip!, /^198\.51\.100\./, "het IP-adres komt terug voor de DNS-regel, maar niet in het logboek");

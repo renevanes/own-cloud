@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, opnieuw]
+        options: [status, opzetten, herstarten, opnieuw]
         default: status
       lees_sleutel:
         description: "Bij status: openbare RSA-sleutel om het IP-adres versleuteld te tonen (mag leeg)"

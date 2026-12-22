@@ -1,7 +1,7 @@
 /**
  * Mijn cloud opzetten, bekijken of opnieuw starten; zie MIJN-CLOUD.md. Draait in GitHub ("Mijn cloud"), of zelf:
  *
- *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|opnieuw
+ *   UPCLOUD_TOKEN=… CLOUD_WACHTWOORD=… CLOUD_DOMEIN=… npm run mijn-cloud -- opzetten|status|herstarten|opnieuw
  *
  * De logboeken van GitHub zijn openbaar: er komen geen adressen, IP-adressen of sleutels in.
  */
@@ -29,6 +29,7 @@ async function dnsGegevens(ip: string, domein: string) {
   const regel = (naam: string, waarde: string) => console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, Buffer.from(waarde.slice(0, 180))).toString("base64")}`);
   regel("ip", ip);
   regel("nu", (await dns.resolve4(`cloud.${domein}`).catch((e) => [String(e.code)])).join(" "));
+  regel("ipv6", (await dns.resolve6(`cloud.${domein}`).catch((e) => [String(e.code)])).join(" "));
   for (let zone = domein; zone.includes("."); zone = zone.slice(zone.indexOf(".") + 1)) {
     const ns = await dns.resolveNs(zone).catch(() => []);
     if (ns.length) { regel("nameservers", `${zone}: ${ns.join(" ")}`); break; }
@@ -36,7 +37,7 @@ async function dnsGegevens(ip: string, domein: string) {
 }
 let code = 0;
 try {
-  if (actie !== "opzetten" && actie !== "status" && actie !== "opnieuw") throw new Error("Kies opzetten, status of opnieuw");
+  if (actie !== "opzetten" && actie !== "status" && actie !== "herstarten" && actie !== "opnieuw") throw new Error("Kies opzetten, status, herstarten of opnieuw");
   const r = await mijnCloud(actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"),
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),

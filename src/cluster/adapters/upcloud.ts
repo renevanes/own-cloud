@@ -61,6 +61,10 @@ export class UpCloudProvider implements Provider {
     }
     await api(`${this.base}/server/${uuid}?storages=1&backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] });
   }
+  /** Uit en weer aan, met dezelfde schijf en hetzelfde IP-adres. Sluit hij niet binnen twee minuten af, dan gaat hij hard uit. */
+  async restart(uuid: string) {
+    await api(`${this.base}/server/${uuid}/restart`, { method: "POST", headers: this.h(), body: JSON.stringify({ restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }) });
+  }
   async list(cluster: string) {
     const { json } = await api(`${this.base}/server?label=${encodeURIComponent(`cluster=${cluster}`)}`, { headers: this.h() });
     return ((json.servers?.server ?? []) as { uuid: string; labels?: { label: { key: string; value: string }[] } }[]).map((s) => ({
