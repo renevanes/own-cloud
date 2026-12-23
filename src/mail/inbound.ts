@@ -1,7 +1,7 @@
 import { storeRawMessage } from "./store.js";
 import { OWNER_ID, recipientUser } from "../users.js";
 import { db } from "../db.js";
-import { scanMail, filteredFolder } from "./filter.js";
+import { scanMail, placeMail } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
 import { notifyNewMail } from "../push.js";
 import { replyAway } from "./away.js";
@@ -57,9 +57,9 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
   const dedupKey = crypto.createHash("sha256").update(canonical).digest("hex");
   const notify: number[] = [];
   for (const userId of mailboxesFor(recipients)) {
-    const folder = await filteredFolder(raw, userId, scan, sender);
-    const id = await storeRawMessage(raw, { folder, userId, dedupKey, inbound: true });
-    if (id && folder === "inbox") notify.push(userId);
+    const place = await placeMail(raw, userId, scan, sender), { folder } = place;
+    const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
+    if (id && folder === "inbox" && !place.isRead) notify.push(userId);
     if (id) {
       if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
       out.push(id);

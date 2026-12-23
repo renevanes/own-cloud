@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
-import { simpleParser } from "mailparser";
 import type { FastifyInstance } from "fastify";
 import { db, getSetting } from "../db.js";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { boundedWork } from "../work.js";
 import { senderCheckEnabled } from "./afzender.js";
+import { applyRules } from "./regels.js";
+import type { Folder, StoreOptions } from "./store.js";
 
 export interface Scan { status: "off" | "ok" | "unavailable"; score: number | null; action: string | null; details: string[] }
 export async function scanMail(raw: Buffer, connection: { ip?: string; helo?: string; sender?: string; recipients?: string[] } = {}): Promise<Scan> {
@@ -40,29 +41,14 @@ export async function scanMail(raw: Buffer, connection: { ip?: string; helo?: st
  * Volgorde: Rspamd zegt spam → Spam. Daarna de eigen regels van de gebruiker (ook "Geen spam" is zo'n regel), en die
  * gaan vóór de afzendercontrole: wie een afzender zelf vertrouwt, krijgt zijn mail in de inbox.
  */
-export async function filteredFolder(raw: Buffer, userId: number, scan: Scan, sender?: { spam: boolean }): Promise<"inbox" | "archive" | "spam" | "trash"> {
-  if (scan.status === "ok" && (["reject", "add header", "rewrite subject"].includes(scan.action ?? "") || (scan.score ?? 0) >= Number(getSetting("spam_threshold") ?? 6))) return "spam";
-  const rules = db.prepare("SELECT field,pattern,folder FROM mail_rules WHERE user_id=? AND enabled=1 ORDER BY created,id").all(userId) as { field: string; pattern: string; folder: "inbox" | "archive" | "spam" | "trash" }[];
-  const fallback = sender?.spam ? "spam" : "inbox";
-  if (!rules.length) return fallback;
-  const m = await simpleParser(raw, { skipHtmlToText: true, skipTextToHtml: true });
-  const fields: Record<string, string> = { from: m.from?.text ?? "", to: Array.isArray(m.to) ? m.to.map((a) => a.text).join(", ") : m.to?.text ?? "", subject: m.subject ?? "" };
-  return rules.find((r) => fields[r.field]?.toLowerCase().includes(r.pattern.toLowerCase()))?.folder ?? fallback;
+export async function placeMail(raw: Buffer, userId: number, scan: Scan, sender?: { spam: boolean }): Promise<StoreOptions & { folder: Folder }> {
+  if (scan.status === "ok" && (["reject", "add header", "rewrite subject"].includes(scan.action ?? "") || (scan.score ?? 0) >= Number(getSetting("spam_threshold") ?? 6))) return { folder: "spam" };
+  const rule = await applyRules(raw, userId);
+  return { ...rule, folder: rule.folder ?? (sender?.spam ? "spam" : "inbox") };
 }
 
 export function filterRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/mail/rules", async (req) => db.prepare("SELECT id,field,pattern,folder,enabled FROM mail_rules WHERE user_id=? ORDER BY created,id").all(uid(req)));
-  app.post<{ Body: { field: string; pattern: string; folder: string } }>("/api/mail/rules", {
-    schema: { body: object({ field: { enum: ["from", "to", "subject"] }, pattern: { ...string(200), minLength: 1 }, folder: { enum: ["inbox", "archive", "spam", "trash"] } }, ["field", "pattern", "folder"]) },
-  }, async (req, reply) => {
-    const count = (db.prepare("SELECT COUNT(*) AS n FROM mail_rules WHERE user_id=?").get(uid(req)) as { n: number }).n;
-    if (count >= 100) return reply.code(400).send({ error: "Maximaal 100 mailregels" });
-    const id = crypto.randomUUID();
-    db.prepare("INSERT INTO mail_rules (id,user_id,field,pattern,folder,created) VALUES (?,?,?,?,?,?)").run(id, uid(req), req.body.field, req.body.pattern, req.body.folder, Date.now());
-    return { ok: true, id };
-  });
-  app.delete<{ Params: { id: string } }>("/api/mail/rules/:id", async (req) => { db.prepare("DELETE FROM mail_rules WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true }; });
   // Spam of geen spam: verplaatst het bericht en onthoudt de afzender als mailregel (zichtbaar en te verwijderen bij Mailregels).
   app.post<{ Params: { id: string }; Body: { spam: boolean } }>("/api/mail/messages/:id/spam", {
     schema: { body: object({ spam: { type: "boolean" } }, ["spam"]) },
@@ -76,7 +62,7 @@ export function filterRoutes(app: FastifyInstance) {
     db.transaction(() => {
       db.prepare("UPDATE messages SET folder=? WHERE id=?").run(folder, msg.id);
       if (!address.includes("@")) return;
-      db.prepare("DELETE FROM mail_rules WHERE user_id=? AND field='from' AND lower(pattern)=? AND folder IN ('inbox','spam')").run(me, address);
+      db.prepare("DELETE FROM mail_rules WHERE user_id=? AND field='from' AND lower(pattern)=? AND folder IN ('inbox','spam') AND id NOT IN (SELECT rule_id FROM mail_rule_extra)").run(me, address);
       const count = (db.prepare("SELECT COUNT(*) AS n FROM mail_rules WHERE user_id=?").get(me) as { n: number }).n;
       if (count >= 100) return;
       db.prepare("INSERT INTO mail_rules (id,user_id,field,pattern,folder,created) VALUES (?,?,?,?,?,?)").run(crypto.randomUUID(), me, "from", address, folder, Date.now());

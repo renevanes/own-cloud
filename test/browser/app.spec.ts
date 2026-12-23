@@ -406,3 +406,26 @@ test("allen beantwoorden, Bcc, adressen aanvullen en doorsturen met bijlagen", a
   await page.reload(); await page.locator("#messages li", { hasText: "Fwd: Etentje" }).first().click();
   await expect(page.locator(".atts")).toContainText("menu.txt");
 });
+
+test("een mailregel met label maken, labels geven en meerdere berichten tegelijk archiveren met een weg terug", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await request.post("/__test/groep"); await request.post("/__test/mail", { data: { subject: "Tweede" } }); await page.reload();
+  const menu = () => page.getByRole("button", { name: "Mappen" }).click();
+  await menu(); await page.locator('.side-tools [data-kind="rules"]').click(); await page.locator("[data-new]").click();
+  await page.locator("#mailRuleForm [name=from]").fill("anna"); await page.locator("#mailRuleForm [name=attachment]").check();
+  await page.locator("#mailRuleForm [name=folder]").selectOption(""); await page.locator("#mailRuleForm [name=label]").fill("Vrienden"); await page.locator("#mailRuleForm [name=existing]").check();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/regel.png` });
+  await page.locator("#mailRuleForm button.primary").click();
+  await expect(page.locator("#mailToolBody")).toContainText("1 bericht uit je inbox aangepast"); await expect(page.locator("#mailToolBody")).toContainText("Van bevat “anna” en met een bijlage");
+  await page.locator("#mailToolsDialog [data-close]").click();
+  await expect(page.locator("#labels")).toContainText("Vrienden"); await page.locator('#folders [data-folder="inbox"]').click();
+  await page.locator("#messages li", { hasText: "Etentje" }).locator(".from").click(); await expect(page.locator(".chips.labels")).toContainText("Vrienden");
+  await page.locator('[data-act="label"]').click(); await page.locator("#labelDlg [name=name]").fill("Eten"); await page.locator("#labelDlg button.primary").click();
+  await expect(page.locator(".chips.labels")).toContainText("Eten"); await page.locator('[data-weg="Vrienden"]').click(); await expect(page.locator(".chips.labels")).not.toContainText("Vrienden");
+  await page.locator('[data-act="back"]').click();
+  await page.locator("#messages li", { hasText: "Etentje" }).locator(".ava").click(); await page.locator("#messages li", { hasText: "Tweede" }).locator(".from").click();
+  await expect(page.locator("#selectieBalk b")).toHaveText("2");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kiezen.png` });
+  await page.locator('[data-doe="archive"]').click(); await expect(page.locator("#messages")).not.toContainText("Tweede"); await expect(page.locator("#selectieBalk")).toBeHidden();
+  await page.getByRole("button", { name: /ongedaan/i }).click(); await expect(page.locator("#messages")).toContainText("Tweede"); await expect(page.locator("#messages")).toContainText("Etentje");
+});
