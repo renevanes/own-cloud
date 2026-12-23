@@ -47,12 +47,14 @@ export function gmailLabelListToOptions(input: string[]): StoreOptions {
 }
 
 /** Splitst een (Google Takeout) mbox-bestand stream-gewijs in losse berichten. */
-export async function* readMbox(file: string): AsyncGenerator<Buffer> {
+export async function* readMbox(file: string, tooLarge: () => void = () => {}): AsyncGenerator<Buffer> {
   const fromLine = /^From \S+ .*\d{4}\s*$/;
   let current: Buffer[] = [];
   let leftover: Buffer = Buffer.alloc(0);
   let started = false;
   let bytes = 0;
+  let skipping = false; // dit bericht is te groot: overslaan tot het volgende, de rest van je archief gaat gewoon mee
+  const drop = () => { if (!skipping) { skipping = true; current = []; bytes = 0; tooLarge(); } };
 
   const flush = function* () {
     if (current.length) {
@@ -73,24 +75,25 @@ export async function* readMbox(file: string): AsyncGenerator<Buffer> {
       const line = buf.subarray(pos, nl + 1);
       if (line[0] === 0x46 /* F */ && fromLine.test(line.toString("latin1").trimEnd())) {
         yield* flush();
-        started = true;
-      } else if (started) {
+        started = true; skipping = false;
+      } else if (started && !skipping) {
         bytes += line.length;
-        if (bytes > config.maxMessageBytes) throw new Error("Een bericht in het mbox-bestand is te groot");
-        current.push(line);
+        if (bytes > config.maxMessageBytes) drop();
+        else current.push(line);
       }
       pos = nl + 1;
     }
     leftover = buf.subarray(pos);
-    if (bytes + leftover.length > config.maxMessageBytes) throw new Error("Een bericht in het mbox-bestand is te groot");
+    if (started && bytes + leftover.length > config.maxMessageBytes) drop();
+    if (leftover.length > config.maxMessageBytes) throw new Error("Dit is geen mbox-bestand");
   }
-  if (leftover.length && started) current.push(leftover);
+  if (leftover.length && started && !skipping) current.push(leftover);
   yield* flush();
 }
 
 export async function importGmailMbox(file: string, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false) {
   const stats = { done: 0, added: 0, skipped: 0, failed: 0 };
-  for await (const raw of readMbox(file)) {
+  for await (const raw of readMbox(file, () => { stats.failed++; stats.done++; })) {
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
     try {
       const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw), userId });

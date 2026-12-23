@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Naam van het account in Instellingen en in de contacten-app; Android wil hier een verwijzing, geen losse tekst. -->
+    <string name="account_naam">Eigen Cloud</string>
+</resources>

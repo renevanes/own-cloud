@@ -98,7 +98,10 @@ final class ContactsSync {
         return out;
     }
 
-    /** Wijzigingen van de telefoon naar de cloud. Verwerkte rijen gaan weg; het ophalen zet ze terug zoals de cloud ze heeft. */
+    /**
+     * Wijzigingen van de telefoon naar de cloud. Wat de cloud heeft (of beslist weigert) gaat weg op de telefoon; het ophalen
+     * zet het terug zoals de cloud het heeft. Is de cloud niet bereikbaar, dan blijft alles staan voor de volgende ronde.
+     */
     private static int pushLocal(Context c, CloudApi api, ContentResolver cr) throws IOException {
         String problem = null;
         List<Local> changed = dirty(cr);
@@ -111,11 +114,10 @@ final class ContactsSync {
                 } else if (!l.name.isEmpty()) {
                     api.sendJson("PUT", "/api/contacts/" + l.id, Json.obj("name", l.name, "email", l.email, "phone", l.phone, "revision", l.revision));
                 }
-            } catch (CloudApi.NotLoggedIn e) {
-                throw e;
-            } catch (IOException e) {
+            } catch (CloudApi.Refused e) {
+                if (!e.definitief()) throw e;
                 // Bijvoorbeeld tegelijk in de cloud gewijzigd: de cloud wint, de telefoon volgt weer.
-                problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
+                if (!(l.deleted && e.status == 404)) problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
             }
             cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, l.row)), null, null);
         }
@@ -134,9 +136,11 @@ final class ContactsSync {
         // Wat staat er al? cloud-id (SOURCE_ID) → rij, en de inhoud-hash (SYNC2).
         Map<String, Long> have = new HashMap<>();
         Map<String, String> haveHash = new HashMap<>();
-        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC2},
+        java.util.Set<String> busy = new java.util.HashSet<>(); // net op de telefoon gewijzigd: pas de volgende ronde
+        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC2, RawContacts.DIRTY},
                 RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ?", new String[]{ACCOUNT_TYPE, ACCOUNT_NAME}, null)) {
             while (cur != null && cur.moveToNext()) {
+                if (cur.getInt(3) == 1) { if (!cur.isNull(1)) busy.add(cur.getString(1)); continue; }
                 if (cur.isNull(1) || have.containsKey(cur.getString(1))) { cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, cur.getLong(0))), null, null); continue; }
                 have.put(cur.getString(1), cur.getLong(0));
                 haveHash.put(cur.getString(1), cur.getString(2));
@@ -149,6 +153,7 @@ final class ContactsSync {
                 Map<String, Object> e = Json.asMap(o);
                 if (e == null || e.get("id") == null) continue;
                 String id = Json.jsString(e.get("id"));
+                if (busy.contains(id)) continue;
                 String name = str(e.get("name")), email = str(e.get("email")), phone = str(e.get("phone"));
                 String revision = Json.jsString(e.get("revision"));
                 String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("n", name, "e", email, "p", phone, "r", revision)))).substring(0, 16);

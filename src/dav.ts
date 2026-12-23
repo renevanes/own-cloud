@@ -49,6 +49,32 @@ export function composeVCard(id: string, name: string, email = "", phone = "") {
   return ["BEGIN:VCARD", "VERSION:4.0", `UID:${vescape(id)}`, `FN:${vescape(name)}`, ...(email ? [`EMAIL:${vescape(email)}`] : []), ...(phone ? [`TEL:${vescape(phone)}`] : []), "END:VCARD", ""].join("\r\n");
 }
 
+/** Contacten uit een .vcf-bestand (Google Contacten, Takeout, telefoon). Wat er al precies zo staat, komt er niet nog eens bij. */
+export function importVCards(text: string, userId: number) {
+  const out = { added: 0, skipped: 0, failed: 0 };
+  const seen = db.prepare("SELECT 1 FROM contacts WHERE user_id=? AND name=? AND email=? AND phone=?");
+  const insert = db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)");
+  db.transaction(() => {
+    for (const [raw] of text.replace(/^\uFEFF/, "").matchAll(/^BEGIN:VCARD\r?\n[\s\S]*?^END:VCARD[ \t]*$/gim)) {
+      // Foto's bewaart de cloud niet bij een contact, en ze maken een kaart al snel te groot.
+      let card = raw.replace(/\r?\n[ \t]/g, "").replace(/^(?:[^:;.\r\n]+\.)?PHOTO[;:].*\r?\n/gim, "") + "\r\n";
+      const value = (f: string) => new RegExp(`^(?:[^:;.\\r\\n]+\\.)?${f}(?:;[^:\\r\\n]*)?:[ \\t]*(\\S.*)$`, "im").exec(card)?.[1]?.trim();
+      if (!value("FN")) { // zonder naam: bedrijf, mailadres of nummer als naam
+        const name = value("ORG")?.replace(/;+$/, "") || value("EMAIL") || value("TEL");
+        if (!name) { out.skipped++; continue; }
+        card = card.replace(/^(?:[^:;.\r\n]+\.)?FN[;:].*\r?\n/gim, "").replace(/^END:VCARD/im, `FN:${name}\r\nEND:VCARD`);
+      }
+      try {
+        const id = crypto.randomUUID(), c = parseVCard(card, id);
+        if (seen.get(userId, c.name, c.email, c.phone)) { out.skipped++; continue; }
+        insert.run(id, userId, c.name, c.email, c.phone, c.data, Date.now());
+        out.added++;
+      } catch { out.failed++; }
+    }
+  })();
+  return out;
+}
+
 function calendarId(user: number, slug: string): number | null {
   const alias = (db.prepare("SELECT calendar_id FROM dav_collections WHERE user_id=? AND slug=?").get(user, slug) as { calendar_id: number } | undefined)?.calendar_id;
   if (alias) return alias;

@@ -143,6 +143,36 @@ test("naast Gmail: nieuwe mail en gewijzigde vlaggen komen in de volgende ronde 
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number }).n, 5);
 });
 
+test("naast Gmail: in Gmail gearchiveerd gaat hier ook uit de inbox, en grote mails gaan in kleine porties", async () => {
+  const big = (n: number) => msg(`groot${n}`, `Grote bijlage ${n}`) + "x".repeat(60).concat("\r\n").repeat(190_000); // ± 11 MB
+  for (const n of [1, 2, 3]) imap.appendMessage(ALL, [], new Date(), big(n), null, { "X-GM-LABELS": ["\\Inbox"] });
+  const st = await sync();
+  assert.equal(st.error, null);
+  for (const n of [1, 2, 3]) assert.equal(row(`groot${n}`)?.folder, "inbox");
+  assert.equal(st.counts.failed, 0);
+  const c = new ImapFlow({ host: "127.0.0.1", port: imap.address().port, secure: false, doSTARTTLS: false, auth: { user: GMAIL, pass: "abcdefghijklmnop" }, logger: false } as never);
+  await c.connect();
+  const lock = await c.getMailboxLock(ALL);
+  const [uid] = (await c.search({ header: { "message-id": "<groot1@gmail.test>" } }, { uid: true })) as number[];
+  await c.messageFlagsRemove(String(uid), ["\\Inbox"], { uid: true, useLabels: true });
+  await c.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+  lock.release(); await c.logout();
+  assert.equal((await sync()).error, null);
+  assert.deepEqual([row("groot1")!.folder, row("groot1")!.is_read, row("groot2")!.folder], ["archive", 1, "inbox"]);
+});
+
+test("naast Gmail: geweigerd wachtwoord wordt niet elke minuut opnieuw geprobeerd, opslaan wel meteen", async () => {
+  await call("PUT", "/api/gmail", { password: "wxyz wxyz wxyz wxyz" });
+  const st = await sync();
+  assert.match(st.error, /accepteert dit app-wachtwoord niet/);
+  assert.ok(st.pauseUntil > Date.now() + 10 * 60_000);
+  const { tickGmail, isRunning } = await import("../src/gmail/sync.js");
+  tickGmail(); assert.equal(isRunning(), false);
+  await call("PUT", "/api/gmail", { password: APP_PW });
+  const ok = await sync();
+  assert.equal(ok.error, null); assert.equal(ok.pauseUntil, null);
+});
+
 test("naast Gmail: nieuwe UIDVALIDITY → opnieuw vanaf het begin, zonder dubbele berichten", async () => {
   imap.getMailbox(ALL).uidvalidity = 999;
   imap.appendMessage(ALL, ["\\Seen"], new Date(), msg("a6", "Na hernummering"), null, { "X-GM-LABELS": ["Werk"] });
@@ -150,8 +180,8 @@ test("naast Gmail: nieuwe UIDVALIDITY → opnieuw vanaf het begin, zonder dubbel
   assert.equal(st.error, null);
   const state = JSON.parse(getSetting("gmail_imap_state")!);
   assert.equal(state.uidValidity, "999");
-  assert.equal(state.lastUid, 6);
-  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number }).n, 6);
+  assert.equal(state.lastUid, 9);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number }).n, 9);
   assert.deepEqual(row("a6"), { folder: "archive", labels: '["Werk"]', is_read: 1, is_starred: 0 });
 });
 

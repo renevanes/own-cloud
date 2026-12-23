@@ -16,7 +16,7 @@ import nl.eigencloud.core.Json;
 final class Watch {
     private Watch() {}
 
-    static void mail(Context c, CloudApi api) throws IOException {
+    static synchronized void mail(Context c, CloudApi api) throws IOException {
         if (!Prefs.flag(c, Prefs.NOTIFY_MAIL)) return;
         Map<String, Object> f = Json.asMap(api.getJson("/api/mail/folders"));
         long unread = 0;
@@ -29,14 +29,17 @@ final class Watch {
         StringBuilder lines = new StringBuilder();
         int fresh = 0;
         String firstFrom = null, firstSubject = null;
+        // Oude mail die nu pas in je cloud komt (Gmail meelezen, import) is geen nieuwe mail: daar geen melding voor.
+        long since = Math.min(System.currentTimeMillis(), Prefs.num(c, "mail.checked") == 0 ? Long.MAX_VALUE : Prefs.num(c, "mail.checked")) - 86_400_000L;
         if (msgs != null) {
             for (Object m : msgs) {
                 Number id = Json.num(m, "id");
                 if (id == null) continue;
                 top = Math.max(top, id.longValue());
-                Number returned = Json.num(m, "returned");
+                Number returned = Json.num(m, "returned"), date = Json.num(m, "date");
                 if (returned != null) back = Math.max(back, returned.longValue());
-                boolean isNew = id.longValue() > seenTop || returned != null && returned.longValue() > seenBack;
+                boolean arrived = id.longValue() > seenTop && (date == null || date.longValue() > since); // geen oude mail uit een import
+                boolean isNew = arrived || returned != null && returned.longValue() > seenBack;
                 if (isNew && !Json.truthy(Json.path(m, "is_read"))) {
                     fresh++;
                     String name = Json.str(m, "from_name");
@@ -47,7 +50,9 @@ final class Watch {
                 }
             }
         }
-        boolean firstRun = seenTop == 0;
+        // Niet afleiden uit topId: is je inbox bij de eerste keer leeg, dan is de eerste mail daarna wel nieuw.
+        boolean firstRun = seenTop == 0 && Prefs.num(c, "mail.checked") == 0;
+        Prefs.setNum(c, "mail.checked", System.currentTimeMillis());
         Prefs.setNum(c, "mail.topId", top);
         Prefs.setNum(c, "mail.terug", back);
         if (unread == 0) { Notify.cancel(c, Notify.ID_MAIL); return; }

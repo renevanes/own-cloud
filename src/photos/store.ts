@@ -103,7 +103,8 @@ export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: 
   try {
 
   let exif: Record<string, unknown> | undefined;
-  if (!isVideo) exif = await exifr.parse(src, { gps: true, pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "latitude", "longitude", "OffsetTimeOriginal"] }).catch(() => undefined);
+  // Breedte- en lengtegraad rekent exifr uit de GPS-velden uit; die moeten dus zelf ook in de lijst staan.
+  if (!isVideo) exif = await exifr.parse(src, { gps: true, pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "OffsetTimeOriginal"] }).catch(() => undefined);
 
   const exifDate = (exif?.DateTimeOriginal ?? exif?.CreateDate) as Date | undefined;
   const takenAt = meta.takenAt ?? (exifDate instanceof Date && !isNaN(exifDate.getTime()) ? exifDate.getTime() : fs.statSync(src).mtimeMs);

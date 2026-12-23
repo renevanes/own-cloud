@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- Agenda op deze telefoon: zien of Android je Google-agenda synchroniseert (alleen lezen) -->
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <!-- Zonder deze weigert Android het account Eigen Cloud voor contacten (setIsSyncable). -->
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
@@ -196,9 +198,10 @@
             </intent-filter>
         </receiver>
         <!-- Account "Eigen Cloud" en de contacten die erbij horen -->
+        <!-- Zichtbaar voor andere apps: anders ziet de contacten-app het account niet als bewaarplek. Alleen Android zelf mag hem gebruiken (AbstractAccountAuthenticator controleert dat). -->
         <service
             android:name=".AccountService"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
             </intent-filter>
@@ -216,6 +219,10 @@
             <meta-data
                 android:name="android.content.SyncAdapter"
                 android:resource="@xml/contacts_sync" />
+            <!-- Welke velden de contacten-app mag wijzigen -->
+            <meta-data
+                android:name="android.provider.CONTACTS_STRUCTURE"
+                android:resource="@xml/contacts_structure" />
         </service>
     </application>
 </manifest>

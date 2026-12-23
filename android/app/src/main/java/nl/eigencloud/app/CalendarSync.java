@@ -74,50 +74,113 @@ final class CalendarSync {
         if (id >= 0) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id)), null, null);
     }
 
-    /**
-     * Wat je op de telefoon veranderde naar de cloud sturen. Elke verwerkte rij gaat daarna weg op de telefoon; het
-     * ophalen zet hem terug zoals de cloud hem nu heeft. Geeft het aantal verwerkte rijen terug.
-     */
-    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, long cal) throws IOException {
+    /** Een rij die op de telefoon is gemaakt, gewijzigd of verwijderd. */
+    private static final class Local {
+        long row, start, end, original;
+        String key, rrule, zone, title, location, description;
+        Long originalTime;
+        boolean recurring, deleted, allDay, cancelled;
+    }
+
+    /** Duur zoals Android hem bewaart bij een herhalende afspraak: "P3600S", "PT1H30M", "P1D", "P2W". Onleesbaar = -1. */
+    static long durationMs(String d) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("P(?:(\\d+)W)?(?:(\\d+)D)?T?(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?").matcher(d == null ? "" : d.trim());
+        if (!m.matches()) return -1;
+        long[] unit = {7 * 86_400_000L, 86_400_000L, 3_600_000L, 60_000L, 1000L};
+        long ms = 0;
+        for (int i = 0; i < unit.length; i++) if (m.group(i + 1) != null) ms += Long.parseLong(m.group(i + 1)) * unit[i];
+        return ms;
+    }
+
+    private static List<Local> dirty(ContentResolver cr, long cal) {
         String[] cols = {CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA3, CalendarContract.Events.DELETED,
                 CalendarContract.Events.TITLE, CalendarContract.Events.EVENT_LOCATION, CalendarContract.Events.DESCRIPTION,
-                CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY};
-        List<Long> handled = new ArrayList<>();
-        String problem = null;
+                CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY,
+                CalendarContract.Events.RRULE, CalendarContract.Events.DURATION, CalendarContract.Events.EVENT_TIMEZONE,
+                CalendarContract.Events.ORIGINAL_ID, CalendarContract.Events.ORIGINAL_INSTANCE_TIME, CalendarContract.Events.STATUS};
+        List<Local> out = new ArrayList<>();
+        // Eerst de afspraken zelf, daarna de uitzonderingen op een herhaling (die verwijzen ernaar).
         try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), cols,
-                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DIRTY + " = 1", new String[]{String.valueOf(cal)}, null)) {
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DIRTY + " = 1", new String[]{String.valueOf(cal)},
+                CalendarContract.Events.ORIGINAL_ID + " IS NOT NULL, " + CalendarContract.Events._ID)) {
             while (cur != null && cur.moveToNext()) {
-                long row = cur.getLong(0);
-                String key = cur.getString(1);
-                boolean recurring = "r".equals(cur.getString(2)), deleted = cur.getInt(3) == 1, allDay = cur.getInt(9) == 1;
-                long start = cur.getLong(7), end = cur.isNull(8) ? start + (allDay ? 86_400_000L : 3_600_000L) : cur.getLong(8);
-                String id = key == null ? null : key.substring(0, key.indexOf(':') < 0 ? key.length() : key.indexOf(':'));
-                String occurrence = key == null || key.indexOf(':') < 0 ? null : key.substring(key.indexOf(':') + 1);
-                Map<String, Object> body = Json.obj("title", cur.isNull(4) || cur.getString(4).trim().isEmpty() ? "(geen titel)" : cur.getString(4),
-                        "location", cur.isNull(5) ? null : cur.getString(5), "description", cur.isNull(6) ? null : cur.getString(6),
-                        "start", start, "end", Math.max(end, start), "all_day", allDay);
-                try {
-                    if (key == null) {
-                        if (!deleted) api.sendJson("POST", "/api/events", body);
-                    } else if (deleted) {
-                        api.sendJson("DELETE", "/api/events/" + id + (recurring && occurrence != null ? "?occurrence=" + occurrence : ""), null);
-                    } else if (recurring) {
-                        problem = "Een herhalende afspraak wijzig je in Eigen Cloud. Op de telefoon kun je één keer wel verwijderen.";
-                    } else {
-                        api.sendJson("PATCH", "/api/events/" + id, body);
-                    }
-                } catch (CloudApi.NotLoggedIn e) {
-                    throw e;
-                } catch (IOException e) {
-                    // Bijv. een gedeelde agenda die je alleen mag lezen: de cloud wint, de telefoon volgt weer.
-                    problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
-                }
-                handled.add(row);
+                Local l = new Local();
+                l.row = cur.getLong(0);
+                l.key = cur.getString(1);
+                l.recurring = "r".equals(cur.getString(2));
+                l.deleted = cur.getInt(3) == 1;
+                l.title = cur.isNull(4) || cur.getString(4).trim().isEmpty() ? "(geen titel)" : cur.getString(4);
+                l.location = cur.getString(5);
+                l.description = cur.getString(6);
+                l.allDay = cur.getInt(9) == 1;
+                l.rrule = cur.getString(10);
+                if (l.rrule != null && l.rrule.trim().isEmpty()) l.rrule = null;
+                l.start = cur.getLong(7);
+                long duration = durationMs(cur.getString(11)); // een herhaling heeft op Android een duur in plaats van een einde
+                l.end = !cur.isNull(8) ? cur.getLong(8) : l.start + (duration > 0 ? duration : l.allDay ? 86_400_000L : 3_600_000L);
+                if (l.end < l.start) l.end = l.start;
+                l.zone = cur.getString(12);
+                l.original = cur.isNull(13) ? -1 : cur.getLong(13);
+                l.originalTime = cur.isNull(14) ? null : cur.getLong(14);
+                l.cancelled = !cur.isNull(15) && cur.getInt(15) == CalendarContract.Events.STATUS_CANCELED;
+                out.add(l);
             }
         }
-        for (long row : handled) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, row)), null, null);
+        return out;
+    }
+
+    /** Eerste herinnering (minuten vooraf) die op de telefoon bij deze afspraak staat, of null. */
+    private static Integer reminder(ContentResolver cr, long event) {
+        try (Cursor r = cr.query(CalendarContract.Reminders.CONTENT_URI, new String[]{CalendarContract.Reminders.MINUTES},
+                CalendarContract.Reminders.EVENT_ID + " = ?", new String[]{String.valueOf(event)}, CalendarContract.Reminders.MINUTES)) {
+            if (r == null || !r.moveToFirst()) return null;
+            int min = r.getInt(0);
+            return min < 0 ? 15 : min; // -1 = "standaard" van de agenda-app
+        }
+    }
+
+    /**
+     * Wat je op de telefoon veranderde naar de cloud sturen. Elke rij die de cloud heeft (of beslist weigert) gaat daarna
+     * weg op de telefoon; het ophalen zet hem terug zoals de cloud hem nu heeft. Is de cloud niet bereikbaar, dan blijft
+     * alles staan voor de volgende ronde. Geeft het aantal verwerkte rijen terug.
+     */
+    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, long cal) throws IOException {
+        String problem = null;
+        int handled = 0;
+        Map<Long, String> made = new HashMap<>(); // rij van een nieuwe afspraak → nummer in de cloud
+        for (Local l : dirty(cr, cal)) {
+            String id = l.key == null ? null : l.key.substring(0, l.key.indexOf(':') < 0 ? l.key.length() : l.key.indexOf(':'));
+            String occurrence = l.key == null || l.key.indexOf(':') < 0 ? null : l.key.substring(l.key.indexOf(':') + 1);
+            Map<String, Object> body = Json.obj("title", l.title, "location", l.location, "description", l.description,
+                    "start", l.start, "end", l.end, "all_day", l.allDay, "reminder_min", l.deleted ? null : reminder(cr, l.row));
+            try {
+                if (l.key == null) {
+                    // Een keer van een herhaling die je op de telefoon maakte en meteen wijzigde of weghaalde.
+                    if (l.original >= 0 && l.originalTime != null && made.containsKey(l.original))
+                        api.sendJson("DELETE", "/api/events/" + made.get(l.original) + "?occurrence=" + l.originalTime, null);
+                    if (!l.deleted && !l.cancelled) {
+                        if (l.rrule != null) body.put("rrule", l.rrule);
+                        if (!l.allDay && l.zone != null && !l.zone.isEmpty()) body.put("tz", l.zone);
+                        Object res = api.sendJson("POST", "/api/events", body);
+                        made.put(l.row, Json.jsString(Json.path(res, "id")));
+                    }
+                } else if (l.deleted) {
+                    api.sendJson("DELETE", "/api/events/" + id + (l.recurring && occurrence != null ? "?occurrence=" + occurrence : ""), null);
+                } else if (l.recurring) {
+                    problem = "Een herhalende afspraak wijzig je in Eigen Cloud. Op de telefoon kun je één keer wel verwijderen.";
+                } else {
+                    api.sendJson("PATCH", "/api/events/" + id, body);
+                }
+            } catch (CloudApi.Refused e) {
+                if (!e.definitief()) throw e;
+                // Bijv. een gedeelde agenda die je alleen mag lezen: de cloud wint, de telefoon volgt weer.
+                if (!(l.deleted && e.status == 404)) problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
+            }
+            cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, l.row)), null, null);
+            handled++;
+        }
         Prefs.setStr(c, "calendar.error", problem);
-        return handled.size();
+        return handled;
     }
 
     /** Haalt de afspraken op en past alleen de verschillen toe. Geeft het aantal afspraken terug. */
@@ -161,9 +224,11 @@ final class CalendarSync {
         // Wat staat er al? sleutel (SYNC_DATA1) → [rij-id, inhoud-hash (SYNC_DATA2)]
         Map<String, long[]> have = new HashMap<>();
         Map<String, String> haveHash = new HashMap<>();
-        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), new String[]{CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA2},
+        java.util.Set<String> busy = new java.util.HashSet<>(); // net op de telefoon gewijzigd: pas de volgende ronde
+        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), new String[]{CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA2, CalendarContract.Events.DIRTY},
                 CalendarContract.Events.CALENDAR_ID + " = ?", new String[]{String.valueOf(cal)}, null)) {
             while (cur != null && cur.moveToNext()) {
+                if (cur.getInt(3) == 1) { if (!cur.isNull(1)) busy.add(cur.getString(1)); continue; }
                 have.put(cur.getString(1), new long[]{cur.getLong(0)});
                 haveHash.put(cur.getString(1), cur.getString(2));
             }
@@ -177,7 +242,9 @@ final class CalendarSync {
             Map<String, Object> e = Json.asMap(o);
             if (e == null || Json.num(e, "occurrence_start") == null || Json.num(e, "occurrence_end") == null) continue;
             String key = Json.jsString(e.get("id")) + ":" + Json.jsString(e.get("occurrence_start"));
-            String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("t", e.get("title"), "l", e.get("location"), "d", e.get("description"),
+            if (busy.contains(key)) continue;
+            // "v" ophogen = alle rijen één keer opnieuw zetten (2: met _SYNC_ID en altijd een plaats).
+            String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("v", 2, "t", e.get("title"), "l", e.get("location"), "d", e.get("description"),
                     "s", e.get("occurrence_start"), "e", e.get("occurrence_end"), "a", e.get("all_day"), "r", e.get("reminder_min"))))).substring(0, 16);
             long[] existing = have.remove(key);
             if (existing != null && hash.equals(haveHash.get(key))) continue;
@@ -186,7 +253,8 @@ final class CalendarSync {
             ContentValues v = new ContentValues();
             v.put(CalendarContract.Events.CALENDAR_ID, cal);
             v.put(CalendarContract.Events.TITLE, Json.jsString(e.get("title")));
-            if (e.get("location") != null) v.put(CalendarContract.Events.EVENT_LOCATION, Json.jsString(e.get("location")));
+            // Nooit leeg laten (NULL): de agenda-app van kaal Android loopt daarop vast bij een herinnering.
+            v.put(CalendarContract.Events.EVENT_LOCATION, e.get("location") == null ? "" : Json.jsString(e.get("location")));
             if (e.get("description") != null) v.put(CalendarContract.Events.DESCRIPTION, Json.jsString(e.get("description")));
             v.put(CalendarContract.Events.DTSTART, Json.num(e, "occurrence_start").longValue());
             v.put(CalendarContract.Events.DTEND, Json.num(e, "occurrence_end").longValue());
@@ -195,6 +263,8 @@ final class CalendarSync {
             v.put(CalendarContract.Events.EVENT_TIMEZONE, allDay ? "UTC" : TimeZone.getDefault().getID());
             Number rem = Json.num(e, "reminder_min");
             v.put(CalendarContract.Events.HAS_ALARM, rem != null ? 1 : 0);
+            // Zonder _SYNC_ID wist Android een verwijderde afspraak spoorloos, en zetten wij hem de volgende ronde terug.
+            v.put(CalendarContract.Events._SYNC_ID, key);
             v.put(CalendarContract.Events.SYNC_DATA1, key);
             v.put(CalendarContract.Events.SYNC_DATA2, hash);
             v.put(CalendarContract.Events.SYNC_DATA3, e.get("rrule") != null && !Json.jsString(e.get("rrule")).isEmpty() ? "r" : "");

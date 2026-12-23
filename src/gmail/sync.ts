@@ -24,14 +24,18 @@ export interface GmailStatus {
   lastRun: number | null;
   lastOk: number | null;
   error: string | null;
-  counts: { imported: number; copied: number; calendars: number; events: number };
+  counts: { imported: number; failed: number; copied: number; calendars: number; events: number };
   initialSync: { done: number; total: number } | null;
   calendarErrors: string[];
+  /** Tot dan niet vanzelf opnieuw proberen (Gmail weigert het wachtwoord, of de daglimiet is op). */
+  pauseUntil?: number | null;
 }
 
 export const LABEL = "Eigen Cloud";
 export const CAL_PREFIX = "Google: ";
 const BATCH = 100;
+/** Zoveel mail tegelijk in het geheugen: honderd berichten met grote bijlagen passen niet op een kleine server. */
+const BATCH_BYTES = 24 * 1024 * 1024;
 const ROUND_BUDGET_MS = 40_000;
 
 // ───────── Instellingen ─────────
@@ -57,8 +61,8 @@ export function readStatus(): GmailStatus {
   const s = json<Partial<GmailStatus>>("gmail_status", {});
   return {
     lastRun: s.lastRun ?? null, lastOk: s.lastOk ?? null, error: s.error ?? null,
-    counts: { imported: 0, copied: 0, calendars: 0, events: 0, ...(s.counts ?? {}) },
-    initialSync: s.initialSync ?? null, calendarErrors: s.calendarErrors ?? [],
+    counts: { imported: 0, failed: 0, copied: 0, calendars: 0, events: 0, ...(s.counts ?? {}) },
+    initialSync: s.initialSync ?? null, calendarErrors: s.calendarErrors ?? [], pauseUntil: s.pauseUntil ?? null,
   };
 }
 function writeStatus(s: GmailStatus) { setSetting("gmail_status", JSON.stringify(s)); }
@@ -125,6 +129,8 @@ export function maskCalendarUrl(url: string): string {
 export function friendlyError(e: unknown): string {
   const err = e as { authenticationFailed?: boolean; code?: string; responseText?: string; message?: string; serverResponseCode?: string };
   const text = `${err?.responseText ?? ""} ${err?.message ?? ""} ${err?.serverResponseCode ?? ""}`;
+  if (/bandwidth|OVERQUOTA|command limits/i.test(text))
+    return "Gmail geeft per dag een beperkte hoeveelheid mail door, en die is nu op. Het gaat vanzelf verder; bij een groot archief duurt de eerste keer een paar dagen.";
   if (err?.authenticationFailed || /AUTHENTICATIONFAILED|Invalid credentials|authentication failed|LOGIN failed/i.test(text))
     return "Gmail accepteert dit app-wachtwoord niet. Maak een nieuw app-wachtwoord aan op myaccount.google.com/apppasswords en vul het hier in (spaties mogen).";
   if (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "ECONNRESET", "CONNECT_TIMEOUT", "EHOSTUNREACH", "ENETUNREACH"].includes(err?.code ?? ""))
@@ -170,6 +176,8 @@ export async function testConnection(address: string, password: string) {
 
 const bracket = (id: string | undefined | null) => (id ? (id.startsWith("<") ? id : `<${id}>`) : null);
 
+const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
+
 interface ImapState { uidValidity: string; lastUid: number; modseq?: string }
 
 /** Haalt nieuwe berichten uit 'Alle e-mail' op (in porties), en neemt gelezen/ster-wijzigingen over. */
@@ -193,9 +201,11 @@ async function pullMail(client: ImapFlow, status: GmailStatus, deadline: number)
     if (prevModseq && box.highestModseq && String(box.highestModseq) !== prevModseq && state.lastUid > 0) {
       // Alleen de mailbox van de eigenaar: de Gmail-koppeling is van hem.
       const upd = db.prepare("UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = 1 AND (is_read != ? OR is_starred != ?)");
-      for await (const m of client.fetch(`1:${state.lastUid}`, { uid: true, flags: true, envelope: true }, { uid: true, changedSince: BigInt(prevModseq) })) {
+      for await (const m of client.fetch(`1:${state.lastUid}`, { uid: true, flags: true, envelope: true, labels: true }, { uid: true, changedSince: BigInt(prevModseq) })) {
         const id = bracket(m.envelope?.messageId);
         if (!id || !m.flags) continue;
+        // In Gmail gearchiveerd: dan ook hier uit de inbox. Andersom niet, want hier opruimen mag los van Gmail.
+        if (m.labels && ![...m.labels].some((l) => /^\\?inbox$/i.test(l))) db.prepare("UPDATE messages SET folder = 'archive' WHERE message_id = ? AND user_id = 1 AND folder = 'inbox'").run(id);
         const read = m.flags.has("\\Seen") ? 1 : 0;
         const star = m.flags.has("\\Flagged") ? 1 : 0;
         upd.run(read, star, id, read, star);
@@ -209,7 +219,12 @@ async function pullMail(client: ImapFlow, status: GmailStatus, deadline: number)
       const total = box.exists ?? 0;
       status.initialSync = { done: Math.max(0, total - pending.length), total };
       if (!pending.length) break;
-      const batch = pending.slice(0, BATCH);
+      const sizes = new Map<number, number>();
+      for await (const m of client.fetch(pending.slice(0, BATCH).join(","), { uid: true, size: true }, { uid: true })) sizes.set(m.uid, m.size ?? 0);
+      let bytes = 0;
+      let n = 0;
+      while (n < Math.min(pending.length, BATCH) && (n === 0 || bytes + (sizes.get(pending[n]) ?? 0) <= BATCH_BYTES)) bytes += sizes.get(pending[n++]) ?? 0;
+      const batch = pending.slice(0, n);
       const msgs: FetchMessageObject[] = [];
       for await (const m of client.fetch(batch.join(","), { uid: true, source: true, flags: true, labels: true }, { uid: true })) msgs.push(m);
       msgs.sort((a, b) => a.uid - b.uid);
@@ -222,7 +237,9 @@ async function pullMail(client: ImapFlow, status: GmailStatus, deadline: number)
             try {
               if (await storeRawMessage(m.source, opts)) status.counts.imported++;
             } catch (e) {
-              if (isNotLeader(e)) throw e;
+              // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
+              if (isNotLeader(e) || storageFull(e)) throw e;
+              status.counts.failed++;
               console.error(`gmail: bericht uid ${m.uid} overgeslagen:`, (e as Error).message);
             }
           }
@@ -376,6 +393,7 @@ export async function gmailRound(): Promise<void> {
   const started = Date.now();
   const deadline = started + ROUND_BUDGET_MS;
   const errors: string[] = [];
+  status.pauseUntil = null;
   try {
     if (!cfg.address || !cfg.password) {
       errors.push("Vul je Gmail-adres en een app-wachtwoord in.");
@@ -388,6 +406,9 @@ export async function gmailRound(): Promise<void> {
       } catch (e) {
         if (isNotLeader(e)) throw e;
         errors.push(friendlyError(e));
+        // Niet elke minuut opnieuw aankloppen: dat houdt de blokkade bij Google juist in stand.
+        if (/bandwidth|OVERQUOTA|command limits/i.test(`${(e as { responseText?: string }).responseText ?? ""} ${(e as Error).message}`)) status.pauseUntil = Date.now() + 60 * 60_000;
+        else if ((e as { authenticationFailed?: boolean }).authenticationFailed) status.pauseUntil = Date.now() + 15 * 60_000;
       } finally {
         if (client) await client.logout().catch(() => client!.close());
       }
@@ -404,6 +425,12 @@ export async function gmailRound(): Promise<void> {
     console.error("gmail:", e);
     try { writeStatus({ ...status, lastRun: started, error: friendlyError(e) }); } catch { /* geen leider meer */ }
   }
+}
+
+/** De vaste ronde van elke minuut; slaat over zolang Gmail ons even niet wil. Opslaan of "Nu bijwerken" probeert wel meteen. */
+export function tickGmail() {
+  if ((readStatus().pauseUntil ?? 0) > Date.now()) return;
+  void kickGmail();
 }
 
 /** Start een ronde zonder te wachten; loopt er al een, dan volgt er direct nog één. */

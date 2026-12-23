@@ -144,16 +144,21 @@ test("importeren via de browser: hervatbare upload, Takeout-zips over meerdere b
   const jpg = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#2f6f8f" } }).jpeg().toBuffer();
   const mbox = `From 1@x Mon Jan 01 10:00:00 +0000 2024\nX-Gmail-Labels: Inbox,Familie\nMessage-ID: <imp1@x>\nFrom: Oma <oma@familie.nl>\nTo: rene@vanes.test\nSubject: Verjaardag\nDate: Mon, 01 Jan 2024 10:00:00 +0000\n\nTot zondag!\n`;
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:imp-ev@google.com", "DTSTART:20260301T090000Z", "DTEND:20260301T100000Z", "SUMMARY:Geïmporteerd", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const vcf = ["BEGIN:VCARD", "VERSION:3.0", "FN:Oma Jansen", "N:Jansen;Oma;;;", "item1.EMAIL;TYPE=INTERNET:oma@familie.nl", "TEL;TYPE=CELL:+31612345678", `PHOTO;ENCODING=b;TYPE=JPEG:${"A".repeat(400_000)}`, "END:VCARD",
+    "BEGIN:VCARD", "VERSION:3.0", "FN:", "N:;;;;", "ORG:Loodgieter BV", "TEL:0201234567", "END:VCARD", "BEGIN:VCARD", "VERSION:3.0", "FN:", "END:VCARD", ""].join("\r\n");
   const z1 = path.join(tmp, "takeout-20261009T000000Z-001.zip");
   const z2 = path.join(tmp, "takeout-20261009T000000Z-002.zip");
   await zip(z1, {
     "Takeout/Mail/Alle mail inclusief spam en prullenbak.mbox": mbox,
     "Takeout/Agenda/Werk.ics": ics,
+    "Takeout/Contacten/Alle contacten/Alle contacten.vcf": vcf,
+    "Takeout/Contacten/Mijn contacten/Mijn contacten.vcf": vcf,
     "Takeout/Google Foto's/Photos from 2020/IMG_1.jpg": jpg,
   });
   await zip(z2, { // metadata van IMG_1 zit in de tweede zip
     "Takeout/Google Foto's/Photos from 2020/IMG_1.jpg.supplemental-metadata.json": JSON.stringify({ photoTakenTime: { timestamp: "1593561600" }, favorited: true }),
-    "Takeout/Google Foto's/Zomer/IMG_1.jpg": jpg,
+    "Takeout/Google Foto_s/Zomer/IMG_1.jpg": jpg,
+    "Takeout/Google Foto_s/Foto_s uit 2020/IMG_1.jpg": jpg,
   });
 
   for (const file of [z1, z2]) {
@@ -185,7 +190,10 @@ test("importeren via de browser: hervatbare upload, Takeout-zips over meerdere b
   assert.equal(st.progress.mail.added, 1);
   assert.equal(st.progress.calendar.added, 1);
   assert.equal(st.progress.photos.added, 1);
-  assert.equal(st.progress.photos.duplicates, 1);
+  assert.equal(st.progress.photos.duplicates, 2);
+  assert.deepEqual(st.progress.contacts, { added: 2, skipped: 4, failed: 0 }, "zelfde contact in twee mappen komt er één keer in");
+  assert.deepEqual((await call("GET", "/api/contacts")).json().map((c: any) => [c.name, c.email, c.phone]), [["Loodgieter BV", "", "0201234567"], ["Oma Jansen", "oma@familie.nl", "+31612345678"]]);
+  assert.ok(!db.prepare("SELECT 1 FROM albums WHERE name LIKE 'Foto_s uit%'").get(), "een jaarmap van Google is geen album");
   const photo = db.prepare("SELECT taken_at, is_favorite FROM photos WHERE filename = 'IMG_1.jpg'").get() as { taken_at: number; is_favorite: number };
   assert.equal(photo.taken_at, 1593561600000, "metadata uit de andere zip gevonden");
   assert.equal(photo.is_favorite, 1);

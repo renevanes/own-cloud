@@ -3,4 +3,4 @@
     android:accountType="nl.eigencloud.app"
     android:icon="@mipmap/ic_launcher"
     android:smallIcon="@mipmap/ic_launcher"
-    android:label="Eigen Cloud" />
+    android:label="@string/account_naam" />

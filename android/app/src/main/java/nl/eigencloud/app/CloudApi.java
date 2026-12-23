@@ -29,6 +29,30 @@ final class CloudApi {
         NotLoggedIn() { super("Niet ingelogd in de app"); }
     }
 
+    /**
+     * De cloud antwoordde, maar deed het niet. {@link #definitief}: nog eens proberen helpt niet (bijvoorbeeld een agenda
+     * die je alleen mag lezen). Al het andere (geen verbinding, de cloud werkt zich net bij) gaat later vanzelf goed: dan
+     * mag er op de telefoon niets weg.
+     */
+    static final class Refused extends IOException {
+        private static final long serialVersionUID = 1L;
+        final int status;
+
+        Refused(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+
+        boolean definitief() { return status >= 400 && status < 500 && status != 408 && status != 429; }
+    }
+
+    /** Het bestand op de telefoon was niet te lezen (dus geen probleem met de cloud of de verbinding). */
+    static final class Unreadable extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        Unreadable(IOException cause) { super(cause.getMessage(), cause); }
+    }
+
     private CloudApi(String base, String token) {
         this.base = base;
         this.token = token;
@@ -105,13 +129,24 @@ final class CloudApi {
     /** POST/DELETE met JSON (body mag null zijn). Geeft het antwoord terug; een fout van de cloud als IOException met zijn uitleg. */
     Object sendJson(String method, String path, Object body) throws IOException {
         Map<String, String> h = auth();
-        byte[] data = null;
-        if (body != null) { h.put("content-type", "application/json"); data = Bytes.utf8(Json.stringify(body)); }
+        // Ook zonder inhoud altijd JSON sturen: anders zet Android er zelf een formuliertype bij, en dat weigert de cloud (415).
+        h.put("content-type", "application/json");
+        byte[] data = Bytes.utf8(Json.stringify(body != null ? body : Json.obj()));
         Http.Response r = Http.request(method, base + path, h, data, 30_000);
         if (r.status == 401) throw new NotLoggedIn();
-        Object res = r.text().isEmpty() ? null : Json.parse(r.text());
-        if (!r.ok()) { String e = Json.str(res, "error"); throw new IOException(e != null ? e : path + " → " + r.status); }
+        Object res;
+        try {
+            res = r.text().isEmpty() ? null : Json.parse(r.text());
+        } catch (RuntimeException e) { // bijvoorbeeld een foutpagina van de webserver terwijl de cloud herstart
+            if (r.ok()) throw new IOException("Onverwacht antwoord van " + path);
+            res = null;
+        }
+        if (!r.ok()) { String e = Json.str(res, "error"); throw new Refused(r.status, e != null ? e : path + " → " + r.status); }
         return res;
+    }
+
+    private static int read(InputStream in, byte[] buf) throws IOException {
+        try { return in.read(buf); } catch (IOException e) { throw new Unreadable(e); }
     }
 
     /** Fotobestand naar /api/photos/upload (multipart, gestreamd). Geeft het resultaat per bestand terug. */
@@ -144,7 +179,7 @@ final class CloudApi {
                 os.write(head);
                 byte[] buf = new byte[256 * 1024];
                 int n;
-                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                while ((n = read(in, buf)) > 0) os.write(buf, 0, n);
                 os.write(tail);
             }
             int status = c.getResponseCode();
@@ -153,7 +188,7 @@ final class CloudApi {
             String text = rin == null ? "" : Bytes.utf8(Bytes.readAll(rin));
             // Groot bestand: staat in je cloud, alleen loopt de tweede kopie nog. Opnieuw sturen is niet nodig.
             if (status == 503 && text.contains("\"uncertain\":true")) return Json.obj();
-            if (status >= 300) throw new IOException("Uploaden mislukt (" + status + ")");
+            if (status >= 300) throw new Refused(status, status == 507 ? "Je cloud heeft geen ruimte meer" : "Uploaden mislukt (" + status + ")");
             Object res = Json.parse(text);
             java.util.List<Object> l = Json.asList(res);
             return l != null && !l.isEmpty() ? Json.asMap(l.get(0)) : Json.obj();
