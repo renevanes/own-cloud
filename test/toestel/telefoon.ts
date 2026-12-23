@@ -243,7 +243,7 @@ await step("Delen vanuit de galerij", async () => {
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");
-  if (!(await info()).notify.permitted) { await flag("notifyMail").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notifyMail").click({ force: true }); await tap(/^allow$/i); }
+  if (!(await info()).notify.permitted) { await flag("notify").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await tap(/^allow$/i); }
   await sleep(3000); sh("input keyevent KEYCODE_HOME");
   await api("POST", "/__test/mail", { subject: "Heel oud bericht", date: Date.now() - 90 * 864e5 });
   sh(`cmd jobscheduler run -f ${PKG} 1`); await sleep(5000);
@@ -272,6 +272,33 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   sh("cmd statusbar collapse");
 });
 
+await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefoon", async () => {
+  // Alleen de dagelijkse gang van zaken: instellen in de app zelf, en kijken wat Android ervan maakt.
+  await page.evaluate(() => { location.hash = "#instellingen/meldingen"; });
+  const sec = page.locator('.settings-sec[data-sec="meldingen"]');
+  await sec.locator("summary", { hasText: "Delen" }).click(); await sec.locator('[data-soort="delen.uitnodiging"]').click();
+  await page.locator("#meldingDlg [name=belang]").selectOption("dringend"); await page.locator("#meldingDlg [data-proef]").click();
+  await until("proef op de telefoon", () => notes().includes("Proef: Iemand deelt iets met je"), 30_000);
+  need(notes().includes("m1.delen.uitnodiging.dringend"), "het belang kwam niet mee");
+  await page.locator("#meldingDlg button.primary").click();
+  // Een afspraak zonder eigen herinnering, met je standaard van tien minuten: de telefoon zet zelf de wekker.
+  await api("PUT", "/api/meldingen/instellingen", { soort: { id: "agenda.herinnering", vooraf: 10 } });
+  const start = Date.now() + 11 * 60_000; await api("POST", "/api/events", { title: "Tandarts zo", start, end: start + 36e5 });
+  await reopen(); await sleep(4000); sh("input keyevent KEYCODE_HOME");
+  need(!notes().includes("Tandarts zo"), "de herinnering kwam te vroeg");
+  await until("herinnering aan de afspraak", () => notes().includes("Tandarts zo"), 120_000);
+  sh("cmd statusbar expand-notifications"); await sleep(1500); shot("meldingen"); await tap(/Tandarts zo/);
+  await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Tandarts zo", 30_000);
+  await page.locator('#eventDlg button[value="cancel"]').first().click();
+  // Uit op deze telefoon: niets meer in beeld, en later ook geen inhaalslag.
+  await phoneSection("Meldingen"); await flag("notify").click({ force: true });
+  await until("alles weg", () => !notes().includes("Proef: Iemand"), 20_000);
+  await api("POST", "/__test/mail", { subject: "Terwijl het uit stond" }); await sleep(1000);
+  await reopen(); await sleep(5000); need(!notes().includes("Terwijl het uit stond"), "melding terwijl het uit staat");
+  await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await sleep(5000);
+  need(!notes().includes("Terwijl het uit stond"), "oude melding na weer aanzetten");
+});
+
 if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", async () => {
   adb("install", "-r", ntfy); sh("pm grant io.heckel.ntfy android.permission.POST_NOTIFICATIONS");
   sh("dumpsys deviceidle whitelist +io.heckel.ntfy");
@@ -281,7 +308,7 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
   await sleep(6000); sh("input keyevent KEYCODE_HOME"); sh("input keyevent KEYCODE_SLEEP");
   sh("dumpsys battery unplug; dumpsys deviceidle force-idle");
   await sleep(21_000);
-  await api("POST", "/__test/mail", { subject: "Seintje binnen seconden", push: true });
+  await api("POST", "/__test/mail", { subject: "Seintje binnen seconden" });
   const t0 = Date.now();
   try { await until("melding zonder op het kwartier te wachten", () => notes().includes("Seintje binnen seconden"), 60_000); console.log(`  melding na ${Math.round((Date.now() - t0) / 1000)} s`); }
   finally { sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"); }

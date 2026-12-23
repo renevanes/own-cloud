@@ -33,6 +33,10 @@ test("de bel telt nieuwe meldingen, en een tik brengt je naar waar het over gaat
   await page.goto(`/#meldingen/${items[0].id}`);
   await expect(page.locator("#taskDlg input[name=titel]")).toHaveValue("Band plakken");
   expect(await page.evaluate(() => (window as any).meldingXss)).toBeUndefined();
+  // Een herinnering aan een afspraak komt van de wekker van de telefoon zelf en noemt de afspraak in de link.
+  const start = Math.ceil(Date.now() / 36e5) * 36e5, afspraak = await (await request.post("/api/events", { headers: auth, data: { title: "Tandarts", start, end: start + 36e5 } })).json();
+  await page.goto("about:blank"); await page.goto(`/#meldingen/agenda/${afspraak.id}/${start}`);
+  await expect(page.locator("#eventForm input[name=title]")).toHaveValue("Tandarts");
 });
 
 test("per soort kies je waar, hoe en van wie, en alles kan terug naar de standaard", async ({ page, request }) => {

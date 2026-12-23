@@ -71,12 +71,12 @@ export function createMeldingen({ api, esc, section, openers, message }) {
     aantal();
     await naar(link);
   }
-  /** #meldingen toont de lijst; #meldingen/<id> (een tik op een melding van je toestel) opent meteen waar hij over gaat. */
+  /** #meldingen toont de lijst; #meldingen/<id> of #meldingen/<link> (een tik op een melding van je toestel) opent meteen waar hij over gaat. */
   async function show(sub) {
     st.page = 0;
     if (!sub) return load();
     history.replaceState(null, "", "#meldingen");
-    try { await openen(Number(sub)); } catch (err) { await load(); melding(err.message); }
+    try { await (/^\d+$/.test(sub) ? openen(Number(sub)) : naar(sub)); } catch (err) { await load(); melding(err.message); }
   }
 
   // ───────── Instellen ─────────
@@ -114,7 +114,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
         <div class="row"><label>Van<input type="time" name="van" value="${s.van}" required></label><label>Tot<input type="time" name="tot" value="${s.tot}" required></label></div>
         <div class="dagen" role="group" aria-label="Op welke dagen">${DAGEN.map(([d, n]) => `<button type="button" class="ghost" data-dag="${d}" aria-pressed="${s.dagen.includes(d)}">${n}</button>`).join("")}</div></div>
       <h3 data-state="${TONEN[inst.tonen]}">Wat er op je scherm staat</h3>
-      <label>Inhoud van een melding<select name="tonen">${opties(TONEN, inst.tonen)}</select></label>
+      <label>Inhoud van een melding<select name="tonen">${opties(TONEN, inst.tonen)}</select>${inst.tonen === "ontgrendeld" ? "<small>Werkt als je telefoon gevoelige inhoud op het vergrendelscherm verbergt. Dat stel je in bij de meldingen van je telefoon.</small>" : ""}</label>
       ${app ? "" : `<h3 data-state="${hier?.aan ? "Aan" : "Uit"}">Deze computer</h3>${browserBlok()}`}
       ${apparaten()}
       <p data-nofold class="row-actions">${app ? `<a class="btn ghost" href="#instellingen/telefoon">Deze telefoon</a>` : ""}<button type="button" class="ghost" data-standaard>Alles terug naar standaard</button></p>`;
@@ -146,12 +146,15 @@ export function createMeldingen({ api, esc, section, openers, message }) {
   dialog.addEventListener("close", () => { if (!root.hidden) render(); });
   const adressen = (t) => t.split(/[\s,;]+/).filter(Boolean);
 
+  const telefoonAgenda = () => { try { return !!JSON.parse(app.info()).calendar.on; } catch { return false; } };
+
   async function instellen(id) {
     const s = inst.soorten.find((x) => x.id === id); if (!s) return;
     const k = s.keuze, heeft = (o) => s.opties.includes(o);
     const agendas = heeft("agendasUit") ? await api("/api/calendars").catch(() => []) : [];
     const afzenders = (naam, label, plek) => `<label>${label}<textarea name="${naam}" rows="2" placeholder="${plek}" autocapitalize="off" spellcheck="false">${esc(k[naam].join("\n"))}</textarea></label>`;
     dialog.innerHTML = `<form><h3>${esc(s.naam)}</h3><p class="muted">${esc(s.uitleg)}</p>
+      ${id === "agenda.herinnering" && telefoonAgenda() ? `<p class="note">Je agenda staat ook in de agenda-app van deze telefoon. Bij een afspraak met een eigen herinnering herinnert die app je.</p>` : ""}
       ${schakel("telefoon", k.telefoon, "Op je telefoon")}${schakel("computer", k.computer, "Op je computer")}${schakel("lijst", k.lijst, "In de lijst achter de bel")}
       <label>Hoe<select name="belang">${opties(BELANG, k.belang)}</select></label>
       ${schakel("altijd", k.altijd, "Ook in stille uren")}

@@ -200,6 +200,7 @@ const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "t
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
+  if (tab === "meldingen") sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
