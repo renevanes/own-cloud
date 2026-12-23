@@ -46,7 +46,7 @@
     "rrule": "^2.8.1",
     "sharp": "^0.35.6",
     "smtp-server": "^3.23.1",
-    "undici": "^7.30.0",
+    "undici": "^8.14.1",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
