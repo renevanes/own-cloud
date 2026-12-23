@@ -11,6 +11,7 @@
   <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shared/zwevend.css">
+  <link rel="stylesheet" href="shared/opstellen.css">
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -557,16 +558,16 @@
     <form id="composeForm" method="dialog">
       <h3>Nieuw bericht</h3>
       <label class="van-rij" id="vanRij" hidden><span>Van</span><select name="from"></select></label>
-      <div class="aan-rij"><input name="to" placeholder="Aan" aria-label="Aan, met komma's tussen adressen" autocomplete="off" required><button type="button" class="ghost" id="ccOpen">Cc en Bcc</button></div>
+      <div class="aan-rij"><input name="to" placeholder="Aan" aria-label="Aan, met komma's tussen adressen" autocomplete="off" required><button type="button" class="ghost" id="ccOpen"><i data-icoon="personen"></i>Cc en Bcc</button></div>
       <input name="cc" placeholder="Cc" aria-label="Cc" autocomplete="off" hidden>
       <input name="bcc" placeholder="Bcc: de anderen zien dit adres niet" aria-label="Bcc" autocomplete="off" hidden>
       <input name="subject" placeholder="Onderwerp">
       <div class="opmaak-balk" id="composeTools"></div>
       <textarea name="text" rows="12" placeholder="Bericht"></textarea>
-      <input type="file" name="files" multiple>
+      <input type="file" name="files" multiple hidden>
       <input type="hidden" name="replyToId">
       <p class="error" id="composeError"></p>
-      <div class="row"><button type="button" value="cancel" class="ghost">Sluiten</button><button type="button" id="saveDraft" class="ghost">Bewaren</button><button type="button" id="sendLater" class="ghost icoonknop" title="Later versturen" aria-label="Later versturen"><i data-icoon="klok"></i></button><button id="sendBtn" class="primary" value="send">Versturen</button></div>
+      <div class="row"><button type="button" value="cancel" class="ghost" title="Sluiten"><i data-icoon="sluit"></i><span>Sluiten</span></button><b class="opstel-kop" aria-hidden="true">Nieuw bericht</b><button type="button" id="saveDraft" class="ghost" title="Bewaren"><i data-icoon="bewaar"></i><span>Bewaren</span></button><button type="button" id="sendLater" class="ghost icoonknop" title="Later versturen" aria-label="Later versturen"><i data-icoon="klok"></i></button><button id="sendBtn" class="primary" value="send"><i data-icoon="verzonden"></i><span>Versturen</span></button></div>
     </form>
   </dialog>
 
