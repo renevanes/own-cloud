@@ -64,17 +64,19 @@ export function createGemak({ api, esc, section }) {
   // ───────── Later terugzien ─────────
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "snoozeDlg"; document.body.append(dialog);
   /** Vraagt wanneer de mail terug moet komen en zet dat klaar. Geeft terug of het gelukt is. */
-  function snooze(id) {
+  const snooze = (id) => pickTime("Later terugzien", "De mail verdwijnt uit je inbox en komt dan bovenaan terug.", (until) => api(`/api/mail/messages/${id}/snooze`, { method: "POST", body: { until } }));
+  /** Laat een moment kiezen en doet er iets mee. Geeft terug of dat gelukt is. */
+  function pickTime(title, about, run) {
     return new Promise((resolve) => {
       let done = false;
       const min = dateInput(Date.now()) + "T" + new Date().toTimeString().slice(0, 5);
-      dialog.innerHTML = `<form method="dialog"><h3>Later terugzien</h3><p class="muted">De mail verdwijnt uit je inbox en komt dan bovenaan terug.</p>
+      dialog.innerHTML = `<form method="dialog"><h3>${title}</h3><p class="muted">${about}</p>
         <div class="keuzes">${snoozeTimes().map(([label, ms]) => `<button type="button" class="ghost" data-at="${ms}"><span class="grow">${label}</span><small>${esc(dag(ms, { month: "short" }))} ${tijd(ms)}</small></button>`).join("")}</div>
         <label>Zelf kiezen<input type="datetime-local" name="at" min="${min}"></label><p class="error" role="alert"></p>
         <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Kiezen</button></div></form>`;
       const form = dialog.querySelector("form"), error = form.querySelector(".error");
       const choose = async (until) => {
-        try { await api(`/api/mail/messages/${id}/snooze`, { method: "POST", body: { until } }); done = true; dialog.close(); } catch (e) { error.textContent = e.message; }
+        try { await run(until); done = true; dialog.close(); } catch (e) { error.textContent = e.message; }
       };
       form.onsubmit = (e) => { e.preventDefault(); const v = form.elements.at.value; if (v) choose(new Date(v).getTime()); else error.textContent = "Kies hierboven een moment, of vul er zelf een in."; };
       form.onclick = (e) => { const b = e.target.closest("button"); if (b?.dataset.at) choose(Number(b.dataset.at)); if (b && "close" in b.dataset) dialog.close(); };
@@ -113,5 +115,5 @@ export function createGemak({ api, esc, section }) {
     return `${agenda} ${r.sent ? "De organisator krijgt je antwoord." : r.reason === "mail-uit" ? "De organisator hoort niets, want mail naar buiten staat uit." : r.reason === "mislukt" ? `Je antwoord ging niet weg: ${r.error}` : ""}`.trim();
   }
 
-  return { signature, snooze, comesBack, card, answer, start: () => load().catch(() => {}), show: (name) => (name === "mailgemak" ? render() : undefined) };
+  return { signature, snooze, pickTime, comesBack, card, answer, start: () => load().catch(() => {}), show: (name) => (name === "mailgemak" ? render() : undefined) };
 }

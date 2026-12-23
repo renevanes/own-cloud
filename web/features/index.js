@@ -27,7 +27,7 @@ export function createFeatures(context) {
   const kopie = createKopie({ ...context, section });
   const gemak = createGemak({ ...context, section });
   const labels = createLabels({ ...context, reload: context.reloadMail }), selectie = createSelectie({ ...context, labels });
-  const mail = createMailTools({ ...context, reload: context.reloadMail, signature: gemak.signature, labels });
+  const mail = createMailTools({ ...context, reload: context.reloadMail, signature: gemak.signature, pickTime: gemak.pickTime, comesBack: gemak.comesBack, labels });
   const account = createAccountTools({ ...context, section }), resources = createResourceTools({ ...context, section });
   const contacts = createContacts(context), photos = createPhotoTools(context), offline = createOffline({ ...context, section });
   const veiligheid = createVeiligheid({ ...context, section });
