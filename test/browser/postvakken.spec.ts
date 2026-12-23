@@ -33,7 +33,9 @@ test("een postvak maken, alles samen of apart lezen, en antwoorden vanaf dat adr
   const van = page.locator("#composeForm [name=from]"); await expect(van).toBeVisible(); await expect(van.locator("option:checked")).toHaveText("familie@browser.test");
   await page.locator("#composeForm [name=to]").fill("owner@browser.test"); await page.locator("#composeForm [name=text]").fill("Wij komen."); await foto(page, "opstellen"); await page.locator("#sendBtn").click();
   await expect(page.locator("#composeDlg")).toBeHidden();
-  await expect.poll(async () => ((await (await request.get("/api/mail/messages?folder=inbox", { headers: kop() })).json()) as { subject: string; from_addr: string }[]).find((m) => m.subject.startsWith("Re:"))?.from_addr).toBe("familie@browser.test");
+  // Ongedaan maken geeft het concept terug, nog steeds vanaf hetzelfde adres.
+  await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(van.locator("option:checked")).toHaveText("familie@browser.test"); await page.locator("#sendBtn").click();
+  await expect.poll(async () => ((await (await request.get("/api/mail/messages?folder=inbox", { headers: kop() })).json()) as { subject: string; from_addr: string }[]).find((m) => m.subject.startsWith("Re:"))?.from_addr, { timeout: 20_000 }).toBe("familie@browser.test");
   expect(fouten).toEqual([]);
 });
 
@@ -61,6 +63,10 @@ test("een adres delen, handtekening instellen en weer verwijderen, ook op een gr
   await page.goto("/#mail"); await foto(page, "groot"); await page.locator("#compose").click(); const tekst = page.locator("#composeForm [name=text]"); await expect(tekst).toHaveValue("");
   await page.locator("#composeForm [name=from]").selectOption({ label: "info@browser.test" }); await expect(tekst).toHaveValue(/Groeten van ons/);
   await page.locator("#composeForm [name=from]").selectOption({ label: "owner@browser.test" }); await expect(tekst).toHaveValue("");
+  // Ook met opmaak gaat de handtekening mee met het adres.
+  await page.getByRole("button", { name: "Opmaak" }).click(); const opgemaakt = page.locator(".opmaak-vak");
+  await page.locator("#composeForm [name=from]").selectOption({ label: "info@browser.test" }); await expect(opgemaakt).toContainText("Groeten van ons");
+  await page.locator("#composeForm [name=from]").selectOption({ label: "owner@browser.test" }); await expect(opgemaakt).not.toContainText("Groeten van ons");
   await page.locator("#composeForm button[value=cancel]").click();
   await page.goto("/#instellingen/postvakken"); await rij.click(); await dlg.getByRole("button", { name: "Verwijderen" }).click();
   await dlg.locator("[name=confirm]").fill("fout"); await dlg.getByRole("button", { name: "Verwijderen" }).click(); await expect(dlg.locator(".error")).toContainText("info@browser.test");

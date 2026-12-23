@@ -39,6 +39,8 @@ import { postvakRoutes } from "./postvakken/routes.js";
 import { adressenRoutes } from "./mail/adressen.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
+import { gastenRoutes } from "./calendar/gasten.js";
+import { sjabloonRoutes } from "./mail/sjablonen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
@@ -168,6 +170,8 @@ export async function buildApp() {
   await app.register(async (s) => adressenRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
+  await app.register(async (s) => sjabloonRoutes(s));
+  await app.register(async (s) => gastenRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));

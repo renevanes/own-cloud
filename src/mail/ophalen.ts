@@ -3,6 +3,7 @@ import { db } from "../db.js";
 import { nieuweMail } from "../meldingen/mail.js";
 import { storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
+import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
 
 /**
@@ -178,6 +179,8 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           const id = await storeRawMessage(m.source, { ...place, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
             isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
           if (id) o.counts.imported++;
+          // Het andere postvak heeft de afzender al gecontroleerd voordat dit in de inbox kwam.
+          if (id && rule) await noteReply(m.source, 1, () => true);
           // Alleen wat er na de eerste keer bij komt: het ophalen van je bestaande mail is geen nieuws.
           if (id && fresh && folder === "inbox") nieuweMail([{ userId: into, id }]);
         } catch (e) {

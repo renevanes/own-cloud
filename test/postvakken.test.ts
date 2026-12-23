@@ -124,6 +124,13 @@ test("samen in één postvak: lezen, antwoorden namens het postvak, en zien wie 
   // Regels en handtekening van het postvak zijn van iedereen erin, en los van je eigen.
   ok(await call("PUT", `/api/mail/prefs?postvak=${info}`, { signature: "Team Info" }, sanne));
   assert.equal(ok(await call("GET", `/api/mail/prefs?postvak=${info}`)).signature, "Team Info"); assert.equal(ok(await call("GET", "/api/mail/prefs", undefined, sanne)).signature, "");
+
+  // Later versturen vanuit het postvak: ieder lid kan het terughalen, en het concept is dan van die persoon.
+  const later = ok(await call("POST", `/api/mail/later?postvak=${info}`, { to: "tim@huis.test", subject: "Straks", text: "Tot dan", sendAt: Date.now() + 3600e3 }, sanne));
+  assert.ok(ok(await call("GET", `/api/mail/outbox?postvak=${info}`)).some((o: any) => o.id === later.outboxId));
+  assert.equal((await call("POST", `/api/mail/outbox/${later.outboxId}/concept?postvak=${info}`, {}, tim)).statusCode, 404);
+  const back = ok(await call("POST", `/api/mail/outbox/${later.outboxId}/concept?postvak=${info}`, {}, sanne)); assert.equal(back.mail.postvak, info);
+  assert.ok(ok(await call("GET", "/api/mail/drafts", undefined, sanne)).some((d: any) => d.id === back.id)); assert.ok(!ok(await call("GET", "/api/mail/drafts")).some((d: any) => d.id === back.id));
 });
 
 test("de limiet op mail naar buiten geldt per mens, niet per postvak", async () => {

@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { persoon, requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
@@ -144,11 +144,11 @@ export function mailRoutes(app: FastifyInstance) {
     return reply.send(fs.createReadStream(file));
   });
 
-  app.post<{
-    Body: { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
-            attachments?: { filename: string; base64: string; contentType?: string }[] };
-  }>("/api/mail/send", async (req, reply) => {
+  type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
+            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number };
+  const send = async (req: FastifyRequest<{ Body: SendBody }>, reply: FastifyReply) => {
     const b = req.body;
+    if (b.sendAt !== undefined && b.sendAt > Date.now() + 366 * 864e5) return reply.code(400).send({ error: "Kies een moment binnen een jaar" });
     const to = (Array.isArray(b.to) ? b.to : String(b.to ?? "").split(/[,;]/)).map((s) => s.trim()).filter(Boolean);
     if (!to.length) return reply.code(400).send({ error: "Geen ontvanger opgegeven" });
 
@@ -160,14 +160,19 @@ export function mailRoutes(app: FastifyInstance) {
     }
     try {
       const outbox = await enqueueMail({
-        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, by: persoon(req),
+        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, sendAt: b.sendAt, by: persoon(req),
         attachments: b.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })),
       }, uid(req), typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined);
+      // Binnen een minuut: precies op tijd. Anders pakt de vaste ronde van het postvak uit hem op.
+      const wait = (b.sendAt ?? 0) - Date.now();
+      if (wait > 0 && wait < 60_000) setTimeout(() => void processOutbox(outbox.id).catch((e) => console.error("postvak uit:", (e as Error).message)), wait + 20).unref();
       await processOutbox(outbox.id);
       const current = db.prepare("SELECT status,sent_id FROM mail_outbox WHERE id=?").get(outbox.id) as { status: string; sent_id: number | null };
       return { ok: true, id: current.sent_id, outboxId: outbox.id, status: current.status, queued: current.status !== "sent" };
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 502).send({ error: (e as Error).message });
     }
-  });
+  };
+  app.post<{ Body: SendBody }>("/api/mail/send", (req, reply) => { delete req.body.sendAt; return send(req, reply); });
+  app.post<{ Body: SendBody }>("/api/mail/later", send);
 }
