@@ -23,6 +23,10 @@ on:
         description: "UpCloud: een echte server met al onze beveiliging maken, nakijken en weghalen"
         type: boolean
         default: false
+      vernieuwen:
+        description: "UpCloud: op een wegwerpserver de schijf vervangen op hetzelfde adres, en weer terug"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -38,10 +42,11 @@ jobs:
       AANBIEDER: ${{ inputs.aanbieder }}
       REGIO: ${{ inputs.regio }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
+        env: { UPCLOUD_TOKEN: "", HCLOUD_TOKEN: "" }   # pakketten van anderen zien de sleutels niet
       - name: Sleutel controleren (alleen lezen)
         run: npm run live-check -- "$AANBIEDER"
       - name: Server maken, laten opstarten en weghalen
@@ -50,3 +55,6 @@ jobs:
       - name: Beveiliging van een echte server nakijken
         if: ${{ inputs.beveiliging }}
         run: npx tsx scripts/live-beveiliging.ts
+      - name: Vernieuwen van een server proberen
+        if: ${{ inputs.vernieuwen }}
+        run: npx tsx scripts/live-vernieuwen.ts

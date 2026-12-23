@@ -907,7 +907,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -941,7 +941,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}

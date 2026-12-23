@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db, getSetting, setSetting } from "../db.js";
 import { config } from "../config.js";
 import { createToken, passwordHashOf, requireAuth, setSessionCookie, uid, verifyPassword } from "../auth.js";
@@ -9,6 +9,7 @@ import { seal, open } from "../cluster/crypto.js";
 import { base32Encode, otpauthUri, verifyTotp } from "./totp.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
+import { apparaat, noteer, waarschuw, type Soort } from "./logboek.js";
 import { linksOn, setLinks } from "../bestanden/delen.js";
 import { mailOutOpen, setMailOut } from "../mail/slot.js";
 import QRCode from "qrcode";
@@ -58,6 +59,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     const stored = passwordHashOf(id);
     return !!stored && verifyPassword(b.password ?? "", stored) && secondFactor(id, b.code ?? "");
   };
+  const log = (req: FastifyRequest, soort: Soort, detail = "") => noteer(uid(req), soort, { ip: req.ip, ua: req.headers["user-agent"], detail });
   const fresh = (id: number, reply: Parameters<typeof setSessionCookie>[0]) => {
     const token = createToken(getUser(id)!); setSessionCookie(reply, token); return token;
   };
@@ -72,6 +74,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>("/api/security/sessions/:id", async (req, reply) => {
     const r = db.prepare("UPDATE auth_sessions SET revoked = 1 WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
+    log(req, "uitgelogd", "Eén apparaat");
     return { ok: true };
   });
   /** Mail naar buiten aan of uit. Aanzetten vraagt het wachtwoord: een gestolen sessie is dan niet genoeg om te spammen. */
@@ -82,6 +85,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     if (id !== OWNER_ID) return reply.code(403).send({ error: "Dit kan alleen de eigenaar van de cloud." });
     if (req.body.open && !confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     setMailOut(req.body.open);
+    log(req, req.body.open ? "mail-open" : "mail-dicht");
     return { ok: true, open: mailOutOpen() };
   });
   /** Bestanden delen met een link, ook voor mensen zonder account. Uitzetten sluit meteen alle links. */
@@ -92,10 +96,11 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     if (id !== OWNER_ID) return reply.code(403).send({ error: "Dit kan alleen de eigenaar van de cloud." });
     if (req.body.open && !confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     setLinks(req.body.open);
+    log(req, req.body.open ? "links-open" : "links-dicht");
     return { ok: true, open: linksOn() };
   });
   app.post("/api/security/sessions/revoke-others", async (req, reply) => {
-    revokeAll(uid(req)); return { ok: true, token: fresh(uid(req), reply) };
+    revokeAll(uid(req)); log(req, "uitgelogd", "Alle andere apparaten en app-wachtwoorden"); return { ok: true, token: fresh(uid(req), reply) };
   });
   app.post<{ Body: { password: string; code?: string } }>("/api/security/mfa/enrol", { schema: { body: sensitive } }, async (req, reply) => {
     const id = uid(req);
@@ -117,12 +122,15 @@ export function accountSecurityRoutes(app: FastifyInstance) {
       db.prepare("UPDATE user_mfa SET secret=pending,pending=NULL,last_step=?,recovery=?,updated=? WHERE user_id=?").run(step, JSON.stringify(codes.map(hash)), Date.now(), id);
       revokeAll(id);
     })();
+    log(req, "tweestap-aan");
     return { ok: true, recoveryCodes: codes, token: fresh(id, reply) };
   });
   app.post<{ Body: { password: string; code?: string } }>("/api/security/mfa/disable", { schema: { body: sensitive } }, async (req, reply) => {
     const id = uid(req);
     if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     db.transaction(() => { db.prepare("DELETE FROM user_mfa WHERE user_id = ?").run(id); revokeAll(id); })();
+    log(req, "tweestap-uit");
+    waarschuw(id, "De tweede inlogstap staat uit", `De tweede inlogstap van je cloud is uitgezet met ${apparaat(req.headers["user-agent"])}. Inloggen kan nu met alleen je wachtwoord.`);
     return { ok: true, token: fresh(id, reply) };
   });
   app.post<{ Body: { password: string; code?: string; label: string; scopes: string[] } }>("/api/security/credentials", {
@@ -133,6 +141,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     const token = `app-${crypto.randomBytes(32).toString("base64url")}`;
     const credentialId = crypto.randomUUID();
     db.prepare("INSERT INTO app_credentials VALUES (?,?,?,?,?,?,?,?)").run(credentialId, id, hash(token), req.body.label, JSON.stringify(req.body.scopes), Date.now(), Date.now() + 365 * 864e5, getUser(id)!.sessionGen);
+    log(req, "app-bij", req.body.label);
     return { id: credentialId, password: token, username: getUser(id)!.address };
   });
   /** iPhone/iPad: maakt een app-wachtwoord en een downloadlink (5 minuten) voor een configuratieprofiel. */
@@ -147,12 +156,14 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     const credentialId = crypto.randomUUID();
     const label = req.body.label?.trim() || "iPhone of iPad";
     db.prepare("INSERT INTO app_credentials VALUES (?,?,?,?,?,?,?,?)").run(credentialId, id, hash(token), label, JSON.stringify(scopes), Date.now(), Date.now() + 365 * 864e5, getUser(id)!.sessionGen);
+    log(req, "app-bij", label);
     const ticket = profileTicket({ u: id, c: credentialId, s: token, p: { mail, caldav: true, carddav: true, webclip: req.body.webclip !== false } });
     return { id: credentialId, mail, url: `/api/security/apple-profile?t=${ticket}` };
   });
   appleProfileRoutes(app);
   app.delete<{ Params: { id: string } }>("/api/security/credentials/:id", async (req, reply) => {
     const r = db.prepare("DELETE FROM app_credentials WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
+    if (r.changes) log(req, "app-weg");
     return r.changes ? { ok: true } : reply.code(404).send({ error: "Niet gevonden" });
   });
 }

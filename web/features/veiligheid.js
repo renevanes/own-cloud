@@ -1,0 +1,54 @@
+/**
+ * Veiligheidscheck: wat er goed staat, wat beter kan, en wat er de laatste tijd gebeurde met je account.
+ * Kort scherm: alleen wat aandacht vraagt staat open, de rest zit dichtgeklapt.
+ */
+import { datumTijd } from "/shared/weergave.js";
+import { oneOpen } from "./fold.js";
+
+const PER_PAGINA = 8;
+const SOORT = {
+  login: "Ingelogd", nieuw: "Nieuw apparaat of nieuwe plek", mislukt: "Inloggen mislukt", geblokkeerd: "Bezoeker geblokkeerd", wachtwoord: "Wachtwoord gewijzigd",
+  "tweestap-aan": "Tweede inlogstap aangezet", "tweestap-uit": "Tweede inlogstap uitgezet", "passkey-bij": "Passkey toegevoegd", "passkey-weg": "Passkey verwijderd",
+  "app-bij": "App-wachtwoord gemaakt", "app-weg": "App-wachtwoord ingetrokken", uitgelogd: "Uitgelogd",
+  "mail-open": "Mail naar buiten opengezet", "mail-dicht": "Mail naar buiten dichtgezet", "links-open": "Delen met een link aangezet", "links-dicht": "Delen met een link uitgezet",
+};
+const LET_OP = new Set(["nieuw", "mislukt", "geblokkeerd", "tweestap-uit"]);
+const GLYPH = { ok: "✓", warn: "!", fail: "✕" };
+
+export function createVeiligheid({ api, esc, section }) {
+  const root = section("veiligheid", "Veiligheidscheck"), keep = {};
+  let check = null, regels = [], tonen = PER_PAGINA, laatste = 0;
+
+  const punt = (p) => `<li class="${p.status}"><span class="glyph" aria-hidden="true">${GLYPH[p.status]}</span><span class="title">${esc(p.titel)}</span>${p.uitleg ? `<span class="detail">${esc(p.uitleg)}</span>` : ""}${p.naar ? `<span class="act"><a class="ghost" href="#instellingen/${esc(p.naar)}" aria-label="${esc(p.titel)}: bekijken">Bekijken</a></span>` : ""}</li>`;
+  const regel = (r) => `<li><span class="grow">${LET_OP.has(r.soort) ? `<b>${esc(SOORT[r.soort])}</b>` : esc(SOORT[r.soort] ?? r.soort)}${r.aantal > 1 ? ` (${r.aantal} keer)` : ""}<small>${esc([datumTijd(r.at), r.apparaat, r.ip && `adres ${r.ip}`, r.detail].filter(Boolean).join(" · "))}</small></span></li>`;
+
+  function teken(melding = "") {
+    const alle = check?.punten ?? [], open = alle.filter((p) => p.status !== "ok"), goed = alle.filter((p) => p.status === "ok"), dicht = check?.geblokkeerd ?? [];
+    root.innerHTML = `<h2>Veiligheidscheck</h2>
+      <p>${open.length ? (open.length === 1 ? "Eén punt kan beter." : `${open.length} punten kunnen beter.`) : "Alles staat goed."}</p>
+      ${open.length ? `<ul class="checks">${open.map(punt).join("")}</ul>` : ""}
+      <details class="fold" data-fold="goed"><summary>Wat goed staat<span class="fold-state">${goed.length}</span></summary><ul class="checks">${goed.map(punt).join("")}</ul></details>
+      <details class="fold" data-fold="log"><summary>Wat er gebeurde</summary>${regels.length ? `<ul class="feature-list">${regels.slice(0, tonen).map(regel).join("")}</ul>${regels.length > tonen ? '<button type="button" class="ghost" id="veiligMeer">Meer laten zien</button>' : ""}` : "<p>Er is nog niets gebeurd sinds deze lijst bestaat.</p>"}</details>
+      ${dicht.length ? `<details class="fold" data-fold="dicht"><summary>Geblokkeerde bezoekers<span class="fold-state">${dicht.length}</span></summary><p>Deze adressen deden te veel verkeerde pogingen. De blokkade gaat vanzelf weer weg.</p><ul class="feature-list">${dicht.slice(0, 20).map((b) => `<li><span class="grow">${esc(b.ip)}<small>Tot ${esc(datumTijd(b.tot))}</small></span></li>`).join("")}</ul><button type="button" class="ghost" id="veiligVrij">Iedereen weer toelaten</button></details>` : ""}
+      <div class="row-actions"><button type="button" class="ghost danger" id="veiligUit">Overal uitloggen</button></div>
+      <p class="form-msg" role="status">${esc(melding)}</p>`;
+    oneOpen([...root.querySelectorAll("details.fold")], keep);
+    const doe = (id, f) => { const b = root.querySelector(id); if (b) b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { teken(e.message); } }; };
+    doe("#veiligMeer", async () => { tonen += 20; teken(); });
+    doe("#veiligVrij", async () => { await api("/api/security/deblokkeer", { method: "POST", body: {} }); await laad("Iedereen mag weer inloggen."); });
+    doe("#veiligUit", async () => {
+      if (!confirm("Alle andere apparaten en apps moeten opnieuw inloggen. Dit apparaat blijft ingelogd. Doorgaan?")) return teken();
+      await api("/api/security/sessions/revoke-others", { method: "POST", body: {} });
+      await laad("Alle andere apparaten zijn uitgelogd.");
+    });
+  }
+  async function laad(melding) {
+    const deze = ++laatste;
+    try {
+      const [c, l] = await Promise.all([api("/api/security/check"), api("/api/security/log")]);
+      if (deze !== laatste) return;
+      check = c; regels = l.regels; teken(melding);
+    } catch (e) { if (deze === laatste) root.innerHTML = `<h2>Veiligheidscheck</h2><p class="error">${esc(e.message)}</p>`; }
+  }
+  return { show: (name) => { if (name === "veiligheid") { tonen = PER_PAGINA; if (!check) root.innerHTML = "<h2>Veiligheidscheck</h2><p>Bezig met laden…</p>"; laad(); } } };
+}

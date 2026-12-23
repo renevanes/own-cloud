@@ -181,9 +181,9 @@ test("in the app: the phone remembers the login, logs in again by itself and kee
   await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await expect.poll(async () => (await calls()).at(-1)).toEqual(["loggedIn", "", "browser-test-password", true]);
   await page.goto("/#instellingen/account"); await expect(page.locator("#pwForm")).toBeVisible();
-  await page.locator("#pwForm input[name=current]").fill("browser-test-password"); await page.locator("#pwForm input[name=next]").fill("nieuw-wachtwoord-123");
+  await page.locator("#pwForm input[name=current]").fill("browser-test-password"); await page.locator("#pwForm input[name=next]").fill("verse-lakens-op-zondag");
   await page.locator("#pwForm button.primary").click(); await expect(page.locator("#pwMsg")).toHaveText("Wachtwoord gewijzigd.");
-  expect((await calls()).at(-1)).toEqual(["passwordChanged", "nieuw-wachtwoord-123", true]);
+  expect((await calls()).at(-1)).toEqual(["passwordChanged", "verse-lakens-op-zondag", true]);
 });
 
 test("the error log shows what the phone sent, groups repeats, and reports screen errors through the app", async ({ page, request }) => {
