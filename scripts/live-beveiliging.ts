@@ -41,12 +41,14 @@ services:
   app:
     image: ghcr.io/renevanes/eigen-cloud:latest
     network_mode: host
+    restart: unless-stopped
 ${CONTAINER_LOCK}
     environment: [DATA_DIR=/data, HTTP_PORT=3000, SMTP_PORT=25, SESSION_SECRET=proef-proef-proef-proef-proef-proef, ICAL_TOKEN=proef-proef-proef]
     volumes: ["/opt/proef/data:/data"]
   caddy:
     image: ghcr.io/renevanes/eigen-caddy:latest
     network_mode: host
+    restart: unless-stopped
 ${CONTAINER_LOCK}
     command: caddy file-server --listen :80 --root /web
     volumes: ["/opt/proef/web:/web:ro"]
@@ -77,6 +79,7 @@ v klaar ja
 const p = new UpCloudProvider({ token });
 const opruimen = async () => { for (const s of await p.list(CLUSTER)) await p.destroy(s.serverId); };
 const vraag = async (pad: string) => (await fetch(`${upcApi()}${pad}`, { headers: { authorization: `Bearer ${token}` } })).json() as Promise<any>;
+let los = ""; // de schijf van deze testserver; na 'vernieuwen' hangt hij los en gaat hij niet vanzelf mee weg
 try {
   await opruimen();
   const region = "nl-ams1", size = (await getAdapter("upcloud")!.servers!.fetchSizes({ token }, region))[0].size;
@@ -84,6 +87,7 @@ try {
   log(`Server gemaakt (${size})`);
   const ip = info.ipv4!;
   const server = (await vraag(`/server/${info.serverId}`)).server;
+  los = server.storage_devices.storage_device[0].storage;
   const schijf = (await vraag(`/storage/${server.storage_devices.storage_device[0].storage}`)).storage;
   check(schijf.encrypted === "yes", "De schijf is versleuteld");
   const vuur = await p.protect!(info.serverId, [25, 80]), proef = vuur === "proef";
@@ -120,9 +124,26 @@ try {
     check(weer, "De noodknop zet hem weer open");
     check(await p.protect!(info.serverId, [25, 80]) === "open", "Daarna zet de cloud hem niet vanzelf dicht");
   }
+  if (process.argv.includes("--vernieuwen")) {
+    const oud = await p.rebuild(info.serverId, `#!/bin/bash
+mkdir -p /srv/w; hostname > /dev/null; test -e /opt/proef && echo oud > /srv/w/nieuw.txt || echo nieuw > /srv/w/nieuw.txt
+ufw disable; cd /srv/w && nohup python3 -m http.server 80 >/dev/null 2>&1 &
+`);
+    log("Schijf vervangen, server start opnieuw");
+    const haal = async (pad: string) => fetch(`http://${ip}/${pad}`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok ? r.text() : "", () => "");
+    let nieuw = "";
+    for (let i = 0; i < 30 && !(nieuw = (await haal("nieuw.txt")).trim()); i++) await sleep(10_000);
+    check(nieuw === "nieuw", `Vernieuwen: zelfde adres, schone schijf, nieuw opstartscript (${nieuw || "geen antwoord"})`);
+    const s2 = (await vraag(`/server/${info.serverId}`)).server;
+    check((await vraag(`/storage/${s2.storage_devices.storage_device[0].storage}`)).storage.encrypted === "yes", "Vernieuwen: de nieuwe schijf is versleuteld");
+    await p.restoreDisk(info.serverId, oud);
+    let terug = "";
+    for (let i = 0; i < 30 && !(terug = await haal("verslag.txt")); i++) await sleep(10_000);
+    check(terug.includes("klaar=ja"), "Vernieuwen: terug naar de oude schijf werkt ook");
+  }
 } catch (e) {
   check(false, (e as Error).message.slice(0, 300).replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••"));
 } finally {
-  await opruimen().then(() => log("Server weggehaald"), (e) => check(false, `Weghalen lukte niet (${(e as Error).message.replace(/\s+/g, " ").slice(0, 200)}); kijk in UpCloud Hub naar een server die met live-beveiliging begint`));
+  await opruimen().then(() => los ? p.deleteDisk(los) : undefined).then(() => log("Server weggehaald"), (e) => check(false, `Weghalen lukte niet (${(e as Error).message.replace(/\s+/g, " ").slice(0, 200)}); kijk in UpCloud Hub naar een server die met live-beveiliging begint`));
 }
 process.exit(ok ? 0 : 1);

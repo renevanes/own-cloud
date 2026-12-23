@@ -23,6 +23,10 @@ on:
         description: "UpCloud: een echte server met al onze beveiliging maken, nakijken en weghalen"
         type: boolean
         default: false
+      vernieuwen:
+        description: "Daarbij ook het vervangen van de schijf proberen, en weer terug"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -49,4 +53,4 @@ jobs:
         run: npm run live-server -- "$AANBIEDER" "$REGIO"
       - name: Beveiliging van een echte server nakijken
         if: ${{ inputs.beveiliging }}
-        run: npx tsx scripts/live-beveiliging.ts
+        run: npx tsx scripts/live-beveiliging.ts ${{ inputs.vernieuwen && '--vernieuwen' || '' }}

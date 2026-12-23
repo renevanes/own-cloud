@@ -67,6 +67,54 @@ export class UpCloudProvider implements Provider {
     }
     await api(`${this.base}/server/${uuid}?storages=1&backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] });
   }
+  /**
+   * Dezelfde server en hetzelfde IP-adres, met een nieuwe, versleutelde schijf en een nieuw opstartscript
+   * (developers.upcloud.com/1.3/8-servers, "Rebuild server"). De oude schijf blijft los in het account staan, zodat
+   * `restoreDisk` hem terug kan zetten. Geeft de id van die oude schijf terug.
+   */
+  async rebuild(uuid: string, userData: string): Promise<string> {
+    const url = `${this.base}/server/${uuid}`, clone = await this.template();
+    const disk = await this.rootDisk(uuid);
+    await this.power(uuid, false);
+    await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
+      clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
+      login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
+    } }) });
+    await this.power(uuid, true);
+    return disk;
+  }
+  /** De schijf van vóór `rebuild` terugzetten; de nieuwe schijf gaat weg. */
+  async restoreDisk(uuid: string, old: string) {
+    const url = `${this.base}/server/${uuid}`, now = await this.rootDisk(uuid).catch(() => null);
+    await this.power(uuid, false);
+    if (now !== old) {
+      if (now) await api(`${url}/storage/detach`, { method: "POST", headers: this.h(), body: JSON.stringify({ storage_device: { address: (await this.device(uuid)).address } }) });
+      await api(`${url}/storage/attach`, { method: "POST", headers: this.h(), body: JSON.stringify({ storage_device: { type: "disk", address: "virtio:0", storage: old, boot_disk: "1" } }) });
+      if (now) await this.deleteDisk(now);
+    }
+    await this.power(uuid, true);
+  }
+  deleteDisk(disk: string) { return api(`${this.base}/storage/${disk}?backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] }); }
+  private async device(uuid: string) {
+    const { json } = await api(`${this.base}/server/${uuid}`, { headers: this.h() });
+    const d = ((json.server?.storage_devices?.storage_device ?? []) as { address: string; storage: string; type: string }[]).filter((x) => x.type === "disk");
+    if (d.length !== 1) throw new Error("De schijf van de server is niet eenduidig te vinden");
+    return d[0];
+  }
+  private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
+  /** Netjes uit (de cloud schrijft dan alles weg) of weer aan, en wachten tot het zover is. */
+  private async power(uuid: string, on: boolean) {
+    const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";
+    for (let i = 0; i < 200; i++) {
+      const state = (await api(url, { headers: this.h() })).json.server?.state;
+      if (state === want) return;
+      if (state === (on ? "stopped" : "started") && i % 10 === 0) await (on
+        ? api(`${url}/start`, { method: "POST", headers: this.h(), body: "{}", okStatus: [409] })
+        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), okStatus: [409] }));
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+    throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
+  }
   /** Uit en weer aan, met dezelfde schijf en hetzelfde IP-adres. Sluit hij niet binnen twee minuten af, dan gaat hij hard uit. */
   async restart(uuid: string) {
     await api(`${this.base}/server/${uuid}/restart`, { method: "POST", headers: this.h(), body: JSON.stringify({ restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }) });
