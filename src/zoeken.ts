@@ -11,6 +11,7 @@ import { requireAuth, uid } from "./auth.js";
 import { integer, object, string } from "./apiContract.js";
 import { getUser } from "./users.js";
 import { calendarAccessSql, photoAccessSql } from "./sharing.js";
+import { mijnPostvakken } from "./postvakken/toegang.js";
 import { sharedWith } from "./bestanden/delen.js";
 import { pathOf, type FileRow } from "./bestanden/store.js";
 import { view } from "./bestanden/routes.js";
@@ -58,10 +59,10 @@ zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, 
 zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf) {
   const fts = ftsQuery(woorden.join(" "));
   if (!fts) return { totaal: 0, items: [] };
-  const r = bladzijde("id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
-    "FROM messages WHERE user_id = ? AND folder NOT IN ('trash','spam') AND id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", [me, fts], "date DESC, id DESC", aantal, vanaf);
+  const r = bladzijde("id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
+    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND folder NOT IN ('trash','spam') AND id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)`, [fts], "date DESC, id DESC", aantal, vanaf);
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
-  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", tekst: m.snippet ?? "", datum: m.date })) };
+  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: m.snippet ?? "", datum: m.date })) };
 } });
 
 // Een herhaling uitrekenen kost tijd: eerst een korte periode, en niet voor meer dan zoveel reeksen tegelijk.

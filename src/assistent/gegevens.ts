@@ -7,6 +7,7 @@ import { db } from "../db.js";
 import { calendarAccessSql } from "../sharing.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { formatDay, parseDay } from "../taken/store.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
 import { plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 
 export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden"] as const;
@@ -136,7 +137,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     const n = per.get(soort) ?? 0; if (n >= 4) continue;
     per.set(soort, n + 1);
     const id = Number(item.id), gewicht = punten + 1, lengte = n ? 300 : 700;
-    if (soort === "mail") erbij(soort, id, () => { const m = db.prepare(`SELECT ${POST} FROM messages WHERE id = ? AND user_id = ?`).get(id, me) as Post | undefined; return m ? post(m, gewicht, lengte) : null; });
+    if (soort === "mail") erbij(soort, id, () => { const m = db.prepare(`SELECT ${POST} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(me).map(() => "?").join(",")})`).get(id, ...mijnPostvakken(me)) as Post | undefined; return m ? post(m, gewicht, lengte) : null; });
     if (soort === "notities") erbij(soort, id, () => { const t = db.prepare("SELECT title, body FROM user_notes WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as { title: string; body: string } | undefined;
       return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...item, soort } } : null; });
     if (soort === "taken") erbij(soort, id, () => { const t = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
