@@ -1,2 +1,0 @@
-Je server ruimt oude versies van de software op, zodat de schijf niet volloopt
-Is de schijf te vol, dan haalt je cloud geen nieuwe versie op en zegt Gezondheid waarom

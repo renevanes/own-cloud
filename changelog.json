@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.89",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw bij Meer: Bewaking en beheer. Je ziet hoe druk processor, geheugen en schijf het hebben, met het verloop van 24 uur en 30 dagen, en wanneer je cloud weg was.",
+      "Een back-up maken, je back-up testen, bijwerken en je cloud opnieuw starten doe je nu op één plek.",
+      "Je telefoon waarschuwt als je cloud langer dan een half uur niet te bereiken is. Je krijgt ook een seintje als het geheugen vol raakt.",
+      "Gezondheid laat meteen zien wat er mis is en wat je eraan kunt doen; je hoeft niets meer open te klappen",
+      "Bij Gezondheid staat nu \"waarschuwing\" in plaats van \"let op\"",
+      "Je server ruimt oude versies van de software op, zodat de schijf niet volloopt",
+      "Is de schijf te vol, dan haalt je cloud geen nieuwe versie op en zegt Gezondheid waarom"
+    ]
+  },
+  {
     "version": "1.88",
     "date": "2026-12-23",
     "changes": [
