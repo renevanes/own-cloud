@@ -238,6 +238,25 @@ export function migrateFeatures(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS mail_labels (
       user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (user_id, name)
     );
+  ` }, { id: 16, name: "Kluis", sql: `
+    -- Alles hierin is op het apparaat van de gebruiker versleuteld (src/kluis, web/kluis/geheim.js).
+    CREATE TABLE IF NOT EXISTS kluizen (
+      user_id INTEGER PRIMARY KEY, id TEXT NOT NULL,
+      sleutels TEXT NOT NULL,               -- de hoofdsleutel, versleuteld met het wachtwoord en met de herstelcode
+      bewijs TEXT NOT NULL,                 -- hash van een bewijs dat alleen een open kluis kan geven
+      versie INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS kluis_items (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, kop TEXT NOT NULL, versie INTEGER NOT NULL,
+      delen INTEGER NOT NULL, klaar INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, deleted_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS kluis_items_user ON kluis_items(user_id, id);
+    CREATE TABLE IF NOT EXISTS kluis_delen (
+      item_id TEXT NOT NULL, n INTEGER NOT NULL, user_id INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+      PRIMARY KEY (item_id, n)
+    );
+    CREATE INDEX IF NOT EXISTS kluis_delen_user ON kluis_delen(user_id);
+    CREATE INDEX IF NOT EXISTS kluis_delen_path ON kluis_delen(path);
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
