@@ -30,6 +30,8 @@ app.post("/__test/invite", async () => {
 });
 // Een gewone mail met een gekozen onderwerp.
 app.post<{ Body: { subject: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: owner@browser.test\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`)) }));
+// Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
+app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
 const { setFaceEngine, drainFaces } = await import("../../src/photos/faces/index.js");
 const { addPhotoFromFile } = await import("../../src/photos/store.js");
