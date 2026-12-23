@@ -155,7 +155,7 @@ export function createBestanden({ api, esc, me, offline }) {
   /** Een WebView (de app) kan zelf geen pdf tonen: dan met PDF.js, één bladzijde tegelijk. */
   async function viewPdf(f, src, box) {
     box.textContent = "Laden…";
-    const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/pdf.worker.min.mjs";
+    await import("/pdf/aanvulling.js"); const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/worker.js";
     const doc = await lib.getDocument({ url: src, useWasm: false, wasmUrl: "/pdf/" }).promise;
     if (shown !== f) return doc.loadingTask.destroy();
     pdf = doc; box.classList.add("pdf");
