@@ -6,7 +6,6 @@ import tls from "node:tls";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { mailSettings, ownAddress } from "./mail/send.js";
-import { costCheck } from "./cluster/costs.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -71,8 +70,8 @@ export interface ClusterInfo {
   update?: { current?: string; window?: [number, number]; available: string | null; mode: string; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
-  /** Geschatte kosten per maand tegen het budget (alleen als er een budget is ingesteld; zie cluster/costs.ts). */
-  costs?: { total: number; complete: boolean; budget: number } | null;
+  /** Controles op budget en tegoed (src/kosten.ts). */
+  costs?: Check[];
 }
 
 export function domain(): string | null {
@@ -340,7 +339,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });
     else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
   }
-  if (cluster.costs) checks.push(costCheck(cluster.costs));
+  checks.push(...(cluster.costs ?? []));
   return checks;
 }
 

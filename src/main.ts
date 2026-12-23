@@ -145,6 +145,9 @@ async function main() {
   const { clusterHealth } = await import("./settingsRoutes.js");
   clusterHealth.info = () => svc.healthInfo();
   clusterHealth.fix = (a) => svc.healthFix(a);
+  const { kostenBron } = await import("./kosten.js");
+  kostenBron.stand = (vers) => svc.kostenStand(vers);
+  kostenBron.verbruik = (maand) => svc.kostenVerbruik(maand);
   const { timeMachine } = await import("./cluster/timemachine.js");
   timeMachine.svc = svc;
 
