@@ -472,7 +472,8 @@ async function eventAction(action) {
 }
 
 async function initAgenda() {
-  cal.calendars = await api("/api/calendars");
+  // De knoppen werken meteen, ook als de agenda's bij een trage verbinding nog onderweg zijn.
+  const agendas = api("/api/calendars").then((all) => { cal.calendars = all; });
   $("#calGrid").onclick = (e) => { const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
   $("#calGrid").ondblclick = (e) => { if (e.target.closest(".day")) openEvent(); };
   $("#dayList").onclick = async (e) => {
@@ -485,8 +486,9 @@ async function initAgenda() {
   $("#calPrev").onclick = () => { cal.month.setMonth(cal.month.getMonth() - 1); loadCalendar(); };
   $("#calNext").onclick = () => { cal.month.setMonth(cal.month.getMonth() + 1); loadCalendar(); };
   $("#calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.selected = n; loadCalendar(); };
-  $("#newEvent").onclick = () => openEvent();
+  $("#newEvent").onclick = async () => { await agendas.catch(() => {}); openEvent(); };
   $("#calList").onclick = features.gezin.calendars;
+  await agendas;
   features.gezin.refresh();
   loadCalendar();
 }
