@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { db, getSetting } from "./db.js";
+import { db } from "./db.js";
 import { config } from "./config.js";
-import { storageUsage } from "./users.js";
+import { storageLimit, storageUsage } from "./users.js";
 
 const pools = new Map<string, { active: number; waiting: (() => void)[] }>();
 export async function boundedWork<T>(name: string, limit: number, fn: () => Promise<T>, maxWaiting = 32): Promise<T> {
@@ -31,9 +31,10 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
     const mine = (db.prepare("SELECT COALESCE(SUM(bytes),0) AS n FROM _resource_reservations WHERE user_id=? AND id<>?").get(userId, id) as { n: number }).n;
     const disk = fs.statfsSync(config.dataDir);
     const free = disk.bavail * disk.bsize;
-    const quota = Number(getSetting(`storage_limit:${userId}`) ?? getSetting("storage_limit_bytes") ?? 0);
-    if (amount + total + 64 * 1024 * 1024 > free || (!existingData && quota > 0 && (storageUsage().get(userId)?.total ?? 0) + mine + amount > quota)) {
-      throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
+    const quota = storageLimit(userId);
+    if (amount + total + 64 * 1024 * 1024 > free) throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
+    if (!existingData && quota > 0 && (storageUsage().get(userId)?.total ?? 0) + mine + amount > quota) {
+      throw Object.assign(new Error("De opslagruimte van dit account is vol. Maak ruimte vrij, of vraag de eigenaar van de cloud om meer."), { statusCode: 507 });
     }
     db.prepare("INSERT INTO _resource_reservations VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET bytes=excluded.bytes,expires=excluded.expires").run(id, userId, amount, Date.now() + lifetimeMs);
   });

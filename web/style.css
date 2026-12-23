@@ -158,6 +158,40 @@ input[type=search]:focus { background-color: var(--panel); }
 .day-list .item b { font-weight: 600; }
 .day-list .item small { color: var(--muted); }
 
+/* Agenda's en albums delen (features/gezin.js) */
+.day-head { display: flex; align-items: center; min-height: 40px; }
+.day-head h3 { flex: 1; margin: 0; }
+.day-head .ghost { display: none; }
+.uitnodig-balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--accent-soft); font-size: 14px; }
+.uitnodig-balk > span:last-child { display: flex; gap: 4px; margin-left: auto; }
+.uitnodig-balk .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+#calInvites:empty { display: none; }
+#calInvites .uitnodig-balk:last-child { margin-bottom: 0; }
+.agenda-keuze, .album-keuze { min-height: 44px; }
+.agenda-keuze > i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.deel-rij label.agenda-keuze { display: flex; }
+.agenda-keuze > span, .album-keuze > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.album-keuze { padding: 0 12px; }
+.album-keuze b { font-weight: 500; }
+.album-keuze small { color: var(--muted); }
+.kleuren { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.kleuren legend { padding: 0 0 6px; }
+.kleuren input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.kleuren i { display: block; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.kleuren input:checked + i { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
+.kleuren input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 6px; }
+.tegel.album { overflow: hidden; }
+.tegel.album img { width: 100%; height: 100%; object-fit: cover; }
+#albumBar h2 small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.kies-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 4px; max-height: 52vh; margin: 10px 0; overflow: auto; }
+.kies-fotos button { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: 8px; background: var(--sunk); }
+.kies-fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kies-fotos small { overflow-wrap: anywhere; font-size: 11px; }
+.kies-fotos i { position: absolute; top: 5px; right: 5px; display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.kies-fotos [aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--accent); }
+.kies-fotos [aria-pressed="true"] img { opacity: .7; }
+.kies-fotos [aria-pressed="true"] i { display: grid; }
+
 /* Foto's */
 #tab-fotos { padding: 18px 20px; overflow: auto; }
 .photo-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
@@ -213,9 +247,9 @@ input[type=search]:focus { background-color: var(--panel); }
 .files-busy .grow { min-width: 0; overflow-wrap: anywhere; }
 .files-busy .bar { flex: 1 0 100%; height: 5px; border-radius: 3px; background: var(--panel); overflow: hidden; }
 .files-busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-.files-dlg { width: min(440px, 94vw); }
-.files-dlg h3 { overflow-wrap: anywhere; }
-.files-dlg .row:has(> h3) { align-items: center; }
+.files-dlg, #gezinDlg { width: min(440px, 94vw); }
+.files-dlg h3, #gezinDlg h3 { overflow-wrap: anywhere; }
+.files-dlg .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }
 .files-acts { list-style: none; margin: 8px -8px 0; padding: 0; }
 .files-acts.kies { max-height: 46vh; overflow: auto; }
 .files-acts .danger { color: var(--danger); }
@@ -315,6 +349,8 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   .cal-grid .num { display: grid; margin: 0 auto 3px; }
   .cal-grid .ev { display: inline-block; vertical-align: top; font-size: 0; width: 6px; height: 6px; padding: 0; margin: 0 1px; border-radius: 50%; }
   #tab-fotos { padding: 12px 14px; }
+  #calList, #albumBar .ghost span { display: none; }
+  .day-head .ghost { display: inline-flex; background: var(--sunk); font-size: 14px; }
   .photo-head { gap: 8px 0; }
   .photo-head input[type=search] { max-width: none; flex: 1; }
   .photo-filters { order: 3; flex: 1 0 100%; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
