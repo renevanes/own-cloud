@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
+import { taalBerichten, vertaalPagina } from "../taal/berichten.js";
+import { taalSchermen, taalVan } from "../taal/index.js";
 import nodemailer from "nodemailer";
 import { request } from "undici";
 import { Vault, type AdminConfig } from "./vault.js";
@@ -458,6 +460,8 @@ function keyAsk(c: AdminConfig) {
 export async function buildConsole() {
   const app = Fastify({ logger: false, bodyLimit: 2 * 1024 * 1024 });
   await app.register(cookie);
+  taalSchermen(app, path.resolve(here, "../../web-console"), "web-console", [["/shared/", path.resolve(here, "../../web/shared"), "web/shared"]]);
+  taalBerichten(app, /^\/api\//);
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web-console"), prefix: "/" });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/shared"), prefix: "/shared/", decorateReply: false });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/fonts"), prefix: "/fonts/", decorateReply: false });
@@ -654,12 +658,12 @@ export async function buildConsole() {
       save();
       return r;
     });
-    s.get("/api/recovery-sheet", async (_req, reply) => {
+    s.get("/api/recovery-sheet", async (req, reply) => {
       const c = cfg();
       const g = c.masterKey!.match(/.{8}/g)!;
       const check = crypto.createHash("sha256").update(c.masterKey!).digest("hex").slice(0, 6);
       reply.header("content-type", "text/html; charset=utf-8");
-      return recoverySheet(c, g, check);
+      return vertaalPagina(taalVan(req), recoverySheet(c, g, check));
     });
 
     // ── Opslag ──

@@ -7,13 +7,14 @@ import { kiesTaal, taal } from "/shared/weergave.js";
 export async function taalVanAccount(keuze) {
   if (!keuze || keuze === taal()) return false;
   try { await kiesTaal(keuze); } catch { return false; }
+  window.EigenPhone?.taal?.(keuze); // de schermen en meldingen van de app zelf gaan mee
   if (taal() !== keuze) return false; // geen cookies: dan zou dit eindeloos herhalen
   location.reload(); return true;
 }
 
 export const onderdeel = {
   maak: ({ api }) => {
-    window.addEventListener("taal", (e) => e.detail.wacht(api("/api/settings/taal", { method: "PUT", body: { taal: e.detail.taal } })));
+    window.addEventListener("taal", (e) => { window.EigenPhone?.taal?.(e.detail.taal); e.detail.wacht(api("/api/settings/taal", { method: "PUT", body: { taal: e.detail.taal } })); });
     return {};
   },
 };

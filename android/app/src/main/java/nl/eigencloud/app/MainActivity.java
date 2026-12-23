@@ -438,6 +438,12 @@ public final class MainActivity extends Activity {
                     "dienstOnly", "1".equals(Prefs.str(c, Prefs.DIENST_OWN_ONLY))));
         }
 
+        /** De taal die je in je cloud koos (web/features/taal.js); de schermen van de app zelf gaan mee. */
+        @JavascriptInterface
+        public void taal(String keuze) {
+            if (trusted()) main.post(() -> Taal.kies(MainActivity.this, String.valueOf(keuze)));
+        }
+
         @JavascriptInterface
         public void set(String flag, boolean on) {
             if (!trusted()) return;

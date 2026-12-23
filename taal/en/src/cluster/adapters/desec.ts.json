@@ -1,0 +1,11 @@
+{
+ "deSEC herkent dit token niet. Maak een nieuw token op desec.io onder Token Management.": "deSEC does not recognise this token. Create a new token on desec.io under Token Management.",
+ "{0} bestaat (nog) niet bij deSEC. Maak het account opnieuw aan met een andere naam.": "{0} does not exist at deSEC (yet). Create the account again with another name.",
+ "{0} staat er nog niet; de console voegt het toe bij het koppelen.": "{0} is not there yet; the console adds it when you connect.",
+ "deSEC e.V. (Duitsland, non-profit)": "deSEC e.V. (Germany, non-profit)",
+ "Al een account op desec.io? Maak een token onder \"Token Management\" en plak het hier.": "Already have an account on desec.io? Create a token under \"Token Management\" and paste it here.",
+ "deSEC accepteert dit token niet": "deSEC does not accept this token",
+ "Domein toevoegen bij deSEC mislukt: {0}": "Adding the domain at deSEC failed: {0}",
+ "dns desec {\n token {0}\n }": "dns desec {\n token {0}\n }",
+ "deSEC (gratis, open source, Berlijn)": "deSEC (free, open source, Berlin)"
+}

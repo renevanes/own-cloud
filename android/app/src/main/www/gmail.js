@@ -199,7 +199,7 @@
     }
     if (s.headers && s.walkDone === false && s.headers.total) parts.push(`Eerste keer ophalen: ${nf(s.headers.done)} van ${nf(s.headers.total)} berichten`);
     if (s.bodies && s.bodies.total && s.bodies.done < s.bodies.total) parts.push(`inhoud ${nf(s.bodies.done)} van ${nf(s.bodies.total)}` + (s.waitingForWifi ? " (de rest via wifi)" : ""));
-    if (state.pending) parts.push(`${nf(state.pending)} wijziging${state.pending === 1 ? "" : "en"} nog naar Gmail`);
+    if (state.pending) parts.push(`${nf(state.pending)} ${state.pending === 1 ? "wijziging" : "wijzigingen"} nog naar Gmail`);
     if (s.error) { cls = "status warn"; parts.push(s.error); }
     else if (s.running) parts.push("Bijwerken…");
     else if (s.lastOk) parts.push("Bijgewerkt " + (new Date(s.lastOk).toDateString() === new Date().toDateString() ? "om " + when(s.lastOk) : when(s.lastOk)));
@@ -322,8 +322,9 @@
     try { m = await api("GET", "/api/message?id=" + encodeURIComponent(id)); } catch (e) { box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
     current = m;
     $("#title").textContent = m.subject || "(geen onderwerp)";
-    $("#archiveBtn").textContent = m.box !== "all" ? "Naar inbox" : (m.labels || []).includes("\\Inbox") ? "Archiveren" : "Naar inbox";
-    $("#archiveBtn").dataset.act = $("#archiveBtn").textContent === "Archiveren" ? "archive" : "inbox";
+    const inInbox = m.box === "all" && (m.labels || []).includes("\\Inbox");
+    $("#archiveBtn").textContent = inInbox ? "Archiveren" : "Naar inbox";
+    $("#archiveBtn").dataset.act = inInbox ? "archive" : "inbox";
     $("#trashBtn").textContent = m.box === "trash" || m.box === "spam" ? "Definitief verwijderen" : "Verwijderen";
     $("#trashBtn").dataset.act = m.box === "trash" || m.box === "spam" ? "delete" : "trash";
     const labels = (m.labels || []).filter((l) => !l.startsWith("\\"));

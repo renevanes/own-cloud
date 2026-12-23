@@ -1,0 +1,6 @@
+{
+ "Kies een bron en doel voor je gegevens": "Choose a source and destination for your data",
+ "Bronbestand ontbreekt: {0}": "Source file missing: {0}",
+ "1 bestand ontbreekt in {0} na het kopiëren (bijv. {1})": "1 file is missing in {0} after copying (e.g. {1})",
+ "Bestand beschadigd in {0} na het kopiëren: {1}": "File damaged in {0} after copying: {1}"
+}
