@@ -450,7 +450,7 @@ await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen
   sh(`cmd locale set-app-locales ${PKG} --user 0 --locales en-GB`); sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });
   need(await page.evaluate(() => document.documentElement.lang) === "en", "de webapp staat niet in het Engels");
-  await until("namen van de meldingen", () => sh("dumpsys notification").includes("New version of the app"), 20_000);
+  await until("namen van de meldingen", () => sh("dumpsys notification --noredact").includes("New version of the app"), 20_000);
   for (const [scherm, tekst] of [["OnPhoneActivity", /on this phone/i], ["GmailActivity", /gmail/i], ["ConsoleActivity", /cloud/i]] as const) {
     sh(`am start -W -n ${PKG}/.${scherm}`);
     const alles = await until(`tekst op ${scherm}`, () => { const x = screen().map((n) => n.text); return x.length > 3 && x.some((t) => tekst.test(t)) ? x : null; });
