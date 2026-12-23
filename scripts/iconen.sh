@@ -16,7 +16,7 @@ import re, sys, pathlib
 bron, doel = map(pathlib.Path, sys.argv[1:])
 NAMEN = """mail=mail agenda=calendar foto=image persoon=user-round personen=users-round contacten=book-user server=server meer=menu
 uit=log-out inbox=inbox verzonden=send archief=archive schrijf=square-pen spam=shield-alert prullenbak=trash-2 ster=star
-label=tag bijlage=paperclip links=chevron-left rechts=chevron-right antwoord=reply doorsturen=forward ongelezen=mail-open
+label=tag bijlage=paperclip links=chevron-left rechts=chevron-right antwoord=reply allen=reply-all doorsturen=forward ongelezen=mail-open
 plus=plus zoek=search upload=upload download=download sluit=x vink=check let-op=triangle-alert herhaal=repeat plek=map-pin
 kaart=map speel=play telefoon=smartphone delen=share-2 wissel=arrow-left-right slot=lock weergave=sliders-horizontal
 gezond=activity klok=history offline=wifi-off pakket=package opslag=hard-drive fout=bug bel=bell sleutel=key-round

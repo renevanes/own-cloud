@@ -1,0 +1,89 @@
+import fs from "node:fs";
+import type { FastifyInstance } from "fastify";
+import { simpleParser, type AddressObject } from "mailparser";
+import { db, getSetting } from "../db.js";
+import { requireAuth, uid } from "../auth.js";
+import { object, string } from "../apiContract.js";
+import { ensureLocal } from "../blobs.js";
+import { OWNER_ID, getUser, recipientUser } from "../users.js";
+import { ROBOT } from "./away.js";
+import { senderFor } from "./send.js";
+
+/** Aan wie een antwoord gaat, en welke adressen je tijdens het typen krijgt aangeboden. */
+interface Addr { name: string; address: string }
+const parse = (json: string | null): Addr[] => { try { return JSON.parse(json || "[]") as Addr[]; } catch { return []; } };
+const bare = (from: string) => (/<([^<>]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
+const plat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Zoals het in het veld Aan komt: tekens die daar iets betekenen gaan uit de naam. */
+export function formatAddress(a: Addr): string {
+  const name = (a.name ?? "").replace(/[",;<>\\\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  return name && name.toLowerCase() !== a.address.toLowerCase() ? `${name} <${a.address}>` : a.address;
+}
+
+/** Alle adressen waarop deze gebruiker zelf mail krijgt: ook met een +toevoeging, en het gekoppelde Gmail-adres. */
+function isMine(userId: number) {
+  const own = new Set([getUser(userId)?.address.toLowerCase(), bare(senderFor(userId).from), ...(userId === OWNER_ID ? [getSetting("gmail_address")?.toLowerCase()] : [])].filter(Boolean));
+  return (address: string) => own.has(address) || own.has(address.replace(/\+[^@]*@/, "@")) || recipientUser(address) === userId;
+}
+
+function unique(list: Addr[], seen = new Set<string>()): Addr[] {
+  return list.filter((a) => a.address && !seen.has(a.address.toLowerCase()) && !!seen.add(a.address.toLowerCase()));
+}
+
+type Row = { from_addr: string | null; from_name: string | null; to_addrs: string | null; cc_addrs: string | null; raw_path: string | null };
+function split(m: Row, userId: number, replyTo: Addr[] = []) {
+  const mine = isMine(userId), sender = { name: m.from_name ?? "", address: m.from_addr ?? "" };
+  const to = parse(m.to_addrs), cc = parse(m.cc_addrs);
+  // Antwoord je op je eigen bericht, dan is het voor de mensen aan wie je schreef.
+  const others = to.filter((a) => !mine(a.address));
+  const reply = mine(sender.address) && others.length ? others : replyTo.length ? replyTo : [sender];
+  const seen = new Set<string>(), first = unique(reply, seen);
+  return { reply: first, to: [...first, ...unique(others, seen)], cc: unique(cc.filter((a) => !mine(a.address)), seen) };
+}
+
+/** Heeft "Allen beantwoorden" zin bij dit bericht? */
+export function hasOthers(m: Row, userId: number): boolean {
+  const s = split(m, userId);
+  return s.to.length + s.cc.length > s.reply.length;
+}
+
+/** Het adres waarop de afzender antwoord wil (Reply-To); dat staat alleen in het originele bericht. */
+async function replyToOf(rawPath: string | null): Promise<Addr[]> {
+  const file = rawPath ? await ensureLocal(rawPath) : null;
+  if (!file) return [];
+  const raw = fs.readFileSync(file), end = raw.indexOf("\r\n\r\n");
+  const m = await simpleParser(end < 0 ? raw : raw.subarray(0, end + 4));
+  return ((m.replyTo as AddressObject | undefined)?.value ?? []).flatMap((v) => v.group ?? [v]).filter((v) => /^[^\s@<>,;]+@[^\s@<>,;]+$/.test(v.address ?? "")).map((v) => ({ name: v.name ?? "", address: v.address!.toLowerCase() }));
+}
+
+/** Contacten eerst, dan mensen aan wie je schreef (vaakst eerst), dan mensen die jou schreven. */
+export function suggest(userId: number, q: string, limit = 6): string[] {
+  const words = plat(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const mine = isMine(userId);
+  const matches = (a: Addr) => { const hay = plat(`${a.name} ${a.address}`); return words.every((w) => hay.startsWith(w) || hay.includes(" " + w) || a.address.toLowerCase().includes(w)); };
+  const contacts = (db.prepare("SELECT name, email AS address FROM contacts WHERE user_id=? AND email != '' ORDER BY name COLLATE NOCASE").all(userId) as Addr[]).filter(matches);
+  const written = new Map<string, Addr & { n: number }>();
+  for (const r of db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 1000").all(userId) as Row[])
+    for (const a of [...parse(r.to_addrs), ...parse(r.cc_addrs)]) {
+      const known = written.get(a.address);
+      if (known) { known.n++; known.name ||= a.name; } else written.set(a.address, { ...a, n: 1 });
+    }
+  const sent = [...written.values()].filter(matches).sort((a, b) => b.n - a.n);
+  const received = (db.prepare(`SELECT from_name AS name, from_addr AS address FROM (SELECT from_name, from_addr FROM messages WHERE user_id=? AND folder='inbox' ORDER BY date DESC LIMIT 2000)
+    WHERE from_addr IS NOT NULL GROUP BY from_addr ORDER BY COUNT(*) DESC`).all(userId) as Addr[]).filter((a) => matches(a) && !ROBOT.test(a.address.split("@")[0]));
+  return unique([...contacts, ...sent, ...received]).filter((a) => !mine(a.address) || contacts.includes(a)).slice(0, limit).map(formatAddress);
+}
+
+export function adressenRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.get<{ Querystring: { q: string } }>("/api/mail/addresses", { schema: { querystring: object({ q: string(200) }, ["q"]) } }, async (req) => suggest(uid(req), req.query.q));
+  app.get<{ Params: { id: string } }>("/api/mail/messages/:id/recipients", async (req, reply) => {
+    const me = uid(req);
+    const m = db.prepare("SELECT from_addr, from_name, to_addrs, cc_addrs, raw_path FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as Row | undefined;
+    if (!m) return reply.code(404).send({ error: "Bericht niet gevonden" });
+    const s = split(m, me, await replyToOf(m.raw_path));
+    return { reply: s.reply.map(formatAddress), all: { to: s.to.map(formatAddress), cc: s.cc.map(formatAddress) } };
+  });
+}

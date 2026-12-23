@@ -383,3 +383,26 @@ test("handtekening onder een nieuw bericht en een antwoord, en een afwezigheidsb
   await expect(page.locator("#composeForm textarea")).toHaveValue(/^\n\n-- \nGroeten,\nRene\n\nOp .* schreef/);
   expect(await page.evaluate(() => (document.querySelector("#composeForm textarea") as HTMLTextAreaElement).selectionStart)).toBe(0);
 });
+
+test("allen beantwoorden, Bcc, adressen aanvullen en doorsturen met bijlagen", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await request.post("/__test/groep");
+  await page.reload(); await page.locator("#messages li", { hasText: "Etentje" }).click();
+  await expect(page.locator('[data-act="replyAll"]')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/groep.png` });
+  expect(await page.evaluate(() => { const a = document.querySelector(".reader .actions")!; return a.scrollWidth - a.clientWidth; })).toBeLessThanOrEqual(0);
+  const f = page.locator("#composeForm"), close = async () => { await f.locator("button[value=cancel]").click(); await expect(page.locator("#composeDlg")).toBeHidden(); };
+  await page.locator('[data-act="reply"]').click(); await expect(f.locator("[name=to]")).toHaveValue("anna.werk@outside.test"); await expect(f.locator("[name=cc]")).toBeHidden(); await close();
+  await page.locator('[data-act="replyAll"]').click();
+  await expect(f.locator("[name=to]")).toHaveValue("anna.werk@outside.test, Piet <piet@outside.test>"); await expect(f.locator("[name=cc]")).toHaveValue("Klaas <klaas@outside.test>"); await close();
+  await page.locator('[data-act="forward"]').click(); await expect(f.locator("[data-remove]")).toHaveCount(1); await expect(f).toContainText("menu.txt");
+  await f.locator("[name=to]").pressSequentially("owner@browser.test, vries");
+  await expect(f.locator("#aanvullen-to li")).toHaveCount(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/aanvullen.png` });
+  await page.keyboard.press("Enter"); await expect(f.locator("[name=to]")).toHaveValue("owner@browser.test, Anna de Vries <anna@outside.test>, ");
+  await page.locator("#ccOpen").click(); await expect(f.locator("[name=cc]")).toBeFocused();
+  await f.locator("[name=to]").fill(""); await f.locator("[name=to]").fill("owner@browser.test"); await f.locator("[name=bcc]").fill("owner@browser.test");
+  await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden();
+  await page.reload(); await page.locator("#messages li", { hasText: "Fwd: Etentje" }).first().click();
+  await expect(page.locator(".atts")).toContainText("menu.txt");
+});
