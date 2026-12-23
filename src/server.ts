@@ -41,6 +41,8 @@ import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { bestandenDavRoutes } from "./bestanden/dav.js";
+import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -48,7 +50,7 @@ export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
     ajv: { customOptions: { removeAdditional: false } } });
   installApiSchemas(app);
-  for (const method of ["PROPFIND", "REPORT", "MKCALENDAR"]) app.addHttpMethod(method, { hasBody: true });
+  for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
   installOperations(app);
@@ -64,7 +66,7 @@ export async function buildApp() {
   app.addHook("onRequest", async (req, reply) => {
     if (!runtime.enabled || req.headers["x-eigen-proxied"]) return;
     const url = req.url;
-    if (!(url.startsWith("/api/") || url.startsWith("/ical/") || url.startsWith("/dav/")) || url.startsWith("/api/cluster/local")) return;
+    if (!(url.startsWith("/api/") || url.startsWith("/ical/") || url.startsWith("/dav/") || url.startsWith("/d/")) || url.startsWith("/api/cluster/local")) return;
     const target = runtime.leaderApiUrl();
     if (target) return proxyTo(target, runtime.apiServername, req, reply);
   });
@@ -85,9 +87,17 @@ export async function buildApp() {
     return reply.code(code).send({ error: code >= 500 && code !== 507 ? "Er ging iets mis aan onze kant. Probeer het later opnieuw." : (err as Error).message });
   });
 
+  // Een computer probeert een groot bestand niet vanzelf opnieuw: daar wachten we langer tot de tweede kopie er staat.
+  const confirmed = async (url: string) => {
+    for (const until = Date.now() + (url.startsWith("/dav/files") ? 45_000 : 0); ;) {
+      if (await runtime.waitDurable()) return true;
+      if (Date.now() >= until || !runtime.isLeader()) return false;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  };
   app.addHook("onSend", async (req, reply, payload) => {
     // Bevestig alleen metadata én bestanden met een tweede duurzame kopie (node of objectopslag).
-    if (runtime.enabled && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR"].includes(req.method) && reply.statusCode < 400 && !(await runtime.waitDurable())) {
+    if (runtime.enabled && !req.url.startsWith("/d/") && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR", "MKCOL", "COPY", "MOVE", "LOCK", "PROPPATCH"].includes(req.method) && reply.statusCode < 400 && !(await confirmed(req.url))) {
       reply.code(503).header("Retry-After", "3").header("Content-Type", "application/json");
       reply.removeHeader("Content-Length");
       payload = JSON.stringify({ error: "Je wijziging is nog niet veilig bevestigd. Probeer hetzelfde verzoek opnieuw.", uncertain: true, operationId: req.headers["idempotency-key"] ?? req.id });
@@ -134,6 +144,9 @@ export async function buildApp() {
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
+  await app.register(async (s) => delenRoutes(s));
+  await app.register(linkRoutes);
+  await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
@@ -145,7 +158,7 @@ export async function buildApp() {
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); } catch (e) { console.error("prullenbak bestanden:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); } catch (e) { console.error("prullenbak bestanden:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

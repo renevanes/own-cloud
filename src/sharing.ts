@@ -5,10 +5,12 @@ import { requireAuth, uid } from "./auth.js";
 import { findLogin, getUser } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
-export type SharedKind = "calendar" | "album";
+import { runtime } from "./cluster/runtime.js";
+
+export type SharedKind = "calendar" | "album" | "file";
+const TABLE = { calendar: "calendars", album: "albums", file: "files" } as const;
 export function resourceOwner(kind: SharedKind, id: unknown): number | null {
-  const table = kind === "calendar" ? "calendars" : "albums";
-  return (db.prepare(`SELECT user_id FROM ${table} WHERE id=?`).get(id) as { user_id: number } | undefined)?.user_id ?? null;
+  return (db.prepare(`SELECT user_id FROM ${TABLE[kind]} WHERE id=?${kind === "file" ? " AND deleted_at IS NULL" : ""}`).get(id) as { user_id: number } | undefined)?.user_id ?? null;
 }
 export function resourceAccess(kind: SharedKind, id: unknown, userId: number, write = false) {
   const owner = resourceOwner(kind, id);
@@ -28,13 +30,14 @@ export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/sharing", async (req) => db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(uid(req), uid(req)).map((s: any) => ({
     ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name,
-    name: (db.prepare(`SELECT name FROM ${s.kind === "calendar" ? "calendars" : "albums"} WHERE id=?`).get(s.resource_id) as { name: string } | undefined)?.name ?? "Verwijderd",
+    name: (db.prepare(`SELECT name FROM ${TABLE[s.kind as SharedKind]} WHERE id=?`).get(s.resource_id) as { name: string } | undefined)?.name ?? "Verwijderd",
   })));
   app.post<{ Body: { kind: SharedKind; resourceId: number; member: string; role: "read" | "write" } }>("/api/sharing", {
-    schema: { body: object({ kind: { enum: ["calendar", "album"] }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
+    schema: { body: object({ kind: { enum: ["calendar", "album", "file"] }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
   }, async (req, reply) => {
     const b = req.body, owner = uid(req);
     if (resourceOwner(b.kind, b.resourceId) !== owner) return reply.code(403).send({ error: "Alleen de eigenaar kan dit delen" });
+    if (b.kind === "file" && runtime.featureMissing("bestanden-delen-v1")) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Bestanden delen kan daarna." });
     const member = findLogin(b.member);
     if (!member || member.id === owner || member.status !== "active") return reply.code(400).send({ error: "Kies een actieve andere gebruiker van deze cloud" });
     const previous = db.prepare("SELECT id FROM resource_shares WHERE kind=? AND resource_id=? AND member_id=?").get(b.kind, b.resourceId, member.id) as { id: string } | undefined;

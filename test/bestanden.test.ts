@@ -97,6 +97,70 @@ test("elke gebruiker ziet alleen zijn eigen bestanden; dezelfde inhoud blijft st
   assert.equal((await app.inject({ url: "/api/bestanden" })).statusCode, 401);
 });
 
+test("delen met iemand in je cloud: kijken of samen wijzigen, alleen binnen die map, en intrekken werkt meteen", async () => {
+  const secret = await folder("Privé"), map = await folder("Samen"), sub = await folder("Onder", map);
+  const [f] = ok(await upload({ "plan.txt": "plan" }, sub)), [hidden] = ok(await upload({ "geheim.txt": "nee" }, secret));
+  const invite = async (role: string, id = map) => ok(await call("POST", "/api/sharing", { kind: "file", resourceId: id, member: "member", role })).id;
+  let share = await invite("read");
+  ok(await call("GET", `/api/bestanden?map=${map}`, undefined, member), 404); // nog niet aangenomen
+  assert.equal(ok(await call("GET", "/api/bestanden/gedeeld", undefined, member)).uitnodigingen[0].naam, "Samen");
+  ok(await call("POST", `/api/sharing/${share}/respond`, { accept: true }, member));
+  const seen = ok(await call("GET", `/api/bestanden?map=${sub}`, undefined, member));
+  assert.deepEqual(seen.pad.map((p: any) => p.name), ["Samen", "Onder"]); assert.equal(seen.van.schrijven, false);
+  assert.equal((await call("GET", `/api/bestanden/${f.id}/inhoud/x`, undefined, member)).body, "plan");
+  ok(await upload({ "x.txt": "x" }, sub, member), 403); ok(await call("PATCH", `/api/bestanden/${f.id}`, { naam: "y" }, member), 403); ok(await call("DELETE", `/api/bestanden/${f.id}`, undefined, member), 403);
+  for (const id of [hidden.id, secret]) ok(await call("GET", `/api/bestanden/${id}`, undefined, member), 404);
+
+  share = await invite("write"); ok(await call("GET", `/api/bestanden/${f.id}`, undefined, member), 404); // nieuwe rechten opnieuw aannemen
+  ok(await call("POST", `/api/sharing/${share}/respond`, { accept: true }, member));
+  const [mine] = ok(await upload({ "van mij.txt": "hoi" }, sub, member)); assert.equal((await names(`?map=${sub}`)).length, 2);
+  assert.equal(db.prepare("SELECT user_id FROM files WHERE id=?").pluck().get(mine.id), 1, "blijft van de eigenaar van de map");
+  const own = ok(await call("POST", "/api/bestanden/map", { naam: "Van member" }, member)).id;
+  ok(await call("PATCH", `/api/bestanden/${mine.id}`, { map }, member));
+  for (const to of [null, secret, own]) assert.ok([403, 404].includes((await call("PATCH", `/api/bestanden/${mine.id}`, { map: to }, member)).statusCode));
+  for (const [m, b] of [["PATCH", { naam: "Gekaapt" }], ["DELETE", undefined]] as const) ok(await call(m, `/api/bestanden/${map}`, b, member), 403);
+  ok(await call("GET", `/api/bestanden/${map}/delen`, undefined, member), 404); ok(await call("POST", `/api/bestanden/${map}/links`, {}, member), 404);
+  ok(await call("DELETE", `/api/bestanden/${mine.id}`, undefined, member)); assert.ok((await names("?prullenbak=1")).includes("van mij.txt"), "in de prullenbak van de eigenaar");
+  ok(await call("GET", `/api/bestanden/${mine.id}`, undefined, member), 404);
+
+  ok(await call("DELETE", `/api/sharing/${share}`)); ok(await call("GET", `/api/bestanden/${f.id}/inhoud/x`, undefined, member), 404);
+  share = await invite("read"); await empty(); assert.equal(db.prepare("SELECT COUNT(*) FROM resource_shares WHERE kind='file'").pluck().get(), 0);
+  ok(await call("DELETE", `/api/bestanden/${own}`, undefined, member));
+});
+
+test("delen met een link: standaard uit, met einddatum en wachtwoord, en nooit iets buiten het gedeelde", async () => {
+  const map = await folder("Vakantie"), other = await folder("Privé"), [f] = ok(await upload({ "route.txt": "naar het zuiden", "<img onerror=x>.txt": "1" }, map)), [hidden] = ok(await upload({ "geheim.txt": "nee" }, other));
+  ok(await call("POST", `/api/bestanden/${map}/links`, {}), 403);
+  ok(await call("POST", "/api/security/file-links", { open: true }), 400); ok(await call("POST", "/api/security/file-links", { open: true, password: "member-password" }, member), 403);
+  ok(await call("POST", "/api/security/file-links", { open: true, password: "long-test-password" }));
+  const link = async (body: unknown, id = map) => new URL(ok(await call("POST", `/api/bestanden/${id}/links`, body)).url).pathname;
+  const visit = (url: string, headers = {}) => app.inject({ url, headers });
+  const open = await link({});
+  const page = await visit(open); assert.equal(page.statusCode, 200); assert.match(page.body, /route\.txt/); assert.ok(!page.body.includes("<img onerror"));
+  assert.match(String(page.headers["content-security-policy"]), /default-src 'none'/); assert.equal(page.headers["cache-control"], "private, no-store"); assert.match(String(page.headers["x-robots-tag"]), /noindex/);
+  assert.equal((await visit(`${open}/${f.id}/inhoud/route.txt`)).body, "naar het zuiden");
+  for (const bad of [`${open}/${hidden.id}`, `${open}/${hidden.id}/inhoud/x`, `${open}/${other}`, open.slice(0, -1) + (open.endsWith("A") ? "B" : "A"), "/d/x", `${open}/abc`]) assert.equal((await visit(bad)).statusCode, 404, bad);
+  const stored = JSON.stringify([db.prepare("SELECT * FROM file_links").all(), db.prepare("SELECT * FROM api_operations").all()]); assert.ok(!stored.includes(open.slice(3)), "de link staat nergens leesbaar");
+  const info = ok(await call("GET", `/api/bestanden/${map}/delen`)); assert.equal(info.links[0].geopend, 1); assert.ok(!JSON.stringify(info).includes(open.slice(3)));
+
+  ok(await call("POST", `/api/bestanden/${map}/links`, { wachtwoord: "kort" }), 400); ok(await call("POST", `/api/bestanden/${map}/links`, { dagen: 1000 }), 400);
+  const locked = await link({ wachtwoord: "zomer2026", dagen: 1 }), inner = `${locked}/${f.id}/inhoud/x`;
+  assert.ok(!(await visit(locked)).body.includes("route.txt")); assert.equal((await visit(inner)).statusCode, 303); assert.match((await visit(`${locked}/${map}`)).body, /Wachtwoord nodig/);
+  const enter = (wachtwoord: string) => app.inject({ method: "POST", url: locked, payload: new URLSearchParams({ wachtwoord }).toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
+  assert.equal((await enter("fout")).statusCode, 403);
+  const good = await enter("zomer2026"); assert.equal(good.statusCode, 303); const [c] = good.cookies as any[]; assert.equal(c.httpOnly, true); assert.equal(c.path, locked);
+  assert.equal((await visit(inner, { cookie: `${c.name}=${c.value}` })).body, "naar het zuiden");
+  assert.equal((await visit(inner, { cookie: `${c.name}=9${c.value}` })).statusCode, 303, "zelf verlengen kan niet");
+  for (let i = 0; i < 10; i++) await enter("fout"); assert.equal((await enter("zomer2026")).statusCode, 429);
+
+  db.prepare("UPDATE file_links SET expires=? WHERE password_hash IS NOT NULL").run(Date.now() - 1); assert.equal((await visit(locked)).statusCode, 404);
+  const single = await link({}, f.id); assert.match((await visit(single)).body, /Downloaden/); assert.equal((await visit(`${single}/${map}`)).statusCode, 404);
+  ok(await call("POST", "/api/security/file-links", { open: false })); assert.equal((await visit(open)).statusCode, 404); ok(await call("POST", "/api/security/file-links", { open: true, password: "long-test-password" }));
+  const { links } = ok(await call("GET", `/api/bestanden/${map}/delen`)); ok(await call("DELETE", `/api/bestanden/${map}/links/${links[0].id}`)); assert.equal((await visit(open)).statusCode, 404);
+  ok(await call("DELETE", `/api/bestanden/${f.id}`)); assert.equal((await visit(single)).statusCode, 404);
+  await empty(); assert.equal(db.prepare("SELECT COUNT(*) FROM file_links").pluck().get(), 0);
+});
+
 test("limiet, oudere servers en verwijderen van een gebruiker", async () => {
   ok(await call("PUT", "/api/admin/resources", { userId: memberId, bytes: 100 }));
   ok(await upload({ "groot.bin": Buffer.alloc(5000) }, undefined, member), 507);

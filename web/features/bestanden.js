@@ -1,11 +1,13 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
+import { createDelen } from "./delen.js";
+import { openComputer } from "./computer.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc }) {
+export function createBestanden({ api, esc, me, offline }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
-  const st = { map: null, trash: false, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
+  const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
@@ -21,7 +23,10 @@ export function createBestanden({ api, esc }) {
     const mine = ++turn, p = new URLSearchParams({ sorteer: $("#filesSort").value, aantal: perPage(), vanaf: st.page * perPage() });
     if (st.trash) p.set("prullenbak", "1"); else if (st.q) p.set("q", st.q); else if (st.map) p.set("map", st.map);
     let r;
-    try { r = await api("/api/bestanden?" + p); }
+    try {
+      r = await api(st.shared ? "/api/bestanden/gedeeld" : "/api/bestanden?" + p);
+      if (st.shared) r = { ...r, totaal: r.items.length, pad: [], items: r.items.slice(st.page * perPage(), (st.page + 1) * perPage()) };
+    }
     catch (err) {
       if (mine !== turn) return;
       if (err.status === 404 && st.map) return go(null); // map is intussen weg
@@ -29,23 +34,28 @@ export function createBestanden({ api, esc }) {
     }
     if (mine !== turn) return;
     if (!r.items.length && st.page) { st.page--; return load(); }
-    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen });
+    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [] });
     draw();
+    const before = st.items.map((f) => offline.has(f.id)).join(); offline.kept().then(() => { if (mine === turn && before !== st.items.map((f) => offline.has(f.id)).join()) draw(); }).catch(() => {});
   }
 
   function draw() {
-    const here = st.path.at(-1);
-    $("#filesTitle").textContent = st.trash ? "Prullenbak" : here?.name ?? "Bestanden";
-    $("#filesUp").hidden = !st.trash && !here;
-    $("#filesTrash").hidden = st.trash || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
-    $("#filesNew").hidden = $("#filesUpload").hidden = st.trash; $(".files-tools", tab).hidden = st.trash;
+    const here = st.path.at(-1), top = !here && !st.trash && !st.shared && !st.offline && !st.q;
+    $("#filesTitle").textContent = st.shared ? "Gedeeld met mij" : st.offline ? "Offline bewaard" : st.trash ? "Prullenbak" : here?.name ?? "Bestanden";
+    $("#filesUp").hidden = !st.trash && !st.shared && !here;
+    $("#filesComputer").hidden = !top || phoneScreen();
+    $("#filesTrash").hidden = st.trash || st.shared || st.offline || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
+    $("#filesNew").hidden = $("#filesUpload").hidden = st.trash || st.shared || st.offline || st.from?.schrijven === false; $(".files-tools", tab).hidden = st.trash || st.shared;
     // Kruimels: alleen nuttig als je dieper dan één map zit.
-    $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [{ id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
-    say(st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
-    list.innerHTML = st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${esc(f.naam)}</b><small>${
-      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", st.q ? "in " + esc(f.in || "Bestanden") : ""].filter(Boolean).join(" · ")}</small></span></button>
+    $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [st.from ? { id: "gedeeld", name: "Gedeeld met mij" } : { id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
+    say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
+    const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen in je cloud</small></span></button></li>`
+      : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join("");
+    list.innerHTML = extra + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${esc(f.naam)}</b><small>${
+      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean).join(" · ")}</small></span></button>
       <button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button></li>`).join("")
-      || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.q ? "Niets gevonden." : st.map ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`;
+      || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`);
+    if (st.invites.length && !st.items.length) $(".files-empty", list)?.remove();
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
     $('[data-blad="-1"]', pager).disabled = !st.page; $('[data-blad="1"]', pager).disabled = st.page >= pages - 1;
@@ -58,6 +68,7 @@ export function createBestanden({ api, esc }) {
     dialog.innerHTML = html; if (!dialog.open) dialog.showModal();
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
+  const share = createDelen({ api, esc, me, dialog, open, changed: () => load() });
   /** Een vraag met één tekstveld. `save` mag een fout geven; die komt onder het veld te staan. */
   function ask(title, label, value, button, save) {
     open(`<form><h3>${esc(title)}</h3><label>${esc(label)}<input name="v" required maxlength="200" autocomplete="off" value="${esc(value)}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">${esc(button)}</button></div></form>`);
@@ -71,12 +82,17 @@ export function createBestanden({ api, esc }) {
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
       <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
         f.isMap ? "" : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
-        act("rename", "schrijf", "Naam wijzigen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")].join("")}</ul><p class="error" role="alert"></p>`);
+        f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
         if (a === "rename") return ask("Naam wijzigen", "Nieuwe naam", f.naam, "Opslaan", (naam) => api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { naam } }));
-        if (a === "move") return move(f);
+        if (a === "move") return move(f, st.from ? st.path[0].id : null);
+        if (a === "share") return share(f);
+        if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
+        if (a === "keep") return keep(f);
+        if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }
         if (a === "destroy" && !confirm(`${f.naam} definitief verwijderen?`)) return;
         if (a === "restore") await api(`/api/bestanden/${f.id}/terugzetten`, { method: "POST", body: {} });
         else await api(`/api/bestanden/${f.id}`, { method: "DELETE" });
@@ -85,12 +101,19 @@ export function createBestanden({ api, esc }) {
     };
   }
 
+  /** Een kopie op dit apparaat, om ook zonder verbinding te openen. */
+  async function keep(f) {
+    const bar = $(".error", dialog); bar.className = "muted"; bar.textContent = "Wordt bewaard…";
+    try { await offline.keep(f, (p) => { bar.textContent = `Wordt bewaard… ${Math.min(100, Math.round(p * 100))}%`; }); dialog.close(); draw(); }
+    catch (err) { bar.className = "error"; bar.textContent = err.message; }
+  }
+
   /** Blader naar de map waar het heen moet. */
   async function move(f, to = null) {
     let r;
     try { r = await api("/api/bestanden?" + new URLSearchParams({ mappen: 1, aantal: 200, ...(to ? { map: to } : {}) })); } catch (err) { $(".error", dialog).textContent = err.message; return; }
-    const here = r.pad.at(-1), up = r.pad.at(-2)?.id ?? null;
-    open(`<h3>${esc(f.naam)} verplaatsen</h3><p class="files-where">${here ? `<button type="button" class="ghost icoonknop" data-up aria-label="Terug">${icoon("links")}</button>` : ""}<b>${esc(here?.name ?? "Bestanden")}</b></p>
+    const here = r.pad.at(-1), top = st.from && r.pad.length < 2, up = r.pad.at(-2)?.id ?? null;
+    open(`<h3>${esc(f.naam)} verplaatsen</h3><p class="files-where">${here && !top ? `<button type="button" class="ghost icoonknop" data-up aria-label="Terug">${icoon("links")}</button>` : ""}<b>${esc(here?.name ?? "Bestanden")}</b></p>
       <ul class="files-acts kies">${r.items.filter((m) => m.id !== f.id).map((m) => `<li><button type="button" class="meer-row" data-map="${m.id}">${icoon("map")}<span class="grow">${esc(m.naam)}</span>${icoon("rechts", "chev")}</button></li>`).join("") || `<li class="files-empty">Hier zijn geen mappen.</li>`}</ul>
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button type="button" class="primary" data-here ${(f.map ?? null) === to ? "disabled" : ""}>Hierheen</button></div>`);
     $("ul", dialog).onclick = (e) => { const m = e.target.closest("[data-map]"); if (m) move(f, Number(m.dataset.map)); };
@@ -209,10 +232,11 @@ export function createBestanden({ api, esc }) {
     for (const e of entries) await walk(e, map);
     return out;
   }
-  tab.addEventListener("dragover", (e) => { if (!st.trash) { e.preventDefault(); tab.classList.add("over"); } });
+  const canAdd = () => !st.trash && !st.shared && !st.offline && st.from?.schrijven !== false;
+  tab.addEventListener("dragover", (e) => { if (canAdd()) { e.preventDefault(); tab.classList.add("over"); } });
   tab.addEventListener("dragleave", (e) => { if (!tab.contains(e.relatedTarget)) tab.classList.remove("over"); });
   tab.addEventListener("drop", async (e) => {
-    e.preventDefault(); tab.classList.remove("over"); if (st.trash) return;
+    e.preventDefault(); tab.classList.remove("over"); if (!canAdd()) return;
     const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
     try { upload(await dropped(entries, st.map)); } catch (err) { say(err.message); }
     load();
@@ -222,23 +246,27 @@ export function createBestanden({ api, esc }) {
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => ask("Nieuwe map", "Naam", "", "Maken", (naam) => api("/api/bestanden/map", { method: "POST", body: { naam, map: st.map } }));
+  $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
   $("#filesTrash").onclick = () => go("prullenbak");
-  $("#filesUp").onclick = () => go(st.trash ? null : st.path.at(-2)?.id);
+  $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : null));
   $("#filesEmpty").onclick = async () => { if (!confirm("Alles in de prullenbak definitief verwijderen?")) return; try { await api("/api/bestanden/prullenbak", { method: "DELETE" }); load(); } catch (err) { say(err.message); } };
   $("#filesSort").onchange = () => { st.page = 0; load(); };
   let timer; $("#filesSearch").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); st.page = 0; load(); }, 250); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
-  list.onclick = (e) => {
+  list.onclick = async (e) => {
+    if (e.target.closest("[data-shared]")) return go("gedeeld");
+    const answer = e.target.closest("[data-ja],[data-nee]")?.dataset;
+    if (answer) { try { await api(`/api/sharing/${answer.ja ?? answer.nee}/respond`, { method: "POST", body: { accept: !!answer.ja } }); load(); } catch (err) { say(err.message); } return; }
     const more = e.target.closest("[data-more]"), row = e.target.closest("[data-open]"), f = st.items[more?.dataset.more ?? row?.dataset.open];
     if (!f) return;
     if (more || st.trash) actions(f); else if (f.isMap) go(f.id); else view(f);
   };
 
-  /** sub = map-nummer, "prullenbak" of leeg. */
+  /** sub = map-nummer, "prullenbak", "gedeeld" of leeg. */
   function show(sub) {
-    const trash = sub === "prullenbak", map = trash ? null : Number(sub) || null;
-    if (trash !== st.trash || map !== st.map) { st.page = 0; st.path = []; list.innerHTML = ""; }
-    Object.assign(st, { trash, map, q: "" }); $("#filesSearch").value = "";
+    const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null;
+    if (trash !== st.trash || shared !== st.shared || map !== st.map) { st.page = 0; st.path = []; list.innerHTML = ""; }
+    Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
     load();
   }
   return { show };

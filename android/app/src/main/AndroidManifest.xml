@@ -114,6 +114,20 @@
             </intent-filter>
         </activity>
 
+        <!-- "Delen met Bestanden": elk soort bestand, ook een foto die je als document wilt bewaren -->
+        <activity-alias
+            android:name=".ShareFiles"
+            android:targetActivity=".ShareActivity"
+            android:exported="true"
+            android:label="Bestanden in Eigen Cloud">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".SyncJob"
             android:exported="false"

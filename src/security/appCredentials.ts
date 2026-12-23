@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { db } from "../db.js";
 import { findLogin } from "../users.js";
 
-export type AppScope = "caldav" | "carddav" | "mail";
+export type AppScope = "caldav" | "carddav" | "mail" | "bestanden";
 
 /** Controleert een app-wachtwoord (uit Account → Beveiliging). Geeft gebruiker en rechten, of null. */
 export function appCredential(login: string, secret: string): { id: number; scopes: string[] } | null {
