@@ -2,7 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
-import { lees } from "./snel.js";
+import { planVan } from "./snel.js";
 import { dagTekst, dagVan, HERHAAL, taakRegel } from "./taken.js";
 import { veegbaar } from "./vegen.js";
 
@@ -14,6 +14,16 @@ export function dagGrens(e) {
 }
 const RRULE = { "": null, dag: "FREQ=DAILY", werkdag: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", week: "FREQ=WEEKLY", maand: "FREQ=MONTHLY", jaar: "FREQ=YEARLY" };
 
+/** In gewone woorden wanneer iets is dat uit een zin is gelezen (snel.js). */
+export const wanneer = (p) => {
+  const uren = p.soort === "afspraak" ? (p.start !== null ? `${tijd(p.start)} tot ${tijd(p.eind)}` : "hele dag") : p.herinnering ? `herinnering om ${tijd(p.herinnering)}` : "";
+  return [p.datum ? dagTekst(p.datum) : "", uren, p.herhaal ? HERHAAL[p.herhaal].toLowerCase() : ""].filter(Boolean).join(", ");
+};
+const alsTaak = (p) => ({ titel: p.titel, datum: p.datum, herhaal: p.herhaal, herinnering: p.herinnering });
+function alsAfspraak(p) {
+  const [j, m, d] = p.datum.split("-").map(Number), hele = p.start === null, dag = Date.UTC(j, m - 1, d);
+  return { title: p.titel, start: hele ? dag : p.start, end: hele ? dag + 864e5 : p.eind, all_day: hele, rrule: RRULE[p.herhaal] };
+}
 /**
  * Vandaag, het beginscherm: wat er nog komt, wat je moet doen en je nieuwe mail, samen op één telefoonscherm.
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
@@ -80,48 +90,38 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
 
   // ───────── Snel toevoegen ─────────
   /** Wat er van de zin gemaakt wordt, met de eigen keuze voor taak of afspraak erin. */
-  function plan() {
-    const p = lees(veld.value), soort = andere ?? p.soort;
-    // Een afspraak zonder dag is er een van vandaag.
-    return { ...p, soort, datum: p.datum ?? (soort === "afspraak" ? dagVan(new Date()) : null) };
-  }
-  const wanneer = (p) => {
-    const uren = p.soort === "afspraak" ? (p.start !== null ? `${tijd(p.start)} tot ${tijd(p.eind)}` : "hele dag") : p.herinnering ? `herinnering om ${tijd(p.herinnering)}` : "";
-    return [p.datum ? dagTekst(p.datum) : "", uren, p.herhaal ? HERHAAL[p.herhaal].toLowerCase() : ""].filter(Boolean).join(", ");
-  };
+  const plan = () => planVan(veld.value, andere);
   function toonPlan() {
     uitleg.hidden = !veld.value.trim(); if (uitleg.hidden) { andere = null; return; }
     const p = plan(), w = wanneer(p);
     uitleg.innerHTML = `${icoon(p.soort === "taak" ? "taken" : "agenda")}<span class="grow"><b>${p.soort === "taak" ? "Taak" : "Afspraak"}${w ? `: ${esc(w)}` : ""}</b><small>${esc(p.titel || "Schrijf er nog bij wat je gaat doen")}</small></span>
       <button type="button" class="ghost" data-wissel aria-label="Maak er een ${p.soort === "taak" ? "afspraak" : "taak"} van">${p.soort === "taak" ? "Afspraak" : "Taak"}</button><button type="button" class="ghost icoonknop" data-aanpassen aria-label="Eerst aanpassen">${icoon("schrijf")}</button>`;
   }
-  const alsTaak = (p) => ({ titel: p.titel, datum: p.datum, herhaal: p.herhaal, herinnering: p.herinnering });
-  function alsAfspraak(p) {
-    const [j, m, d] = p.datum.split("-").map(Number), hele = p.start === null, dag = Date.UTC(j, m - 1, d);
-    return { title: p.titel, start: hele ? dag : p.start, end: hele ? dag + 864e5 : p.eind, all_day: hele, rrule: RRULE[p.herhaal] };
-  }
   const leegmaken = () => { form.reset(); toonPlan(); };
   veld.oninput = toonPlan;
   uitleg.onclick = async (e) => {
     const p = plan();
     if (e.target.closest("[data-wissel]")) { andere = p.soort === "taak" ? "afspraak" : "taak"; toonPlan(); veld.focus(); }
-    if (e.target.closest("[data-aanpassen]")) {
-      try { if (p.soort === "taak") metTerugknop(await taken.open(alsTaak(p), leegmaken)); else await agenda.nieuw(alsAfspraak(p), leegmaken); } catch (err) { melding(err.message); }
-    }
+    if (e.target.closest("[data-aanpassen]")) aanpassen(p, leegmaken);
   };
+  async function aanpassen(p, bewaard) {
+    try { if (p.soort === "taak") metTerugknop(await taken.open(alsTaak(p), bewaard)); else await agenda.nieuw(alsAfspraak(p), bewaard); } catch (err) { melding(err.message); }
+  }
+  /** Meteen in je taken of agenda zetten, met een weg terug. */
+  async function voegToe(p) {
+    const w = wanneer(p);
+    if (p.soort === "taak") { const t = await taken.maak(alsTaak(p)); melding(`Taak erbij${w ? `: ${w}` : ""}.`, () => taken.weg(t, false)); return; }
+    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+    melding(`Afspraak erbij: ${w}.`, r.id ? async () => { await api(`/api/events/${r.id}`, { method: "DELETE" }); agenda.gewijzigd(); } : undefined); // zonder verbinding wacht hij nog en heeft hij geen nummer
+    agenda.gewijzigd();
+  }
   let bezig = false;
   form.onsubmit = async (e) => {
     e.preventDefault(); const p = plan();
     if (!p.titel || bezig) { veld.focus(); return; }
     bezig = true;
     try {
-      const w = wanneer(p);
-      if (p.soort === "taak") { const t = await taken.maak(alsTaak(p)); melding(`Taak erbij${w ? `: ${w}` : ""}.`, () => taken.weg(t, false)); }
-      else {
-        const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
-        melding(`Afspraak erbij: ${w}.`, r.id ? async () => { await api(`/api/events/${r.id}`, { method: "DELETE" }); agenda.gewijzigd(); } : undefined); // zonder verbinding wacht hij nog en heeft hij geen nummer
-        agenda.gewijzigd();
-      }
+      await voegToe(p);
       leegmaken();
     } catch (err) { melding(err.message); } finally { bezig = false; }
   };
@@ -129,5 +129,5 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
-  return { refresh, show() { teken(); return refresh(); } };
+  return { refresh, voegToe, aanpassen, show() { teken(); return refresh(); } };
 }

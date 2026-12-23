@@ -1,8 +1,9 @@
-// Tools: lokale AI-motor (llama.cpp), als los programma in de app (lib/arm64-v8a/libllm.so).
-// Praat met de app via stdin/stdout, één JSON-object per regel. Geen netwerk, geen server: alleen deze app
-// kan ermee praten (het is haar eigen kindproces).
+// Eigen Cloud: de AI-motor (llama.cpp) als los programma, in de app (libllm.so) en op de server. Overgenomen uit René Tools
+// (tools/llm/llm.cpp); erbij gekomen is --zuinig. Praat met de app of de server via stdin/stdout, één JSON-object per regel. Geen netwerk en geen poort: alleen wie
+// hem start kan ermee praten (het is een kindproces).
 //
-//   libllm.so -m model.gguf [-c 4096] [-t 4] [--embed] [--nothink]
+//   libllm.so -m model.gguf [-c 4096] [-t 4] [--embed] [--nothink] [--zuinig]
+//   --zuinig: het model niet ook nog omgezet in het geheugen zetten: trager lezen, maar bijna de helft minder geheugen
 //
 // In (stdin):
 //   {"op":"chat","messages":[{"role":"system","content":"…"},{"role":"user","content":"…"}],"max":768,"temp":0.7,"top_p":0.8,"top_k":20}
@@ -14,7 +15,7 @@
 //   {"e":[[…],[…]]}
 //   {"error":"…"}
 //
-// Licentie: GPL-3.0-or-later (zoals de app); llama.cpp zelf is MIT.
+// Licentie: GPL-3.0-or-later (zoals René Tools, waar dit bestand vandaan komt); llama.cpp zelf is MIT.
 
 #include "llama.h"
 #include "nlohmann/json.hpp"
@@ -389,6 +390,7 @@ int main(int argc, char ** argv) {
     std::string path;
     Engine E;
     int threads = 4;
+    bool zuinig = false;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "-m" && i + 1 < argc) path = argv[++i];
@@ -396,6 +398,7 @@ int main(int argc, char ** argv) {
         else if (a == "-t" && i + 1 < argc) threads = std::max(1, atoi(argv[++i]));
         else if (a == "--embed") E.embed = true;
         else if (a == "--nothink") E.nothink = true;
+        else if (a == "--zuinig") zuinig = true;
     }
     if (path.empty()) { emit_error("Geen model opgegeven"); return 2; }
 
@@ -404,6 +407,7 @@ int main(int argc, char ** argv) {
 
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
+    mp.use_extra_bufts = !zuinig;
     mp.progress_callback = [](float, void *) { return true; }; // geen voortgangspuntjes op stderr
     E.model = llama_model_load_from_file(path.c_str(), mp);
     if (!E.model) { emit_error("Het model kon niet geladen worden"); return 1; }

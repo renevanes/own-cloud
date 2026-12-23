@@ -11,6 +11,7 @@ import { createGezin } from "./gezin.js";
 import { createTaken } from "./taken.js";
 import { createNotities } from "./notities.js";
 import { createVandaag } from "./vandaag.js";
+import { createAssistent } from "./assistent.js";
 import { createZoeken } from "./zoeken.js";
 export function createFeatures(context) {
   function section(id, label) {
@@ -24,8 +25,9 @@ export function createFeatures(context) {
   const fouten = createFouten({ ...context, section });
   const gezin = createGezin(context), taken = createTaken({ ...context, changed: context.tasksChanged });
   const vandaag = createVandaag({ ...context, taken, agenda: { ...context.agenda, verborgen: gezin.hidden } });
-  return { composer: mail.open, vandaag, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
+  const assistent = createAssistent({ ...context, section, vandaag });
+  return { composer: mail.open, vandaag, assistent, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
     boot: () => offline.start().catch(() => {}), clearOffline: offline.clear,
-    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); },
+    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); assistent.settings(name); },
   };
 }

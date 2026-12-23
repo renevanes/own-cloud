@@ -1,9 +1,9 @@
-# Gebruik: python3 tools/llm/mk-testmodel.py uit.gguf [pooling|qwen35]   (na ./tools/llm-build.sh, dat tools/lcpp ophaalt)
+# Gebruik: python3 motor/mk-testmodel.py uit.gguf [pooling|qwen35]   (na motor/bouw.sh, dat llama.cpp ophaalt)
 # Maakt een piepklein qwen3-model met willekeurige gewichten (om de motor te testen; geen zinnige tekst).
 # Met "qwen35": een piepklein Qwen3.5-model (hybride: lineaire aandacht/Gated DeltaNet plus gewone aandacht).
 import sys, numpy as np
 import os
-LCPP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lcpp')
+LCPP = os.path.join(os.environ.get('MOTOR_WERK') or os.path.expanduser('~/.cache/eigen-motor'), 'lcpp')
 sys.path.insert(0, os.path.join(LCPP, 'gguf-py'))
 import gguf
 src = gguf.GGUFReader(os.path.join(LCPP, 'models', 'ggml-vocab-qwen2.gguf'))

@@ -50,7 +50,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
 };
 
 export function ownerOnly(path: string, method: string) {
-  return /^\/api\/(?:users|admin|gmail|cluster)(?:\/|$)/.test(path) || path === "/api/health/fix" || method === "PUT" && ["/api/settings", "/api/mail/filter"].includes(path) || path === "/api/settings/test-mail";
+  return /^\/api\/(?:users|admin|gmail|cluster)(?:\/|$)/.test(path) || path === "/api/health/fix" || method === "PUT" && ["/api/settings", "/api/mail/filter", "/api/assistent/model"].includes(path) || path === "/api/settings/test-mail";
 }
 export function installApiSchemas(app: FastifyInstance) {
   app.addHook("onRoute", (route) => {

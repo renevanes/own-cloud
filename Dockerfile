@@ -23,6 +23,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/models ./models
 COPY package.json ./
+# De AI-motor voor de assistent (motor/LEESMIJ.md); het model zelf haalt de server pas op als je hem aanzet
+COPY motor ./motor
 COPY web ./web
 COPY web-dienst ./web-dienst
 # Android-app voor de eerste installatie vanaf je eigen cloud (door de CI gevuld; leeg = geen download)

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Test de AI-motor op de computer (x86_64-versie) met piepkleine modellen met willekeurige gewichten:
 # het antwoord is onzin, maar het protocol (stukjes, klaar, stoppen, inkorten, zoekgetallen) wordt zo gecontroleerd.
-# Gebruik: ./tools/llm-build.sh && ./tools/llm/test.sh   (een ander programma: LLM=pad ./tools/llm/test.sh, bijv. de arm64-versie op een arm64-machine)
+# Gebruik: motor/bouw.sh && motor/test.sh   (een ander programma: LLM=pad motor/test.sh, bijv. de arm64-versie op een arm64-machine)
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; L="${LLM:-$HERE/../llm-out/llm-x86_64}"; T="$(mktemp -d)"
+HERE="$(cd "$(dirname "$0")" && pwd)"; L="${LLM:-$HERE/linux-x64/llm}"; T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 python3 "$HERE/mk-testmodel.py" "$T/chat.gguf" >/dev/null; python3 "$HERE/mk-testmodel.py" "$T/embed.gguf" 3 >/dev/null
 fail=0; ok(){ if eval "$2"; then echo "✓ $1"; else echo "✗ $1"; fail=1; fi; }

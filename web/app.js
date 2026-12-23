@@ -196,7 +196,7 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
-const TABS = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken"];
+const TABS = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken", "assistent"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
@@ -205,12 +205,13 @@ function switchTab(target) {
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, assistent: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
+  $("#assistentKnop").classList.toggle("active", tab === "assistent");
   if (tab === "zoeken") features.zoeken.show();
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
-  if (["vandaag", "bestanden", "taken", "notities"].includes(tab)) return features[tab].show(sub);
+  if (["vandaag", "bestanden", "taken", "notities", "assistent"].includes(tab)) return features[tab].show(sub);
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
@@ -925,6 +926,7 @@ function renderMeer() {
       typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
     ${group("Je cloud", [
+      row("Assistent", { icon: "assistent", href: "#assistent", sub: "Je eigen AI" }),
       row("Taken", { icon: "taken", href: "#taken" }),
       row("Notities", { icon: "notitie", href: "#notities" }),
       row("Contacten", { icon: "contacten", href: "#contacten" }),
