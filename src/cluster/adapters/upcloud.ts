@@ -82,10 +82,10 @@ export class UpCloudProvider implements Provider {
     await this.power(uuid, false);
     try {
       // Net uitgezet meldt hij al "stopped", maar opnieuw inrichten mislukt dan halverwege: de schijf raakt los en er komt geen
-      // nieuwe (gezien op 23-12-2026). Daarom even wachten, en bij elke fout de oude schijf terug.
+      // nieuwe (gezien op 23-12-2026, ook met een eigen storage_title in het verzoek). Daarom even wachten, en bij elke fout de oude schijf terug.
       await new Promise((res) => setTimeout(res, UPC_REST_MS()));
       await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
-        clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
+        clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData,
         login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
       } }) });
       await this.waitState(uuid, "stopped");
