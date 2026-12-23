@@ -3,6 +3,8 @@ import { test, expect, type Page } from "@playwright/test";
 let kop: { authorization: string };
 const foto = async (page: Page, naam: string) => { if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); };
 const past = (page: Page) => page.locator("#mailstartDlg").evaluate((d) => d.scrollHeight <= d.clientHeight + 1);
+// Een venster sluiten gaat ook een stap terug in de geschiedenis; herladen terwijl dat nog loopt breekt het herladen af.
+const gesloten = (page: Page) => page.waitForFunction(() => !history.state?.venster);
 test.beforeEach(async ({ page, request }) => {
   kop = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
   await request.post("/__test/leeg");
@@ -54,7 +56,7 @@ test("overstappen geeft een verhuisplan dat je later weer opent", async ({ page 
   await expect(dlg.locator('[data-stap="doorsturen"]')).toBeDisabled(); await expect(dlg).toContainText("Kan pas als mail van buiten hier aankomt");
   await dlg.locator('[data-stap="adressen"]').check(); await expect(dlg.locator("[data-kop]")).toContainText("2 van 6 klaar"); await foto(page, "plan"); expect(await past(page)).toBe(true);
   await dlg.getByRole("button", { name: "Sluiten" }).click(); await expect(sec.locator("[data-bron]")).toContainText("Verhuisplan"); await foto(page, "instellingen");
-  await page.reload(); await sec.locator("[data-bron]").click(); await expect(dlg.locator('[data-stap="adressen"]')).toBeChecked();
+  await gesloten(page); await page.reload(); await sec.locator("[data-bron]").click(); await expect(dlg.locator('[data-stap="adressen"]')).toBeChecked();
   await dlg.getByRole("button", { name: "Plan weghalen" }).click(); await expect(dlg).toBeHidden(); await expect(sec.locator("[data-bron]")).not.toContainText("Verhuisplan");
   await page.setViewportSize({ width: 1280, height: 800 }); await foto(page, "instellingen-groot");
 });
@@ -67,7 +69,7 @@ test("Microsoft toont de code; een opgeruimde inbox blijft gewoon leeg; een gezi
   await expect(dlg.locator("#msCode")).toHaveValue("ABCD1234"); await foto(page, "microsoft"); await dlg.getByRole("button", { name: "Sluiten" }).click();
   const { id } = await (await request.post("/__test/mail", { data: { subject: "Klaar" } })).json();
   await request.patch(`/api/mail/messages/${id}`, { headers: kop, data: { folder: "archive" } });
-  await page.reload(); await expect(page.locator("#messages")).toContainText("Geen berichten"); await page.waitForTimeout(500); await expect(page.locator(".mailstart")).toHaveCount(0);
+  await gesloten(page); await page.reload(); await expect(page.locator("#messages")).toContainText("Geen berichten"); await page.waitForTimeout(500); await expect(page.locator(".mailstart")).toHaveCount(0);
   await request.post("/api/users", { headers: kop, data: { name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false } });
   const ander = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await ander.goto("http://127.0.0.1:4137/");
   await expect(ander.locator("#loginUser")).toBeVisible(); await ander.locator("#loginUser").fill("sanne");
