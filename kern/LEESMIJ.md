@@ -9,7 +9,7 @@ repository kan worden, of dat een andere app hem kan overnemen.
 - `VERSION`: de versie van de kern (semver, los van de versie van Tools). `Kern.VERSIE` is gelijk.
 - `java/nl/rene/kern/`: Java (package `nl.rene.kern`, Java 8, minSdk 24, dezelfde regels als in `AGENTS.md`).
 - `tests/jvm/nl/rene/kern/`: Java-tests van de kern (`tests/run-jvm.sh` draait ze mee).
-- `web/script/*.js`, `web/*.css`: interface. In `web/src/volgorde.txt` van de app staan ze als `kern:script/…`;
+- `web/script/*.js`, `web/*.css`, `web/vooraf.html`: interface (zie "Weergave" hieronder). In `web/src/volgorde.txt` van de app staan ze als `kern:script/…`;
   `tools/web-samenvoegen.py` zet ze op die plek in `web/index.html` en vult `__KERN_VERSIE__` in.
 - `WIJZIGINGEN.md`: wat er per versie van de kern veranderde.
 
@@ -22,7 +22,10 @@ repository kan worden, of dat een andere app hem kan overnemen.
 
 ## Contract met de app (interface)
 - `kernApp` (in `basis.js`), door de app ingevuld: `scherm()` (het open scherm), `toon(naam)`, `ga(naam)` (met
-  terug naar waar je was), `terug()`, `ouder(naam)` (het scherm erboven) en `balken()` (systeembalken opnieuw kleuren).
+  terug naar waar je was), `terug()`, `ouder(naam)` (het scherm erboven) en `balken()` (systeembalken opnieuw kleuren);
+  voor bijwerken (`script/bijwerken.js`, sinds 2.7.0) `versie()`, `updBalk(tekst, procent, knop)`, `updControle(tekst)`
+  en `updInterface(handmatig)`, en een element `#upd-live` (aria-live) als de app dat heeft. Java: `Bijwerken.melder(…)`
+  stuurt de uitkomst naar `window.onUpdateStatus`.
 - `kernHaak(naam, fn)` / `kernMeld(naam, …)`: de kern meldt iets, de app haakt erop in. Nu: `venster` (een venster
   gaat open), `regio` (regio of taal veranderde).
 - `kernWsSkip(…sleutels)`: sleutels van `store` die niet mee gaan in de backup.
@@ -32,11 +35,42 @@ repository kan worden, of dat een andere app hem kan overnemen.
   `#sheet-*`, `#undo`, `#toast`, `#vg` (voortgangsbalk) en `#lockscr`. Een andere app krijgt ze met
   `kern/hulp/web.py --vensters` (uit `kern/hulp/vensters.html`, bewaakt gelijk aan die van Tools). Het blok van `#modal` heeft ook `#cmh-keuze` en `#cmh-wacht` van Tools (verborgen, door geen kernscript gebruikt; ze blijven zodat het blok gelijk blijft).
 - **Bewust zo** (geen bezwaar voor een andere app): `Lock` gebruikt vaste sleutelnamen `rt-lock*` en de tekst `Lock.CHALLENGE` (de
-  Keystore is per app, dus dat werkt in elke app). `ontwerp.css` bevat ook opmaak van schermen van Tools; de opslag in de
-  interface heet `rt.…` (per app eigen). De bewaker kijkt alleen naar namen in JavaScript en packages in Java, per bestand
+  Keystore is per app, dus dat werkt in elke app). De opslag in de interface heet `rt.…` (per app eigen). De bewaker kijkt alleen naar namen in JavaScript en packages in Java, per bestand
   (een lokale naam in een kernbestand verbergt een gelijknamige van de app), en naar het vaste merk van Tools in Java.
 - De brug `Android` is de native kant; welke functies de kern gebruikt, staat in de scripts zelf.
 - `KERN_VERSIE`: de versie in de interface.
+
+## Weergave: de werking in de kern, de look in de app (sinds 2.3.0)
+Keuze van Rene (21-12-2026): de techniek onder de weergave delen, maar elke app houdt haar eigen look, indeling en thema.
+- `rollen.css`: de namen waarmee de kern kleurt (`--bg --card --hi --ink --muted --line --outline --primary --on-primary
+  --tonal --on-tonal --chip --on-chip --inv --inv-ink --ok --warn --bad --on-bad`) en vormt (`--r-card --r-ctl`), met
+  standaardwaarden voor licht en donker. Een app zet haar eigen waarden in `:root{…}` en `@media (prefers-color-scheme:
+  dark){:root{…}}` in haar eigen opmaak; Zwart (AMOLED) is `html.th-zwart` (eigen waarden met `:root:root.th-zwart`).
+  Een paar maten hebben een rol met een standaard in `werking.css`: `--scrim` (de waas achter een venster) en
+  `--kop-hoogte` (waar de tabbladen blijven staan).
+- `werking.css`: hoe wat de kern levert werkt en waar het staat: de vaste vensters (`#modal`, `#sheet`, `#toast`,
+  `#undo`, `#vg`, `#lockscr`), knoppen (`.big`, `.tonal`, `.ghost`), het zoekveld, de schakelaar (`.tg`,
+  `input.switch`), tabbladen (`.pctabs`), pagina's (`.ui-pager`), Hoe werkt dit?, Eenmalig instellen, een lege lijst,
+  wachten (`.wacht`, `.upd-prog`) en zoomen (`.bz-*`). Alleen kleuren uit de rollen, geen schermen van een app
+  (`tests/kern/controle.py`). Het is een nette standaard; de look (lettertype, maten, afronding, schaduw, eigen schermen)
+  zet de app in haar eigen opmaak **na** het blok van de kern, die wint dan. Tools doet dat in `web/src/ontwerp.css`.
+- `vooraf.html`: het thema vóór de eerste weergave (`thCss`: zet de regels voor donker vast op licht of donker, met de
+  stand uit `rt.themeNow`). Moet vooraan in de `<body>`, ná alle opmaak (ook die van de app): `hulp/web.py --deel vooraf`.
+- Java, de WebView (sinds 2.5.0): `Weergave.eigenPagina(web)` (JavaScript en opslag aan, geen `file://` of
+  `content://`; alleen voor de eigen interface, niet voor websites van buiten), `Weergave.gestopt(a, v, d, soort)` in
+  `onRenderProcessGone` (logregel, WebView weg, venster opnieuw opbouwen), `WeergaveBewaking.zet(web, a, plek)` (Android 10+; `plek` = het scherm, mag weg:
+  vastgelopen weergave melden en na `HERSTART_MS` in beeld opnieuw starten) en `BeeldControle.kijk` (Android 8+: wat er
+  echt op het scherm staat, om een leeg scherm te herkennen; wat de app dan doet, beslist ze zelf).
+- Bewust niet in de kern: de navigatie (schermen, terug, Start), het startscherm, de speler en de indeling van schermen.
+  Die verschillen per app (Schakel heeft een eigen router); delen zou een app juist meer werk geven. Ook niet: wat Tools
+  doet bij een leeg scherm (afdeklaag, losse apps): dat hangt aan de vensters van Tools.
+- Java, het thema (sinds 2.6.0): `ThemaKeuze` is de kant van Java van `thema.js`: de app laat `Android.themeSet(json)`
+  `ThemaKeuze.save` aanroepen (en `themeLocation` `ThemaKeuze.lastLocation`, voor zonsondergang); daarna weet Java met
+  `ThemaKeuze.dark(c)`/`amoled(c)` of de app donker is, voor de achtergrond bij het opstarten en native vensters (de kleuren
+  zelf zijn de look van de app). `Nachtstand.pas(c, ontvanger, actie)` zet het opstartscherm van Android (12+) gelijk met
+  het thema en plant een wekker zonder wekken voor de volgende wissel naar de ontvanger van de app (niet geëxporteerd),
+  die dan opnieuw `pas` aanroept; ook na `themeSet`, het starten en een herstart. Elk scherm vangt dan `uiMode` zelf op
+  (configChanges), en het opstartthema heeft een achtergrond in `values` en `values-night`.
 
 ## Contract met de app (Java)
 - `Kern.logboek(l)`: de app geeft bij het starten haar logboek (Tools: `App.log` in `App.onCreate`); zonder logt de kern niets.
@@ -68,6 +102,10 @@ repository kan worden, of dat een andere app hem kan overnemen.
 - `Voorlezen` (met `Zinnen`): de stem van de telefoon, zin voor zin (`spreekZinnen`, `Luisteraar.zin`), standaard alleen
   een stem die zonder internet werkt (`Opties`). Foutcodes `GEEN_STEM`, `GELUID_BEZIG`, `MISLUKT`: de tekst maakt de app
   (Tools: `SystemSpeech`). `magNu(…)`: wanneer het mag (Tools: alleen met de app in beeld).
+- `Download` (sinds 2.9.0): een groot bestand downloaden dat verdergaat waar het gebleven was. `Download.haal(url, deel,
+  grootte, max, stap, stop)` op een eigen draad (met `Doorwerken`); bij `Gestopt`, `Offline` en `GeenRuimte` blijft het halve
+  bestand staan, bij `Fataal` helpt opnieuw proberen niet. De app geeft elk bestand (versie en adres) een eigen `deel`,
+  controleert daarna zelf `Download.sha256(deel)` en hernoemt het pas dan. `Updater` en de AI-modellen van Tools gebruiken hem.
 - `Scherm`: scherm aan houden, kleur van de systeembalken, tekst delen, kort trillen (waarden begrensd).
 - `Snelkoppeling`: een snelkoppeling op het startscherm en de snelle keuzes bij lang drukken; het Intent maakt de app.
 - `Doorgeven`: een melding naar een eigen https-doorgeefadres (geen sleutel op de telefoon), kop `X-App` = het merk.

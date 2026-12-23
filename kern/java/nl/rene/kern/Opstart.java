@@ -2,11 +2,22 @@ package nl.rene.kern;
 
 /**
  * Opstarttijden van het hoofdscherm vastleggen (taak Prestaties en stabiliteit): alleen namen van vaste stappen en
- * aantallen milliseconden, in logcat onder {@link #TAG}. De telefoontest (tests/telefoon/rooktest.sh) leest die regels
+ * aantallen milliseconden, in logcat onder {@link #tag()} (naam van de app + "Start"; Tools: ToolsStart). De telefoontest (tests/telefoon/rooktest.sh) leest die regels
  * en zet ze bij de Metingen. Er gaat niets de telefoon uit en er staan geen gegevens in.
  */
 public final class Opstart {
-    public static final String TAG = "ToolsStart";
+    /** Het label van vóór 2.3.0 (alleen nog voor bestaande code; de kern logt onder {@link #tag()}). */
+    @Deprecated public static final String TAG = "ToolsStart";
+
+    /** Het logcat-label: de naam van de app zonder spaties en tekens, met "Start" erachter (hooguit 23 tekens). */
+    public static String tag() { return tag(Kern.naam()); }
+
+    static String tag(String naam) {
+        String n = naam == null ? "" : naam.replaceAll("[^A-Za-z0-9]", "");
+        if (n.isEmpty()) n = "App";
+        if (n.length() > 18) n = n.substring(0, 18);
+        return n + "Start";
+    }
 
     private final java.util.function.LongSupplier klok;
     private final long begin;
@@ -37,6 +48,6 @@ public final class Opstart {
 
     /** Naar logcat (alleen getallen); nooit een fout als logcat er niet is (JVM-tests). */
     public static void log(String regel) {
-        try { android.util.Log.i(TAG, regel); } catch (Throwable ignored) { }
+        try { android.util.Log.i(tag(), regel); } catch (Throwable ignored) { }
     }
 }

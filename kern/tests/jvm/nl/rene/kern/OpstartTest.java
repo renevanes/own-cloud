@@ -17,6 +17,16 @@ public class OpstartTest {
         check(o.regel("x").contains("terug=0"), "een klok die teruggaat geeft geen negatieve tijd");
         check(o.regel("onCreate").matches("[A-Za-z]+( [A-Za-z]+=\\d+)+"), "alleen woorden en getallen (rooktest.sh leest [\\w=\\s])");
         Opstart.log("proef"); // zonder Android: geen fout
+        check("ToolsStart".equals(Opstart.tag("Tools")), "label van Tools blijft ToolsStart (rooktest.sh)");
+        check("SpelletjesStart".equals(Opstart.tag("Spelletjes")), "label van een andere app: " + Opstart.tag("Spelletjes"));
+        check("EigenCloudStart".equals(Opstart.tag("Eigen Cloud")), "spaties en tekens weg: " + Opstart.tag("Eigen Cloud"));
+        check("AppStart".equals(Opstart.tag("")) && "AppStart".equals(Opstart.tag(null)), "zonder naam: AppStart");
+        check(Opstart.tag("Heel erg lange naam van een app").length() <= 23, "hooguit 23 tekens (grens van logcat)");
+        Kern.naam(null);
+        check("App".equals(Kern.naam()), "zonder naam en omgeving: App");
+        Kern.naam(" Spelletjes ");
+        check("Spelletjes".equals(Kern.naam()) && "SpelletjesStart".equals(Opstart.tag()), "de naam die de app gaf");
+        Kern.naam(null);
         if (fails > 0) { System.out.println(fails + " mislukt"); System.exit(1); }
     }
 }

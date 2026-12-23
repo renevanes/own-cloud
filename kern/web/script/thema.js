@@ -1,5 +1,5 @@
 /* ---------- Thema: Systeem, Licht, Donker, Automatisch op tijd of van zonsondergang tot zonsopkomst ----------
- * Hoe het werkt: de opmaak gebruikt overal @media (prefers-color-scheme: dark). thCss (body-begin.html) zet die regels
+ * Hoe het werkt: de opmaak gebruikt overal @media (prefers-color-scheme: dark). thCss (kern/web/vooraf.html) zet die regels
  * vast op donker of licht, of laat ze de telefoon volgen. Zo doet alle opmaak mee, ook #dyn-theme (kleuren uit je
  * achtergrond) en wat later nog bijkomt, zonder een tweede set kleuren. uiDark() geeft de stand; bij een wissel komt er
  * een gebeurtenis 'themechange' en gaan de systeembalken mee. De zon wordt op de telefoon berekend (NOAA), zonder internet.
@@ -140,7 +140,7 @@ function thApply(quiet){
     thCss(forced); thAmoled(amoled);
     document.documentElement.dataset.thema = r.dark ? 'donker' : 'licht';
   }
-  // Voor body-begin.html bij de volgende start (niet in backups: zie WS_SKIP): de stand en tot wanneer die geldt
+  // Voor vooraf.html bij de volgende start (niet in backups: zie WS_SKIP): de stand en tot wanneer die geldt
   const auto = c.mode === 'time' || c.mode === 'sun' || r.tmp, pre = JSON.stringify(Object.assign({ dark: forced, until: auto ? (r.next || thDay(now, 1).getTime()) : 0 }, r.tmp && c.mode === 'system' ? { sys: thSys() } : {}));
   try { if (thApply.pre === undefined) thApply.pre = localStorage.getItem('rt.themeNow'); if (pre !== thApply.pre) { localStorage.setItem('rt.themeNow', pre); thApply.pre = pre; } } catch (e) { }
   thNative(c, now, loc, r.dark);
@@ -161,15 +161,8 @@ function thAnim(){
   const h = document.documentElement; h.classList.add('th-anim');
   clearTimeout(thAnim.t); thAnim.t = setTimeout(() => h.classList.remove('th-anim'), 600);
 }
-/* Zwart (AMOLED): bij donker de achtergrondrollen zwart (:root:root wint van stijl.css en #dyn-theme) */
-function thAmoled(on){
-  let st = document.getElementById('th-amoled');
-  // --hi (zoekvelden, vensters, schakelaars) lichter dan --card, en die lichter dan de zwarte --bg
-  const css = on ? ':root:root{--bg:#000000;--card:#101315;--hi:#1E2529;--line:#2C3439;--chip:#232B30}' : '';
-  if (!st && !on) return;
-  if (!st) { st = document.createElement('style'); st.id = 'th-amoled'; document.head.appendChild(st); }
-  if (st.textContent !== css) st.textContent = css;
-}
+/* Zwart (AMOLED): bij donker de klasse th-zwart op <html>; de kleuren staan in rollen.css (een app kan eigen zetten) */
+function thAmoled(on){ document.documentElement.classList.toggle('th-zwart', !!on); }
 /* Java: de keuze plus (bij de zon) een rooster van wissels voor ruim vier weken */
 function thNative(c, now, loc, dark){
   if (typeof Android === 'undefined' || typeof Android.themeSet !== 'function') return;

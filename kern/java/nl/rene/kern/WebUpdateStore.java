@@ -85,7 +85,7 @@ public final class WebUpdateStore {
             p.setProperty("native", String.valueOf(nativeLevel));
             p.setProperty("html", hash(html)); p.setProperty("start", start == null ? "" : hash(start));
             try (FileOutputStream out = new FileOutputStream(new File(dir, "versie.properties"))) {
-                p.store(out, "Tools interface"); out.getFD().sync();
+                p.store(out, "interface"); out.getFD().sync();
             }
             return new Snapshot(dir, code, name, nativeLevel, p.getProperty("html"), p.getProperty("start"));
         } catch (Exception | Error e) { erase(dir); throw e; }

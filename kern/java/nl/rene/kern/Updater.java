@@ -1,8 +1,5 @@
 package nl.rene.kern;
 
-import nl.rene.kern.UpdateDownload;
-import nl.rene.kern.WebUpdateStore;
-
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -372,32 +369,61 @@ public final class Updater {
                 && validName(o.optString("versionName")) && o.optInt("versionCode") > 0 && size > 0 && size <= MAX_APK && size == o.optLong("bytes", -1);
     }
 
-    /** Weg met wat er klaarstaat (na installeren, of als er een nieuwere versie is). */
+    /** Weg met wat er klaarstaat (na installeren, of als er een nieuwere versie is), ook met halve downloads. */
     public static void klaarWeg(Context c) {
+        bewaardWeg(c);
+        delenWeg(klaarDir(c), null);
+    }
+
+    /** Alleen de hele, bewaarde download weg; een halve download blijft staan. */
+    private static void bewaardWeg(Context c) {
         klaarMeta(c).delete(); // eerst de beschrijving: zonder beschrijving telt het bestand niet meer
         klaarApk(c).delete();
-        new File(klaarApk(c).getPath() + ".part").delete();
         new File(klaarMeta(c).getPath() + ".tmp").delete();
     }
 
-    /** Bij een controle: is de bewaarde app intussen geïnstalleerd (of onbruikbaar), dan weg. Niet tijdens een download. */
+    /**
+     * Een onderbroken download van de nieuwe app blijft staan, zodat hij de volgende keer verdergaat waar hij was. De
+     * naam noemt het controlegetal uit de ondertekende lijst en waar hij vandaan komt (de release of de map update/):
+     * zo wordt een half bestand van een andere versie of een ander adres nooit aangevuld. Zuiver (getest).
+     */
+    public static File deel(File dir, String sha, String adres) {
+        return new File(dir, sha.toLowerCase(java.util.Locale.ROOT) + (apkUrlOk(adres) ? "-release" : "-map") + DEEL);
+    }
+    private static final String DEEL = ".part";
+
+    /** Halve downloads weg, behalve die van de app met dit controlegetal (null = allemaal). */
+    public static void delenWeg(File dir, String sha) {
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        String houd = sha == null ? null : sha.toLowerCase(java.util.Locale.ROOT) + "-";
+        for (File f : fs) if (f.getName().endsWith(DEEL) && (houd == null || !f.getName().startsWith(houd))) f.delete();
+    }
+
+    /**
+     * Bij een controle: is de bewaarde app intussen geïnstalleerd (of onbruikbaar), dan weg. Niet tijdens een download.
+     * Een halve download blijft: of die nog nodig is, weet pas de ondertekende lijst ({@link #klaarBijLijst}).
+     */
     public static void klaarOpruimen(Context c) {
         try {
             if (APK_BUSY.get() || !klaarDir(c).isDirectory()) return;
-            if (klaar(c) == null) klaarWeg(c);
+            if (klaar(c) == null) bewaardWeg(c);
         } catch (Throwable ignored) { }
     }
 
     /**
      * Na een ondertekende updatelijst: staat er een download klaar die niet meer de nieuwste is (andere app, of deze app
-     * is al zo nieuw), dan weg; anders blijft de balk "is gedownload" staan en blokkeert hij interface-updates.
+     * is al zo nieuw), dan weg; anders blijft de balk "is gedownload" staan en blokkeert hij interface-updates. Een halve
+     * download van een andere app dan de nieuwste gaat ook weg.
      */
     public static void klaarBijLijst(Context c, JSONObject m) {
         try {
             if (APK_BUSY.get()) return;
+            boolean nieuwer = m.optInt("nativeLevel", 0) > app().nativeLevel;
+            delenWeg(klaarDir(c), nieuwer ? m.optString("apkSha256") : null);
             JSONObject k = klaar(c);
             if (k == null) return;
-            if (m.optInt("nativeLevel", 0) <= app().nativeLevel || !k.optString("sha256").equalsIgnoreCase(m.optString("apkSha256"))) klaarWeg(c);
+            if (!nieuwer || !k.optString("sha256").equalsIgnoreCase(m.optString("apkSha256"))) klaarWeg(c);
         } catch (Throwable ignored) { }
     }
 
@@ -429,38 +455,27 @@ public final class Updater {
                 // Geen verbinding (geen antwoord van de server), maar de nieuwe app staat al klaar: gewoon installeren.
                 // Een fout antwoord (HTTP-fout, onleesbare lijst) telt niet: dan eerst een goede updatelijst.
                 if (bewaard != null) return installeren ? installeer(c, bewaard, pr) : null;
-                throw offline;
+                return GEEN_VERBINDING;
             }
             String sha = m.optString("apkSha256", "").toLowerCase(java.util.Locale.ROOT);
             if (!sha.matches("[0-9a-f]{64}") || !signatureOk(c, m)) return "De update is niet ondertekend; niet geïnstalleerd";
             if (m.optInt("nativeLevel", 0) <= app().nativeLevel) { klaarWeg(c); return "uptodate"; }
             // Al gedownload (dezelfde app als in de updatelijst): niet opnieuw
             if (bewaard != null && sha.equals(bewaard.optString("sha256"))) return installeren ? installeer(c, bewaard, pr) : null;
-            klaarWeg(c); // een oudere download: weg, de nieuwste ophalen
+            bewaardWeg(c); // een oudere download: weg, de nieuwste ophalen
+            delenWeg(klaarDir(c), sha); // een halve van een andere versie ook; die van deze versie gaat zo verder
             if (!validName(m.optString("versionName"))) return "Onverwachte versienaam; niet geïnstalleerd";
             File dir = klaarDir(c);
             if (!dir.isDirectory() && !dir.mkdirs()) return "Update mislukt: geen ruimte voor de download";
-            File part = new File(klaarApk(c).getPath() + ".part");
-            // Eerst de release op GitHub, dan (zolang die er nog staat) de kopie in update/. Het controlegetal uit de
-            // ondertekende lijst beslist; een download die niet klopt telt niet, ook niet van de release.
             java.util.List<String> adressen = apkAdressen(m);
             if (adressen.isEmpty()) return "De update noemt geen downloadadres; niet geïnstalleerd";
-            String actual = null;
-            Exception fout = null;
-            boolean somMis = false;
-            String reden = "";
-            for (int i = 0; i < adressen.size() && actual == null; i++) {
-                if (i > 0) Kern.log(c, "UPDATE", "nieuwe app: eerste adres lukte niet (" + reden + "), reserve in update/ geprobeerd");
-                try {
-                    String h = download(adressen.get(i), part, pr, MAX_APK);
-                    pr.step("check", 0, 0);
-                    if (sha.equalsIgnoreCase(h)) actual = h; else { somMis = true; reden = "controlegetal"; part.delete(); }
-                } catch (Exception e) { fout = e; reden = downloadReden(e); part.delete(); }
-            }
-            if (actual == null) {
-                if (somMis) return "Controlegetal van de download klopt niet";
-                throw fout != null ? fout : new Exception("download mislukt");
-            }
+            // Vanzelf downloaden stopt als het onderweg niet meer mag (wifi weg en nu mobiele data, of uitgezet)
+            java.util.function.BooleanSupplier stop = installeren ? () -> false : new VanzelfStop(c);
+            File part;
+            try { part = haalApk(adressen, dir, sha, pr, stop, MAX_APK, regel -> Kern.log(c, "UPDATE", regel)); }
+            catch (Download.Offline | Download.Gestopt e) { return GEEN_VERBINDING; } // het halve bestand blijft staan
+            catch (Download.GeenRuimte e) { delenWeg(dir, null); return Taal.T("Update mislukt: geen ruimte voor de download"); }
+            if (part == null) return "Controlegetal van de download klopt niet";
             JSONObject meta = new JSONObject().put("versionCode", m.getInt("versionCode")).put("versionName", m.getString("versionName"))
                     .put("nativeLevel", m.getInt("nativeLevel")).put("sha256", sha).put("bytes", part.length()).put("t", System.currentTimeMillis());
             // Eerst het bestand op zijn plek, als laatste de beschrijving: pas met beschrijving telt de download als klaar
@@ -469,11 +484,89 @@ public final class Updater {
             if (!part.renameTo(klaarApk(c)) || !metaTmp.renameTo(klaarMeta(c))) { klaarWeg(c); return "Update mislukt: de download kon niet bewaard worden"; }
             JSONObject k = klaar(c);
             if (k == null) { klaarWeg(c); return "Update mislukt: de download kon niet bewaard worden"; }
+            delenWeg(dir, null); // een halve van het andere adres is niet meer nodig
             return installeren ? installeer(c, k, pr) : null;
         } catch (Exception e) {
             return "Update mislukt: " + e.getMessage();
         } finally { APK_BUSY.set(false); }
     }
+
+    /** Geen verbinding, of niet meer het goede netwerk: wat al binnen is blijft staan. */
+    public static final String GEEN_VERBINDING = Taal.T("Geen verbinding; tik later weer op Installeren om verder te gaan");
+
+    /** Een regel voor het logboek (vaste woorden). */
+    interface Regel { void log(String tekst); }
+
+    /**
+     * De nieuwe app ophalen, met verdergaan waar hij gebleven was. Eerst de release op GitHub, dan (zolang de lijst die
+     * noemt) de kopie in update/. Het controlegetal uit de ondertekende lijst beslist, over het hele bestand; een
+     * download die niet klopt telt niet en gaat weg, ook van de release. Klopt een aangevulde download niet (het oude
+     * stuk was beschadigd), dan één keer helemaal opnieuw. Geeft het gecontroleerde bestand, of null: controlegetal klopt niet.
+     */
+    static File haalApk(java.util.List<String> adressen, File dir, String sha, Progress pr, java.util.function.BooleanSupplier stop, long max, Regel log) throws Exception {
+        Exception fout = null;
+        boolean somMis = false;
+        String reden = "";
+        for (int i = 0; i < adressen.size(); i++) {
+            if (i > 0) log.log("nieuwe app: eerste adres lukte niet (" + reden + "), reserve in update/ geprobeerd");
+            File deel = deel(dir, sha, adressen.get(i));
+            try {
+                for (int keer = 0; keer < 2; keer++) {
+                    long stond = deel.length();
+                    if (stond > 0) log.log("nieuwe app: downloaden gaat verder vanaf " + stond / 1_000_000 + " MB");
+                    Download.haal(adressen.get(i), deel, 0, max, new NaarScherm(pr), stop);
+                    pr.step("check", 0, 0);
+                    if (sha.equalsIgnoreCase(Download.sha256(deel))) return deel;
+                    deel.delete();
+                    reden = "controlegetal";
+                    if (stond == 0) { somMis = true; break; } // helemaal opnieuw gehaald en nog niet goed
+                }
+            } catch (Download.Gestopt | Download.GeenRuimte e) {
+                throw e;
+            } catch (Exception e) {
+                if (!(fout instanceof Download.Offline)) fout = e; // geen verbinding gaat voor: dat stuk staat er nog
+                reden = downloadReden(e);
+                if (e instanceof Download.Fataal && ((Download.Fataal) e).http == 0) deel.delete(); // te groot of een vreemd adres
+            }
+        }
+        log.log("nieuwe app: ophalen mislukt (" + reden + ")");
+        if (somMis) return null;
+        throw fout != null ? fout : new Exception("download mislukt");
+    }
+
+    /** Voortgang van {@link Download} naar het scherm; "wacht" = de verbinding is even weg, hij gaat zo verder. */
+    private static final class NaarScherm implements Download.Stap {
+        private final Progress uit;
+        NaarScherm(Progress uit) { this.uit = uit; }
+        @Override public void stap(long klaar, long totaal) { uit.step("download", klaar, totaal); }
+        @Override public void wacht(long klaar, long totaal) { uit.step("wacht", klaar, totaal); }
+    }
+
+    /**
+     * Mag vanzelf downloaden onderweg nog? Hooguit eens per 2 seconden gekeken, zonder netwerk elke keer: komt er dan
+     * mobiele data, dan begint er geen nieuwe poging meer.
+     */
+    private static final class VanzelfStop implements java.util.function.BooleanSupplier {
+        private final Context c;
+        private long keek = Long.MIN_VALUE / 2;
+        private boolean stop, net;
+        VanzelfStop(Context c) { this.c = c; }
+        @Override public boolean getAsBoolean() {
+            long nu = android.os.SystemClock.elapsedRealtime();
+            if (!stop && (!net || nu - keek >= 2000)) {
+                keek = nu;
+                net = heeftNet(c);
+                stop = moetStoppen(net, magVanzelf(vanzelf(c), vanzelfWifi(c), betaaldNet(c), viaPlay(c)));
+            }
+            return stop;
+        }
+    }
+
+    /**
+     * Even helemaal geen netwerk is geen reden om te stoppen (dan wacht de download zelf even), een netwerk dat niet mag
+     * (mobiele data, of vanzelf downloaden uitgezet) wel. Zuiver (getest in UpdaterHervatTest).
+     */
+    static boolean moetStoppen(boolean heeftNet, boolean mag) { return heeftNet && !mag; }
 
     // ---------- nieuwe app vanzelf downloaden (wens van Rene, 26-11-2026) ----------
 
@@ -565,12 +658,19 @@ public final class Updater {
 
     /** Na een mislukte poging een tijd niet opnieuw vanzelf (Installeren met de hand kan altijd). */
     public static final long PAUZE_NA_FOUT_MS = 12L * 3600_000L;
+    /** Viel alleen de verbinding weg, dan al veel eerder weer: hij gaat verder waar hij was. */
+    public static final long PAUZE_NA_VERBINDING_MS = 20 * 60_000L;
     /** Zuiver: mag er weer geprobeerd worden? */
-    public static boolean pauzeVoorbij(long misluktOp, long nu) { return misluktOp <= 0 || nu < misluktOp || nu - misluktOp >= PAUZE_NA_FOUT_MS; }
+    public static boolean pauzeVoorbij(long misluktOp, long nu) { return pauzeVoorbij(misluktOp, nu, false); }
+    /** Zuiver: mag er weer geprobeerd worden? verbinding = de vorige keer viel alleen de verbinding weg. */
+    public static boolean pauzeVoorbij(long misluktOp, long nu, boolean verbinding) {
+        return misluktOp <= 0 || nu < misluktOp || nu - misluktOp >= (verbinding ? PAUZE_NA_VERBINDING_MS : PAUZE_NA_FOUT_MS);
+    }
 
     /** Een vaste reden voor het logboek (geen adressen of foutteksten van buiten). Zuiver. */
     public static String vanzelfReden(String probleem) {
         if (probleem == null) return "klaar";
+        if (probleem.startsWith("Geen verbinding")) return "verbinding";
         if (probleem.contains("ondertekend")) return "handtekening";
         if (probleem.contains("Controlegetal") || probleem.contains("versienaam")) return "controle";
         if (probleem.contains("bewaard") || probleem.contains("ruimte")) return "opslaan";
@@ -582,10 +682,10 @@ public final class Updater {
     /**
      * Vanzelf downloaden als het mag en er nog niets klaarstaat; null als er niets te doen was of het klaar is, "bezig"
      * als er al een download loopt (dan niets melden: die meldt zelf), anders de reden in vaste woorden. Voor de
-     * dagelijkse taak (Care) en na een controle met de app open (UpdateController).
+     * dagelijkse taak (Care) en na een controle met de app open (Bijwerken).
      */
     public static String vanzelfNu(Context c, Progress pr) {
-        if (!magVanzelf(c) || !pauzeVoorbij(prefs(c).getLong("vzMis", 0), System.currentTimeMillis())) return null;
+        if (!magVanzelf(c) || !pauzeVoorbij(prefs(c).getLong("vzMis", 0), System.currentTimeMillis(), prefs(c).getBoolean("vzVerbinding", false))) return null;
         String r;
         try { r = downloadVanzelf(c, pr); }
         catch (OutOfMemoryError e) { r = "Update mislukt: te weinig geheugen"; }
@@ -601,8 +701,8 @@ public final class Updater {
         }
         if ("uptodate".equals(r)) return null;
         if ("busy".equals(r)) return "bezig";
-        prefs(c).edit().putLong("vzMis", System.currentTimeMillis()).apply();
         String reden = vanzelfReden(r);
+        prefs(c).edit().putLong("vzMis", System.currentTimeMillis()).putBoolean("vzVerbinding", "verbinding".equals(reden)).apply();
         Kern.log(c, "UPDATE", "vanzelf downloaden mislukt (" + reden + ")");
         return reden;
     }
@@ -656,6 +756,12 @@ public final class Updater {
 
     /** Waarom een download mislukte, in vaste woorden voor het logboek (nooit een adres). Zuiver. */
     public static String downloadReden(Exception e) {
+        if (e instanceof Download.Fataal && ((Download.Fataal) e).http > 0) return "HTTP " + ((Download.Fataal) e).http;
+        if (e instanceof Download.Offline) { // met de oorzaak: de server (HTTP 503) of het soort fout, nooit de tekst zelf
+            Throwable t = e.getCause();
+            String m = t == null ? null : t.getMessage();
+            return "geen verbinding" + (t == null ? "" : ", " + (m != null && m.matches("HTTP [0-9]{3}") ? m : t.getClass().getSimpleName()));
+        }
         String m = e == null ? null : e.getMessage();
         if (m != null && m.matches("HTTP [0-9]{3}|Download te groot|Download onvolledig")) return m;
         return e == null ? "onbekend" : e.getClass().getSimpleName();
@@ -688,18 +794,6 @@ public final class Updater {
 
     /** Hoe groot een download hooguit mag zijn (de updatelijst, de interface, de app). */
     public static final long MAX_MANIFEST = 2_000_000L, MAX_WEB = 30_000_000L, MAX_APK = 200_000_000L;
-
-    /** APK in vaste blokken naar schijf; de hash pas vrijgeven na succesvol flushen en sluiten. */
-    public static String download(String url, File target, Progress progress, long max) throws Exception {
-        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setConnectTimeout(15000); con.setReadTimeout(60000); con.setUseCaches(false);
-        try {
-            if (con.getResponseCode() != 200) throw new Exception("HTTP " + con.getResponseCode());
-            long total = Math.max(0, con.getContentLengthLong());
-            if (total > max) throw new Exception("Download te groot");
-            return UpdateDownload.copy(con.getInputStream(), target, total, max, (done, size) -> progress.step("download", done, size));
-        } finally { con.disconnect(); }
-    }
 
     /** Downloaden met voortgang (fase phase; totaal 0 als de server de grootte niet meegeeft), hooguit max bytes. */
     public static byte[] get(String url, Progress p, String phase, long max) throws Exception {

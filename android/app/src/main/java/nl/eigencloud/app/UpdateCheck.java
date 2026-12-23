@@ -32,7 +32,7 @@ final class UpdateCheck {
             return;
         }
         if (!Prefs.flag(a, Prefs.UPDATES) || busy) return;
-        if (System.currentTimeMillis() - Prefs.num(a, "update.checked") < EVERY) {
+        if (System.currentTimeMillis() - Prefs.num(a, "update.checked") < EVERY && !Updater.magVerder(a)) {
             String v = Prefs.str(a, "update.version");
             if (v != null && Prefs.str(a, "update.installing") == null) offer(a, v);
             return;
@@ -45,10 +45,12 @@ final class UpdateCheck {
                 boolean metered = a.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
                 if (Prefs.flag(a, Prefs.AUTO_INSTALL) && Updater.canInstall(a) && !metered) {
                     MAIN.post(() -> Toast.makeText(a, "Eigen Cloud wordt bijgewerkt naar versie " + r.version, Toast.LENGTH_LONG).show());
-                    Updater.install(a, r);
+                    Updater.install(a, r, Updater.alleenWifi(a));
                 } else {
                     MAIN.post(() -> offer(a, r.version));
                 }
+            } catch (AppDownload.NietNu e) {
+                // geen fout: later verder
             } catch (IOException | RuntimeException e) {
                 Prefs.setStr(a, "update.error", e.getMessage());
             } finally {
@@ -88,7 +90,7 @@ final class UpdateCheck {
             try {
                 Updater.Release r = Updater.check(a);
                 if (r == null) { MAIN.post(() -> Toast.makeText(a, "Je hebt de nieuwste versie.", Toast.LENGTH_SHORT).show()); return; }
-                Updater.install(a, r);
+                Updater.install(a, r, () -> false);
             } catch (IOException | RuntimeException e) {
                 Prefs.setStr(a, "update.error", e.getMessage());
                 MAIN.post(() -> Toast.makeText(a, "Bijwerken lukte niet: " + e.getMessage(), Toast.LENGTH_LONG).show());

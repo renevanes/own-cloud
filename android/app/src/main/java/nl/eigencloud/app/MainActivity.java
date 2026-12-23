@@ -596,7 +596,7 @@ public final class MainActivity extends Activity {
                     Updater.Release r = Updater.check(MainActivity.this);
                     if (r == null) { event(Json.obj("type", "update", "available", null)); return; }
                     event(Json.obj("type", "update", "installing", r.version));
-                    Updater.install(MainActivity.this, r);
+                    Updater.install(MainActivity.this, r, () -> false);
                 } catch (IOException | RuntimeException e) {
                     event(Json.obj("type", "update", "error", e.getMessage()));
                 }
