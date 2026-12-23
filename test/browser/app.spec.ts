@@ -346,6 +346,24 @@ test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, 
   expect(errors).toEqual([]);
 });
 
+test("mail op de telefoon: mappen als icoontjes, en een tik op de open ruimte klapt het menu in zonder een mail te openen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const strook = page.locator("#mapStrook"), menu = page.locator("#tab-mail .side"), bericht = page.locator("#messages li", { hasText: "Header safety" });
+  await expect(strook.getByRole("button", { name: "Inbox" })).toHaveAttribute("aria-current", "true"); await expect(strook).toHaveText("Inbox");
+  const open = async () => { await page.locator("#mailSearch").getByRole("button", { name: "Mappen" }).click(); await expect(menu).toBeVisible(); };
+  const vak = (await bericht.boundingBox())!;
+  await open(); await page.mouse.click(345, vak.y + vak.height / 2); await expect(menu).toBeHidden(); await expect(page.locator("#reader h2")).toHaveCount(0);
+  await open(); await page.mouse.click(100, 725); await expect(menu).toBeHidden(); await expect(page.locator("#tab-mail")).toBeVisible();
+  await open(); await page.keyboard.press("Escape"); await expect(menu).toBeHidden();
+  // Als spam melden en terughalen: ook die knoppen hebben een icoontje.
+  await bericht.click(); await page.locator('#reader [data-act="spam"]').click(); await expect(bericht).toHaveCount(0);
+  await strook.getByRole("button", { name: "Spam" }).click(); await expect(strook).toHaveText("Spam"); await bericht.click();
+  await expect(page.locator("#reader .actions button:not(:has(svg))")).toHaveCount(0);
+  await page.getByRole("button", { name: "Geen spam" }).click(); await strook.getByRole("button", { name: "Inbox" }).click(); await expect(bericht).toBeVisible();
+  expect(await strook.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1200, height: 800 }); await expect(strook).toBeHidden(); await expect(menu).toBeVisible();
+});
+
 test("een mail later terugzien: hij gaat uit de inbox, staat onder Later en kan meteen terug", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.locator("#messages li").first().click(); await page.locator('[data-act="later"]').click();

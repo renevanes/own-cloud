@@ -281,6 +281,13 @@ async function loadFolders() {
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
     (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
     `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">${icoon("ster")}Met ster</li>`;
+  // Op de telefoon: dezelfde mappen als kleine icoontjes boven de lijst; alleen bij de open map staat de naam erbij.
+  const strook = [...folders.map((f) => ({ map: f.folder, teken: FOLDERS[f.folder]?.[0] ?? "label", naam: FOLDERS[f.folder]?.[1] ?? f.folder, aantal: f.unread })),
+    ...(snoozed || mail.folder === "snoozed" ? [{ map: "snoozed", teken: "klok", naam: "Later", aantal: snoozed }] : []), { map: "starred", teken: "ster", naam: "Met ster" }];
+  $("#mapStrook").innerHTML = strook.map(({ map, teken, naam, aantal }) => {
+    const aan = !mail.label && !mail.q && mail.folder === map;
+    return `<button type="button" class="ghost" ${map === "starred" ? 'data-starred="1"' : `data-folder="${esc(map)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${Number(aantal)}` : ""}">${icoon(teken)}${aan ? `<span>${esc(naam)}</span>` : ""}${aantal ? "<i></i>" : ""}</button>`;
+  }).join("");
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
 
@@ -365,7 +372,7 @@ async function openMessage(id) {
       <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
       <button class="ghost" data-act="unread" title="Ongelezen" aria-label="Markeren als ongelezen">${icoon("ongelezen")}</button>
       <button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>
-      ${m.folder === "spam" ? `<button class="ghost" data-act="notspam">Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
+      ${m.folder === "spam" ? `<button class="ghost" data-act="notspam" title="Geen spam" aria-label="Geen spam">${icoon("inbox")}Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox" title="Naar inbox" aria-label="Naar inbox">${icoon("inbox")}Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
@@ -432,15 +439,20 @@ function openCompose(pre = {}) { return features.composer(pre); }
 function initMail() {
   const menu = document.createElement("button");
   menu.className = "ghost back icoonknop"; menu.type = "button"; menu.innerHTML = icoon("meer"); menu.setAttribute("aria-label", "Mappen");
-  menu.onclick = () => $(".side").classList.toggle("open");
+  const side = $(".side"), achter = document.createElement("div"); achter.className = "side-achter"; side.after(achter);
+  const klapIn = () => side.classList.remove("open");
+  menu.onclick = () => side.classList.toggle("open");
+  // Een tik op de open ruimte, naast het menu of in het lege deel ervan, klapt het menu in.
+  achter.onclick = klapIn; side.onclick = (e) => { if (e.target === side) klapIn(); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dialog[open]")) klapIn(); });
   $("#mailSearch").style.display = "flex"; $("#mailSearch").prepend(menu);
 
-  $("#folders").onclick = $("#labels").onclick = (e) => {
-    const li = e.target.closest("li"); if (!li) return;
+  $("#folders").onclick = $("#labels").onclick = $("#mapStrook").onclick = (e) => {
+    const li = e.target.closest("li, button"); if (!li) return;
     mail.q = ""; $("#mailQ").value = "";
     mail.label = li.dataset.label ?? null;
     mail.folder = li.dataset.starred ? "starred" : li.dataset.folder ?? mail.folder;
-    $(".side").classList.remove("open");
+    klapIn();
     loadFolders(); loadMessages();
   };
   // Tik op het rondje om te kiezen; is er iets gekozen, dan kiest een tik op de rest van de regel ook.
@@ -451,7 +463,7 @@ function initMail() {
   $("#mailSearch").onsubmit = (e) => { e.preventDefault(); mail.q = $("#mailQ").value.trim(); loadFolders(); loadMessages(); };
   $("#moreMail").onclick = () => loadMessages(true);
   $("#composeFab").onclick = () => openCompose();
-  $("#compose").onclick = () => openCompose();
+  $("#compose").onclick = () => { klapIn(); openCompose(); };
   features.gemak.start();
   loadFolders(); loadMessages();
   setInterval(() => { if (!$("#tab-mail").hidden && !mail.q) { loadFolders(); if (!mail.current) loadMessages(); } }, 60_000);
