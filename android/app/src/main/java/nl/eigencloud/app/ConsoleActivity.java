@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import nl.eigencloud.core.ConsoleApi;
+import nl.eigencloud.core.Extras;
 import nl.eigencloud.core.Json;
 
 /**
@@ -54,6 +55,7 @@ public final class ConsoleActivity extends Activity {
         // Geen schermafbeeldingen of voorbeeld in "recente apps": hier staan je herstelsleutel en API-tokens.
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         backend = ConsoleBackend.get(this);
+        Extras.taal = Taal.nu(this);
         updateBiometricState(true);
         web = Assets.webView(this);
         web.setWebChromeClient(new WebChromeClient());

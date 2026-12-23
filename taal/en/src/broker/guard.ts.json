@@ -1,0 +1,8 @@
+{
+ "We hebben {0} van de nieuwste servers uitgezet.": "We have turned off {0} of the newest servers.",
+ "Er is niets uitgezet.": "Nothing has been turned off.",
+ "Te veel servers: {0}": "Too many servers: {0}",
+ "Bestelling {0} ({1}) heeft {2} draaiende servers; de bundel staat {3} toe (inclusief 1 reserve).\n{4}": "Order {0} ({1}) has {2} running servers; the plan allows {3} (including 1 spare).\n{4}",
+ "Je cloud gebruikt meer servers dan je bundel": "Your cloud uses more servers than your plan",
+ "Hallo,\n\nVoor {0} draaien nu {1} servers, terwijl je bundel er {2} toestaat (inclusief 1 reserve voor herstel en verhuizen). {3}\n\nKijk in je beheerconsole of er een server is blijven hangen, of neem contact met ons op als je meer nodig hebt.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nFor {0}, {1} servers are now running, while your plan allows {2} (including 1 spare for recovery and moving). {3}\n\nCheck in your management console whether a server was left behind, or contact us if you need more.\n\nKind regards,\nEigen Cloud Service"
+}

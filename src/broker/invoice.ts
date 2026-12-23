@@ -7,7 +7,9 @@ import crypto from "node:crypto";
 import { type OrderRow, type PaymentRow, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl, addMonths } from "./context.js";
 import { readInput } from "./provision.js";
-import { trySend } from "./mail.js";
+import { mailKlant } from "./mail.js";
+import { vertaalOm, vertaalWaarde } from "../taal/berichten.js";
+import { BASIS } from "../taal/index.js";
 
 // ───────── Geld en datums ─────────
 
@@ -158,7 +160,7 @@ export async function invoicePayment(ctx: Ctx, o: OrderRow, paymentId: string) {
   const { row, created } = createInvoice(ctx, o, pay);
   if (created) {
     const cust = getCustomer(ctx.db, o.customer_id)!;
-    await trySend(ctx.mail, cust.email, `Factuur ${row.number}`,
+    await mailKlant(ctx.mail, cust, `Factuur ${row.number}`,
       `Hallo,\n\nWe hebben je betaling van ${euro(row.amount)} voor ${o.domain} ontvangen. Dank je wel!\n\nDe factuur (${row.number}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\nGroet,\nEigen Cloud Dienst`);
   }
   return row;
@@ -169,17 +171,23 @@ export async function invoicePayment(ctx: Ctx, o: OrderRow, paymentId: string) {
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const pct = (n: number) => `${String(n).replace(".", ",")}%`;
 
-export function renderInvoiceHtml(d: InvoiceData): string {
-  const lines = (arr: (string | null | undefined)[]) => arr.filter(Boolean).map((l) => `${esc(l)}<br>`).join("");
+export function renderInvoiceHtml(d: InvoiceData, taal = BASIS): string {
+  return vertaalOm(taal, (vast) => pagina(d, taal, (s) => vast(esc(s))), { html: true });
+}
+/** `eigen`: tekst van de klant of het bedrijf zelf, die niet vertaald wordt. */
+function pagina(d: InvoiceData, taal: string, eigen: (s: unknown) => string): string {
+  const bedrag = (v: string) => vertaalWaarde(taal, euro(v)), datum = (s: string) => vertaalWaarde(taal, s);
+  const lines = (arr: (string | null | undefined)[]) => arr.filter(Boolean).map((l) => `${eigen(l)}<br>`).join("");
   const seller = d.seller
-    ? `<strong>${esc(d.seller.name)}</strong><br>${lines(d.seller.address)}${d.seller.kvk ? `KvK ${esc(d.seller.kvk)}<br>` : ""}${d.seller.vat ? `Btw-nummer ${esc(d.seller.vat)}<br>` : ""}`
+    ? `<strong>${eigen(d.seller.name)}</strong><br>${lines(d.seller.address)}${d.seller.kvk ? `KvK ${eigen(d.seller.kvk)}<br>` : ""}${d.seller.vat ? `Btw-nummer ${eigen(d.seller.vat)}<br>` : ""}`
     : `<span class="warn">Bedrijfsgegevens ontbreken (stel BROKER_COMPANY_* in)</span>`;
   const cust = d.customer;
-  const customer = `${cust.company ? `<strong>${esc(cust.company)}</strong><br>${lines([cust.name])}` : cust.name ? `<strong>${esc(cust.name)}</strong><br>` : ""}${lines(cust.address)}${esc(cust.email)}`;
-  const paid = `Betaald op ${esc(dateNl(d.paidOn ?? d.date))}${d.method ? ` via ${esc(d.method)}` : ""}. Je hoeft niets meer te betalen.`;
+  const customer = `${cust.company ? `<strong>${eigen(cust.company)}</strong><br>${lines([cust.name])}` : cust.name ? `<strong>${eigen(cust.name)}</strong><br>` : ""}${lines(cust.address)}${eigen(cust.email)}`;
+  const op = esc(dateNl(d.paidOn ?? d.date));
+  const paid = d.method ? `Betaald op ${op} via ${esc(d.method)}. Je hoeft niets meer te betalen.` : `Betaald op ${op}. Je hoeft niets meer te betalen.`;
   return `<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Factuur ${esc(d.number)}</title>
+<title>Factuur ${eigen(d.number)}</title>
 <style>
   :root { --ink:#1c2430; --muted:#5b6675; --line:#d9dee5; --bg:#ffffff; --page:#f2f4f7; }
   * { box-sizing:border-box; }
@@ -208,25 +216,25 @@ export function renderInvoiceHtml(d: InvoiceData): string {
 </style></head>
 <body><main class="sheet">
 <header>
-  <div><h1>Factuur</h1><div class="muted">${esc(d.number)}</div></div>
+  <div><h1>Factuur</h1><div class="muted">${eigen(d.number)}</div></div>
   <div class="seller">${seller}</div>
 </header>
 <section class="parties">
   <div><div class="label">Aan</div>${customer}</div>
   <table class="meta" style="width:auto">
-    <tr><td class="muted">Factuurnummer</td><td>${esc(d.number)}</td></tr>
-    <tr><td class="muted">Factuurdatum</td><td>${esc(dateNl(d.date))}</td></tr>
-    <tr><td class="muted">Bestelling</td><td>${esc(d.orderId)}</td></tr>
+    <tr><td class="muted">Factuurnummer</td><td>${eigen(d.number)}</td></tr>
+    <tr><td class="muted">Factuurdatum</td><td>${esc(datum(dateNl(d.date)))}</td></tr>
+    <tr><td class="muted">Bestelling</td><td>${eigen(d.orderId)}</td></tr>
   </table>
 </section>
 <table class="lines">
   <thead><tr><th>Omschrijving</th><th class="num">Bedrag excl. btw</th></tr></thead>
-  <tbody><tr><td>${esc(d.description)}${d.period ? `<br><span class="muted">${esc(d.period)}</span>` : ""}</td><td class="num">${euro(d.amountExcl)}</td></tr></tbody>
+  <tbody><tr><td>${eigen(d.description)}${d.period ? `<br><span class="muted">${esc(datum(d.period))}</span>` : ""}</td><td class="num">${bedrag(d.amountExcl)}</td></tr></tbody>
 </table>
 <table class="totals">
-  <tr><td>Totaal excl. btw</td><td class="num">${euro(d.amountExcl)}</td></tr>
-  <tr><td>Btw ${pct(d.vatPercent)}</td><td class="num">${euro(d.vatAmount)}</td></tr>
-  <tr class="total"><td>Totaal incl. btw</td><td class="num">${euro(d.amountIncl)}</td></tr>
+  <tr><td>Totaal excl. btw</td><td class="num">${bedrag(d.amountExcl)}</td></tr>
+  <tr><td>Btw ${pct(d.vatPercent)}</td><td class="num">${bedrag(d.vatAmount)}</td></tr>
+  <tr class="total"><td>Totaal incl. btw</td><td class="num">${bedrag(d.amountIncl)}</td></tr>
 </table>
 <p class="paid">${paid}</p>
 </main>

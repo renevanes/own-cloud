@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { datums } from "./berichten.js";
 import { vertaalTekst, type Zoek } from "./bron.js";
-import { streek, vertaling } from "./index.js";
+import { boek, streek, vertaling } from "./index.js";
 
 type Stuk = { soort: "tekst" | "naam" | "teken"; w: string };
 const VAK = 0xe000;
@@ -80,5 +80,7 @@ export function appWoorden(taal: string, top: string) {
     const zoek = vertaling(taal, `${map}/${f.replaceAll(path.sep, "/")}`);
     tekstenJava(fs.readFileSync(path.join(top, map, f), "utf8"), (s) => { const zelf = zoek(s, false), t = zelf ?? zoek(s, true); if (t && t !== s) (zelf ? eigen : tekst)[s] ??= t; return undefined; });
   }
+  // De telefoon laat ook zien wat de Dienst van een aanbieder antwoordt: fouten, stappen en automatische berichten.
+  for (const [bestand, m] of boek(taal).perBestand) if (bestand.startsWith("src/broker/")) for (const [k, v] of m) if (!k.startsWith("Hallo,\n")) tekst[k] ??= v;
   return { streek: streek(taal), datum: Object.fromEntries(datums(taal)), tekst: { ...tekst, ...eigen } };
 }

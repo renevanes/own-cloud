@@ -18,7 +18,7 @@ import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { type StaffRow, audit, getStaff } from "./staff.js";
-import { createAnnouncement, announcementView } from "./support.js";
+import { createAnnouncement, announcementView, documentGewijzigd } from "./support.js";
 import { UserError } from "./billing.js";
 
 export const SOORTEN = ["voorwaarden", "privacy", "verwerkersovereenkomst"] as const;
@@ -437,10 +437,8 @@ export function saveDoc(ctx: Ctx, by: StaffRow | null, kind: Soort, raw: { body?
   let annId: string | null = null;
   if (raw.announce === true && cur) {
     const summary = String(raw.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
-    const what = TITELS[kind].toLowerCase();
     const a = createAnnouncement(ctx, by, {
-      title: `${TITELS[kind]} gewijzigd`,
-      body: `We hebben onze ${what} bijgewerkt (versie ${version}, ${dateNl(now)}).${summary ? ` ${summary.replace(/\.?$/, ".")}` : ""} Je leest de nieuwe tekst op ${ctx.cfg.publicUrl}/${kind}. Heb je vragen, neem dan contact met ons op.`,
+      ...documentGewijzigd(TITELS[kind], version, dateNl(now), summary, `${ctx.cfg.publicUrl}/${kind}`),
       severity: "info", endsAt: now + ANNOUNCE_MS,
     });
     annId = a.id;

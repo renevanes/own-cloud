@@ -8,7 +8,7 @@ import { NAMESERVERS } from "./config.js";
 import { ApiError, isPermanent, type Desec } from "./apis.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf, setStep, getSteps, withLock } from "./context.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import { ensureServerToken, hasProvider, providerName, proxiedIn, proxyUrl } from "./servers.js";
 
 export interface OrderInput {
@@ -219,7 +219,7 @@ const STEPS: [string, StepFn][] = [
   }],
 
   ["domain", async (ctx, o) => {
-    if (o.domain_mode === "own") return `Zet bij je eigen registrar de nameservers op ${NAMESERVERS.join(" en ")}`;
+    if (o.domain_mode === "own") return `Zet bij je eigen registrar de nameservers op ${NAMESERVERS[0]} en ${NAMESERVERS[1]}`;
     if (isCentral(o)) return "Je adres werkt"; // de adressendienst heeft de verwijzing (NS/DS) al gezet
     if (o.domain_mode === "sub") {
       // Gratis adres: in de zone van de dienst naar de eigen zone van de klant wijzen (NS), met DNSSEC (DS).
@@ -379,7 +379,7 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
   // Servers bij UpCloud of Hetzner gaan via de serverproxy van de Dienst, met een eigen token per bestelling.
   const proxied = proxiedIn(b);
   const missing = proxied.filter((p) => !hasProvider(ctx, p));
-  if (missing.length) throw new ApiError("Dienst", 400, `De Dienst heeft nog geen ${missing.map(providerName).join(" en ")}-token (nodig voor de servers van bundel ${b.title})`);
+  if (missing.length) throw new ApiError("Dienst", 400, `De Dienst heeft nog geen ${missing.map(providerName).join(", ")}-token (nodig voor de servers van bundel ${b.title})`);
   const serverToken = proxied.length ? ensureServerToken(ctx, orderId, s.serverToken, (t) => writeSecrets(ctx, orderId, { serverToken: t })) : undefined;
   const scwFields = { secretKey: s.apiKey.secretKey, projectId: st.projectId };
   const kit: Kit = {
@@ -477,7 +477,7 @@ export function provisionOrder(ctx: Ctx, orderId: string) {
     event(ctx.db, orderId, "ready");
     o = getOrder(ctx.db, orderId)!;
     const cust = getCustomer(ctx.db, o.customer_id)!;
-    await trySend(ctx.mail, cust.email, "Je cloud staat klaar om te starten",
+    await mailKlant(ctx.mail, cust, "Je cloud staat klaar om te starten",
       `Hallo,\n\nAlles voor ${o.domain} is geregeld: servers, opslag, DNS en mail.\n\nOpen de Eigen Cloud-app of je beheerconsole en kies "Starten". Je cloud wordt dan in een paar minuten gebouwd. Je hoofdsleutel maak je zelf aan; die komt nooit bij ons.\n\nGroet,\nEigen Cloud Dienst`);
     return "ready";
   });

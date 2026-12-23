@@ -14,6 +14,7 @@ import { isCentral } from "./provision.js";
 import { runGuard } from "./guard.js";
 import { type LijstRegel, fetchLijst } from "./adres.js";
 import { DEFAULT_LIST_URL } from "./config.js";
+import { taalVan } from "../taal/index.js";
 import { type InvoiceRow, readInvoice, renderInvoiceHtml, toCents, fromCents, vatSplit } from "./invoice.js";
 import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
@@ -403,7 +404,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   app.get<{ Params: { id: string } }>("/v1/admin/invoices/:id", admin("money", async (_s, req, reply) => {
     const row = db.prepare("SELECT * FROM invoices WHERE id = ?").get(req.params.id) as InvoiceRow | undefined;
     if (!row) throw new UserError(404, "Deze factuur bestaat niet");
-    return reply.type("text/html; charset=utf-8").header("cache-control", "private, no-store").send(renderInvoiceHtml(readInvoice(ctx, row)));
+    return reply.type("text/html; charset=utf-8").header("cache-control", "private, no-store").send(renderInvoiceHtml(readInvoice(ctx, row), taalVan(req)));
   }));
 
   app.get("/v1/admin/arrears", admin("money", async () => {

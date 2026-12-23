@@ -5,7 +5,7 @@
 import { type OrderRow, type PaymentKind, getOrder, getCustomer, setStatus, event } from "./db.js";
 import { type Ctx, bundleOf, setStep, withLock, todayNl, addMonths } from "./context.js";
 import { provisionOrder } from "./provision.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import { invoicePayment, periodStartFor } from "./invoice.js";
 
 export const FAILED = ["failed", "canceled", "expired", "charged_back"];
@@ -106,7 +106,7 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
       event(ctx.db, o.id, "recurring-failed", { id: p.id, status: p.status });
       if (["ready", "provisioning", "paid"].includes(o.status)) {
         setStatus(ctx.db, o.id, "payment_problem", "De maandelijkse incasso is niet gelukt");
-        await trySend(ctx.mail, cust.email, "Je betaling voor Eigen Cloud is niet gelukt",
+        await mailKlant(ctx.mail, cust, "Je betaling voor Eigen Cloud is niet gelukt",
           `Hallo,\n\nDe maandelijkse incasso voor ${o.domain} is niet gelukt. Je cloud blijft gewoon werken.\n\nJe kunt het bedrag zelf betalen in de app, onder Abonnement. Daar kun je ook je betaalmethode wijzigen. Lukt dat niet? Neem dan contact met ons op.\n\nGroet,\nEigen Cloud Dienst`);
         await trySend(ctx.mail, ctx.cfg.adminEmail, `Incasso mislukt: ${o.domain}`,
           `Betaling ${p.id} (${p.status}) voor bestelling ${o.id} (${o.domain}, ${cust.email}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten ${o.id}`);
@@ -139,7 +139,7 @@ async function mandatePaid(ctx: Ctx, o: OrderRow, p: any) {
   catch (e) { event(ctx.db, o.id, "mandate-refund-error", (e as Error).message); }
   markDone(ctx, p.id);
   event(ctx.db, o.id, "mandate-changed", { payment: p.id, mandate: p.mandateId });
-  await trySend(ctx.mail, cust.email, "Je betaalmethode is gewijzigd",
+  await mailKlant(ctx.mail, cust, "Je betaalmethode is gewijzigd",
     `Hallo,\n\nJe betaalmethode voor ${o.domain} is gewijzigd. De volgende maandelijkse betaling gaat via je nieuwe betaalmethode.\n\nDe € 0,01 van de controlebetaling storten we terug.\n\nHeb je dit niet zelf gedaan? Neem dan meteen contact met ons op.\n\nGroet,\nEigen Cloud Dienst`);
 }
 

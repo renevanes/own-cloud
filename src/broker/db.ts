@@ -55,7 +55,9 @@ export interface PaymentRow {
   done_at: number | null;
 }
 
-export interface CustomerRow { id: string; email: string; mollie_customer_id: string | null; created_at: number }
+export interface CustomerRow { id: string; email: string; mollie_customer_id: string | null; created_at: number;
+  /** De taal waarin de klant zijn cloud bekijkt; voor de mails. */
+  taal?: string | null }
 
 export function openDb(dataDir: string) {
   const db = new Database(path.join(dataDir, "dienst.sqlite"));
@@ -104,6 +106,7 @@ export function openDb(dataDir: string) {
   const orderCols = new Set((db.prepare("PRAGMA table_info(orders)").all() as { name: string }[]).map((c) => c.name));
   if (!orderCols.has("extra_users")) db.exec("ALTER TABLE orders ADD COLUMN extra_users INTEGER NOT NULL DEFAULT 0");
   if (!orderCols.has("invite_code")) db.exec("ALTER TABLE orders ADD COLUMN invite_code TEXT");
+  if (!(db.prepare("PRAGMA table_info(customers)").all() as { name: string }[]).some((c) => c.name === "taal")) db.exec("ALTER TABLE customers ADD COLUMN taal TEXT");
   // Aanbieder: medewerkers, instellingen, uitnodigingen, hulpvragen, berichten, gezondheid, terugbetalingen.
   db.exec(`
     CREATE TABLE IF NOT EXISTS staff (

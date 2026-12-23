@@ -13,6 +13,8 @@ import { sha256 } from "./db.js";
 import type { Ctx } from "./context.js";
 import { RateLimit, EMAIL, issueCode, checkCode } from "./codes.js";
 import { trySend } from "./mail.js";
+import { vertaalOm } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
 import { getBrand } from "./brand.js";
 
 // ───────── Rollen en rechten ─────────
@@ -230,7 +232,8 @@ export function registerStaffAuth(app: FastifyInstance, ctx: Ctx, httpError: Htt
     if (s) {
       const code = issueCode(db, ctx.secrets, codeKey(email));
       try {
-        await ctx.mail.send(email, `Je inlogcode voor het beheer: ${code}`, `Hallo,\n\nJe inlogcode voor het beheer van ${brandName()} is:\n\n    ${code}\n\nDe code is 15 minuten geldig. Daarna vragen we nog je vingerafdruk of de code uit je authenticator-app.\n\nHeb je niets aangevraagd? Dan kun je deze mail negeren.\n\nGroet,\n${brandName()}`);
+        const taal = taalVan(req);
+        await ctx.mail.send(email, vertaalOm(taal, () => `Je inlogcode voor het beheer: ${code}`), vertaalOm(taal, (vast) => `Hallo,\n\nJe inlogcode voor het beheer van ${vast(brandName())} is:\n\n    ${code}\n\nDe code is 15 minuten geldig. Daarna vragen we nog je vingerafdruk of de code uit je authenticator-app.\n\nHeb je niets aangevraagd? Dan kun je deze mail negeren.\n\nGroet,\n${vast(brandName())}`));
       } catch (e) {
         console.error(`[dienst] inlogcode medewerker versturen mislukt: ${(e as Error).message}`);
         return httpError(reply, 502, "We konden je de code nu niet mailen. Probeer het zo opnieuw.");

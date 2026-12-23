@@ -7,8 +7,10 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type CustomerRow, type OrderRow, getOrder, getCustomer, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf } from "./context.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import { RateLimit } from "./codes.js";
+import { vertaalOm } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
 import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 
@@ -158,7 +160,7 @@ export function ticketView(ctx: Ctx, t: TicketRow, forStaff = false) {
       const s = m.staff_id ? getStaff(ctx, m.staff_id) : undefined;
       return {
         from: m.author, body: m.body, at: m.at,
-        name: m.author === "customer" ? (forStaff ? cust?.email ?? "Klant" : "Jij") : forStaff ? s?.name || s?.email || "Medewerker" : s?.name ? `${s.name} (${brand})` : brand,
+        name: m.author === "customer" ? (forStaff ? cust?.email ?? "" : "Jij") : forStaff ? s?.name || s?.email || "" : s?.name ? `${s.name} (${brand})` : brand,
       };
     }),
   };
@@ -214,8 +216,8 @@ export async function staffReply(ctx: Ctx, s: StaffRow, t: TicketRow, body: any)
   ctx.db.prepare("UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?").run(close ? "closed" : "answered", now, t.id);
   const cust = getCustomer(ctx.db, t.customer_id)!;
   const brand = getBrand(ctx).name;
-  await trySend(ctx.mail, cust.email, `Antwoord op je vraag: ${t.subject}`,
-    `Hallo,\n\n${s.name ? `${s.name} van ${brand}` : brand} heeft je vraag beantwoord:\n\n${message}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nGroet,\n${brand}`);
+  await mailKlant(ctx.mail, cust, (vast) => `Antwoord op je vraag: ${vast(t.subject)}`,
+    (vast) => `Hallo,\n\n${s.name ? `${vast(s.name)} van ${vast(brand)}` : vast(brand)} heeft je vraag beantwoord:\n\n${vast(message)}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nGroet,\n${vast(brand)}`);
   return ctx.db.prepare("SELECT * FROM tickets WHERE id = ?").get(t.id) as TicketRow;
 }
 
@@ -266,6 +268,13 @@ export function healthView(r: HealthRow | undefined) {
     recovery: JSON.parse(r.recovery ?? "{}") as { verified?: boolean; pendingBlobs?: number; oldestPendingAt?: number; verifiedAt?: number; results?: any[]; stores?: any[] },
   };
 }
+
+const DOCUMENT: Record<string, string> = { "Algemene voorwaarden": "algemene voorwaarden", Privacyverklaring: "privacyverklaring", Verwerkersovereenkomst: "verwerkersovereenkomst" };
+/** Het bericht bij nieuwe voorwaarden (juridisch.ts). Staat hier omdat de voorwaarden zelf niet vertaald worden. */
+export const documentGewijzigd = (titel: string, versie: number, datum: string, samenvatting: string, url: string) => ({
+  title: `${titel} gewijzigd`,
+  body: `We hebben onze ${DOCUMENT[titel] ?? titel} bijgewerkt (versie ${versie}, ${datum}).${samenvatting ? ` ${samenvatting.replace(/\.?$/, ".")}` : ""} Je leest de nieuwe tekst op ${url}. Heb je vragen, neem dan contact met ons op.`,
+});
 
 /**
  * Automatische berichten: ongezond langer dan cfg.health.unhealthyMs, of (na minstens één melding) langer dan
@@ -336,17 +345,17 @@ export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpErro
     const app = `eigencloud://uitnodiging?dienst=${encodeURIComponent(ctx.cfg.publicUrl)}&code=${encodeURIComponent(i?.code ?? "")}`;
     const accent = brand.accentColor && /^#[0-9a-f]{6}$/i.test(brand.accentColor) ? brand.accentColor : "#0c6b4e";
     reply.header("content-type", "text/html; charset=utf-8").header("referrer-policy", "no-referrer");
-    return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Uitnodiging van ${e(brand.name)}</title>
+    return vertaalOm(taalVan(req), (vast) => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Uitnodiging van ${vast(e(brand.name))}</title>
 <style>body{font:17px/1.55 system-ui,sans-serif;margin:0;background:#f3f5f2;color:#1d2b24}main{max-width:520px;margin:8vh auto;padding:0 20px}h1{font-size:30px;line-height:1.15}.btn{display:inline-block;background:${accent};color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}.muted{color:#5d6b63}ol{padding-left:22px}code{font-size:20px;letter-spacing:.06em}img{max-height:56px}</style></head>
 <body><main>${brand.logoUrl ? `<img src="${e(brand.logoUrl)}" alt="">` : ""}
-${st.valid ? `<h1>Je bent uitgenodigd door ${e(brand.name)}</h1>
-<p>Met Eigen Cloud heb je je eigen mail, agenda en foto's, op servers in Europa en versleuteld met jouw sleutel. ${e(brand.name)} regelt de techniek.</p>
+${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
+<p>Met Eigen Cloud heb je je eigen mail, agenda en foto's, op servers in Europa en versleuteld met jouw sleutel. ${vast(e(brand.name))} regelt de techniek.</p>
 <ol><li>Installeer de app Eigen Cloud: <a href="https://github.com/renevanes/own-cloud/releases/latest/download/Eigen-Cloud.apk">downloaden voor Android</a>.</li>
 <li>Kom terug naar deze pagina en tik op de knop:</li></ol>
 <p><a class="btn" href="${e(app)}">Openen in de app</a></p>
 <p class="muted">Lukt dat niet? Kies in de app <i>Nieuwe Eigen Cloud opzetten</i> en vul bij het kiezen van een aanbieder deze code in: <code>${e(i!.code)}</code></p>`
-: `<h1>Deze uitnodiging werkt niet meer</h1><p>${e(st.reason ?? "")}. Vraag ${e(brand.name)} om een nieuwe uitnodiging${brand.contact.email ? `: <a href="mailto:${e(brand.contact.email)}">${e(brand.contact.email)}</a>` : ""}.</p>`}
-</main></body></html>`;
+: `<h1>Deze uitnodiging werkt niet meer</h1><p>${e(st.reason ?? "")}. Vraag ${vast(e(brand.name))} om een nieuwe uitnodiging${brand.contact.email ? `: <a href="mailto:${e(brand.contact.email)}">${e(brand.contact.email)}</a>` : ""}.</p>`}
+</main></body></html>`, { html: true });
   });
 
   // ── Hulpvragen ──
