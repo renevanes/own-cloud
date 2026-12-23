@@ -79,3 +79,6 @@ export function createKosten({ api, esc, section }) {
   }
   return { show: (name) => (name === "kosten" ? render() : undefined) };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createKosten, instellingen: (d, naam) => d.show(naam) };

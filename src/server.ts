@@ -54,6 +54,7 @@ import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
@@ -79,6 +80,7 @@ export async function buildApp() {
   installOperations(app);
   installBewaking(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
+  webSchilRoutes(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {
     const png = await touchIcon();

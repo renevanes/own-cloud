@@ -148,3 +148,6 @@ export function createBewaking({ api, esc, section }) {
   }
   return { show: (name) => { if (name !== "bewaking") return; toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking en beheer</h2><p class="muted">Bezig met laden…</p>`; laad(); } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createBewaking, instellingen: (d, naam) => d.show(naam) };

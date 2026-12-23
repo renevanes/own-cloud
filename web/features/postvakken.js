@@ -137,3 +137,6 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   return { load, ververs, pad, huidig, doel, eigen, meer, naam, merk, onthoud, bulk, metPostvak, kanVersturen, adres,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c) => createPostvakken({ ...c, gekozen: c.postvakGekozen }), instellingen: (d, naam) => d.show(naam) };

@@ -39,3 +39,6 @@ export function createLabels({ api, esc, reload, postvakken }) {
   }
   return { all: own, pick, manage: () => manage() };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createLabels({ ...c, reload: c.reloadMail, postvakken: delen.postvakken }) };
