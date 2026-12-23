@@ -30,8 +30,20 @@ export const MAX_TEKST = 100_000, MAX_BIJLAGE = 40_000;
 const LETTER: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const teken = (n: number) => (n > 31 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : " ");
 const ontcijfer = (s: string) => s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(\w{2,6}));/gi, (h, hex, dec, naam) => (hex ? teken(parseInt(hex, 16)) : dec ? teken(Number(dec)) : LETTER[naam.toLowerCase()] ?? h));
-/** Elke alinea, cel en rij op een eigen regel; de rest van de opmaak weg. */
-const zonderXml = (s: string) => ontcijfer(s.replace(/<(?:style|script)\b[\s\S]*?<\/(?:style|script)>/gi, " ").replace(/<\/(?:w:p|a:p|text:p|text:h|si|row|table:table-row|p|div|li|tr|h\d)>|<(?:w:br|br)\b[^>]*>/gi, "\n").replace(/<(?:w:tab|text:tab|text:s)\b[^>]*>|<\/(?:td|th|c|v|table:table-cell)>/gi, " ").replace(/<[^>]*>/g, ""));
+const REGEL = /^(?:\/(?:w:p|a:p|text:p|text:h|si|row|table:table-row|p|div|li|tr|h\d)|w:br|br)$/, SPATIE = /^(?:w:tab|text:tab|text:s|\/(?:td|th|c|v|table:table-cell))$/;
+/** Elke alinea, cel en rij op een eigen regel; de rest van de opmaak weg. Leest stuk voor stuk en neemt alleen de tekst over. */
+function zonderXml(s: string): string {
+  const uit: string[] = []; let dicht = "";
+  for (const [heel, tag] of s.matchAll(/<!--[\s\S]*?(?:-->|$)|<(\/?[a-z][\w:.-]*)[^<>]*>|[^<]+|</gi)) {
+    const naam = tag?.toLowerCase();
+    if (dicht) { if (naam === dicht) dicht = ""; continue; }
+    if (!naam) { if (!heel.startsWith("<!--")) uit.push(heel); } else if (naam === "style" || naam === "script") dicht = `/${naam}`;
+    // Excel: hier staat alleen een nummer uit de lijst met teksten, en die lijst lezen we al.
+    else if (naam === "c" && /\st="s"/.test(heel) && !heel.endsWith("/>")) dicht = "/c";
+    else if (REGEL.test(naam)) uit.push("\n"); else if (SPATIE.test(naam)) uit.push(" ");
+  }
+  return ontcijfer(uit.join(""));
+}
 const netjes = (s: string, max: number) => s.replace(/[\0\ufeff]/g, "").replace(/[^\S\n]+/g, " ").replace(/ ?\n[\s\n]*/g, "\n").trim().slice(0, max);
 
 /** Leest de gevraagde delen uit een zip, samen hooguit MAX_LEZEN: een zip-bom blijft klein. */
@@ -68,7 +80,7 @@ export async function documentTekst(file: string, naam: string, max = MAX_TEKST)
   const soort = eind(naam);
   if (!SOORTEN.includes(soort) || fs.statSync(file).size > MAX_BESTAND) return "";
   if (soort === "pdf") return netjes(await pdf(file), max);
-  if (INGEPAKT[soort]) return netjes((await uitZip(file, INGEPAKT[soort])).map(([, s]) => zonderXml(soort === "xlsx" ? s.replace(/<c\b[^>]*\bt="s"[^>]*>[\s\S]*?<\/c>/g, "") : s)).join("\n"), max);
+  if (INGEPAKT[soort]) return netjes((await uitZip(file, INGEPAKT[soort])).map(([, s]) => zonderXml(s)).join("\n"), max);
   const fd = fs.openSync(file, "r"), b = Buffer.alloc(Math.min(fs.fstatSync(fd).size, max * 4));
   try { fs.readSync(fd, b, 0, b.length, 0); } finally { fs.closeSync(fd); }
   const s = b[0] === 0xff && b[1] === 0xfe ? b.toString("utf16le") : b.toString("utf8"), tekst = s.includes("\ufffd") ? b.toString("latin1") : s;

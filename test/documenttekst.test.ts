@@ -53,6 +53,8 @@ test("Word, Excel, PowerPoint, OpenDocument, pdf en gewone tekst", async () => {
   const f = path.join(tmp, "e.pdf"); fs.writeFileSync(f, pdf("Polisnummer 778812"));
   assert.equal(await documentTekst(f, "e.pdf"), "Polisnummer 778812");
   const t = path.join(tmp, "f.txt"); fs.writeFileSync(t, Buffer.from("caf\xe9 om de hoek", "latin1")); assert.equal(await documentTekst(t, "f.txt"), "café om de hoek");
+  const h = path.join(tmp, "g.html"); fs.writeFileSync(h, '<style>p{}</style><!-- weg --><p>Hallo &lt;b&gt;</p><script>var x = "<p>"; </script ><p>daar</p><script>nooit dicht');
+  assert.equal(await documentTekst(h, "g.html"), "Hallo <b>\ndaar");
   assert.equal(await documentTekst(t, "f.exe"), "");
   // Een bestand dat uitgepakt enorm is, blijft binnen de grens.
   assert.equal((await documentTekst(zip("bom.docx", { "word/document.xml": "a".repeat(40_000_000) }), "bom.docx")).length, 100_000);

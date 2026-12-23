@@ -45,7 +45,7 @@ const ENGELSE_WOORDEN = /\b(day after tomorrow|tomorrow|yesterday|today|tonight|
 const metNederlands = (vraag: string) => `${vraag.replace(ENGELSE_WOORDEN, " ")} ${IN_HET_NEDERLANDS.filter(([r]) => r.test(vraag.toLowerCase())).map(([, w]) => w).join(" ")}`;
 
 export function zoekwoorden(vraag: string): string[] {
-  const uit = plat(vraag).split(/[^\p{L}\p{N}@.-]+/u).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w.length >= 3 && !LEEG.has(w));
+  const uit = plat(vraag).split(/[^\p{L}\p{N}@.-]+/u).map((w) => w.replace(/^[.-]+/, "").replace(/(?<![.-])[.-]+$/, "")).filter((w) => w.length >= 3 && !LEEG.has(w));
   return [...new Set(uit)].slice(0, 6);
 }
 

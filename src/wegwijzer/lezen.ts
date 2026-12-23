@@ -220,7 +220,8 @@ export function regels(html: string, scherm: string, ids?: (id: string, scherm: 
     if (KOPPEN.has(tag)) { kop = tag === "h2" && !/\/meer$/.test(scherm) ? "" : r.titel; if (tag !== "summary") r.kop = ""; }
     if (r.titel) { uit.push(r); laatste = r; }
   };
-  for (const s of html.replace(/<!--[\s\S]*?-->/g, "").match(/<\/?[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>|[^<]+|</gi) ?? []) {
+  for (const s of html.match(/<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>|[^<]+|</gi) ?? []) {
+    if (s.startsWith("<!--")) continue;
     const t = /^<(\/?)([a-z][\w-]*)/i.exec(s);
     if (!t) {
       if (stand) continue;
