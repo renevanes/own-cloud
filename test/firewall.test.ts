@@ -35,7 +35,7 @@ test("de leider zet de firewall dicht, één keer, en laat hem met rust als hij 
     cfg: { clusterPort: 7946, providers: { upcloud: { token: "tok" } } }, nodes: () => nodes, provider: () => p, getSetting: () => opgeslagen, raft: { isLeader: () => true },
     db: { prepare: () => ({ run: (v: string) => { opgeslagen = v; schrijft++; } }) },
   } as any;
-  const uur = 3600e3, puts = () => upc.calls.filter((c) => c.method === "PUT" && c.path.includes("firewall_rule")).length;
+  const uur = 3600e3, puts = () => upc.calls.filter((c) => c.method === "PUT" && c.path.includes("firewall_rule")).length - 1; // de geweigerde tijdens de proef telt niet
 
   opties.proefaccount = true;
   await firewallRound(svc, 0);
