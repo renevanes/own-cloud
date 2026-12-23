@@ -100,6 +100,7 @@ jrun CatalogApiTest
 jrun ProvidersTest
 jrun DnsTest
 jrun AdaptersTest
+jrun GroteCloudsTest
 jrun KeyCheckTest MOTO_URL="http://127.0.0.1:$MOTO_PORT"
 jrun VaultTest
 run golden-verify.ts npx tsx scripts/golden-verify.ts "$BUILD"

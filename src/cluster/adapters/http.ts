@@ -24,3 +24,18 @@ export function parseMx(v: string) {
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Eén verzoek dat op elke status gewoon antwoord geeft (de adapter maakt er zelf een duidelijke fout van). `json` is null als het geen JSON is. */
+export async function send(url: string, init: RequestInit = {}): Promise<{ status: number; ok: boolean; text: string; json: any }> {
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+  const text = await r.text();
+  let json: any = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* geen JSON */ }
+  return { status: r.status, ok: r.ok, text, json };
+}
+
+/**
+ * Poorten die bij AWS, Azure en Google van buiten binnen mogen: mail, web en het verkeer tussen de servers (7946). Die drie
+ * laten standaard niets binnen. Wat een server echt gebruikt, bepaalt ufw op de server zelf; SSH (22) staat er bewust niet bij.
+ */
+export const OPEN_PORTS = [25, 80, 443, 465, 993, 7946];

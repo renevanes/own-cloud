@@ -16,6 +16,15 @@ public final class Endpoints {
     public static volatile String EXOSCALE = "https://api-{zone}.exoscale.com/v2";
     /** OVHcloud API (EIGEN_OVH_API on the desktop); also the public price catalogue below it. */
     public static volatile String OVH = "https://eu.api.ovh.com/1.0";
+    /** EC2 (AWS) per region (EIGEN_AWS_API on the desktop). */
+    public static volatile String AWS = "https://ec2.{region}.amazonaws.com";
+    /** Azure: logging in, the API and the public price list (EIGEN_AZURE_LOGIN, EIGEN_AZURE_API, EIGEN_AZURE_PRICES). */
+    public static volatile String AZURE_LOGIN = "https://login.microsoftonline.com";
+    public static volatile String AZURE = "https://management.azure.com";
+    public static volatile String AZURE_PRICES = "https://prices.azure.com/api/retail/prices";
+    /** Google Cloud: logging in and Compute Engine (EIGEN_GOOGLE_TOKEN, EIGEN_GOOGLE_API). */
+    public static volatile String GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+    public static volatile String GOOGLE = "https://compute.googleapis.com/compute/v1";
     /** Mollie API (alleen om de sleutel van een aanbieder te controleren). */
     public static volatile String MOLLIE = "https://api.mollie.com/v2";
     /** Openprovider API (aanbieder worden: controleren, DNS, domeinen; base /v1 per developer.openprovider.com). */
@@ -40,6 +49,12 @@ public final class Endpoints {
         DESEC = "https://desec.io/api/v1";
         EXOSCALE = "https://api-{zone}.exoscale.com/v2";
         OVH = "https://eu.api.ovh.com/1.0";
+        AWS = "https://ec2.{region}.amazonaws.com";
+        AZURE_LOGIN = "https://login.microsoftonline.com";
+        AZURE = "https://management.azure.com";
+        AZURE_PRICES = "https://prices.azure.com/api/retail/prices";
+        GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+        GOOGLE = "https://compute.googleapis.com/compute/v1";
         MOLLIE = "https://api.mollie.com/v2";
         OPENPROVIDER = "https://api.openprovider.eu/v1";
         DOH = new String[] {"https://dns10.quad9.net/dns-query", "https://unfiltered.joindns4.eu/dns-query"};

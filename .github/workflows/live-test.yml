@@ -1,6 +1,7 @@
 name: Live-test bij een aanbieder
 # Met de hand te starten (Actions → Live-test bij een aanbieder → Run workflow). Gebruikt de sleutel uit de
-# repository-secrets (Settings → Secrets and variables → Actions): UPCLOUD_TOKEN en/of HCLOUD_TOKEN.
+# repository-secrets (Settings → Secrets and variables → Actions): UPCLOUD_TOKEN, HCLOUD_TOKEN, AWS_ACCESS_KEY_ID en
+# AWS_SECRET_ACCESS_KEY, AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET en AZURE_SUBSCRIPTION_ID, GOOGLE_SERVICE_ACCOUNT.
 # Eerst alleen lezen (scripts/live-check.ts); met "server" ook één server maken en weer weghalen
 # (scripts/live-server.ts, kleinste formaat, een paar cent). Geheimen worden nooit afgedrukt.
 on:
@@ -9,7 +10,7 @@ on:
       aanbieder:
         description: "Aanbieder"
         type: choice
-        options: [upcloud, hetzner]
+        options: [upcloud, hetzner, aws, azure, google]
         default: upcloud
       regio:
         description: "Regio (leeg = de eerste, bij UpCloud Amsterdam)"
@@ -37,8 +38,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
-      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
       AANBIEDER: ${{ inputs.aanbieder }}
       REGIO: ${{ inputs.regio }}
     steps:
@@ -46,15 +45,37 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-        env: { UPCLOUD_TOKEN: "", HCLOUD_TOKEN: "" }   # pakketten van anderen zien de sleutels niet
+        # Zonder sleutels: pakketten van anderen zien ze niet. Elke stap hieronder krijgt alleen wat hij nodig heeft.
       - name: Sleutel controleren (alleen lezen)
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
         run: npm run live-check -- "$AANBIEDER"
       - name: Server maken, laten opstarten en weghalen
         if: ${{ inputs.server }}
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
         run: npm run live-server -- "$AANBIEDER" "$REGIO"
       - name: Beveiliging van een echte server nakijken
         if: ${{ inputs.beveiliging }}
+        env: { UPCLOUD_TOKEN: "${{ secrets.UPCLOUD_TOKEN }}" }
         run: npx tsx scripts/live-beveiliging.ts
       - name: Vernieuwen van een server proberen
         if: ${{ inputs.vernieuwen }}
+        env: { UPCLOUD_TOKEN: "${{ secrets.UPCLOUD_TOKEN }}" }
         run: npx tsx scripts/live-vernieuwen.ts

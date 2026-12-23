@@ -1,6 +1,6 @@
 # Eigen Cloud — mail, agenda, foto's en bestanden in eigen beheer
 
-Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op servers die jij kiest bij Europese aanbieders. Je cloud bewaakt, herstelt en verhuist zichzelf, en kan gaan slapen als je hem even niet nodig hebt. Alles is te regelen via een gewone webinterface; je hebt geen opdrachtregel nodig.
+Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op servers in Europa bij aanbieders die jij kiest. Je cloud bewaakt, herstelt en verhuist zichzelf, en kan gaan slapen als je hem even niet nodig hebt. Alles is te regelen via een gewone webinterface; je hebt geen opdrachtregel nodig.
 
 | Onderdeel | Wat het doet |
 |---|---|
@@ -29,7 +29,7 @@ Techniek: Node.js 22 + TypeScript, Fastify, SQLite (één bestand, makkelijk te 
 
 **Wat je nodig hebt**
 - Een eigen domeinnaam (bijvoorbeeld bij een Nederlandse registrar).
-- Een account bij één of meer Europese aanbieders: [Scaleway](https://console.scaleway.com) (Amsterdam), [Hetzner](https://console.hetzner.com) (Duitsland/Finland), [UpCloud](https://hub.upcloud.com), [Exoscale](https://portal.exoscale.com) (Zwitserland, Duitsland, Oostenrijk) of [OVHcloud](https://www.ovhcloud.com/nl/public-cloud/) (Frankrijk, Duitsland, Polen). Bij dezelfde aanbieders koop je ook de opslag voor back-ups. Welke aanbieder wat kan, en hoe je er zelf een toevoegt: [PROVIDERS.md](PROVIDERS.md).
+- Een account bij één of meer aanbieders: [Scaleway](https://console.scaleway.com) (Amsterdam), [Hetzner](https://console.hetzner.com) (Duitsland/Finland), [UpCloud](https://hub.upcloud.com), [Exoscale](https://portal.exoscale.com) (Zwitserland, Duitsland, Oostenrijk) of [OVHcloud](https://www.ovhcloud.com/nl/public-cloud/) (Frankrijk, Duitsland, Polen). AWS, Azure en Google Cloud kunnen ook, met hun datacenters in de EU; dat zijn Amerikaanse bedrijven. Bij dezelfde aanbieders koop je ook de opslag voor back-ups. Welke aanbieder wat kan, en hoe je er zelf een toevoegt: [PROVIDERS.md](PROVIDERS.md).
 - Een gratis account bij [deSEC](https://desec.io) voor DNS (aanbevolen).
 - Optioneel: een mail-relay (Scaleway TEM of Brevo), en een e-mailadres buiten je nieuwe domein voor meldingen.
 
@@ -230,10 +230,10 @@ bij de eigenaar binnen. Hoe dit met het cluster samengaat staat in [CLUSTER.md](
 
 ## Meerdere servers, verhuizen en slapen
 
-Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere Europese aanbieders, met failover, zelfherstel, versleutelde back-ups (ook naar een tijdstip), verhuizen, en slapen/wekken.
+Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere aanbieders, met failover, zelfherstel, versleutelde back-ups (ook naar een tijdstip), verhuizen, en slapen/wekken.
 
 ## Nog niet ingebouwd (logische volgende stappen)
 
-- **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
+- **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, Exoscale, OVHcloud, AWS, Azure en Google Cloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
 - **iPhone-app** — nog geen eigen app. Wel een iPhone-profiel (Account → Beveiliging) dat mail, agenda, contacten en de webapp in één keer op een iPhone of iPad zet.
 - **Zoeken op inhoud** — foto's vinden met woorden als strand of verjaardag. Gezichtsherkenning (Foto's → Personen, alleen als je die zelf aanzet, helemaal op je eigen server) en lokale tekstherkenning zijn er al.

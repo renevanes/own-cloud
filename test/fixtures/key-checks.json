@@ -1,5 +1,5 @@
 {
- "_uitleg": "Sleutels controleren: nagebootste antwoorden van de aanbieders en het verwachte lijstje. Gebruikt door test/key-check.test.ts EN android/core KeyCheckTest.java, zodat de console en de app precies hetzelfde laten zien. Sleutel van een route: 'METHODE pad' of 'METHODE pad?query' (exact). Alleen GET/HEAD mag.",
+ "_uitleg": "Sleutels controleren: nagebootste antwoorden van de aanbieders en het verwachte lijstje. Gebruikt door test/key-check.test.ts EN android/core KeyCheckTest.java, zodat de console en de app precies hetzelfde laten zien. Sleutel van een route: 'METHODE pad' of 'METHODE pad?query' (exact). Alleen GET/HEAD mag, en POST om in te loggen (…/token bij Azure en Google).",
  "scenarios": [
   {
    "name": "Hetzner servers: alles in orde",
@@ -1268,6 +1268,610 @@
     {
      "id": "rights",
      "label": "Rechten om DNS te wijzigen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    }
+   ]
+  },
+  {
+   "name": "AWS servers: alles in orde",
+   "adapter": "aws",
+   "kind": "servers",
+   "fields": {
+    "accessKey": "AKIAVOORBEELD",
+    "secretKey": "geheim"
+   },
+   "routes": {
+    "GET /?Action=DescribeInstances&MaxResults=5&Version=2016-11-15": {
+     "status": 200,
+     "text": "<DescribeInstancesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"><reservationSet/></DescribeInstancesResponse>"
+    },
+    "GET /": {
+     "status": 200,
+     "text": "<DescribeInstanceTypesResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"><instanceTypeSet><item><instanceType>t3.nano</instanceType><vCpuInfo><defaultVCpus>2</defaultVCpus></vCpuInfo><memoryInfo><sizeInMiB>512</sizeInMiB></memoryInfo></item><item><instanceType>t3.micro</instanceType><vCpuInfo><defaultVCpus>2</defaultVCpus></vCpuInfo><memoryInfo><sizeInMiB>1024</sizeInMiB></memoryInfo></item><item><instanceType>t3.small</instanceType><vCpuInfo><defaultVCpus>2</defaultVCpus></vCpuInfo><memoryInfo><sizeInMiB>2048</sizeInMiB></memoryInfo></item></instanceTypeSet></DescribeInstanceTypesResponse>"
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": true,
+     "detail": "2 formaten; prijzen in euro geeft AWS niet door"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Kan de aanbieder niet laten zien; blijkt bij het starten"
+    }
+   ]
+  },
+  {
+   "name": "AWS servers: sleutel onbekend",
+   "adapter": "aws",
+   "kind": "servers",
+   "fields": {
+    "accessKey": "AKIAVOORBEELD",
+    "secretKey": "geheim"
+   },
+   "routes": {
+    "GET /": {
+     "status": 401,
+     "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Response><Errors><Error><Code>AuthFailure</Code><Message>AWS was not able to validate the provided access credentials</Message></Error></Errors><RequestID>r</RequestID></Response>"
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": false,
+     "detail": "AWS herkent deze sleutel niet. Controleer toegangssleutel en geheime sleutel (AWS-console → IAM → Gebruikers → je gebruiker → Beveiligingsreferenties)."
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    }
+   ]
+  },
+  {
+   "name": "AWS servers: sleutel zonder rechten",
+   "adapter": "aws",
+   "kind": "servers",
+   "fields": {
+    "accessKey": "AKIAVOORBEELD",
+    "secretKey": "geheim"
+   },
+   "routes": {
+    "GET /": {
+     "status": 403,
+     "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Response><Errors><Error><Code>UnauthorizedOperation</Code><Message>You are not authorized</Message></Error></Errors><RequestID>r</RequestID></Response>"
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": false,
+     "detail": "Deze sleutel mag dit niet. Geef de gebruiker in IAM het beleid AmazonEC2FullAccess (of de kortere lijst uit PROVIDERS.md)."
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": false,
+     "detail": "AWS (DescribeInstanceTypes): Deze sleutel mag dit niet. Geef de gebruiker in IAM het beleid AmazonEC2FullAccess (of de kortere lijst uit PROVIDERS.md). [UnauthorizedOperation]"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Kan de aanbieder niet laten zien; blijkt bij het starten"
+    }
+   ]
+  },
+  {
+   "name": "Azure servers: alles in orde",
+   "adapter": "azure",
+   "kind": "servers",
+   "fields": {
+    "tenantId": "t-1",
+    "clientId": "c-1",
+    "clientSecret": "geheim",
+    "subscriptionId": "s-1"
+   },
+   "routes": {
+    "POST /t-1/oauth2/v2.0/token": {
+     "status": 200,
+     "json": {
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "access_token": "tok"
+     }
+    },
+    "GET /subscriptions/s-1/resourcegroups": {
+     "status": 200,
+     "json": {
+      "value": []
+     }
+    },
+    "GET /subscriptions/s-1/providers/Microsoft.Compute/skus": {
+     "status": 200,
+     "json": {
+      "value": [
+       {
+        "resourceType": "virtualMachines",
+        "name": "Standard_B2als_v2",
+        "capabilities": [
+         {
+          "name": "vCPUs",
+          "value": "2"
+         },
+         {
+          "name": "MemoryGB",
+          "value": "4"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "GET /subscriptions/s-1/providers/Microsoft.Authorization/permissions": {
+     "status": 200,
+     "json": {
+      "value": [
+       {
+        "actions": [
+         "*"
+        ],
+        "notActions": [
+         "Microsoft.Authorization/*/Write"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": true,
+     "detail": "1 formaten"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": true,
+     "detail": "De app mag servers maken in dit abonnement"
+    }
+   ]
+  },
+  {
+   "name": "Azure servers: clientgeheim onjuist",
+   "adapter": "azure",
+   "kind": "servers",
+   "fields": {
+    "tenantId": "t-2",
+    "clientId": "c-1",
+    "clientSecret": "geheim",
+    "subscriptionId": "s-1"
+   },
+   "routes": {
+    "POST /t-2/oauth2/v2.0/token": {
+     "status": 401,
+     "json": {
+      "error": "invalid_client"
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": false,
+     "detail": "Microsoft weigert deze gegevens. Controleer tenant-ID, client-ID en clientgeheim (de waarde, niet het ID ervan). Een clientgeheim verloopt na hooguit twee jaar; maak dan een nieuw."
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    }
+   ]
+  },
+  {
+   "name": "Azure servers: geen rol op het abonnement",
+   "adapter": "azure",
+   "kind": "servers",
+   "fields": {
+    "tenantId": "t-3",
+    "clientId": "c-1",
+    "clientSecret": "geheim",
+    "subscriptionId": "s-1"
+   },
+   "routes": {
+    "POST /t-3/oauth2/v2.0/token": {
+     "status": 200,
+     "json": {
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "access_token": "tok"
+     }
+    },
+    "GET /subscriptions/s-1/resourcegroups": {
+     "status": 403,
+     "json": {
+      "error": {
+       "code": "AuthorizationFailed",
+       "message": "no"
+      }
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": false,
+     "detail": "Deze app mag niet bij dit abonnement. Azure-portal → Abonnementen → je abonnement → Toegangsbeheer (IAM) → roltoewijzing toevoegen → rol Inzender (Contributor) voor de app. Controleer ook het abonnements-ID."
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want het abonnement is niet te bekijken"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want het abonnement is niet te bekijken"
+    }
+   ]
+  },
+  {
+   "name": "Azure servers: alleen lezen",
+   "adapter": "azure",
+   "kind": "servers",
+   "fields": {
+    "tenantId": "t-4",
+    "clientId": "c-1",
+    "clientSecret": "geheim",
+    "subscriptionId": "s-1"
+   },
+   "routes": {
+    "POST /t-4/oauth2/v2.0/token": {
+     "status": 200,
+     "json": {
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "access_token": "tok"
+     }
+    },
+    "GET /subscriptions/s-1/resourcegroups": {
+     "status": 200,
+     "json": {
+      "value": []
+     }
+    },
+    "GET /subscriptions/s-1/providers/Microsoft.Compute/skus": {
+     "status": 200,
+     "json": {
+      "value": []
+     }
+    },
+    "GET /subscriptions/s-1/providers/Microsoft.Authorization/permissions": {
+     "status": 200,
+     "json": {
+      "value": [
+       {
+        "actions": [
+         "*/read"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": false,
+     "detail": "Dit abonnement mag hier (nog) geen geschikte servers maken"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "De app heeft een beperkte rol; of dat genoeg is, blijkt bij het starten. De rol Inzender (Contributor) werkt zeker."
+    }
+   ]
+  },
+  {
+   "name": "Google servers: alles in orde",
+   "adapter": "google",
+   "kind": "servers",
+   "fields": {
+    "serviceAccount": {
+     "type": "service_account",
+     "project_id": "proj-1",
+     "private_key": "PEM",
+     "client_email": "a@proj-1.iam.gserviceaccount.com"
+    }
+   },
+   "routes": {
+    "POST /token": {
+     "status": 200,
+     "json": {
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "access_token": "tok"
+     }
+    },
+    "GET /compute/v1/projects/proj-1/aggregated/instances": {
+     "status": 200,
+     "json": {
+      "items": {}
+     }
+    },
+    "GET /compute/v1/projects/proj-1/zones/europe-west4-a/machineTypes": {
+     "status": 200,
+     "json": {
+      "items": [
+       {
+        "name": "e2-small",
+        "guestCpus": 2,
+        "memoryMb": 2048
+       }
+      ]
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": true,
+     "detail": "1 formaten; prijzen geeft Google niet per server door"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Kan de aanbieder niet laten zien; blijkt bij het starten"
+    }
+   ]
+  },
+  {
+   "name": "Google servers: sleutel ingetrokken",
+   "adapter": "google",
+   "kind": "servers",
+   "fields": {
+    "serviceAccount": {
+     "type": "service_account",
+     "project_id": "proj-1",
+     "private_key": "PEM",
+     "client_email": "b@proj-1.iam.gserviceaccount.com"
+    }
+   },
+   "routes": {
+    "POST /token": {
+     "status": 400,
+     "json": {
+      "error": "invalid_grant"
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": false,
+     "detail": "Google herkent deze sleutel niet (meer). Maak een nieuwe: Google Cloud-console → IAM en beheer → Serviceaccounts → je account → Sleutels → Sleutel toevoegen (JSON)."
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    }
+   ]
+  },
+  {
+   "name": "Google servers: Compute Engine staat uit",
+   "adapter": "google",
+   "kind": "servers",
+   "fields": {
+    "serviceAccount": {
+     "type": "service_account",
+     "project_id": "proj-1",
+     "private_key": "PEM",
+     "client_email": "c@proj-1.iam.gserviceaccount.com"
+    }
+   },
+   "routes": {
+    "POST /token": {
+     "status": 200,
+     "json": {
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "access_token": "tok"
+     }
+    },
+    "GET /compute/v1/projects/proj-1/aggregated/instances": {
+     "status": 403,
+     "json": {
+      "error": {
+       "code": 403,
+       "message": "Compute Engine API has not been used in project 1 before or it is disabled."
+      }
+     }
+    },
+    "GET /compute/v1/projects/proj-1/zones/europe-west4-a/machineTypes": {
+     "status": 403,
+     "json": {
+      "error": {
+       "code": 403,
+       "message": "Compute Engine API has not been used in project 1 before or it is disabled."
+      }
+     }
+    }
+   },
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": false,
+     "detail": "De Compute Engine API staat nog uit in dit project. Zet hem aan: Google Cloud-console → API's en services → Compute Engine API → Inschakelen (er moet een betaalrekening aan het project hangen)."
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": false,
+     "detail": "Google: De Compute Engine API staat nog uit in dit project. Zet hem aan: Google Cloud-console → API's en services → Compute Engine API → Inschakelen (er moet een betaalrekening aan het project hangen)."
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
+     "ok": null,
+     "detail": "Kan de aanbieder niet laten zien; blijkt bij het starten"
+    }
+   ]
+  },
+  {
+   "name": "Google servers: geen sleutelbestand",
+   "adapter": "google",
+   "kind": "servers",
+   "fields": {
+    "serviceAccount": "iets anders"
+   },
+   "routes": {},
+   "expect": [
+    {
+     "id": "login",
+     "label": "Inloggen lukt",
+     "ok": false,
+     "detail": "Dit is geen sleutelbestand van Google. Open het JSON-bestand dat je bij Sleutels hebt gedownload en plak de hele inhoud, van { tot en met }."
+    },
+    {
+     "id": "servers",
+     "label": "Servers bekijken",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "sizes",
+     "label": "Formaten en prijzen ophalen",
+     "ok": null,
+     "detail": "Niet gecontroleerd, want inloggen lukt niet"
+    },
+    {
+     "id": "rights",
+     "label": "Rechten voor servers maken",
      "ok": null,
      "detail": "Niet gecontroleerd, want inloggen lukt niet"
     }
