@@ -27,6 +27,10 @@ jobs:
   toestel:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Drie toestellen naast elkaar, elk met een deel van de proef (test/toestel/telefoon.ts).
+    strategy:
+      fail-fast: false
+      matrix: { deel: [1, 2, 3] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -35,7 +39,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with: { gradle-version: "8.9" }
-      - run: npm ci
+      - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - name: Android SDK en systeem
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools" "emulator" "system-images;android-34;default;x86_64" > /dev/null
       - name: Toestel starten
@@ -55,10 +59,12 @@ jobs:
         run: gradle --no-daemon -q :app:assembleDebug
       # ntfy is de app die directe meldingen aflevert; F-Droid geeft de versie die zij zelf bouwen. Lukt dat niet, dan zonder.
       - name: ntfy ophalen
+        if: matrix.deel == 3
         run: |
           CODE=$(curl -fsS --retry 2 https://f-droid.org/api/v1/packages/io.heckel.ntfy | python3 -c 'import json,sys;print(json.load(sys.stdin)["suggestedVersionCode"])') \
             && curl -fsSL --retry 2 -o ntfy.apk "https://f-droid.org/repo/io.heckel.ntfy_$CODE.apk" || { rm -f ntfy.apk; echo "::warning::ntfy niet opgehaald; directe meldingen worden nu niet geprobeerd."; }
       - name: Proberen
+        env: { TOESTEL_DEEL: "${{ matrix.deel }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
@@ -68,4 +74,4 @@ jobs:
           npx tsx test/toestel/telefoon.ts android/app/build/outputs/apk/debug/app-debug.apk $( [ -f ntfy.apk ] && echo ntfy.apk )
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
-        with: { name: toestel, path: "toestel-uitvoer" , if-no-files-found: ignore }
+        with: { name: "toestel-${{ matrix.deel }}", path: "toestel-uitvoer" , if-no-files-found: ignore }
