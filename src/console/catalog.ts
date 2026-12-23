@@ -20,6 +20,8 @@ export interface StoreOffer {
   signupUrl: string;
   /** Lijstprijs in euro per GB per maand (StorageCapability.pricePerGbMonth), null = onbekend. Voor de kostenschatting. */
   pricePerGbMonth?: number | null;
+  /** Prijs per aangebroken stap (StorageCapability.priceStep). */
+  priceStep?: { gb: number; price: number };
 }
 
 export interface ServerOffer {
@@ -54,7 +56,7 @@ export function storeOfferOf(a: ProviderAdapter): StoreOffer {
   return {
     id: a.id, name: s.name, owner: a.owner, home: a.home, regions: s.regions.map((r) => ({ ...r })),
     ...(s.customEndpoint ? { customEndpoint: true } : {}), help: s.keyHelp, signupUrl: s.signupUrl ?? a.signupUrl,
-    pricePerGbMonth: s.pricePerGbMonth ?? null,
+    pricePerGbMonth: s.pricePerGbMonth ?? null, ...(s.priceStep ? { priceStep: { ...s.priceStep } } : {}),
   };
 }
 
