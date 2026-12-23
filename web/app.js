@@ -68,21 +68,40 @@ $("#appHere").hidden = !canOpenApp;
 $("#appScan").hidden = canOpenApp;
 $("#appQr").hidden = canOpenApp;
 
-// ───────────── Versie van de cloud ─────────────
+// ───────────── Versie van de cloud en van de app ─────────────
 /** Overal in beeld welke versie de cloud draait. Is hij bijgewerkt terwijl deze pagina open stond, dan ververst een tik de pagina. */
-let versieGeladen = null, versieNu = null;
+let versieGeladen = null, versieNu = null, appVersie = null;
 function toonVersie(v) {
+  toonAppVersie();
   if (!v) return;
   versieGeladen ??= v; versieNu = v;
   const nieuw = v !== versieGeladen;
   $$("[data-versie]").forEach((el) => {
     el.hidden = false;
     el.classList.toggle("nieuw", nieuw);
-    el.innerHTML = `<span>Cloudversie</span> <b>${esc(v)}</b>${nieuw ? " <span>Vernieuwen</span>" : ""}`;
+    el.innerHTML = `<span>${appVersie ? "Cloud" : "Cloudversie"}</span> <b>${esc(v)}</b>${nieuw ? " <span>Vernieuwen</span>" : ""}`;
     el.title = nieuw ? "Je cloud is bijgewerkt. Vernieuw de pagina." : `Je cloud draait versie ${v}`;
   });
 }
-const kijkVersie = () => { if (!document.hidden) fetch("/api/login/info").then((r) => r.json()).then((i) => toonVersie(i.version)).catch(() => {}); };
+/** In de app staat de versie van de app ernaast. Gekleurd: er staat een nieuwere klaar. Een tik opent het blok App. */
+function toonAppVersie() {
+  let i = null;
+  try { i = JSON.parse(window.EigenPhone?.info() ?? "null"); } catch { /* geen of een oudere app */ }
+  if (!i?.version) return;
+  appVersie = i.version;
+  const klaar = i.updates?.status?.available;
+  $$("[data-appversie]").forEach((el) => {
+    el.hidden = false;
+    el.classList.toggle("nieuw", !!klaar);
+    el.innerHTML = `<span>App</span> <b>${esc(i.version)}</b>`;
+    el.title = `De app op deze telefoon is versie ${i.version}.${klaar ? ` Versie ${klaar} staat klaar.` : ""}`;
+  });
+}
+$$("button[data-appversie]").forEach((b) => (b.onclick = () => {
+  phoneFold.open = "App";
+  if (location.hash === "#instellingen/telefoon") renderPhone(); else location.hash = "instellingen/telefoon";
+}));
+const kijkVersie = () => { if (!document.hidden) fetch("/api/login/info").then((r) => r.json()).then((i) => toonVersie(i.version)).catch(() => toonAppVersie()); };
 setInterval(kijkVersie, 60_000);
 document.addEventListener("visibilitychange", kijkVersie);
 $$("button[data-versie]").forEach((b) => (b.onclick = () => {
@@ -1529,7 +1548,8 @@ function renderPhone() {
     </div>
     <div class="phone-block">
       <h3>App</h3>
-      <p>Versie ${esc(i.version)}${i.updates.status.available ? ` · <b>versie ${esc(i.updates.status.available)} is beschikbaar</b>` : ""}</p>
+      <p>Versie van de app: <b>${esc(i.version)}</b>${versieNu ? `<br>Versie van je cloud: <b>${esc(versieNu)}</b>` : ""}</p>
+      ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
       ${i.updates.status.available && i.updates.status.notes?.length ? `<ul class="phone-notes">${i.updates.status.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       ${sw("updates", i.updates.on, "Automatisch bijwerken", "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.")}
       ${i.updates.on ? `<div class="phone-sub">

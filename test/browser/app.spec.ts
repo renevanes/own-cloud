@@ -309,6 +309,28 @@ test("the cloud version is visible on login and on every screen; after an update
   await page.locator("#logout").click(); await expect(page.locator(".versie-login")).toContainText(versie);
 });
 
+test("in de app staan de versie van de app en die van de cloud naast elkaar, ook bij het inloggen", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).EigenPhone = { set: () => {}, info: () => JSON.stringify({ backup: {}, calendar: {}, contacts: {}, notify: {}, version: "1.40", updates: { on: true, status: { available: (window as any).klaar ?? null } } }) };
+  });
+  const foto = async (naam: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${naam}.png` }); };
+  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/#mail"); await page.reload();
+  const cloud = (await (await page.request.get("/api/login/info")).json()).version, balk = page.locator(".versie:visible");
+  await expect(balk).toHaveText(["App 1.40", `Cloud ${cloud}`]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await foto("mail");
+  await page.evaluate(() => { (window as any).klaar = "1.41"; document.dispatchEvent(new Event("visibilitychange")); });
+  await expect(balk.first()).toHaveClass(/nieuw/);
+  await balk.first().click();
+  await expect(page.locator("#phoneApp")).toContainText("Versie van de app: 1.40"); await expect(page.locator("#phoneApp")).toContainText(`Versie van je cloud: ${cloud}`);
+  await expect(page.getByText("Versie 1.41 van de app is beschikbaar")).toBeVisible();
+  await foto("app");
+  await page.setViewportSize({ width: 1100, height: 800 }); await expect(balk).toHaveCount(2); await foto("breed");
+  await expect(page.locator("#logout")).toBeInViewport({ ratio: 1 });
+  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await expect(page.locator(".versie-login")).toHaveText(/App 1\.40\s+Cloud \d/); await foto("login");
+});
+
 test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, op een smalle telefoon past alles", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 360, height: 740 });
