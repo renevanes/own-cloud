@@ -110,10 +110,6 @@
     if (updMsg) line = updMsg;
     if (u.error && !u.available && !updMsg) line += " Laatste poging mislukte: " + u.error;
     $("#upd").textContent = line;
-    var notes = $("#notes");
-    notes.innerHTML = "";
-    (u.available ? u.notes || [] : []).forEach(function (n) { var li = document.createElement("li"); li.textContent = n; notes.appendChild(li); });
-    notes.hidden = !notes.children.length;
     $("#install").hidden = !u.available;
     $("#autoUpd").checked = !!(info.updates || {}).on;
     $("#cloud").textContent = info.cloud ? info.cloud.replace(/^https:\/\//, "") : "nog niet verbonden";
