@@ -107,8 +107,10 @@ function matches(req: FastifyRequest, current?: string) {
   if (none && current && (none === "*" || String(none).split(/,\s*/).includes(current))) return false;
   return true;
 }
-function collectionProps(name: string, kind: "calendar" | "addressbook", tag: string) {
-  return `<D:resourcetype><D:collection/><${kind === "calendar" ? "C:calendar" : "A:addressbook"}/></D:resourcetype>${prop("D:displayname", name)}${prop("CS:getctag", tag)}<D:supported-report-set><D:supported-report><D:report><${kind === "calendar" ? "C:calendar-query" : "A:addressbook-query"}/></D:report></D:supported-report><D:supported-report><D:report><${kind === "calendar" ? "C:calendar-multiget" : "A:addressbook-multiget"}/></D:report></D:supported-report></D:supported-report-set>${kind === "calendar" ? '<C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>' : '<A:supported-address-data><A:address-data-type content-type="text/vcard" version="4.0"/><A:address-data-type content-type="text/vcard" version="3.0"/></A:supported-address-data>'}`;
+function collectionProps(name: string, kind: "calendar" | "addressbook", tag: string, write = true) {
+  // Agenda-apps lezen hieruit of ze mogen wijzigen; een agenda die je alleen mag bekijken tonen ze dan als alleen-lezen.
+  const rights = `<D:current-user-privilege-set><D:privilege><D:read/></D:privilege>${write ? "<D:privilege><D:write/></D:privilege><D:privilege><D:write-content/></D:privilege><D:privilege><D:bind/></D:privilege><D:privilege><D:unbind/></D:privilege>" : ""}</D:current-user-privilege-set>`;
+  return rights + `<D:resourcetype><D:collection/><${kind === "calendar" ? "C:calendar" : "A:addressbook"}/></D:resourcetype>${prop("D:displayname", name)}${prop("CS:getctag", tag)}<D:supported-report-set><D:supported-report><D:report><${kind === "calendar" ? "C:calendar-query" : "A:addressbook-query"}/></D:report></D:supported-report><D:supported-report><D:report><${kind === "calendar" ? "C:calendar-multiget" : "A:addressbook-multiget"}/></D:report></D:supported-report></D:supported-report-set>${kind === "calendar" ? '<C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>' : '<A:supported-address-data><A:address-data-type content-type="text/vcard" version="4.0"/><A:address-data-type content-type="text/vcard" version="3.0"/></A:supported-address-data>'}`;
 }
 
 async function davUser(req: FastifyRequest, reply: FastifyReply) {
@@ -158,7 +160,7 @@ export async function davRoutes(app: FastifyInstance) {
       if (req.headers.depth !== "0") {
         if (isCalendar) {
           const calendars = db.prepare("SELECT id,name FROM calendars c WHERE user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted')").all(user.id, user.id) as { id: number; name: string }[];
-          for (const c of calendars) responses.push(response(`${home}${c.id}/`, collectionProps(c.name, "calendar", digest(JSON.stringify(calendarResources(c.id).map((r) => [r.filename, r.etag]))))));
+          for (const c of calendars) responses.push(response(`${home}${c.id}/`, collectionProps(c.name, "calendar", digest(JSON.stringify(calendarResources(c.id).map((r) => [r.filename, r.etag]))), resourceAccess("calendar", c.id, user.id, true))));
         } else responses.push(response(`${home}contacts/`, collectionProps("Contacten", "addressbook", digest(JSON.stringify(db.prepare("SELECT id,revision FROM contacts WHERE user_id=? ORDER BY id").all(user.id))))));
       }
       return reply.code(207).type("application/xml; charset=utf-8").send(multi(responses));
@@ -174,7 +176,8 @@ export async function davRoutes(app: FastifyInstance) {
       })();
       return reply.code(201).header("Location", `/dav/calendars/${user.id}/${cal}/`).send();
     }
-    if (isCalendar && (!cal || !resourceAccess("calendar", cal, user.id, !["GET", "HEAD", "PROPFIND", "REPORT"].includes(req.method)))) return reply.code(404).send();
+    if (isCalendar && (!cal || !resourceAccess("calendar", cal, user.id))) return reply.code(404).send();
+    if (isCalendar && !["GET", "HEAD", "PROPFIND", "REPORT"].includes(req.method) && !resourceAccess("calendar", cal, user.id, true)) return reply.code(403).send("Deze agenda mag je alleen bekijken");
     if (isBook && p[3] !== "contacts") return reply.code(404).send();
     const collection = `/dav/${p[1]}/${user.id}/${p[3]}/`;
     const resources = isCalendar ? calendarResources(cal!) : (db.prepare("SELECT c.*,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id WHERE c.user_id=? ORDER BY c.id").all(user.id) as any[]).map((c) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, data: c.vcard, etag: etag(c.vcard), updated: c.updated }));
@@ -189,7 +192,7 @@ export async function davRoutes(app: FastifyInstance) {
       if (!["PROPFIND", "REPORT"].includes(req.method)) return reply.code(405).send();
       if (find(report, "sync-collection").length) return reply.code(403).type("application/xml").send('<D:error xmlns:D="DAV:"><D:valid-sync-token/></D:error>');
       const responses: string[] = [];
-      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : "Contacten", isCalendar ? "calendar" : "addressbook", digest(JSON.stringify(resources.map((r) => [r.filename, r.etag]))))));
+      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : "Contacten", isCalendar ? "calendar" : "addressbook", digest(JSON.stringify(resources.map((r) => [r.filename, r.etag]))), !isCalendar || resourceAccess("calendar", cal, user.id, true))));
       const hrefs = find(report, "href").map(String);
       let selected = resources;
       if (hrefs.length) selected = resources.filter((r) => hrefs.some((h) => new URL(h, "http://dav.invalid").pathname === collection + encodeURIComponent(r.filename)));

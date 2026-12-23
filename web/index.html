@@ -96,8 +96,10 @@
         <button id="calNext" class="ghost icoonknop" aria-label="Volgende maand"><i data-icoon="rechts"></i></button>
         <button id="calToday" class="ghost">Vandaag</button>
         <span class="grow"></span>
+        <button type="button" id="calList" class="ghost" data-agendas><i data-icoon="agenda"></i>Agenda's</button>
         <button id="newEvent" class="primary" aria-label="Afspraak maken"><i data-icoon="plus"></i><span>Afspraak</span></button>
       </div>
+      <div id="calInvites"></div>
       <div class="cal-grid" id="calGrid"></div>
       <div id="dayList" class="day-list"></div>
     </main>
@@ -112,10 +114,12 @@
           <option value="favorites">Favorieten</option>
           <option value="videos">Video's</option>
         </select>
-        <select id="albumFilter" aria-label="Album"><option value="">Alle albums</option></select>
+        <button type="button" id="albumButton" class="ghost"><i data-icoon="foto"></i>Albums</button>
         </div>
-        <label class="primary upload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
+        <label class="primary upload" id="photoUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
       </div>
+      <div id="photoInvites"></div>
+      <div id="albumBar" class="files-head" hidden></div>
       <p id="uploadStatus" class="muted"></p>
       <div id="photoGrid" class="photo-grid"></div>
       <div id="photoSentinel"></div>
@@ -371,7 +375,7 @@
       </section>
 
       <section class="settings-sec" data-sec="gebruikers" hidden>
-        <header class="sec-head"><h2>Gebruikers</h2><p class="muted">Iedereen in je cloud heeft een eigen mailadres, agenda en foto's. Niemand kan bij die van een ander, ook jij niet.</p></header>
+        <header class="sec-head"><h2>Gebruikers</h2><p class="muted">Iedereen in je cloud heeft een eigen mailadres, agenda en foto's. Niemand kan bij die van een ander, ook jij niet, tenzij iemand zelf iets deelt.</p></header>
         <p id="usersLimit" class="muted"></p>
         <ul id="userList" class="user-list"></ul>
         <form id="userForm" class="form">
@@ -484,7 +488,7 @@
   <dialog id="photoDlg" class="viewer">
     <div class="viewer-bar">
       <button id="pvPrev" class="ghost icoonknop" aria-label="Vorige foto"><i data-icoon="links"></i></button><span id="pvInfo" class="grow"></span>
-      <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
+      <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><button id="pvAlbum" class="ghost icoonknop" aria-label="In een album zetten"><i data-icoon="map-in"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
       <button id="pvNext" class="ghost icoonknop" aria-label="Volgende foto"><i data-icoon="rechts"></i></button><button id="pvClose" class="ghost icoonknop" aria-label="Sluiten"><i data-icoon="sluit"></i></button>
     </div>
     <div id="pvMedia" class="viewer-media"></div>

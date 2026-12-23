@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
-import { findLogin, getUser } from "./users.js";
+import { findLogin, getUser, listUsers } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
@@ -26,8 +26,22 @@ export function accessiblePhoto(id: unknown, userId: number) {
       a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted')))))`).get(id, userId, userId, userId);
 }
 
+/** Een gedeeld album stopt voor iemand: de foto's die diegene er zelf in zette, gaan er weer uit (ze blijven in zijn eigen foto's). */
+function takeBackPhotos(share: { kind: string; resource_id: number; member_id: number }) {
+  if (share.kind === "album") db.prepare("DELETE FROM album_photos WHERE album_id=? AND photo_id IN (SELECT id FROM photos WHERE user_id=?)").run(share.resource_id, share.member_id);
+}
+
+/** Voor de lijsten met agenda's en albums: van wie iets is, en of de eigenaar het met iemand deelt. */
+export function withSharing<T extends { id: number; ownerId: number }>(kind: SharedKind, rows: T[], userId: number) {
+  const shared = new Set(db.prepare("SELECT DISTINCT resource_id FROM resource_shares WHERE kind=? AND owner_id=? AND status!='declined'").pluck().all(kind, userId) as number[]);
+  const mine = new Map((db.prepare("SELECT resource_id, id FROM resource_shares WHERE kind=? AND member_id=? AND status='accepted'").all(kind, userId) as { resource_id: number; id: string }[]).map((r) => [r.resource_id, r.id]));
+  return rows.map((r) => ({ ...r, shared: r.ownerId === userId && shared.has(r.id), ownerName: r.ownerId === userId ? null : getUser(r.ownerId)?.name ?? "Onbekend", shareId: r.ownerId === userId ? null : mine.get(r.id) ?? null }));
+}
+
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
+  /** Met wie je kunt delen: iedereen met een actief account in deze cloud, behalve jijzelf. */
+  app.get("/api/sharing/people", async (req) => listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })));
   app.get("/api/sharing", async (req) => db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(uid(req), uid(req)).map((s: any) => ({
     ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name,
     name: (db.prepare(`SELECT name FROM ${TABLE[s.kind as SharedKind]} WHERE id=?`).get(s.resource_id) as { name: string } | undefined)?.name ?? "Verwijderd",
@@ -49,11 +63,16 @@ export function sharingRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { accept: boolean } }>("/api/sharing/:id/respond", { schema: { body: object({ accept: { type: "boolean" } }, ["accept"]) } }, async (req, reply) => {
     const row = db.prepare("SELECT * FROM resource_shares WHERE id=? AND member_id=? AND status='invited'").get(req.params.id, uid(req)) as any;
     if (!row || resourceOwner(row.kind, row.resource_id) !== row.owner_id || getUser(row.owner_id)?.status !== "active") return reply.code(404).send({ error: "Uitnodiging bestaat niet meer" });
-    db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
+    db.transaction(() => {
+      db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
+      if (!req.body.accept) takeBackPhotos(row);
+    })();
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {
-    const r = db.prepare("DELETE FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").run(req.params.id, uid(req), uid(req));
-    return r.changes ? { ok: true } : reply.code(404).send({ error: "Niet gevonden" });
+    const row = db.prepare("SELECT * FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").get(req.params.id, uid(req), uid(req)) as { id: string; kind: string; resource_id: number; member_id: number } | undefined;
+    if (!row) return reply.code(404).send({ error: "Niet gevonden" });
+    db.transaction(() => { takeBackPhotos(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); })();
+    return { ok: true };
   });
 }

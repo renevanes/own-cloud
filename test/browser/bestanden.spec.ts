@@ -87,7 +87,7 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
   await page.locator("#filesNew").click(); await page.locator(".files-dlg input").fill("Vakantie"); await page.locator(".files-dlg button.primary").click();
   await row(page, "Vakantie").click(); await expect(page.locator("#filesTitle")).toHaveText("Vakantie"); await put(page, { name: "route.txt", mimeType: "text/plain", buffer: Buffer.from("naar het zuiden") }); await page.locator("#filesUp").click();
   const dlg = page.locator(".files-dlg");
-  await more(page, "Vakantie", "Delen"); await dlg.getByText("Met iemand in je cloud").click(); await dlg.locator("[name=member]").fill("sanne"); await dlg.getByText("Uitnodigen").click();
+  await more(page, "Vakantie", "Delen"); await dlg.getByText("Met iemand in je cloud").click(); await dlg.locator("[name=member]").selectOption("sanne@browser.test"); await dlg.getByText("Uitnodigen").click();
   await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
 
   await more(page, "Vakantie", "Delen"); await dlg.getByText("Met een link").click(); await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Aanzetten").click();
