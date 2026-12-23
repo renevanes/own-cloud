@@ -198,9 +198,10 @@
             </intent-filter>
         </receiver>
         <!-- Account "Eigen Cloud" en de contacten die erbij horen -->
+        <!-- Zichtbaar voor andere apps: anders ziet de contacten-app het account niet als bewaarplek. Alleen Android zelf mag hem gebruiken (AbstractAccountAuthenticator controleert dat). -->
         <service
             android:name=".AccountService"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
             </intent-filter>

@@ -129,8 +129,9 @@ final class CloudApi {
     /** POST/DELETE met JSON (body mag null zijn). Geeft het antwoord terug; een fout van de cloud als IOException met zijn uitleg. */
     Object sendJson(String method, String path, Object body) throws IOException {
         Map<String, String> h = auth();
-        byte[] data = null;
-        if (body != null) { h.put("content-type", "application/json"); data = Bytes.utf8(Json.stringify(body)); }
+        // Ook zonder inhoud altijd JSON sturen: anders zet Android er zelf een formuliertype bij, en dat weigert de cloud (415).
+        h.put("content-type", "application/json");
+        byte[] data = Bytes.utf8(Json.stringify(body != null ? body : Json.obj()));
         Http.Response r = Http.request(method, base + path, h, data, 30_000);
         if (r.status == 401) throw new NotLoggedIn();
         Object res;
