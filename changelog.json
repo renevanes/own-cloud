@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.83",
+    "date": "2026-12-23",
+    "changes": [
+      "Mail: na Versturen heb je tien seconden om het ongedaan te maken. Je bericht staat dan weer open.",
+      "Mail: later versturen, op een moment dat jij kiest. Tot dat moment pas je het nog aan bij Postvak uit.",
+      "Mail: opmaak in je bericht, met vet, cursief, lijsten en links.",
+      "Mail: vaste antwoorden, voor tekst die je vaker stuurt.",
+      "Je agenda heeft nu ook een weekweergave met uren: tik op Week, en op een leeg uur om daar een afspraak te maken",
+      "Je kunt gasten uitnodigen bij een afspraak; ze krijgen bericht als je hem wijzigt of schrapt, en je ziet wie er komt",
+      "Gasten buiten je eigen cloud krijgen pas een uitnodiging als mail naar buiten aan staat; tot die tijd zegt de app dat erbij",
+      "Mail op je telefoon: je mappen staan als kleine icoontjes boven je berichten, dus je wisselt met één tik.",
+      "Tik je naast het mappenmenu, dan klapt het in. Eerst ging er soms een bericht open.",
+      "In de prullenbak en bij spam zijn de knoppen om een bericht terug te zetten op je telefoon weer zichtbaar.",
+      "Beheer in de app: soms mislukte het bewaren van je instellingen als twee onderdelen dat tegelijk deden. Dat is opgelost."
+    ]
+  },
+  {
     "version": "1.82",
     "date": "2026-12-23",
     "changes": [
