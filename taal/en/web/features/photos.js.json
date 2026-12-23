@@ -1,0 +1,21 @@
+{
+ "Kaart": "Map",
+ "Zoek in namen, beschrijving en tekst": "Search names, descriptions and text",
+ "Foto's zoeken": "Search photos",
+ "Foto's met een tag": "Photos with a tag",
+ "Alle tags": "All tags",
+ "Locaties van je foto’s": "Locations of your photos",
+ "Kies een punt om de foto te bekijken. De kaart gebruikt alleen de locatie die al in je foto staat.": "Choose a point to view the photo. The map only uses the location already in your photo.",
+ "Wereldkaart met fotolocaties": "World map with photo locations",
+ "{0} foto's met locatie (maximaal 5000).": "{0} photos with a location (at most 5000).",
+ "Je foto's hebben nog geen locatiegegevens.": "Your photos have no location data yet.",
+ "Tags opslaan": "Save tags",
+ "Tekst herkennen": "Recognise text",
+ "Wacht op tekstherkenning": "Waiting for text recognition",
+ "Tekst wordt herkend": "Recognising text",
+ "Tekst herkend": "Text recognised",
+ "Herkende tekst": "Recognised text",
+ "Tags, bijvoorbeeld personen (komma's ertussen)": "Tags, for example people (separated by commas)",
+ "Tekstherkenning gebeurt op je eigen server.": "Text recognition happens on your own server.",
+ "Tags opgeslagen.": "Tags saved."
+}

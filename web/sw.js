@@ -243,7 +243,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
-  else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/") || PDF.includes(url.pathname))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request) ?? Response.error()));
+  else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/") || PDF.includes(url.pathname))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true }) ?? Response.error()));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });
 self.addEventListener("message", (event) => {

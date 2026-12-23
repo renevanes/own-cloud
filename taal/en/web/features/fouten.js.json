@@ -1,0 +1,22 @@
+{
+ "App liep vast": "App crashed",
+ "App reageerde niet": "App did not respond",
+ "Fout op de achtergrond": "Error in the background",
+ "Fout in een scherm": "Error on a screen",
+ "Scherm: {0}": "Screen: {0}",
+ "{0}, {1}×, laatst {2}\nVersie {3}, {4}, Android {5}\n\n{6}": "{0}, {1}×, last {2}\nVersion {3}, {4}, Android {5}\n\n{6}",
+ "Eén melding wacht": "One report is waiting",
+ "{0} meldingen wachten": "{0} reports are waiting",
+ "{0} nog op versturen.": "{0} to be sent.",
+ "Fouten naar je cloud sturen": "Send errors to your cloud",
+ "· {0} keer": "· {0} times",
+ "· Android {0}": "· Android {0}",
+ "{0}{1} · versie {2}": "{0}{1} · version {2}",
+ "Weghalen": "Remove",
+ "Oudere fouten": "Older errors",
+ "Alles weghalen": "Remove all",
+ "Er ging nog niets mis.": "Nothing has gone wrong yet.",
+ "Loopt de app vast, dan zie je hier wanneer en waarom. Alleen jij ziet dit. Adressen, nummers en bestandsnamen haalt de app eruit.": "If the app crashes, you can see here when and why. Only you can see this. The app removes addresses, numbers and file names.",
+ "Alle fouten weghalen uit je foutlogboek?": "Remove all errors from your error log?",
+ "Kopiëren lukt niet": "Copying failed"
+}

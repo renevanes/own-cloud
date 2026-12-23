@@ -1,0 +1,8 @@
+{
+ "Geannuleerd of niet gelukt. Probeer het opnieuw.": "Cancelled or failed. Try again.",
+ "Deze passkey staat al bij je cloud.": "This passkey is already in your cloud.",
+ "Passkeys werken alleen op het gewone adres van je cloud (met https).": "Passkeys only work on the regular address of your cloud (with https).",
+ "Dit apparaat ondersteunt geen passkeys. Log in met je wachtwoord.": "This device does not support passkeys. Sign in with your password.",
+ "Inloggen met je passkey lukte niet": "Signing in with your passkey failed",
+ "Deze browser is te oud voor passkeys. Werk hem bij en probeer het opnieuw.": "This browser is too old for passkeys. Update it and try again."
+}

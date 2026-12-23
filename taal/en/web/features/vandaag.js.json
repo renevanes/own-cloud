@@ -1,0 +1,18 @@
+{
+ "hele dag": "all day",
+ "herinnering om {0}": "reminder at {0}",
+ "Vandaag niets meer.": "Nothing more today.",
+ "Nu, tot {0}": "Now, until {0}",
+ "Morgen,": "Tomorrow,",
+ "Geen afspraken, vandaag en morgen.": "No appointments, today and tomorrow.",
+ "(geen onderwerp)": "(no subject)",
+ "Geen nieuwe mail.": "No new mail.",
+ "Schrijf er nog bij wat je gaat doen": "Also write what you are going to do",
+ "Eerst aanpassen": "Edit first",
+ "Taak erbij{0}.": "Task added{0}.",
+ "Afspraak erbij: {0}.": "Appointment added: {0}.",
+ "{0} tot {1}": "{0} to {1}",
+ "Maak er een afspraak van": "Make this an appointment",
+ "Maak er een taak van": "Make this a task",
+ "Alles": "All"
+}

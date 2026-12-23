@@ -223,7 +223,7 @@ const bronRegel = (f) => `<span class="sv-bron">${f.zelf ? "Volgens de aanbieder
 const feit = (kop, f) => (f ? `<dt>${esc(kop)}</dt><dd>${esc(f.tekst)}${bronRegel(f)}</dd>` : "");
 
 /** Op een breed scherm staat naast de eigenaar ook waar de datacenters zijn en het niveau van de EU-toets. */
-const breed = (a) => { const n = a.keuren.find((k) => k.niveau)?.niveau; return `<span class="sv-breed"> · datacenters ${a.buiten === null ? "onbekend" : a.buiten.length ? "ook buiten de EU" : "alleen in Europa"}${n ? ` · EU-toets ${n} van 4` : ""}</span>`; };
+const breed = (a) => { const n = a.keuren.find((k) => k.niveau)?.niveau; return `<span class="sv-breed"> · datacenters ${a.buiten === null ? "niet bekend" : a.buiten.length ? "ook buiten de EU" : "alleen in Europa"}${n ? ` · EU-toets ${n} van 4` : ""}</span>`; };
 
 /** Een regel in een lijst: naam, een korte tweede regel en het oordeel. */
 export function rij(id, sub) {

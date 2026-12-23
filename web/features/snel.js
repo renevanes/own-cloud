@@ -5,6 +5,9 @@
  * Wat niet met zekerheid een datum of tijd is, blijft gewoon in de titel staan. Het scherm laat altijd eerst zien wat ervan
  * gemaakt wordt, dus bij twijfel ("3 uur") mag hier de waarschijnlijkste keuze staan (15.00).
  */
+// taal: niet vertalen (een zin lezen gaat per taal anders)
+import { leesEngels } from "./snel-en.js";
+
 const pad = (n) => String(n).padStart(2, "0");
 const dagVan = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const MAANDEN = ["jan(?:uari)?", "feb(?:ruari)?", "mrt|maart", "apr(?:il)?", "mei", "juni?", "juli?", "aug(?:ustus)?", "sept?(?:ember)?", "okt(?:ober)?", "nov(?:ember)?", "dec(?:ember)?"];
@@ -114,7 +117,13 @@ export function lees(invoer, nu = new Date()) {
       || pak(`(?:om\\s+(${WOORDUUR})(?:\\s*uur)?|(${WOORDUUR.replace("een|één|", "")})\\s*uur)`, (a, b) => { const u = getal(a ?? b); tijd = { u, m: 0, open: u < 12 }; });
   }
 
-  // Samenvoegen tot een dag en een moment
+  return maakPlan({ rest, datum, deel, tijd, eind, duur, moment, herhaal, soort, herinner, weekdag, echtVandaag: /vandaag|van(?:ochtend|morgen|middag|avond)/i.test(invoer) }, nu);
+}
+
+/** Wat er in de zin stond, samengevoegd tot een dag en een moment. Voor elke taal hetzelfde (snel-en.js). */
+export function maakPlan({ rest, datum, deel, tijd, eind, duur, moment, herhaal, soort, herinner, weekdag, echtVandaag }, nu) {
+  const dag = (plus) => new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + plus);
+  const eerstvolgende = (n, vandaagMag = false) => { const plus = (n - nu.getDay() + 7) % 7; return dag(plus || (vandaagMag ? 0 : 7)); };
   const op = (d, min) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime();
   if (weekdag !== null && !datum) datum = eerstvolgende(weekdag, !!tijd || !!herhaal);
   let start = null, minuten = tijd && opDagdeel(tijd, deel);
@@ -123,7 +132,7 @@ export function lees(invoer, nu = new Date()) {
     const basis = datum ?? dag(0), isNu = basis.getTime() === dag(0).getTime();
     if (isNu && weekdag === null && op(basis, minuten) <= nu && tijd.open && !deel && minuten < 720 && op(basis, minuten + 720) > nu) minuten += 720;
     datum = basis; start = op(basis, minuten);
-    if (start <= nu && isNu && (weekdag !== null || !/vandaag|van(?:ochtend|morgen|middag|avond)/i.test(invoer))) { datum = weekdag !== null ? dag(7) : dag(1); start = op(datum, minuten); }
+    if (start <= nu && isNu && (weekdag !== null || !echtVandaag)) { datum = weekdag !== null ? dag(7) : dag(1); start = op(datum, minuten); }
   } else if (herhaal && !datum) datum = dag(0);
   if (herhaal === "werkdag") while ([0, 6].includes(datum.getDay())) { datum = new Date(datum.getFullYear(), datum.getMonth(), datum.getDate() + 1); if (start !== null) start = op(datum, minuten); }
 
@@ -139,13 +148,13 @@ export function lees(invoer, nu = new Date()) {
   soort ??= tijd && !herinner ? "afspraak" : "taak";
 
   let titel = rest.replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim().replace(/^[,;:.\s-]+|[,;:\s-]+$/g, "");
-  if (herinner) titel = titel.replace(/^(?:om te|aan|om|dat ik|dat)\s+/i, "");
+  if (herinner) titel = titel.replace(/^(?:om te|aan|om|dat ik|dat|to|about|that I|that)\s+/i, "");
   if (/^\p{Ll}(?!\p{Lu})/u.test(titel)) titel = titel[0].toUpperCase() + titel.slice(1);
   return { soort, titel, datum: datum ? dagVan(datum) : null, start, eind: tot, herhaal, herinnering: herinnering !== null && herinnering > nu.getTime() ? herinnering : null };
 }
 
 /** Van een zin een taak of afspraak; een afspraak zonder dag is er een van vandaag. */
 export function planVan(zin, andere = null) {
-  const p = lees(zin), soort = andere ?? p.soort;
+  const p = (globalThis.document?.documentElement.lang === "en" ? leesEngels : lees)(zin), soort = andere ?? p.soort;
   return { ...p, soort, datum: p.datum ?? (soort === "afspraak" ? dagVan(new Date()) : null) };
 }

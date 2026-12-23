@@ -95,7 +95,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     uitleg.hidden = !veld.value.trim(); if (uitleg.hidden) { andere = null; return; }
     const p = plan(), w = wanneer(p);
     uitleg.innerHTML = `${icoon(p.soort === "taak" ? "taken" : "agenda")}<span class="grow"><b>${p.soort === "taak" ? "Taak" : "Afspraak"}${w ? `: ${esc(w)}` : ""}</b><small>${esc(p.titel || "Schrijf er nog bij wat je gaat doen")}</small></span>
-      <button type="button" class="ghost" data-wissel aria-label="Maak er een ${p.soort === "taak" ? "afspraak" : "taak"} van">${p.soort === "taak" ? "Afspraak" : "Taak"}</button><button type="button" class="ghost icoonknop" data-aanpassen aria-label="Eerst aanpassen">${icoon("schrijf")}</button>`;
+      <button type="button" class="ghost" data-wissel aria-label="${p.soort === "taak" ? "Maak er een afspraak van" : "Maak er een taak van"}">${p.soort === "taak" ? "Afspraak" : "Taak"}</button><button type="button" class="ghost icoonknop" data-aanpassen aria-label="Eerst aanpassen">${icoon("schrijf")}</button>`;
   }
   const leegmaken = () => { form.reset(); toonPlan(); };
   veld.oninput = toonPlan;

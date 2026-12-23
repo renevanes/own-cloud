@@ -27,6 +27,7 @@ COPY package.json ./
 COPY motor ./motor
 COPY web ./web
 COPY web-dienst ./web-dienst
+COPY taal ./taal
 # Android-app voor de eerste installatie vanaf je eigen cloud (door de CI gevuld; leeg = geen download)
 COPY app-dist ./app-dist
 # Versie (de CI geeft "<package.json-versie>.<bouwnummer>" mee); servers vergelijken hiermee voor updates.
