@@ -58,14 +58,17 @@ export function getUser(id: number): User | null {
   return r && r.status !== "removed" ? fromRow(r) : null;
 }
 
-/** Alle gebruikers (zonder verwijderde), eigenaar eerst. */
+/** Een extra postvak staat ook in users, maar is geen mens: nooit om op in te loggen, uit te nodigen of mee te tellen. */
+const MENS = "status != 'removed' AND id NOT IN (SELECT user_id FROM postvakken)";
+
+/** Alle gebruikers (zonder verwijderde en zonder extra postvakken), eigenaar eerst. */
 export function listUsers(): User[] {
-  const rows = db.prepare("SELECT * FROM users WHERE status != 'removed' ORDER BY id").all() as UserRow[];
+  const rows = db.prepare(`SELECT * FROM users WHERE ${MENS} ORDER BY id`).all() as UserRow[];
   return [ownerUser(), ...rows.map(fromRow)];
 }
 
 export function hasExtraUsers(): boolean {
-  return !!db.prepare("SELECT 1 FROM users WHERE status != 'removed' LIMIT 1").get();
+  return !!db.prepare(`SELECT 1 FROM users WHERE ${MENS} LIMIT 1`).get();
 }
 
 /**
@@ -81,6 +84,17 @@ export function recipientUser(address: string): number | null {
   return r.id;
 }
 
+const LOCALPART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
+/** Adressen die bij de eigenaar blijven (meldingen van andere mailservers, DMARC-rapporten, …). */
+const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "noreply", "no-reply", "dmarc", "root", "admin", "security"]);
+/** Waarom een nieuw adres (deel vóór de @) niet kan, of null. */
+export function adresFout(localpart: string): string | null {
+  if (!LOCALPART.test(localpart)) return "Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje";
+  if (RESERVED.has(localpart)) return `${localpart}@${mailDomain()} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.`;
+  if (localpart === ownerUser().localpart || db.prepare("SELECT 1 FROM users WHERE localpart = ?").get(localpart)) return `${localpart}@${mailDomain()} is al in gebruik`;
+  return null;
+}
+
 /** Inloggen met naam, deel vóór de @ of het hele adres. */
 export function findLogin(login: string): User | null {
   const l = login.trim().toLowerCase();
@@ -88,7 +102,7 @@ export function findLogin(login: string): User | null {
   const owner = ownerUser();
   if (l === owner.address || l === owner.localpart || l === owner.name.toLowerCase()) return owner;
   const local = l.includes("@") ? (l.endsWith("@" + mailDomain()) || config.mailDomains.includes(l.split("@")[1]) ? l.split("@")[0] : null) : l;
-  const rows = db.prepare("SELECT * FROM users WHERE status != 'removed'").all() as UserRow[];
+  const rows = db.prepare(`SELECT * FROM users WHERE ${MENS}`).all() as UserRow[];
   const r = rows.find((x) => x.localpart === local) ?? (!l.includes("@") ? rows.find((x) => x.name.toLowerCase() === l) : undefined);
   return r ? fromRow(r) : null;
 }
@@ -103,7 +117,7 @@ export function maxUsers(): number {
 
 /** Telt mee voor de limiet: iedereen behalve verwijderde gebruikers (ook uitgeschakelde en uitgenodigde). */
 export function countUsers(): number {
-  return 1 + (db.prepare("SELECT COUNT(*) AS n FROM users WHERE status != 'removed'").get() as { n: number }).n;
+  return 1 + (db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${MENS}`).get() as { n: number }).n;
 }
 
 export function limitMessage(n: number) {
@@ -174,6 +188,12 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM settings WHERE key = ?").run(`storage_limit:${userId}`);
     for (const table of ["file_links", "files", "faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+    // Extra postvakken: een vertrokken lid gaat eruit; blijft er niemand over, dan gaat het postvak naar de eigenaar.
+    const boxes = db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(userId) as number[];
+    db.prepare("DELETE FROM postvak_leden WHERE user_id = ? OR postvak_id = ?").run(userId, userId);
+    for (const id of boxes) if (!db.prepare("SELECT 1 FROM postvak_leden WHERE postvak_id = ?").get(id)) db.prepare("INSERT INTO postvak_leden (postvak_id, user_id, notify, created) VALUES (?,?,1,?)").run(id, OWNER_ID, Date.now());
+    db.prepare("DELETE FROM postvakken WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM mail_sent_by WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);
     db.prepare("DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);
     const c = {
       messages: db.prepare("DELETE FROM messages WHERE user_id = ?").run(userId).changes,

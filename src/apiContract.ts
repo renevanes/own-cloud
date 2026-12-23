@@ -13,7 +13,7 @@ const date = integer(-2_208_988_800_000, 7_258_118_400_000);
 const event = { title: string(1000), description: nullableText, location: nullableText, start: date, end: date,
   calendar_id: integer(1), all_day: boolean, tz: { ...string(100), type: ["string", "null"] }, rrule: nullableText, reminder_min: { ...integer(0, 525600), type: ["integer", "null"] } };
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
-  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1),
+  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1),
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
 const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["days", "label"]);
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
@@ -42,10 +42,10 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "PUT /api/settings": { body: object({ mailFrom: string(320), alertEmail: string(320), spfExtra: string(2000), relay: { anyOf: [object({ host: { ...string(255), minLength: 1 }, port: integer(1, 65535), user: string(320), password: string(1024), secure: { type: "boolean" } }, ["host", "port"]), { type: "null" }] } }) },
   "POST /api/settings/test-mail": { body: object({ to: string(320) }) },
   "POST /api/health/fix": { body: object({ action: string(120) }, ["action"]) },
-  "PUT /api/gmail": { body: object({ scope: mailScope, mode: { enum: ["uit", "naast", "vangnet"] }, address: string(320), password: string(1024), sendViaGmail: { type: "boolean" }, copySent: { type: "boolean" }, copyToInbox: { type: "boolean" }, calendars: list(object({ url: string(2000), name: string(120) }, ["url", "name"]), 100) }) },
+  "PUT /api/gmail": { body: object({ scope: mailScope, mode: { enum: ["uit", "naast", "vangnet"] }, address: string(320), password: string(1024), sendViaGmail: { type: "boolean" }, apart: boolean, copySent: { type: "boolean" }, copyToInbox: { type: "boolean" }, calendars: list(object({ url: string(2000), name: string(120) }, ["url", "name"]), 100) }) },
   "POST /api/gmail/test": { body: object({ scope: mailScope, address: string(320), password: string(1024) }) },
   "POST /api/mail-kopie": { body: object({ provider: string(30), address: string(320), password: string(1024), host: string(255) }, ["provider", "address", "password"]) },
-  "PATCH /api/mail-kopie/:id": { body: object({ on: boolean, days: integer(0, 36_500), folder: string(1000), password: string(1024) }) },
+  "PATCH /api/mail-kopie/:id": { body: object({ on: boolean, apart: boolean, days: integer(0, 36_500), folder: string(1000), password: string(1024) }) },
   "POST /api/mail-kopie/microsoft": { body: object({ address: string(320), appId: string(100), source: string(40) }, ["address"]) },
   "POST /api/import/uploads": { body: object({ name: string(255), size: integer(1, 1024 * 1024 * 1024 * 1024) }, ["name", "size"]) },
   "POST /api/import/start": { body: object({ ids: list({ type: "string", pattern: "^[0-9a-f]{16}$" }, 100) }) },
@@ -62,6 +62,9 @@ export function installApiSchemas(app: FastifyInstance) {
     const method = Array.isArray(route.method) ? route.method[0] : route.method;
     const schema = API_SCHEMAS[`${method} ${route.url}`];
     if (schema) route.schema = { ...schema, ...route.schema };
+    // Elk mailverzoek mag over een extra postvak gaan (src/postvakken/toegang.ts); de toegang zelf regelt requireAuth.
+    const query = (route.schema as { querystring?: { properties?: Record<string, unknown> } } | undefined)?.querystring;
+    if (route.url.startsWith("/api/mail/") && query?.properties) route.schema = { ...route.schema, querystring: { ...query, properties: { ...query.properties, postvak: string(20) } } };
   });
   app.addHook("preValidation", async (req, reply) => {
     const path = req.routeOptions.url ?? "";

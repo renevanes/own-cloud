@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { storeRawMessage } from "./store.js";
 import { getSetting } from "../db.js";
 import { OWNER_ID, getUser, listUsers } from "../users.js";
+import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
 
 export interface OutgoingMail {
@@ -23,6 +24,8 @@ export interface OutgoingMail {
   calendarReply?: string;
   /** Automatisch bericht: geen kopie in Verzonden. */
   auto?: boolean;
+  /** Wie dit namens een gedeeld postvak verstuurt. */
+  by?: number;
 }
 
 /** Instellingen uit de app gaan voor omgevingsvariabelen. */
@@ -50,7 +53,7 @@ export function senderFor(userId: number): { from: string; relay: string } {
   const s = mailSettings();
   if (userId === OWNER_ID) return s;
   const u = getUser(userId);
-  if (!u?.address) throw new Error("Onbekende gebruiker");
+  if (!u?.address) throw Object.assign(new Error("Vanuit dit postvak kun je niet versturen"), { statusCode: 400 });
   let relay = s.relay;
   const prev = getSetting("gmail_prev_send");
   if (prev !== undefined) { try { relay = (JSON.parse(prev) as { relay?: string | null }).relay ?? config.smtpRelay; } catch { relay = config.smtpRelay; } }
@@ -162,7 +165,7 @@ export async function isLocalRecipient(recipient: string): Promise<boolean> {
   if (gmailMode() === "naast") return false;
   const [local, domainName] = recipient.toLowerCase().split("@");
   const name = local.replace(/\+.*$/, "");
-  return config.mailDomains.includes(domainName) && listUsers().some((u) => u.status !== "disabled" && u.localpart === name);
+  return config.mailDomains.includes(domainName) && (!!postvakOpAdres(name) || listUsers().some((u) => u.status !== "disabled" && u.localpart === name));
 }
 
 async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {

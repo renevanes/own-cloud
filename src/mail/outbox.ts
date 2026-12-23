@@ -32,11 +32,11 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const from = senderFor(userId).from;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
   const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
-  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto }, recipients, messageId, userId, hash);
+  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined }, recipients, messageId, userId, hash);
 }
 
 /** Een kant-en-klaar bericht (bijvoorbeeld uit een mailprogramma) in het postvak uit zetten. */
-export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex")) {
+export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean; by?: number }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex")) {
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
@@ -51,7 +51,8 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
     fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, raw, { mode: 0o600 }); fsyncFile(file);
     const id = crypto.randomUUID(), now = Date.now();
     db.transaction(() => {
-      countMailOut(userId, outside);
+      // Een gedeeld postvak geeft niemand een extra portie: de limiet geldt per mens.
+      countMailOut(summary.by ?? userId, outside);
       db.prepare("INSERT INTO mail_outbox (id,user_id,request_hash,mail,raw_path,message_id,status,created,updated,size) VALUES (?,?,?,?,?,?,'queued',?,?,?)")
         .run(id, userId, hash, JSON.stringify(summary), relData(file), messageId, now, now, raw.length);
       const ins = db.prepare("INSERT INTO mail_delivery (outbox_id,address,status,updated) VALUES (?,?,'pending',?)");
@@ -72,7 +73,7 @@ export async function processOutbox(id: string) {
     if (!row || !["queued", "retry", "processing"].includes(row.status)) return;
     if (getUser(row.user_id)?.status !== "active") return;
     const file = await ensureLocal(row.raw_path); if (!file) return;
-    const raw = fs.readFileSync(file), info = JSON.parse(row.mail) as { from: string; auto?: boolean };
+    const raw = fs.readFileSync(file), info = JSON.parse(row.mail) as { from: string; auto?: boolean; by?: number };
     const deliveries = db.prepare("SELECT address,status,attempts,error FROM mail_delivery WHERE outbox_id=?").all(id) as Delivery[];
     for (const d of deliveries) {
       if (!runtime.isLeader() || getUser(row.user_id)?.status !== "active" || !db.prepare("SELECT 1 FROM mail_outbox WHERE id=?").get(id)) return;
@@ -102,6 +103,7 @@ export async function processOutbox(id: string) {
     const status = all.every((x) => x.status === "sent") ? "sent" : all.some((x) => x.status === "uncertain") ? "uncertain" : all.some((x) => ["pending", "retry"].includes(x.status)) ? "retry" : "failed";
     let sentId = row.sent_id;
     if (!info.auto && all.some((x) => x.status === "sent") && !sentId) sentId = await storeRawMessage(raw, { folder: "sent", isRead: true, userId: row.user_id });
+    if (info.by && sentId && !row.sent_id) db.prepare("INSERT OR IGNORE INTO mail_sent_by (message_id, user_id) VALUES (?,?)").run(sentId, info.by);
     db.prepare("UPDATE mail_outbox SET status=?,sent_id=COALESCE(sent_id,?),updated=?,next_attempt=? WHERE id=?")
       .run(status, sentId, Date.now(), Date.now() + Math.min(6 * 3600e3, 30_000 * 2 ** Math.min(row.attempts, 10)), id);
   });

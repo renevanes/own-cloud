@@ -7,6 +7,7 @@ import { requireAuth, uid } from "./auth.js";
 import { object, string } from "./apiContract.js";
 import { runtime } from "./cluster/runtime.js";
 import { config } from "./config.js";
+import { wieMelden } from "./postvakken/toegang.js";
 import { privateIp } from "./net.js";
 
 /**
@@ -115,7 +116,7 @@ const lastSent = new Map<number, number>();
 export function notifyNewMail(userIds: number[]) {
   if (!runtime.isLeader() || blocked()) return;
   const now = Date.now();
-  for (const id of new Set(userIds)) {
+  for (const id of new Set(userIds.flatMap(wieMelden))) {
     if ((lastSent.get(id) ?? 0) > now - 20_000) continue;
     lastSent.set(id, now);
     const subs = db.prepare("SELECT id,user_id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id = ? AND failures < 50").all(id) as Sub[];

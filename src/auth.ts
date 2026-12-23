@@ -10,6 +10,7 @@ import { checkRateLimit } from "./security/rateLimit.js";
 import { VERSION } from "./version.js";
 import { ingelogd, noteer } from "./security/logboek.js";
 import { strafpunt } from "./security/blokkade.js";
+import { kiesPostvak } from "./postvakken/toegang.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
 
 const SESSION_DAYS = 30;
@@ -18,6 +19,8 @@ declare module "fastify" {
   interface FastifyRequest {
     /** Ingelogde gebruiker (gezet door requireAuth). 1 = eigenaar. */
     userId?: number;
+    /** De mens achter dit verzoek. Alleen bij mail kan userId een extra postvak zijn (src/postvakken/toegang.ts). */
+    personId?: number;
     sessionId?: string;
   }
 }
@@ -128,7 +131,10 @@ export function tokenFrom(req: FastifyRequest): string | undefined {
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   const id = tokenUser(tokenFrom(req));
   if (id === null) return reply.code(401).send({ error: "Niet ingelogd" });
-  req.userId = id;
+  const box = kiesPostvak(id, req.url);
+  if (box === null) return reply.code(404).send({ error: "Dit postvak bestaat niet meer, of je hebt er geen toegang meer toe" });
+  req.userId = box;
+  req.personId = id;
   const parts = tokenFrom(req)!.split(".");
   if (parts.length === 4) req.sessionId = parts[2];
   if (req.sessionId && runtime.isLeader() && !runtime.featuresBlocked()) {
@@ -150,6 +156,9 @@ export function uid(req: FastifyRequest): number {
   if (req.userId === undefined) throw Object.assign(new Error("Niet ingelogd"), { statusCode: 401 });
   return req.userId;
 }
+
+/** De ingelogde mens, ook als het verzoek over een extra postvak gaat. */
+export const persoon = (req: FastifyRequest): number => req.personId ?? uid(req);
 
 export function setSessionCookie(reply: FastifyReply, token: string) {
   reply.setCookie("session", token, {
