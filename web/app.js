@@ -1012,6 +1012,7 @@ function renderMeer() {
       row("Taken", { icon: "taken", href: "#taken" }),
       row("Notities", { icon: "notitie", href: "#notities" }),
       row("Contacten", { icon: "contacten", href: "#contacten" }),
+      row("Kluis", { icon: "slot", href: "/kluis/", sub: "Bestanden en notities die alleen jij kunt openen" }),
       has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
