@@ -15,6 +15,7 @@ const event = { title: string(1000), description: nullableText, location: nullab
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
   subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1),
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
+const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["days", "label"]);
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/login": { body: object({ password: string(1024), user: string(320), email: string(320), code: string(100) }, ["password"]) },
   "POST /api/mail/send": { body: mailInput },
@@ -41,8 +42,11 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "PUT /api/settings": { body: object({ mailFrom: string(320), alertEmail: string(320), spfExtra: string(2000), relay: { anyOf: [object({ host: { ...string(255), minLength: 1 }, port: integer(1, 65535), user: string(320), password: string(1024), secure: { type: "boolean" } }, ["host", "port"]), { type: "null" }] } }) },
   "POST /api/settings/test-mail": { body: object({ to: string(320) }) },
   "POST /api/health/fix": { body: object({ action: string(120) }, ["action"]) },
-  "PUT /api/gmail": { body: object({ mode: { enum: ["uit", "naast", "vangnet"] }, address: string(320), password: string(1024), sendViaGmail: { type: "boolean" }, copySent: { type: "boolean" }, copyToInbox: { type: "boolean" }, calendars: list(object({ url: string(2000), name: string(120) }, ["url", "name"]), 100) }) },
-  "POST /api/gmail/test": { body: object({ address: string(320), password: string(1024) }) },
+  "PUT /api/gmail": { body: object({ scope: mailScope, mode: { enum: ["uit", "naast", "vangnet"] }, address: string(320), password: string(1024), sendViaGmail: { type: "boolean" }, copySent: { type: "boolean" }, copyToInbox: { type: "boolean" }, calendars: list(object({ url: string(2000), name: string(120) }, ["url", "name"]), 100) }) },
+  "POST /api/gmail/test": { body: object({ scope: mailScope, address: string(320), password: string(1024) }) },
+  "POST /api/mail-kopie": { body: object({ provider: string(30), address: string(320), password: string(1024), host: string(255) }, ["provider", "address", "password"]) },
+  "PATCH /api/mail-kopie/:id": { body: object({ on: boolean, days: integer(0, 36_500), folder: string(1000), password: string(1024) }) },
+  "POST /api/mail-kopie/microsoft": { body: object({ address: string(320), appId: string(100), source: string(40) }, ["address"]) },
   "POST /api/import/uploads": { body: object({ name: string(255), size: integer(1, 1024 * 1024 * 1024 * 1024) }, ["name", "size"]) },
   "POST /api/import/start": { body: object({ ids: list({ type: "string", pattern: "^[0-9a-f]{16}$" }, 100) }) },
   "GET /api/mail/messages": { querystring: object({ folder: string(30), q: string(1000), label: string(1000), starred: string(5), before: integer(), beforeId: integer(1), limit: integer(1, 200) }) },
@@ -50,7 +54,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
 };
 
 export function ownerOnly(path: string, method: string) {
-  return /^\/api\/(?:users|admin|gmail|cluster)(?:\/|$)/.test(path) || path === "/api/health/fix" || method === "PUT" && ["/api/settings", "/api/mail/filter", "/api/assistent/model"].includes(path) || path === "/api/settings/test-mail";
+  return /^\/api\/(?:users|admin|gmail|mail-kopie|cluster)(?:\/|$)/.test(path) || path === "/api/health/fix" || method === "PUT" && ["/api/settings", "/api/mail/filter", "/api/assistent/model"].includes(path) || path === "/api/settings/test-mail";
 }
 export function installApiSchemas(app: FastifyInstance) {
   app.addHook("onRoute", (route) => {
