@@ -149,6 +149,24 @@ export function migrateFeatures(db: Database.Database) {
       seen INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS app_errors_user ON app_errors(user_id, at);
+  ` }, { id: 10, name: "Bestanden", sql: `
+    CREATE TABLE IF NOT EXISTS files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+      parent_id INTEGER,                    -- de map waar het in staat; NULL = bovenste niveau
+      is_folder INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL,
+      size INTEGER NOT NULL DEFAULT 0, sha256 TEXT, path TEXT,
+      created INTEGER NOT NULL, updated INTEGER NOT NULL,
+      deleted_at INTEGER, trash_root INTEGER -- prullenbak: met welk item dit is weggegooid (zichzelf of een map erboven)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS files_name ON files(user_id, COALESCE(parent_id, 0), name) WHERE deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_parent ON files(user_id, parent_id);
+    CREATE INDEX IF NOT EXISTS files_path ON files(path);
+    CREATE INDEX IF NOT EXISTS files_trash ON files(trash_root);
+    CREATE TABLE IF NOT EXISTS file_links (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, file_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+      password_hash TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0, last_opened INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS file_links_file ON file_links(file_id);
   ` }, { id: 11, name: "Gemak in mail en agenda", sql: `
     CREATE TABLE IF NOT EXISTS mail_prefs (
       user_id INTEGER PRIMARY KEY, signature TEXT NOT NULL DEFAULT '', away_on INTEGER NOT NULL DEFAULT 0,

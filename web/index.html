@@ -52,6 +52,7 @@
         <button data-tab="mail" class="active"><i data-icoon="mail"></i><span>Mail</span></button>
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
         <button data-tab="fotos"><i data-icoon="foto"></i><span>Foto's</span></button>
+        <button data-tab="bestanden"><i data-icoon="map"></i><span>Bestanden</span></button>
         <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
         <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
@@ -118,6 +119,27 @@
       <p id="uploadStatus" class="muted"></p>
       <div id="photoGrid" class="photo-grid"></div>
       <div id="photoSentinel"></div>
+    </main>
+
+    <!-- BESTANDEN -->
+    <main id="tab-bestanden" class="tab" hidden>
+      <div class="files-head">
+        <button type="button" id="filesUp" class="ghost icoonknop" aria-label="Terug" hidden><i data-icoon="links"></i></button>
+        <h2 id="filesTitle">Bestanden</h2>
+        <button type="button" id="filesTrash" class="ghost icoonknop" aria-label="Prullenbak"><i data-icoon="prullenbak"></i></button>
+        <button type="button" id="filesEmpty" class="ghost danger" hidden>Legen</button>
+        <button type="button" id="filesNew" class="ghost" aria-label="Nieuwe map"><i data-icoon="map-erbij"></i><span>Nieuwe map</span></button>
+        <label class="primary upload" id="filesUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="filesInput" multiple hidden aria-label="Bestanden uploaden"></label>
+      </div>
+      <div class="files-tools">
+        <input type="search" id="filesSearch" placeholder="Zoeken in bestanden" aria-label="Zoeken in bestanden">
+        <select id="filesSort" aria-label="Volgorde"><option value="naam">Op naam</option><option value="nieuw">Nieuwste eerst</option><option value="groot">Grootste eerst</option></select>
+      </div>
+      <nav id="filesPath" class="files-path" aria-label="Waar je bent"></nav>
+      <p id="filesNote" class="muted" hidden></p>
+      <div id="filesBusy" class="files-busy" role="status" hidden></div>
+      <ul id="fileList" class="file-list"></ul>
+      <div class="files-pager" id="filesPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>
 
     <!-- NODES -->
@@ -312,7 +334,7 @@
       </section>
 
       <section class="settings-sec" data-sec="tijdmachine" hidden>
-        <header class="sec-head"><h2>Tijdmachine</h2><p class="muted">Haal mails, afspraken of foto's terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.</p></header>
+        <header class="sec-head"><h2>Tijdmachine</h2><p class="muted">Haal mails, afspraken, foto's of bestanden terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.</p></header>
         <div id="tmBody"></div>
       </section>
 
@@ -400,7 +422,7 @@
   <dialog id="removeUserDlg" class="dlg">
     <form id="removeUserForm" method="dialog">
       <h3>Gebruiker verwijderen</h3>
-      <p class="note">Hiermee verdwijnen <b>alle mail, agenda's en foto's</b> van <b id="removeWho"></b>. Dat kan niet ongedaan worden gemaakt. Mail naar dit adres komt daarna bij jou binnen.</p>
+      <p class="note">Hiermee verdwijnen <b>alle mail, agenda's, foto's en bestanden</b> van <b id="removeWho"></b>. Dat kan niet ongedaan worden gemaakt. Mail naar dit adres komt daarna bij jou binnen.</p>
       <p class="muted">Wil je alleen dat iemand niet meer kan inloggen? Kies dan <b>Uitschakelen</b>; dan blijft alles bewaard.</p>
       <label>Typ ter bevestiging het adres <b id="removeAddr"></b><input name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
       <p class="error" id="removeError"></p>

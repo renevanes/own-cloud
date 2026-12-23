@@ -49,6 +49,7 @@ export const paths = {
   mailAttachments: path.join(config.dataDir, "mail", "attachments"),
   photoOriginals: path.join(config.dataDir, "photos", "originals"),
   photoThumbs: path.join(config.dataDir, "photos", "thumbs"),
+  files: path.join(config.dataDir, "files"),
 };
 
 for (const p of Object.values(paths).slice(1)) fs.mkdirSync(p, { recursive: true });

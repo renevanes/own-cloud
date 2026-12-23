@@ -184,6 +184,59 @@ input[type=search]:focus { background-color: var(--panel); }
 .viewer-media { flex: 1; display: grid; place-items: center; min-height: 0; }
 .viewer-media img, .viewer-media video { max-width: 100%; max-height: 100%; object-fit: contain; }
 
+/* Bestanden */
+#tab-bestanden { padding: 18px 20px; overflow: auto; }
+#tab-bestanden.over { outline: 2px dashed var(--accent); outline-offset: -8px; }
+.files-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.files-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+.files-tools input { flex: 1; min-width: 0; max-width: 420px; }
+.files-tools select { width: auto; }
+.files-path { display: flex; align-items: center; gap: 4px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 14px; color: var(--muted); }
+.files-path:empty { display: none; }
+.files-path a { color: var(--accent); text-decoration: none; padding: 6px 2px; }
+#filesNote { margin: 4px 0 8px; font-size: 14px; }
+.file-list { list-style: none; margin: 0; padding: 0; }
+.file-list li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.file-list li:last-child { border-bottom: 0; }
+.file-row { flex: 1; min-width: 0; min-height: 57px; justify-content: flex-start; gap: 14px; padding: 6px 4px; text-align: left; font-weight: 400; }
+.file-row:hover { background: var(--sunk); }
+.file-row .grow { min-width: 0; display: grid; gap: 1px; line-height: 1.35; }
+.file-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row .tegel.map { background: var(--accent-soft); color: var(--accent); }
+.file-list .files-empty, .files-acts .files-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 12px; color: var(--muted); text-align: center; border: 0; }
+.files-empty .ic { width: 36px; height: 36px; stroke-width: 1.25; }
+.files-pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
+.files-pager .ghost { background: var(--sunk); }
+.files-busy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px; margin: 4px 0 8px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.files-busy .grow { min-width: 0; overflow-wrap: anywhere; }
+.files-busy .bar { flex: 1 0 100%; height: 5px; border-radius: 3px; background: var(--panel); overflow: hidden; }
+.files-busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.files-dlg { width: min(440px, 94vw); }
+.files-dlg h3 { overflow-wrap: anywhere; }
+.files-dlg .row:has(> h3) { align-items: center; }
+.files-acts { list-style: none; margin: 8px -8px 0; padding: 0; }
+.files-acts.kies { max-height: 46vh; overflow: auto; }
+.files-acts .danger { color: var(--danger); }
+.files-where { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 8px 0 0; }
+.files-name { min-width: 0; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fileViewer iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+.viewer-media.papier { place-items: start stretch; overflow: auto; background: var(--panel); color: var(--text); }
+.viewer-media.papier pre { margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
+.viewer-media.pdf { display: flex; flex-direction: column; }
+.pdf-blad { flex: 1; min-height: 0; width: 100%; overflow: auto; display: grid; place-items: safe center; }
+.pdf-blad canvas { max-width: none; max-height: none; background: #fff; }
+.pdf-balk { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); font-size: 14px; }
+.pdf-balk .ghost { color: #fff; background: #ffffff1c; }
+.files-geen { display: grid; justify-items: center; gap: 12px; padding: 24px; text-align: center; max-width: 340px; }
+.files-geen > .ic { width: 44px; height: 44px; stroke-width: 1.25; }
+@media (max-width: 900px) {
+  #tab-bestanden { padding: 10px 14px; }
+  .files-head h2 { font-size: 20px; }
+  #filesNew { width: 40px; padding: 0; } #filesNew span { display: none; }
+}
+
 /* Dialogen */
 .dlg { border: 0; border-radius: 20px; padding: 22px 24px; width: min(620px, 94vw); max-height: 94vh; background: var(--panel); color: var(--text); box-shadow: var(--shadow-l); }
 .dlg[open] { animation: op .18s ease-out; }

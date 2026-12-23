@@ -13,6 +13,7 @@ import { exportIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { getUser } from "./users.js";
 import { boundedWork } from "./work.js";
+import { pathOf } from "./bestanden/store.js";
 
 const selections = {
   messages: "SELECT * FROM messages WHERE user_id=? ORDER BY id",
@@ -22,6 +23,7 @@ const selections = {
   photos: "SELECT * FROM photos WHERE user_id=?",
   albums: "SELECT * FROM albums WHERE user_id=?",
   albumPhotos: "SELECT ap.* FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE a.user_id=?",
+  files: "SELECT id,parent_id,is_folder,name,size,sha256,created,updated,deleted_at FROM files WHERE user_id=? ORDER BY id",
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
   drafts: "SELECT id,mail,updated FROM mail_drafts WHERE user_id=?",
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
@@ -35,8 +37,8 @@ const selections = {
 };
 export function exportPreview(user: number) {
   const count = (table: string) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id=?`).pluck().get(user) as number;
-  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user) as number;
-  return { messages: count("messages"), events: count("events"), photos: count("photos"), contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
+  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user) as number;
+  return { messages: count("messages"), events: count("events"), photos: count("photos"), files: db.prepare("SELECT COUNT(*) FROM files WHERE user_id=? AND is_folder=0").pluck().get(user) as number, contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
 }
 export function exportRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -84,6 +86,9 @@ export function exportRoutes(app: FastifyInstance) {
       for (const m of copy.prepare("SELECT id,raw_path FROM messages WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) if (m.raw_path) await appendFile(m.raw_path, `mail/${m.id}.eml`);
       for (const a of copy.prepare(selections.attachments).iterate(userId) as Iterable<any>) await appendFile(a.path, `bijlagen/${a.id}-${path.basename(a.filename ?? "bijlage").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 180)}`);
       for (const p of copy.prepare("SELECT id,path,filename FROM photos WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(p.path, `fotos/${p.id}${path.extname(p.filename).replace(/[^a-zA-Z0-9.]/g, "").slice(0, 12)}`);
+      // Bestanden met hun eigen mappen; wat in de prullenbak ligt apart, want daar kunnen namen dubbel zijn.
+      for (const f of copy.prepare("SELECT id,name,path,deleted_at FROM files WHERE user_id=? AND is_folder=0 ORDER BY id").all(userId) as any[])
+        await appendFile(f.path, f.deleted_at ? `bestanden-prullenbak/${f.id}-${f.name}` : `bestanden/${pathOf(copy, f.id).map((p) => p.name).join("/")}`);
       for (const o of copy.prepare("SELECT id,raw_path FROM mail_outbox WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(o.raw_path, `postvak-uit/${o.id}.eml`);
       await metadataDone;
       manifest.unshift({ name: "metadata.json", bytes: metadataBytes, sha256: metadataHash.digest("hex") });

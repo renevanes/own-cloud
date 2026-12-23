@@ -1,0 +1,196 @@
+/**
+ * Bestanden: mappen en documenten, zoals Google Drive.
+ *
+ * Eén tabel (files) met mappen en bestanden. De inhoud staat op schijf onder haar eigen SHA-256 (files/ab/abc…), net als
+ * foto's: daardoor gaan de versleutelde back-up, het kopiëren naar andere servers en de tijdmachine vanzelf goed.
+ * Weggooien zet een item met alles erin in de prullenbak (trash_root = het item waarop je op Verwijderen tikte).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import type Database from "better-sqlite3";
+import { db } from "../db.js";
+import { config, paths } from "../config.js";
+import { blobWritten, relData } from "../blobs.js";
+import { fsyncFile } from "../work.js";
+import { getUser, removeUnreferencedFiles } from "../users.js";
+import { runtime } from "../cluster/runtime.js";
+
+export const BESTANDEN_FEATURE = "bestanden-v1";
+export const TRASH_DAYS = 30;
+const MAX_DEPTH = 40;
+
+export interface FileRow {
+  id: number; user_id: number; parent_id: number | null; is_folder: number; name: string; size: number;
+  sha256: string | null; path: string | null; created: number; updated: number; deleted_at: number | null; trash_root: number | null;
+}
+export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
+
+export const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(BESTANDEN_FEATURE) ? "Je servers worden nog bijgewerkt. Bestanden kan zodra alle dataservers de nieuwste versie draaien." : null);
+
+export const getFile = (id: number) => db.prepare("SELECT * FROM files WHERE id = ?").get(id) as FileRow | undefined;
+export const childByName = (owner: number, parent: number | null, name: string) =>
+  db.prepare("SELECT * FROM files WHERE user_id = ? AND COALESCE(parent_id, 0) = ? AND name = ? AND deleted_at IS NULL").get(owner, parent ?? 0, name.normalize("NFC")) as FileRow | undefined;
+
+/** Een naam die op elke computer een geldige bestandsnaam is; anders een duidelijke fout. */
+export function cleanName(input: string): string {
+  const name = String(input ?? "").normalize("NFC").trim();
+  if (!name || name === "." || name === "..") throw fail(400, "Geef een naam op");
+  if (/[/\\\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)) throw fail(400, "In een naam mag geen / of \\ staan");
+  if (Buffer.byteLength(name) > 240) throw fail(400, "Deze naam is te lang");
+  return name;
+}
+
+/** "verslag.pdf" bestaat al: "verslag (2).pdf". */
+export function freeName(owner: number, parent: number | null, name: string, folder = false, self?: number): string {
+  const ext = folder ? "" : path.extname(name), base = name.slice(0, name.length - ext.length);
+  for (let i = 1; ; i++) {
+    const candidate = i === 1 ? name : `${base} (${i})${ext}`;
+    const taken = childByName(owner, parent, candidate);
+    if (!taken || taken.id === self) return candidate;
+  }
+}
+
+/** Van het bovenste niveau tot en met het item zelf. */
+export function pathOf(source: Database.Database, id: number | null): { id: number; name: string }[] {
+  const out: { id: number; name: string }[] = [], get = source.prepare("SELECT id, name, parent_id FROM files WHERE id = ?");
+  for (let at = id; at !== null && out.length <= MAX_DEPTH * 2;) {
+    const row = get.get(at) as { id: number; name: string; parent_id: number | null } | undefined;
+    if (!row) break;
+    out.unshift({ id: row.id, name: row.name }); at = row.parent_id;
+  }
+  return out;
+}
+
+/** Een item met alles wat erin zit (UNION, zodat zelfs beschadigde gegevens nooit een eindeloze lus geven). */
+const TREE = "WITH RECURSIVE tree(id) AS (SELECT ? UNION SELECT f.id FROM files f JOIN tree t ON f.parent_id = t.id)";
+export function treeIds(id: number): number[] {
+  return (db.prepare(`${TREE} SELECT id FROM tree`).all(id) as { id: number }[]).map((r) => r.id);
+}
+
+/** Hoeveel lagen er onder dit item zitten, het item zelf meegeteld. */
+const height = (id: number) => db.prepare("WITH RECURSIVE t(id, d) AS (SELECT ?, 1 UNION SELECT f.id, t.d + 1 FROM files f JOIN t ON f.parent_id = t.id WHERE t.d < 100) SELECT MAX(d) FROM t").pluck().get(id) as number;
+
+/** Bestaat de map, is hij van deze gebruiker en ligt hij niet in de prullenbak? null = bovenste niveau. */
+export function liveFolder(owner: number, id: number | null): FileRow | null {
+  if (id === null) return null;
+  const f = getFile(id);
+  if (!f || f.user_id !== owner || !f.is_folder || f.deleted_at) throw fail(404, "Deze map bestaat niet meer");
+  return f;
+}
+
+export function createFolder(owner: number, parent: number | null, input: string): FileRow {
+  liveFolder(owner, parent);
+  const name = cleanName(input);
+  if (childByName(owner, parent, name)) throw fail(409, "Er staat hier al iets met deze naam");
+  if (pathOf(db, parent).length >= MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
+  const now = Date.now();
+  return getFile(Number(db.prepare("INSERT INTO files (user_id, parent_id, is_folder, name, created, updated) VALUES (?,?,1,?,?,?)").run(owner, parent, name, now, now).lastInsertRowid))!;
+}
+
+/**
+ * Zet een ontvangen bestand (al op schijf, met bekende hash) in een map. Staat er al iets met die naam:
+ * dezelfde inhoud = niets doen; anders krijgt het nieuwe een volgnummer, of (replace) komt de inhoud ervoor in de plaats.
+ * Alles hierin gebeurt in één keer, zodat opruimen nooit tussen het bestand en zijn rij door kan komen.
+ */
+export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number }, replace = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
+  const { owner, parent, size, sha256 } = meta;
+  if (getUser(owner)?.status !== "active") throw fail(401, "Dit account is niet meer actief");
+  liveFolder(owner, parent);
+  const name = cleanName(meta.name), existing = childByName(owner, parent, name);
+  if (existing && !existing.is_folder && existing.sha256 === sha256 && existing.size === size) { fs.rmSync(tmp, { force: true }); return { file: existing, duplicate: true, replaced: false }; }
+  if (replace && existing?.is_folder) throw fail(409, "Er staat hier al een map met deze naam");
+
+  const dest = path.join(paths.files, sha256.slice(0, 2), sha256), rel = relData(dest);
+  // Zelfde grootte = zelfde inhoud (de naam is de hash); een half bestand na een stroomstoring wordt zo ook hersteld.
+  if (fs.existsSync(dest) && fs.statSync(dest).size === size) fs.rmSync(tmp, { force: true });
+  else { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.renameSync(tmp, dest); }
+  fsyncFile(dest);
+  const now = Date.now(), updated = meta.updated && meta.updated > 0 && meta.updated <= now ? Math.round(meta.updated) : now;
+  const id = db.transaction(() => {
+    blobWritten(rel);
+    if (existing && replace) {
+      db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(size, sha256, rel, updated, existing.id);
+      return existing.id;
+    }
+    return Number(db.prepare("INSERT INTO files (user_id, parent_id, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?)")
+      .run(owner, parent, freeName(owner, parent, name), size, sha256, rel, now, updated).lastInsertRowid);
+  })();
+  if (existing && replace && existing.path) removeUnreferencedFiles([existing.path]);
+  return { file: getFile(id)!, duplicate: false, replaced: !!existing && replace };
+}
+
+export function change(file: FileRow, to: { name?: string; parent?: number | null }): FileRow {
+  const parent = to.parent === undefined ? file.parent_id : to.parent, name = to.name === undefined ? file.name : cleanName(to.name);
+  if (parent !== file.parent_id) {
+    liveFolder(file.user_id, parent);
+    if (file.is_folder && parent !== null && treeIds(file.id).includes(parent)) throw fail(400, "Een map kan niet in zichzelf");
+    if (pathOf(db, parent).length + height(file.id) > MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
+  }
+  const taken = childByName(file.user_id, parent, name);
+  if (taken && taken.id !== file.id) throw fail(409, "Er staat hier al iets met deze naam");
+  db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(parent, name, file.id);
+  return getFile(file.id)!;
+}
+
+export function trash(file: FileRow) {
+  db.prepare(`${TREE} UPDATE files SET deleted_at=?, trash_root=? WHERE deleted_at IS NULL AND id IN (SELECT id FROM tree)`).run(file.id, Date.now(), file.id);
+}
+
+/** Terug naar de oude map, of naar het bovenste niveau als die map er niet meer is. */
+export function restore(file: FileRow): FileRow {
+  if (!file.deleted_at || file.trash_root !== file.id) throw fail(404, "Dit ligt niet in de prullenbak");
+  const parent = file.parent_id === null ? undefined : getFile(file.parent_id);
+  const target = parent && !parent.deleted_at && parent.is_folder ? parent.id : null;
+  db.transaction(() => {
+    db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(target, freeName(file.user_id, target, file.name, !!file.is_folder), file.id);
+    db.prepare("UPDATE files SET deleted_at=NULL, trash_root=NULL WHERE trash_root=?").run(file.id);
+  })();
+  return getFile(file.id)!;
+}
+
+/** Definitief weg. In de back-upopslag blijft de inhoud nog bewaard zolang de tijdmachine terug kan. */
+export function destroy(roots: number[]) {
+  const gone: string[] = [];
+  db.transaction(() => {
+    for (const root of roots) {
+      const ids = treeIds(root);
+      const drop = db.prepare("DELETE FROM files WHERE id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); drop.run(id); }
+    }
+  })();
+  removeUnreferencedFiles(gone);
+}
+
+export function purgeTrash(now = Date.now()) {
+  if (!runtime.isLeader() || blocked()) return;
+  destroy((db.prepare("SELECT id FROM files WHERE trash_root = id AND deleted_at < ?").all(now - TRASH_DAYS * 864e5) as { id: number }[]).map((r) => r.id));
+}
+
+/** Tijdelijke map op dezelfde schijf, zodat een groot bestand daarna alleen van naam verandert. */
+export function uploadDir() {
+  const base = path.join(config.dataDir, "tmp");
+  fs.mkdirSync(base, { recursive: true });
+  return fs.mkdtempSync(path.join(base, "bestand-"));
+}
+/** Na een herstart: half ontvangen bestanden van vóór de herstart weghalen. */
+export function cleanUploads() {
+  const base = path.join(config.dataDir, "tmp");
+  if (fs.existsSync(base)) for (const d of fs.readdirSync(base)) if (d.startsWith("bestand-")) fs.rmSync(path.join(base, d), { recursive: true, force: true });
+}
+
+// ───────── Soorten ─────────
+
+const MIME: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+  mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", oga: "audio/ogg", wav: "audio/wav", flac: "audio/flac", opus: "audio/ogg",
+  pdf: "application/pdf",
+  txt: "text/plain", md: "text/plain", csv: "text/plain", log: "text/plain", ini: "text/plain", json: "text/plain", yml: "text/plain", yaml: "text/plain",
+};
+/**
+ * Wat de browser zelf mag tonen. Alleen soorten die geen eigen code kunnen uitvoeren: een webpagina of SVG die iemand in
+ * Bestanden zet, wordt altijd gedownload en nooit binnen je cloud geopend.
+ */
+export function viewType(name: string): string | null {
+  return MIME[path.extname(name).slice(1).toLowerCase()] ?? null;
+}

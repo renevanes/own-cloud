@@ -251,11 +251,17 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     const evs = (await api(leader.api_url, `/api/events?from=${start - 864e5}&to=${start + 864e5}`, { token })).json;
     const tandarts = evs.find((e: { title: string }) => e.title === "Tandarts");
     const photo = (await api(leader.api_url, "/api/photos", { token })).json[0];
+    // Bestanden: een document in een map, dat daarna echt weg is (map verwijderd en prullenbak geleegd).
+    const folder = (await api(leader.api_url, "/api/bestanden/map", { method: "POST", token, body: { naam: "Belangrijk" } })).json;
+    const fd = new FormData(); fd.append("file", new Blob(["het testament"]), "testament.txt");
+    const up = await (await fetch(`${leader.api_url}/api/bestanden/upload?map=${folder.id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd })).json() as { id: number }[];
     await new Promise((r) => setTimeout(r, 1500)); // zeker na de laatste wijziging
     const before = Date.now();
     await new Promise((r) => setTimeout(r, 1500));
     assert.equal((await api(leader.api_url, `/api/events/${tandarts.id}`, { method: "DELETE", token })).status, 200);
     assert.equal((await api(leader.api_url, `/api/photos/${photo.id}`, { method: "DELETE", token })).status, 200);
+    for (let i = 0; i < 2; i++) assert.equal((await api(leader.api_url, `/api/bestanden/${folder.id}`, { method: "DELETE", token })).status, 200);
+    assert.equal((await api(leader.api_url, `/api/bestanden/${up[0].id}`, { token })).status, 404);
     const info = (await api(leader.api_url, "/api/timemachine", { token })).json;
     assert.equal(info.available, true);
     const prev = await waitFor("voorbeeld", async () => {
@@ -268,9 +274,13 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.equal(ph.reason, "in prullenbak");
     const thumb = await fetch(`${leader.api_url}/api/timemachine/${prev.id}/photos/${photo.id}/thumb`, { headers: { authorization: `Bearer ${token}` } });
     assert.equal(thumb.status, 200);
-    const r = await api(leader.api_url, "/api/timemachine/restore", { method: "POST", token, body: { id: prev.id, events: [ev.uid], photos: [ph.id] } });
+    const r = await api(leader.api_url, "/api/timemachine/restore", { method: "POST", token, body: { id: prev.id, events: [ev.uid], photos: [ph.id], files: [up[0].id] } });
     assert.equal(r.status, 200, r.text);
-    assert.deepEqual(r.json.restored, { messages: 0, events: 1, photos: 1 });
+    assert.deepEqual(r.json.restored, { messages: 0, events: 1, photos: 1, files: 1 });
+    const top = (await api(leader.api_url, "/api/bestanden", { token })).json.items;
+    assert.deepEqual(top.map((f: { naam: string }) => f.naam), ["Belangrijk"], "de map is opnieuw gemaakt");
+    const back = (await api(leader.api_url, `/api/bestanden?map=${top[0].id}`, { token })).json.items[0];
+    assert.equal((await api(leader.api_url, `/api/bestanden/${back.id}/inhoud/x`, { token })).text, "het testament");
     const after = (await api(leader.api_url, `/api/events?from=${start - 864e5}&to=${start + 864e5}`, { token })).json;
     assert.ok(after.some((e: { title: string }) => e.title === "Tandarts"));
     assert.equal((await api(leader.api_url, "/api/photos", { token })).json.length, 1, "foto uit de prullenbak terug");
