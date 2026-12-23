@@ -88,6 +88,22 @@ test("UpCloud: template opzoeken, server in Amsterdam met user_data", async () =
   assert.equal(body.server.user_data, "#!/bin/bash");
 });
 
+test("UpCloud: maandprijs uit centen per uur, verbruik en tegoed in euro, en onbekend als het niet te lezen is", async () => {
+  const { upcloud } = await import("../src/cluster/adapters/upcloud.js");
+  const plan: [RegExp, () => any] = [/GET .*\/plan$/, () => ({ json: { plans: { plan: [{ name: "1xCPU-2GB", core_number: 1, memory_amount: 2048 }] } } })];
+  mock([plan, [/GET .*\/price$/, () => ({ json: { prices: { zone: [{ name: "fi-hel1", "server_plan_1xCPU-2GB": { amount: 1, price: 9 } }, { name: "nl-ams1", "server_plan_1xCPU-2GB": { amount: 1, price: 2.2321 } }] } } })],
+    [/GET .*\/account$/, () => ({ json: { account: { credits: 1234.5 } } })], [/GET .*\/account\/billing\/summary\/2026-12$/, () => ({ json: { currency: "EUR", total_amount: 3.21987 } })]]);
+  assert.equal((await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1"))[0].monthly, 15);
+  assert.deepEqual(await upcloud.servers!.account!({ token: "t" }, "2026-12"), { spent: 3.22, balance: 12.35 });
+  assert.ok(calls.every((c) => (c.method ?? "GET") === "GET"), "alleen lezen");
+  mock([plan, [/GET .*\/(price|account|summary\/.*)$/, () => ({ status: 403, json: {} })]]);
+  assert.equal((await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1"))[0].monthly, null);
+  assert.deepEqual(await upcloud.servers!.account!({ token: "t" }, "2026-12"), { spent: null, balance: null });
+  calls.length = 0;
+  assert.deepEqual(await upcloud.servers!.account!({ token: "t", api: "https://dienst.test/upc" }, "2026-12"), { spent: null, balance: null });
+  assert.equal(calls.length, 0, "het account van een Dienst wordt niet gevraagd");
+});
+
 test("DNS: deSEC (bulk PUT, min. TTL) en Hetzner (set_records, anders aanmaken)", async () => {
   mock([[/PUT .*desec\.io/, () => ({ json: [] })]]);
   await new DesecDns("d", { token: "t", zone: "jouwdomein.nl" }).setRecords("mail", "A", ["1.2.3.4", "5.6.7.8"], 300);

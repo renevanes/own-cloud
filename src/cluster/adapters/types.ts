@@ -109,7 +109,14 @@ export interface ServersCapability {
    * controle (servers opsommen en formaten ophalen).
    */
   check?(fields: Record<string, string>): Promise<KeyCheck[]>;
+  /**
+   * Wat het account bij deze aanbieder echt verbruikte in een maand ("2026-12") en welk tegoed er nog is, in euro. ALLEEN
+   * lezende verzoeken. Geldt voor het hele account, dus ook voor wat er buiten deze cloud op draait. null = niet te lezen.
+   */
+  account?(fields: Record<string, string>, month: string): Promise<AccountCosts>;
 }
+
+export interface AccountCosts { spent: number | null; balance: number | null }
 
 export interface StorageCapability {
   /** Naam in de keuzelijst, bijv. "Hetzner Object Storage". */
@@ -127,6 +134,8 @@ export interface StorageCapability {
    * Gebruikt voor de kostenschatting (src/cluster/costs.ts); uitgaand verkeer telt daarin niet mee.
    */
   pricePerGbMonth?: number | null;
+  /** Prijs in euro per maand voor elke aangebroken stap van `gb` GB (minstens één stap), in plaats van een prijs per GB. */
+  priceStep?: { gb: number; price: number };
   priceInfo?: StoragePriceInfo;
 }
 
