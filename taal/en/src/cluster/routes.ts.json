@@ -1,0 +1,14 @@
+{
+ "Geen cluster": "No cluster",
+ "Niet ondertekend": "Not signed",
+ "Ongeldige opslag": "Invalid storage",
+ "Onbekend jobtype": "Unknown job type",
+ "Geen plaatsingsopties in het beleid": "No placement options in the policy",
+ "region en size zijn verplicht": "region and size are required",
+ "Aanbieder {0} is niet geconfigureerd": "Provider {0} is not configured",
+ "nodeId is verplicht": "nodeId is required",
+ "Kies automatisch, melden of uit": "Choose automatic, notify or off",
+ "Geef het venster als uren, bijvoorbeeld 3-5": "Give the window in hours, for example 3-5",
+ "Er loopt al een update": "An update is already running",
+ "Je servers draaien al de nieuwste versie": "Your servers already run the newest version"
+}

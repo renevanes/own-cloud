@@ -26,6 +26,18 @@ dan hoeft het niet nog een keer. Is hij op twee plaatsen anders vertaald ("Aan" 
 - Een bestand dat zelf met taal werkt (zoals `web/features/snel.js`) begint met `// taal: niet vertalen` en de reden.
 - Wat mensen zelf schreven (mail, namen, taken) wordt nooit vertaald.
 
+## Berichten van de server
+
+De server maakt de Nederlandse zin en vertaalt hem in de taal van de lezer (`src/taal/berichten.ts`). Foutmeldingen in `error` gaan
+vanzelf goed. Voor de rest:
+
+- **Antwoord van een route**: velden als `title` en `detail` worden alleen vertaald bij routes zonder gegevens van mensen
+  (`EIGEN` in `berichten.ts`). Zet een nieuwe route daar alleen bij als er geen namen, post of titels van iemand in staan.
+- **Melding**: `meld()` vertaalt hele zinnen zelf. Staat er iets van iemand zelf in (een taaktitel), vertaal dan alleen je eigen
+  woorden met `vertaalBericht(taalVoor(userId), "…", { los: true })` en geef `vertaald: true` mee. Staat er zeker niets van
+  mensen in, geef dan `eigen: true` mee; dan vertalen ook korte teksten.
+- Datums in een bericht: `toLocaleDateString(streek(taal), …)` in plaats van `"nl-NL"`.
+
 ## Een taal erbij
 
 1. Maak `taal/<code>/taal.json` met `{ "naam": "Deutsch", "streek": "de-DE" }` en zet de taal in `web/shared/talen.js`.

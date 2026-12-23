@@ -19,6 +19,8 @@ import { view } from "./bestanden/routes.js";
 import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
+import { vertaalBericht } from "./taal/berichten.js";
+import { taalVan } from "./taal/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
@@ -31,7 +33,7 @@ export interface Zoekbron {
 export const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 db.function("plat", { deterministic: true }, (s) => plat(s));
 
-const bronnen: Zoekbron[] = [];
+const bronnen: Zoekbron[] = [], EIGEN_TITEL = new Set(["(geen onderwerp)", "Notitie zonder titel"]);
 export function zoekbron(bron: Zoekbron) {
   const at = bronnen.findIndex((b) => b.soort === bron.soort);
   if (at >= 0) bronnen[at] = bron; else bronnen.push(bron);
@@ -137,15 +139,17 @@ export function zoekRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number } }>("/api/zoeken", {
     schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000) }, ["q"]) },
   }, async (req, reply) => {
-    const me = uid(req), { soort, aantal = 6, vanaf = 0 } = req.query;
-    if (soort && !bronnen.some((b) => b.soort === soort)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
+    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+    if (alleen && !bronnen.some((b) => b.soort === alleen)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
+    // Alleen wat de cloud er zelf bij zette; een titel of naam van jou blijft wat hij is.
+    const inTaal = (r: ReturnType<Zoekbron["zoek"]>) => ({ ...r, items: r.items.map((i) => ({ ...i, titel: EIGEN_TITEL.has(i.titel) ? zeg(i.titel) : i.titel, ...(i.sub ? { sub: i.sub.replace(/^klaar(?= ·|$)|^Aan (?=\S)/, (x) => zeg(x)) } : {}) })) });
     // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
     const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
     if (woorden.join("").length < 2) return { groepen: [] };
-    return { groepen: bronnen.filter((b) => !soort || b.soort === soort).map(({ soort, titel, icoon, zoek }) => {
-      try { return { soort, titel, icoon, ...zoek(me, woorden, aantal, soort ? vanaf : 0) }; }
+    return { groepen: bronnen.filter((b) => !alleen || b.soort === alleen).map(({ soort, titel, icoon, zoek }) => {
+      try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0)) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
-      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel, icoon, totaal: 0, items: [], fout: true }; }
+      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }
     }) };
   });
 }

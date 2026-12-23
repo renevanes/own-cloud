@@ -56,5 +56,6 @@
  "Zwevend icoon": "Floating icon",
  "Icoon op elk scherm": "Icon on every screen",
  "Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.": "Opens the assistant over the screen you are on. Applies to this device.",
- "Aan": "On"
+ "Aan": "On",
+ "{0} van {1}": "{0} of {1}"
 }

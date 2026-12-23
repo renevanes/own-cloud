@@ -1,0 +1,12 @@
+{
+ "Ongeldige sleutel": "Invalid key",
+ "De sleutel geeft geen toegang": "The key gives no access",
+ "Buckets opvragen mislukt: {0}": "Fetching buckets failed: {0}",
+ "Geen toegang tot deze bucket (bestaat hij al bij iemand anders, of klopt de sleutel niet?)": "No access to this bucket (does it already belong to someone else, or is the key wrong?)",
+ "Bucket controleren mislukt: {0}": "Checking the bucket failed: {0}",
+ "Bucket aanmaken mislukt: {0} {1}": "Creating the bucket failed: {0} {1}",
+ "Inhoud opvragen mislukt ({0})": "Fetching the contents failed ({0})",
+ "Bestand {0} kan (nog) niet weg: {1}": "File {0} cannot be removed (yet): {1}",
+ "Bucket verwijderen mislukt: {0}": "Deleting the bucket failed: {0}",
+ "Download mislukt: {0}": "Download failed: {0}"
+}

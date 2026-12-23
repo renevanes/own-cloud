@@ -2,26 +2,35 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { transformSync } from "esbuild"; // alleen voor deze controle; de server zelf gebruikt dit bestand niet
 import { vertaalJs, vertaalTekst } from "./bron.js";
 import { BASIS, TALEN } from "./index.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** De mappen die al in alle talen bestaan. Een nieuw bestand hierin hoort er vanzelf bij. */
-const MAPPEN = ["web"];
-const OVERSLAAN = /(^|\/)(pdf|fonts|node_modules)\//;
+const MAPPEN = ["web", "src"];
+/** Zonder schermen voor mensen, of nog niet vertaald (de console, de Dienst en de aanbieders volgen). */
+const MODELLEN = "motor/modellen.json";
+const OVERSLAAN = /(^|\/)(pdf|fonts|node_modules)\/|^src\/(taal|migraties|console|broker|adressen|cluster\/adapters)\/|^src\/(migrations|main|setPassword|export|config|cluster\/(cli|cloudinit|crypto|config|raft|transport|herstelproef|firewall|proxy)|import\/cli|mail\/(smtp|submission|imap\/server|imap\/mailbox)|davFilter|dav|bestanden\/dav)\.ts$/;
+/** In de server staan ook opdrachten aan de database, adressen, sleutels en tekst in Engels protocol. Dat is geen tekst voor mensen. */
+const PROTOCOL = /\b(?:SELECT|FROM|WHERE|INSERT|UPDATE [a-z_]+ SET|DELETE FROM|CREATE TABLE|IS (?:NOT )?NULL|ORDER BY|DESC\b|LIKE \?|COLLATE)\b|= ?\?|\bIN \(|=['"0-9{]|^[\w.-]+(?:[:|/][\w.{}-]*)+$|^[\w ,.-]*:$|^[A-Z][A-Z=;-]+[:;]|^[A-Z][\w-]+-[A-Z][\w-]+: |^<|^#!|HTTP\/|\bobj\b|^[\w{}]+[._][\w{}.]+$|charset=|^(?:\{\d+\}[^\p{L}]*)+$|^v=|^[A-Za-z]+[A-Z]\w+$|Standard Time$/u;
+const DATABASE = /\b(?:COALESCE|ESCAPE|excluded|json_object|CREATE|TRIGGER|DO NOTHING|julianday|substr)\b|\b(?:status|kind|is_\w+|trash_root|wekker) !?=|\bAS [a-z_]+$|-src '|^(?:id|t\.id), |^(?:Bearer|Token|WebPush:)|^%PDF|^xref|^q \{|^(?:export|self)\b|\{\d+\}\/\S|^smtps?:|^https:\S+ |mail\.\{0\}\.$|^de het een en |^(?:Gray|Make|Model|Configuration)$|^"?Eigen Cloud\W*(?:\{0\}\W*)?$|deleted_at|instr\(|DO UPDATE|→ \{|^scrypt|^endstream|^[\w{}-]+\.\w{3,6}$/;
 
 const lijst = (map: string): string[] => fs.readdirSync(path.join(TOP, map), { recursive: true, withFileTypes: true }).filter((d) => d.isFile())
-  .map((d) => path.relative(TOP, path.join(d.parentPath, d.name)).replaceAll(path.sep, "/")).filter((f) => /\.(js|html)$/.test(f) && !OVERSLAAN.test(f)).sort();
+  .map((d) => path.relative(TOP, path.join(d.parentPath, d.name)).replaceAll(path.sep, "/")).filter((f) => /\.(js|html|ts)$/.test(f) && !OVERSLAAN.test(f)).sort();
 
 /** Per bestand elke tekst die erin staat, met of het zeker tekst is. */
 export function teksten(): Map<string, Map<string, boolean>> {
   const uit = new Map<string, Map<string, boolean>>();
   for (const f of MAPPEN.flatMap(lijst)) {
     const gevonden = new Map<string, boolean>(), bron = fs.readFileSync(path.join(TOP, f), "utf8");
-    const noteer = (sleutel: string, zeker: boolean) => { gevonden.set(sleutel, zeker || !!gevonden.get(sleutel)); return undefined; };
-    if (f.endsWith(".html")) vertaalTekst(bron, noteer); else vertaalJs(bron, noteer);
+    const noteer = (sleutel: string, zeker: boolean) => { if (!f.endsWith(".ts") || !zeker || (!PROTOCOL.test(sleutel) && !DATABASE.test(sleutel))) gevonden.set(sleutel, zeker || !!gevonden.get(sleutel)); return undefined; };
+    if (f.endsWith(".html")) vertaalTekst(bron, noteer); else vertaalJs(f.endsWith(".ts") ? transformSync(bron, { loader: "ts", target: "esnext", charset: "utf8" }).code : bron, noteer);
     uit.set(f, gevonden);
   }
+  // De modellen van de assistent hebben hun uitleg in een eigen bestand.
+  const modellen = JSON.parse(fs.readFileSync(path.join(TOP, MODELLEN), "utf8")) as { uitleg?: string }[] | Record<string, { uitleg?: string }[]>;
+  uit.set(MODELLEN, new Map(Object.values(modellen).flat().flatMap((m) => (m && typeof m === "object" && m.uitleg ? [[m.uitleg, true] as const] : []))));
   return uit;
 }
 
@@ -34,12 +43,20 @@ function boeken(taal: string): Map<string, Record<string, string>> {
 const vakken = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
 const tags = (s: string) => (s.match(/<\/?[a-z]+>/g) ?? []).sort().join();
 
+/** De server vertaalt zijn eigen berichten zonder de vertalingen van de schermen (`berichten.ts`). */
+const vanServer = (bestand: string) => /^(src|motor)\//.test(bestand);
+/** Teksten die overal hetzelfde vertaald zijn. Verschillen ze ("Aan": On of To), dan kiest elk ander bestand zelf. */
+function eenduidig(b: Iterable<Record<string, string>>): Map<string, string> {
+  const uit = new Map<string, string>(), anders = new Set<string>();
+  for (const m of b) for (const [k, v] of Object.entries(m)) if (v) { if (uit.has(k) && uit.get(k) !== v) anders.add(k); uit.set(k, v); }
+  for (const k of anders) uit.delete(k);
+  return uit;
+}
+
 export function ontbreekt(alles = teksten()): { taal: string; bestand: string; sleutel: string }[] {
   return TALEN.filter((t) => t !== BASIS).flatMap((taal) => {
-    const b = boeken(taal), overal = new Set<string>(), soms = new Map<string, string>();
-    // Staat een tekst op twee plaatsen anders vertaald ("Aan": On of To), dan kiest elk ander bestand zelf.
-    for (const m of b.values()) for (const [k, v] of Object.entries(m)) if (v) { if (soms.has(k) && soms.get(k) !== v) overal.delete(k); else if (!soms.has(k)) { soms.set(k, v); overal.add(k); } }
-    return [...alles].flatMap(([bestand, m]) => [...m].filter(([s, zeker]) => (zeker ? !overal.has(s) && !b.get(bestand)?.[s] : b.get(bestand)?.[s] === "")).map(([sleutel]) => ({ taal, bestand, sleutel })));
+    const b = boeken(taal), overal = eenduidig(b.values()), server = new Set([...b].filter(([f]) => vanServer(f)).flatMap(([, m]) => Object.keys(m).filter((k) => m[k])));
+    return [...alles].flatMap(([bestand, m]) => [...m].filter(([s, zeker]) => (zeker ? !(vanServer(bestand) ? server : overal).has(s) && !b.get(bestand)?.[s] : b.get(bestand)?.[s] === "")).map(([sleutel]) => ({ taal, bestand, sleutel })));
   });
 }
 /** Vertalingen waarin een ingevulde waarde of een tag is weggevallen of verzonnen. */
@@ -57,10 +74,11 @@ export function bijwerken(): string[] {
       uit.push(`${taal}/${bestand}: ${Object.keys(m).length - over.length} oude teksten weg`);
       if (over.length) fs.writeFileSync(boekPad(taal, bestand), JSON.stringify(Object.fromEntries(over), null, 1) + "\n"); else fs.rmSync(boekPad(taal, bestand));
     }
+    const bekend = eenduidig(boeken(taal).values());
     for (const { bestand, sleutel } of ontbreekt(alles).filter((o) => o.taal === taal)) {
       const pad = boekPad(taal, bestand), m = fs.existsSync(pad) ? JSON.parse(fs.readFileSync(pad, "utf8")) : {};
       if (sleutel in m) continue;
-      m[sleutel] = ""; uit.push(`${taal}/${bestand}: + ${sleutel}`);
+      m[sleutel] = bekend.get(sleutel) ?? ""; uit.push(`${taal}/${bestand}: + ${sleutel}`);
       fs.mkdirSync(path.dirname(pad), { recursive: true }); fs.writeFileSync(pad, JSON.stringify(m, null, 1) + "\n");
     }
   }

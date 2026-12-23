@@ -9,6 +9,8 @@ import { blocked, meld, OPEN_SQL, type Rij } from "./index.js";
 import { bewaar, keuze, lees, STANDAARD, stilOp, type Instellingen } from "./instellingen.js";
 import { toenSql } from "./rondes.js";
 import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, type Keuze, type Soort } from "./soorten.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
 import { agendaWekkers, takenWekkers } from "./wekkers.js";
 
 const DAY = 864e5, boolean = { type: "boolean" }, uur = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
@@ -92,7 +94,7 @@ export function meldingRoutes(app: FastifyInstance) {
     if (!k.telefoon && !k.computer) throw fout(400, "Zet eerst Telefoon of Computer aan");
     db.prepare("DELETE FROM meldingen WHERE user_id = ? AND sleutel LIKE 'proef:%'").run(me);
     const now = Date.now();
-    if (!meld(me, s.id, { titel: `Proef: ${s.naam}`, tekst: "Zo ziet deze melding eruit.", link: "instellingen/meldingen", sleutel: `proef:${now}`, proef: true }, now)) throw fout(500, "De proef lukte niet");
+    if (!meld(me, s.id, { vertaald: true, titel: vertaalBericht(taalVoor(me), `Proef: ${vertaalBericht(taalVoor(me), s.naam, { los: true })}`, { los: true }), tekst: vertaalBericht(taalVoor(me), "Zo ziet deze melding eruit."), link: "instellingen/meldingen", sleutel: `proef:${now}`, proef: true }, now)) throw fout(500, "De proef lukte niet");
     return { ok: true, computers: db.prepare("SELECT COUNT(*) FROM melding_apparaten WHERE user_id = ?").pluck().get(me) as number, telefoon: k.telefoon, computer: k.computer };
   });
 
@@ -106,10 +108,10 @@ export function meldingRoutes(app: FastifyInstance) {
     const storing = soort("cloud.storing")!, s = keuze(i, storing);
     return {
       // Is de cloud weg, dan kan hij niets sturen: de telefoon onthoudt dit en let zelf op (Bereikbaar.java).
-      ...(doel === "telefoon" && me === OWNER_ID ? { bewaak: { aan: i.aan && s.telefoon, belang: s.belang, naam: storing.naam } } : {}),
+      ...(doel === "telefoon" && me === OWNER_ID ? { bewaak: { aan: i.aan && s.telefoon, belang: s.belang, naam: vertaalBericht(taalVoor(me), storing.naam) } } : {}),
       laatste: (db.prepare("SELECT MAX(id) FROM meldingen WHERE user_id = ?").pluck().get(me) as number | null) ?? 0,
       open: db.prepare(`SELECT m.id FROM meldingen m WHERE ${waar} ORDER BY m.id DESC LIMIT 200`).pluck().all(me) as number[],
-      nieuw: rijen.reverse().flatMap((r) => { const s = soort(r.soort); return s ? [{ id: r.id, soort: s.id, naam: s.naam, belang: keuze(i, s).belang, gemaakt: r.gemaakt, link: `meldingen/${r.id}`, ...tekst(i, s, r) }] : []; }),
+      nieuw: rijen.reverse().flatMap((r) => { const s = soort(r.soort); return s ? [{ id: r.id, soort: s.id, naam: vertaalBericht(taalVoor(me), s.naam, { los: true }), belang: keuze(i, s).belang, gemaakt: r.gemaakt, link: `meldingen/${r.id}`, ...tekst(i, s, r, taalVoor(me)) }] : []; }),
     };
   };
   const toestel = { schema: { querystring: object({ na: integer(0) }) } };
@@ -123,7 +125,7 @@ export function meldingRoutes(app: FastifyInstance) {
     const alles = [...takenWekkers(me, now - DAY, now + 31 * DAY), ...agendaWekkers(me, i, now - DAY, now + 31 * DAY).filter((w) => w.begin > now - 15 * 60_000)];
     return alles.sort((a, b) => a.om - b.om).flatMap((w) => {
       const s = soort(w.soort)!, k = keuze(i, s);
-      return !k.telefoon || (!k.altijd && stilOp(i, w.om)) ? [] : [{ ...w, naam: s.naam, belang: k.belang, ...tekst(i, s, w) }];
+      return !k.telefoon || (!k.altijd && stilOp(i, w.om)) ? [] : [{ ...w, naam: vertaalBericht(taalVoor(me), s.naam, { los: true }), belang: k.belang, ...tekst(i, s, w, taalVoor(me)) }];
     }).slice(0, 200);
   });
 
@@ -135,7 +137,7 @@ export function meldingRoutes(app: FastifyInstance) {
 }
 
 /** Wat er op het toestel komt te staan. verborgen = wat er op het vergrendelscherm mag staan. */
-function tekst(i: Instellingen, s: Soort, r: { titel: string; tekst: string }) {
-  const kort = s.kort ?? s.naam;
+function tekst(i: Instellingen, s: Soort, r: { titel: string; tekst: string }, taal: string) {
+  const kort = vertaalBericht(taal, s.kort ?? s.naam, { los: true });
   return i.tonen === "niets" ? { titel: kort, tekst: "" } : { titel: r.titel, tekst: r.tekst, ...(i.tonen === "ontgrendeld" ? { verborgen: kort } : {}) };
 }

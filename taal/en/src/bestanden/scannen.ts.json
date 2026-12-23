@@ -1,0 +1,15 @@
+{
+ "Je servers worden nog bijgewerkt. Scannen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Scanning works as soon as all data servers run the newest version.",
+ "Tekst in een scan niet herkend": "Text in a scan not recognised",
+ "De scan zelf staat dan wel in Bestanden, maar je vindt hem alleen op zijn naam.": "The scan itself is in Files, but you can only find it by its name.",
+ "Dit is geen scan": "This is not a scan",
+ "Deze map bestaat niet meer": "This folder no longer exists",
+ "Je mag hier alleen kijken": "You can only view here",
+ "Een scan kan hooguit {0} bladzijden hebben": "A scan can have at most {0} pages",
+ "Bladzijde {0} is geen foto die we kunnen lezen": "Page {0} is not a photo we can read",
+ "Maak eerst een foto": "Take a photo first",
+ "te vaak geprobeerd": "tried too often",
+ "De scan is nog niet beschikbaar": "The scan is not available yet",
+ "De tekst in een scan is niet herkend": "The text in a scan was not recognised",
+ "{0} staat wel in Bestanden. Je vindt hem alleen op zijn naam.": "{0} is in Files. You can only find it by its name."
+}

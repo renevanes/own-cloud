@@ -1,0 +1,6 @@
+{
+ "Onbekende tabel {0}": "Unknown table {0}",
+ "Tabel {0} heeft geen primaire sleutel en kan niet gerepliceerd worden": "Table {0} has no primary key and cannot be replicated",
+ "Log wijkt af op seq {0}": "Log differs at seq {0}",
+ "Lokale entry {0} (term {1}) komt niet overeen met de leider": "Local entry {0} (term {1}) does not match the leader"
+}

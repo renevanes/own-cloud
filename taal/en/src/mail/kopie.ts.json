@@ -1,0 +1,14 @@
+{
+ "De map 'Alle e-mail' is niet zichtbaar. Zet in Gmail bij Instellingen → Labels 'Alle e-mail' op 'Weergeven in IMAP'.": "The folder 'All Mail' is not visible. In Gmail, go to Settings → Labels and set 'All Mail' to 'Show in IMAP'.",
+ "Log eerst in bij Microsoft.": "Sign in at Microsoft first.",
+ "De server '{0}' bestaat niet. Controleer de naam.": "The server '{0}' does not exist. Check the name.",
+ "Deze server staat in een eigen netwerk; daar kan je cloud niet bij.": "This server is in a private network; your cloud cannot reach it.",
+ "Verbinden lukt niet": "Connecting failed",
+ "Gmail geeft per dag een beperkte hoeveelheid mail door, en die is nu op. Het gaat vanzelf verder.": "Gmail lets through a limited amount of mail per day, and that is used up now. It continues by itself.",
+ "Microsoft laat je cloud niet bij dit postvak. Klopt het adres, en staat IMAP aan in Outlook op het web (Instellingen → E-mail → Doorsturen en IMAP)?": "Microsoft does not let your cloud into this mailbox. Is the address right, and is IMAP on in Outlook on the web (Settings → Mail → Forwarding and IMAP)?",
+ "De mailserver": "The mail server",
+ "{0} accepteert dit adres of wachtwoord niet. {1}": "{0} does not accept this address or password. {1}",
+ "De mailserver is niet bereikbaar ({0}). Het wordt vanzelf opnieuw geprobeerd.": "The mail server cannot be reached ({0}). It is tried again by itself.",
+ "De map '{0}' bestaat niet (meer). Kies een andere map.": "The folder '{0}' does not exist (any more). Choose another folder.",
+ "Dit postvak heeft geen mappen om te kopiëren.": "This mailbox has no folders to copy."
+}

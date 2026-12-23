@@ -4,6 +4,9 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { visitorKey } from "../net.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
+import { streek } from "../taal/index.js";
 
 /**
  * Beveiligingslogboek: wie er inlogde, wat er aan de beveiliging veranderde en welke pogingen mislukten. Iedereen ziet zijn
@@ -70,7 +73,7 @@ export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: 
     const anders = eerder.length > 0 && !eerder.some((r) => netwerk(r.ip) === hier);
     const nieuw = (eerder.length > 0 || sessies.length > 0) && (!bekend || anders);
     noteer(userId, nieuw ? "nieuw" : "login", { ip: o.ip, ua: o.ua, detail: o.hoe }, now);
-    if (nieuw) waarschuw(userId, `${bekend ? "Ingelogd vanaf een nieuwe plek" : "Nieuw apparaat ingelogd"}: ${naam}`, `Er is ingelogd op je cloud met ${naam}, vanaf het adres ${o.ip}.`, now);
+    if (nieuw) waarschuw(userId, bekend ? `Ingelogd vanaf een nieuwe plek: ${naam}` : `Nieuw apparaat ingelogd: ${naam}`, `Er is ingelogd op je cloud met ${naam}, vanaf het adres ${o.ip}.`, now);
   } catch (e) { console.error("beveiligingslogboek:", (e as Error).message); }
 }
 
@@ -82,8 +85,10 @@ export function waarschuw(userId: number, onderwerp: string, wat: string, now = 
     const { meld } = await import("../meldingen/index.js"), { mailEvents } = await import("../mail/events.js");
     const user = getUser(userId);
     if (!user?.address) return;
-    const tijd = new Date(now).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
-    const raw = await compose({ to: [user.address], subject: onderwerp, text: `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.\n` } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
-    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now); mailEvents.emit("new", [userId]); }
+    const taal = taalVoor(userId), zeg = (s: string) => vertaalBericht(taal, s);
+    onderwerp = zeg(onderwerp); wat = zeg(wat);
+    const tijd = new Date(now).toLocaleString(streek(taal), { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
+    const raw = await compose({ to: [user.address], subject: onderwerp, text: zeg(`${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`) + "\n" } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
+    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid", vertaald: true }, now); mailEvents.emit("new", [userId]); }
   })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
 }

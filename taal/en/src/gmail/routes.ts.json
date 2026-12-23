@@ -1,0 +1,14 @@
+{
+ "Onbekende stand": "Unknown mode",
+ "Dat is geen geldig Gmail-adres": "That is not a valid Gmail address",
+ "Een app-wachtwoord van Google heeft 16 letters": "A Google app password has 16 letters",
+ "Vul je Gmail-adres en een app-wachtwoord in": "Enter your Gmail address and an app password",
+ "Te veel agenda's": "Too many calendars",
+ "Geef elke agenda een naam": "Give every calendar a name",
+ "De naam '{0}' komt twee keer voor": "The name '{0}' occurs twice",
+ "Vul het geheime adres van '{0}' opnieuw in": "Enter the secret address of '{0}' again",
+ "Het adres van '{0}' is geen geheim iCal-adres van Google Agenda (het begint met https://calendar.google.com/)": "The address of '{0}' is not a secret iCal address from Google Calendar (it starts with https://calendar.google.com/)",
+ "Vul eerst je Gmail-adres in": "Enter your Gmail address first",
+ "Vul eerst een app-wachtwoord in": "Enter an app password first",
+ "De Gmail-koppeling staat uit": "The Gmail connection is off"
+}

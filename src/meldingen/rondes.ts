@@ -9,6 +9,9 @@ import { afgehandeld, blocked, KEEP_MS, MAX_ROWS, meld, OPEN_SQL } from "./index
 import { keuze, lees, minuten, stilOp, type Instellingen } from "./instellingen.js";
 import { soort } from "./soorten.js";
 import { agendaWekkers, type Wekker } from "./wekkers.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
+import { streek } from "../taal/index.js";
 
 const DAY = 864e5, HOUR = 36e5;
 const actief = () => listUsers().filter((u) => u.status === "active").map((u) => u.id);
@@ -30,7 +33,7 @@ function agendaRonde(now: number) {
     let s = straks.get(id);
     if (!s || s.stand !== nu || s.tot < now || s.tot > now + 2 * HOUR) straks.set(id, (s = { stand: nu, tot: now + HOUR, lijst: agendaWekkers(id, lees(id), now - 10 * 60_000, now + 2 * HOUR) }));
     // Tien minuten terug: na een herstart of een wissel van server gaat er zo niets verloren. De sleutel voorkomt dubbele.
-    for (const w of s.lijst) if (w.om <= now && w.om > now - 10 * 60_000) meld(id, w.soort, { titel: w.titel, tekst: w.tekst, link: w.link, sleutel: w.sleutel, wekker: true }, now);
+    for (const w of s.lijst) if (w.om <= now && w.om > now - 10 * 60_000) meld(id, w.soort, { titel: w.titel, tekst: w.tekst, link: w.link, sleutel: w.sleutel, wekker: true, vertaald: true }, now);
   }
 }
 
@@ -44,17 +47,18 @@ const isTijd = (i: Instellingen, tijd: string, now: number) => {
   return na >= 0 && na < 3 * HOUR;
 };
 
-export function dagOverzicht(userId: number, i: Instellingen, now: number): { titel: string; tekst: string } | null {
+export function dagOverzicht(userId: number, i: Instellingen, now: number, taal = taalVoor(userId)): { titel: string; tekst: string } | null {
   const wand = wandDag(now, i.tz), van = wallToUtc(wand, i.tz), tot = wallToUtc(wand + DAY, i.tz), dag = new Date(wand).toISOString().slice(0, 10);
   const rijen = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND e.start < ? AND (e.rrule IS NOT NULL OR e.end > ?)`).all(userId, userId, tot + DAY, van - DAY) as EventRow[];
   const items = rijen.flatMap((e) => (e.all_day ? expand(e, wand, wand + DAY) : expand(e, Math.max(van, now), tot))).sort((a, b) => b.all_day - a.all_day || a.occurrence_start - b.occurrence_start);
   const taken = db.prepare("SELECT title FROM tasks WHERE user_id = ? AND due <= ? AND done_at IS NULL AND deleted_at IS NULL ORDER BY due, id").pluck().all(userId, dag) as string[];
   if (!items.length && !taken.length) return null;
-  const klok = (ms: number) => new Date(ms).toLocaleTimeString("nl-NL", { hour: "numeric", minute: "2-digit", timeZone: i.tz });
+  const klok = (ms: number) => new Date(ms).toLocaleTimeString(streek(taal), { hour: "numeric", minute: "2-digit", timeZone: i.tz });
   const regels = [...items.map((e) => (e.all_day ? e.title : `${klok(e.occurrence_start)} ${e.title}`)), ...taken];
   return {
-    titel: `Vandaag: ${[items.length ? aantal(items.length, "afspraak", "afspraken") : "", taken.length ? aantal(taken.length, "taak", "taken") : ""].filter(Boolean).join(" en ")}`,
-    tekst: regels.slice(0, 5).join("\n") + (regels.length > 5 ? `\nEn nog ${regels.length - 5}` : ""),
+    titel: vertaalBericht(taal, items.length && taken.length ? `Vandaag: ${aantal(items.length, "afspraak", "afspraken")} en ${aantal(taken.length, "taak", "taken")}`
+      : `Vandaag: ${items.length ? aantal(items.length, "afspraak", "afspraken") : aantal(taken.length, "taak", "taken")}`, { los: true }),
+    tekst: regels.slice(0, 5).join("\n") + (regels.length > 5 ? `\n${vertaalBericht(taal, `En nog ${regels.length - 5}`, { los: true })}` : ""),
   };
 }
 
@@ -76,7 +80,7 @@ function dagRonde(now: number) {
       return (k.telefoon || k.computer || k.lijst) && isTijd(i, k.tijd, now) && !db.prepare("SELECT 1 FROM meldingen WHERE user_id = ? AND sleutel = ?").get(id, sleutel) ? sleutel : null;
     };
     let sleutel = nodig("agenda.dag");
-    if (sleutel) { const o = dagOverzicht(id, i, now); if (o) meld(id, "agenda.dag", { ...o, link: "vandaag", sleutel }, now); }
+    if (sleutel) { const o = dagOverzicht(id, i, now); if (o) meld(id, "agenda.dag", { ...o, link: "vandaag", sleutel, vertaald: true }, now); }
     if ((sleutel = nodig("fotos.toen"))) {
       const w = toenSql(dag, i.tz);
       const r = db.prepare(`SELECT COUNT(*) AS n, MIN(taken_at) AS eerste FROM photos WHERE user_id = ? AND deleted_at IS NULL AND ${w.sql}`).get(id, ...w.params) as { n: number; eerste: number };
@@ -102,10 +106,10 @@ function naStilte(now: number) {
     const rijen = db.prepare(`SELECT m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.user_id = ? AND m.wacht = 1 AND ${OPEN_SQL} ORDER BY m.id`).all(id) as { soort: string; titel: string; tekst: string; link: string }[];
     db.prepare("UPDATE meldingen SET wacht = 0 WHERE user_id = ? AND wacht = 1").run(id);
     if (!rijen.length) continue;
-    const per = new Map<string, number>();
+    const per = new Map<string, number>(), taal = taalVoor(id);
     for (const r of rijen) per.set(r.soort, (per.get(r.soort) ?? 0) + 1);
-    meld(id, "cloud.samenvatting", rijen.length === 1 ? rijen[0]
-      : { titel: `${rijen.length} meldingen terwijl het stil was`, tekst: [...per].map(([s, n]) => `${n} keer ${(soort(s)?.naam ?? "iets anders").toLowerCase()}`).join(", "), link: "meldingen" }, now);
+    meld(id, "cloud.samenvatting", rijen.length === 1 ? { ...rijen[0], vertaald: true }
+      : { titel: `${rijen.length} meldingen terwijl het stil was`, tekst: [...per].map(([s, n]) => vertaalBericht(taal, `${n} keer ${(soort(s)?.naam ?? "iets anders")}`, { los: true }).toLowerCase()).join(", "), link: "meldingen" }, now);
   }
 }
 
@@ -129,6 +133,6 @@ export function meldGezondheid(eerder: Record<string, Status>, checks: Check[]) 
   if (!mis.length) return afgehandeld("cloud.gezondheid");
   const nieuw = mis.filter((c) => eerder[c.id] !== "fail");
   if (!nieuw.length || !Object.keys(eerder).length) return;
-  for (const id of actief()) meld(id, "cloud.gezondheid", id === OWNER_ID ? { titel: nieuw[0].title, tekst: nieuw.length > 1 ? `En nog ${nieuw.length - 1}. Kijk bij Gezondheid.` : nieuw[0].detail, link: "instellingen/gezondheid" }
+  for (const id of actief()) meld(id, "cloud.gezondheid", id === OWNER_ID ? { eigen: true, titel: nieuw[0].title, tekst: nieuw.length > 1 ? `En nog ${nieuw.length - 1}. Kijk bij Gezondheid.` : nieuw[0].detail, link: "instellingen/gezondheid" }
     : { titel: "Er is iets mis met je cloud", tekst: "De eigenaar van de cloud kan zien wat er is." });
 }

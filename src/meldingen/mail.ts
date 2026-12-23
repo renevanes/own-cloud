@@ -3,6 +3,8 @@ import { postvak, wieMelden } from "../postvakken/toegang.js";
 import { meld } from "./index.js";
 import { keuze, lees } from "./instellingen.js";
 import { soort } from "./soorten.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
 
 const klopt = (lijst: string[], adres: string) => lijst.some((x) => (x.startsWith("@") ? adres.endsWith(x) : adres === x));
 
@@ -16,12 +18,13 @@ export function nieuweMail(berichten: { userId: number; id: number }[], terug = 
     try {
       const m = db.prepare("SELECT from_addr, from_name, subject, date, is_read, folder FROM messages WHERE id = ? AND user_id = ?").get(id, box) as { from_addr: string | null; from_name: string | null; subject: string | null; date: number; is_read: number; folder: string } | undefined;
       if (!m || m.is_read || m.folder !== "inbox" || (!terug && m.date < now - 864e5)) continue;
+      const zeg = (s: string) => vertaalBericht(taalVoor(userId), s, { los: true });
       const van = (m.from_addr ?? "").toLowerCase(), k = keuze(lees(userId), soort("mail.nieuw")!), belangrijk = klopt(k.belangrijk, van);
       if (!terug && !belangrijk) {
         if (klopt(k.nooit, van) || k.van === "gekozen") continue;
         if (k.van === "contacten" && !db.prepare("SELECT 1 FROM contacts WHERE user_id = ? AND lower(email) = ?").get(userId, van)) continue;
       }
-      meld(userId, terug ? "mail.terug" : "mail.nieuw", { titel: m.from_name || m.from_addr || "Onbekend", tekst: `${m.subject || "(geen onderwerp)"}${box === userId ? "" : ` (${postvak(box)?.name})`}`, link: `mail/${id}`, bericht: id, altijd: !terug && belangrijk, sleutel: `mail:${id}${terug ? `:${now}` : ""}` }, now);
+      meld(userId, terug ? "mail.terug" : "mail.nieuw", { vertaald: true, titel: m.from_name || m.from_addr || zeg("Onbekend"), tekst: `${m.subject || zeg("(geen onderwerp)")}${box === userId ? "" : ` (${postvak(box)?.name})`}`, link: `mail/${id}`, bericht: id, altijd: !terug && belangrijk, sleutel: `mail:${id}${terug ? `:${now}` : ""}` }, now);
     } catch (e) { console.error("melding van mail:", (e as Error).message); }
   }
 }

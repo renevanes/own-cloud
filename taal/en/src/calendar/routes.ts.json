@@ -1,0 +1,11 @@
+{
+ "Agenda van {0}": "Calendar of {0}",
+ "Geef de agenda een naam": "Give the calendar a name",
+ "Niet gevonden": "Not found",
+ "De laatste agenda kan niet worden verwijderd.": "The last calendar cannot be deleted.",
+ "Geef from en to (unix ms)": "Give from and to (unix ms)",
+ "Periode te lang (max. ruim een jaar)": "Period too long (a little over a year at most)",
+ "Titel, start en eind zijn verplicht": "Title, start and end are required",
+ "Deze agenda kan je niet wijzigen": "You cannot change this calendar",
+ "Eind moet na start liggen": "The end must be after the start"
+}

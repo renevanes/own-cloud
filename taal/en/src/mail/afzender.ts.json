@@ -1,0 +1,12 @@
+{
+ "DNS te traag": "DNS too slow",
+ "Controle duurde te lang": "The check took too long",
+ "Het domein van de afzender": "The sender's domain",
+ "{0} heeft dit bericht niet bevestigd en vraagt zulke mail te weigeren": "{0} did not confirm this message and asks to refuse such mail",
+ "De server die dit bericht stuurde mag volgens het domein van de afzender geen mail versturen": "According to the sender's domain, the server that sent this message is not allowed to send mail",
+ "Afzender kon niet worden gecontroleerd; bericht wel bewaard": "The sender could not be checked; the message was kept",
+ "Afzender niet bevestigd: {0}": "Sender not confirmed: {0}",
+ "Afzender bevestigd": "Sender confirmed",
+ "Afzender niet bevestigd, maar het domein vraagt niet om te weigeren": "Sender not confirmed, but the domain does not ask to refuse",
+ "Controle: SPF {0}, DKIM {1}, DMARC {2}": "Check: SPF {0}, DKIM {1}, DMARC {2}"
+}

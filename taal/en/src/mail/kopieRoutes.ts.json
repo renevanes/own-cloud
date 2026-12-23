@@ -1,0 +1,18 @@
+{
+ "Dit postvak staat er niet meer": "This mailbox is no longer here",
+ "Dat is geen geldig e-mailadres": "That is not a valid email address",
+ "Dit postvak staat er al bij": "This mailbox is already in the list",
+ "Dit postvak is al gekoppeld bij Instellingen → Gmail": "This mailbox is already connected under Settings → Gmail",
+ "Je kunt hooguit {0} postvakken kopiëren": "You can copy at most {0} mailboxes",
+ "Kies je aanbieder": "Choose your provider",
+ "Vul de naam van de mailserver in, bijvoorbeeld imap.aanbieder.nl": "Enter the name of the mail server, for example imap.provider.com",
+ "Vul het wachtwoord in": "Enter the password",
+ "Deze map bestaat niet": "This folder does not exist",
+ "Bij Microsoft log je opnieuw in": "At Microsoft you sign in again",
+ "Log eerst opnieuw in bij Microsoft": "Sign in at Microsoft again first",
+ "Vul eerst het wachtwoord opnieuw in": "Enter the password again first",
+ "Het kopiëren staat uit": "Copying is off",
+ "Dat is geen app-ID. Het ziet eruit als 1a2b3c4d-1234-1234-1234-1a2b3c4d5e6f.": "That is not an app ID. It looks like 1a2b3c4d-1234-1234-1234-1a2b3c4d5e6f.",
+ "Vul eerst het app-ID van Microsoft in": "Enter the Microsoft app ID first",
+ "De code is verlopen. Vraag een nieuwe aan.": "The code has expired. Request a new one."
+}

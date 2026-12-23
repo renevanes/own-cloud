@@ -1,0 +1,6 @@
+{
+ "{0}e keer": "time {0}",
+ "Niet gevonden": "Not found",
+ "Te veel verzoeken achter elkaar. Probeer het over een minuut opnieuw.": "Too many requests in a row. Try again in a minute.",
+ "Vanaf dit netwerk zijn te veel verkeerde pogingen gedaan. Probeer het later opnieuw.": "Too many wrong attempts were made from this network. Try again later."
+}
