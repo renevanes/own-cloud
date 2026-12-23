@@ -84,7 +84,6 @@ const info = () => within(page.evaluate(() => JSON.parse((window as any).EigenPh
 async function reopen() { sh("input keyevent KEYCODE_HOME"); await sleep(800); open(); }
 
 const failed: string[] = [];
-async function TIJDELIJK(name: string) { const sharp = (await import("sharp")).default; const b = await sharp(execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 })).resize({ width: 540 }).jpeg({ quality: 60 }).toBuffer(); console.log((b.toString("base64").match(/.{1,2000}/g) ?? []).map((l) => `BEELD ${name} ${l}`).join("\n")); }
 async function step(name: string, fn: () => Promise<void>) {
   const t0 = Date.now();
   try {
@@ -318,7 +317,6 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=taken]").click();
   await tap(/^klaar$/i); await tap(/add (automatically|to home)/i); await thuis();
   await until("de taak op het beginscherm", () => ziet(/^Planten water geven$/), 40_000); shot("widget-taken");
-  await TIJDELIJK("taken");
   await tap(/^Klaar: Planten/); await tap(/^Terugzetten: Planten/, 5_000); await sleep(8000);
   need(!(await api("GET", `/api/taken/${id}`)).klaar, "teruggezet, en toch afgevinkt in de cloud");
   await tap(/^Klaar: Planten/);
@@ -327,7 +325,7 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   open(); await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=agenda]").click();
   await tap(/^alleen tijden$/i); await tap(/^klaar$/i); await tap(/add (automatically|to home)/i); await thuis();
   await until("een afspraak zonder titel", () => ziet(/^Afspraak$/), 40_000); need(!ziet(/Kapper/), "de titel staat er toch");
-  await TIJDELIJK("agenda"); sh("cmd uimode night yes"); await sleep(2500); await TIJDELIJK("donker"); sh("cmd uimode night no"); await sleep(1500);
+  shot("widget-agenda");
   await tap(/^Afspraak$/);
   await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Kapper", 30_000);
   await page.locator('#eventDlg button[value="cancel"]').first().click();
