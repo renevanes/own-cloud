@@ -61,7 +61,7 @@ public final class SyncJob extends JobService {
     }
 
     /**
-     * Seintje van je cloud (directe melding): alleen even naar de mail kijken. Als spoedtaak, want een gewone taak laat
+     * Seintje van je cloud (directe melding): alleen even de meldingen ophalen. Als spoedtaak, want een gewone taak laat
      * Android wachten zolang de telefoon stilligt met het scherm uit.
      */
     static void runPush(Context c) {
@@ -91,7 +91,7 @@ public final class SyncJob extends JobService {
             new Thread(() -> {
                 try {
                     CloudApi api = CloudApi.fromApp(c);
-                    if (api != null) Watch.mail(c, api);
+                    if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); }
                 } catch (IOException | RuntimeException e) {
                     // de gewone ronde (elk kwartier) kijkt ook
                 } finally {
@@ -129,8 +129,7 @@ public final class SyncJob extends JobService {
         if (api == null) { Prefs.setStr(c, "sync.error", "Log in in de app om op de achtergrond bij te werken"); return false; }
         Prefs.setStr(c, "sync.error", null);
         try {
-            Watch.mail(c, api);
-            Watch.health(c, api);
+            Meldingen.sync(c, api);
         } catch (CloudApi.NotLoggedIn e) {
             Prefs.setStr(c, "sync.error", "Log opnieuw in in de app");
             return false;

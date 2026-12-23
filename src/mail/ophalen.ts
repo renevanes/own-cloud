@@ -1,5 +1,6 @@
 import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { db } from "../db.js";
+import { nieuweMail } from "../meldingen/mail.js";
 import { storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -155,8 +156,12 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           const place = o.options(labelsOf(o, m));
           // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
           const rule = rules && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, 1) : null;
-          if (await storeRawMessage(m.source, { ...place, folder: rule?.folder ?? place.folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
-            isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred })) o.counts.imported++;
+          const folder = rule?.folder ?? place.folder ?? "inbox";
+          const id = await storeRawMessage(m.source, { ...place, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
+            isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
+          if (id) o.counts.imported++;
+          // Alleen wat er na de eerste keer bij komt: het ophalen van je bestaande mail is geen nieuws.
+          if (id && fresh && folder === "inbox") nieuweMail([{ userId: 1, id }]);
         } catch (e) {
           // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
           if (isNotLeader(e) || storageFull(e)) throw e;

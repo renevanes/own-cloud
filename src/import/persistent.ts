@@ -1,3 +1,4 @@
+import { meld } from "../meldingen/index.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -97,12 +98,14 @@ export async function runImport(id: string) {
         for (const u of chosen) db.prepare("DELETE FROM import_uploads WHERE id=? AND user_id=?").run(u.id, row.user_id);
       })();
       removeUnreferencedFiles(obsolete);
+      meld(row.user_id, "cloud.import", { titel: "Je gegevens staan in je cloud", tekst: "De import is klaar.", link: "instellingen/importeren", sleutel: `import:${id}:klaar` });
       for (const u of chosen) for (const suffix of [".json", ".part"]) fs.rmSync(path.join(dir(row.user_id), u.id + suffix), { force: true });
     } catch (e) {
       if (!runtime.isLeader()) return;
       const error = (e as Error).message;
       db.prepare("UPDATE import_jobs SET status=?,progress=?,error=?,updated=?,finished=? WHERE id=?")
         .run(error === "IMPORT_CANCELLED" ? "cancelled" : "paused", JSON.stringify(progress), error === "IMPORT_CANCELLED" ? "Import gestopt; wat al binnen is blijft bewaard" : error, Date.now(), error === "IMPORT_CANCELLED" ? Date.now() : null, id);
+      if (error !== "IMPORT_CANCELLED") meld(row.user_id, "cloud.import", { titel: "De import is gestopt", tekst: error, link: "instellingen/importeren" });
     } finally { release(); for (const f of files) fs.rmSync(f.path, { force: true }); }
   });
   active.set(id, promise);

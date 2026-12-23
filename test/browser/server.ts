@@ -30,6 +30,9 @@ app.post("/__test/invite", async () => {
 });
 // Een gewone mail met een gekozen onderwerp.
 app.post<{ Body: { subject: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: owner@browser.test\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`)) }));
+// Een melding van een onderdeel naar keuze.
+const { meld } = await import("../../src/meldingen/index.js");
+app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.

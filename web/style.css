@@ -895,3 +895,29 @@ details.fold[open] { padding-bottom: 14px; }
 }
 .regel-veld { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; }
 .label-keuze, .label-lijst { max-height: 40vh; overflow-y: auto; }
+
+/* Meldingen */
+.bel-aantal { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-style: normal; }
+.tabs .bel-aantal { position: absolute; top: 4px; left: calc(50% + 4px); }
+@media (min-width: 901px) { .bel-knop { display: none; } }
+@media (max-width: 900px) { .bel-knop { position: relative; margin-left: 0; padding: 0 12px 0 8px; } .bel-knop .bel-aantal { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; } }
+#tab-meldingen { padding: 18px 20px; overflow: auto; }
+#tab-meldingen > * { max-width: 760px; }
+.meldingen .nieuw b { font-weight: 700; }
+.meldingen .nieuw .tegel { background: var(--accent-soft); color: var(--accent); }
+.meldingen .icoonknop { color: var(--muted); }
+.soorten .file-row { min-height: 52px; }
+.soorten .chev { color: var(--muted); }
+.melding-pauze { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.melding-pauze .ghost, .dagen .ghost { background: var(--sunk); }
+.stille-uren { display: grid; gap: 12px; max-width: 460px; }
+.stille-uren .row { display: flex; gap: 10px; }
+.stille-uren .row label { flex: 1; }
+.dagen { display: flex; gap: 4px; }
+.dagen button { flex: 1; min-width: 0; padding: 8px 0; }
+.dagen [aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#meldingDlg { width: min(460px, 94vw); }
+#meldingDlg p.muted { margin: 0 0 4px; }
+@media (max-width: 900px) { #tab-meldingen { padding: 10px 14px; } }
+#tab-meldingen .files-head a { color: inherit; }
+.settings-sec[data-sec="meldingen"] > h2 { margin-bottom: 12px; }

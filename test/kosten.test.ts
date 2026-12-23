@@ -19,7 +19,7 @@ const call = (method: string, url: string, payload?: unknown, token = owner) => 
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
 const stand = (o: Partial<ReturnType<typeof basis>> = {}) => ({ ...basis(), ...o });
 const basis = () => ({ providers: [{ id: "upcloud", name: "UpCloud", servers: 13 as number | null, storage: 5, bytes: 3e9, total: 18, source: "geschat" as const, spent: 4.5 as number | null, balance: 30 as number | null }], total: 18, complete: true, sleeping: false, at: 1 });
-const berichten = (userId: number) => (db.prepare("SELECT subject FROM messages WHERE user_id = ? ORDER BY id").pluck().all(userId) as string[]);
+const berichten = (userId: number) => (db.prepare("SELECT titel FROM meldingen WHERE user_id = ? ORDER BY id").pluck().all(userId) as string[]);
 const DEC = Date.UTC(2026, 11, 23, 12), JAN = Date.UTC(2027, 0, 1, 0, 5);
 
 before(async () => {
@@ -27,7 +27,7 @@ before(async () => {
   sanneId = ok(await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password" })).user.id;
   sanne = ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-password" })).token;
 });
-beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM messages;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; });
+beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM meldingen;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("verdelen: servers gelijk, opslag naar wat ieder bewaart, samen het totaal", () => {

@@ -132,7 +132,7 @@ final class Foutlogboek {
     }
 
     private static void meld(Context c, int aantal) {
-        if (!Prefs.flag(c, Prefs.NOTIFY_HEALTH)) return;
+        if (!Prefs.flag(c, Prefs.NOTIFY) || !Prefs.flag(c, Prefs.NOTIFY_HEALTH)) return;
         Notification n = Notify.builder(c, Notify.STATUS)
                 .setContentTitle(aantal == 1 ? "De app liep vast" : "De app liep " + aantal + " keer vast")
                 .setContentText("Wat er misging staat in je foutlogboek")

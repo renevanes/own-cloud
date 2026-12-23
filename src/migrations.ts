@@ -214,6 +214,20 @@ export function migrateFeatures(db: Database.Database) {
       ip TEXT NOT NULL DEFAULT '', apparaat TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '', aantal INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS security_events_user ON security_events(user_id, at);
+  ` }, { id: 14, name: "Meldingen", sql: `
+    CREATE TABLE IF NOT EXISTS meldingen (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, soort TEXT NOT NULL, sleutel TEXT,
+      titel TEXT NOT NULL, tekst TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
+      bericht INTEGER,                      -- mail: gelezen of uit de inbox = melding vervalt
+      lijst INTEGER NOT NULL, telefoon INTEGER NOT NULL, computer INTEGER NOT NULL,
+      wekker INTEGER NOT NULL DEFAULT 0,    -- de telefoon zet hiervoor zelf de wekker
+      wacht INTEGER NOT NULL DEFAULT 0,     -- kwam binnen in stille uren; nog niet samengevat
+      gemaakt INTEGER NOT NULL, gelezen INTEGER, UNIQUE (user_id, sleutel)
+    );
+    CREATE INDEX IF NOT EXISTS meldingen_user ON meldingen(user_id, id);
+    CREATE INDEX IF NOT EXISTS meldingen_wacht ON meldingen(user_id) WHERE wacht = 1;
+    CREATE TABLE IF NOT EXISTS melding_instellingen (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL, bijgewerkt INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS melding_apparaten (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, soort TEXT NOT NULL);
   ` }, { id: 15, name: "Uitgebreide mailregels en eigen labels", sql: `
     CREATE TABLE IF NOT EXISTS mail_rule_extra (
       rule_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,

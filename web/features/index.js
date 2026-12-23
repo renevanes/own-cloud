@@ -14,6 +14,7 @@ import { createGezin } from "./gezin.js";
 import { createTaken } from "./taken.js";
 import { createNotities } from "./notities.js";
 import { createVandaag } from "./vandaag.js";
+import { createMeldingen } from "./meldingen.js";
 import { createAssistent } from "./assistent.js";
 import { createVeiligheid } from "./veiligheid.js";
 import { createKosten } from "./kosten.js";
@@ -32,10 +33,11 @@ export function createFeatures(context) {
   const veiligheid = createVeiligheid({ ...context, section });
   const fouten = createFouten({ ...context, section }), kosten = createKosten({ ...context, section });
   const gezin = createGezin(context), taken = createTaken({ ...context, changed: context.tasksChanged });
+  const meldingen = createMeldingen({ ...context, section, message: offline.message });
   const vandaag = createVandaag({ ...context, taken, agenda: { ...context.agenda, verborgen: gezin.hidden } });
   const assistent = createAssistent({ ...context, section, vandaag });
-  return { composer: mail.open, labels, selectie, vandaag, assistent, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
-    boot: () => offline.start().catch(() => {}), clearOffline: offline.clear,
-    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); assistent.settings(name); kopie.show(name); veiligheid.show(name); kosten.show(name); },
+  return { composer: mail.open, labels, selectie, vandaag, meldingen, assistent, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
+    boot: () => { meldingen.aantal(); return offline.start().catch(() => {}); }, clearOffline: offline.clear,
+    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); assistent.settings(name); kopie.show(name); veiligheid.show(name); kosten.show(name); meldingen.settings(name); },
   };
 }
