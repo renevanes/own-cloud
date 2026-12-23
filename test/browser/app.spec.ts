@@ -85,31 +85,42 @@ test("face recognition: switch it on under Personen, name a group, and find the 
   expect(errors).toEqual([]);
 });
 
-test("face recognition on a phone: short screen, pages, and a half typed name survives while photos are being looked at", async ({ page, request }) => {
-  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.setViewportSize({ width: 390, height: 780 });
-  await request.post("/__test/faces");
-  await page.locator(".tabs [data-tab=fotos]").click(); await page.locator("#facesButton").click();
-  const dlg = page.locator("#facesDialog");
-  await dlg.locator("[data-enable]").click(); await expect(dlg.locator("#faceProgress")).toBeVisible();
-  await request.post("/__test/drain-faces"); await request.post("/__test/many-faces");
-  await dlg.locator("[data-close]").click(); await page.locator("#facesButton").click();
-  await expect(dlg.locator(".face-name")).toHaveCount(4);
-  await expect(dlg.locator(".face-pager")).toContainText("1 van 3");
-  expect(await dlg.evaluate((d) => d.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.3);
-  await dlg.locator(".face-pager button", { hasText: "Volgende" }).click();
-  await expect(dlg.locator(".face-pager")).toContainText("2 van 3");
-  await dlg.locator(".face-name input").first().fill("An");
-  await page.locator("#facesDialog h2").click(); // het veld is niet meer actief, de tekst staat er nog
-  await page.waitForResponse((r) => r.url().endsWith("/api/faces"), { timeout: 8000 });
-  await expect(dlg.locator(".face-name input").first()).toHaveValue("An");
-  await dlg.locator("[data-check]").first().click();
-  await expect(dlg.locator("h2")).toHaveText("Gezichten in deze groep");
-  await dlg.locator("[data-remove]").first().click(); await expect(dlg.locator("[data-remove]")).toHaveCount(1);
-  await dlg.locator("[data-back]").click(); await expect(dlg.locator("h2")).toHaveText("Personen");
-  await dlg.locator("summary", { hasText: "Uitzetten" }).click(); await expect(dlg.locator("[data-disable]")).toBeVisible();
-  await expect(dlg.locator(".face-name").first()).toBeHidden();
-  expect(errors).toEqual([]);
+test.describe("zonder offline werker, zodat de test antwoorden kan aanpassen", () => {
+  test.use({ serviceWorkers: "block" });
+  test("face recognition on a phone: short screen, pages, and a half typed name survives while photos are being looked at", async ({ page, request }) => {
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 390, height: 780 });
+    await request.post("/__test/faces");
+    await page.locator(".tabs [data-tab=fotos]").click(); await page.locator("#facesButton").click();
+    const dlg = page.locator("#facesDialog");
+    await dlg.locator("[data-enable]").click(); await expect(dlg.locator("#faceProgress")).toBeVisible();
+    await request.post("/__test/drain-faces"); await request.post("/__test/many-faces");
+    // Het scherm denkt dat er nog foto's bekeken worden. Niet echt laten doen: de server vervangt dan de nepgezichten van die foto.
+    await page.route("**/api/faces", async (route) => {
+      const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), progress: { done: 2, total: 3 } } });
+    });
+    await dlg.locator("[data-close]").click(); await page.locator("#facesButton").click();
+    await expect(dlg.locator(".face-name")).toHaveCount(4);
+    await expect(dlg.locator(".face-pager")).toContainText("1 van 3");
+    expect(await dlg.evaluate((d) => d.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.3);
+    // Bijwerken zonder nieuws laat de knoppen staan.
+    await dlg.locator(".face-pager").evaluate((e) => { (e as HTMLElement).dataset.zelfde = "ja"; });
+    await page.waitForResponse((r) => r.url().endsWith("/api/faces"), { timeout: 8000 });
+    await expect(dlg.locator('.face-pager[data-zelfde="ja"]')).toHaveCount(1);
+    await dlg.locator(".face-pager button", { hasText: "Volgende" }).click();
+    await expect(dlg.locator(".face-pager")).toContainText("2 van 3");
+    await dlg.locator(".face-name input").first().fill("An");
+    await page.locator("#facesDialog h2").click(); // het veld is niet meer actief, de tekst staat er nog
+    await page.waitForResponse((r) => r.url().endsWith("/api/faces"), { timeout: 8000 });
+    await expect(dlg.locator(".face-name input").first()).toHaveValue("An");
+    await dlg.locator("[data-check]").first().click();
+    await expect(dlg.locator("h2")).toHaveText("Gezichten in deze groep");
+    await dlg.locator("[data-remove]").first().click(); await expect(dlg.locator("[data-remove]")).toHaveCount(1);
+    await dlg.locator("[data-back]").click(); await expect(dlg.locator("h2")).toHaveText("Personen");
+    await dlg.locator("summary", { hasText: "Uitzetten" }).click(); await expect(dlg.locator("[data-disable]")).toBeVisible();
+    await expect(dlg.locator(".face-name").first()).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });
 
 test("Meer: one grouped list on a phone, every part opens with a way back, and the tabs sit at the bottom", async ({ page }) => {

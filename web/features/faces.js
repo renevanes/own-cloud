@@ -6,7 +6,7 @@ export function createFaces({ api, esc, head, onFilter }) {
   const filter = document.createElement("select"); filter.id = "photoPersonFilter"; filter.setAttribute("aria-label", "Foto's van een persoon"); filter.hidden = true;
   head.prepend(button); head.prepend(filter);
   const dlg = document.createElement("dialog"); dlg.id = "facesDialog"; dlg.className = "dlg wide-dialog"; document.body.append(dlg);
-  let polling, view = {}, keep = {}; // view: welk blad per lijst, en welke groep je bekijkt
+  let polling, shown, view = {}, keep = {}; // view: welk blad per lijst, en welke groep je bekijkt
   filter.onchange = () => onFilter?.();
 
   async function people() {
@@ -30,10 +30,12 @@ export function createFaces({ api, esc, head, onFilter }) {
   const progress = (p) => (p.done < p.total ? `Bezig met bekijken: ${p.done} van ${p.total} foto's.` : `Alle ${p.total} foto's zijn bekeken.`);
   /** Is iemand een naam aan het typen, dan tekenen we het scherm niet opnieuw: anders is die half getypte naam weg. */
   const typing = () => dlg.contains(document.activeElement) && document.activeElement.matches("input") || [...dlg.querySelectorAll(".face-name input")].some((i) => i.value);
+  const listed = (s) => JSON.stringify([s.enabled, s.available, s.people, s.groups]);
   const later = () => { clearTimeout(polling); if (dlg.open) polling = setTimeout(poll, 5000); };
   async function poll() {
-    if (view.check === undefined && !typing()) return render();
     const s = await people(); if (!s || !dlg.open) return;
+    // Alleen opnieuw tekenen als er iets anders is: anders kan een knop net onder je vinger vervangen worden.
+    if (view.check === undefined && !typing() && listed(s) !== shown) return render();
     const line = dlg.querySelector("#faceProgress"); if (line) line.textContent = progress(s.progress);
     if (s.progress.done < s.progress.total) later();
   }
@@ -48,6 +50,7 @@ export function createFaces({ api, esc, head, onFilter }) {
   async function render(message = "") {
     clearTimeout(polling); delete view.check;
     const s = await people(); if (!s) { dlg.close(); return; }
+    shown = listed(s);
     const top = `<div class="row"><h2 class="grow">Personen</h2><button class="ghost" data-close>Sluiten</button></div><p class="error" role="status">${esc(message)}</p>`;
     if (!s.enabled) {
       dlg.innerHTML = `${top}<p>Je cloud kan gezichten in je foto's herkennen, zodat je foto's op persoon kunt zoeken. Dat gebeurt helemaal op je eigen cloud; je foto's en gezichten gaan nergens anders heen.</p>
