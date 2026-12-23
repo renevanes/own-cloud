@@ -66,14 +66,15 @@ export function createVerversen({ api, ververs }, delen) {
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") kijk(); });
 
   return {
-    /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is het bij zodra dat klaar is; anders kijken we meteen. */
+    /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */
     open(naam) {
       const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";
       tab = naam;
       if (SCHERMEN[naam] && zelfLaden) gezien[naam] = nu(naam);
       knoppen.forEach((k) => k.classList.toggle("weg", !SCHERMEN[naam] && naam !== "zoeken"));
       aangeraakt = 0; vinger = false; // de tik op de knop van dit scherm telt niet als bezig zijn
-      Promise.resolve(bezig).then(() => kijk());
+      // Haalt het scherm zichzelf op, dan niet meteen nog eens tekenen: de volgende ronde ziet of er intussen iets bij kwam.
+      if (!SCHERMEN[naam] || !zelfLaden) Promise.resolve(bezig).then(() => kijk());
     },
   };
 }
