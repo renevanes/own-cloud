@@ -19,6 +19,8 @@ export interface OutgoingMail {
   references?: string[];
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
   headers?: Record<string, string>;
+  /** Wordt pas dan verstuurd; dat is ook de datum die de ontvanger ziet. */
+  sendAt?: number;
   /** Antwoord op een uitnodiging (iCalendar, METHOD:REPLY). */
   calendarReply?: string;
   /** Automatisch bericht: geen kopie in Verzonden. */
@@ -86,6 +88,7 @@ export async function compose(mail: OutgoingMail, from: string, messageId = `<${
     html: mail.html,
     inReplyTo: mail.inReplyTo,
     references: mail.references,
+    date: mail.sendAt ? new Date(mail.sendAt) : undefined,
     attachments: mail.attachments,
     headers: mail.headers,
     icalEvent: mail.calendarReply ? { method: "REPLY", content: mail.calendarReply } : undefined,
