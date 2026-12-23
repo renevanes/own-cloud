@@ -207,7 +207,11 @@ function switchTab(target) {
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, meldingen: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) {
+    loaded[tab] = true;
+    const start = new Map([["mail", initMail], ["agenda", initAgenda], ["fotos", initPhotos], ["contacten", features.contacts], ["nodes", initNodes], ["instellingen", initSettings]]).get(tab);
+    if (typeof start === "function") start();
+  }
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#belKnop").classList.toggle("active", tab === "meldingen");
