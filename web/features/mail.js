@@ -1,3 +1,4 @@
+import { renderRules } from "./regels.js";
 import { icoon } from "/shared/iconen.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -44,7 +45,7 @@ function suggestAddresses(input, { api, esc }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature }) {
+export function createMailTools({ api, esc, reload, signature, labels }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
   let fetching = Promise.resolve(), opened = 0;
@@ -143,10 +144,7 @@ export function createMailTools({ api, esc, reload, signature }) {
           } catch (err) { panel.querySelector("#mailToolError").textContent = err.message; }
         };
       } else {
-        const rows = await api("/api/mail/rules");
-        root.innerHTML = `<p>Een mailregel zoekt naar tekst in een kopregel. Rspamd gaat vóór je regels. Je regels gaan vóór de afzendercontrole: met Geen spam of Spam bij een bericht maak je zo’n regel voor die afzender.</p><ul class="feature-list">${rows.map((r) => `<li><span class="grow">${esc(r.field)} bevat “${esc(r.pattern)}” → ${esc(r.folder)}</span><button class="ghost danger" data-delete="${esc(r.id)}">Verwijderen</button></li>`).join("")}</ul><form id="mailRuleForm" class="form"><label>Kopregel<select name="field"><option value="from">Van</option><option value="to">Aan</option><option value="subject">Onderwerp</option></select></label><label>Bevat<input name="pattern" maxlength="200" required></label><label>Verplaatsen naar<select name="folder"><option value="archive">Archief</option><option value="inbox">Inbox</option><option value="spam">Spam</option><option value="trash">Prullenbak</option></select></label><button class="primary">Regel toevoegen</button></form>`;
-        root.querySelector("form").onsubmit = async (e) => { e.preventDefault(); try { await api("/api/mail/rules", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); render(kind); } catch (err) { panel.querySelector("#mailToolError").textContent = err.message; } };
-        root.onclick = async (e) => { const b = e.target.closest("[data-delete]"); if (b) try { await api(`/api/mail/rules/${b.dataset.delete}`, { method: "DELETE" }); render(kind); } catch (err) { panel.querySelector("#mailToolError").textContent = err.message; } };
+        await renderRules(root, { api, esc, labels, reload });
       }
     } catch (err) { root.textContent = err.message; }
   }

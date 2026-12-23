@@ -65,5 +65,5 @@ export function createOffline({ api, esc, section }) {
   }
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data.type === "offline-status") update(); });
   window.addEventListener("online", () => { message("sync").catch(() => {}); update(); }); window.addEventListener("offline", update);
-  return { start, files, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}) };
+  return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}) };
 }

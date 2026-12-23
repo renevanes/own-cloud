@@ -7,8 +7,8 @@ import { visitorKey } from "../net.js";
 
 /**
  * Beveiligingslogboek: wie er inlogde, wat er aan de beveiliging veranderde en welke pogingen mislukten. Iedereen ziet zijn
- * eigen regels. Een nieuw apparaat of een nieuw netwerk geeft ook een bericht in je eigen postvak (en dus een melding op je
- * telefoon). Dit logboek mag inloggen nooit tegenhouden: gaat het schrijven mis, dan gaat de rest gewoon door.
+ * eigen regels. Een nieuw apparaat of een nieuw netwerk geeft ook een bericht in je eigen postvak en een melding ("veilig.nieuw",
+ * src/meldingen). Dit logboek mag inloggen nooit tegenhouden: gaat het schrijven mis, dan gaat de rest gewoon door.
  */
 export const VEILIG_FEATURE = "veilig-v1";
 export const KEEP_MS = 180 * 864e5;
@@ -79,11 +79,11 @@ export function waarschuw(userId: number, onderwerp: string, wat: string, now = 
   if (uit()) return;
   void (async () => {
     const { getUser } = await import("../users.js"), { compose } = await import("../mail/send.js"), { storeRawMessage } = await import("../mail/store.js");
-    const { notifyNewMail } = await import("../push.js"), { mailEvents } = await import("../mail/events.js");
+    const { meld } = await import("../meldingen/index.js"), { mailEvents } = await import("../mail/events.js");
     const user = getUser(userId);
     if (!user?.address) return;
     const tijd = new Date(now).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
     const raw = await compose({ to: [user.address], subject: onderwerp, text: `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.\n` } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
-    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { notifyNewMail([userId]); mailEvents.emit("new", [userId]); }
+    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now); mailEvents.emit("new", [userId]); }
   })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
 }

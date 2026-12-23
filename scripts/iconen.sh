@@ -25,7 +25,8 @@ vraag=message-circle bericht=megaphone euro=euro kaartje=ticket palet=palette re
 lijst=clipboard-check bedrijf=building-2 goed=circle-check mis=circle-alert maan=moon wolk=cloud kosten=wallet
 puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
 map-erbij=folder-plus map-in=folder-input link=link computer=laptop
-taken=list-checks notitie=sticky-note vast=pin zon=sun""".split()
+taken=list-checks notitie=sticky-note vast=pin zon=sun
+assistent=sparkles stop=square""".split()
 regels = []
 for paar in NAMEN:
     naam, lucide = paar.split("=")

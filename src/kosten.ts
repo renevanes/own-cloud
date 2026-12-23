@@ -16,9 +16,9 @@ import { requireAuth, requireOwner, uid } from "./auth.js";
 import { integer, list, object, string } from "./apiContract.js";
 import { euro, parseBudget, r2, type ProviderCost } from "./cluster/costs.js";
 import { runtime } from "./cluster/runtime.js";
-import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import type { Check } from "./health.js";
+import { blocked, meld } from "./meldingen/index.js";
 import { OWNER_ID, getUser, listUsers, storageUsage } from "./users.js";
 
 /** Een aanbieder met wat het account daar echt verbruikte en het tegoed (null = laat de aanbieder niet zien). */
@@ -119,16 +119,6 @@ export function kostenControles(o: Overzicht): Check[] {
   return out;
 }
 
-/** Bericht in iemands eigen postvak. Gaat nooit naar buiten. */
-async function bericht(userId: number, onderwerp: string, tekst: string) {
-  const { compose } = await import("./mail/send.js"), { storeRawMessage } = await import("./mail/store.js");
-  const { notifyNewMail } = await import("./push.js"), { mailEvents } = await import("./mail/events.js");
-  const user = getUser(userId);
-  if (!user?.address) return;
-  const raw = await compose({ to: [user.address], subject: onderwerp, text: tekst } as never, `"Eigen Cloud" <kosten@${user.address.split("@")[1] ?? config.hostname}>`);
-  if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { notifyNewMail([userId]); mailEvents.emit("new", [userId]); }
-}
-
 let bewaard = 0;
 /** Alleen voor tests: meteen weer bewaren. */
 export function vergeetBewaard() { bewaard = 0; }
@@ -152,23 +142,23 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
 
   const oud = json<{ maand?: string; al?: string[] }>("cost_notified", {}), al = new Set(oud.maand === maand ? oud.al : []), nieuw: [string, number, string, string][] = [];
   const wat = (key: string, id: number, onderwerp: string, tekst: string) => { if (!al.has(key)) nieuw.push([key, id, onderwerp, tekst]); };
-  const waar = "\n\nJe ziet alles bij Meer, Kosten.\n";
-  if (o.niveau === "over") wat("totaal:over", OWNER_ID, "Je cloud komt boven je budget", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.${waar}`);
-  else if (o.niveau === "bijna") wat("totaal:bijna", OWNER_ID, "Je budget is bijna op", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.${waar}`);
+  if (o.niveau === "over") wat("totaal:over", OWNER_ID, "Je cloud komt boven je budget", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
+  else if (o.niveau === "bijna") wat("totaal:bijna", OWNER_ID, "Je budget is bijna op", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
   for (const a of o.aanbieders) {
     if (a.dagen === null || a.dagen >= DAGEN_LET_OP) continue;
     wat(`tegoed:${a.id}:${a.dagen < DAGEN_BIJNA_OP ? "op" : "laag"}`, OWNER_ID, `Vul je tegoed bij ${a.naam} aan`,
-      `Je tegoed bij ${a.naam} is nog ${euro(a.tegoed!)}. Dat is genoeg voor ongeveer ${a.dagen} ${a.dagen === 1 ? "dag" : "dagen"}. Is het op, dan zet ${a.naam} je servers uit.${waar}`);
+      `Je tegoed bij ${a.naam} is nog ${euro(a.tegoed!)}. Dat is genoeg voor ongeveer ${a.dagen} ${a.dagen === 1 ? "dag" : "dagen"}. Is het op, dan zet ${a.naam} je servers uit.`);
   }
   for (const u of o.gebruikers) {
     if (u.niveau !== "over" && u.niveau !== "bijna") continue;
     const over = u.niveau === "over", bedragen = `${euro(u.totaal)} per maand, en het budget is ${euro(u.budget!)}`;
-    if (!u.owner && gebruikersZien()) wat(`${u.id}:${u.niveau}`, u.id, over ? "Je komt boven je budget" : "Je budget is bijna op", `Jouw deel van de cloud kost ongeveer ${bedragen}. Minder bewaren maakt het lager.${waar}`);
-    if (over) wat(`eigenaar:${u.id}`, OWNER_ID, u.owner ? "Jouw eigen deel komt boven het budget" : `${u.name} komt boven het budget`, `${u.owner ? "Jouw deel" : `Het deel van ${u.name}`} kost ongeveer ${bedragen}.${waar}`);
+    if (!u.owner && gebruikersZien()) wat(`${u.id}:${u.niveau}`, u.id, over ? "Je komt boven je budget" : "Je budget is bijna op", `Jouw deel van de cloud kost ongeveer ${bedragen}. Minder bewaren maakt het lager.`);
+    if (over) wat(`eigenaar:${u.id}`, OWNER_ID, u.owner ? "Jouw eigen deel komt boven het budget" : `${u.name} komt boven het budget`, `${u.owner ? "Jouw deel" : `Het deel van ${u.name}`} kost ongeveer ${bedragen}.`);
   }
-  if (!nieuw.length) return;
+  if (!nieuw.length || blocked()) return; // kan het nu niet, dan de volgende ronde
   for (const [key, id, onderwerp, tekst] of nieuw) {
-    try { await bericht(id, onderwerp, tekst); al.add(key); } catch (e) { console.error("kosten:", (e as Error).message); }
+    meld(id, key.startsWith("tegoed:") ? "kosten.tegoed" : "kosten.budget", { titel: onderwerp, tekst, link: "instellingen/kosten", sleutel: `kosten:${maand}:${key}` }, now);
+    al.add(key);
   }
   setSetting("cost_notified", JSON.stringify({ maand, al: [...al] }));
 }

@@ -126,6 +126,15 @@ final class CloudApi {
         return Json.parse(r.text());
     }
 
+    /** Als {@link #getJson}, maar null als de cloud dit (nog) niet kent: de app kan nieuwer zijn dan je cloud. */
+    Object getOrNull(String path) throws IOException {
+        Http.Response r = Http.request("GET", base + path, auth(), null, 30_000);
+        if (r.status == 404) return null;
+        if (r.status == 401) throw new NotLoggedIn();
+        if (!r.ok()) throw new IOException(path + " → " + r.status);
+        return Json.parse(r.text());
+    }
+
     /** POST/DELETE met JSON (body mag null zijn). Geeft het antwoord terug; een fout van de cloud als IOException met zijn uitleg. */
     Object sendJson(String method, String path, Object body) throws IOException {
         Map<String, String> h = auth();

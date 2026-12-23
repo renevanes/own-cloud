@@ -16,6 +16,7 @@ import { visitorKey } from "../net.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
+import { meld } from "../meldingen/index.js";
 import { publicBase } from "../settingsRoutes.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
@@ -147,7 +148,10 @@ export async function linkRoutes(app: FastifyInstance) {
     const { link, root } = find(req);
     if (!unlocked(req, link)) return ask(reply);
     const at = req.params.id ? inside(root, req.params.id) : root, base = `/d/${req.params.token}`;
-    if (!req.params.id && runtime.isLeader() && !sharingBlocked()) db.prepare("UPDATE file_links SET opened=opened+1, last_opened=? WHERE id=?").run(Date.now(), link.id);
+    if (!req.params.id && runtime.isLeader() && !sharingBlocked()) {
+      db.prepare("UPDATE file_links SET opened=opened+1, last_opened=? WHERE id=?").run(Date.now(), link.id);
+      meld(link.user_id, "delen.link", { titel: "Je deellink is geopend", tekst: root.name, link: root.parent_id ? `bestanden/${root.parent_id}` : "bestanden", sleutel: `link:${link.id}:${new Date().toISOString().slice(0, 10)}` });
+    }
     const until = `<p class="klein">Deze link werkt tot ${new Date(link.expires).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.</p>`;
     const href = (f: FileRow) => `${base}/${f.id}/inhoud/${encodeURIComponent(f.name)}`;
     if (!at.is_folder) return html(reply, at.name, `<h1>${esc(at.name)}</h1><p>${size(at.size)}</p><p class="knoppen"><a class="knop" href="${esc(href(at))}?download=1">Downloaden</a>${viewType(at.name) ? `<a class="knop licht" href="${esc(href(at))}">Bekijken</a>` : ""}</p>${until}`);

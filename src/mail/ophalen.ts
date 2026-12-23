@@ -1,6 +1,8 @@
 import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { db } from "../db.js";
+import { nieuweMail } from "../meldingen/mail.js";
 import { storeRawMessage, type StoreOptions } from "./store.js";
+import { applyRules } from "./regels.js";
 import { isNotLeader } from "../cluster/fence.js";
 
 /**
@@ -108,11 +110,11 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     let stopped = false;
     const settled = boxDone(state);
     for (let rest = newer; rest.length && !stopped; stopped = o.stop()) {
-      const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled);
+      const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled, true);
       rest = rest.slice(n);
     }
     while (older.length && !stopped) {
-      const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false);
+      const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false, false);
       older = older.slice(n);
       report();
       stopped = o.stop();
@@ -125,8 +127,8 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
   }
 }
 
-/** Eén portie; geeft terug hoeveel van `uids` er gedaan zijn. */
-async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean): Promise<number> {
+/** Eén portie; geeft terug hoeveel van `uids` er gedaan zijn. Mailregels gelden alleen voor nieuwe mail, niet voor het archief. */
+async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean, rules: boolean): Promise<number> {
   const head = uids.slice(0, BATCH);
   const info = new Map<number, { size: number; here?: number }>();
   const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = 1");
@@ -151,7 +153,15 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
       if (here !== undefined) { if (fresh) o.known?.(here); }
       else if (m?.source) {
         try {
-          if (await storeRawMessage(m.source, { ...o.options(labelsOf(o, m)), isRead: !!m.flags?.has("\\Seen"), isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") })) o.counts.imported++;
+          const place = o.options(labelsOf(o, m));
+          // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
+          const rule = rules && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, 1) : null;
+          const folder = rule?.folder ?? place.folder ?? "inbox";
+          const id = await storeRawMessage(m.source, { ...place, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
+            isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
+          if (id) o.counts.imported++;
+          // Alleen wat er na de eerste keer bij komt: het ophalen van je bestaande mail is geen nieuws.
+          if (id && fresh && folder === "inbox") nieuweMail([{ userId: 1, id }]);
         } catch (e) {
           // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
           if (isNotLeader(e) || storageFull(e)) throw e;

@@ -1103,6 +1103,7 @@ export class ClusterService {
     const prev = health.previousHealth();
     const { worse, fixed } = health.isMailNoticeDue(prev, checks);
     health.rememberHealth(checks);
+    (await import("../meldingen/rondes.js")).meldGezondheid(prev, checks);
     const to = this.getSetting("alert_email");
     if (to && (worse.length || fixed.length) && Object.keys(prev).length) {
       const url = this.cfg.domain ? `https://cloud.${this.cfg.domain}` : null;

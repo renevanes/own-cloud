@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.80",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw: je eigen AI-assistent. Stel vragen over je agenda, taken, mail en notities, of laat hem iets schrijven. Je vragen gaan naar geen enkele AI-dienst",
+      "De assistent werkt op je eigen server, en in de app ook op je telefoon zelf. Kies een model via Instellingen, Assistent",
+      "Zeg \"zet morgen 15 uur tandarts in mijn agenda\" en je hoeft alleen nog op Toevoegen te tikken"
+    ]
+  },
+  {
+    "version": "1.79",
+    "date": "2026-12-23",
+    "changes": [
+      "Mailregels kunnen meer: meerdere voorwaarden tegelijk, een label geven, als gelezen markeren of een ster geven. Ze werken ook op nieuwe mail uit Gmail en je andere postvakken.",
+      "Mail: zelf labels maken, geven, hernoemen en weghalen.",
+      "Mail: meerdere berichten tegelijk kiezen en archiveren, verwijderen of een label geven, met een weg terug."
+    ]
+  },
+  {
+    "version": "1.78",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw bij Meer: Kosten. Je ziet wat je cloud per maand kost, wat er deze maand al verbruikt is en hoe lang je tegoed bij UpCloud nog genoeg is.",
+      "Stel een budget in voor je cloud of per persoon. Je krijgt een bericht bij 80%, als het erboven komt en als je tegoed bijna op is.",
+      "Je ziet per persoon welk deel van de kosten van wie is. Vaste kosten zoals je domeinnaam zet je er zelf bij."
+    ]
+  },
+  {
     "version": "1.77",
     "date": "2026-12-23",
     "changes": [

@@ -8,10 +8,10 @@ declare module "fastify" { interface FastifyRequest { operationId?: string; } }
 export function installOperations(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || !req.url.startsWith("/api/") || req.isMultipart()) return;
-    // Antwoorden met een geheim (sessie, app-wachtwoord, deellink) mogen niet in de database terechtkomen.
     // De kluis mag elk verzoek zelf herhalen, en een wachtwoord of bewijs hoort niet in een hash in de database.
     if (/^\/api\/kluis(?:\/|\?|$)/.test(req.url)) return;
-    if (/^\/api\/(?:login|logout|invite|security|settings\/password|bestanden\/\d+\/links)(?:\/|\?|$)/.test(req.url)) return;
+    // Antwoorden met een geheim (sessie, app-wachtwoord, deellink) mogen niet in de database terechtkomen; vragen aan de assistent ook niet.
+    if (/^\/api\/(?:login|logout|invite|security|settings\/password|assistent|bestanden\/\d+\/links)(?:\/|\?|$)/.test(req.url)) return;
     if (Buffer.isBuffer(req.body)) return;
     if (runtime.featuresBlocked()) return;
     const key = req.headers["idempotency-key"] ?? crypto.randomUUID();

@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// Nagebootste AI-motor: hetzelfde protocol als motor/llm.cpp, zonder model. Hij antwoordt met wat er onder "Gegevens" stond;
+// staat er "traag" in de vraag, dan komt er elke 50 ms een woord bij tot hij gestopt wordt.
+import readline from "node:readline";
+const zeg = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+let stop = false;
+zeg({ ready: true, ctx: 4096 });
+readline.createInterface({ input: process.stdin }).on("line", async (l) => {
+  const j = JSON.parse(l);
+  if (j.op === "cancel") { stop = true; return; }
+  const tekst = j.messages.at(-1).content, vraag = tekst.split("Vraag: ").at(-1);
+  stop = false;
+  if (vraag.includes("crash")) process.exit(3);
+  if (vraag.includes("traag")) { for (let i = 0; i < 400 && !stop; i++) { zeg({ t: "woord " }); await new Promise((r) => setTimeout(r, 50)); } return zeg({ done: true, n: 1, ms: 1, cancelled: stop }); }
+  const regels = tekst.split("\n").filter((r) => r.startsWith("- ")).slice(0, 3);
+  for (const d of (regels.length ? `Dit vond ik:\n${regels.join("\n")}` : "Dat kan ik niet vinden.").match(/.{1,12}/gs)) zeg({ t: d });
+  zeg({ done: true, n: 5, ms: 10, cancelled: false });
+}).on("close", () => process.exit(0));
