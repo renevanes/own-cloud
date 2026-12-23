@@ -10,5 +10,6 @@ public final class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         // Ook zonder cloud: de achtergrondtaak kijkt dan alleen naar updates van de app.
         SyncJob.schedule(c);
+        Herinneringen.plan(c); // Android vergeet wekkers bij herstarten
     }
 }

@@ -1,0 +1,118 @@
+import { icoon } from "/shared/iconen.js";
+import { datumTijd } from "/shared/weergave.js";
+import { phoneScreen } from "./fold.js";
+
+/** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
+export function createNotities({ api, esc }) {
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
+  const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
+  /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
+  let cur = null, turn = 0, wait, busy = null;
+
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 330) / 62))) : 100);
+  const go = (sub) => { location.hash = "#notities" + (sub ? "/" + sub : ""); };
+  const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+
+  async function load() {
+    const mine = ++turn, p = new URLSearchParams({ aantal: perPage(), vanaf: st.page * perPage() });
+    if (st.trash) p.set("prullenbak", "1"); if (zoek.value.trim()) p.set("q", zoek.value.trim());
+    let r;
+    try { r = await api("/api/notities?" + p); }
+    catch (err) { if (mine === turn) { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; } return; }
+    if (mine !== turn) return;
+    if (!r.items.length && st.page) { st.page--; return load(); }
+    Object.assign(st, { items: r.items, total: r.totaal, days: r.bewaarDagen }); draw();
+  }
+
+  function draw() {
+    $("#notesTitle").textContent = st.trash ? "Prullenbak" : "Notities";
+    $("#notesUp").hidden = !st.trash; $("#notesTrash").hidden = $("#notesNew").hidden = st.trash;
+    $("#notesNote").hidden = !st.trash || !st.total; $("#notesNote").textContent = `Na ${st.days} dagen gaat het vanzelf definitief weg.`;
+    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
+      || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : zoek.value ? "zoek" : "notitie")}${st.trash ? "De prullenbak is leeg." : zoek.value ? "Niets gevonden." : "Nog geen notities."}</li>`;
+    const pages = Math.ceil(st.total / perPage());
+    pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
+    $('[data-blad="-1"]', pager).disabled = !st.page; $('[data-blad="1"]', pager).disabled = st.page >= pages - 1;
+  }
+
+  // ───────── Schrijven ─────────
+
+  const dirty = () => !!cur && !cur.weg && (titel.value !== cur.titel || tekst.value !== cur.tekst);
+  function paint() {
+    tab.classList.toggle("reading", !!cur); $("#noteEditor").hidden = !cur; $("#noteNone").hidden = !!cur;
+    if (!cur) return;
+    titel.readOnly = tekst.readOnly = !!cur.weg;
+    $("#notePin").hidden = !cur.id || !!cur.weg; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
+    $("#noteBack").hidden = !cur.weg; $("#noteDelete").hidden = !cur.id; $("#noteDelete").setAttribute("aria-label", cur.weg ? "Definitief verwijderen" : "Naar de prullenbak");
+  }
+  const say = (text) => { state.textContent = text; };
+
+  /** Bewaren wat er nu staat. Steeds één tegelijk; typte je intussen door, dan volgt er vanzelf nog een. */
+  async function save() {
+    clearTimeout(wait);
+    if (busy) { await busy; return save(); }
+    if (!dirty() || (!cur.id && !titel.value.trim() && !tekst.value.trim())) return;
+    const n = cur, now = { titel: titel.value, tekst: tekst.value }, first = !n.id;
+    say("Opslaan…");
+    busy = (async () => {
+      let r, copy = false;
+      try {
+        try { r = await (n.id ? api(`/api/notities/${n.id}`, { method: "PATCH", body: { ...now, basis: n.gewijzigd } }) : api("/api/notities", { method: "POST", body: now })); }
+        catch (err) {
+          // Elders gewijzigd of weggegooid: jouw tekst nooit kwijtraken en de andere versie niet overschrijven.
+          if (!n.id || ![404, 409].includes(err.status) || err.uncertain) throw err;
+          now.titel = `${now.titel || "Notitie"} (kopie)`; r = await api("/api/notities", { method: "POST", body: now }); copy = true;
+        }
+      } catch (err) {
+        if (cur === n) { say(err.status ? err.message : "Nog niet opgeslagen: geen verbinding. Ik probeer het zo opnieuw."); if (!err.status || err.status >= 500) wait = setTimeout(save, 8000); }
+        return;
+      }
+      Object.assign(n, { id: r.id, gewijzigd: r.gewijzigd, vast: r.vast, ...now });
+      if (cur !== n) return;
+      if (copy) titel.value = now.titel;
+      if (first || copy) history.replaceState(null, "", `#notities/${r.id}`);
+      say(copy ? "Deze notitie was ook ergens anders gewijzigd. Jouw versie is als kopie bewaard." : "Opgeslagen"); paint();
+    })();
+    try { await busy; } finally { busy = null; }
+    load();
+  }
+  const typed = () => { clearTimeout(wait); say(""); wait = setTimeout(save, 1200); };
+  titel.oninput = tekst.oninput = typed;
+  titel.onblur = tekst.onblur = () => save();
+  titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
+  document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); else if (cur?.id && !dirty()) open(cur.id, true); else load(); });
+
+  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : `Gewijzigd: ${datumTijd(n.gewijzigd)}`); paint(); }
+  async function open(id, again = false) {
+    if (id === "nieuw") { edit({ id: null, titel: "", tekst: "" }); titel.focus(); return; }
+    try {
+      const n = await api(`/api/notities/${id}`);
+      if (again && (dirty() || cur?.id !== n.id || n.gewijzigd === cur.gewijzigd)) return;
+      edit(n);
+    } catch (err) { if (again) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
+  }
+
+  const act = (fn) => async () => { try { await save(); await fn(); load(); } catch (err) { say(err.message); } };
+  $("#notePin").onclick = act(async () => { const r = await api(`/api/notities/${cur.id}`, { method: "PATCH", body: { vast: !cur.vast } }); cur.vast = r.vast; say(r.vast ? "Staat nu bovenaan" : ""); paint(); });
+  $("#noteDelete").onclick = act(async () => {
+    if (cur.weg && !confirm("Deze notitie definitief verwijderen?")) return;
+    await api(`/api/notities/${cur.id}`, { method: "DELETE" }); edit(null); go();
+  });
+  $("#noteBack").onclick = act(async () => { await api(`/api/notities/${cur.id}/terugzetten`, { method: "POST", body: {} }); st.trash = false; await open(cur.id); });
+  $("#noteClose").onclick = () => go();
+  $("#notesNew").onclick = () => go("nieuw");
+  $("#notesTrash").onclick = () => { st.trash = true; st.page = 0; zoek.value = ""; if (cur) go(); load(); };
+  $("#notesUp").onclick = () => { st.trash = false; st.page = 0; if (cur) go(); load(); };
+  pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
+  list.onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) go(b.dataset.id); };
+  let typing; zoek.oninput = () => { clearTimeout(typing); typing = setTimeout(() => { st.page = 0; load(); }, 250); };
+
+  return {
+    async show(sub) {
+      await save(); // eerst bewaren waar je mee bezig was
+      if (!sub) edit(null); else if (sub === "nieuw" ? cur?.id !== null || !cur : String(cur?.id) !== sub) await open(sub);
+      await load();
+    },
+    leave: () => save(),
+  };
+}

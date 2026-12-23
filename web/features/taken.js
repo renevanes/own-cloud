@@ -1,0 +1,169 @@
+import { icoon } from "/shared/iconen.js";
+import { tijd } from "/shared/weergave.js";
+import { phoneScreen } from "./fold.js";
+
+const HERHAAL = { "": "Niet", dag: "Elke dag", werkdag: "Elke werkdag", week: "Elke week", maand: "Elke maand", jaar: "Elk jaar" };
+const pad = (n) => String(n).padStart(2, "0");
+/** De kalenderdag (JJJJ-MM-DD) van een moment, in de tijd van dit toestel. */
+export const dagVan = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Een moment op een kalenderdag, een aantal dagen verderop. */
+const moment = (dag, plus, uur) => { const [y, m, d] = dag.split("-").map(Number); return new Date(y, m - 1, d + plus, uur).getTime(); };
+const over = (n) => dagVan(new Date(moment(dagVan(new Date()), n, 12)));
+
+export function dagTekst(dag) {
+  if (dag === over(0)) return "vandaag";
+  if (dag === over(1)) return "morgen";
+  if (dag === over(-1)) return "gisteren";
+  const d = new Date(moment(dag, 0, 12));
+  return d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/** Takenlijsten met datum, herhaling en herinnering (src/taken). */
+export function createTaken({ api, esc, changed }) {
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView"), toast = $("#taskToast");
+  const st = { items: [], total: 0, page: 0, lists: [] };
+  let turn = 0, timer;
+
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 390) / 56))) : 100);
+  const inList = () => (/^\d+$/.test(kies.value) ? Number(kies.value) : null);
+
+  async function loadLists() {
+    st.lists = await api("/api/taken/lijsten");
+    const now = kies.value || "alles";
+    kies.innerHTML = `<option value="alles">Alle taken</option><option value="vandaag">Vandaag en te laat</option>${st.lists.length > 1 ? `<optgroup label="Lijsten">${st.lists.map((l) => `<option value="${l.id ?? "geen"}">${esc(l.naam)}${l.open ? ` (${l.open})` : ""}</option>`).join("")}</optgroup>` : ""}<option value="klaar">Afgevinkt</option>`;
+    kies.value = now; if (!kies.value) kies.value = "alles";
+    $("#taskListEdit").hidden = inList() === null;
+  }
+
+  async function load() {
+    const mine = ++turn, p = new URLSearchParams({ aantal: perPage(), vanaf: st.page * perPage() }), v = kies.value;
+    if (v === "klaar") p.set("klaar", "1"); else if (v === "vandaag") p.set("tot", over(0)); else if (v !== "alles") p.set("lijst", v);
+    let r;
+    try { r = await api("/api/taken?" + p); }
+    catch (err) { if (mine === turn) { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; } return; }
+    if (mine !== turn) return;
+    if (!r.items.length && st.page) { st.page--; return load(); }
+    st.items = r.items; st.total = r.totaal; draw();
+  }
+  async function refresh() { try { await loadLists(); } catch { /* de lijst hieronder vertelt wat er mis is */ } await load(); }
+
+  const groep = (t) => (!t.datum ? "Zonder datum" : t.datum < over(0) ? "Te laat" : t.datum === over(0) ? "Vandaag" : "Later");
+  function draw() {
+    const klaar = kies.value === "klaar", v = kies.value;
+    $("#taskForm").hidden = klaar; $("#taskListEdit").hidden = inList() === null;
+    let last = "";
+    list.innerHTML = st.items.map((t, i) => {
+      const g = klaar ? "" : groep(t), kop = g !== last ? `<li class="taak-kop${g === "Te laat" ? " laat" : ""}">${g}</li>` : ""; last = g;
+      const naam = st.lists.length > 1 && ["alles", "vandaag", "klaar"].includes(v) && t.lijst ? st.lists.find((l) => l.id === t.lijst)?.naam : "";
+      const sub = [t.datum ? esc(dagTekst(t.datum)) : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", esc(naam ?? "")].filter(Boolean).join(" · ");
+      return `${kop}<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}" aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
+    }).join("") || `<li class="files-empty">${icoon("taken")}${klaar ? "Nog niets afgevinkt." : v === "vandaag" ? "Niets te doen voor vandaag." : "Geen open taken."}</li>`;
+    const pages = Math.ceil(st.total / perPage());
+    pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
+    $('[data-blad="-1"]', pager).disabled = !st.page; $('[data-blad="1"]', pager).disabled = st.page >= pages - 1;
+  }
+
+  /** Een korte melding, met als het kan een weg terug. */
+  function say(text, undo) {
+    clearTimeout(timer); toast.hidden = false;
+    toast.innerHTML = `<span class="grow">${esc(text)}</span>${undo ? '<button type="button" class="link">Ongedaan maken</button>' : ""}`;
+    if (undo) $("button", toast).onclick = async () => { toast.hidden = true; try { await undo(); await after(); } catch (err) { say(err.message); } };
+    timer = setTimeout(() => { toast.hidden = true; }, 8000);
+  }
+  /** Na elke wijziging: lijst, agenda en de wekker op de telefoon bijwerken. */
+  async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); changed(); await refresh(); }
+  const send = (method, path, body) => api("/api/taken" + path, { method, body: body ?? (method === "DELETE" ? undefined : {}) });
+  const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  async function check(t) {
+    try {
+      const r = await send("POST", `/${t.id}/klaar`, t.klaar ? { klaar: false } : { klaar: true, datum: t.datum });
+      if (t.klaar) say("De taak staat weer open.");
+      else if (r.klaar) say("Afgevinkt.", () => send("POST", `/${t.id}/klaar`, { klaar: false }));
+      else say(`Afgevinkt. Volgende keer: ${dagTekst(r.datum)}.`, () => send("PATCH", `/${t.id}`, { datum: t.datum, herinnering: t.herinnering }));
+      await after();
+    } catch (err) { say(err.message); }
+  }
+
+  // ───────── Vensters ─────────
+  const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "taskDlg"; document.body.append(dialog);
+  dialog.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) dialog.close(); });
+
+  /** Taak maken of wijzigen. `t` zonder id is een nieuwe taak. */
+  function edit(t) {
+    const HERINNER = { "": "Geen", dag: "Die dag om 9.00", avond: "De avond ervoor om 19.00", zelf: "Zelf kiezen" };
+    const vast = (soort, datum) => (datum ? (soort === "dag" ? moment(datum, 0, 9) : moment(datum, -1, 19)) : null);
+    const soort = !t.herinnering ? "" : t.herinnering === vast("dag", t.datum) ? "dag" : t.herinnering === vast("avond", t.datum) ? "avond" : "zelf";
+    const lokaal = (ms) => `${dagVan(new Date(ms))}T${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
+    const opties = (o, now) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === now ? "selected" : ""}>${l}</option>`).join("");
+    dialog.innerHTML = `<form><h3>${t.id ? "Taak" : "Nieuwe taak"}</h3>
+      <label>Wat wil je doen<input name="titel" required maxlength="500" autocomplete="off" value="${esc(t.titel)}"></label>
+      <div class="row taak-rij"><label>Datum<input type="date" name="datum" value="${t.datum ?? ""}"></label><label>Herhalen<select name="herhaal">${opties(HERHAAL, t.herhaal ?? "")}</select></label></div>
+      <label>Herinnering<select name="soort">${opties(HERINNER, soort)}</select></label>
+      <label data-zelf>Dag en tijd<input type="datetime-local" name="moment" value="${lokaal(t.herinnering ?? moment(t.datum ?? over(1), 0, 9))}"></label>
+      ${st.lists.length > 1 ? `<label>Lijst<select name="lijst">${st.lists.map((l) => `<option value="${l.id ?? ""}" ${l.id === (t.lijst ?? null) ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select></label>` : ""}
+      <label>Notitie<textarea name="notitie" rows="2" maxlength="20000">${esc(t.notitie ?? "")}</textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="row">${t.id ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
+    const form = $("form", dialog), f = form.elements, fout = $(".error", form);
+    // Herhalen of "die dag" kan niet zonder datum: dan vullen we vandaag of morgen alvast in.
+    const vul = () => {
+      if (!f.datum.value && (f.herhaal.value || ["dag", "avond"].includes(f.soort.value))) f.datum.value = f.soort.value ? over(vast(f.soort.value, over(0)) > Date.now() ? 0 : vast(f.soort.value, over(1)) > Date.now() ? 1 : 2) : over(0);
+      $("[data-zelf]", form).hidden = f.soort.value !== "zelf";
+    };
+    f.herhaal.onchange = f.soort.onchange = vul; vul();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const herinnering = f.soort.value === "zelf" ? (f.moment.value ? new Date(f.moment.value).getTime() : null) : f.soort.value ? vast(f.soort.value, f.datum.value || null) : null;
+      if (f.soort.value && herinnering === null) { fout.textContent = "Kies een dag en tijd voor de herinnering."; return; }
+      if (herinnering && herinnering !== t.herinnering && herinnering <= Date.now()) { fout.textContent = "Dat moment is al voorbij. Kies een later moment voor de herinnering."; return; }
+      const body = { titel: f.titel.value, notitie: f.notitie.value, datum: f.datum.value || null, herhaal: f.herhaal.value, herinnering, lijst: f.lijst ? (f.lijst.value ? Number(f.lijst.value) : null) : t.lijst ?? null, tz: tz() };
+      try {
+        await send(t.id ? "PATCH" : "POST", t.id ? `/${t.id}` : "", body);
+        dialog.close(); if (!t.id) $("#taskForm").reset();
+        await after(!!herinnering);
+      } catch (err) { fout.textContent = err.message; }
+    };
+    $("[data-weg]", form)?.addEventListener("click", async () => {
+      try { await send("DELETE", `/${t.id}`); dialog.close(); say("De taak is verwijderd.", () => send("POST", `/${t.id}/terugzetten`)); await after(); } catch (err) { fout.textContent = err.message; }
+    });
+    dialog.showModal();
+  }
+
+  function editList(l) {
+    dialog.innerHTML = `<form><h3>${l ? "Lijst wijzigen" : "Nieuwe lijst"}</h3><label>Naam<input name="naam" required maxlength="100" autocomplete="off" value="${esc(l?.naam ?? "")}" placeholder="Boodschappen"></label><p class="error" role="alert"></p>
+      <div class="row">${l ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
+    const form = $("form", dialog), fout = $(".error", form);
+    const open = async (id) => { dialog.close(); await loadLists(); kies.value = String(id); st.page = 0; await load(); };
+    form.onsubmit = async (e) => { e.preventDefault(); try { const r = await send(l ? "PATCH" : "POST", l ? `/lijsten/${l.id}` : "/lijsten", { naam: form.elements.naam.value }); await open(r.id); } catch (err) { fout.textContent = err.message; } };
+    $("[data-weg]", form)?.addEventListener("click", async () => {
+      if (!confirm(`De lijst ${l.naam} verwijderen? De taken erin blijven bestaan en gaan naar Mijn taken.`)) return;
+      try { await send("DELETE", `/lijsten/${l.id}`); await open("alles"); } catch (err) { fout.textContent = err.message; }
+    });
+    dialog.showModal(); form.elements.naam.focus();
+  }
+
+  const fresh = () => ({ titel: $("#taskForm").elements.titel.value.trim(), datum: kies.value === "vandaag" ? over(0) : null, lijst: inList() });
+  $("#taskForm").onsubmit = async (e) => {
+    e.preventDefault(); const t = fresh(); if (!t.titel) return $("#taskForm").elements.titel.focus();
+    try { await send("POST", "", { ...t, tz: tz() }); $("#taskForm").reset(); await after(); } catch (err) { say(err.message); }
+  };
+  $("#taskMore").onclick = () => edit(fresh());
+  $("#taskListNew").onclick = () => editList(); $("#taskListEdit").onclick = () => editList(st.lists.find((l) => l.id === inList()));
+  kies.onchange = () => { st.page = 0; load(); };
+  pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
+  list.onclick = (e) => { const c = e.target.closest("[data-check]"), o = e.target.closest("[data-open]"); if (c) { c.disabled = true; c.setAttribute("aria-checked", "true"); check(st.items[c.dataset.check]); } else if (o) edit(st.items[o.dataset.open]); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !tab.hidden && !dialog.open) refresh(); });
+
+  return {
+    /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
+    leave() { if (dialog.open) dialog.close(); },
+    /** #taken, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */
+    async show(id) {
+      await refresh();
+      if (!/^\d+$/.test(id ?? "")) return;
+      history.replaceState(null, "", "#taken"); // anders opent hij bij vernieuwen steeds opnieuw
+      try { edit(await api(`/api/taken/${id}`)); } catch (err) { say(err.message); }
+    },
+  };
+}

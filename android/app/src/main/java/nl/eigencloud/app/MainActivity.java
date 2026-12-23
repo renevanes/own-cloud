@@ -311,6 +311,7 @@ public final class MainActivity extends Activity {
                 return new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
+            case Prefs.NOTIFY_TASKS:
             case Prefs.PUSH:
             case Prefs.UPDATES:
             case Prefs.AUTO_INSTALL:
@@ -371,7 +372,7 @@ public final class MainActivity extends Activity {
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
                     "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
                             "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
-                    "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "permitted", Notify.allowed(c)),
+                    "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
@@ -390,6 +391,7 @@ public final class MainActivity extends Activity {
                     Prefs.setFlag(MainActivity.this, flag, false);
                     if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
                     if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(MainActivity.this)).start();
+                    if (flag.equals(Prefs.NOTIFY_TASKS)) Herinneringen.forget(MainActivity.this);
                     if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(MainActivity.this)).start();
                     event(Json.obj("type", "changed", "flag", flag));
                     return;
@@ -415,6 +417,23 @@ public final class MainActivity extends Activity {
         public void syncNow() {
             if (!trusted()) return;
             SyncJob.runNow(MainActivity.this);
+        }
+
+        /** Er is een taak gewijzigd: meteen de wekker goed zetten. {@code ask}: er zit een herinnering op, dus vraag zo nodig of meldingen mogen. */
+        @JavascriptInterface
+        public void remindersChanged(boolean ask) {
+            if (!trusted() || !Prefs.flag(MainActivity.this, Prefs.NOTIFY_TASKS)) return;
+            android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                try {
+                    CloudApi api = CloudApi.fromApp(app);
+                    if (api != null) Herinneringen.sync(app, api);
+                } catch (IOException | RuntimeException e) { SyncJob.runNow(app); }
+            }).start();
+            if (ask && !Notify.allowed(app)) main.post(() -> {
+                pendingFlag = Prefs.NOTIFY_TASKS;
+                requestPermissions(permissionsFor(Prefs.NOTIFY_TASKS), REQ_PERMS);
+            });
         }
 
         @JavascriptInterface
@@ -600,7 +619,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            new Thread(() -> CloudLogin.forget(MainActivity.this)).start();
+            new Thread(() -> { CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -645,6 +664,7 @@ public final class MainActivity extends Activity {
             main.post(() -> {
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
+                Herinneringen.forget(MainActivity.this);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;

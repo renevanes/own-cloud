@@ -157,7 +157,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
 test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const lang: string[] = [];
-  for (const hash of ["zoeken", "nodes", "bestanden", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak"]) {
+  for (const hash of ["zoeken", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak"]) {
     await page.goto(`/#${hash}`); await page.waitForTimeout(400);
     const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
     if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);
@@ -253,6 +253,13 @@ test("een nieuwe afspraak laat op de avond komt op de gekozen dag", async ({ pag
   await page.locator("#eventForm input[name=title]").fill("Late afspraak"); await page.keyboard.press("Enter");
   await expect(page.locator("#eventDlg")).toBeHidden(); await expect(page.locator("#dayList .item")).toContainText("Late afspraak");
   await page.locator("#dayList .item").click(); await page.locator("#deleteEvent").click(); await expect(page.locator("#dayList .item")).toHaveCount(0);
+});
+
+test("Afspraak maken werkt ook als je tikt voordat de agenda's binnen zijn", async ({ page }) => {
+  let door = () => {}; const wacht = new Promise<void>((r) => (door = r));
+  await page.route("**/api/calendars", async (route) => { await wacht; await route.continue(); });
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click(); door();
+  await expect(page.locator("#eventForm input[name=title]")).toBeVisible(); await expect(page.locator("#calSelect option")).not.toHaveCount(0);
 });
 
 test("Enter slaat een afspraak op en verwijdert hem niet; Enter in een nieuw bericht sluit het venster niet", async ({ page }) => {
