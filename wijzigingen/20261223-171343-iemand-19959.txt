@@ -1,3 +1,0 @@
-Zoeken vindt nu ook alle schermen en instellingen, ook als je een ander woord gebruikt. Tik op een resultaat en je staat er meteen: het juiste blok gaat open en licht kort op.
-Zoeken kijkt nu ook in de tekst van je documenten en mailbijlagen: pdf, Word, Excel, PowerPoint en gewone tekst.
-De assistent wijst je de weg in de app, bijvoorbeeld bij "Waar zet ik meldingen uit?". Hij zoekt nu ook in je foto's, in wat er in je bestanden staat en in mailbijlagen. Je kiest nog steeds zelf wat hij mag lezen.
