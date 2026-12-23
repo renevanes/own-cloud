@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.93",
+    "date": "2026-12-23",
+    "changes": [
+      "Eigen Cloud is er nu ook in het Engels. De app volgt de taal van je telefoon of computer, en je kiest zelf een taal bij Instellingen, Weergave en regio.",
+      "Snel toevoegen begrijpt ook Engels, zoals \"tomorrow 3 pm dentist\"."
+    ]
+  },
+  {
     "version": "1.92",
     "date": "2026-12-23",
     "changes": [
