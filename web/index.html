@@ -51,7 +51,8 @@
       <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
-        <button data-tab="mail" class="active"><i data-icoon="mail"></i><span>Mail</span></button>
+        <button data-tab="vandaag" class="active"><i data-icoon="zon"></i><span>Vandaag</span></button>
+        <button data-tab="mail"><i data-icoon="mail"></i><span>Mail</span></button>
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
         <button data-tab="fotos"><i data-icoon="foto"></i><span>Foto's</span></button>
         <button data-tab="bestanden"><i data-icoon="map"></i><span>Bestanden</span></button>
@@ -83,8 +84,18 @@
       <div class="files-pager" id="zoekPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>
 
+    <!-- VANDAAG -->
+    <main id="tab-vandaag" class="tab" hidden>
+      <h2 id="dagTitel"></h2>
+      <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
+      <div id="snelUitleg" class="files-busy" hidden></div>
+      <section><div class="zoek-kop"><h3>Agenda</h3><a href="#agenda" data-meer="agenda">Alles</a></div><ul id="dagAgenda" class="file-list"></ul></section>
+      <section><div class="zoek-kop"><h3>Te doen</h3><a href="#taken" data-meer="taken">Alles</a></div><ul id="dagTaken" class="file-list taken"></ul></section>
+      <section><div class="zoek-kop"><h3>Nieuwe mail</h3><a href="#mail" data-meer="mail">Alles</a></div><ul id="dagMail" class="file-list"></ul></section>
+    </main>
+
     <!-- MAIL -->
-    <main id="tab-mail" class="tab">
+    <main id="tab-mail" class="tab" hidden>
       <aside class="side">
         <button id="compose" class="primary block"><i data-icoon="schrijf"></i>Nieuw bericht</button>
         <ul id="folders" class="navlist"></ul>
@@ -171,7 +182,6 @@
       <div class="files-tools"><select id="taskView" aria-label="Welke taken"></select></div>
       <form id="taskForm" class="taak-nieuw"><input name="titel" maxlength="500" placeholder="Nieuwe taak" aria-label="Nieuwe taak" autocomplete="off" enterkeyhint="done">
         <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
-      <div id="taskToast" class="files-busy" role="status" hidden></div>
       <ul id="taskList" class="file-list taken"></ul>
       <div class="files-pager" id="taskPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>

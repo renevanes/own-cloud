@@ -1,8 +1,10 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
+import { melding } from "./melding.js";
+import { veegbaar } from "./vegen.js";
 
-const HERHAAL = { "": "Niet", dag: "Elke dag", werkdag: "Elke werkdag", week: "Elke week", maand: "Elke maand", jaar: "Elk jaar" };
+export const HERHAAL = { "": "Niet", dag: "Elke dag", werkdag: "Elke werkdag", week: "Elke week", maand: "Elke maand", jaar: "Elk jaar" };
 const pad = (n) => String(n).padStart(2, "0");
 /** De kalenderdag (JJJJ-MM-DD) van een moment, in de tijd van dit toestel. */
 export const dagVan = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -18,11 +20,17 @@ export function dagTekst(dag) {
   return d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 }
 
+/** Eén taak als regel in een lijst, met een rondje om af te vinken. `naam` = de lijst waar hij in staat, als dat iets toevoegt. */
+export function taakRegel(t, i, esc, naam = "") {
+  const sub = [t.datum ? esc(dagTekst(t.datum)) : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !t.klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", esc(naam)].filter(Boolean).join(" · ");
+  return `<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}" aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
+}
+
 /** Takenlijsten met datum, herhaling en herinnering (src/taken). */
 export function createTaken({ api, esc, changed }) {
-  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView"), toast = $("#taskToast");
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView");
   const st = { items: [], total: 0, page: 0, lists: [] };
-  let turn = 0, timer;
+  let turn = 0;
 
   const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 390) / 56))) : 100);
   const inList = () => (/^\d+$/.test(kies.value) ? Number(kies.value) : null);
@@ -55,8 +63,7 @@ export function createTaken({ api, esc, changed }) {
     list.innerHTML = st.items.map((t, i) => {
       const g = klaar ? "" : groep(t), kop = g !== last ? `<li class="taak-kop${g === "Te laat" ? " laat" : ""}">${g}</li>` : ""; last = g;
       const naam = st.lists.length > 1 && ["alles", "vandaag", "klaar"].includes(v) && t.lijst ? st.lists.find((l) => l.id === t.lijst)?.naam : "";
-      const sub = [t.datum ? esc(dagTekst(t.datum)) : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", esc(naam ?? "")].filter(Boolean).join(" · ");
-      return `${kop}<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}" aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
+      return kop + taakRegel(t, i, esc, naam ?? "");
     }).join("") || `<li class="files-empty">${icoon("taken")}${klaar ? "Nog niets afgevinkt." : v === "vandaag" ? "Niets te doen voor vandaag." : "Geen open taken."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -64,14 +71,9 @@ export function createTaken({ api, esc, changed }) {
   }
 
   /** Een korte melding, met als het kan een weg terug. */
-  function say(text, undo) {
-    clearTimeout(timer); toast.hidden = false;
-    toast.innerHTML = `<span class="grow">${esc(text)}</span>${undo ? '<button type="button" class="link">Ongedaan maken</button>' : ""}`;
-    if (undo) $("button", toast).onclick = async () => { toast.hidden = true; try { await undo(); await after(); } catch (err) { say(err.message); } };
-    timer = setTimeout(() => { toast.hidden = true; }, 8000);
-  }
+  const say = (text, undo) => melding(text, undo && (async () => { await undo(); await after(); }));
   /** Na elke wijziging: lijst, agenda en de wekker op de telefoon bijwerken. */
-  async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); changed(); await refresh(); }
+  async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); await changed(); if (!tab.hidden) await refresh(); }
   const send = (method, path, body) => api("/api/taken" + path, { method, body: body ?? (method === "DELETE" ? undefined : {}) });
   const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -82,15 +84,24 @@ export function createTaken({ api, esc, changed }) {
       else if (r.klaar) say("Afgevinkt.", () => send("POST", `/${t.id}/klaar`, { klaar: false }));
       else say(`Afgevinkt. Volgende keer: ${dagTekst(r.datum)}.`, () => send("PATCH", `/${t.id}`, { datum: t.datum, herinnering: t.herinnering }));
       await after();
-    } catch (err) { say(err.message); }
+    } catch (err) { say(err.message); await after(); }
   }
+  /** Naar de prullenbak; `vertel` = met een melding waarmee je hem terughaalt. */
+  async function weg(t, vertel = true) {
+    try { await send("DELETE", `/${t.id}`); if (vertel) say("De taak is verwijderd.", () => send("POST", `/${t.id}/terugzetten`)); } catch (err) { say(err.message); }
+    await after();
+  }
+  const vegen = (t) => ({
+    rechts: t.klaar ? { icoon: "wissel", tekst: "Weer open", kleur: "goed", doe: () => check(t) } : { icoon: "vink", tekst: "Afvinken", kleur: "goed", doe: () => check(t) },
+    links: { icoon: "prullenbak", tekst: "Verwijderen", kleur: "weg", doe: () => weg(t) },
+  });
 
   // ───────── Vensters ─────────
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "taskDlg"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) dialog.close(); });
 
-  /** Taak maken of wijzigen. `t` zonder id is een nieuwe taak. */
-  function edit(t) {
+  /** Taak maken of wijzigen. `t` zonder id is een nieuwe taak. `bewaard` wordt aangeroepen als hij is opgeslagen. */
+  function edit(t, bewaard = () => {}) {
     const HERINNER = { "": "Geen", dag: "Die dag om 9.00", avond: "De avond ervoor om 19.00", zelf: "Zelf kiezen" };
     const vast = (soort, datum) => (datum ? (soort === "dag" ? moment(datum, 0, 9) : moment(datum, -1, 19)) : null);
     const soort = !t.herinnering ? "" : t.herinnering === vast("dag", t.datum) ? "dag" : t.herinnering === vast("avond", t.datum) ? "avond" : "zelf";
@@ -120,12 +131,12 @@ export function createTaken({ api, esc, changed }) {
       const body = { titel: f.titel.value, notitie: f.notitie.value, datum: f.datum.value || null, herhaal: f.herhaal.value, herinnering, lijst: f.lijst ? (f.lijst.value ? Number(f.lijst.value) : null) : t.lijst ?? null, tz: tz() };
       try {
         await send(t.id ? "PATCH" : "POST", t.id ? `/${t.id}` : "", body);
-        dialog.close(); if (!t.id) $("#taskForm").reset();
+        dialog.close(); if (!t.id) $("#taskForm").reset(); bewaard();
         await after(!!herinnering);
       } catch (err) { fout.textContent = err.message; }
     };
     $("[data-weg]", form)?.addEventListener("click", async () => {
-      try { await send("DELETE", `/${t.id}`); dialog.close(); say("De taak is verwijderd.", () => send("POST", `/${t.id}/terugzetten`)); await after(); } catch (err) { fout.textContent = err.message; }
+      dialog.close(); await weg(t);
     });
     dialog.showModal();
   }
@@ -153,9 +164,14 @@ export function createTaken({ api, esc, changed }) {
   kies.onchange = () => { st.page = 0; load(); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = (e) => { const c = e.target.closest("[data-check]"), o = e.target.closest("[data-open]"); if (c) { c.disabled = true; c.setAttribute("aria-checked", "true"); check(st.items[c.dataset.check]); } else if (o) edit(st.items[o.dataset.open]); };
+  veegbaar(list, "li:has([data-open])", (li) => { const t = st.items[$("[data-open]", li).dataset.open]; return t && vegen(t); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !tab.hidden && !dialog.open) refresh(); });
 
   return {
+    // Voor het beginscherm (vandaag.js): dezelfde handelingen, zonder dit scherm te openen.
+    check, weg, vegen,
+    async maak(body) { const t = await send("POST", "", { ...body, tz: tz() }); await after(!!body.herinnering); return t; },
+    async open(t, bewaard) { await loadLists(); edit(t, bewaard); return dialog; },
     /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
     leave() { if (dialog.open) dialog.close(); },
     /** #taken, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */

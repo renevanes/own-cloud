@@ -61,5 +61,5 @@ test("computer: zoeken staat in de balk en opent met Ctrl+K", async ({ page }) =
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pc.png` });
   await regel(page, "bestanden", "Lissabon").first().click(); await expect(page.locator("#filesTitle")).toHaveText("Lissabon");
   await page.goBack(); await expect(regel(page, "mail", "Lissabon plannen")).toBeVisible();
-  await page.goBack(); await expect(page.locator("#tab-mail")).toBeVisible();
+  await page.goBack(); await expect(page.locator("#tab-vandaag")).toBeVisible();
 });
