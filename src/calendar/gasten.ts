@@ -134,6 +134,12 @@ export async function noteReply(raw: Buffer, userId: number, trusted: (from: str
   } catch { return false; }
 }
 
+/** In losse stappen, zodat ook een vreemd lang adres meteen klaar is. */
+function isAddress(a: string): boolean {
+  const [name, domain, ...more] = a.split("@");
+  return a.length <= 320 && !more.length && !!name && !!domain && !/[\s<>,;:"]/.test(a) && domain.includes(".") && domain.split(".").every(Boolean);
+}
+
 export function gastenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get<{ Params: { id: string } }>("/api/events/:id/guests", async (req) => {
@@ -144,7 +150,7 @@ export function gastenRoutes(app: FastifyInstance) {
   app.put<{ Params: { id: string }; Body: { guests: string[] } }>("/api/events/:id/guests", { schema: { body: object({ guests: list(string(640), MAX + 1) }, ["guests"]) } }, async (req) => {
     const wanted = req.body.guests.filter((g) => g.trim()).map((g) => {
       const address = bare(g), name = /^(.*)<[^<>]+>\s*$/.exec(g)?.[1].replace(/["\r\n]/g, "").trim() ?? "";
-      if (!/^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+$/.test(address) || address.length > 320) throw bad(`Dit is geen e-mailadres: ${g.slice(0, 100)}`);
+      if (!isAddress(address)) throw bad(`Dit is geen e-mailadres: ${g.slice(0, 100)}`);
       return { address, name };
     });
     const id = Number(req.params.id), result = await setGuests(uid(req), id, wanted);

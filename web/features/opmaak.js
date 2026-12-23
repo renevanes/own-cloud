@@ -1,8 +1,8 @@
 /**
  * Opmaak in een nieuw bericht: vet, cursief, een lijst en links. Zonder opmaak blijft het bericht gewone tekst.
  *
- * Alles wat van buiten komt (plakken, een bewaard concept) gaat door `clean`: die bouwt het opnieuw op met alleen de
- * tekens hieronder, dus scripts, plaatjes en andermans stijl komen er niet in.
+ * Plakken geeft gewone tekst. Een bewaard concept of vast antwoord gaat door `clean`: die bouwt het opnieuw op met alleen
+ * de tekens hieronder, dus scripts, plaatjes en andermans stijl komen er niet in.
  */
 const KEEP = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", A: "a", UL: "ul", OL: "ol", LI: "li", BR: "br", P: "div", DIV: "div", BLOCKQUOTE: "blockquote", H1: "div", H2: "div", H3: "div", H4: "div", TR: "div" };
 const SKIP = new Set(["SCRIPT", "STYLE", "TITLE", "HEAD", "TEMPLATE", "NOSCRIPT", "SVG", "MATH", "IFRAME", "OBJECT"]);
@@ -92,8 +92,7 @@ export function createEditor(area, bar) {
     else document.execCommand("createLink", false, url);
   };
   box.addEventListener("paste", (e) => {
-    e.preventDefault(); const html = e.clipboardData.getData("text/html"), text = e.clipboardData.getData("text/plain");
-    document.execCommand("insertHTML", false, htmlOf(html ? clean(html) : fromText(text)));
+    e.preventDefault(); document.execCommand("insertHTML", false, htmlOf(fromText(e.clipboardData.getData("text/plain"))));
   });
   box.addEventListener("drop", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); });

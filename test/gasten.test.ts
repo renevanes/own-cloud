@@ -84,7 +84,8 @@ test("niet voor andermans afspraak, niet als je zelf gast bent, geen onzin-adres
   const id = await make();
   assert.equal((await call("PUT", `/api/events/${id}/guests`, { guests: ["a@b.test"] }, lid)).statusCode, 403);
   assert.deepEqual((await ok("GET", `/api/events/${id}/guests`, undefined, lid)).guests, []);
-  assert.equal((await call("PUT", `/api/events/${id}/guests`, { guests: ["geen adres"] })).statusCode, 400);
+  for (const fout of ["geen adres", "a@b", "a@b..nl", "a@.nl", "a@b.nl.", "a@b@c.nl", "@b.nl", "!@" + "!.".repeat(300)])
+    assert.equal((await call("PUT", `/api/events/${id}/guests`, { guests: [fout] })).statusCode, 400, fout);
   await ok("PUT", `/api/events/${id}/guests`, { guests: ["lid@huis.test"] }); await ok("POST", `/api/mail/messages/${invites()[0].id}/invite`, { answer: "yes" }, lid);
   const copy = db.prepare("SELECT id FROM events WHERE user_id=2").pluck().get();
   assert.equal((await call("PUT", `/api/events/${copy}/guests`, { guests: ["a@b.test"] }, lid)).statusCode, 403);
