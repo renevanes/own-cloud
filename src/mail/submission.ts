@@ -8,7 +8,8 @@ import { visitorKey } from "../net.js";
 import { geblokkeerd, strafpunt } from "../security/blokkade.js";
 import { perBezoeker } from "../security/verbindingen.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { appCredentialFor } from "../security/appCredentials.js";
+import { mailLogin } from "../security/appCredentials.js";
+import { isLid } from "../postvakken/toegang.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { mailSettings, ownAddress, senderFor, signPrepared } from "./send.js";
 import { enqueuePrepared, processOutbox } from "./outbox.js";
@@ -27,17 +28,18 @@ export function allowedSenders(userId: number): Set<string> {
   const out = new Set<string>();
   const u = getUser(userId);
   if (u?.address) out.add(u.address.toLowerCase());
-  out.add(addressOf(senderFor(userId).from));
+  if (u?.address) out.add(addressOf(senderFor(userId).from));
   if (userId === OWNER_ID) { out.add(addressOf(mailSettings().from)); out.add(addressOf(ownAddress())); }
   out.delete("");
   return out;
 }
 
+const who = (user: unknown) => String(user).split(":").map(Number) as [number, number];
 const fail = (message: string, responseCode: number) => Object.assign(new Error(message), { responseCode });
 const list = (a: AddressObject | AddressObject[] | undefined) => (Array.isArray(a) ? a : a ? [a] : []).flatMap((o) => o.value).map((v) => v.address ?? "").filter(Boolean);
 
 /** Zet een bericht uit een mailprogramma klaar. Gebruikt door de SMTP-server en de tests. */
-export async function submitRaw(userId: number, envelopeFrom: string, rcpts: string[], input: Buffer) {
+export async function submitRaw(userId: number, envelopeFrom: string, rcpts: string[], input: Buffer, by = userId) {
   const allowed = allowedSenders(userId);
   if (!allowed.has(envelopeFrom.toLowerCase())) throw fail("Gebruik je eigen adres als afzender", 553);
   // Bcc hoort niet in het bericht zelf; de ontvangers staan in de envelop.
@@ -53,7 +55,7 @@ export async function submitRaw(userId: number, envelopeFrom: string, rcpts: str
   if (!m.date) raw = Buffer.concat([Buffer.from(`Date: ${new Date().toUTCString()}\r\n`), raw]);
   const fromHeader = m.headers.get("from") as AddressObject | undefined;
   const signed = await signPrepared(raw, fromHeader?.text ?? from);
-  const queued = await enqueuePrepared(signed, { from: fromHeader?.text ?? from, to: list(m.to), cc: list(m.cc), subject: m.subject ?? "" }, rcpts, messageId, userId);
+  const queued = await enqueuePrepared(signed, { from: fromHeader?.text ?? from, to: list(m.to), cc: list(m.cc), subject: m.subject ?? "", by: by !== userId ? by : undefined }, rcpts, messageId, userId);
   void processOutbox(queued.id).catch((e) => console.error("Postvak uit:", (e as Error).message));
   return queued;
 }
@@ -83,13 +85,14 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
       try { checkRateLimit(`submit:${visitorKey(session.remoteAddress)}`, 20); } catch { return cb(fail("Te veel pogingen, probeer het later", 454)); }
       if (runtime.featureMissing(IMAP_FEATURE)) return cb(fail("Werkt na de update van alle servers", 454));
       if (runtime.enabled && !runtime.isLeader()) return cb(fail("Even niet beschikbaar, probeer het zo opnieuw", 454));
-      const id = appCredentialFor(auth.username ?? "", auth.password ?? "", "mail");
-      if (id === null) strafpunt(session.remoteAddress, 1, `mail|${auth.username}|${auth.password}`);
-      if (id === null) return setTimeout(() => cb(fail("Gebruik je mailadres en een app-wachtwoord met recht op mail", 535)), 500);
-      cb(null, { user: id });
+      const found = mailLogin(auth.username ?? "", auth.password ?? "");
+      if (!found) strafpunt(session.remoteAddress, 1, `mail|${auth.username}|${auth.password}`);
+      if (!found) return setTimeout(() => cb(fail("Gebruik je mailadres en een app-wachtwoord met recht op mail", 535)), 500);
+      cb(null, { user: `${found.id}:${found.person}` });
     },
     onMailFrom(address, session, cb) {
-      const id = Number(session.user);
+      const [id, person] = who(session.user);
+      if (id !== person && !isLid(id, person)) return cb(fail("Je hebt geen toegang meer tot dit postvak", 535));
       if (!allowedSenders(id).has(address.address.toLowerCase())) return cb(fail("Gebruik je eigen adres als afzender", 553));
       cb();
     },
@@ -102,7 +105,7 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
       stream.on("data", (c: Buffer) => { size += c.length; if (size <= config.maxMessageBytes) chunks.push(c); });
       stream.on("end", () => {
         if (stream.sizeExceeded || size > config.maxMessageBytes) return cb(fail("Bericht te groot", 552));
-        submitRaw(Number(session.user), session.envelope.mailFrom ? session.envelope.mailFrom.address : "", session.envelope.rcptTo.map((r) => r.address), Buffer.concat(chunks))
+        submitRaw(who(session.user)[0], session.envelope.mailFrom ? session.envelope.mailFrom.address : "", session.envelope.rcptTo.map((r) => r.address), Buffer.concat(chunks), who(session.user)[1])
           .then(() => cb(null, "In het postvak uit gezet"))
           .catch((e) => cb(fail((e as Error).message, (e as { responseCode?: number; statusCode?: number }).responseCode ?? ((e as { statusCode?: number }).statusCode === 413 ? 552 : 451))));
       });

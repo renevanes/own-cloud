@@ -5,15 +5,12 @@ import type { FastifyInstance } from "fastify";
 import { db, getSetting, setSetting } from "./db.js";
 import { hashPassword, checkPasswordRules, requireAuth, requireOwner, setUserPassword, uid } from "./auth.js";
 import {
-  INVITE_DAYS, OWNER_ID, countUsers, defaultCalendar, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
+  INVITE_DAYS, OWNER_ID, adresFout, countUsers, defaultCalendar, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
   newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
 import { publicBase } from "./settingsRoutes.js";
+import { postvak } from "./postvakken/toegang.js";
 import { VERSION } from "./version.js";
-
-const LOCALPART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
-/** Adressen die bij de eigenaar blijven (meldingen van andere mailservers, DMARC-rapporten, …). */
-const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "noreply", "no-reply", "dmarc", "root", "admin", "security"]);
 
 export function usersRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -55,9 +52,8 @@ export function usersRoutes(app: FastifyInstance) {
       localpart = l;
     }
     if (!name) return bad("Vul een naam in");
-    if (!LOCALPART.test(localpart)) return bad("Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje");
-    if (RESERVED.has(localpart)) return bad(`${localpart}@${mailDomain()} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.`);
-    if (localpart === getUser(OWNER_ID)!.localpart || db.prepare("SELECT 1 FROM users WHERE localpart = ?").get(localpart)) return bad(`${localpart}@${mailDomain()} is al in gebruik`);
+    const wrong = adresFout(localpart);
+    if (wrong) return bad(wrong);
     const blocked = usersBlocked();
     if (blocked) return bad(blocked, 409);
     const max = maxUsers();
@@ -84,7 +80,7 @@ export function usersRoutes(app: FastifyInstance) {
     const n = Number(id);
     if (n === OWNER_ID) return { error: "Dit is je eigen account. Dat regel je bij Account." };
     const r = Number.isInteger(n) ? userRow(n) : undefined;
-    if (!r || r.status === "removed") return { error: "Deze gebruiker bestaat niet" };
+    if (!r || r.status === "removed" || postvak(n)) return { error: "Deze gebruiker bestaat niet" };
     return { row: r };
   };
 

@@ -1,7 +1,9 @@
 import fs from "node:fs";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
-import { requireAuth, uid } from "../auth.js";
+import { persoon, requireAuth, uid } from "../auth.js";
+import { getUser } from "../users.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
 import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { ensureLocal } from "../blobs.js";
@@ -13,54 +15,73 @@ import { labelsOf } from "./labels.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
-const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id) AS attachment_count, ${SNOOZE_COLS}`;
+const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, user_id AS postvak, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id) AS attachment_count, ${SNOOZE_COLS}`;
 
 export function ftsQuery(q: string) {
   // Elk woord als prefix-term; quotes verwijderen om FTS-syntaxfouten te voorkomen.
   return q.split(/\s+/).filter(Boolean).map((w) => `"${w.replace(/["\0]/g, "")}"*`).join(" ");
 }
 
+function foldersOf(me: number) {
+  const rows = db.prepare("SELECT folder, COUNT(*) AS total, SUM(is_read = 0) AS unread FROM messages WHERE user_id = ? GROUP BY folder").all(me) as { folder: string; total: number; unread: number }[];
+  // Mail die later terugkomt staat in het archief, maar telt daar niet mee.
+  const later = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'").get(me) as { total: number; unread: number };
+  const archive = rows.find((r) => r.folder === "archive");
+  if (archive) { archive.total -= later.total; archive.unread -= later.unread; }
+  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: labelsOf(me) };
+}
+
+interface ListQuery { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string; postvak?: string }
+interface ListRow { id: number; date: number; returned: number; snoozed_until: number }
+/** Eén bladzijde uit één postvak; `top` is teruggekomen mail, die altijd bovenaan de inbox staat. */
+function messagesOf(me: number, query: ListQuery, limit: number): { top: ListRow[]; rest: ListRow[] } {
+  const { folder, q, label, starred, before } = query;
+  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} ORDER BY snoozed_until, id LIMIT ?`).all(me, limit) as ListRow[] };
+  const where: string[] = ["user_id = ?"];
+  const params: unknown[] = [me];
+  if (q) {
+    where.push("id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)");
+    params.push(ftsQuery(q));
+  } else if (folder) {
+    where.push("folder = ?");
+    params.push(folder);
+    if (folder === "archive") where.push(`NOT ${SNOOZED_SQL}`);
+  }
+  // Teruggekomen mail staat bovenaan de inbox, ook als hij oud is; op de volgende pagina's slaan we hem over.
+  const top = folder === "inbox" && !q && !label && !starred ? returnedIds(me, Math.min(20, Math.floor(limit / 2))) : [];
+  if (top.length) where.push(`id NOT IN (${top.join(",")})`);
+  if (label) { where.push("EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)"); params.push(label); }
+  if (starred) where.push("is_starred = 1");
+  if (before) { where.push("(date < ? OR (date = ? AND id < ?))"); params.push(Number(before), Number(before), Number(query.beforeId ?? 0)); }
+  const sql = `SELECT ${LIST_COLS} FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?`;
+  if (!top.length || before) return { top: [], rest: db.prepare(sql).all(...params, limit) as ListRow[] };
+  const first = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE id IN (${top.join(",")}) ORDER BY returned DESC, id DESC`).all() as ListRow[];
+  return { top: first, rest: db.prepare(sql).all(...params, limit - top.length) as ListRow[] };
+}
+
 export function mailRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
+  /** Met ?postvak=alle: je eigen mail en die van al je extra postvakken bij elkaar. */
+  const boxesOf = (req: FastifyRequest) => ((req.query as { postvak?: string }).postvak === "alle" ? mijnPostvakken(persoon(req)) : [uid(req)]);
+
   app.get("/api/mail/folders", async (req) => {
-    const me = uid(req);
-    const rows = db.prepare("SELECT folder, COUNT(*) AS total, SUM(is_read = 0) AS unread FROM messages WHERE user_id = ? GROUP BY folder").all(me) as { folder: string; total: number; unread: number }[];
-    // Mail die later terugkomt staat in het archief, maar telt daar niet mee.
-    const later = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'").get(me) as { total: number; unread: number };
-    const archive = rows.find((r) => r.folder === "archive");
-    if (archive) { archive.total -= later.total; archive.unread -= later.unread; }
+    const all = boxesOf(req).map(foldersOf);
     return {
-      snoozed: later.total,
-      folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })),
-      labels: labelsOf(me),
+      snoozed: all.reduce((n, x) => n + x.snoozed, 0),
+      folders: FOLDERS.map((folder, i) => ({ folder, total: all.reduce((n, x) => n + x.folders[i].total, 0), unread: all.reduce((n, x) => n + x.folders[i].unread, 0) })),
+      labels: [...new Set(all.flatMap((x) => x.labels))].sort((a, b) => a.localeCompare(b, "nl", { sensitivity: "base" })),
     };
   });
 
-  app.get<{ Querystring: { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string } }>("/api/mail/messages", async (req) => {
-    const { folder, q, label, starred, before } = req.query;
-    const limit = Math.min(Number(req.query.limit ?? 50), 200);
-    if (folder === "snoozed" && !q) return db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} ORDER BY snoozed_until, id LIMIT ?`).all(uid(req), limit);
-    const where: string[] = ["user_id = ?"];
-    const params: unknown[] = [uid(req)];
-    if (q) {
-      where.push("id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)");
-      params.push(ftsQuery(q));
-    } else if (folder) {
-      where.push("folder = ?");
-      params.push(folder);
-      if (folder === "archive") where.push(`NOT ${SNOOZED_SQL}`);
-    }
-    // Teruggekomen mail staat bovenaan de inbox, ook als hij oud is; op de volgende pagina's slaan we hem over.
-    const top = folder === "inbox" && !q && !label && !starred ? returnedIds(uid(req), Math.min(20, Math.floor(limit / 2))) : [];
-    if (top.length) where.push(`id NOT IN (${top.join(",")})`);
-    if (label) { where.push("EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)"); params.push(label); }
-    if (starred) where.push("is_starred = 1");
-    if (before) { where.push("(date < ? OR (date = ? AND id < ?))"); params.push(Number(before), Number(before), Number(req.query.beforeId ?? 0)); }
-    const sql = `SELECT ${LIST_COLS} FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?`;
-    if (!top.length || before) return db.prepare(sql).all(...params, limit);
-    const first = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE id IN (${top.join(",")}) ORDER BY returned DESC, id DESC`).all();
-    return [...first, ...db.prepare(sql).all(...params, limit - top.length)];
+  app.get<{ Querystring: ListQuery }>("/api/mail/messages", async (req) => {
+    const boxes = boxesOf(req), limit = Math.min(Number(req.query.limit ?? 50), 200), later = req.query.folder === "snoozed" && !req.query.q;
+    // Per postvak apart vragen (dat gaat via de index) en dan samenvoegen: snel genoeg, ook met grote archieven.
+    const found = boxes.map((box) => messagesOf(box, req.query, limit));
+    if (boxes.length === 1) return [...found[0].top, ...found[0].rest];
+    const top = found.flatMap((f) => f.top).sort((a, b) => b.returned - a.returned || b.id - a.id);
+    const rest = found.flatMap((f) => f.rest).sort((a, b) => (later ? a.snoozed_until - b.snoozed_until || a.id - b.id : b.date - a.date || b.id - a.id));
+    return [...top, ...rest].slice(0, Math.max(limit, top.length));
   });
 
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id", async (req, reply) => {
@@ -69,13 +90,17 @@ export function mailRoutes(app: FastifyInstance) {
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
     try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
     const attachments = db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id);
-    const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me);
+    const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
+    // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
+    const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
+    for (const t of thread) { const who = by.get(t.id) as number | undefined; if (who) t.sent_by = getUser(who)?.name ?? "Onbekend"; }
+    msg.postvak = me;
     msg.has_others = hasOthers(msg as unknown as Parameters<typeof hasOthers>[0], me);
     delete msg.raw_path;
     delete msg.user_id;
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;
     msg.snoozed_until = db.prepare("SELECT until FROM mail_snooze WHERE message_id = ? AND returned IS NULL").pluck().get(msg.id) ?? null;
-    return { ...msg, is_read: 1, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me) };
+    return { ...msg, is_read: 1, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
   });
 
   app.patch<{ Params: { id: string }; Body: { folder?: string; is_read?: boolean; is_starred?: boolean } }>("/api/mail/messages/:id", async (req, reply) => {
@@ -119,30 +144,35 @@ export function mailRoutes(app: FastifyInstance) {
     return reply.send(fs.createReadStream(file));
   });
 
-  app.post<{
-    Body: { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
-            attachments?: { filename: string; base64: string; contentType?: string }[] };
-  }>("/api/mail/send", async (req, reply) => {
+  type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
+            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number };
+  const send = async (req: FastifyRequest<{ Body: SendBody }>, reply: FastifyReply) => {
     const b = req.body;
+    if (b.sendAt !== undefined && b.sendAt > Date.now() + 366 * 864e5) return reply.code(400).send({ error: "Kies een moment binnen een jaar" });
     const to = (Array.isArray(b.to) ? b.to : String(b.to ?? "").split(/[,;]/)).map((s) => s.trim()).filter(Boolean);
     if (!to.length) return reply.code(400).send({ error: "Geen ontvanger opgegeven" });
 
     let inReplyTo: string | undefined;
     let references: string[] | undefined;
     if (b.replyToId) {
-      const orig = db.prepare("SELECT message_id, raw_path FROM messages WHERE id = ? AND user_id = ?").get(b.replyToId, uid(req)) as { message_id: string } | undefined;
+      const orig = db.prepare(`SELECT message_id FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(persoon(req)).join(",")})`).get(b.replyToId) as { message_id: string } | undefined;
       if (orig?.message_id) { inReplyTo = orig.message_id; references = [orig.message_id]; }
     }
     try {
       const outbox = await enqueueMail({
-        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references,
+        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, sendAt: b.sendAt, by: persoon(req),
         attachments: b.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })),
       }, uid(req), typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined);
+      // Binnen een minuut: precies op tijd. Anders pakt de vaste ronde van het postvak uit hem op.
+      const wait = (b.sendAt ?? 0) - Date.now();
+      if (wait > 0 && wait < 60_000) setTimeout(() => void processOutbox(outbox.id).catch((e) => console.error("postvak uit:", (e as Error).message)), wait + 20).unref();
       await processOutbox(outbox.id);
       const current = db.prepare("SELECT status,sent_id FROM mail_outbox WHERE id=?").get(outbox.id) as { status: string; sent_id: number | null };
       return { ok: true, id: current.sent_id, outboxId: outbox.id, status: current.status, queued: current.status !== "sent" };
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 502).send({ error: (e as Error).message });
     }
-  });
+  };
+  app.post<{ Body: SendBody }>("/api/mail/send", (req, reply) => { delete req.body.sendAt; return send(req, reply); });
+  app.post<{ Body: SendBody }>("/api/mail/later", send);
 }

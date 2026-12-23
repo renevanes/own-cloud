@@ -148,7 +148,7 @@ public final class Vault {
     }
 
     /** Opnieuw beginnen: kluisbestand weg (de herstelsleutel is daarmee ook van dit toestel weg). */
-    public void destroy() {
+    public synchronized void destroy() {
         lock();
         if (file.exists() && !file.delete()) file.deleteOnExit();
         new File(file.getPath() + ".tmp").delete();
@@ -158,8 +158,8 @@ public final class Vault {
         if (key == null || salt == null || config == null) throw new IllegalStateException("Kluis is op slot");
     }
 
-    /** Encrypts and writes the config atomically (tmp file + rename), readable only by the owner. */
-    public void save() throws IOException {
+    /** Encrypts and writes the config atomically (tmp file + rename), readable only by the owner. One at a time: savers share the tmp file. */
+    public synchronized void save() throws IOException {
         requireUnlocked();
         Map<String, Object> f = Json.obj("v", 1L, "kdf", "pbkdf2", "iter", (long) iterations, "salt", Bytes.base64(salt),
                 "data", Bytes.base64(EigenCrypto.seal(key, Json.stringify(config), AAD)));
