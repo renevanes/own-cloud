@@ -276,7 +276,7 @@ export function createBestanden({ api, esc, me, offline }) {
     Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
     return load();
   }
-  return { show, view };
+  return { show, view, ververs: load };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

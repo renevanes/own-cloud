@@ -239,7 +239,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
     hier = await dezeBrowser();
   }
 
-  return { show, aantal, settings: (name) => (name === "meldingen" ? renderAll() : undefined) };
+  return { show, aantal, ververs: load, settings: (name) => (name === "meldingen" ? renderAll() : undefined) };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

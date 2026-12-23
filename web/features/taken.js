@@ -165,11 +165,10 @@ export function createTaken({ api, esc, changed }) {
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = (e) => { const c = e.target.closest("[data-check]"), o = e.target.closest("[data-open]"); if (c) { c.disabled = true; c.setAttribute("aria-checked", "true"); check(st.items[c.dataset.check]); } else if (o) edit(st.items[o.dataset.open]); };
   veegbaar(list, "li:has([data-open])", (li) => { const t = st.items[$("[data-open]", li).dataset.open]; return t && vegen(t); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !tab.hidden && !dialog.open) refresh(); });
 
   return {
     // Voor het beginscherm (vandaag.js): dezelfde handelingen, zonder dit scherm te openen.
-    check, weg, vegen,
+    check, weg, vegen, ververs: refresh,
     async maak(body) { const t = await send("POST", "", { ...body, tz: tz() }); await after(!!body.herinnering); return t; },
     async open(t, bewaard) { await loadLists(); edit(t, bewaard); return dialog; },
     /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */

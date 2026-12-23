@@ -51,6 +51,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 
 - **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
+- **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in
+  `web/features/verversen.js` (met een functie `ververs` in je onderdeel). Maak geen eigen timer.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
   (`src/webschil.ts`). Alles in `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
 - **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in

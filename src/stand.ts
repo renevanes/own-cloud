@@ -1,0 +1,68 @@
+import crypto from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { requireAuth, uid } from "./auth.js";
+import { db } from "./db.js";
+
+/**
+ * Is er iets nieuws? De webapp vraagt elke paar seconden /api/stand en haalt alleen opnieuw op wat veranderde.
+ *
+ * Elk onderdeel heeft per gebruiker een stand die verandert bij elke wijziging, van welk toestel of programma die ook komt
+ * (de app, een mailprogramma, binnenkomende mail, een import). Tijdelijke triggers op deze databaseverbinding houden dat bij:
+ * er wordt niets opgeslagen of naar andere servers gekopieerd. Na een herstart of bij een andere leider is elke stand anders,
+ * en haalt de webapp alles één keer opnieuw op.
+ *
+ * Nieuw onderdeel: zet de tabel in TABELLEN en in web/features/verversen.js hoe het scherm ververst.
+ */
+const EIGENAAR = "{rij}.user_id";
+const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' ELSE 'bestanden' END)";
+const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
+/** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
+const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
+  ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR],
+  ["postvak_leden", "'mail'", EIGENAAR],
+  ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR],
+  ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
+  ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
+  ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
+  ["files", "'bestanden'", EIGENAAR],
+  ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
+  ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["meldingen", "'meldingen'", EIGENAAR],
+  ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
+];
+const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
+type Onderdeel = (typeof ONDERDELEN)[number];
+const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file" };
+
+const start = crypto.randomBytes(6).toString("base64url");
+const standen = new Map<string, number>();
+let teller = 0, klaar = false;
+
+function installeer() {
+  if (klaar) return;
+  klaar = true;
+  db.function("_stand", (onderdeel: unknown, wie: unknown) => { if (wie !== null) standen.set(`${onderdeel}:${wie}`, ++teller); return null; });
+  for (const [tabel, onderdeel, ...wie] of TABELLEN)
+    for (const [wat, rij] of [["INSERT", "NEW"], ["UPDATE", "NEW"], ["DELETE", "OLD"]]) {
+      const roep = wie.map((w) => `SELECT _stand(${onderdeel}, ${w.replace(/( FROM |$)/, ")$1")};`.replaceAll("{rij}", rij)).join(" ");
+      db.exec(`CREATE TEMP TRIGGER "_stand_${tabel}_${wat}" AFTER ${wat} ON main."${tabel}" BEGIN ${roep} END`);
+    }
+}
+
+/** Van wie deze persoon in dit onderdeel iets ziet: zichzelf, wie iets met hem deelt, en de postvakken waar hij in mag. */
+function wieTellen(onderdeel: Onderdeel, ik: number): number[] {
+  if (onderdeel === "mail") return [ik, ...db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(ik) as number[]];
+  const soort = GEDEELD[onderdeel];
+  return soort ? [ik, ...db.prepare("SELECT DISTINCT owner_id FROM resource_shares WHERE kind = ? AND member_id = ? AND status = 'accepted'").pluck().all(soort, ik) as number[]] : [ik];
+}
+
+export function standVan(ik: number): Record<Onderdeel, string> {
+  // data_version verandert als een ander programma in deze database schrijft (importeren via de opdrachtregel): dan alles.
+  const basis = `${start}.${db.pragma("data_version", { simple: true })}`;
+  return Object.fromEntries(ONDERDELEN.map((o) => [o, `${basis}.${Math.max(...wieTellen(o, ik).map((w) => standen.get(`${o}:${w}`) ?? 0))}`])) as Record<Onderdeel, string>;
+}
+
+export function standRoutes(app: FastifyInstance) {
+  installeer();
+  app.addHook("preHandler", requireAuth);
+  app.get("/api/stand", async (req) => standVan(uid(req)));
+}

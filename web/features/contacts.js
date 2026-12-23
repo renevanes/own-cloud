@@ -52,7 +52,7 @@ export function createContacts({ api, esc }) {
   };
   form.querySelector("[type=reset]").addEventListener("click", () => edit(false));
   form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; }); };
-  return { load, open };
+  return { load, ververs: load, open };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
