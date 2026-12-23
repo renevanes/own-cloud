@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.66",
+    "date": "2026-12-23",
+    "changes": [
+      "Contacten van je cloud kun je nu ook echt maken en wijzigen in de contacten-app van je telefoon",
+      "Is je cloud even weg, dan blijft wat je op je telefoon in je agenda of contacten wijzigde staan en gaat het later alsnog mee",
+      "Een herhalende afspraak en een herinnering die je op je telefoon maakt, komen nu goed in je cloud",
+      "Foto's worden niet meer overgeslagen als de verbinding wegvalt tijdens de back-up",
+      "Je krijgt nu ook een melding bij de allereerste mail, geen meldingen meer voor oude mail die wordt opgehaald, en directe meldingen komen ook als je telefoon stilligt",
+      "Meelezen met Gmail gaat netjes verder na een grote mail, een volle cloud of een pauze van Google, en laat zien wat niet lukte.",
+      "Wat je in Gmail archiveert, verdwijnt ook hier uit je inbox.",
+      "Importeren uit Google neemt nu ook je contacten mee, en foto's houden vaker hun datum en plaats.",
+      "Tik je op het pictogram terwijl de app nog openstaat, dan blijft hij waar je was. Een half geschreven mail raakt niet meer kwijt.",
+      "Contacten staan nu echt in de contacten-app van je telefoon; door een ontbrekende toestemming lukte dat nog niet.",
+      "Foto's bewaren de plaats waar ze gemaakt zijn, zodat ze op de kaart staan.",
+      "Verwijder je een afspraak in de agenda-app van je telefoon, dan blijft hij ook echt weg."
+    ]
+  },
+  {
     "version": "1.65",
     "date": "2026-12-23",
     "changes": [
