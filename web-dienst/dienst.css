@@ -14,6 +14,7 @@ p.lead { color: var(--muted); margin: 0 0 20px; max-width: 60ch; }
 
 /* Balk en navigatie */
 .bar { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.bar .link { white-space: nowrap; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--fs-1); color: var(--text); text-decoration: none; min-width: 0; }
 .brand #brandName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand .sub { color: var(--muted); font-weight: 400; }

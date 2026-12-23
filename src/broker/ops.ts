@@ -3,7 +3,7 @@ import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus
 import { type Ctx, bundleOf, setStep, getSteps, withLock, paidThrough, todayNl } from "./context.js";
 import { newApiKey, saveKit, provisionOrder, writeSecrets, isCentral, readSecrets } from "./provision.js";
 import { ApiError } from "./apis.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import type { ServerProviderId } from "./config.js";
 import { isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
 
@@ -20,7 +20,7 @@ export async function cancelOrder(ctx: Ctx, orderId: string) {
     ctx.db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ?, ends_at = ? WHERE id = ?").run(Date.now(), endsAt, o.id);
     event(ctx.db, o.id, "cancelled", { endsAt });
     if (o.paid_at) {
-      await trySend(ctx.mail, cust.email, "Je abonnement is opgezegd",
+      await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd",
         `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${endsAt}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst`);
       await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}. Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`);
     }
@@ -78,7 +78,7 @@ export async function suspendOrder(ctx: Ctx, orderId: string) {
     setStatus(ctx.db, o.id, "suspended", "Opgeschort");
     event(ctx.db, o.id, "suspended", log);
     const cust = getCustomer(ctx.db, o.customer_id)!;
-    await trySend(ctx.mail, cust.email, "Je cloud is opgeschort",
+    await mailKlant(ctx.mail, cust, "Je cloud is opgeschort",
       `Hallo,\n\nJe cloud voor ${o.domain} is opgeschort en de servers staan uit. Je gegevens blijven bewaard.\n\nNeem contact met ons op om hem weer aan te zetten.\n\nGroet,\nEigen Cloud Dienst`);
     return log;
   });
@@ -95,7 +95,7 @@ export async function resumeOrder(ctx: Ctx, orderId: string) {
     setStatus(ctx.db, o.id, ready ? "ready" : "provisioning");
     event(ctx.db, o.id, "resumed");
     const cust = getCustomer(ctx.db, o.customer_id)!;
-    await trySend(ctx.mail, cust.email, "Je cloud kan weer aan",
+    await mailKlant(ctx.mail, cust, "Je cloud kan weer aan",
       `Hallo,\n\nJe cloud voor ${o.domain} is niet langer opgeschort. Open je beheerconsole of de app: die haalt de nieuwe toegang op en zet je servers weer aan.\n\nGroet,\nEigen Cloud Dienst`);
     return ready ? "ready" : "provisioning";
   });

@@ -1,0 +1,22 @@
+{
+ "De Dienst heeft geen {0}-token": "The Service has no {0} token",
+ "Je bundel bestaat niet meer bij de Dienst": "Your plan no longer exists at the Service",
+ "Je bundel heeft geen servers bij {0}": "Your plan has no servers at {0}",
+ "Deze plek hoort niet bij je bundel: {0} in {1}. Wel: {2}": "This place is not part of your plan: {0} in {1}. These are: {2}",
+ "Je hebt al {0} servers bij {1}; je bundel staat er {2} toe (plus {3} tijdens verhuizen)": "You already have {0} servers at {1}; your plan allows {2} (plus {3} while moving)",
+ "{0} niet bereikbaar: {1}": "{0} cannot be reached: {1}",
+ "Deze Dienst biedt geen servers bij Hetzner aan": "This Service does not offer servers at Hetzner",
+ "Geen geldige toegang tot servers bij de Dienst": "No valid access to servers at the Service",
+ "Hetzner niet bereikbaar: {0}": "Hetzner cannot be reached: {0}",
+ "Server niet gevonden": "Server not found",
+ "Naam, plek of formaat klopt niet": "Name, place or size is not correct",
+ "Alleen een Ubuntu-image van Hetzner": "Only an Ubuntu image from Hetzner",
+ "Opstartscript ontbreekt of is te groot": "Startup script is missing or too large",
+ "Deze handeling kan niet via de Dienst": "This action is not possible through the Service",
+ "Reverse DNS alleen onder {0}": "Reverse DNS only under {0}",
+ "Deze Dienst biedt geen servers bij UpCloud aan": "This Service does not offer servers at UpCloud",
+ "UpCloud niet bereikbaar: {0}": "UpCloud cannot be reached: {0}",
+ "Eén schijf, gekloond van een openbare template (10 tot 200 GB)": "One disk, cloned from a public template (10 to 200 GB)",
+ "Alleen een openbare template van UpCloud": "Only a public template from UpCloud",
+ "Template niet gevonden": "Template not found"
+}

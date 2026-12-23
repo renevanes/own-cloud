@@ -19,6 +19,8 @@ export function datums(taal: string): Map<string, string> {
   for (const wijze of ["long", "short"] as const) for (let i = 0; i < 12; i++) {
     for (const [o, d] of [[{ weekday: wijze }, new Date(Date.UTC(2026, 0, 4 + i))], [{ month: wijze, day: "numeric" }, new Date(Date.UTC(2026, i, 5))]] as [Intl.DateTimeFormatOptions, Date][]) uit.set(namen("nl-NL", o, d), namen(streek(taal), o, d));
   }
+  // "23 december om 18:39"
+  uit.set("om", new Intl.DateTimeFormat(streek(taal), { dateStyle: "long", timeStyle: "short" }).formatToParts(new Date(0)).find((p, i, a) => p.type === "literal" && a[i + 1]?.type === "hour")?.value.trim() || "om");
   return uit;
 }
 function woordenboek(taal: string): Woordenboek {
@@ -79,8 +81,20 @@ export function vertaalBericht(taal: string, tekst: string, { los = false } = {}
   return kern ? tekst.replace(kern, () => zoek(taal, kern, los, 0)) : tekst;
 }
 
+/**
+ * Een tekst (of met `html` een pagina) waarin ook iets van een mens staat: een naam, een onderwerp, een antwoord. `maak` krijgt een
+ * functie die zo'n stuk inpakt; dat komt er precies zo weer uit.
+ */
+export function vertaalOm(taal: string, maak: (vast: (s: string) => string) => string, { html = false } = {}): string {
+  if (taal === BASIS) return maak((s) => s);
+  const stukken: string[] = [], tekst = maak((s) => String.fromCharCode(0xe000 + stukken.push(s) - 1));
+  return (html ? vertaalPagina(taal, tekst) : vertaalBericht(taal, tekst, { los: true })).replace(/[\ue000-\uefff]/g, (c) => stukken[c.charCodeAt(0) - 0xe000] ?? c);
+}
+/** Een los bedrag of een losse datum ("€ 24,95", "5 maart 2026") zoals de taal die schrijft. */
+export const vertaalWaarde = (taal: string, s: string) => (taal === BASIS ? s : waarde(taal, s, 0));
+
 /** Velden met tekst van de server zelf, in elk antwoord. */
-const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat"]);
+const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel"]);
 /** Antwoorden zonder post, namen of notities van mensen; daar zijn ook de titels van de server. */
 const EIGEN = /^\/api\/(?:health|bewaking|kosten|security(?:\/check|\/log)?$|meldingen\/instellingen|assistent(?:\/model)?$|cluster|mail-kopie|gmail|import|aanbieders|timemachine$|push|capabilities)/;
 const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "onderdelen", "text", "wat", "kosten", "vat", "where", "title", "waarom", "owner", "keyHelp", "hint", "country", "blockers", "steps", "missing"]);
@@ -89,7 +103,7 @@ function vertaald(taal: string, v: unknown, eigen: boolean, veld = ""): unknown 
   // Een ander veld van een eigen route: alleen hele zinnen, want er kan ook een sleutel of adres in staan.
   if (typeof v === "string") { const los = ALTIJD.has(veld) || (eigen && NAMEN.has(veld)); return los || eigen ? vertaalBericht(taal, v, { los }) : v; }
   if (Array.isArray(v)) return v.map((x) => vertaald(taal, x, eigen, veld));
-  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, vertaald(taal, x, eigen, veld === "onderdelen" ? veld : k)]));
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, vertaald(taal, x, eigen, veld === "onderdelen" || veld === "statusLabels" ? veld : k)]));
   return v;
 }
 

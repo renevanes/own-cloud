@@ -1,5 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import type { BrokerConfig } from "./config.js";
+import { vertaalOm } from "../taal/berichten.js";
+import { BASIS } from "../taal/index.js";
 
 export interface Mailer { send(to: string, subject: string, text: string): Promise<void> }
 
@@ -53,3 +55,10 @@ export async function trySend(m: Mailer, to: string | null | undefined, subject:
   if (!to) return;
   try { await m.send(to, subject, text); } catch (e) { console.error(`[dienst] mail aan ${to} mislukt: ${(e as Error).message}`); }
 }
+
+/** Onderwerp of tekst van een mail; `vast` om alles wat van een mens komt (een naam, een onderwerp, een antwoord). */
+type Tekst = string | ((vast: (s: string) => string) => string);
+const maak = (t: Tekst) => (typeof t === "string" ? () => t : t);
+/** Een mail aan een klant, in zijn eigen taal. */
+export const mailKlant = (m: Mailer, klant: { email: string; taal?: string | null }, onderwerp: Tekst, tekst: Tekst) =>
+  trySend(m, klant.email, vertaalOm(klant.taal ?? BASIS, maak(onderwerp)), vertaalOm(klant.taal ?? BASIS, maak(tekst)));

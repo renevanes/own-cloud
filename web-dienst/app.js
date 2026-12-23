@@ -4,6 +4,7 @@
 import { kort, bladeren } from "./kort.js";
 import { icoon, vulIconen } from "./iconen.js";
 import { volgKnoppen } from "./knopiconen.js";
+import { TALEN } from "./shared/talen.js";
 vulIconen();
 volgKnoppen();
 
@@ -17,9 +18,7 @@ const root = $("#root");
 const euro = (v) => {
   if (v === null || v === undefined || v === "") return "—";
   const n = typeof v === "object" ? Number(v.value) : Number(v);
-  const neg = n < 0;
-  const [w, c] = Math.abs(n).toFixed(2).split(".");
-  return `${neg ? "-" : ""}€ ${w.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${c}`;
+  return `${n < 0 ? "-" : ""}€ ${Math.abs(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 const dt = (ms) => (ms ? new Date(ms).toLocaleString("nl-NL", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 const day = (ms) => (ms ? new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "—");
@@ -31,7 +30,7 @@ const bytes = (n) => {
   const u = ["B", "kB", "MB", "GB", "TB"];
   let i = 0, x = n;
   while (x >= 1000 && i < u.length - 1) { x /= 1000; i++; }
-  return `${x.toFixed(i ? 1 : 0).replace(".", ",")} ${u[i]}`;
+  return `${x.toLocaleString("nl-NL", { minimumFractionDigits: i ? 1 : 0, maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
 };
 const STATUS_CLASS = { ready: "ok", awaiting_payment: "", paid: "", provisioning: "", failed: "bad", payment_problem: "warn", cancelled: "", suspended: "warn" };
 const statusChip = (status, label) => `<span class="chip ${STATUS_CLASS[status] ?? ""}">${esc(label ?? status)}</span>`;
@@ -191,7 +190,9 @@ function renderLogin(step = "email", extra = {}) {
   if (step === "email") {
     card(`<h1>Inloggen</h1><p class="lead">Voor medewerkers. Je krijgt een code per mail; daarna vragen we je vingerafdruk of de code uit je authenticator-app.</p>
       <form class="panel fields" id="f"><label>E-mailadres<input name="email" type="email" autocomplete="username" required value="${esc(login.email)}"></label>
-      <button class="btn primary big">Stuur me een code</button><p class="msg" id="m"></p></form>`);
+      <button class="btn primary big">Stuur me een code</button><p class="msg" id="m"></p></form>
+      <div class="panel fields">${taalKeuze()}</div>`);
+    koppelTaal();
     $("#f input").focus();
     $("#f").onsubmit = async (e) => {
       e.preventDefault();
@@ -218,7 +219,7 @@ function renderLogin(step = "email", extra = {}) {
   } else if (step === "second") {
     const dev = login.methods.includes("device") && bridge;
     const totp = login.methods.includes("totp");
-    card(`<h1>Bevestig dat jij het bent</h1><p class="lead">${dev ? "Gebruik je vingerafdruk" : ""}${dev && totp ? " of " : ""}${totp ? `${dev ? "de" : "Vul de"} code uit je authenticator-app${dev ? "" : " in"}` : ""}.</p>
+    card(`<h1>Bevestig dat jij het bent</h1><p class="lead">${dev && totp ? "Gebruik je vingerafdruk of de code uit je authenticator-app." : dev ? "Gebruik je vingerafdruk." : totp ? "Vul de code uit je authenticator-app in." : ""}</p>
       ${dev ? `<button class="btn primary big" id="fp">Inloggen met vingerafdruk</button>` : ""}
       ${totp ? `<form class="panel fields" id="f"><label>Code uit je authenticator-app<input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
         <button class="btn ${dev ? "" : "primary"} big">Inloggen</button></form>` : ""}
@@ -368,7 +369,7 @@ async function overzicht() {
   const order = ["ready", "provisioning", "paid", "awaiting_payment", "payment_problem", "suspended", "failed", "cancelled"];
   const card = (href, label, big, cls = "", sub = "") => `<${href ? `a href="${href}"` : "div"} class="card ${cls}"><span class="muted">${esc(label)}</span><span class="big">${big}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</${href ? "a" : "div"}>`;
   let html = `<h1>Overzicht</h1><p class="lead">Goedendag${me.staff.name ? ` ${esc(me.staff.name)}` : ""}. Je bent ingelogd als ${esc(ROLE_LABELS[me.staff.role])}.</p><div class="cards">`;
-  if (o.revenueThisMonth) html += card("#/geld/omzet", "Omzet deze maand", euro(o.revenueThisMonth.net), "", `${o.revenueThisMonth.count} betaling${o.revenueThisMonth.count === 1 ? "" : "en"}, incl. btw`);
+  if (o.revenueThisMonth) html += card("#/geld/omzet", "Omzet deze maand", euro(o.revenueThisMonth.net), "", `${o.revenueThisMonth.count === 1 ? "1 betaling" : `${o.revenueThisMonth.count} betalingen`}, incl. btw`);
   if (o.arrears !== undefined) html += card("#/geld/achterstand", "Achterstanden", o.arrears, o.arrears ? "warn" : "");
   if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.openTickets ? "warn" : "");
   if (o.unhealthy) html += card("#/klanten?health=problem", "Clouds met een probleem", o.unhealthy.length, o.unhealthy.length ? "bad" : "");
@@ -393,7 +394,7 @@ async function klanten() {
   for (const k of ["q", "status", "health"]) if (q.get(k)) params.set(k, q.get(k));
   const r = await api(`/v1/admin/customers?${params}`);
   const opts = Object.entries(r.statusLabels).map(([k, v]) => `<option value="${k}"${q.get("status") === k ? " selected" : ""}>${esc(v)}</option>`).join("");
-  root.innerHTML = `<h1>Klanten</h1><p class="lead">${r.total} bestelling${r.total === 1 ? "" : "en"}. Zoek op e-mailadres, domein, ordernummer of uitnodigingscode.</p>
+  root.innerHTML = `<h1>Klanten</h1><p class="lead">${r.total === 1 ? "1 bestelling" : `${r.total} bestellingen`}. Zoek op e-mailadres, domein, ordernummer of uitnodigingscode.</p>
     <form class="row" id="f" role="search">
       <label>Zoeken<input name="q" type="search" value="${esc(q.get("q") ?? "")}" placeholder="bijv. vanes.nl"></label>
       <label>Status<select name="status"><option value="">Alle</option>${opts}</select></label>
@@ -402,7 +403,7 @@ async function klanten() {
     </form>
     <ul class="list" style="margin-top:16px">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}">
       <span class="title">${healthDot(o.health)}${esc(o.domain)}</span>
-      <span class="sub">${esc(o.customer.email)} · ${esc(o.bundleTitle)} · ${o.users} gebruiker${o.users === 1 ? "" : "s"}${o.openTickets ? ` · ${o.openTickets} open hulpvraag` : ""}</span>
+      <span class="sub">${esc(o.customer.email)} · ${esc(o.bundleTitle)} · ${o.users === 1 ? "1 gebruiker" : `${o.users} gebruikers`}${o.openTickets ? ` · ${o.openTickets} open hulpvraag` : ""}</span>
       <span class="end">${statusChip(o.status, o.statusLabel)}<small class="muted">${euro(o.amount)} p/m</small></span></a></li>`).join("") || `<li class="empty">Niets gevonden.</li>`}</ul>`;
   $("#f").onsubmit = (e) => {
     e.preventDefault();
@@ -496,7 +497,7 @@ async function klant(id) {
     const v = await formDlg("Achterstand afboeken?", `Heeft ${o.domain} de mislukte incasso's buiten de app om betaald (bijvoorbeeld per overschrijving)? Dan boek je ze hier af en staat de klant weer op "klaar". Er komt geen factuur; die maak je zelf.`,
       `<label>Notitie <small>(bijv. datum en kenmerk van de overschrijving)</small><input name="note" maxlength="200"></label>`, "Afboeken");
     if (!v) return;
-    await busy(af, async () => { const r = await api(`/v1/admin/orders/${o.id}/afboeken`, { body: { note: v.note } }); toast(`${r.settled} incasso${r.settled === 1 ? "" : "'s"} afgeboekt`); rerender(); });
+    await busy(af, async () => { const r = await api(`/v1/admin/orders/${o.id}/afboeken`, { body: { note: v.note } }); toast(`${r.settled === 1 ? "1 incasso" : `${r.settled} incasso's`} afgeboekt`); rerender(); });
   };
   const sv = $("#servers");
   if (sv) sv.onclick = () => busy(sv, async () => {
@@ -532,7 +533,7 @@ async function showInvoice(id, btn) {
 
 async function refund(paymentId, max, btn) {
   const v = await formDlg("Terugbetalen", `Via Mollie terug naar de klant. Hooguit ${euro(max)}. Dit kan niet ongedaan worden gemaakt.`,
-    `<label>Bedrag in € <small>(leeg = alles wat nog kan)</small><input name="amount" inputmode="decimal" placeholder="${esc(String(max).replace(".", ","))}"></label>
+    `<label>Bedrag in € <small>(leeg = alles wat nog kan)</small><input name="amount" inputmode="decimal" placeholder="${esc(Number(max).toLocaleString("nl-NL", { minimumFractionDigits: 2, useGrouping: false }))}"></label>
      <label>Omschrijving voor de klant <small>(mag leeg)</small><input name="description" maxlength="140"></label>`, "Terugbetalen");
   if (!v) return;
   const { amount, description } = v;
@@ -553,7 +554,7 @@ async function hulpvragen() {
   root.innerHTML = `<h1>Hulpvragen</h1><p class="lead">Vragen van klanten uit de app. Je antwoord gaat per mail naar de klant en staat in de app.</p>
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/hulpvragen?status=${k}"${k === status ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <ul class="list">${r.tickets.map((t) => `<li><a href="#/hulpvraag/${esc(t.id)}"><span class="title">${esc(t.subject)}</span>
-      <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)} · ${t.count} bericht${t.count === 1 ? "" : "en"}</span>
+      <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)} · ${t.count === 1 ? "1 bericht" : `${t.count} berichten`}</span>
       <span class="end"><span class="chip ${t.status === "open" ? "warn" : t.status === "answered" ? "ok" : ""}">${esc(t.statusLabel)}</span></span></a></li>`).join("") || `<li class="empty">Geen hulpvragen.</li>`}</ul>`;
 }
 
@@ -561,7 +562,7 @@ async function hulpvraag(id) {
   const t = await api(`/v1/admin/tickets/${encodeURIComponent(id)}`);
   root.innerHTML = `<p><a class="link" href="#/hulpvragen">${icoon("links", "klein")} Alle hulpvragen</a></p><h1>${esc(t.subject)}</h1>
     <p class="lead"><span class="chip ${t.status === "open" ? "warn" : ""}">${esc(t.statusLabel)}</span> ${esc(t.customer.email)}${t.orderId ? ` · <a class="link" href="#/klant/${esc(t.orderId)}">${esc(t.domain ?? t.orderId)}</a>` : ""}</p>
-    <ul class="thread" data-per="3" data-eind>${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name)} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
+    <ul class="thread" data-per="3" data-eind>${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name || (m.from === "customer" ? "Klant" : "Medewerker"))} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
     <form class="panel fields" id="f"><label>Je antwoord<textarea name="message" required maxlength="5000"></textarea></label>
       <div class="row"><button class="btn primary" name="go" value="send">Versturen</button><button class="btn" name="go" value="close">Versturen en sluiten</button>
       <span class="grow"></span>${t.status === "closed" ? `<button type="button" class="btn small" id="reopen">Heropenen</button>` : `<button type="button" class="btn small" id="close">Sluiten zonder antwoord</button>`}</div></form>`;
@@ -582,6 +583,7 @@ async function berichten() {
   let customers = [];
   if (can("announcements") && can("customers.read")) customers = (await api("/v1/admin/customers?status=ready,payment_problem,provisioning,suspended&limit=500")).orders;
   const STATE = { actief: "ok", gepland: "", afgelopen: "" };
+  const STATE_TEKST = { actief: "Actief", gepland: "Gepland", afgelopen: "Afgelopen" };
   root.innerHTML = `<h1>Berichten</h1><p class="lead">Berichten verschijnen in de app van je klanten: onderhoud, storingen of gewoon nieuws. Automatische berichten bij een ongezonde cloud staan hier ook.</p>
     ${can("announcements") ? `<details class="panel"${r.announcements.length ? "" : " open"}><summary><b>Nieuw bericht</b></summary>
       <form class="fields" id="f" style="margin-top:12px">
@@ -599,8 +601,8 @@ async function berichten() {
       </form></details>` : ""}
     <h2>Alle berichten</h2>
     <ul class="list" data-per="4">${r.announcements.map((a) => `<li><div class="item"><span class="title">${esc(a.title)} ${a.auto ? `<span class="chip">automatisch</span>` : ""}</span>
-      <span class="sub">${esc(SEVERITY[a.severity])} · ${a.orderIds ? `${a.orderIds.length} klant${a.orderIds.length === 1 ? "" : "en"}` : "alle klanten"} · ${dt(a.startsAt ?? a.createdAt)}${a.endsAt ? ` tot ${dt(a.endsAt)}` : ""}<br>${esc(a.body.slice(0, 240))}</span>
-      <span class="end"><span class="chip ${STATE[a.state]}">${esc(a.state)}</span>${a.state !== "afgelopen" && can("announcements") ? `<button class="btn small" data-end="${esc(a.id)}">Beëindigen</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen berichten.</li>`}</ul>`;
+      <span class="sub">${esc(SEVERITY[a.severity])} · ${a.orderIds ? `${a.orderIds.length === 1 ? "1 klant" : `${a.orderIds.length} klanten`}` : "alle klanten"} · ${dt(a.startsAt ?? a.createdAt)}${a.endsAt ? ` tot ${dt(a.endsAt)}` : ""}<br>${esc(a.body.slice(0, 240))}</span>
+      <span class="end"><span class="chip ${STATE[a.state]}">${esc(STATE_TEKST[a.state] ?? a.state)}</span>${a.state !== "afgelopen" && can("announcements") ? `<button class="btn small" data-end="${esc(a.id)}">Beëindigen</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen berichten.</li>`}</ul>`;
   const f = $("#f");
   if (f) {
     $$("input[name=audience]", f).forEach((x) => x.onchange = () => { $("#pick").hidden = formObj(f).audience !== "orders"; });
@@ -642,11 +644,11 @@ async function geld(tab) {
   } else if (tab === "achterstand") {
     const r = await api("/v1/admin/arrears");
     html += `<p class="lead">Klanten bij wie een maandelijkse incasso is mislukt. De cloud blijft werken; de klant kan zelf betalen in de app. Opschorten doe je bij de klant.</p>
-      <ul class="list">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}"><span class="title">${esc(o.domain)}</span><span class="sub">${esc(o.email)} · sinds ${dt(o.since)} · ${o.failedPayments.length} mislukte incasso${o.failedPayments.length === 1 ? "" : "'s"}</span>
+      <ul class="list">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}"><span class="title">${esc(o.domain)}</span><span class="sub">${esc(o.email)} · sinds ${dt(o.since)} · ${o.failedPayments.length === 1 ? "1 mislukte incasso" : `${o.failedPayments.length} mislukte incasso's`}</span>
       <span class="end"><span class="chip warn">${euro(o.outstanding)}</span></span></a></li>`).join("") || `<li class="empty">Geen achterstanden.</li>`}</ul>`;
   } else {
     const r = await api("/v1/admin/revenue?months=24");
-    html += `<p class="lead">Ontvangen per maand (op de dag van betalen), met de btw (${String(r.vatPercent).replace(".", ",")}%) apart en min terugbetalingen.</p>
+    html += `<p class="lead">Ontvangen per maand (op de dag van betalen), met de btw (${Number(r.vatPercent).toLocaleString("nl-NL")}%) apart en min terugbetalingen.</p>
       <div class="table-wrap"><table class="data"><thead><tr><th>Maand</th><th class="num">Betalingen</th><th class="num">Incl. btw</th><th class="num">Btw</th><th class="num">Excl. btw</th><th class="num">Terugbetaald</th><th class="num">Netto</th></tr></thead><tbody>
       ${r.months.map((m) => `<tr><td>${monthName(m.month)}</td><td class="num">${m.count}</td><td class="num">${euro(m.incl)}</td><td class="num">${euro(m.vat)}</td><td class="num">${euro(m.excl)}</td><td class="num">${Number(m.refunded) ? euro(m.refunded) : ""}</td><td class="num"><b>${euro(m.net)}</b></td></tr>`).join("") || `<tr><td colspan="7" class="muted">Nog geen omzet.</td></tr>`}
       </tbody></table></div>`;
@@ -675,7 +677,7 @@ async function kosten() {
       <label>Opslag (€ per GB per maand, per kopie)<input name="gb" value="${esc(r.table.storageGbMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <p class="hint">Een prijs leegmaken haalt het formaat weg.</p>
       <div class="row"><button class="btn primary">Opslaan</button></div><p class="msg"></p></form>`
-    : `<dl class="facts">${Object.entries(r.table.servers).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${euro(v)} per maand</dd>`).join("")}<dt>Opslag</dt><dd>€ ${esc(String(r.table.storageGbMonthly).replace(".", ","))} per GB per maand (per kopie)</dd></dl>`}
+    : `<dl class="facts">${Object.entries(r.table.servers).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${euro(v)} per maand</dd>`).join("")}<dt>Opslag</dt><dd>€ ${esc(Number(r.table.storageGbMonthly).toLocaleString("nl-NL", { maximumFractionDigits: 6 }))} per GB per maand (per kopie)</dd></dl>`}
     ${can("customers.act") ? `<h2>Bewaker</h2><p class="hint">Elk uur kijkt de Dienst of een klant meer servers draait dan zijn bundel toestaat (plus één reserve). Je kunt dat ook nu laten doen.</p>
       <div class="actions"><button class="btn" id="guard">Nu controleren</button></div><div id="guardOut"></div>` : ""}`;
   const cf = $("#cf");
@@ -704,7 +706,7 @@ async function kosten() {
 async function aanbod() {
   const r = await api("/v1/admin/bundles");
   const bundleForm = (b) => `<form class="panel fields bundle" data-id="${esc(b.id)}" data-titel="${esc(b.title)} · ${esc(euro(b.monthly))}">
-    <div class="row"><h3 style="margin:0">${esc(b.title)}</h3><span class="grow"></span><small class="muted">${b.orders} actieve klant${b.orders === 1 ? "" : "en"}</small></div>
+    <div class="row"><h3 style="margin:0">${esc(b.title)}</h3><span class="grow"></span><small class="muted">${b.orders === 1 ? "1 actieve klant" : `${b.orders} actieve klanten`}</small></div>
     <div class="row"><label>Naam<input name="title" value="${esc(b.title)}" required maxlength="60"></label><label>Prijs per maand (€, incl. btw)<input name="monthly" value="${esc(b.monthly.value)}" inputmode="decimal" required></label></div>
     <label>Omschrijving<textarea name="description" maxlength="400" style="min-height:70px">${esc(b.description)}</textarea></label>
     <div class="row"><label>Gebruikers inbegrepen<input name="users" type="number" min="1" max="1000" value="${b.includes.users}"></label>
@@ -831,8 +833,8 @@ async function uitnodigingen() {
       <div class="row"><label>Hoe vaak te gebruiken <small>(leeg = onbeperkt)</small><input name="maxUses" type="number" min="1"></label><label>Geldig tot <small>(leeg = altijd)</small><input name="expiresAt" type="date"></label></div>
       <div class="row"><button class="btn primary">Code maken</button></div><p class="msg" id="m"></p></form>
     <h2>Codes</h2><ul class="list">${r.invites.map((i) => `<li><div class="item"><span class="title mono" style="font-size:17px">${esc(i.display)}</span>
-      <span class="sub">${i.label ? `${esc(i.label)} · ` : ""}${i.uses}${i.maxUses ? ` van ${i.maxUses}` : ""} keer gebruikt · ${i.orders} bestelling${i.orders === 1 ? "" : "en"}${i.bundle ? ` · bundel ${esc(i.bundle)}` : ""}${i.expiresAt ? ` · tot ${day(i.expiresAt)}` : ""}</span>
-      <span class="end">${i.valid ? `<span class="chip ok">Geldig</span>` : `<span class="chip">${esc(i.reason?.replace(/^Deze code is /, "") ?? "Ongeldig")}</span>`}
+      <span class="sub">${i.label ? `${esc(i.label)} · ` : ""}${i.uses}${i.maxUses ? ` van ${i.maxUses}` : ""} keer gebruikt · ${i.orders === 1 ? "1 bestelling" : `${i.orders} bestellingen`}${i.bundle ? ` · bundel ${esc(i.bundle)}` : ""}${i.expiresAt ? ` · tot ${day(i.expiresAt)}` : ""}${i.reason ? `<br>${esc(i.reason)}` : ""}</span>
+      <span class="end">${i.valid ? `<span class="chip ok">Geldig</span>` : `<span class="chip">Ongeldig</span>`}
       <span class="row" style="gap:6px"><button class="btn small" data-copy="${esc(i.display)}">Kopiëren</button>${!i.revokedAt ? `<button class="btn small danger" data-revoke="${esc(i.code)}">Intrekken</button>` : ""}</span></span></div></li>`).join("") || `<li class="empty">Nog geen codes.</li>`}</ul>`;
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
@@ -968,7 +970,7 @@ async function medewerkers() {
   const r = await api("/v1/admin/staff");
   root.innerHTML = `<h1>Medewerkers</h1><p class="lead">Wie mag wat. Iedereen logt in met een code per mail én een vingerafdruk of authenticator-app.</p>
     <ul class="list">${r.staff.map((s) => `<li><div class="item"><span class="title">${esc(s.name || s.email)}${s.id === me.staff.id ? " (jij)" : ""}</span>
-      <span class="sub">${esc(s.email)} · ${s.totp || s.devices.length ? [s.totp ? "authenticator-app" : "", s.devices.length ? `${s.devices.length} toestel${s.devices.length === 1 ? "" : "len"}` : ""].filter(Boolean).join(" + ") : "nog niet ingelogd"}${s.lastLoginAt ? ` · laatst ${dt(s.lastLoginAt)}` : ""}</span>
+      <span class="sub">${esc(s.email)} · ${s.totp || s.devices.length ? [s.totp ? "authenticator-app" : "", s.devices.length ? `${s.devices.length === 1 ? "1 toestel" : `${s.devices.length} toestellen`}` : ""].filter(Boolean).join(" + ") : "nog niet ingelogd"}${s.lastLoginAt ? ` · laatst ${dt(s.lastLoginAt)}` : ""}</span>
       <span class="end"><select data-role="${esc(s.id)}" aria-label="Rol van ${esc(s.email)}">${r.roles.map((x) => `<option value="${x.id}"${x.id === s.role ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
       <span class="row" style="gap:6px"><button class="btn small" data-reset="${esc(s.id)}" data-email="${esc(s.email)}">Tweede stap wissen</button><button class="btn small danger" data-remove="${esc(s.id)}" data-email="${esc(s.email)}">Verwijderen</button></span></span></div></li>`).join("")}</ul>
     <h2>Iemand uitnodigen</h2><form class="panel fields" id="f">
@@ -1017,6 +1019,20 @@ async function logboek() {
   await more();
 }
 
+// ───────── Taal ─────────
+
+/** De keuze voor deze browser (cookie); zonder keuze geldt de taal van het toestel. */
+function taalKeuze() {
+  const nu = /(?:^|;\s*)taal=([a-z]{2})/.exec(document.cookie)?.[1] ?? "auto";
+  return `<label>Taal<select id="taal">${[["auto", "Taal van dit toestel"], ...TALEN].map(([t, naam]) => `<option value="${t}" ${t === nu ? "selected" : ""}>${naam}</option>`).join("")}</select></label>`;
+}
+function koppelTaal() {
+  $("#taal").onchange = async (e) => {
+    const r = await fetch(`/taal/kies/${e.target.value}`, { cache: "no-store" }).catch(() => null);
+    if (r?.ok) location.reload(); else toast("Dat lukte niet. Probeer het zo opnieuw.");
+  };
+}
+
 // ───────── Mijn account ─────────
 
 async function account() {
@@ -1024,6 +1040,7 @@ async function account() {
   me.staff = s;
   root.innerHTML = `<h1>Mijn account</h1><p class="lead">${esc(s.email)} · ${esc(ROLE_LABELS[s.role])}</p>
     <form class="panel row" id="nf"><label>Naam <small>(klanten zien je voornaam bij antwoorden)</small><input name="name" value="${esc(s.name ?? "")}" maxlength="80"></label><button class="btn">Opslaan</button></form>
+    <div class="panel fields">${taalKeuze()}</div>
     <h2>Tweede stap</h2>
     <ul class="list">
       <li><div class="item"><span class="title">Authenticator-app</span><span class="sub">${s.totp ? "Ingesteld" : "Niet ingesteld"}</span>
@@ -1033,6 +1050,7 @@ async function account() {
     </ul>
     ${hasBridge() ? `<p><button class="btn" id="addDev">Deze telefoon koppelen (vingerafdruk)</button></p>` : `<p class="hint">Een telefoon koppel je door dit beheer te openen in de Eigen Cloud-app.</p>`}
     <div id="totpBox"></div>`;
+  koppelTaal();
   $("#nf").onsubmit = async (e) => {
     e.preventDefault();
     await busy(e.submitter, async () => { const r = await api("/v1/admin/me/name", { body: formObj(e.target) }); me.staff = r.staff; $("#meLink").textContent = r.staff.name || r.staff.email; toast("Opgeslagen"); });
@@ -1141,7 +1159,7 @@ async function adressen() {
     <div class="cards"><div class="card ${st.zoneOk === false ? "bad" : ""}"><span class="muted">Gedeelde zone</span><span class="big">${esc(st.zone)}</span><small class="muted">${st.zoneOk === true ? "staat bij deSEC" : st.zoneOk === false ? "niet gevonden bij deSEC" : "deSEC niet bereikbaar"}</small></div>
       <div class="card"><span class="muted">In gebruik</span><span class="big">${st.namen.actief}</span></div>
       <div class="card"><span class="muted">Vrijgegeven</span><span class="big">${st.namen.vrijgegeven}</span></div></div>
-    <h2>Aanbieders</h2>${ab.error ? errorBox(ab.error) : `<ul class="list">${ab.aanbieders.map((a) => `<li><div class="item"><span class="title">${esc(a.naam)}</span><span class="sub">${esc(a.url)}</span><span class="end"><span class="chip ${a.sleutel ? "" : "warn"}">${a.sleutel ? "sleutel klopt" : "geen geldige sleutel"}</span> <small class="muted">${a.namen} adres${a.namen === 1 ? "" : "sen"}</small></span></div></li>`).join("") || `<li class="empty">Nog niemand op de lijst.</li>`}</ul>`}
+    <h2>Aanbieders</h2>${ab.error ? errorBox(ab.error) : `<ul class="list">${ab.aanbieders.map((a) => `<li><div class="item"><span class="title">${esc(a.naam)}</span><span class="sub">${esc(a.url)}</span><span class="end"><span class="chip ${a.sleutel ? "" : "warn"}">${a.sleutel ? "sleutel klopt" : "geen geldige sleutel"}</span> <small class="muted">${a.namen === 1 ? "1 adres" : `${a.namen} adressen`}</small></span></div></li>`).join("") || `<li class="empty">Nog niemand op de lijst.</li>`}</ul>`}
     <h2>Adressen</h2><ul class="list">${r.namen.map((n) => `<li><div class="item"><span class="title">${esc(n.naam)}</span><span class="sub">${esc(NAAM_STATUS[n.status] ?? n.status)}${n.status === "vrijgegeven" ? ` · weer vrij vanaf ${dateStr(new Date(n.vrijVanaf).toISOString().slice(0, 10))}` : ` · ${esc(n.dienst ?? "")}${n.ref ? ` (${esc(n.ref)})` : ""} · sinds ${dt(n.createdAt)}`}</span>
       <span class="end"><button class="btn small" data-log="${esc(n.naam)}">Logboek</button>${n.status !== "vrijgegeven" ? ` <button class="btn small danger" data-free="${esc(n.naam)}">Vrijgeven…</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen adressen uitgegeven.</li>`}</ul>
     <h2>Logboek</h2><div id="alog"><button class="btn" data-log="">Laatste gebeurtenissen</button></div>`;

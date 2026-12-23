@@ -1,0 +1,21 @@
+{
+ "Dagelijks beheer": "Daily management",
+ "Melding verouderd": "Report outdated",
+ "Herstelcontrole {0}": "Recovery check {0}",
+ "Herstel nog niet volledig gecontroleerd": "Recovery not fully checked yet",
+ "{0} · {1} bestanden wachten{2}": "{0} · {1} files waiting{2}",
+ "Alle recente meldingen en herstelcontroles zijn in orde.": "All recent reports and recovery checks are in order.",
+ "{0} clouds zonder recente melding · {1} clouds zonder volledige herstelcontrole.": "{0} clouds without a recent report · {1} clouds without a full recovery check.",
+ "{0} · {1} pogingen": "{0} · {1} attempts",
+ "Geen mislukte werkzaamheden.": "No failed jobs.",
+ "Mislukte werkzaamheden": "Failed jobs",
+ "Factuur ontbreekt": "Invoice missing",
+ "Verwerking wacht": "Processing pending",
+ "Geen betalingen wachten op verwerking of facturatie.": "No payments are waiting for processing or invoicing.",
+ "Betalingen controleren": "Check payments",
+ "Prijs {0} · kosten {1} · marge {2}": "Price {0} · costs {1} · margin {2}",
+ "Geschatte marge per cloud": "Estimated margin per cloud",
+ "Maandbedragen exclusief btw, volgens de ingestelde kosten. Onbekende serverprijzen staan apart.": "Monthly amounts excluding VAT, based on the costs you set. Unknown server prices are listed separately.",
+ "sinds {0}": "since {0}",
+ "onbekend": "unknown"
+}

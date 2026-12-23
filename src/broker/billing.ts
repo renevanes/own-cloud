@@ -6,7 +6,7 @@ import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patc
 import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
 import type { Bundle } from "./config.js";
 import { saveKit } from "./provision.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import { FAILED } from "./payments.js";
 import { toCents, fromCents, euro, dateNl } from "./invoice.js";
 
@@ -142,7 +142,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     // Het pakket meteen bijwerken: de console mag de extra servers direct bouwen (de bewaker kijkt naar de nieuwe bundel).
     saveKit(ctx, o.id);
     event(ctx.db, o.id, "bundle-changed", { from, to: b.id, effective });
-    await trySend(ctx.mail, cust.email, `Je bundel is gewijzigd naar ${b.title}`,
+    await mailKlant(ctx.mail, cust, `Je bundel is gewijzigd naar ${b.title}`,
       `Hallo,\n\nJe bundel voor ${o.domain} is nu ${b.title}. Je kunt de nieuwe mogelijkheden meteen gebruiken.\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
     return { ok: true, bundle: { id: b.id, title: b.title, monthly: b.monthly }, effective, ...(extra ? { amount: { currency: "EUR", value: amount } } : {}) };
   });
@@ -167,7 +167,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     const b = bundleOf(ctx, o.bundle);
     if (!b) throw new UserError(409, "Je bundel wordt niet meer aangeboden. Kies eerst een andere bundel.");
     if (!b.extraUserMonthly && count > 0) throw new UserError(409, "Bij deze bundel kun je geen extra gebruikers bijkopen");
-    if (count === o.extra_users) throw new UserError(400, count ? `Je hebt al ${count} extra gebruiker${count === 1 ? "" : "s"}` : "Je hebt geen extra gebruikers");
+    if (count === o.extra_users) throw new UserError(400, count ? (count === 1 ? "Je hebt al 1 extra gebruiker" : `Je hebt al ${count} extra gebruikers`) : "Je hebt geen extra gebruikers");
     if (o.status !== "ready") throw new UserError(409, "Je kunt gebruikers alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
     const cust = getCustomer(ctx.db, o.customer_id)!;
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");
@@ -181,7 +181,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     if (o.kit_enc) saveKit(ctx, o.id);
     event(ctx.db, o.id, "users-changed", { from: o.extra_users, to: count, amount, effective });
     const users = b.includes.users + count;
-    await trySend(ctx.mail, cust.email, "Het aantal gebruikers van je cloud is gewijzigd",
+    await mailKlant(ctx.mail, cust, "Het aantal gebruikers van je cloud is gewijzigd",
       `Hallo,\n\nIn je cloud voor ${o.domain} kunnen nu ${users} gebruikers een eigen mailbox, agenda en foto's hebben (${b.includes.users} bij je bundel${count ? ` en ${count} extra` : ""}).\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
     return { ok: true, users: { included: b.includes.users, extra: count, total: users }, amount: { currency: "EUR" as const, value: amount }, effective };
   });
@@ -266,7 +266,7 @@ export async function resumeSubscription(ctx: Ctx, orderId: string) {
     ctx.db.prepare("UPDATE orders SET mollie_subscription_id = ?, subscription_start = ?, status = 'ready', error = NULL, ends_at = NULL, cancelled_at = NULL WHERE id = ?")
       .run(sub.id, sub.startDate ?? startDate, o.id);
     event(ctx.db, o.id, "subscription-resumed", { id: sub.id, startDate, mandate: mandate.id });
-    await trySend(ctx.mail, cust.email, "Je abonnement loopt weer door",
+    await mailKlant(ctx.mail, cust, "Je abonnement loopt weer door",
       `Hallo,\n\nFijn dat je blijft! Je abonnement voor ${o.domain} loopt weer door. De volgende betaling van ${euro(o.amount)} wordt op ${dateNl(startDate)} afgeschreven.\n\nGroet,\nEigen Cloud Dienst`);
     await trySend(ctx.mail, ctx.cfg.adminEmail, `Opzegging teruggedraaid: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt weer; nieuw abonnement ${sub.id} vanaf ${startDate}.`);
     return { ok: true, status: "ready" as const, nextPaymentDate: (sub.nextPaymentDate ?? startDate) as string };
