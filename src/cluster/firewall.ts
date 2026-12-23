@@ -5,7 +5,7 @@
  */
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface FirewallInfo { state: "dicht" | "open" | "fout"; ports: string; at: number }
+export interface FirewallInfo { state: "dicht" | "open" | "proef" | "fout"; ports: string; at: number }
 
 /** Een server die alleen meestemt, heeft genoeg aan de clusterpoort. */
 export const portsFor = (kind: string, clusterPort: number) => kind === "data" ? [25, 80, 443, 465, 993, clusterPort] : [clusterPort];
@@ -28,7 +28,7 @@ export async function firewallRound(svc: ClusterService, now = Date.now()) {
   const cur = firewalls(svc), next: Record<string, FirewallInfo> = {};
   for (const n of protectable(svc)) {
     const ports = portsFor(n.kind, svc.cfg.clusterPort), key = ports.join(","), known = cur[n.id];
-    const wait = known?.ports !== key ? 0 : known.state === "fout" ? RETRY_MS : CHECK_MS;
+    const wait = known?.ports !== key ? 0 : known.state === "fout" || known.state === "proef" ? RETRY_MS : CHECK_MS;
     if (known && now - (tried.get(n.id) ?? 0) < wait) { next[n.id] = known; continue; }
     tried.set(n.id, now);
     let state: FirewallInfo["state"] = "fout";

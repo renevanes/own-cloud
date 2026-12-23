@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void } = {}) {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -117,7 +117,16 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       const s = upc.get(m[1]);
       if (!s) return [404, { error: { error_code: "SERVER_NOT_FOUND", error_message: "not found" } }];
       if (c.method === "DELETE") { upc.delete(m[1]); return [204, null]; }
+      if (c.method === "PUT") Object.assign(s, c.body.server);
       return [200, { server: s }];
+    }
+    if ((m = /^\/upc\/server\/([0-9a-f-]{36})\/firewall_rule$/.exec(p))) {
+      const s = upc.get(m[1]);
+      if (!s) return [404, { error: { error_code: "SERVER_NOT_FOUND", error_message: "not found" } }];
+      if (extra.proefaccount) return [403, { error: { error_code: "TRIAL_FIREWALL", error_message: "Trial mode firewall cannot be modified." } }];
+      // De echte API geeft ook lege velden terug.
+      if (c.method === "PUT") s.regels = c.body.firewall_rules.firewall_rule.map((r: any) => ({ comment: "", icmp_type: "", source_port_start: "", source_port_end: "", ...r }));
+      return [200, { firewall_rules: { firewall_rule: s.regels ?? [] } }];
     }
     if ((m = /^\/upc\/server\/([0-9a-f-]{36})\/stop$/.exec(p)) && c.method === "POST") {
       const s = upc.get(m[1]);

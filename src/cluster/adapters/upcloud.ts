@@ -56,11 +56,13 @@ export class UpCloudProvider implements Provider {
     };
   }
   async destroy(uuid: string) {
-    const r = await api(`${this.base}/server/${uuid}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: "hard", timeout: "60" } }), okStatus: [400, 404, 409] });
-    if (r.status === 404) return;
-    for (let i = 0; i < 40; i++) {
+    const stop = () => api(`${this.base}/server/${uuid}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: "hard", timeout: "60" } }), okStatus: [400, 404, 409] });
+    if ((await stop()).status === 404) return;
+    for (let i = 0; i < 100; i++) {
       const { json, status } = await api(`${this.base}/server/${uuid}`, { headers: this.h(), okStatus: [404] });
       if (status === 404 || json.server?.state === "stopped") break;
+      // Een net gemaakte server is eerst nog bezig (maintenance) en weigert dan te stoppen: opnieuw vragen zodra hij draait.
+      if (i % 5 === 4 && json.server?.state === "started") await stop();
       await new Promise((res) => setTimeout(res, 3000));
     }
     await api(`${this.base}/server/${uuid}?storages=1&backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] });
@@ -70,7 +72,7 @@ export class UpCloudProvider implements Provider {
     await api(`${this.base}/server/${uuid}/restart`, { method: "POST", headers: this.h(), body: JSON.stringify({ restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }) });
   }
   /** developers.upcloud.com/1.3/11-firewall: PUT vervangt alle regels in één keer, dus er is geen moment met halve regels. */
-  private async setFirewall(uuid: string, tcp: number[]): Promise<"dicht" | "open"> {
+  private async setFirewall(uuid: string, tcp: number[]): Promise<"dicht" | "open" | "proef"> {
     const url = `${this.base}/server/${uuid}`;
     const { json } = await api(url, { headers: this.h() });
     const labels = (json.server?.labels?.label ?? []) as { key: string; value: string }[];
@@ -78,7 +80,9 @@ export class UpCloudProvider implements Provider {
     const want = upcFirewallRules(tcp);
     const have = async () => ((await api(`${url}/firewall_rule`, { headers: this.h() })).json.firewall_rules?.firewall_rule ?? []) as UpcRule[];
     if (!sameRules(await have(), want)) {
-      await api(`${url}/firewall_rule`, { method: "PUT", headers: this.h(), body: JSON.stringify({ firewall_rules: { firewall_rule: want } }) });
+      const r = await api(`${url}/firewall_rule`, { method: "PUT", headers: this.h(), body: JSON.stringify({ firewall_rules: { firewall_rule: want } }), okStatus: [403] });
+      if (r.status === 403 && r.json.error?.error_code === "TRIAL_FIREWALL") return "proef";
+      if (r.status === 403) throw new Error("De sleutel van UpCloud mag de firewall niet instellen");
       if (!sameRules(await have(), want)) throw new Error("UpCloud nam de firewallregels niet over");
     }
     if (json.server?.firewall !== "on") await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { firewall: "on" } }) });

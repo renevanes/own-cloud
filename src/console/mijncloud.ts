@@ -200,7 +200,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       if (!bestaand.length) throw new Error("Er is geen server. Kies 'opzetten'.");
       for (const s of bestaand) {
         await beheerder.openFirewall(s.serverId, open);
-        if (!open) await beheerder.protect!(s.serverId, portsFor("data", c?.clusterPort ?? 7946));
+        if (!open && await beheerder.protect!(s.serverId, portsFor("data", c?.clusterPort ?? 7946)) === "proef") throw new Error("Tijdens de proefperiode houdt UpCloud de firewall zelf dicht. Na je storting doet je cloud het vanzelf.");
       }
       stap(open ? "De firewall bij UpCloud staat open. Kies 'firewall-dicht' om hem weer dicht te zetten; de server zelf houdt zijn eigen firewall"
         : "De firewall bij UpCloud staat dicht: alleen web, mail en verkeer tussen je servers komt erdoor");

@@ -94,9 +94,13 @@ public final class UpCloudProvider implements Provider {
         ProviderApi.Result r = ProviderApi.call("POST", base + "/server/" + uuid + "/stop", h(),
                 Json.stringify(Json.obj("stop_server", Json.obj("stop_type", "hard", "timeout", "60"))), 400, 404, 409);
         if (r.status == 404) return;
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 100; i++) {
             ProviderApi.Result st = ProviderApi.call("GET", base + "/server/" + uuid, h(), null, 404);
             if (st.status == 404 || "stopped".equals(Json.str(st.json, "server", "state"))) break;
+            // A server that was just made is busy first (maintenance) and refuses to stop: ask again once it runs.
+            if (i % 5 == 4 && "started".equals(Json.str(st.json, "server", "state"))) {
+                ProviderApi.call("POST", base + "/server/" + uuid + "/stop", h(), Json.stringify(Json.obj("stop_server", Json.obj("stop_type", "hard", "timeout", "60"))), 400, 404, 409);
+            }
             ProviderApi.sleep(pollDelayMs);
         }
         ProviderApi.call("DELETE", base + "/server/" + uuid + "?storages=1&backups=delete", h(), null, 404);

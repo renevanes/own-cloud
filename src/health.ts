@@ -70,7 +70,7 @@ export interface ClusterInfo {
   unreachable: string[];
   update?: { current?: string; window?: [number, number]; available: string | null; mode: string; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
-  firewall?: ("dicht" | "open" | "fout" | null)[];
+  firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Geschatte kosten per maand tegen het budget (alleen als er een budget is ingesteld; zie cluster/costs.ts). */
   costs?: { total: number; complete: boolean; budget: number } | null;
 }
@@ -328,6 +328,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     checks.push({ id: "firewall", group: "Servers", title: "Firewall bij de aanbieder", status: open || fout ? "warn" : "ok",
       detail: open ? "Staat met opzet open. De firewall op de server zelf werkt wel."
         : fout ? "Kon niet worden ingesteld; je cloud probeert het elk uur opnieuw. De firewall op de server zelf werkt wel."
+        : fw.includes("proef") ? "Je aanbieder houdt hem tijdens de proefperiode zelf dicht. Daarna neemt je cloud dat over."
         : "Alleen web, mail en verkeer tussen je servers komt erdoor" });
   }
   const u = cluster.update;
