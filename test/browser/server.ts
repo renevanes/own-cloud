@@ -44,7 +44,6 @@ app.post("/__test/many-faces", async () => {
   const photos = db.prepare("SELECT id, user_id FROM photos ORDER BY id DESC LIMIT 2").all() as { id: number; user_id: number }[];
   const ins = db.prepare("INSERT INTO faces (photo_id, user_id, x, y, w, h, score, embedding, cluster, created) VALUES (?,?,0.3,0.1,0.3,0.4,0.9,'',?,0)");
   for (let g = 1; g <= 9; g++) for (const p of photos) ins.run(p.id, p.user_id, 9000 + g);
-  db.prepare("DELETE FROM face_scans WHERE photo_id=?").run(photos[0].id); // nog niet klaar met bekijken
   return { ok: true };
 });
 app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
