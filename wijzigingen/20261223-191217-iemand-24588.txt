@@ -1,1 +1,0 @@
-Als je een scherm opent, wordt de lijst niet meer meteen een tweede keer getekend, zodat je er direct in kunt vegen

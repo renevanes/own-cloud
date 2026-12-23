@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.102",
+    "date": "2026-12-23",
+    "changes": [
+      "Als je een scherm opent, wordt de lijst niet meer meteen een tweede keer getekend, zodat je er direct in kunt vegen"
+    ]
+  },
+  {
     "version": "1.101",
     "date": "2026-12-23",
     "changes": [
