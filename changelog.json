@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.62",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw: Bestanden. Bewaar je documenten in je eigen cloud, met mappen, zoeken en een prullenbak (30 dagen).",
+      "Foto's, video's, tekst en pdf's bekijk je meteen in de app, ook op je telefoon.",
+      "Bestanden gaan mee in de versleutelde back-up, de tijdmachine en je download van al je gegevens."
+    ]
+  },
+  {
     "version": "1.61",
     "date": "2026-12-23",
     "changes": [
