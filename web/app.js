@@ -1654,7 +1654,6 @@ function renderPhone() {
       <h3>App</h3>
       <p>Versie van de app: <b>${esc(i.version)}</b>${versieNu ? `<br>Versie van je cloud: <b>${esc(versieNu)}</b>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
-      ${i.updates.status.available && i.updates.status.notes?.length ? `<ul class="phone-notes">${i.updates.status.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       ${sw("updates", i.updates.on, "Automatisch bijwerken", "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.")}
       ${i.updates.on ? `<div class="phone-sub">
         ${sw("autoInstall", i.updates.status.auto, "Zelf installeren via wifi", "Zonder tik vanaf Android 12, na de eerste keer.")}

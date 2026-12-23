@@ -19,8 +19,8 @@ const BUCKET = "mijn-cloud-gegevens";
 test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_000 }, async (t) => {
   const s3 = fakeS3();
   const S3 = `http://127.0.0.1:${await s3.listening}`;
-  let faalt = false;
-  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }), vernieuwFaalt: () => faalt });
+  let faaltNu = () => false;
+  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }), vernieuwFaalt: () => faaltNu() });
   const domeinen = ["vanes.nl"];
   const desec = http.createServer((req, res) => {
     const goed = req.headers.authorization === "Token de-tok";
@@ -117,11 +117,13 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   // Vernieuwen: dezelfde server en hetzelfde adres, een nieuwe versleutelde schijf, en de oude blijft tot je hem weghaalt.
   const mijn = { ...o, domein: "mijn.vanes.nl" }, oud = laatste(), oudeSchijf = oud.srv.storage_devices.storage_device[0].storage, adres = oud.srv.ip_addresses.ip_address[0].address;
   zetManifest({ ...manifest, nodes: [{ ...manifest.nodes[0], ipv4: adres }], topology: [{ kind: "data", provider: "upcloud", region: "nl-ams1", size: "2xCPU-4GB" }] });
-  faalt = true;
+  faaltNu = () => true;
   await assert.rejects(mijnCloud("vernieuwen", mijn), /de oude schijf zit er weer in/);
   assert.equal(laatste().srv.storage_devices.storage_device[0].storage, oudeSchijf);
   assert.equal(laatste().srv.state, "started");
-  faalt = false;
+  // De echte API weigert vaak de eerste poging en doet het daarna wel.
+  let nogWeigeren = 1;
+  faaltNu = () => nogWeigeren-- > 0;
   await mijnCloud("vernieuwen", mijn);
   assert.equal(upc.upc.size, 1);
   const nieuw = laatste();
@@ -130,7 +132,7 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   assert.notEqual(nieuw.cfg.nodeId, oud.cfg.nodeId);
   assert.equal(nieuw.cfg.advertise.ipv4, adres);
   assert.equal(nieuw.cfg.selfInfo?.serverId, oud.srv.uuid);
-  assert.equal(nieuw.cfg.bootstrapTerm, manifest.term + 1);
+  assert.equal(nieuw.cfg.bootstrapTerm, manifest.term + 20);
   assert.equal(nieuw.cfg.masterKey, cfg.masterKey);
   assert.equal(nieuw.srv.labels.label.find((l: any) => l.key === "cluster").value, "mijn-cloud");
   assert.equal(upc.schijven.get(nieuw.srv.storage_devices.storage_device[0].storage).encrypted, "yes");

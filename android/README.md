@@ -37,7 +37,7 @@ Je sleutels staan in een kluis op de telefoon (PBKDF2 + AES-256-GCM), te ontgren
 
 Elke wijziging is een nieuwe versie: 1.1, 1.2, … (`VERSION` in de hoofdmap; app en servers hebben hetzelfde nummer).
 Bij elke versie hoort een paar regels in `changelog.json`. De app laat die na een update één keer zien
-(*Nieuw in versie X.Y*), de updatemelding noemt wat er nieuw is, en onder **Instellingen → Telefoon → Wat is er nieuw**
+(*Nieuw in versie X.Y*), de updatemelding vooraf noemt alleen het nieuwe versienummer, en onder **Instellingen → Telefoon → Wat is er nieuw**
 staat het hele overzicht. Elke versie is één commit *Versie X.Y* en krijgt een eigen release `vX.Y` op GitHub met
 `Eigen-Cloud-vX.Y.apk`.
 
@@ -62,7 +62,7 @@ de hoogste versie:
 Hij controleert altijd de SHA-256 en of de nieuwe versie van dezelfde maker komt (dezelfde sleutel, of de
 aangewezen opvolger). Via wifi installeert hij
 zichzelf (vanaf Android 12 zonder tik, nadat je één keer *apps installeren* hebt toegestaan); anders zie je
-*Nieuwe versie* met wat er nieuw is en een knop **Bijwerken**. Bij elke versie meldt GitHub Actions of de app en de
+*Nieuwe versie* met een knop **Bijwerken**. Bij elke versie meldt GitHub Actions of de app en de
 servers hun updates zonder inloggen kunnen ophalen. Over de handtekening: `android/signing/README.md`.
 
 ## Installeren

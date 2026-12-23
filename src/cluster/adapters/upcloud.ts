@@ -79,18 +79,24 @@ export class UpCloudProvider implements Provider {
     const url = `${this.base}/server/${uuid}`, clone = await this.template();
     const disk = await this.rootDisk(uuid);
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
-    // Hard uit: na netjes afsluiten weigert UpCloud het opnieuw inrichten, hoe lang je ook wacht (23-12-2026, 5 van 5 keer).
-    // Voor je gegevens maakt het niet uit: een wijziging is pas bevestigd als hij ook in de opslag staat.
-    await this.power(uuid, false, true);
     try {
-      // Even rust, en bij elke fout de oude schijf terug: een mislukte poging maakt hem al los (gezien op 23-12-2026).
-      // Zonder login_user krijgt root een wachtwoord dat niemand ziet; SSH staat uit.
-      await new Promise((res) => setTimeout(res, UPC_REST_MS()));
-      await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
-        clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData,
-      } }) });
+      // UpCloud weigert de eerste poging(en) vaak met "in state 'stopped'", terwijl de server juist uit hoort te staan. Waarom is
+      // onbekend; dezelfde vraag lukt later wel (live-tests van 23-12-2026). Een geweigerde poging maakt de schijf al los, dus
+      // tussendoor gaat die terug en start de server weer.
+      for (let poging = 1; ; poging++) {
+        await this.power(uuid, false);
+        await new Promise((res) => setTimeout(res, UPC_REST_MS()));
+        try {
+          await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: { clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData } }) });
+          break;
+        } catch (e) {
+          if (poging >= 5 || !/SERVER_STATE_ILLEGAL/.test((e as Error).message)) throw e;
+          await this.restoreDisk(uuid, disk);
+          await new Promise((res) => setTimeout(res, 4 * UPC_REST_MS()));
+        }
+      }
       await this.waitState(uuid, "stopped");
-      if ((await this.rootDisk(uuid)) === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
+      if (await this.rootDisk(uuid) === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
       await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     } catch (e) {
       await this.restoreDisk(uuid, disk).catch((t) => { throw new Error(`${(e as Error).message}. Ook de oude schijf terugzetten lukte niet: ${(t as Error).message}`); });
@@ -139,14 +145,14 @@ export class UpCloudProvider implements Provider {
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
   /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */
-  private async power(uuid: string, on: boolean, hard = false) {
+  private async power(uuid: string, on: boolean) {
     const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";
     for (let i = 0; i < 200; i++) {
       const state = (await api(url, { headers: this.h() })).json.server?.state;
       if (state === want) return;
       if (state === (on ? "stopped" : "started") && i % 10 === 0) await (on
         ? api(`${url}/start`, { method: "POST", headers: this.h(), body: "{}", okStatus: [409] })
-        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: !hard && i < 50 ? "soft" : "hard", timeout: "60" } }), okStatus: [409] }));
+        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: i < 50 ? "soft" : "hard", timeout: "60" } }), okStatus: [409] }));
       await new Promise((res) => setTimeout(res, 3000));
     }
     throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
