@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -9,12 +10,16 @@ import type { CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-function freePort(): Promise<number> {
-  return new Promise((res, rej) => {
-    const s = net.createServer();
-    s.listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); });
-    s.on("error", rej);
-  });
+/**
+ * Een vrije poort buiten het bereik waaruit het systeem zelf poorten uitdeelt (Linux: vanaf 32768). Anders kan een ander
+ * programma hem pakken tussen kiezen en gebruiken, bijvoorbeeld als meerdere tests tegelijk draaien.
+ */
+export async function freePort(): Promise<number> {
+  for (let i = 0; i < 50; i++) {
+    const p = crypto.randomInt(12_000, 32_000);
+    if (await new Promise<boolean>((res) => { const s = net.createServer(); s.once("error", () => res(false)); s.listen(p, "127.0.0.1", () => s.close(() => res(true))); })) return p;
+  }
+  throw new Error("Geen vrije poort gevonden");
 }
 
 export class LocalProvider implements Provider {

@@ -40,6 +40,21 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.
 
+## Zo botsen wijzigingen niet
+
+Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er niet omheen:
+
+- **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
+  (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
+- **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
+  (`src/webschil.ts`). Alles in `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
+- **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in
+  `src/migrations.ts` groeit niet meer.
+- **`web/app.js`, `src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
+  regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`
+  uit `test/helpers/cluster.ts` of poort 0, nooit een vaste poort.
+
 ## Basisframework (kern/ uit René Tools)
 
 `kern/` is het gedeelde basisframework van Rene's apps (Java `nl.rene.kern`, interface-scripts, hulpscripts). Het komt

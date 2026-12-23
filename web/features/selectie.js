@@ -36,3 +36,6 @@ export function createSelectie({ api, lijst, melding, labels, postvakken }) {
   return { on: () => active, has: (id) => chosen.has(id), bar, start: () => { active = !active; if (!active) chosen.clear(); lijst.draw(); },
     toggle: (id) => { active = true; if (!chosen.delete(id)) chosen.add(id); if (!chosen.size) active = false; lijst.draw(); } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createSelectie({ ...c, labels: delen.labels, postvakken: delen.postvakken }) };

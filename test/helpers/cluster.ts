@@ -1,17 +1,15 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import net from "node:net";
 import path from "node:path";
 import crypto from "node:crypto";
 import Database from "better-sqlite3";
 import { randomKeyHex } from "../../src/cluster/crypto.js";
+import { freePort } from "../../src/cluster/adapters/local.js";
 import { DEFAULT_POLICY, type ClusterConfig } from "../../src/cluster/config.js";
 
-const root = path.resolve(import.meta.dirname, "../..");
+export { freePort };
 
-export function freePort(): Promise<number> {
-  return new Promise((res) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); }); });
-}
+const root = path.resolve(import.meta.dirname, "../..");
 
 export interface Harness { base: string; cfg: ClusterConfig; first: { http: number; smtp: number; cl: number; dir: string; pid: number } }
 

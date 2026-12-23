@@ -30,3 +30,6 @@ export function createResourceTools({ api, esc, me, section }) {
   }
   return { quota, show: (name) => name === "opslag" ? render() : undefined };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createResourceTools, instellingen: (d, naam) => d.show(naam) };

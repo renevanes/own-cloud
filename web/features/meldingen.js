@@ -241,3 +241,6 @@ export function createMeldingen({ api, esc, section, openers, message }) {
 
   return { show, aantal, settings: (name) => (name === "meldingen" ? renderAll() : undefined) };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createMeldingen({ ...c, message: delen.offline.message }), instellingen: (d, naam) => d.settings(naam) };

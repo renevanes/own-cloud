@@ -54,3 +54,6 @@ export function createContacts({ api, esc }) {
   form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; }); };
   return { load, open };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createContacts };
