@@ -26,7 +26,8 @@ lijst=clipboard-check bedrijf=building-2 goed=circle-check mis=circle-alert maan
 puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
 map-erbij=folder-plus map-in=folder-input link=link computer=laptop
 taken=list-checks notitie=sticky-note vast=pin zon=sun
-assistent=sparkles stop=square scan=scan-text camera=camera draai=rotate-cw""".split()
+assistent=sparkles stop=square scan=scan-text camera=camera draai=rotate-cw
+bewaar=save opmaak=type vet=bold cursief=italic opsomming=list""".split()
 regels = []
 for paar in NAMEN:
     naam, lucide = paar.split("=")

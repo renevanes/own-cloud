@@ -2,6 +2,7 @@ import { renderRules } from "./regels.js";
 import { createEditor } from "./opmaak.js";
 import { createSjablonen } from "./sjablonen.js";
 import { icoon } from "/shared/iconen.js";
+import { phoneScreen } from "./fold.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const base64 = (file) => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
@@ -49,17 +50,28 @@ export function suggestAddresses(input, { api, esc }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
-  const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.textContent = "Vaste antwoorden"; fixed.onclick = sjablonen.show; $("#composeTools").prepend(fixed);
+  const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.innerHTML = `${icoon("vraag")}Vaste antwoorden`; fixed.onclick = sjablonen.show;
+  const attach = document.createElement("button"); attach.type = "button"; attach.className = "ghost"; attach.innerHTML = `${icoon("bijlage")}Bijlage`; attach.onclick = () => form.elements.files.click();
+  $("#composeTools").prepend(attach, fixed);
   let fetching = Promise.resolve(), opened = 0;
   let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
-  const attachmentsLine = document.createElement("p"); attachmentsLine.className = "muted"; form.elements.files.after(attachmentsLine);
-  const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${esc(a.filename)} <button type="button" class="ghost" data-remove="${i}">Verwijderen</button></span>`).join(" "); };
-  attachmentsLine.onclick = (e) => { const b = e.target.closest("[data-remove]"); if (b) { savedAttachments.splice(Number(b.dataset.remove), 1); summary(); } };
+  const attachmentsLine = document.createElement("p"); attachmentsLine.className = "opstel-bijlagen"; form.elements.files.after(attachmentsLine);
+  const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${icoon("bijlage")}<b>${esc(a.filename)}</b><button type="button" class="ghost icoonknop" data-remove="${i}" title="Verwijderen" aria-label="${esc(a.filename)} verwijderen">${icoon("sluit")}</button></span>`).join(""); };
+  attachmentsLine.onclick = (e) => { const b = e.target.closest("[data-remove]"); if (b) { savedAttachments.splice(Number(b.dataset.remove), 1); summary(); form.dispatchEvent(new Event("input")); } };
+  // Gekozen bestanden komen meteen in de lijst, zodat je ze ziet, er later nog een bij kunt doen en er een kunt weghalen.
+  form.elements.files.onchange = async (e) => {
+    const input = e.target, files = [...input.files], mine = opened; if (!files.length) return;
+    try {
+      const added = await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })));
+      if (mine !== opened || input.files[0] !== files[0]) return;
+      savedAttachments.push(...added); input.value = ""; summary(); form.dispatchEvent(new Event("input"));
+    } catch { say("Dit bestand is niet te lezen. Kies het opnieuw."); input.value = ""; }
+  };
   const say = (text, ok = false) => { $("#composeError").textContent = text; $("#composeError").classList.toggle("ok", ok); };
   async function contents() {
     const files = [...form.elements.files.files];
@@ -135,14 +147,14 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   form.addEventListener("submit", async (e) => {
     if (e.submitter?.value !== "send") return;
     e.preventDefault(); clearTimeout(timer);
-    const button = $("#sendBtn"); button.disabled = true; button.textContent = "In postvak uit zetten…";
+    const button = $("#sendBtn"); button.disabled = true; button.lastElementChild.textContent = "Bezig…";
     try {
       const body = await ready();
       const r = await dispatch(body, Date.now() + UNDO);
       melding("Bericht verstuurd.", () => backToDraft(r.outboxId, body.postvak), UNDO - 500);
       setTimeout(() => check(r.outboxId, body.postvak), UNDO + 1500);
     } catch (error) { say(error.message); }
-    finally { button.disabled = false; button.textContent = "Versturen"; }
+    finally { button.disabled = false; button.lastElementChild.textContent = "Versturen"; }
   });
   // Sluiten binnen anderhalve seconde na het typen: het laatste stukje alsnog als concept bewaren.
   dialog.addEventListener("close", () => {
@@ -212,7 +224,8 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     editor.set(sign + (pre.text ?? ""), pre.html);
     signed = sign; form.elements.from.value = String(from);
     showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
-    summary(); say(""); dialog.showModal();
+    summary(); say(""); dialog.showModal(); form.scrollTop = 0;
+    if (phoneScreen()) metTerugknop(dialog); // schermvullend, dus de terugknop van de telefoon sluit het
     if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
     if (split(form.elements.to.value).length) editor.focus(!pre.draftId); else form.elements.to.focus();
     const mine = ++opened; fetching = pre.forward?.length ? fetchAttachments(pre.forward, () => mine === opened && dialog.open) : Promise.resolve();
