@@ -12,9 +12,10 @@ import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
+import { volgKnoppen } from "/shared/knopiconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
-vulIconen(); // vóór de onderdelen hieronder knoppen gaan toevoegen
+vulIconen(); volgKnoppen(); // vóór de onderdelen hieronder knoppen gaan toevoegen
 vangSchermfouten(); // vóór al het andere: ook een fout bij het starten komt in het foutlogboek
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

@@ -416,10 +416,10 @@
       <button class="btn" data-act="unseen">Markeren als ongelezen</button>
       ${m.box === "spam" ? `<button class="btn" data-act="inbox">Geen spam</button>` : m.box === "all" ? `<button class="btn" data-act="spam">Spam</button>` : `<button class="btn" data-act="inbox">Terugzetten in de inbox</button>`}
       <div><b class="small">Labels</b></div>
-      <div class="labels">${labels.map((l) => `<button class="btn${mine.includes(l) ? " primary" : ""}" data-label="${esc(l)}">${esc(l)}</button>`).join("")}
-        <button class="btn" data-label="">+ Nieuw label</button></div>
+      <div class="labels">${labels.map((l) => `<button class="btn${mine.includes(l) ? " primary" : ""}" data-geen-icoon data-label="${esc(l)}">${esc(l)}</button>`).join("")}
+        <button class="btn" data-label="">Nieuw label</button></div>
       <div><b class="small">Verplaatsen naar</b></div>
-      <div class="labels">${labels.map((l) => `<button class="btn" data-move="${esc(l)}">${esc(l)}</button>`).join("")}</div>`;
+      <div class="labels">${labels.map((l) => `<button class="btn" data-geen-icoon data-move="${esc(l)}">${esc(l)}</button>`).join("")}</div>`;
     sh.hidden = false;
   }
   $("#sheet").addEventListener("click", async (e) => {

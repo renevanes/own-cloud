@@ -26,7 +26,10 @@ lijst=clipboard-check bedrijf=building-2 goed=circle-check mis=circle-alert maan
 puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
 map-erbij=folder-plus map-in=folder-input link=link computer=laptop
 taken=list-checks notitie=sticky-note vast=pin zon=sun
-assistent=sparkles stop=square scan=scan-text camera=camera draai=rotate-cw""".split()
+assistent=sparkles stop=square scan=scan-text camera=camera draai=rotate-cw
+kopieer=copy plak=clipboard-paste bewaar=save print=printer oog=eye pauze=pause inloggen=log-in instellingen=settings vingerafdruk=fingerprint
+stekker=plug los=unplug aanuit=power persoon-erbij=user-plus terugdraai=undo-2 hulp=life-buoy terug=arrow-left verder=arrow-right
+verboden=ban koop=shopping-cart betaal=credit-card beveiligd=shield-check wekker=alarm-clock vergroot=maximize""".split()
 regels = []
 for paar in NAMEN:
     naam, lucide = paar.split("=")
@@ -54,4 +57,4 @@ export function vulIconen(root = document) {
 }
 ''')
 PY
-cp web/shared/iconen.js web-dienst/iconen.js   # de Dienst draait los van de cloud
+cp web/shared/iconen.js web/shared/knopiconen.js web-dienst/   # de Dienst draait los van de cloud

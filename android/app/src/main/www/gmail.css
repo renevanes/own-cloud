@@ -23,6 +23,7 @@
 
 /* Lijst */
 .search { display: flex; gap: 8px; margin: 10px 0; }
+.search .btn { white-space: nowrap; } .search input { min-width: 0; }
 .status { font-size: var(--fs-small); color: var(--muted); padding: 8px 2px; min-height: 1.2em; }
 .status.warn { color: var(--warn); }
 .status.err { color: var(--danger); }
