@@ -28,7 +28,7 @@ function alsAfspraak(p) {
  * Vandaag, het beginscherm: wat er nog komt, wat je moet doen en je nieuwe mail, samen op één telefoonscherm.
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail") };
@@ -38,7 +38,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
   async function refresh() {
     if (tab.hidden || $("#app").hidden) return;
     const mijn = ++beurt, nu = new Date(), begin = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), overmorgen = new Date(begin); overmorgen.setDate(begin.getDate() + 2);
-    const [ev, ag, ta, ma] = await Promise.allSettled([api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), api("/api/calendars"), api(`/api/taken?tot=${dagVan(nu)}&aantal=20`), api("/api/mail/messages?folder=inbox&limit=50")]);
+    const [ev, ag, ta, ma] = await Promise.allSettled([api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), api("/api/calendars"), api(`/api/taken?tot=${dagVan(nu)}&aantal=20`), api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`)]);
     if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
     const deel = (r, maak) => (r.status === "fulfilled" ? maak(r.value) : { items: [], fout: r.reason.message });
     if (ag.status === "fulfilled") st.kleur = new Map(ag.value.map((c) => [c.id, c.color]));
@@ -133,4 +133,4 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, taken: delen.taken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };

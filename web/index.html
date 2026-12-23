@@ -111,6 +111,7 @@
     <!-- MAIL -->
     <main id="tab-mail" class="tab" hidden>
       <aside class="side">
+        <select id="postvakKeuze" class="postvak-keuze" aria-label="Postvak" hidden></select>
         <button id="compose" class="primary block"><i data-icoon="schrijf"></i>Nieuw bericht</button>
         <ul id="folders" class="navlist"></ul>
         <div class="labels-kop"><h4>Labels</h4><button type="button" class="ghost" id="labelsBeheer">Beheren</button></div>
@@ -375,6 +376,7 @@
             <label>Hoe ver terug<select name="scopeDays"></select></label>
             <label>Welk label<select name="scopeLabel"></select>
               <small>Kies 'Verbinding testen' om je labels op te halen. Begin gerust klein; je kunt dit later altijd ruimer zetten.</small></label>
+            <label class="check"><input type="checkbox" name="apart"> In een eigen postvak, naast je andere mail</label>
             <small>In Gmail verandert er niets. Nieuwe mail komt altijd mee.</small>
           </fieldset>
 
@@ -550,6 +552,7 @@
   <dialog id="composeDlg" class="dlg">
     <form id="composeForm" method="dialog">
       <h3>Nieuw bericht</h3>
+      <label class="van-rij" id="vanRij" hidden><span>Van</span><select name="from"></select></label>
       <div class="aan-rij"><input name="to" placeholder="Aan" aria-label="Aan, met komma's tussen adressen" autocomplete="off" required><button type="button" class="ghost" id="ccOpen">Cc en Bcc</button></div>
       <input name="cc" placeholder="Cc" aria-label="Cc" autocomplete="off" hidden>
       <input name="bcc" placeholder="Bcc: de anderen zien dit adres niet" aria-label="Bcc" autocomplete="off" hidden>

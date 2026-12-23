@@ -21,12 +21,15 @@ export function snoozeTimes(now = new Date()) {
 }
 
 /** Gemak in mail: handtekening, afwezigheidsbericht, later terugzien en uitnodigingen beantwoorden. */
-export function createGemak({ api, esc, section }) {
+export function createGemak({ api, esc, section, postvakken }) {
   const root = section("mailgemak", "Handtekening en afwezigheid"), fold = { open: "Handtekening" };
   let prefs = null, loading = null;
   const load = () => (loading ??= api("/api/mail/prefs").then((p) => { prefs = p; banner(); return p; }).finally(() => { loading = null; }));
   /** De handtekening voor een nieuw bericht; zonder verbinding gewoon geen. */
-  async function signature() { const p = prefs ?? await load().catch(() => null); return p?.signature ? `\n\n-- \n${p.signature}` : ""; }
+  async function signature(postvak) {
+    const p = postvak === postvakken.eigen() ? prefs ?? await load().catch(() => null) : await api(postvakken.metPostvak("/api/mail/prefs", postvak)).catch(() => null);
+    return p?.signature ? `\n\n-- \n${p.signature}` : "";
+  }
 
   function banner() {
     const el = document.querySelector("#awayBanner"), a = prefs?.away;
@@ -119,4 +122,4 @@ export function createGemak({ api, esc, section }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createGemak, instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createGemak({ ...c, postvakken: delen.postvakken }), instellingen: (d, naam) => d.show(naam) };

@@ -2,10 +2,11 @@ import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { simpleParser, type AddressObject } from "mailparser";
 import { db, getSetting } from "../db.js";
-import { requireAuth, uid } from "../auth.js";
+import { persoon, requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { OWNER_ID, getUser, recipientUser } from "../users.js";
+import { postvak } from "../postvakken/toegang.js";
 import { ROBOT } from "./away.js";
 import { senderFor } from "./send.js";
 
@@ -23,6 +24,8 @@ export function formatAddress(a: Addr): string {
 
 /** Alle adressen waarop deze gebruiker zelf mail krijgt: ook met een +toevoeging, en het gekoppelde Gmail-adres. */
 function isMine(userId: number) {
+  const box = postvak(userId);
+  if (box?.kind === "kopie") return (address: string) => address === box.address?.toLowerCase();
   const own = new Set([getUser(userId)?.address.toLowerCase(), bare(senderFor(userId).from), ...(userId === OWNER_ID ? [getSetting("gmail_address")?.toLowerCase()] : [])].filter(Boolean));
   return (address: string) => own.has(address) || own.has(address.replace(/\+[^@]*@/, "@")) || recipientUser(address) === userId;
 }
@@ -58,12 +61,12 @@ async function replyToOf(rawPath: string | null): Promise<Addr[]> {
 }
 
 /** Contacten eerst, dan mensen aan wie je schreef (vaakst eerst), dan mensen die jou schreven. */
-export function suggest(userId: number, q: string, limit = 6): string[] {
+export function suggest(userId: number, q: string, limit = 6, person = userId): string[] {
   const words = plat(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const mine = isMine(userId);
   const matches = (a: Addr) => { const hay = plat(`${a.name} ${a.address}`); return words.every((w) => hay.startsWith(w) || hay.includes(" " + w) || a.address.toLowerCase().includes(w)); };
-  const contacts = (db.prepare("SELECT name, email AS address FROM contacts WHERE user_id=? AND email != '' ORDER BY name COLLATE NOCASE").all(userId) as Addr[]).filter(matches);
+  const contacts = (db.prepare("SELECT name, email AS address FROM contacts WHERE user_id=? AND email != '' ORDER BY name COLLATE NOCASE").all(person) as Addr[]).filter(matches);
   const written = new Map<string, Addr & { n: number }>();
   for (const r of db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 1000").all(userId) as Row[])
     for (const a of [...parse(r.to_addrs), ...parse(r.cc_addrs)]) {
@@ -78,7 +81,7 @@ export function suggest(userId: number, q: string, limit = 6): string[] {
 
 export function adressenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get<{ Querystring: { q: string } }>("/api/mail/addresses", { schema: { querystring: object({ q: string(200) }, ["q"]) } }, async (req) => suggest(uid(req), req.query.q));
+  app.get<{ Querystring: { q: string } }>("/api/mail/addresses", { schema: { querystring: object({ q: string(200) }, ["q"]) } }, async (req) => suggest(uid(req), req.query.q, 6, persoon(req)));
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/recipients", async (req, reply) => {
     const me = uid(req);
     const m = db.prepare("SELECT from_addr, from_name, to_addrs, cc_addrs, raw_path FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as Row | undefined;

@@ -96,5 +96,14 @@ export function createEditor(area, bar) {
   });
   box.addEventListener("drop", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); });
-  return { set, focus, insert, content: () => { sync(); return { text: area.value, ...(rich() ? { html: htmlOf(clean(box.innerHTML)) } : {}) }; } };
+  /** Vervangt de handtekening (of zet er een voor, als er nog geen was). false = die staat er zo niet meer, want zelf aangepast. */
+  function swap(old, next) {
+    if (!rich()) { if (!area.value.includes(old)) return false; area.value = area.value.replace(old, () => next); return true; }
+    const wanted = [...fromText(old).childNodes].filter((n) => n.nodeName === "BR" || n.data), nodes = [...box.childNodes].filter((n) => n.nodeName !== "#text" || n.data);
+    const at = nodes.findIndex((_, i) => wanted.every((w, j) => nodes[i + j]?.nodeName === w.nodeName && nodes[i + j].data === w.data));
+    if (old && at < 0) return false;
+    if (old) { nodes[at].before(fromText(next)); wanted.forEach((_, j) => nodes[at + j].remove()); } else box.prepend(fromText(next));
+    return true;
+  }
+  return { set, focus, insert, swap, content: () => { sync(); return { text: area.value, ...(rich() ? { html: htmlOf(clean(box.innerHTML)) } : {}) }; } };
 }
