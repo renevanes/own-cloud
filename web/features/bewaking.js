@@ -4,6 +4,7 @@
  */
 import { bytes, tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
+import { watErIs } from "./gezondheid.js";
 
 const PER_PAGINA = 6;
 const REDEN = { storing: "Storing", bijwerken: "Bijwerken naar een nieuwe versie", herstart: "Zelf opnieuw gestart", slapen: "Je cloud sliep" };
@@ -24,7 +25,7 @@ export function createBewaking({ api, esc, section }) {
     <div class="kosten-meter ${pct >= vol ? "over" : pct >= letOp ? "bijna" : ""}" role="meter" aria-label="${naam}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct ?? 0)}" ${pct == null ? 'aria-valuetext="Nog niet gemeten"' : ""}>${pct == null ? "" : `<i style="width:${Math.min(100, pct)}%"></i>`}</div></div>`;
   function status() {
     const s = gezond?.summary; if (!s) return "";
-    const tekst = s.fail ? (s.fail === 1 ? "Er is één probleem" : `Er zijn ${s.fail} problemen`) : s.warn ? `${s.warn} ${s.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
+    const tekst = s.fail ? (s.fail === 1 ? "Er is één probleem" : `Er zijn ${s.fail} problemen`) : s.warn ? watErIs(s) : "Alles werkt goed";
     return `<a class="meer-status ${s.fail ? "fail" : s.warn ? "warn" : "ok"}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${tekst}</b><small>Aan sinds ${esc(kort(b.gestart))}, versie ${esc(b.versie)}</small></span></a>`;
   }
 

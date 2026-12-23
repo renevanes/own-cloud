@@ -2,7 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { setSetting } from "../db.js";
 import { AANBIEDERS, aanbieder } from "./aanbieders.js";
-import { bron, bronnen, clearError, forget, friendly, isBusy, kickKopie, MAX_BRONNEN, newBron, probe, saveBronnen, saveToken, stand, type Bron } from "./kopie.js";
+import { bron, bronnen, clearError, forget, friendly, hasLogin, isBusy, kickKopie, MAX_BRONNEN, newBron, probe, saveBronnen, saveToken, stand, type Bron } from "./kopie.js";
+import { gmailConfig } from "../gmail/sync.js";
 import { OWNER_ID } from "../users.js";
 import { maakPostvak } from "../postvakken/routes.js";
 import { postvakVoor } from "../postvakken/toegang.js";
@@ -12,17 +13,18 @@ import { sinceDays } from "./ophalen.js";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
 const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
 /** Google en Apple tonen een app-wachtwoord met spaties of streepjes; alleen de spaties tellen niet mee. */
-const clean = (provider: string, p: string) => (["yahoo", "fastmail", "icloud"].includes(provider) ? p.replace(/\s+/g, "") : p);
+const clean = (provider: string, p: string) => (["gmail", "yahoo", "fastmail", "icloud"].includes(provider) ? p.replace(/\s+/g, "") : p);
 
 const view = (b: Bron) => {
   const s = stand(b.id);
   return {
-    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, folder: b.folder, folders: b.folders, apart: !!b.postvak,
-    status: { running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed, lastRun: s.lastRun, lastOk: s.lastOk, error: s.error, loginAgain: !!s.loginAgain, progress: s.progress },
+    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, folder: b.folder, folders: b.folders, apart: !!b.postvak, once: !!b.once, login: hasLogin(b),
+    status: { running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed, lastRun: s.lastRun, lastOk: s.lastOk, error: s.error, finished: s.finished ?? null, loginAgain: !!s.loginAgain, progress: s.progress },
   };
 };
 const overview = () => ({
-  providers: AANBIEDERS.map(({ host: _h, ...a }) => a),
+  // Gmail staat in dit scherm apart, omdat het ook een eigen koppeling heeft.
+  providers: AANBIEDERS.filter((a) => a.id !== "gmail").map(({ host: _h, ...a }) => a),
   microsoftReady: !!microsoftAppId(),
   sources: bronnen().map(view),
 });
@@ -39,6 +41,7 @@ export function kopieRoutes(app: FastifyInstance) {
     const address = raw.trim().toLowerCase();
     if (!EMAIL.test(address)) throw bad("Dat is geen geldig e-mailadres");
     if (bronnen().some((b) => b.address === address)) throw bad("Dit postvak staat er al bij");
+    if (gmailConfig().mode === "naast" && gmailConfig().address === address) throw bad("Dit postvak is al gekoppeld bij Instellingen → Gmail");
     if (bronnen().length >= MAX_BRONNEN) throw bad(`Je kunt hooguit ${MAX_BRONNEN} postvakken kopiëren`);
     return address;
   };
@@ -60,18 +63,19 @@ export function kopieRoutes(app: FastifyInstance) {
     return { ...overview(), added: b.id };
   });
 
-  app.patch<{ Params: { id: string }; Body: { on?: boolean; apart?: boolean; days?: number; folder?: string; password?: string } }>("/api/mail-kopie/:id", async (req) => {
-    const { on, apart, days, folder, password } = req.body;
+  app.patch<{ Params: { id: string }; Body: { on?: boolean; apart?: boolean; once?: boolean; members?: number[]; days?: number; folder?: string; password?: string } }>("/api/mail-kopie/:id", async (req) => {
+    const { on, apart, once, members, days, folder, password } = req.body;
     let b = need(req.params.id);
     if (folder && !b.folders.includes(folder)) throw bad("Deze map bestaat niet");
     if (password) {
       if (aanbieder(b.provider)?.login !== "wachtwoord") throw bad("Bij Microsoft log je opnieuw in");
       b = await attempt({ ...b, password: clean(b.provider, password) });
     }
+    if (on && !hasLogin(b)) throw bad(aanbieder(b.provider)?.login === "microsoft" ? "Log eerst opnieuw in bij Microsoft" : "Vul eerst het wachtwoord opnieuw in");
     const moves = apart !== undefined && apart !== !!b.postvak;
-    const box = !moves ? b.postvak : apart ? (postvakVoor(b.address) ?? maakPostvak({ name: b.address.slice(0, 60), kind: "kopie", address: b.address, members: [OWNER_ID] })) : undefined;
+    const box = !moves ? b.postvak : apart ? (postvakVoor(b.address) ?? maakPostvak({ name: b.address.slice(0, 60), kind: "kopie", address: b.address, members: members?.length ? members : [OWNER_ID] })) : undefined;
     const change = (x: Bron): Bron => ({
-      ...x, user: b.user, password: b.password, folders: b.folders, on: on ?? x.on, folder: folder ?? x.folder,
+      ...x, user: b.user, password: b.password, folders: b.folders, on: on ?? x.on, folder: folder ?? x.folder, once: once ?? x.once,
       ...(moves ? { postvak: box, was: x.postvak ?? OWNER_ID } : {}),
       // Zolang je dezelfde periode houdt, schuift de begindag niet mee.
       ...(days !== undefined && days !== x.days ? { days, since: days ? sinceDays(days) : null } : {}),

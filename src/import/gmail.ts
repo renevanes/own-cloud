@@ -12,12 +12,23 @@ function decodeWords(s: string) {
   });
 }
 
+/** Andere programma's bewaren per map een bestand: de naam zegt waar de mail hoort. Zonder herkenbare naam: de inbox. */
+const MAPPEN: [Folder, RegExp][] = [["inbox", /^(inbox|postvak in|inkomend)$/i], ["sent", /^(sent|sent (mail|items|messages)|verzonden( items| berichten)?|outbox)$/i], ["archive", /^(archives?|archief|all mail|alle e-mail)$/i],
+  ["trash", /^(trash|bin|deleted( items| messages)?|prullenbak|verwijderde items)$/i], ["spam", /^(spam|junk( e-?mail)?|ongewenste (e-?mail|reclame))$/i], ["drafts", /^(drafts?|concepten)$/i]];
+export function plaatsVoorMap(naam?: string): { folder: Folder; labels?: string[] } {
+  const n = (naam ?? "").trim();
+  if (!n) return { folder: "inbox" };
+  if (/^mail_\d{6,}/.test(n)) return { folder: "archive" }; // de export van Proton: alles in één map met de datum als naam
+  const vast = MAPPEN.find(([, re]) => re.test(n));
+  return vast ? { folder: vast[0] } : { folder: "archive", labels: [n.slice(0, 60)] };
+}
+
 /** Leest de X-Gmail-Labels-header en vertaalt die naar map + vlaggen. */
-export function gmailLabelsToOptions(raw: Buffer): StoreOptions {
+export function gmailLabelsToOptions(raw: Buffer, mapnaam?: string): StoreOptions {
   const headEnd = raw.indexOf("\r\n\r\n") >= 0 ? raw.indexOf("\r\n\r\n") : raw.indexOf("\n\n");
   const head = raw.subarray(0, headEnd >= 0 ? headEnd : Math.min(raw.length, 64 * 1024)).toString("latin1").replace(/\r?\n[ \t]+/g, " ");
   const m = /^X-Gmail-Labels:\s*(.*)$/im.exec(head);
-  if (!m) return { folder: "inbox", isRead: true };
+  if (!m) return { ...plaatsVoorMap(mapnaam), isRead: true };
   const labels = decodeWords(Buffer.from(m[1], "latin1").toString("utf8")).split(",").map((l) => l.trim().replace(/^"|"$/g, "")).filter(Boolean);
   return gmailLabelListToOptions(labels);
 }
@@ -91,12 +102,12 @@ export async function* readMbox(file: string, tooLarge: () => void = () => {}): 
   yield* flush();
 }
 
-export async function importGmailMbox(file: string, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false) {
+export async function importGmailMbox(file: string, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false, mapnaam?: string) {
   const stats = { done: 0, added: 0, skipped: 0, failed: 0 };
   for await (const raw of readMbox(file, () => { stats.failed++; stats.done++; })) {
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
     try {
-      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw), userId });
+      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId });
       id ? stats.added++ : stats.skipped++;
     } catch (e) {
       stats.failed++;

@@ -8,6 +8,7 @@ import { runtime } from "../cluster/runtime.js";
 import type { Folder } from "./store.js";
 import { aanbieder } from "./aanbieders.js";
 import { MicrosoftError, microsoftAppId, refreshLogin, type Tokens } from "./microsoft.js";
+import { gmailLabelListToOptions } from "../import/gmail.js";
 import { boxDone, connectImap, pullBox, selectable, sinceDays, storageFull, type BoxState } from "./ophalen.js";
 
 /**
@@ -28,15 +29,20 @@ export interface Bron {
   /** In een eigen postvak (src/postvakken) in plaats van bij de gewone mail; `was` = waar het eerst heen ging. */
   postvak?: number;
   was?: number;
+  /** Eén keer ophalen: zodra alles binnen is stopt het, en wordt het wachtwoord gewist. */
+  once?: boolean;
 }
 export interface Stand {
   boxes: Record<string, BoxState>;
   counts: { imported: number; failed: number };
   lastRun: number | null; lastOk: number | null; error: string | null; pauseUntil: number | null; loginAgain?: boolean;
+  /** Eén keer ophalen: wanneer het klaar was. */
+  finished?: number | null;
   /** Hoeveel mappen klaar zijn met het archief. */
   progress: { done: number; total: number } | null;
 }
 
+const NO_ALL_MAIL = "De map 'Alle e-mail' is niet zichtbaar. Zet in Gmail bij Instellingen → Labels 'Alle e-mail' op 'Weergeven in IMAP'.";
 export const MAX_BRONNEN = 10;
 const ROUND_BUDGET_MS = 40_000, REST_MS = 5 * 60_000;
 
@@ -59,7 +65,9 @@ export function forget(id: string) {
   access.delete(id);
 }
 /** Pauze en fout wissen, bijvoorbeeld na een nieuw wachtwoord. */
-export function clearError(id: string) { saveStand(id, { ...stand(id), error: null, pauseUntil: null, loginAgain: false }); }
+export function clearError(id: string) { saveStand(id, { ...stand(id), error: null, pauseUntil: null, loginAgain: false, finished: null }); }
+/** Kan dit postvak nu verbinden? Na één keer ophalen zijn wachtwoord en toestemming gewist. */
+export const hasLogin = (b: Bron) => (aanbieder(b.provider)?.login === "microsoft" ? !!getSetting(`mailkopie_token_${b.id}`) : !!b.password);
 
 // ───────── Verbinden ─────────
 
@@ -92,6 +100,7 @@ export async function connect(b: Bron, token?: string): Promise<ImapFlow> {
   return connectImap({ ...(await target(b.host)), user: b.user, ...(microsoft ? { accessToken: token ?? (await accessToken(b.id)) } : { password: b.password }) });
 }
 
+const dailyLimit = (e: unknown) => /bandwidth|OVERQUOTA|command limits/i.test(`${(e as { responseText?: string }).responseText ?? ""} ${(e as Error).message ?? ""}`);
 const refused = (e: unknown) => !!(e as { authenticationFailed?: boolean }).authenticationFailed;
 
 /** Verbinding proberen en de mappen ophalen. Apple wil soms alleen het deel vóór de @ als naam. */
@@ -100,7 +109,7 @@ export async function probe(b: Bron, token?: string): Promise<Bron> {
   for (const [i, user] of names.entries()) {
     try {
       const client = await connect({ ...b, user }, token);
-      try { return { ...b, user, folders: usable(await client.list()).map((f) => f.path) }; }
+      try { return { ...b, user, folders: choices(b, await client.list()).map((f) => f.path) }; }
       finally { await client.logout().catch(() => client.close()); }
     } catch (e) { if (!refused(e) || i === names.length - 1) throw e; }
   }
@@ -114,6 +123,7 @@ export function newBron(provider: string, address: string, host: string, passwor
 export function friendly(e: unknown, b: Bron): string {
   if (e instanceof MicrosoftError) return e.message;
   const err = e as { code?: string; responseText?: string; message?: string }, a = aanbieder(b.provider);
+  if (dailyLimit(e)) return "Gmail geeft per dag een beperkte hoeveelheid mail door, en die is nu op. Het gaat vanzelf verder.";
   if (refused(e) || /not connected/i.test(err.responseText ?? "")) {
     return a?.login === "microsoft"
       ? "Microsoft laat je cloud niet bij dit postvak. Klopt het adres, en staat IMAP aan in Outlook op het web (Instellingen → E-mail → Doorsturen en IMAP)?"
@@ -131,6 +141,14 @@ const SKIP = new Set(["\\All", "\\Trash", "\\Junk", "\\Drafts", "\\Flagged", "\\
 const RANK: Record<string, number> = { "\\Inbox": 0, "\\Sent": 1, "\\Archive": 2 };
 const kind = (f: ListResponse) => (f.path.toUpperCase() === "INBOX" ? "\\Inbox" : f.specialUse ?? "");
 const usable = (list: ListResponse[]) => list.filter((f) => selectable(f) && !SKIP.has(kind(f))).sort((a, b) => (RANK[kind(a)] ?? 3) - (RANK[kind(b)] ?? 3));
+
+/** Bij Gmail zijn mappen labels: alles staat in 'Alle e-mail', en je kiest eventueel één label. */
+const allMail = (list: ListResponse[]) => { const all = list.find((f) => f.specialUse === "\\All"); if (!all) throw new Error(NO_ALL_MAIL); return all; };
+function choices(b: Pick<Bron, "provider">, list: ListResponse[]): ListResponse[] {
+  if (b.provider !== "gmail") return usable(list);
+  allMail(list);
+  return list.filter((f) => selectable(f) && (f.path.toUpperCase() === "INBOX" || !f.specialUse));
+}
 
 /** Waar een bericht uit deze map hier terechtkomt; een eigen map wordt een label. */
 export function place(f: Pick<ListResponse, "path" | "delimiter" | "specialUse">): { folder: Folder; labels: string[] } {
@@ -150,13 +168,13 @@ async function round(id: string): Promise<void> {
   if (!b?.on) return;
   const s = stand(id), started = Date.now(), deadline = started + ROUND_BUDGET_MS;
   // Uitgezet, weggehaald of iets anders gekozen: na de lopende portie stoppen.
-  const stop = () => { const now = bron(id); return Date.now() > deadline || !now?.on || now.folder !== b.folder || now.since !== b.since || now.postvak !== b.postvak; };
+  const stop = () => { const now = bron(id); return Date.now() > deadline || !now?.on || now.folder !== b.folder || now.since !== b.since || now.postvak !== b.postvak; }, gmail = b.provider === "gmail";
   s.error = null; s.pauseUntil = null; s.loginAgain = false;
-  let client: ImapFlow | null = null;
+  let client: ImapFlow | null = null, finish = false;
   try {
     client = await connect(b);
-    const all = usable(await client.list());
-    const list = b.folder ? all.filter((f) => f.path === b.folder) : all;
+    const found = await client.list(), all = choices(b, found);
+    const list = b.folder ? all.filter((f) => f.path === b.folder) : gmail ? [allMail(found)] : all;
     if (!list.length) throw new Error(b.folder ? `De map '${b.folder}' bestaat niet (meer). Kies een andere map.` : "Dit postvak heeft geen mappen om te kopiëren.");
     const paths = all.map((f) => f.path), now = bron(id);
     if (now && JSON.stringify(now.folders) !== JSON.stringify(paths)) saveBronnen(bronnen().map((x) => (x.id === id ? { ...x, folders: paths } : x)));
@@ -167,33 +185,43 @@ async function round(id: string): Promise<void> {
     for (const f of order) {
       if (stop()) break;
       const where = place(f), have = s.boxes[f.path];
-      if (current(have) && where.folder !== "inbox") {
+      if (current(have) && (gmail || where.folder !== "inbox")) {
         const st = await client.status(f.path, { uidNext: true, uidValidity: true, highestModseq: true });
         if (st && String(st.uidValidity) === have.uidValidity && Number(st.uidNext) - 1 <= have.lastUid && (!st.highestModseq || String(st.highestModseq) === have.modseq)) continue;
       }
       await pullBox(client, {
         path: f.path, into: b.postvak ?? 1, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop,
         save: (x) => { s.boxes[f.path] = x; s.progress = { done: ready(), total: list.length }; saveStand(id, s); },
-        options: () => where,
+        ...(gmail ? { options: gmailLabelListToOptions, gmailLabels: true, ownLabel: !b.folder ? undefined : f.path.toUpperCase() === "INBOX" ? "\\Inbox" : f.path } : { options: () => where }),
         // Uit de inbox naar een andere map verplaatst: hier ook, met die map als label.
-        known: (msg) => { if (where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg, b.postvak ?? 1); },
+        known: (msg) => { if (!gmail && where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg, b.postvak ?? 1); },
       });
     }
     s.progress = { done: ready(), total: list.length };
     s.lastOk = Date.now();
+    if (b.once && s.progress.done === s.progress.total && !stop()) finish = true;
   } catch (e) {
     if (isNotLeader(e)) return; // een andere node neemt het over
     s.error = friendly(e, b);
     s.loginAgain = e instanceof MicrosoftError && e.loginAgain;
     // Niet elke minuut opnieuw aankloppen: te vaak een fout wachtwoord zet bij veel aanbieders het postvak op slot.
-    const wait = s.loginAgain ? 24 * 60 : refused(e) ? 60 : storageFull(e) ? 15 : 5;
+    const wait = s.loginAgain ? 24 * 60 : refused(e) || dailyLimit(e) ? 60 : storageFull(e) ? 15 : 5;
     s.pauseUntil = Date.now() + wait * 60_000;
     if (refused(e)) access.delete(id);
   } finally {
     if (client) { const c = client; await c.logout().catch(() => c.close()); }
   }
   s.lastRun = started;
-  try { saveStand(id, s); } catch (e) { if (!isNotLeader(e)) console.error("mail kopiëren:", e); }
+  try { db.transaction(() => { if (finish) finishOnce(id, s); saveStand(id, s); })(); } catch (e) { if (!isNotLeader(e)) console.error("mail kopiëren:", e); }
+}
+
+/** Alles is binnen: stoppen, en niets bewaren waarmee je nog bij het andere postvak kunt. */
+function finishOnce(id: string, s: Stand) {
+  if (!bron(id)?.once) return;
+  s.finished = Date.now();
+  saveBronnen(bronnen().map((x) => (x.id === id ? { ...x, on: false, password: undefined } : x)));
+  db.prepare("DELETE FROM settings WHERE key = ?").run(`mailkopie_token_${id}`);
+  access.delete(id);
 }
 
 const due = (b: Bron, now = Date.now()) => {

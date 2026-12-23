@@ -5,9 +5,11 @@ import yauzl from "yauzl";
 import { Transform } from "node:stream";
 import { db } from "../db.js";
 import { importIcs } from "../calendar/ics.js";
-import { importGmailMbox } from "./gmail.js";
+import { gmailLabelsToOptions, importGmailMbox, plaatsVoorMap } from "./gmail.js";
 import { importTakeoutPhotos } from "./photos.js";
 import { isMediaFile } from "../photos/store.js";
+import { storeRawMessage } from "../mail/store.js";
+import { config } from "../config.js";
 import { importVCards } from "../dav.js";
 
 export interface ImportProgress {
@@ -35,6 +37,15 @@ export function importCalendarText(name: string, text: string, userId = 1, prese
   return { name: clean, ...importIcs(text, cal.id, userId, { preserveAfter }) };
 }
 
+/** De map waar een bestand in een zip in staat. */
+const ouder = (name: string) => name.split("/").at(-2)?.replace(/\.(mbox|sbd)$/i, "") || undefined;
+/** Een los .mbox-bestand heet van alles; alleen een naam die we kennen (Verzonden, Prullenbak) bepaalt de map. */
+const bekend = (naam: string) => (plaatsVoorMap(naam).labels ? undefined : naam);
+function isMbox(file: string) {
+  const fd = fs.openSync(file, "r"), begin = Buffer.alloc(5);
+  try { fs.readSync(fd, begin, 0, 5, 0); } finally { fs.closeSync(fd); }
+  return begin.toString("latin1") === "From ";
+}
 const MAX_VCF = 50 * 1024 ** 2;
 
 /** Herkent Takeout-paden in alle talen die Google gebruikt voor Foto's. */
@@ -49,7 +60,7 @@ function entryStream(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<NodeJS.Rea
 }
 
 /**
- * Verwerkt Takeout-zips (en losse .mbox/.ics/.vcf-bestanden).
+ * Verwerkt Takeout-zips (en losse .mbox/.eml/.ics/.vcf-bestanden), en zips met mail uit Apple Mail, Thunderbird of Proton.
  * Mail en agenda worden direct geïmporteerd; foto's worden eerst uit álle zips verzameld,
  * omdat Google een foto en zijn metadata soms over verschillende zips verdeelt.
  */
@@ -76,12 +87,19 @@ export async function processTakeout(files: { path: string; name: string }[], wo
   };
   const log = (m: string) => { p.log.push(m); if (p.log.length > 200) p.log.shift(); onUpdate(); };
 
-  const importMbox = async (file: string, label: string) => {
+  const importMbox = async (file: string, label: string, mapnaam?: string) => {
     p.phase = "mail"; p.file = label; onUpdate();
     const before = { ...p.mail };
-    const s = await importGmailMbox(file, (x) => { Object.assign(p.mail, { done: before.done + x.done, added: before.added + x.added, skipped: before.skipped + x.skipped, failed: before.failed + x.failed }); onUpdate(); }, userId, cancelled);
+    const s = await importGmailMbox(file, (x) => { Object.assign(p.mail, { done: before.done + x.done, added: before.added + x.added, skipped: before.skipped + x.skipped, failed: before.failed + x.failed }); onUpdate(); }, userId, cancelled, mapnaam);
     Object.assign(p.mail, { done: before.done + s.done, added: before.added + s.added, skipped: before.skipped + s.skipped, failed: before.failed + s.failed });
     log(`Mail uit ${label}: ${s.added} nieuw, ${s.skipped} stonden er al`);
+  };
+  /** Eén bericht als los bestand; de map in de zip zegt waar het hoort. */
+  const importEml = async (raw: Buffer, mapnaam?: string) => {
+    p.phase = "mail"; p.mail.done++;
+    try { if (await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId })) p.mail.added++; else p.mail.skipped++; }
+    catch (e) { p.mail.failed++; log(`Een bericht is niet gelukt: ${(e as Error).message.slice(0, 120)}`); }
+    if (p.mail.done % 50 === 0) onUpdate();
   };
   const importIcsText = (name: string, text: string) => {
     p.phase = "agenda"; p.file = name;
@@ -104,7 +122,11 @@ export async function processTakeout(files: { path: string; name: string }[], wo
     for (const f of files) {
       if (cancelled()) throw new Error("IMPORT_CANCELLED");
       const lower = f.name.toLowerCase();
-      if (lower.endsWith(".mbox")) { await importMbox(f.path, f.name); continue; }
+      if (lower.endsWith(".mbox")) { await importMbox(f.path, f.name, bekend(f.name.slice(0, -5))); continue; }
+      if (lower.endsWith(".eml")) {
+        if (fs.statSync(f.path).size > config.maxMessageBytes) { p.mail.failed++; log(`${f.name} is te groot`); } else await importEml(fs.readFileSync(f.path));
+        continue;
+      }
       if (lower.endsWith(".ics")) {
         if (fs.statSync(f.path).size > 10 * 1024 ** 2) throw new Error("Agendabestand is te groot");
         importIcsText(f.name, fs.readFileSync(f.path, "utf8")); continue;
@@ -113,7 +135,7 @@ export async function processTakeout(files: { path: string; name: string }[], wo
         if (fs.statSync(f.path).size > MAX_VCF) throw new Error("Contactenbestand is te groot");
         importContacts(f.name, fs.readFileSync(f.path, "utf8")); continue;
       }
-      if (!lower.endsWith(".zip")) { log(`${f.name} overgeslagen: geen zip, mbox, ics of vcf`); continue; }
+      if (!lower.endsWith(".zip")) { log(`${f.name} overgeslagen: geen zip, mbox, eml, ics of vcf`); continue; }
 
       p.phase = "uitpakken"; p.file = f.name; onUpdate();
       const zip = await openZip(f.path);
@@ -131,7 +153,21 @@ export async function processTakeout(files: { path: string; name: string }[], wo
             if (lowerName.endsWith(".mbox")) {
               const tmp = path.join(staging, `mail-${Date.now()}.mbox`);
               await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
-              await importMbox(tmp, path.basename(name));
+              await importMbox(tmp, path.basename(name), bekend(path.basename(name).slice(0, -5)));
+              fs.rmSync(tmp, { force: true });
+            } else if (lowerName.endsWith(".eml")) {
+              if (entry.uncompressedSize > config.maxMessageBytes) { p.mail.failed++; log(`${path.basename(name)} is te groot`); }
+              else {
+                const chunks: Buffer[] = [];
+                for await (const c of await safeEntry(zip, entry)) chunks.push(c as Buffer);
+                await importEml(Buffer.concat(chunks), ouder(name));
+              }
+            } else if (!path.basename(name).includes(".") && entry.uncompressedSize > 0) {
+              // Thunderbird bewaart een map als bestand zonder achtervoegsel; Apple Mail als "Naam.mbox/mbox".
+              const tmp = path.join(staging, `mail-${Date.now()}.mbox`);
+              await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
+              const naam = path.basename(name);
+              if (isMbox(tmp)) await importMbox(tmp, naam === "mbox" ? ouder(name) ?? naam : naam, naam === "mbox" ? ouder(name) : naam);
               fs.rmSync(tmp, { force: true });
             } else if (lowerName.endsWith(".ics")) {
               const chunks: Buffer[] = [];

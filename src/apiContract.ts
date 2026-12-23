@@ -47,7 +47,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "PUT /api/gmail": { body: object({ scope: mailScope, mode: { enum: ["uit", "naast", "vangnet"] }, address: string(320), password: string(1024), sendViaGmail: { type: "boolean" }, apart: boolean, copySent: { type: "boolean" }, copyToInbox: { type: "boolean" }, calendars: list(object({ url: string(2000), name: string(120) }, ["url", "name"]), 100) }) },
   "POST /api/gmail/test": { body: object({ scope: mailScope, address: string(320), password: string(1024) }) },
   "POST /api/mail-kopie": { body: object({ provider: string(30), address: string(320), password: string(1024), host: string(255) }, ["provider", "address", "password"]) },
-  "PATCH /api/mail-kopie/:id": { body: object({ on: boolean, apart: boolean, days: integer(0, 36_500), folder: string(1000), password: string(1024) }) },
+  "PATCH /api/mail-kopie/:id": { body: object({ on: boolean, apart: boolean, once: boolean, members: list(integer(1), 200), days: integer(0, 36_500), folder: string(1000), password: string(1024) }) },
   "POST /api/mail-kopie/microsoft": { body: object({ address: string(320), appId: string(100), source: string(40) }, ["address"]) },
   "POST /api/import/uploads": { body: object({ name: string(255), size: integer(1, 1024 * 1024 * 1024 * 1024) }, ["name", "size"]) },
   "POST /api/import/start": { body: object({ ids: list({ type: "string", pattern: "^[0-9a-f]{16}$" }, 100) }) },

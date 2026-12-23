@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { tekenGezondheid, watErIs } from "./features/gezondheid.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { periodOptions, mapNaam } from "./features/kopie.js";
 import { vangSchermfouten } from "./features/fouten.js";
@@ -317,6 +318,7 @@ function drawMessages() {
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${features.postvakken.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
+  if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
   features.selectie.bar();
 }
 
@@ -957,7 +959,6 @@ async function initNodes() {
 
 
 // ═════════════ GEZONDHEID ═════════════
-const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
 let healthData = null;
 
 async function refreshHealthBanner(fresh = false) {
@@ -995,13 +996,13 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
     const sm = healthData?.summary;
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
-    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
+    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? watErIs(sm) : "Alles werkt goed";
     status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, bestanden, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
@@ -1025,6 +1026,7 @@ function renderMeer() {
       row("Contacten", { icon: "contacten", href: "#contacten" }),
       row("Kluis", { icon: "slot", href: "/kluis/", sub: "Bestanden en notities die alleen jij kunt openen" }),
       has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
+      sec("mailstart", "Mail starten of verhuizen", "Nieuw adres, oude mail erbij of overstappen"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
       owner ? sec("bewaking", "Bewaking en beheer", "Drukte, onderbrekingen en onderhoud") : "",
@@ -1068,39 +1070,7 @@ async function telFouten() {
   if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer();
 }
 
-function renderHealth() {
-  const manual = (c) => (c.manual ? `<div class="records"><span class="muted"><small>Zet dit record bij je DNS-beheerder:</small></span>${c.manual.map((r, i) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code id="rec-${c.id}-${i}">${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div>` : "");
-  if (!healthData) return;
-  const { checks, summary, checkedAt } = healthData;
-  $("#healthSummary").textContent = summary.fail || summary.warn
-    ? `${summary.ok} in orde, ${summary.warn} let op, ${summary.fail} probleem${summary.fail === 1 ? "" : "en"} · gecontroleerd om ${fmtTime(checkedAt)}`
-    : `Alles in orde · gecontroleerd om ${fmtTime(checkedAt)}`;
-  const groups = ["Mail", "Domein", "Back-up", "Servers", "Meldingen", "Kosten"];
-  const order = { fail: 0, warn: 1, ok: 2, skip: 3 };
-  let opened = false;
-  $("#healthList").innerHTML = groups.map((g) => {
-    const items = checks.filter((c) => c.group === g).sort((a, b) => order[a.status] - order[b.status]);
-    if (!items.length) return "";
-    // Telefoon: per onderdeel een uitklapblok; alleen het eerste onderdeel dat aandacht nodig heeft staat open.
-    const attention = items.filter((c) => c.status === "fail" || c.status === "warn").length;
-    const openIt = attention && !opened && (opened = true), small = phoneScreen();
-    const head = small ? `<details class="fold"${openIt ? " open" : ""}><summary>${g} · ${attention ? `${attention} let op` : "in orde"}</summary>` : `<div><h3>${g}</h3>`;
-    return `${head}<ul class="checks">${items.map((c) => small ? `
-      <li class="${c.status} klap"><details><summary><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span><span class="title">${esc(c.title)}</span></summary>
-        <p class="detail">${esc(c.detail)}</p>${manual(c)}
-        ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}</details></li>` : `
-      <li class="${c.status}"><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span>
-        <span class="title">${esc(c.title)}</span>
-        ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}
-        <span class="detail">${esc(c.detail)}</span>
-        ${manual(c)}
-      </li>`).join("")}</ul>${small ? "</details>" : "</div>"}`;
-  }).join("");
-  if (phoneScreen()) {
-    oneOpen($$("#healthList > details"));
-    $$("#healthList > details").forEach((g) => oneOpen($$("li details", g)));
-  }
-}
+function renderHealth() { if (healthData) tekenGezondheid(healthData, { lijst: $("#healthList"), kop: $("#healthSummary"), esc }); }
 
 // ═════════════ INSTELLINGEN ═════════════
 let settings = null;
@@ -1152,12 +1122,14 @@ async function initSettings() {
     $("#icalUrl").value = settings.icalUrl;
     $("#icalQr").innerHTML = await (await fetch("/api/settings/ical-qr")).text();
   } else $("#icalUrl").value = "Niet beschikbaar (geen agenda-token ingesteld)";
-  document.addEventListener("click", (e) => {
-    const id = e.target.closest("[data-copy]")?.dataset.copy;
-    if (id) { navigator.clipboard?.writeText($("#" + id).value); e.target.textContent = "Gekopieerd"; }
-  });
   initImport();
 }
+
+// Elke kopieerknop, ook in vensters buiten Instellingen.
+document.addEventListener("click", (e) => {
+  const id = e.target.closest("[data-copy]")?.dataset.copy;
+  if (id) { navigator.clipboard?.writeText($("#" + id).value); e.target.textContent = "Gekopieerd"; }
+});
 
 function initMailSettings() {
   const f = $("#mailForm");
@@ -1525,8 +1497,8 @@ async function uploadFile(file) {
 function initImport() {
   const dz = $("#dropzone");
   const take = async (files) => {
-    const list = [...files].filter((f) => /\.(zip|mbox|ics)$/i.test(f.name));
-    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .ics of .vcf).");
+    const list = [...files].filter((f) => /\.(zip|mbox|eml|ics|vcf)$/i.test(f.name));
+    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics of .vcf).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
     for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }

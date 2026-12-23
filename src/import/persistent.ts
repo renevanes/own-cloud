@@ -121,7 +121,7 @@ export function importRoutes(app: FastifyInstance) {
   app.get("/api/import/uploads", async (req) => { await adoptLegacy(uid(req)); return uploads(uid(req)); });
   app.post<{ Body: { name: string; size: number } }>("/api/import/uploads", async (req, reply) => {
     const user = uid(req), { name, size } = req.body;
-    if (!/\.(zip|mbox|ics|vcf)$/i.test(name)) return reply.code(400).send({ error: "Alleen zip, mbox, ics of vcf" });
+    if (!/\.(zip|mbox|eml|ics|vcf)$/i.test(name)) return reply.code(400).send({ error: "Alleen zip, mbox, eml, ics of vcf" });
     await adoptLegacy(user);
     const previous = uploads(user).find((x) => x.name === path.basename(name) && x.size === size); if (previous) return previous;
     if (uploads(user).length >= 100) return reply.code(400).send({ error: "Verwerk of verwijder eerst je bestaande uploads" });
