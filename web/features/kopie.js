@@ -7,7 +7,7 @@ export const periodOptions = (days) => (PERIODS.some(([d]) => d === days) ? PERI
 export const mapNaam = (path) => (path.toUpperCase() === "INBOX" ? "Inbox" : path);
 
 /** Mail kopiëren uit andere postvakken: Microsoft, iCloud, KPN, Ziggo en elke andere aanbieder met IMAP. */
-export function createKopie({ api, esc, section }) {
+export function createKopie({ api, esc, section, postvakken }) {
   const root = section("mailkopie", "Andere mail kopiëren"), fold = {};
   document.querySelector('#settingsNav a[data-sec="mailkopie"]').dataset.owner = "";
   const nf = (n) => Number(n).toLocaleString("nl-NL");
@@ -29,6 +29,7 @@ export function createKopie({ api, esc, section }) {
       <div data-status role="status">${status(s)}</div>
       <div class="row"><label>Hoe ver terug<select name="days">${periodOptions(s.days)}</select></label>
       <label>Welke map<select name="folder"><option value="">Alle mappen</option>${s.folders.map((f) => `<option value="${esc(f)}"${f === s.folder ? " selected" : ""}>${esc(mapNaam(f))}</option>`).join("")}</select></label></div>
+      <label class="check"><input type="checkbox" name="apart" ${s.apart || !s.on && !s.status.imported ? "checked" : ""}> In een eigen postvak, naast je andere mail</label>
       ${s.provider === "microsoft" ? "" : `<details class="ww"${s.status.error ? " open" : ""}><summary>Wachtwoord wijzigen</summary><label>Nieuw wachtwoord<input name="password" type="password" autocomplete="new-password"></label></details>`}
       <p class="error" role="alert"></p>
       <div class="row-actions"><button class="primary">${s.on ? "Opslaan" : "Begin met kopiëren"}</button>
@@ -90,7 +91,8 @@ export function createKopie({ api, esc, section }) {
   function wire(form) {
     const id = form.dataset.source, f = form.elements, patch = (body) => api(`/api/mail-kopie/${id}`, { method: "PATCH", body });
     form.onsubmit = (e) => { e.preventDefault(); run(form, async () => {
-      data = await patch({ on: true, days: Number(f.days.value), folder: f.folder.value, password: f.password?.value || undefined });
+      data = await patch({ on: true, days: Number(f.days.value), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
+      postvakken.load();
       render("Opgeslagen. Het kopiëren gaat vanzelf door, ook als je dit scherm sluit.");
     }); };
     form.onclick = (e) => {

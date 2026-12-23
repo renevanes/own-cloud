@@ -10,7 +10,8 @@ import { geblokkeerd, strafpunt } from "../../security/blokkade.js";
 import { perBezoeker } from "../../security/verbindingen.js";
 import { checkRateLimit } from "../../security/rateLimit.js";
 import { visitorKey } from "../../net.js";
-import { appCredentialFor } from "../../security/appCredentials.js";
+import { mailLogin } from "../../security/appCredentials.js";
+import { isLid } from "../../postvakken/toegang.js";
 import { storeRawMessage } from "../store.js";
 import { mailEvents } from "../events.js";
 import { MAILBOXES, mailboxByName, syncMailbox, flagsOf, setFlags, moveMessages, expungeMessages, mailboxStatus, type Row } from "./mailbox.js";
@@ -237,6 +238,8 @@ interface Selected { name: string; folder: string; readOnly: boolean; uidvalidit
 
 class Session {
   user: number | null = null;
+  /** De mens die inlogde; bij een gedeeld postvak een ander nummer dan `user`. */
+  person: number | null = null;
   sel: Selected | null = null;
   buf: Buffer = Buffer.alloc(0);
   parts: string[] = []; literals: Buffer[] = []; need = 0; total = 0;
@@ -351,14 +354,19 @@ class Session {
     }
   }
 
-  needAuth() { if (this.user === null) throw bad("Log eerst in"); }
+  /** Uit een gedeeld postvak gehaald: dan ook een openstaande verbinding meteen niet meer. */
+  get allowed() { return this.user === null || this.user === this.person || isLid(this.user, this.person!); }
+  needAuth() {
+    if (this.user === null) throw bad("Log eerst in");
+    if (!this.allowed) { this.closed = true; this.send("* BYE Je hebt geen toegang meer tot dit postvak"); this.sock.end(); throw no("Geen toegang meer"); }
+  }
   needSel() { this.needAuth(); if (!this.sel) throw bad("Kies eerst een map"); return this.sel; }
 
   async run(tag: string, cmd: string, a: Token[], uid: boolean): Promise<string | null> {
     if (uid && !["FETCH", "SEARCH", "STORE", "COPY", "MOVE", "EXPUNGE"].includes(cmd)) throw bad("Onbekende UID-opdracht");
     switch (cmd) {
       case "CAPABILITY": this.send(`* CAPABILITY ${CAPS}`); return "CAPABILITY klaar";
-      case "NOOP": case "CHECK": if (this.sel) this.refresh(true); return `${cmd} klaar`;
+      case "NOOP": case "CHECK": if (this.user !== null) this.needAuth(); if (this.sel) this.refresh(true); return `${cmd} klaar`;
       case "LOGOUT": this.send("* BYE Tot ziens"); this.send(`${tag} OK LOGOUT klaar`); this.sock.end(); this.closed = true; return null;
       case "ID": this.send(`* ID ("name" "Eigen Cloud")`); return "ID klaar";
       case "ENABLE": this.needAuth(); this.send("* ENABLED"); return "ENABLE klaar";
@@ -426,7 +434,7 @@ class Session {
       case "IDLE": {
         this.needAuth();
         this.send("+ Wachten op nieuwe mail");
-        const tick = () => { try { if (this.sel) this.refresh(true); } catch { /* volgende keer */ } };
+        const tick = () => { try { this.needAuth(); if (this.sel) this.refresh(true); } catch { /* volgende keer */ } };
         const onNew = (ids: number[]) => { if (ids.includes(this.user!)) setTimeout(tick, 200); };
         mailEvents.on("new", onNew);
         this.idle = { tag, timer: setInterval(tick, 15_000), off: () => mailEvents.off("new", onNew) };
@@ -448,9 +456,9 @@ class Session {
     catch { await new Promise((r) => setTimeout(r, 1000)); throw no("Te veel pogingen, probeer het later", "AUTHENTICATIONFAILED"); }
     if (runtime.featureMissing(IMAP_FEATURE)) throw no("Mailprogramma's werken na de update van alle servers", "UNAVAILABLE");
     if (runtime.enabled && !runtime.isLeader()) throw no("Even niet beschikbaar, probeer het zo opnieuw", "UNAVAILABLE");
-    const id = appCredentialFor(user, pass, "mail");
-    if (id === null) { strafpunt(this.ip, 1, `mail|${user}|${pass}`); await new Promise((r) => setTimeout(r, 500)); throw no("Gebruik je mailadres en een app-wachtwoord met recht op mail (Account → Beveiliging)", "AUTHENTICATIONFAILED"); }
-    this.user = id; this.touch();
+    const found = mailLogin(user, pass);
+    if (!found) { strafpunt(this.ip, 1, `mail|${user}|${pass}`); await new Promise((r) => setTimeout(r, 500)); throw no("Gebruik je mailadres en een app-wachtwoord met recht op mail (Account → Beveiliging)", "AUTHENTICATIONFAILED"); }
+    this.user = found.id; this.person = found.person; this.touch();
   }
 
   async plain(b64: string) {

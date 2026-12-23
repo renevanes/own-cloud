@@ -1,1 +1,0 @@
-Beheer in de app: soms mislukte het bewaren van je instellingen als twee onderdelen dat tegelijk deden. Dat is opgelost.

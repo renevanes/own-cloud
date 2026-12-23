@@ -266,6 +266,21 @@ export function migrateFeatures(db: Database.Database) {
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, address TEXT NOT NULL,
       name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, address)
     );
+  ` }, { id: 20, name: "Extra en gedeelde postvakken", sql: `
+    CREATE TABLE IF NOT EXISTS postvakken (
+      user_id INTEGER PRIMARY KEY,          -- het nummer in users (zonder wachtwoord)
+      kind TEXT NOT NULL,                   -- adres | kopie
+      address TEXT,                         -- bij een kopie: het adres bij de andere aanbieder
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS postvak_leden (
+      postvak_id INTEGER NOT NULL, user_id INTEGER NOT NULL, notify INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL,
+      PRIMARY KEY (postvak_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS postvak_leden_user ON postvak_leden(user_id);
+    CREATE TABLE IF NOT EXISTS mail_sent_by (
+      message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL
+    );
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
