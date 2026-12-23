@@ -206,7 +206,6 @@
  "Instellingen": "Settings",
  "Waarvan, waar en wanneer": "About what, where and when",
  "Beveiliging": "Security",
- "Wachtwoord, passkeys, tweede stap": "Password, passkeys, second step",
  "Veiligheidscheck": "Security check",
  "Wat goed staat en wat er gebeurde": "What is in order and what happened",
  "Handtekening en afwezigheid": "Signature and out of office",
@@ -431,5 +430,6 @@
  "'s": "s",
  "Teruggezet: {0} mail{1}, {2} {3}, {4} foto{5} en {6}.": "Restored: {0} message{1}, {2} {3}, {4} photo{5} and {6}.",
  "1 bestand": "1 file",
- "{0} bestanden": "{0} files"
+ "{0} bestanden": "{0} files",
+ "Wachtwoord, telefoon, passkeys, tweede stap": "Password, phone, passkeys, second step"
 }

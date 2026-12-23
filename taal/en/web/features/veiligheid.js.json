@@ -29,5 +29,8 @@
  "Iedereen mag weer inloggen.": "Everyone can sign in again.",
  "Alle andere apparaten en apps moeten opnieuw inloggen. Dit apparaat blijft ingelogd. Doorgaan?": "All other devices and apps have to sign in again. This device stays signed in. Continue?",
  "Alle andere apparaten zijn uitgelogd.": "All other devices have been signed out.",
- "adres {0}": "address {0}"
+ "adres {0}": "address {0}",
+ "Telefoon mag inloggen goedkeuren": "Phone may approve sign-ins",
+ "Telefoon mag niet meer goedkeuren": "Phone may no longer approve",
+ "Inloggen geweigerd op je telefoon": "Sign-in declined on your phone"
 }

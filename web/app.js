@@ -13,6 +13,7 @@ import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { taalVanAccount } from "./features/taal.js";
+import { loginMetTelefoon, telefoonWeg } from "./features/telefoon.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
@@ -129,6 +130,7 @@ async function showLogin() {
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
   toonVersie(info.version);
   $("#passkeyLogin").hidden = !passkeySupported();
+  $("#telefoonLogin").hidden = !info.telefoon || !!window.EigenPhone; // in de app zelf heb je geen ander scherm
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
@@ -139,8 +141,9 @@ let phoneSignInTried = false;
 window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
 let booted = false;
 async function boot() {
-  try { const r = await api("/api/me"); me = r.user; toonVersie(r.version); } catch { return showLogin(); }
-  if (await taalVanAccount(me)) return;
+  let r;
+  try { r = await api("/api/me"); me = r.user; toonVersie(r.version); } catch { return showLogin(); }
+  if (await taalVanAccount(r.taal)) return;
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
@@ -172,7 +175,15 @@ $("#passkeyLogin").onclick = async () => {
   try { await loginWithPasskey(); $("#password").value = ""; boot(); }
   catch (err) { $("#loginError").textContent = err.message; }
 };
-$("#logout").onclick = async () => { window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
+$("#telefoonLogin").onclick = async () => {
+  const knop = $("#telefoonLogin"), veld = $("#loginUser");
+  if (!veld.hidden && !veld.value.trim()) { veld.reportValidity(); return; }
+  $("#loginError").textContent = ""; knop.disabled = true;
+  try { if (await loginMetTelefoon($("#telefoonVraag"), veld.hidden ? "" : veld.value.trim())) { $("#password").value = ""; boot(); } }
+  catch (err) { $("#loginError").textContent = err.message; }
+  finally { knop.disabled = false; }
+};
+$("#logout").onclick = async () => { await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
 async function showInvite(code) {
@@ -1039,7 +1050,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, telefoon, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}

@@ -42,6 +42,10 @@ label.check input { width: auto; }
 .versie-login [data-appversie]:not([hidden])::after { content: " ·"; }
 .card input, .card button { min-height: 48px; }
 .card .error { margin: 0; }
+.telefoon-vraag { display: grid; gap: 8px; padding: 16px; border-radius: var(--radius-s); background: var(--accent-soft); text-align: center; }
+.telefoon-vraag[hidden] { display: none; }
+.telefoon-vraag p { margin: 0; }
+.telefoon-getal { font-size: 52px; font-weight: 700; line-height: 1.15; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--accent); }
 #loginApp { margin: 0; }
 #loginKeuzes { margin: 0; text-align: center; }
 #loginKeuzes a { color: var(--accent); }

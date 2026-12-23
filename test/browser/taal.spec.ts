@@ -21,7 +21,7 @@ test("de taal kiezen: het scherm wordt Engels, hoort bij je account en overleeft
   await page.goto("/#instellingen/offline"); await page.locator("#offlineForm input[name=contacts]").check(); await page.locator("#offlineForm button.primary").click(); await expect(page.locator("#offlineMessage")).toContainText("Ingeschakeld");
   await page.goto("/#instellingen/weergave"); await page.locator("select[name=taal]").selectOption("en");
   await expect(page.locator('[data-tab="vandaag"]')).toHaveText("Today"); await expect(page.locator("html")).toHaveAttribute("lang", "en"); await expect(page.locator("select[name=taal]")).toHaveValue("en");
-  expect((await (await request.get("/api/me", { headers: auth })).json()).user.taal).toBe("en");
+  expect((await (await request.get("/api/me", { headers: auth })).json()).taal).toBe("en");
   await page.locator('[data-tab="vandaag"]').click(); await expect(page.locator("#dagMail")).toContainText("Instellingen");
   await page.locator("#snelForm input").fill("tomorrow 3 pm dentist"); await expect(page.locator("#snelUitleg")).toContainText("Dentist"); await expect(page.locator("#snelUitleg")).toContainText("tomorrow, 15:00");
 
