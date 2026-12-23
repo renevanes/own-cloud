@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.85",
+    "date": "2026-12-23",
+    "changes": [
+      "De app werkt zichzelf betrouwbaarder bij: elke wijziging komt vanzelf ook in de versie die zonder verbinding werkt",
+      "Je agenda en je taken kunnen nu op het beginscherm van je telefoon. Zet ze erop via Instellingen, Telefoon, Widgets.",
+      "Een taak vink je meteen op je beginscherm af. Per ongeluk getikt? Tik binnen een paar tellen nog eens.",
+      "Per widget kies je of iedereen de titels mag zien, of alleen tijden en aantallen.",
+      "Mail op je telefoon: het zijmenu staat nu als smalle balk met icoontjes links. Je kunt het helemaal openklappen of verbergen, en je keuze blijft bewaard."
+    ]
+  },
+  {
     "version": "1.84",
     "date": "2026-12-23",
     "changes": [

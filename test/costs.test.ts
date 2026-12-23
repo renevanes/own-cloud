@@ -54,7 +54,7 @@ test("rekenregels: servers, opslag, onbekend en afronden", () => {
 test("lijstprijzen: Scaleway nagekeken, de rest onbekend (null)", () => {
   const p = Object.fromEntries(storeOffers().map((o) => [o.id, o.pricePerGbMonth]));
   assert.equal(p.scaleway, 0.01606);
-  for (const id of ["hetzner", "upcloud", "exoscale", "ovh", "custom"]) assert.equal(p[id], null, id);
+  for (const id of ["hetzner", "upcloud", "exoscale", "ovh", "aws", "google", "custom"]) assert.equal(p[id], null, id);
   assert.deepEqual(storeOffers().find((o) => o.id === "upcloud")!.priceStep, { gb: 250, price: 5 });
 });
 

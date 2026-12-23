@@ -1,0 +1,34 @@
+# De webapp in een echte browser. Niet bij een voorstel dat er niets aan kan veranderen.
+# Bij twijfel draait hij wel: alleen wat hieronder staat telt niet mee. Voor elke uitgave draait alles (ci.yml).
+name: Webapp controleren
+on:
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "wijzigingen/**"
+      - "android/core/**"
+      - "android/app/src/main/java/**"
+      - "android/signing/**"
+      - "kern/**"
+      - "test/*.test.ts"
+      - "test/toestel/**"
+permissions:
+  contents: read
+concurrency:
+  group: webapp-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
+      - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
+      - run: node scripts/face-models.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      # Wat er op het scherm stond toen een browsertest misging.
+      - run: find test-results -name '*.md' -exec cat {} +
+        if: failure()

@@ -34,7 +34,15 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
+# Buiten het bereik waaruit het systeem zelf poorten uitdeelt, zodat een ander programma hem niet tussentijds pakt.
+free_port() { python3 -c '
+import random, socket
+while True:
+    p = random.randint(12000, 31999)
+    with socket.socket() as s:
+        try: s.bind(("127.0.0.1", p))
+        except OSError: continue
+    print(p); break'; }
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 wait_for() { # wait_for <seconds> <command...>
   local n=$(( $1 * 5 )); shift
@@ -100,6 +108,7 @@ jrun CatalogApiTest
 jrun ProvidersTest
 jrun DnsTest
 jrun AdaptersTest
+jrun GroteCloudsTest
 jrun KeyCheckTest MOTO_URL="http://127.0.0.1:$MOTO_PORT"
 jrun VaultTest
 run golden-verify.ts npx tsx scripts/golden-verify.ts "$BUILD"
