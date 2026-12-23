@@ -1,3 +1,0 @@
-Je kunt nu ook servers kiezen bij AWS, Azure en Google Cloud, met alleen hun datacenters in de EU
-Opslag kan ook bij AWS en Google Cloud; Azure heeft geen opslag die Eigen Cloud kan gebruiken
-Bij deze drie staat er duidelijk bij dat de eigenaar een Amerikaans bedrijf is
