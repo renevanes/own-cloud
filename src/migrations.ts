@@ -208,6 +208,16 @@ export function migrateFeatures(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS tasks_user ON tasks(user_id, done_at, due);
     CREATE INDEX IF NOT EXISTS tasks_list ON tasks(list_id);
     CREATE INDEX IF NOT EXISTS tasks_remind ON tasks(remind_at) WHERE reminded_at IS NULL;
+  ` }, { id: 14, name: "Uitgebreide mailregels en eigen labels", sql: `
+    CREATE TABLE IF NOT EXISTS mail_rule_extra (
+      rule_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+      more TEXT NOT NULL DEFAULT '[]',      -- de voorwaarden na de eerste
+      moves INTEGER NOT NULL DEFAULT 1,     -- 0 = niet verplaatsen
+      label TEXT, mark_read INTEGER NOT NULL DEFAULT 0, star INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS mail_labels (
+      user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (user_id, name)
+    );
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
