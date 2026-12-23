@@ -1,0 +1,69 @@
+/**
+ * Wat je in de app kunt doen zonder dat er een eigen instelling voor is: een knop in een bericht of een venster. Instellingen en
+ * schermen staan hier niet: die leest lezen.ts uit de schermen zelf. Zet hier een regel bij als iets een eigen naam heeft en
+ * iemand kan vragen "hoe doe ik dat?". Elke regel heeft een titel, waar je het vindt, en andere woorden ervoor.
+ */
+export interface Hulp { naar: string; nl: [titel: string, uitleg: string]; en: [titel: string, uitleg: string]; woorden?: string }
+
+export const HULP: Hulp[] = [
+  { naar: "#mail", nl: ["Mail later versturen", "Open een nieuw bericht en tik op het klokje naast Versturen."], en: ["Send mail later", "Open a new message and tap the clock next to Send."], woorden: "inplannen uitstellen schedule" },
+  { naar: "#mail", nl: ["Mail later terugzien", "Open het bericht en tik op het klokje. Het verdwijnt uit je inbox en komt dan bovenaan terug."], en: ["Snooze mail", "Open the message and tap the clock. It leaves your inbox and comes back on top later."], woorden: "snoozen uitstellen sluimeren" },
+  { naar: "#mail", nl: ["Mailregels", "Kies in Mail onder de mappen voor Mailregels. Zo sorteer je nieuwe mail vanzelf."], en: ["Mail rules", "In Mail, choose Mail rules below the folders. They sort new mail for you."], woorden: "filter filteren sorteren blokkeren automatisch map" },
+  { naar: "#mail", nl: ["Vaste antwoorden", "Open een nieuw bericht en kies Vaste antwoorden."], en: ["Saved replies", "Open a new message and choose Saved replies."], woorden: "sjabloon sjablonen template templates standaardtekst" },
+  { naar: "#mail", nl: ["Concepten en Postvak uit", "Kies in Mail onder de mappen voor Concepten of Postvak uit."], en: ["Drafts and Outbox", "In Mail, choose Drafts or Outbox below the folders."], woorden: "niet verstuurd bewaard bericht" },
+  { naar: "#mail", nl: ["Labels voor je mail", "Open een bericht en kies Label. Met Beheren naast Labels wijzig of verwijder je ze."], en: ["Labels for your mail", "Open a message and choose Label. Use Manage next to Labels to change or delete them."], woorden: "etiket kleur categorie" },
+  { naar: "#agenda", nl: ["Gasten uitnodigen voor een afspraak", "Open de afspraak en vul bij Gasten de mailadressen in."], en: ["Invite guests to an event", "Open the event and enter the email addresses under Guests."], woorden: "uitnodiging uitnodigen vergadering deelnemers" },
+  { naar: "#agenda", nl: ["Een agenda delen", "Open Agenda, kies Agenda's en dan de drie puntjes bij de agenda."], en: ["Share a calendar", "Open Calendar, choose Calendars and then the three dots next to the calendar."], woorden: "gezin familie samen" },
+  { naar: "#fotos", nl: ["Een album delen", "Open Foto's, kies Albums, open het album en kies Delen."], en: ["Share an album", "Open Photos, choose Albums, open the album and choose Share."], woorden: "gezin familie samen foto" },
+  { naar: "#fotos", nl: ["Personen in je foto's herkennen", "Open Foto's en kies Personen. Daar zet je het aan of uit en geef je gezichten een naam."], en: ["Recognise people in your photos", "Open Photos and choose People. There you turn it on or off and name faces."], woorden: "gezicht gezichten gezichtsherkenning faces" },
+  { naar: "#fotos", nl: ["Foto's op de kaart", "Open Foto's en kies Kaart."], en: ["Photos on the map", "Open Photos and choose Map."], woorden: "locatie plaats" },
+  { naar: "#bestanden", nl: ["Een bestand of map delen", "Open Bestanden en kies de drie puntjes. Delen kan met iemand in je cloud, of met een link voor iemand daarbuiten."], en: ["Share a file or folder", "Open Files and choose the three dots. Share with someone in your cloud, or with a link for someone outside it."], woorden: "deellink link sturen" },
+  { naar: "#bestanden/prullenbak", nl: ["Verwijderde bestanden terughalen", "Open Bestanden en tik op de prullenbak. Bestanden blijven daar 30 dagen."], en: ["Get back deleted files", "Open Files and tap the trash. Files stay there for 30 days."], woorden: "prullenbak herstellen weg kwijt undelete" },
+  { naar: "#vandaag", nl: ["Snel een afspraak of taak toevoegen", "Typ op Vandaag een gewone zin, zoals: morgen 15 uur tandarts."], en: ["Quickly add an event or task", "On Today, type a plain sentence such as: dentist tomorrow at 3pm."], woorden: "nieuw invoeren" },
+  { naar: "#taken", nl: ["Een taak met herinnering", "Open de taak. Daar kies je de datum, de herinnering en of hij terugkomt."], en: ["A task with a reminder", "Open the task. There you choose the date, the reminder and whether it repeats."], woorden: "herhalen wekker alarm" },
+  { naar: "/kluis/", nl: ["Kluis", "Bestanden en notities die alleen jij kunt openen. Ze zijn op je eigen toestel versleuteld. Zoeken en de assistent kunnen er daarom niet in kijken."], en: ["Vault", "Files and notes only you can open. They are encrypted on your own device, so search and the assistant can't look inside."], woorden: "geheim versleuteld wachtwoorden pincode gevoelig" },
+];
+
+/** Woorden die in de app hetzelfde betekenen, in beide talen. Zoeken op het ene woord vindt ook het andere. */
+export const ZELFDE: string[][] = `
+melding meldingen notificatie notificaties notification pushbericht push seintje waarschuwing
+geluid stil stilte niet-storen dnd mute dempen nachtstand
+wachtwoord password pincode toegangscode
+inloggen aanmelden login signin sessie
+uitloggen afmelden logout signout
+tweestapsverificatie tweede-inlogstap 2fa mfa authenticator otp inlogcode herstelcode
+passkey vingerafdruk gezichtsherkenning biometrie fingerprint
+beveiliging veiligheid security veilig privacy
+donker dark nachtmodus darkmode zwart thema theme licht kleur kleuren uiterlijk weergave
+tekstgrootte lettergrootte lettertype font letters groter
+taal language engels nederlands english dutch vertalen
+back-up backup reservekopie veiligheidskopie
+herstellen terugzetten terughalen restore tijdmachine
+opslag ruimte schijfruimte geheugen limiet quota storage
+gebruiker gebruikers gezinslid familielid lid user account
+gezin familie family
+verhuizen overstappen migreren overzetten importeren import overhalen
+exporteren export downloaden meenemen
+handtekening signature ondertekening
+afwezigheid vakantie out-of-office afwezig vacation autoreply
+postvak mailbox inbox postbus
+adres e-mailadres mailadres alias
+spam ongewenst junk reclame phishing
+kosten geld prijs budget betalen factuur abonnement
+server hosting aanbieder provider datacenter
+storing uitval onbereikbaar bewaking monitoring downtime
+fout fouten foutmelding crash vastgelopen error logboek
+bijwerken update updates versie upgrade
+synchroniseren sync koppelen verbinden caldav carddav
+iphone ipad ios apple
+thunderbird outlook imap smtp mailprogramma
+widget beginscherm startscherm homescreen
+wifi mobiel data
+assistent ai chatbot taalmodel model
+adresboek contacten contactpersonen contacts
+agenda kalender calendar
+foto afbeelding afbeeldingen plaatjes photos
+bestanden documenten drive files
+verwijderen wissen weggooien opheffen delete
+klok tijd uurnotatie 24-uurs
+`.trim().split("\n").map((r) => r.split(" "));

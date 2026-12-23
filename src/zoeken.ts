@@ -19,17 +19,28 @@ import { view } from "./bestanden/routes.js";
 import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
+import { IN_BIJLAGE } from "./documenttekst.js";
+import { taalVan } from "./taal/index.js";
+import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
   soort: string; titel: string; icoon: string;
   /** woorden = al door plat() gehaald; elk woord moet voorkomen. totaal telt alles, items is alleen de gevraagde bladzijde. */
-  zoek: (me: number, woorden: string[], aantal: number, vanaf: number) => { totaal: number; items: Zoekresultaat[] };
+  zoek: (me: number, woorden: string[], aantal: number, vanaf: number, k: Kijker) => { totaal: number; items: Zoekresultaat[]; voorop?: boolean };
 }
 
 /** Kleine letters en zonder accenten: "cafe" vindt ook "Café". Zo zoekt de mail (FTS) ook. */
-export const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export { plat };
 db.function("plat", { deterministic: true }, (s) => plat(s));
+
+/** Voor de mail zoekt SQLite zelf (FTS); welke bijlage het was, zoeken we er per bericht bij. */
+export function bijlageBij(bericht: number, woorden: string[]): { naam: string; tekst: string } | null {
+  const fts = ftsQuery(woorden.join(" ")); if (!fts) return null;
+  return (db.prepare("SELECT naam, text AS tekst FROM bijlage_tekst WHERE message_id = ? AND id IN (SELECT rowid FROM bijlage_tekst_fts WHERE bijlage_tekst_fts MATCH ?) LIMIT 1").get(bericht, fts) as { naam: string; tekst: string } | undefined) ?? null;
+}
+/** De regel waar een van de woorden in staat. */
+const regelMet = (tekst: string, woorden: string[]) => tekst.split("\n").find((r) => woorden.some((w) => plat(r).includes(w)))?.trim();
 
 const bronnen: Zoekbron[] = [];
 export function zoekbron(bron: Zoekbron) {
@@ -39,7 +50,7 @@ export function zoekbron(bron: Zoekbron) {
 
 /** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
 export function zoekIn(soort: string, me: number, woorden: string[], aantal: number): { totaal: number; items: Zoekresultaat[] } {
-  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0) ?? { totaal: 0, items: [] }; }
+  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me)) ?? { totaal: 0, items: [] }; }
   catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { totaal: 0, items: [] }; }
 }
 
@@ -61,9 +72,10 @@ zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal
   const fts = ftsQuery(woorden.join(" "));
   if (!fts) return { totaal: 0, items: [] };
   const r = bladzijde("id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
-    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND folder NOT IN ('trash','spam') AND id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)`, [fts], "date DESC, id DESC", aantal, vanaf);
+    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
+  const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `Bijlage ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
-  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: m.snippet ?? "", datum: m.date })) };
+  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: inBijlage(m.id) ?? m.snippet ?? "", datum: m.date })) };
 } });
 
 // Een herhaling uitrekenen kost tijd: eerst een korte periode, en niet voor meer dan zoveel reeksen tegelijk.
@@ -131,21 +143,30 @@ zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aan
   return { totaal: r.totaal, items: r.rijen.map((p) => ({ ...p, titel: p.description || p.filename, datum: p.taken_at })) };
 } });
 
+// Elk scherm en elke instelling (src/wegwijzer). Past de naam goed, dan staan ze bovenaan; anders na je eigen gegevens.
+zoekbron({ soort: "instellingen", titel: "In de app", icoon: "weergave", zoek(_me, woorden, aantal, vanaf, k) {
+  const raak = zoekWijzer(woorden.join(" "), k, true);
+  return { totaal: raak.length, voorop: (raak[0]?.punten ?? 0) >= 3.5, items: raak.slice(vanaf, vanaf + aantal).map(({ w }, i) => ({
+    id: vanaf + i, titel: w.titel, sub: w.pad.join(" › "), tekst: w.uitleg.slice(0, 160), naar: w.naar, plek: w.plek, alleen: w.als.includes("app") && !k.app ? "app" : undefined, ...(w.soort === "hulp" ? { icoon: "vraag" } : {}),
+  })) };
+} });
+
 export function zoekRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Zonder soort: van elk onderdeel de eerste paar. Met soort: één bladzijde van dat onderdeel. */
   app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number } }>("/api/zoeken", {
     schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000) }, ["q"]) },
   }, async (req, reply) => {
-    const me = uid(req), { soort, aantal = 6, vanaf = 0 } = req.query;
+    const me = uid(req), k = kijker(me, { taal: taalVan(req), app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), { soort, aantal = 6, vanaf = 0 } = req.query;
     if (soort && !bronnen.some((b) => b.soort === soort)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
     // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
     const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
     if (woorden.join("").length < 2) return { groepen: [] };
-    return { groepen: bronnen.filter((b) => !soort || b.soort === soort).map(({ soort, titel, icoon, zoek }) => {
-      try { return { soort, titel, icoon, ...zoek(me, woorden, aantal, soort ? vanaf : 0) }; }
+    const groepen = bronnen.filter((b) => !soort || b.soort === soort).map(({ soort, titel, icoon, zoek }) => {
+      try { return { soort, titel, icoon, ...zoek(me, woorden, aantal, soort ? vanaf : 0, k) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
       catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel, icoon, totaal: 0, items: [], fout: true }; }
-    }) };
+    });
+    return { groepen: groepen.sort((a, b) => Number(!!(b as { voorop?: boolean }).voorop) - Number(!!(a as { voorop?: boolean }).voorop)).map((g) => ({ ...g, voorop: undefined })) };
   });
 }
