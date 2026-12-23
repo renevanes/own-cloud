@@ -119,6 +119,7 @@
       <section class="list-pane">
         <button type="button" id="composeFab" class="primary fab" aria-label="Nieuw bericht"><i data-icoon="schrijf"></i></button>
         <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail"><button type="button" class="ghost icoonknop" id="kiesMail" title="Berichten kiezen" aria-label="Berichten kiezen"><i data-icoon="taken"></i></button></form>
+        <nav id="mapStrook" class="map-strook" aria-label="Mappen"></nav>
         <p id="awayBanner" class="away-banner" hidden></p>
         <div id="selectieBalk" class="selectie-balk" role="toolbar" aria-label="Gekozen berichten" hidden></div>
         <ul id="messages" class="messages"></ul>
@@ -135,12 +136,14 @@
         <h2 id="calTitle"></h2>
         <button id="calNext" class="ghost icoonknop" aria-label="Volgende maand"><i data-icoon="rechts"></i></button>
         <button id="calToday" class="ghost">Vandaag</button>
+        <button type="button" id="calMode" class="ghost">Week</button>
         <span class="grow"></span>
         <button type="button" id="calList" class="ghost" data-agendas><i data-icoon="agenda"></i>Agenda's</button>
         <button id="newEvent" class="primary" aria-label="Afspraak maken"><i data-icoon="plus"></i><span>Afspraak</span></button>
       </div>
       <div id="calInvites"></div>
       <div class="cal-grid" id="calGrid"></div>
+      <div class="week" id="calWeek" hidden></div>
       <div id="dayList" class="day-list"></div>
     </main>
 
@@ -550,11 +553,12 @@
       <input name="cc" placeholder="Cc" aria-label="Cc" autocomplete="off" hidden>
       <input name="bcc" placeholder="Bcc: de anderen zien dit adres niet" aria-label="Bcc" autocomplete="off" hidden>
       <input name="subject" placeholder="Onderwerp">
+      <div class="opmaak-balk" id="composeTools"></div>
       <textarea name="text" rows="12" placeholder="Bericht"></textarea>
       <input type="file" name="files" multiple>
       <input type="hidden" name="replyToId">
       <p class="error" id="composeError"></p>
-      <div class="row"><button type="button" value="cancel" class="ghost">Sluiten</button><button type="button" id="saveDraft" class="ghost">Concept bewaren</button><button id="sendBtn" class="primary" value="send">Versturen</button></div>
+      <div class="row"><button type="button" value="cancel" class="ghost">Sluiten</button><button type="button" id="saveDraft" class="ghost">Bewaren</button><button type="button" id="sendLater" class="ghost icoonknop" title="Later versturen" aria-label="Later versturen"><i data-icoon="klok"></i></button><button id="sendBtn" class="primary" value="send">Versturen</button></div>
     </form>
   </dialog>
 
@@ -573,6 +577,8 @@
         </select></label>
         <label>Agenda<select name="calendar_id" id="calSelect"></select></label>
       </div>
+      <input name="guests" placeholder="Gasten uitnodigen (e-mailadres)" aria-label="Gasten, met komma's ertussen" autocomplete="off">
+      <p id="guestState" class="muted" hidden></p>
       <label>Herinnering<select name="reminder_min"><option value="">Geen</option><option value="10">10 min vooraf</option><option value="30">30 min vooraf</option><option value="60">1 uur vooraf</option><option value="1440">1 dag vooraf</option></select></label>
       <input type="hidden" name="id"><input type="hidden" name="occurrence">
       <p id="eventError" class="error" role="status"></p>

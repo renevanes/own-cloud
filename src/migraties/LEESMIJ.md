@@ -12,7 +12,7 @@ Eén bestand per migratie, zodat twee mensen die tegelijk iets toevoegen niet op
    ` };
    ```
 
-Hij draait vanzelf, één keer per server, na de oude genummerde migraties in `src/migrations.ts`. Die lijst (1 tot en met 15)
+Hij draait vanzelf, één keer per server, na de oude genummerde migraties in `src/migrations.ts`. Die lijst
 groeit niet meer.
 
 - Gebruik altijd `IF NOT EXISTS`: servers met verschillende versies draaien naast elkaar.

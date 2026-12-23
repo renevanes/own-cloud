@@ -280,7 +280,7 @@ test("Enter slaat een afspraak op en verwijdert hem niet; Enter in een nieuw ber
 
 test("mail aan jezelf komt in de inbox en gaat uit de lijst van Postvak uit", async ({ page }) => {
   await page.locator("#compose").click(); await page.locator("#composeForm input[name=to]").fill("owner@browser.test"); await page.locator("#composeForm input[name=subject]").fill("Aan mezelf");
-  await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#messages")).toContainText("Aan mezelf");
+  await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#messages")).toContainText("Aan mezelf", { timeout: 15_000 });
   await page.locator('[data-kind="outbox"]').click(); await page.locator("#mailToolsDialog [data-cancel]").click(); await expect(page.locator("#mailToolBody")).toContainText("Geen uitgaande berichten.");
 });
 
@@ -346,6 +346,24 @@ test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, 
   expect(errors).toEqual([]);
 });
 
+test("mail op de telefoon: mappen als icoontjes, en een tik op de open ruimte klapt het menu in zonder een mail te openen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const strook = page.locator("#mapStrook"), menu = page.locator("#tab-mail .side"), bericht = page.locator("#messages li", { hasText: "Header safety" });
+  await expect(strook.getByRole("button", { name: "Inbox" })).toHaveAttribute("aria-current", "true"); await expect(strook).toHaveText("Inbox");
+  const open = async () => { await page.locator("#mailSearch").getByRole("button", { name: "Mappen" }).click(); await expect(menu).toBeVisible(); };
+  const vak = (await bericht.boundingBox())!;
+  await open(); await page.mouse.click(345, vak.y + vak.height / 2); await expect(menu).toBeHidden(); await expect(page.locator("#reader h2")).toHaveCount(0);
+  await open(); await page.mouse.click(100, 725); await expect(menu).toBeHidden(); await expect(page.locator("#tab-mail")).toBeVisible();
+  await open(); await page.keyboard.press("Escape"); await expect(menu).toBeHidden();
+  // Als spam melden en terughalen: ook die knoppen hebben een icoontje.
+  await bericht.click(); await page.locator('#reader [data-act="spam"]').click(); await expect(bericht).toHaveCount(0);
+  await strook.getByRole("button", { name: "Spam" }).click(); await expect(strook).toHaveText("Spam"); await bericht.click();
+  await expect(page.locator("#reader .actions button:not(:has(svg))")).toHaveCount(0);
+  await page.getByRole("button", { name: "Geen spam" }).click(); await strook.getByRole("button", { name: "Inbox" }).click(); await expect(bericht).toBeVisible();
+  expect(await strook.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1200, height: 800 }); await expect(strook).toBeHidden(); await expect(menu).toBeVisible();
+});
+
 test("een mail later terugzien: hij gaat uit de inbox, staat onder Later en kan meteen terug", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.locator("#messages li").first().click(); await page.locator('[data-act="later"]').click();
@@ -403,7 +421,7 @@ test("allen beantwoorden, Bcc, adressen aanvullen en doorsturen met bijlagen", a
   await page.locator("#ccOpen").click(); await expect(f.locator("[name=cc]")).toBeFocused();
   await f.locator("[name=to]").fill(""); await f.locator("[name=to]").fill("owner@browser.test"); await f.locator("[name=bcc]").fill("owner@browser.test");
   await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden();
-  await page.reload(); await page.locator("#messages li", { hasText: "Fwd: Etentje" }).first().click();
+  await expect(page.locator("#messages")).toContainText("Fwd: Etentje", { timeout: 15_000 }); await page.reload(); await page.locator("#messages li", { hasText: "Fwd: Etentje" }).first().click();
   await expect(page.locator(".atts")).toContainText("menu.txt");
 });
 
@@ -428,4 +446,56 @@ test("een mailregel met label maken, labels geven en meerdere berichten tegelijk
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kiezen.png` });
   await page.locator('[data-doe="archive"]').click(); await expect(page.locator("#messages")).not.toContainText("Tweede"); await expect(page.locator("#selectieBalk")).toBeHidden();
   await page.getByRole("button", { name: /ongedaan/i }).click(); await expect(page.locator("#messages")).toContainText("Tweede"); await expect(page.locator("#messages")).toContainText("Etentje");
+});
+
+test("versturen ongedaan maken, en een bericht later versturen en weer aanpassen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const f = page.locator("#composeForm");
+  await page.locator("#composeFab").click(); await f.locator("[name=to]").fill("owner@browser.test"); await f.locator("[name=subject]").fill("Te snel"); await f.locator("textarea").fill("Hallo\nwereld");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/versturen.png` });
+  await page.locator("#sendBtn").click(); await page.getByRole("button", { name: "Ongedaan maken" }).click();
+  await expect(f.locator("[name=subject]")).toHaveValue("Te snel"); await expect(f.locator("textarea")).toHaveValue("Hallo\nwereld"); await expect(f.locator("[name=to]")).toHaveValue("owner@browser.test");
+  await page.locator("#sendLater").click(); await page.locator("#snoozeDlg [data-at]").first().click();
+  await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#melding")).toContainText("Wordt verstuurd op");
+  await page.getByRole("button", { name: "Mappen" }).click(); await page.locator('[data-kind="outbox"]').click(); await expect(page.locator("#mailToolBody")).toContainText("Wordt verstuurd op");
+  await page.locator("[data-concept]").click(); await expect(page.locator("#composeDlg")).toBeVisible(); await expect(f.locator("[name=subject]")).toHaveValue("Te snel");
+  expect((await (await page.request.get("/api/mail/outbox")).json()).length).toBe(0);
+});
+
+test("opmaak en vaste antwoorden: vet en links gaan mee, plakken en concepten blijven veilig", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const f = page.locator("#composeForm"), vak = page.locator(".opmaak-vak");
+  await page.locator("#composeFab").click(); await f.locator("[name=to]").fill("owner@browser.test"); await f.locator("[name=subject]").fill("Opgemaakt"); await f.locator("textarea").fill("Dag allemaal");
+  await page.getByRole("button", { name: "Vaste antwoorden" }).click(); await page.locator("#sjabloonDlg [name=name]").fill("Groet"); await page.locator("#sjabloonDlg button.primary").click(); await expect(page.locator("#sjabloonDlg")).toBeHidden();
+  await f.locator("textarea").fill(""); await page.getByRole("button", { name: "Vaste antwoorden" }).click(); await page.locator("#sjabloonDlg [data-use]").click(); await expect(f.locator("textarea")).toHaveValue("Dag allemaal");
+  await page.getByRole("button", { name: "Opmaak", exact: true }).click(); await expect(vak).toHaveText("Dag allemaal");
+  await vak.press("ControlOrMeta+a"); await page.getByRole("button", { name: "Vet" }).click(); await expect(vak.locator("b")).toHaveText("Dag allemaal");
+  if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/opmaak.png` }); }
+  await vak.press("End"); await page.keyboard.press("Enter");
+  await vak.evaluate((el) => { const d = new DataTransfer(); d.setData("text/html", '<img src=x onerror="window.plakXss=1"><script>window.plakXss=1</script><a href="javascript:alert(1)" onclick="window.plakXss=1">fout</a> <a href="https://goed.test/" style="color:red">goed</a>'); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); });
+  await expect(vak.locator("a")).toHaveCount(1); await expect(vak.locator("img, script, [style], [onclick]")).toHaveCount(0);
+  await page.locator("#saveDraft").click(); await expect(page.locator("#composeError")).toHaveText("Concept bewaard.");
+  const draft = (await (await page.request.get("/api/mail/drafts")).json())[0].mail;
+  expect(draft.text).toMatch(/^Dag allemaal\nfout goed \(https:\/\/goed\.test\/\)\s*$/); expect(draft.html).toContain("<b>Dag allemaal</b>"); expect(draft.html).not.toMatch(/javascript|onerror|style=/);
+  await page.locator("#sendBtn").click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(vak.locator("b").first()).toHaveText("Dag allemaal");
+  expect(await page.evaluate(() => (window as any).plakXss)).toBeUndefined();
+});
+
+test("weekweergave met uren, en een gast uitnodigen bij een afspraak", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#calMode").click();
+  await expect(page.locator("#calWeek .week-kolom")).toHaveCount(7); await expect(page.locator("#calGrid")).toBeHidden();
+  await page.locator("#calWeek .week-kolom").nth(2).click({ position: { x: 20, y: 10 * 44 + 5 } });
+  const f = page.locator("#eventForm"); await expect(f.locator("[name=start]")).toHaveValue(/T10:00$/);
+  await f.locator("[name=title]").fill("Overleg"); await f.locator("[name=guests]").fill("piet@outside.test");
+  if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/gast.png` }); }
+  await f.locator("button[value=save]").click(); await expect(page.locator("#eventDlg")).toBeHidden();
+  await expect(page.locator("#melding")).toContainText("Niet verstuurd naar piet@outside.test, want mail naar buiten staat uit.");
+  await expect(page.locator(".week-ev")).toHaveText("Overleg");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/week.png` });
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight / innerHeight])).toEqual([0, expect.any(Number)]);
+  expect(await page.evaluate(() => { const h = document.querySelector(".cal-head")!; return h.scrollWidth - h.clientWidth; })).toBeLessThanOrEqual(0);
+  await page.locator(".week-ev").click(); await expect(page.locator("#guestState")).toHaveText("piet@outside.test: niet uitgenodigd"); await f.locator("button[value=cancel]").click();
+  await page.locator("#calNext").click(); await expect(page.locator(".week-ev")).toHaveCount(0); await page.locator("#calPrev").click(); await expect(page.locator(".week-ev")).toHaveCount(1);
+  await page.locator("#calMode").click(); await expect(page.locator("#calGrid")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden();
 });

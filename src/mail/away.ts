@@ -29,7 +29,8 @@ const addresses = (a: AddressObject | AddressObject[] | undefined) => (Array.isA
 const addressOf = (s: string) => (/<([^<>]+)>/.exec(s)?.[1] ?? s).trim().toLowerCase();
 const domainOf = (address: string) => address.split("@")[1]?.toLowerCase() ?? "";
 
-function genuine(from: string, m: Inbound): boolean {
+/** Is dit bericht bewezen van dit adres? */
+export function genuine(from: string, m: Inbound): boolean {
   if (m.local) return true;
   if (m.sender.status !== "ok" || m.sender.spam) return false;
   if (m.sender.dmarc === "pass") return true;
