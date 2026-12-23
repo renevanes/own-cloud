@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.91",
+    "date": "2026-12-23",
+    "changes": [
+      "Beheer van je cloud vanuit GitHub stopt niet meer als UpCloud een nieuwe sleutel nog even niet kent."
+    ]
+  },
+  {
     "version": "1.90",
     "date": "2026-12-23",
     "changes": [
