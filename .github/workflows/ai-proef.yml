@@ -12,22 +12,29 @@ concurrency:
   group: ai-proef-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  gegevens:
-    runs-on: ubuntu-24.04
-    steps:
-      - run: |
-          for R in bartowski/Qwen_Qwen3.5-0.8B-GGUF unsloth/Qwen3.5-0.8B-GGUF lmstudio-community/Qwen3.5-0.8B-GGUF bartowski/Qwen_Qwen3.5-2B-GGUF bartowski/Qwen_Qwen3.5-4B-GGUF; do
-            echo "== $R"
-            curl -fsS "https://huggingface.co/api/models/$R?blobs=true" | python3 -I -c 'import json,sys
-          d=json.load(sys.stdin); print(d["sha"], d.get("cardData",{}).get("license"), d.get("cardData",{}).get("base_model"))
-          for s in d["siblings"]:
-              if "Q4_K_M" in s["rfilename"] or "Q4_0" in s["rfilename"] or "Q8_0" in s["rfilename"]: print(s["rfilename"], s.get("size"), s.get("lfs",{}).get("sha256"))' || true
-          done
-  arm64:
-    runs-on: ubuntu-24.04-arm
+  proef:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Wat er op de kleinste server (1 kern, 2 GB) overblijft naast de cloud zelf.
+          - { naam: "kleine server, klein model", machine: ubuntu-24.04, motor: linux-x64/llm, model: mini, kernen: 1, geheugen: 1100m, extra: "--zuinig" }
+          - { naam: "kleine server, klein model, snel lezen", machine: ubuntu-24.04, motor: linux-x64/llm, model: mini, kernen: 1, geheugen: 1300m, extra: "" }
+          - { naam: "server met 2 kernen, middelgroot model", machine: ubuntu-24.04, motor: linux-x64/llm, model: midden, kernen: 2, geheugen: 3000m, extra: "" }
+          - { naam: "arm64, middelgroot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: midden, kernen: 4, geheugen: 4000m, extra: "" }
+          - { naam: "arm64, middelgroot model, zuinig", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: midden, kernen: 4, geheugen: 2000m, extra: "--zuinig" }
+          - { naam: "arm64, groot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: groot, kernen: 4, geheugen: 6000m, extra: "" }
+    name: ${{ matrix.naam }}
+    runs-on: ${{ matrix.machine }}
     steps:
       - uses: actions/checkout@v7
-      - run: |
-          curl -fsSL -o m.gguf https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/7d26695454df6de5fbcce2e58681e62dae06ce43/Qwen_Qwen3.5-2B-Q4_K_M.gguf
-          echo "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8  m.gguf" | sha256sum -c -
-          chmod +x motor/jni/arm64-v8a/libllm.so && node motor/proef.mjs motor/jni/arm64-v8a/libllm.so m.gguf 4
+      - name: Motor hoort bij SHA256SUMS
+        run: cd motor && sha256sum -c SHA256SUMS
+      - name: Model ophalen en controleren
+        run: |
+          python3 -I -c 'import json,sys
+          m=next(x for x in json.load(open("motor/modellen.json")) if x["id"]==sys.argv[1])
+          print("https://huggingface.co/%s/resolve/%s/%s" % (m["repo"],m["commit"],m["bestand"])); print(m["sha256"]+"  m.gguf")' "${{ matrix.model }}" > gegevens.txt
+          curl -fsSL --retry 3 -o m.gguf "$(head -1 gegevens.txt)" && tail -1 gegevens.txt | sha256sum -c -
+      - name: Vragen stellen
+        run: docker run --rm --cpus=${{ matrix.kernen }} --memory=${{ matrix.geheugen }} --memory-swap=${{ matrix.geheugen }} --network none -v "$PWD:/w:ro" node:22-slim node /w/motor/proef.mjs /w/motor/${{ matrix.motor }} /w/m.gguf ${{ matrix.kernen }} ${{ matrix.extra }}

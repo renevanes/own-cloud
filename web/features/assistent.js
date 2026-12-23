@@ -18,7 +18,7 @@ const BEWAAR = "assistentPlek";
 export function createAssistent({ api, esc, section, vandaag, openers }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-assistent"), gesprek = $("#aiGesprek"), form = $("#aiForm"), veld = form.elements.vraag, plekKeuze = $("#aiPlek");
   const root = section("assistent", "Assistent"), fold = { open: null }, app = typeof window.EigenPhone?.aiInfo === "function" ? window.EigenPhone : null;
-  const st = { cloud: null, fout: "", beurten: [], bezig: null, nr: 0 };
+  const st = { cloud: null, fout: "", beurten: [], bezig: null, nr: Math.floor(Math.random() * 1e9) };
 
   // ───────── Waar kan hij nadenken? ─────────
   const telefoon = () => { try { return JSON.parse(app?.aiInfo() ?? "null"); } catch { return null; } };

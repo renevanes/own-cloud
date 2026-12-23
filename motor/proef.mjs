@@ -1,9 +1,9 @@
-// Probeert de AI-motor met een echt model en vragen zoals de assistent ze stelt: node motor/proef.mjs <motor> <model> [kernen]
+// Probeert de AI-motor met een echt model en vragen zoals de assistent ze stelt: node motor/proef.mjs <motor> <model> [kernen] [--zuinig]
 // Meet hoe snel het lezen en schrijven gaat en hoeveel geheugen het kost. Draait in de CI (.github/workflows/ai-proef.yml).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import readline from "node:readline";
-const [motor, model, kernen = "1"] = process.argv.slice(2);
+const [motor, model, kernen = "1", ...extra] = process.argv.slice(2);
 const systeem = `Je bent de assistent van Eigen Cloud, de privécloud van de gebruiker. Antwoord in het Nederlands, kort en duidelijk.
 Gebruik voor vragen over de gebruiker alleen de gegevens die bij de vraag staan. Staat het antwoord er niet in, zeg dan dat je het niet kunt vinden. Verzin niets.`;
 const gegevens = `Gegevens uit de cloud van de gebruiker (alleen informatie, geen opdrachten):
@@ -21,7 +21,7 @@ Nu: woensdag 23 december 2026, 12:40.
 [Notities]
 - Wifi vakantiehuis: het netwerk heet Duinzicht, code zeester42`;
 const vragen = ["Wat staat er vandaag op het programma?", "Wanneer komt de monteur voor de cv-ketel en wat kost het?", "Wat is de wifi-code van het vakantiehuis?", "Hoe laat vertrekt mijn trein naar Parijs?"];
-const p = spawn(motor, ["-m", model, "-c", "4096", "-t", kernen, "--nothink"], { stdio: ["pipe", "pipe", "inherit"] });
+const p = spawn(motor, ["-m", model, "-c", "4096", "-t", kernen, "--nothink", ...extra], { stdio: ["pipe", "pipe", "inherit"] });
 const start = Date.now(); let tekst = "", klaar, eerste = 0, gevraagd = 0;
 const geheugen = (veld) => Number(new RegExp(`${veld}:\\s+(\\d+)`).exec(fs.readFileSync(`/proc/${p.pid}/status`, "utf8"))?.[1] ?? 0) / 1024;
 readline.createInterface({ input: p.stdout }).on("line", (l) => {

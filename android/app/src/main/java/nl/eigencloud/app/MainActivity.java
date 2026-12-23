@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.addJavascriptInterface(new Phone(), "EigenPhone");
+        Assistent.get(this).melder(this::event);
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, disposition, mime));
         if (b != null) { preset = b.getString("preset"); presetTried = b.getBoolean("presetTried"); web.restoreState(b); }
         else open(getIntent());
@@ -677,5 +678,24 @@ public final class MainActivity extends Activity {
                 web.loadUrl(Assets.ORIGIN + "/start.html");
             });
         }
+
+        // De assistent op deze telefoon (Assistent.java); antwoorden komen terug als gebeurtenis "ai".
+        @JavascriptInterface
+        public String aiInfo() { return trusted() ? Assistent.get(MainActivity.this).info() : "null"; }
+
+        @JavascriptInterface
+        public void aiOphalen(String id) { if (trusted()) Assistent.get(MainActivity.this).ophalen(id); }
+
+        @JavascriptInterface
+        public void aiWeg(String id) { if (trusted()) Assistent.get(MainActivity.this).weg(id); }
+
+        @JavascriptInterface
+        public void aiWifi(boolean alleen) { if (trusted()) Assistent.get(MainActivity.this).wifi(alleen); }
+
+        @JavascriptInterface
+        public void aiVraag(int nr, String json) { if (trusted() && json != null && json.length() < 200_000) Assistent.get(MainActivity.this).vraag(nr, json); }
+
+        @JavascriptInterface
+        public void aiStop() { if (trusted()) Assistent.get(MainActivity.this).stop(); }
     }
 }

@@ -372,6 +372,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .ai-begin > .ic { width: 30px; height: 30px; color: var(--accent); }
 .ai-begin h3, .ai-begin p { margin: 0; }
 .ai-begin .voorbeeld { min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--sunk); text-align: left; }
+#tab-assistent .files-head a { color: inherit; }
 .ai-balk { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
 .ai-balk i { display: block; height: 100%; background: var(--accent); }
 .ai-invoer { flex: none; display: flex; align-items: flex-end; gap: 8px; }

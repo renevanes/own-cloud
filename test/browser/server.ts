@@ -4,6 +4,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
+process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
 const { db } = await import("../../src/db.js");
@@ -47,6 +48,12 @@ app.post("/__test/many-faces", async () => {
   return { ok: true };
 });
 app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
+// De assistent met een nagebootste motor: het model lijkt opgehaald.
+const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");
+app.post("/__test/assistent", async () => {
+  fs.mkdirSync(path.dirname(modelPad(MODELLEN[0])), { recursive: true }); fs.writeFileSync(modelPad(MODELLEN[0]), ""); fs.truncateSync(modelPad(MODELLEN[0]), MODELLEN[0].grootte);
+  kiesModel(MODELLEN[0].id); return { ok: true };
+});
 await app.listen({ port: 4137, host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", () => void close()); process.on("SIGINT", () => void close());
