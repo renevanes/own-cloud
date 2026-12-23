@@ -8,6 +8,8 @@ Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op 
 | **Agenda en contacten** | Meerdere agenda's, terugkerende afspraken, herinneringen, `.ics` import/export, privé iCal-feed, contacten en CalDAV/CardDAV voor andere apps. Agenda's kunnen gedeeld worden. |
 | **Foto's** | Upload, thumbnails, EXIF/GPS, tijdlijn, favorieten, gedeelde albums, video's, ontdubbeling, kaart, handmatige tags en lokale tekstherkenning. |
 | **Bestanden** | Mappen, uploaden (ook hele mappen vanaf je computer), zoeken, verplaatsen en een prullenbak die na 30 dagen leeg gaat. Foto's, video's, muziek, tekst en pdf's bekijk je in de app. Offline bewaren wat je kiest. Papier scannen met je telefoon: de foto wordt rechtgezet en bewaard als pdf waarin je kunt zoeken (de tekst herkent je eigen server). Delen met iemand in je cloud, of met een link die verloopt en een wachtwoord kan hebben (staat uit tot de eigenaar het aanzet). Of als gewone map op Windows, Mac of Linux (WebDAV, `/dav/files/`, met een eigen app-wachtwoord). |
+| **Taken en notities** | Takenlijsten met datum, herhaling en een herinnering op je telefoon, en notities. Het beginscherm *Vandaag* zet je afspraken, taken en nieuwe mail bij elkaar. |
+| **Kluis** | Voor gevoelige bestanden en notities: alles wordt op je eigen apparaat versleuteld en is op de server niet te openen. Zie [TRUST.md](TRUST.md#kluis). |
 | **Overstappen** | Sleep je Google Takeout-zips in de browser: mail (met labels), agenda's en foto's (met Google's metadata en albums) komen er in één keer in. Hervat vanzelf na een verbroken verbinding. |
 | **Gezondheid** | Controleert elk kwartier je DNS, mailbeveiliging (SPF, DKIM, DMARC, reverse DNS), certificaat, back-ups en servers. Repareert wat kan zelf, en mailt je anders wat er moet gebeuren. |
 | **Bewaking en beheer** | In de app bij Meer, voor de eigenaar: hoe druk processor, geheugen en schijf het hebben (met verloop over 24 uur en 30 dagen), hoeveel procent van de tijd je cloud werkte en wanneer hij weg was, wat er op de achtergrond loopt, en knoppen voor een back-up, een back-uptest, bijwerken en opnieuw starten. Je telefoon waarschuwt als je cloud langer dan een half uur niet te bereiken is (`src/bewaking.ts`). |
@@ -119,7 +121,7 @@ Wil je geen cluster maar één server die je zelf beheert, dan kan dat ook. Je m
 
 ### 1. Server bij Hetzner
 
-1. Maak een Cloud-server: **CX22** of groter, Ubuntu 24.04, locatie Falkenstein/Nürnberg/Helsinki. Voor veel foto's: koppel een **Volume** (bijv. 500 GB) en zet `data/` daarop.
+1. Maak een Cloud-server: **CX23** of groter, Ubuntu 24.04, locatie Falkenstein/Nürnberg/Helsinki. Voor veel foto's: koppel een **Volume** (bijv. 500 GB) en zet `data/` daarop.
 2. **Poort 25 openzetten:** Hetzner blokkeert uitgaande poort 25 standaard bij nieuwe accounts. Vraag na je eerste betaalde factuur via de Cloud Console een *"Request to unblock port 25"* aan. Tot die tijd: zet `SMTP_RELAY` (bijv. Amazon SES) in `.env`.
 3. **Reverse DNS (PTR):** zet in de Cloud Console de reverse DNS van het IPv4-adres op `mail.jouwdomein.nl`. Zonder dit wordt je mail vaak als spam gezien.
 4. Installeer Docker:

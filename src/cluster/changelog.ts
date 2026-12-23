@@ -143,9 +143,6 @@ export function setTerm(db: DB, term: number) {
 export function setLease(db: DB, until: number) {
   db.prepare("UPDATE _repl_meta SET lease_until = ? WHERE id = 1").run(Math.floor(until));
 }
-export function getLease(db: DB): number {
-  return (db.prepare("SELECT lease_until FROM _repl_meta WHERE id = 1").get() as { lease_until: number }).lease_until;
-}
 
 /** Zorgt dat nieuwe lokale entries na `seq` doornummeren (na herstel of bij leiderwissel). */
 export function ensureSequence(db: DB, seq: number) {

@@ -18,7 +18,13 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 /** Een echte veeg met één vinger; met `los` false blijft de vinger op het scherm. */
 async function veeg(page: Page, regel: Locator, dx: number, los = true, dy = 0) {
-  const b = (await regel.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2, cdp = await page.context().newCDPSession(page);
+  const cdp = await page.context().newCDPSession(page); let x = 0, y = 0;
+  // Het scherm kan net verspringen (een lijst die binnenkomt, de balk over de gezondheid): zet de vinger pas neer als de regel stilstaat en daar ook echt ligt.
+  await expect(async () => {
+    await regel.click({ trial: true, timeout: 1000 });
+    const b = await regel.boundingBox(); expect(b).not.toBeNull(); x = b!.x + b!.width / 2; y = b!.y + b!.height / 2;
+    expect(await regel.evaluate((li, [x, y]) => li.contains(document.elementFromPoint(x, y)), [x, y])).toBe(true);
+  }).toPass({ timeout: 10_000 });
   const raak = (type: string, tx = 0, ty = 0) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: type === "touchEnd" ? [] : [{ x: tx, y: ty }] });
   await raak("touchStart", x, y);
   for (let i = 1; i <= 8; i++) await raak("touchMove", x + (dx * i) / 8, y + (dy * i) / 8);

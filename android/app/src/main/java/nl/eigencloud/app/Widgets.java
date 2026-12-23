@@ -137,6 +137,7 @@ final class Widgets {
         synchronized (NET) {
             int mijn;
             synchronized (STAND) { mijn = beurt; }
+            if (api.afgemeld()) return; // begonnen vóór het uitloggen
             verstuur(c, api, mijn);
             WidgetTekst w = tekst(c);
             Map<Long, String> kleur = new HashMap<>();
