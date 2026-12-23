@@ -114,6 +114,8 @@ const need = (ok: unknown, what: string) => { if (!ok) throw new Error(what); };
 await startCloud();
 token = (await (await fetch(`${BASE}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: PASSWORD }) })).json()).token;
 adb("install", "-r", apk);
+// De telefoon zelf staat op Engels en de app volgt dat; deze proef leest de Nederlandse schermen.
+sh(`cmd locale set-app-locales ${PKG} --user 0 --locales nl-NL`);
 adb("reverse", `tcp:${PORT}`, `tcp:${PORT}`);
 sh("settings put system screen_off_timeout 1800000; svc power stayon true");
 [device] = await _android.devices();
