@@ -995,7 +995,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -1029,6 +1029,7 @@ function renderMeer() {
       owner ? sec("gebruikers", "Gebruikers") : "",
       owner ? sec("bewaking", "Bewaking en beheer", "Drukte, onderbrekingen en onderhoud") : "",
       me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
+      owner ? sec("soevereiniteit", "Soevereiniteit", "Wie macht heeft over je cloud") : "",
       owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",

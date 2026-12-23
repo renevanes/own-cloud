@@ -35,7 +35,8 @@ public class KeyCheckTest {
 
     static boolean onlyReads(FakeApi api) {
         synchronized (api.calls) {
-            for (FakeApi.Call c : api.calls) if (!"GET".equals(c.method) && !"HEAD".equals(c.method)) return false;
+            // Logging in at Azure and Google is a POST for a token; that changes nothing.
+            for (FakeApi.Call c : api.calls) if (!"GET".equals(c.method) && !"HEAD".equals(c.method) && !c.path.matches("(/[^/]+/oauth2/v2\\.0)?/token")) return false;
         }
         return true;
     }
@@ -55,6 +56,11 @@ public class KeyCheckTest {
                 Endpoints.DESEC = api.base() + "/api/v1";
                 Endpoints.EXOSCALE = api.base() + "/v2";
                 Endpoints.OVH = api.base() + "/1.0";
+                Endpoints.AWS = Endpoints.AZURE_LOGIN = Endpoints.AZURE = api.base();
+                Endpoints.AZURE_PRICES = api.base() + "/api/retail/prices";
+                Endpoints.GOOGLE_TOKEN = api.base() + "/token";
+                Endpoints.GOOGLE = api.base() + "/compute/v1";
+                String privateKey = GroteCloudsTest.pem(GroteCloudsTest.rsa());
 
                 // ── Per provider: exactly the same list as TypeScript ──
                 for (Object sc : scenarios) {
@@ -62,13 +68,16 @@ public class KeyCheckTest {
                     serve(api, Json.map(sc, "routes"));
                     Adapters.Adapter a = Adapters.get(Json.str(sc, "adapter"));
                     Map<String, Object> fields = Json.copy(Json.map(sc, "fields"));
+                    // Google: the key file is an object in the fixture; the private key is made here.
+                    Map<String, Object> account = Json.map(fields, "serviceAccount");
+                    if (account != null) { account.put("private_key", privateKey); fields.put("serviceAccount", Json.stringify(account)); }
                     List<Object> got = "servers".equals(Json.str(sc, "kind")) ? a.servers.check.check(fields)
                             : a.dns.check.check(fields, Json.str(sc, "zone") == null ? "" : Json.str(sc, "zone"));
                     T.eq(Json.stringify(Json.path(sc, "expect")), Json.stringify(got), name);
                     T.check(onlyReads(api), name + ": only reading requests");
                     T.check(!api.calls.toString().contains("undefined"), name + ": " + api.calls);
                 }
-                for (String id : new String[] {"scaleway", "hetzner", "upcloud", "exoscale", "ovh"}) T.check(Adapters.get(id).servers.check != null, id + " has a servers check");
+                for (String id : new String[] {"scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"}) T.check(Adapters.get(id).servers.check != null, id + " has a servers check");
                 for (String id : new String[] {"desec", "scaleway", "hetzner", "exoscale", "ovh"}) T.check(Adapters.get(id).dns.check != null, id + " has a DNS check");
 
                 // ── OVH rules with * ──

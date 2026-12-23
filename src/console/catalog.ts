@@ -1,5 +1,5 @@
 /**
- * Catalogus van Europese aanbieders voor de installatie-assistent — afgeleid uit de registry
+ * Catalogus van aanbieders (datacenters in Europa) voor de installatie-assistent — afgeleid uit de registry
  * (src/cluster/adapters.ts). Formaten en prijzen worden waar mogelijk live bij de aanbieder opgehaald.
  * Alles hier is pure data en gaat ook als catalog.json naar de Android-app (scripts/export-catalog.ts).
  */

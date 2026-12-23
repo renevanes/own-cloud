@@ -69,7 +69,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     if (q.prullenbak) where.push("trash_root = id");
     else {
       where.push("deleted_at IS NULL");
-      if (term) { where.push("name LIKE ? ESCAPE '\\'"); params.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`); }
+      if (term) { where.push("(name LIKE ? ESCAPE '\\' OR id IN (SELECT file_id FROM file_text t WHERE t.user_id = files.user_id AND t.sha256 = files.sha256 AND instr(plat(t.text), plat(?))))"); params.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`, term); }
       else { liveFolder(me, parent); where.push("COALESCE(parent_id, 0) = ?"); params.push(parent ?? 0); }
     }
     if (q.mappen) where.push("is_folder = 1");

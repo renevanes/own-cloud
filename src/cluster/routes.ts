@@ -67,6 +67,7 @@ export function clusterRoutes(app: FastifyInstance) {
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),
+      dns: svc.cfg.dns.map((d) => d.type),
       blobQueue: svc.blobQueueLength(),
       recovery: svc.recoveryInfo(),
       monthlyCost: nodes.filter((n) => n.status !== "removed" && n.status !== "failed").reduce((a, n) => a + (n.monthly_cost ?? 0), 0),

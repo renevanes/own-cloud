@@ -10,6 +10,11 @@ export const CITIES = {
   "scaleway/nl-ams-1": [4.9, 52.37], "scaleway/nl-ams-2": [4.75, 52.3], "scaleway/nl-ams-3": [5.05, 52.42], "scaleway/fr-par-1": [2.35, 48.86], "scaleway/fr-par-2": [2.25, 48.8], "scaleway/pl-waw-1": [21, 52.23],
   "hetzner/fsn1": [12.37, 50.48], "hetzner/nbg1": [11.08, 49.45], "hetzner/hel1": [24.94, 60.17],
   "upcloud/nl-ams1": [4.95, 52.35], "upcloud/de-fra1": [8.68, 50.11], "upcloud/fi-hel1": [24.9, 60.2], "upcloud/fi-hel2": [24.8, 60.25], "upcloud/se-sto1": [18.07, 59.33],
+  "aws/eu-central-1": [8.68, 50.11], "aws/eu-west-1": [-6.26, 53.35], "aws/eu-west-3": [2.35, 48.86], "aws/eu-north-1": [18.07, 59.33],
+  "azure/westeurope": [4.9, 52.7], "azure/belgiumcentral": [4.35, 50.85], "azure/germanywestcentral": [8.68, 50.11], "azure/francecentral": [2.35, 48.86], "azure/northeurope": [-6.26, 53.35], "azure/swedencentral": [17.14, 60.67],
+  "azure/denmarkeast": [12.57, 55.68], "azure/polandcentral": [21, 52.23], "azure/austriaeast": [16.37, 48.21], "azure/italynorth": [9.19, 45.46], "azure/spaincentral": [-3.7, 40.42],
+  "google/europe-west4-a": [6.83, 53.44], "google/europe-west4-b": [6.7, 53.38], "google/europe-west4-c": [6.95, 53.36], "google/europe-west1-b": [3.82, 50.45], "google/europe-west3-a": [8.68, 50.11],
+  "google/europe-west9-a": [2.35, 48.86], "google/europe-north1-a": [27.2, 60.57], "google/europe-central2-a": [21, 52.23], "google/europe-west8-a": [9.19, 45.46], "google/europe-southwest1-a": [-3.7, 40.42],
   "local/ams": [4.9, 52.37], "local/fra": [8.68, 50.11], "local/hel": [24.94, 60.17],
 };
 const HOME = [4.48, 51.92];

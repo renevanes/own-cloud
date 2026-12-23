@@ -1,0 +1,2 @@
+Papier scannen in Bestanden: maak een foto van een brief of bon, de app zet hem recht en bewaart hem als pdf. Meerdere bladzijden kan ook.
+Een scan vind je terug op de tekst die erin staat. Die tekst herkent je eigen server, er gaat niets naar buiten.

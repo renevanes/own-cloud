@@ -6,6 +6,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -30,6 +31,7 @@ type Route = { status: number; json?: unknown; text?: string };
 type Scenario = { name: string; adapter: string; kind: "servers" | "dns"; zone?: string; fields: Record<string, string>; routes: Record<string, Route>; expect: unknown[] };
 const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/key-checks.json", import.meta.url), "utf8")) as { scenarios: Scenario[] };
 
+const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
 const realFetch = globalThis.fetch;
 let seen: string[] = [];
 /** Nep-API uit de fixture: "METHODE pad?query" of "METHODE pad"; onbekend = 500. */
@@ -53,17 +55,20 @@ test("per aanbieder: het lijstje klopt precies (zelfde gegevens als de Java-test
   for (const sc of fixture.scenarios) {
     fake(sc.routes);
     const a = getAdapter(sc.adapter)!;
+    // Google: het sleutelbestand staat als object in de fixture; de privésleutel maken we hier ter plekke.
+    const account = sc.fields.serviceAccount as unknown;
+    if (account && typeof account === "object") sc.fields = { serviceAccount: JSON.stringify({ ...account, private_key: privateKey }) };
     const checks = sc.kind === "servers" ? await a.servers!.check!(sc.fields) : await a.dns!.check!(sc.fields, sc.zone ?? "");
     assert.deepEqual(checks, sc.expect, sc.name);
-    assert.ok(seen.every((r) => /^(GET|HEAD) /.test(r)), `${sc.name}: alleen lezen (${seen.join(", ")})`);
+    assert.ok(seen.every((r) => /^(GET|HEAD) |^POST (\/[^/]+\/oauth2\/v2\.0)?\/token$/.test(r)), `${sc.name}: alleen lezen (en inloggen) (${seen.join(", ")})`);
     for (const r of seen) assert.ok(!r.includes("undefined"), `${sc.name}: ${r}`);
     covered.add(`${sc.adapter}/${sc.kind}`);
   }
-  for (const k of ["hetzner/servers", "hetzner/dns", "scaleway/servers", "scaleway/dns", "upcloud/servers", "exoscale/servers", "exoscale/dns", "ovh/servers", "ovh/dns", "desec/dns"]) assert.ok(covered.has(k), k);
+  for (const k of ["hetzner/servers", "hetzner/dns", "scaleway/servers", "scaleway/dns", "upcloud/servers", "exoscale/servers", "exoscale/dns", "ovh/servers", "ovh/dns", "desec/dns", "aws/servers", "azure/servers", "google/servers"]) assert.ok(covered.has(k), k);
 });
 
 test("elke aanbieder met servers of DNS heeft een eigen controle", () => {
-  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh"]) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
+  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"]) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
   for (const id of ["desec", "scaleway", "hetzner", "exoscale", "ovh"]) assert.equal(typeof getAdapter(id)!.dns!.check, "function", id);
 });
 

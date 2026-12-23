@@ -13,6 +13,7 @@ import { getUser } from "./users.js";
 import { calendarAccessSql, photoAccessSql } from "./sharing.js";
 import { mijnPostvakken } from "./postvakken/toegang.js";
 import { sharedWith } from "./bestanden/delen.js";
+import { herkendeTekst, NAAM_OF_TEKST } from "./bestanden/scannen.js";
 import { pathOf, type FileRow } from "./bestanden/store.js";
 import { view } from "./bestanden/routes.js";
 import { parseDay } from "./taken/store.js";
@@ -100,7 +101,7 @@ zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woor
 /** Alles in mappen en bestanden die een ander met deze gebruiker deelt; de prullenbak van de eigenaar telt niet mee. */
 const BESTANDEN = `WITH RECURSIVE gedeeld(id) AS (SELECT value FROM json_each(?) UNION SELECT f.id FROM files f JOIN gedeeld g ON f.parent_id = g.id WHERE f.deleted_at IS NULL)`;
 zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorden, aantal, vanaf) {
-  const wortels = sharedWith(me, "accepted").map((f) => f.id), w = perWoord("instr(plat(name), ?)", woorden);
+  const wortels = sharedWith(me, "accepted").map((f) => f.id), w = perWoord(NAAM_OF_TEKST, woorden);
   const van = `FROM files WHERE deleted_at IS NULL AND (user_id = ? OR id IN (SELECT id FROM gedeeld)) AND ${w.sql}`, params = [JSON.stringify(wortels), me, ...w.params];
   const totaal = db.prepare(`${BESTANDEN} SELECT COUNT(*) ${van}`).pluck().get(...params) as number;
   const rijen = db.prepare(`${BESTANDEN} SELECT * ${van} ORDER BY is_folder DESC, updated DESC, id DESC LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as FileRow[];
@@ -110,7 +111,10 @@ zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorde
     const zichtbaar = eigen ? pad : wortel < 0 ? [] : pad.slice(wortel);
     const plek = zichtbaar.map((p) => p.name).join(" / ");
     const los = !eigen && !zichtbaar.length;
-    return { ...view(f), map: zichtbaar.at(-1)?.id ?? null, id: f.id, titel: f.name, gedeeld: !eigen, los, sub: [plek ? `in ${plek}` : "", eigen ? "" : `van ${getUser(f.user_id)?.name ?? ""}`].filter(Boolean).join(" · "), datum: f.is_folder ? null : f.updated };
+    // Een scan die op zijn inhoud is gevonden: laat de regel zien waar het woord in staat.
+    const buiten = f.is_folder ? undefined : woorden.find((x) => !plat(f.name).includes(x));
+    const regel = buiten && herkendeTekst(f.id).split("\n").find((r) => plat(r).includes(buiten));
+    return { ...view(f), map: zichtbaar.at(-1)?.id ?? null, id: f.id, titel: f.name, gedeeld: !eigen, los, sub: [plek ? `in ${plek}` : "", eigen ? "" : `van ${getUser(f.user_id)?.name ?? ""}`].filter(Boolean).join(" · "), ...(regel ? { tekst: regel.trim().slice(0, 160) } : {}), datum: f.is_folder ? null : f.updated };
   }) };
 } });
 

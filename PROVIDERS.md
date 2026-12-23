@@ -13,9 +13,15 @@ Standaard zitten erin:
 | UpCloud | 🇫🇮 | ✓ Amsterdam, Frankfurt, Helsinki, Stockholm | ✓ (eigen endpoint) | — (heeft geen DNS) | — | — |
 | Exoscale | 🇨🇭 | ✓ Genève, Zürich, Frankfurt, München, Wenen, Sofia | ✓ (SOS) | ✓ | ✓ | — (geen prijs-API) |
 | OVHcloud | 🇫🇷 | ✓ Gravelines, Straatsburg, Frankfurt, Warschau, Londen | ✓ | ✓ | — | ✓ (openbare catalogus) |
+| Amazon Web Services | 🇺🇸 | ✓ Frankfurt, Dublin, Parijs, Stockholm | ✓ (S3) | — | — | — (alleen dollars) |
+| Microsoft Azure | 🇺🇸 | ✓ Nederland, Brussel, Frankfurt, Parijs, Dublin, Gävle, Kopenhagen, Warschau, Wenen, Milaan, Madrid | — (geen S3) | — | — | ✓ (openbare prijslijst) |
+| Google Cloud | 🇺🇸 | ✓ Eemshaven (3 zones), Saint-Ghislain, Frankfurt, Parijs, Hamina, Warschau, Milaan, Madrid | ✓ (via S3) | — | — | — (alleen per onderdeel) |
 | deSEC | 🇩🇪 | — | — | ✓ (gratis) | — | — |
 | Openprovider | 🇳🇱 | — | — | ✓ (voor domeinen die daar staan) | — | — |
 | Eigen opslag | — | — | ✓ (NAS, MinIO, Garage) | — | — | — |
+
+Het land is dat van het moederbedrijf. AWS, Azure en Google staan er met alleen hun datacenters in de EU, maar het zijn
+Amerikaanse bedrijven: ook voor gegevens in Europa kan Amerikaans recht gelden.
 
 Een cloud mag aanbieders mengen: servers bij de een, de back-up bij een ander, de DNS bij een derde. Hoe meer
 landen en aanbieders, hoe beter je cloud een grote storing overleeft.
@@ -94,7 +100,8 @@ Afspraken waar een adapter zich aan houdt:
 - **Cloud-init.** `userData` is een shellscript (cloud-init). Het bevat geen geheimen. Moet de API het in base64,
   dan codeert de adapter het.
 - **Firewall.** De server zet zelf zijn firewall (ufw). Laat de aanbieder standaard niets binnen (zoals Exoscale),
-  dan maakt de adapter een regel die alles doorlaat en laat het filteren aan de server. Kan de aanbieder er een eigen
+  dan maakt de adapter een regel die alles doorlaat (Exoscale) of alleen de poorten van Eigen Cloud (AWS, Azure en
+  Google: `OPEN_PORTS` in `adapters/http.ts`, TCP 25, 80, 443, 465, 993 en 7946) en doet de server de rest. Komt er een poort bij, pas die lijst dan aan. Kan de aanbieder er een eigen
   firewall voor zetten, dan regelt `protect(serverId, poorten)` dat (nu UpCloud); de leider houdt hem bij (`src/cluster/firewall.ts`).
 - **DNS-waarden** komen in zonebestand-notatie: A/AAAA een adres, MX `10 mail.voorbeeld.nl.`, TXT tussen
   aanhalingstekens (lang: `"…" "…"`). Een lege lijst haalt de records weg. Zet records alleen als ze anders zijn.
@@ -120,7 +127,7 @@ in de app `Costs.java`):
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
   opgehaald. Ontbreekt die, dan vraagt de leider hem zelf op, hooguit eens per dag. UpCloud geeft centen per uur (`/price`);
-  een maand is hooguit 672 uur. Geen prijs (Exoscale, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
+  een maand is hooguit 672 uur. Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
   `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). UpCloud rekent per
@@ -151,6 +158,8 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 | Exoscale | onbekend: de prijs wordt op de pagina met JavaScript geladen (prijzen zijn excl. btw) | [exoscale.com/pricing](https://www.exoscale.com/pricing/) |
 | OVHcloud | onbekend: prijslijst niet op te halen | [ovhcloud.com/nl/public-cloud/prices](https://www.ovhcloud.com/nl/public-cloud/prices/) |
 | UpCloud | € 5 per aangebroken 250 GB (`priceStep`, nagekeken op 23-12-2026) | [upcloud.com/pricing](https://upcloud.com/pricing/) |
+| AWS (S3) | onbekend: de prijslijst is in dollars | [aws.amazon.com/s3/pricing](https://aws.amazon.com/s3/pricing/) |
+| Google Cloud | onbekend: de prijslijst is in dollars | [cloud.google.com/storage/pricing](https://cloud.google.com/storage/pricing) |
 | Eigen opslag | onbekend (geen aanbieder) | |
 
 Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceInfo` met datum en bron).
@@ -180,9 +189,11 @@ Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceI
    verwachte lijstjes in `test/fixtures/key-checks.json`: die gegevens gebruiken de TS-test
    (`test/key-check.test.ts`) én de Java-test (`KeyCheckTest`), zodat console en app precies hetzelfde laten zien.
    Probeer het daarna met een echt account (zie "Testen met een echt account").
-6. **Hier documenteren.** Voeg je aanbieder toe aan de tabel bovenaan en schrijf een stukje zoals hieronder: welke
+6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
+   datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md.
+7. **Hier documenteren.** Voeg je aanbieder toe aan de tabel bovenaan en schrijf een stukje zoals hieronder: welke
    sleutel en rechten, beperkingen, en wat je níet tegen een echt account hebt kunnen testen.
-7. **Pull request** zoals in CONTRIBUTING.md: `npm run typecheck`, `npm test`.
+8. **Pull request** zoals in CONTRIBUTING.md: `npm run typecheck`, `npm test`.
 
 ## Testen met een echt account
 
@@ -204,11 +215,14 @@ niets aangemaakt of gewijzigd en geheimen worden niet afgedrukt. Exitcode 1 als 
 | UpCloud | `UPCLOUD_TOKEN`, of `UPCLOUD_USERNAME` en `UPCLOUD_PASSWORD` |
 | Exoscale (servers, DNS) | `EXOSCALE_KEY`, `EXOSCALE_SECRET` |
 | OVHcloud (servers, DNS) | `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY`, voor servers ook `OVH_PROJECT` |
+| AWS (servers) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Azure (servers) | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SUBSCRIPTION_ID` |
+| Google Cloud (servers) | `GOOGLE_SERVICE_ACCOUNT` (inhoud van het sleutelbestand) |
 | deSEC (DNS) | `DESEC_TOKEN` |
 | S3-opslag (elke aanbieder) | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, optioneel `S3_REGION`, `S3_BUCKET` |
 | Zone voor DNS | `DOMAIN` (anders alleen "zones bekijken") |
 
-Wat elke controle gebruikt (allemaal GET):
+Wat elke controle gebruikt (allemaal GET; bij Azure en Google vooraf één POST om in te loggen):
 
 | Aanbieder | Verzoeken | Wat `?` blijft |
 |---|---|---|
@@ -217,6 +231,9 @@ Wat elke controle gebruikt (allemaal GET):
 | UpCloud | `/1.3/account`, `/1.3/server`, `/1.3/plan`, `/1.3/price`, `/1.3/account/billing/summary/<maand>` | rechten (API-tokens hebben altijd API-toegang; wat ze mogen laat de API niet zien) |
 | Exoscale | `/v2/instance`, `/v2/instance-type`, `/v2/dns-domain`, `/v2/api-key/{sleutel}` → `/v2/iam-role/{id}` (policy per dienst `compute`/`dns`: allow, deny of rules) | rechten bij een rol met eigen regels (CEL), of als de sleutel IAM niet mag lezen; een nog niet aangemaakte zone |
 | OVHcloud | `/auth/time`, `/auth/currentCredential` (status en rechtenregels van de sleutel), `/cloud/project/{id}`, `…/instance`, `…/flavor?region=GRA11`, `/domain/zone/{zone}` | niets: de rechten staan in de sleutel zelf |
+| AWS | EC2 `DescribeInstances`, `DescribeInstanceTypes` | rechten: blijken bij het starten |
+| Azure | `/resourcegroups`, `Microsoft.Compute/skus`, `Microsoft.Authorization/permissions` | rechten bij een eigen, beperkte rol |
+| Google Cloud | `aggregated/instances`, `machineTypes` | rechten: blijken bij het starten |
 | deSEC | `/domains/`, `/domains/{zone}/` | rechten: wat een token mag schrijven ziet alleen een token met beheerrechten; een nog niet toegevoegd domein |
 
 ## Per aanbieder
@@ -319,6 +336,50 @@ Wat elke controle gebruikt (allemaal GET):
   de eenheid van `ram` bij formaten (wij gaan uit van GB, zoals bij `d2-2` = 2 GB), de prijs-eenheid in de catalogus
   (wij gaan uit van 1/100.000.000 euro), of `createToken` herhaalde parameters in de link accepteert, en of de
   record-API TXT-waarden mét aanhalingstekens teruggeeft (zo niet, dan zet de adapter ze bij elke ronde opnieuw).
+
+### Amazon Web Services (Verenigde Staten)
+
+- **Servers**: EC2 Query API (versie 2016-11-15, Signature V4) in `eu-central-1` (Frankfurt), `eu-west-1` (Dublin),
+  `eu-west-3` (Parijs) en `eu-north-1` (Stockholm): de regio's in de EU die in elk account aanstaan. Formaten `t3` en
+  `m7i`, het nieuwste Ubuntu 24.04 van Canonical, een versleutelde schijf van 25 GB; tags `cluster`, `node`, `kind`. Bij `t3`
+  staat "unlimited" uit, zodat drukte geen extra rekening geeft. Een opstartscript boven 16 KB gaat ingepakt mee (cloud-init pakt het uit).
+- **Netwerk**: het standaardnetwerk (default VPC) van de regio, met één security group **eigen-cloud**.
+- **Opslag**: S3 in dezelfde regio's.
+- **Sleutel**: IAM → gebruiker met `AmazonEC2FullAccess` (en `AmazonS3FullAccess` voor opslag) → toegangssleutel. Krapper kan
+  voor servers ook, met precies deze rechten: `ec2:DescribeInstances`, `DescribeInstanceTypes`, `DescribeImages`, `DescribeVpcs`,
+  `DescribeSecurityGroups`, `CreateSecurityGroup`, `AuthorizeSecurityGroupIngress`, `RunInstances`, `TerminateInstances` en `CreateTags`.
+- **Beperkingen**: prijzen alleen in dollars, dus "prijs onbekend"; geen DNS en geen reverse DNS via de adapter; uitgaande poort 25
+  is dicht tot je AWS vraagt hem open te zetten (gebruik een relay).
+- **Niet tegen een echt account getest.** Wel tegen moto (een nagebouwde EC2), en de ondertekening is gelijk aan die van botocore.
+
+### Microsoft Azure (Verenigde Staten)
+
+- **Servers**: Azure Resource Manager in elf regio's in de EU. Elke server krijgt een eigen resourcegroep
+  `eigen-cloud-<cluster>-<node>` met netwerk, firewall, vast IPv4-adres, schijf (32 GB) en server, in één keer gemaakt met een
+  sjabloon. Weghalen is de groep weghalen, dus er blijft niets achter dat geld kost. De adapter raakt nooit andere groepen aan.
+- **Formaten**: `Basv2` (gedeelde processor) en `Dasv5`, voor zover je abonnement ze in die regio mag gebruiken.
+- **Prijzen**: de openbare prijslijst in euro (`prices.azure.com`, zonder sleutel): uurprijs × 730, plus het IP-adres en de
+  schijf (samen ongeveer € 5,55 per maand, vast bedrag in de code, 23-12-2026). Verkeer telt niet mee.
+- **Opslag**: geen. Azure Blob Storage praat geen S3; kies voor opslag een andere aanbieder.
+- **Sleutel**: Microsoft Entra ID → App-registraties → nieuwe registratie met een clientgeheim; geef de app op het abonnement de
+  rol *Inzender* (Contributor). Een clientgeheim verloopt na hooguit twee jaar: daarna kan de cloud geen servers meer maken of
+  vervangen tot je een nieuw geheim invult.
+- **Beperkingen**: uitgaande poort 25 is bij de meeste abonnementen altijd dicht (gebruik een relay); geen DNS en geen reverse DNS.
+- **Niet tegen een echt account getest**: het hele sjabloon, de prijsfilter op `productName`, en hoe lang een uitrol duurt
+  (de adapter wacht tot 10 minuten).
+
+### Google Cloud (Verenigde Staten)
+
+- **Servers**: Compute Engine v1 in Nederland (drie zones in de Eemshaven), België, Frankfurt, Parijs, Finland, Warschau, Milaan en
+  Madrid. Formaten `e2`, Ubuntu 24.04, 25 GB schijf; labels `cluster`, `node`, `kind`. De server zelf krijgt geen rechten in het project.
+- **Netwerk**: het standaardnetwerk `default`, met één firewallregel **eigen-cloud** die alleen voor onze servers geldt.
+- **Opslag**: Cloud Storage via het S3-adres `https://storage.googleapis.com`, met HMAC-sleutels (Cloud Storage → Instellingen →
+  Interoperabiliteit). Dat is een andere sleutel dan die voor de servers.
+- **Sleutel**: zet de Compute Engine API aan, maak een serviceaccount met de rol *Compute-beheerder* en plak het hele
+  sleutelbestand (JSON). Sommige organisaties verbieden zulke sleutels; dan moet de beheerder ze toestaan.
+- **Beperkingen**: prijzen alleen per onderdeel, dus "prijs onbekend"; uitgaande poort 25 is altijd dicht (gebruik een relay); geen
+  DNS en geen reverse DNS via de adapter.
+- **Niet tegen een echt account getest**: servers, en de opslag met versiebeheer en object-lock via het S3-adres.
 
 ### deSEC (Duitsland, alleen DNS)
 

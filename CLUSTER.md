@@ -1,6 +1,6 @@
-# De slak — Eigen Cloud over meerdere Europese aanbieders
+# De slak — Eigen Cloud over meerdere aanbieders in Europa
 
-Eigen Cloud kan als **cluster** draaien: verspreid over meerdere soevereine Europese aanbieders, met automatische failover, zelfherstel, versleutelde back-ups, en de mogelijkheid om te **verhuizen**, te **vermenigvuldigen** en te **slapen**. Je richt het in met de **beheerconsole** (`npm run beheer`, zie de README) en bestuurt het daarna vanuit de app (tab **🐌 Waar draai ik**) of de console. De CLI `eigen` blijft beschikbaar voor wie dat prettig vindt.
+Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in Europa, met automatische failover, zelfherstel, versleutelde back-ups, en de mogelijkheid om te **verhuizen**, te **vermenigvuldigen** en te **slapen**. Je richt het in met de **beheerconsole** (`npm run beheer`, zie de README) en bestuurt het daarna vanuit de app (tab **🐌 Waar draai ik**) of de console. De CLI `eigen` blijft beschikbaar voor wie dat prettig vindt.
 
 ```
             ┌──────────── DNS (deSEC + 2e aanbieder) ────────────┐
@@ -74,8 +74,8 @@ npm run eigen -- init eigen jouwdomein.nl     # maakt eigen.json + hoofdsleutel 
 
 Vul in `eigen.json` in:
 
-- **stores**: maak buckets aan bij minstens 2 aanbieders in 2 landen (S3-compatibel: Hetzner Object Storage, Scaleway, UpCloud, OVH, Exoscale). Zet bij de back-up-bucket **versiebeheer + object-lock** aan.
-- **providers**: inloggegevens per aanbieder (Hetzner, Scaleway, UpCloud, Exoscale, OVHcloud; velden per aanbieder in [PROVIDERS.md](PROVIDERS.md)). Test ze met `npm run eigen -- provider-test hetzner`.
+- **stores**: maak buckets aan bij minstens 2 aanbieders in 2 landen (S3-compatibel: Hetzner Object Storage, Scaleway, UpCloud, OVH, Exoscale, AWS, Google Cloud). Zet bij de back-up-bucket **versiebeheer + object-lock** aan.
+- **providers**: inloggegevens per aanbieder (Hetzner, Scaleway, UpCloud, Exoscale, OVHcloud, AWS, Azure, Google Cloud; velden per aanbieder in [PROVIDERS.md](PROVIDERS.md)). Test ze met `npm run eigen -- provider-test hetzner`.
 - **dns**: deSEC-token (gratis, Berlijn), of DNS bij Hetzner, Scaleway, Exoscale of OVHcloud (`type` = id van de aanbieder; overige sleutels in `fields`). Zet bij je registrar de NS-records van die aanbieder (en eventueel een tweede).
 - **policy.placement**: waar nodes mogen komen, op volgorde van voorkeur. Het voorbeeld spreidt over NL (Scaleway Amsterdam), DE (Hetzner) en FI (UpCloud/Hetzner Helsinki).
 - **appEnv**: `SMTP_RELAY` (aanbevolen, zie hieronder).
@@ -196,7 +196,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 
 ## Eerlijk over de grenzen
 
-- **Live API's niet getest.** De adapters voor Hetzner, Scaleway, UpCloud, Exoscale en OVHcloud (zie [PROVIDERS.md](PROVIDERS.md)) volgen de API-documentatie en zijn getest tegen nagebootste API's, niet tegen echte accounts. Begin met `provider-test` en één handmatige `spawn` per aanbieder. De S3-client is getest tegen de officiële AWS-testvector en een S3-server (moto).
+- **Live API's niet getest.** De adapters voor Hetzner, Scaleway, Exoscale, OVHcloud, AWS, Azure en Google Cloud (zie [PROVIDERS.md](PROVIDERS.md)) volgen de API-documentatie en zijn getest tegen nagebootste API's, niet tegen echte accounts. Begin met `provider-test` en één handmatige `spawn` per aanbieder. De S3-client is getest tegen de officiële AWS-testvector en een S3-server (moto).
 - **Mailreputatie.** Elke nieuwe server heeft een nieuw IP-adres. Bij Hetzner moet je poort 25 laten openzetten, en ook andere aanbieders blokkeren die vaak standaard. Gebruik daarom `SMTP_RELAY` (bijv. Scaleway TEM, Frans) voor uitgaande mail: dan maakt verhuizen niets uit voor je bezorging.
 - **DNS-01-certificaten** vereisen het Caddy-image uit `Dockerfile.caddy` (modules `caddy-dns/desec`, `caddy-dns/hetzner/v2`, `caddy-dns/scaleway`, `caddy-dns/ovh` en, voor de Eigen Cloud Dienst, `caddy-dns/acmedns`). Alleen met DNS bij Exoscale gebruikt Caddy HTTP-01 (zie PROVIDERS.md). Controleer of je Hetzner-zone al naar de Cloud-API is gemigreerd.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.

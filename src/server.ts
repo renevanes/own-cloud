@@ -59,6 +59,7 @@ import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
+import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
@@ -191,6 +192,7 @@ export async function buildApp() {
   await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
+  await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
@@ -209,6 +211,8 @@ export async function buildApp() {
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
+  const scanTimer = setInterval(() => void drainScans().catch((e) => console.error("scans:", (e as Error).message)), 10_000);
+  scanTimer.unref(); app.addHook("onClose", async () => { clearInterval(scanTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
   const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);

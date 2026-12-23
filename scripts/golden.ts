@@ -26,6 +26,7 @@ import { hashPassword } from "../src/auth.js";
 import { isSecretField } from "../src/cluster/adapters.js";
 import { parseMx, unquoteTxt } from "../src/cluster/adapters/http.js";
 import { exoSign } from "../src/cluster/adapters/exoscale.js";
+import { azureTemplate } from "../src/cluster/adapters/azure.js";
 import { ovhSign } from "../src/cluster/adapters/ovh.js";
 import { ScalewayDns } from "../src/cluster/adapters/scaleway.js";
 
@@ -292,6 +293,7 @@ const signatures = {
 
 // Welke velden geheim zijn (maskeren in de console).
 const secretFields = [["ovh", "appKey"], ["ovh", "appSecret"], ["ovh", "consumerKey"], ["ovh", "projectId"], ["exoscale", "apiKey"], ["exoscale", "apiSecret"], ["scaleway", "secretKey"], ["scaleway", "projectId"],
+  ["aws", "accessKey"], ["aws", "secretKey"], ["azure", "tenantId"], ["azure", "clientSecret"], ["azure", "subscriptionId"], ["google", "serviceAccount"],
   ["hetzner", "token"], ["upcloud", "token"], ["desec", "token"], ["custom", "x"], ["local", "baseDir"], ["onbekend", "password"], ["onbekend", "Consumer"], ["onbekend", "naam"], ["hetzner", "image"]]
   .map(([adapter, key]) => ({ adapter, key, secret: isSecretField(adapter, key) }));
 globalThis.fetch = realFetch;
@@ -498,6 +500,7 @@ const out = {
   masterKey, derived, derived16, derived64, seals, sealJson: sealJsonOut, rpc, bootstrap,
   json, presign, sign, userData: userDataOut, caddyfile: caddyOut,
   pickSize: pickCases, presets, apiResponses, fetchSizes: fetchSizesOut, dnsFormat, scalewayDns, signatures, secretFields,
+  azureTemplate: azureTemplate({ cluster: "eigen", nodeId: "n-1", kind: "data", region: "westeurope", size: "Standard_B2als_v2", userData: "x" }, "ssh-rsa AAAA eigen-cloud", 32),
   sheets, sheetDateText: dateText, dates, checklists, pbkdf2, passwords, proofs, sampleConfig,
   aanbieder: aanbiederOut, lijstMerge: lijstCases, branchFor: branchCases, costs: costsOut, dienstUserData: dienstUserDataOut, dienstCheckScript: dienstCheckScript(), updaterScript: updaterScript(), cleanUrl: urlCases, smtpDisplay: smtpCases, bedrijf: bedrijfCases,
 };

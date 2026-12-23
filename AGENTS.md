@@ -7,7 +7,7 @@ Dit bestand is voor iedereen die hier code wijzigt: Claude, OpenAI Codex, andere
 ## Wat dit is
 
 Eigen Cloud: mail, agenda en foto's in eigen beheer (vervanger van Gmail/Google Agenda/Google Foto's), verspreid over
-Europese aanbieders. Onderdelen: de cloud zelf (`src/`, Node 22 + TypeScript + Fastify, SQLite met replicatie), de
+aanbieders in Europa. Onderdelen: de cloud zelf (`src/`, Node 22 + TypeScript + Fastify, SQLite met replicatie), de
 beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbieders (`src/broker` + `web-dienst/`),
 de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de
 Java-kern `android/core` doet in de app hetzelfde als de console in TypeScript). Achtergrond: README.md, ROLLEN.md,
@@ -36,6 +36,11 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 6. **Na publiceren** bouwt GitHub Actions de APK en de server-images en zet release `vX.Y` (met `Eigen-Cloud-vX.Y.apk`).
    Telefoons en servers werken zichzelf bij. Eén pijplijn tegelijk (`concurrency: release-publication`); snel
    achter elkaar publiceren kan, de laatste versie bevat altijd alles.
+   Voeg samen zodra je controles groen zijn; wacht niet op anderen of op een lopende uitgave. Wat er tijdens een uitgave
+   bij komt, gaat samen in één volgende versie.
+7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
+   nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
+   altijd helemaal (`ci.yml`). Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
 
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.
