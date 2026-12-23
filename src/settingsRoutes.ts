@@ -9,6 +9,7 @@ import * as health from "./health.js";
 import { runtime } from "./cluster/runtime.js";
 import { secondFactor } from "./security/account.js";
 import { checkRateLimit } from "./security/rateLimit.js";
+import { apparaat, noteer, waarschuw } from "./security/logboek.js";
 import { OUT_PER_DAY, OUT_PER_HOUR, keepMailOut, mailOutOpen } from "./mail/slot.js";
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
@@ -100,8 +101,11 @@ export function settingsRoutes(app: FastifyInstance) {
     if (!stored || !verifyPassword(req.body?.current ?? "", stored)) return reply.code(400).send({ error: "Je huidige wachtwoord klopt niet" });
     if (!secondFactor(id, req.body.code ?? "")) return reply.code(400).send({ error: "Vul een geldige tweede inlogcode of herstelcode in" });
     try { setUserPassword(id, req.body.next ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    const token = createToken(getUser(id)!);
+    const token = createToken(getUser(id)!, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
+    const ua = req.headers["user-agent"];
+    noteer(id, "wachtwoord", { ip: req.ip, ua });
+    waarschuw(id, "Je wachtwoord is gewijzigd", `Het wachtwoord van je cloud is gewijzigd met ${apparaat(ua)}. Andere apparaten moeten opnieuw inloggen.`);
     return { ok: true, token };
   });
 

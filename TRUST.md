@@ -50,3 +50,16 @@ kluis ook zonder deze software openen.
 Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails vereisen
 dat de actieve server de inhoud kan lezen. Een ander model met end-to-end versleuteling
 vereist een aparte productkeuze voor deze functies; alleen de kluis werkt zo.
+
+## Wie er inlogt en wie er aanklopt
+
+Elke gebruiker heeft een eigen beveiligingslogboek (*Meer → Veiligheidscheck*, `src/security/logboek.ts`): inloggen, mislukte
+pogingen, en wijzigingen aan wachtwoord, tweede stap, passkeys en app-wachtwoorden. Geprobeerde wachtwoorden staan er nooit in.
+Regels verdwijnen na 180 dagen. Een nieuw apparaat of een nieuw netwerk geeft een bericht in het eigen postvak; dat gaat nooit
+naar buiten.
+
+Te veel verkeerde pogingen vanaf één adres, of zoeken naar lekken van andere software, sluit dat adres een uur buiten, en bij
+herhaling langer (hooguit een dag, `src/security/blokkade.ts`). Dat geldt voor de app, agenda- en bestandskoppelingen, gedeelde
+links en mailprogramma's. Het bezorgen van mail door andere mailservers telt niet mee: anders kan een aanvaller hun adressen
+laten blokkeren. Wie in de app al is ingelogd, merkt niets. Kom je er zelf niet meer in, dan wist *Mijn cloud → herstarten* in
+GitHub alle blokkades.
