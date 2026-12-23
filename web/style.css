@@ -445,6 +445,38 @@ input[type=search]:focus { background-color: var(--panel); }
 .dlg h2, .dlg h3 { margin: 0; font-size: 20px; line-height: 1.25; }
 .dlg .row:has(> h2) { align-items: center; margin-bottom: 14px; }
 .dlg .error { margin: 0; }
+
+/* Beginnen met mail: de keuzes in een lege inbox, de wizard en het verhuisplan */
+.messages li.mailstart { display: block; cursor: default; padding: 12px 6px; }
+.mailstart h2 { font-size: 18px; margin: 0 0 12px; }
+.mailstart > p { margin: -6px 0 12px; }
+.mailstart .meer-group { margin-bottom: 8px; }
+.messages .mailstart .meer-group li { display: block; padding: 0; }
+.start-tegels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.start-tegel { display: grid; justify-items: start; align-content: start; justify-content: stretch; gap: 3px; min-height: 104px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); text-align: left; font-weight: 400; }
+.start-tegel:hover { border-color: var(--accent); }
+.start-tegel svg { color: var(--accent); margin-bottom: 5px; }
+.start-tegel b { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.start-tegel small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.start-meer { width: 100%; margin-top: 8px; background: var(--sunk); }
+.settings-sec[data-sec="mailstart"] > .meer-group, .settings-sec[data-sec="mailstart"] > h2 { margin-bottom: 12px; }
+@media (min-width: 901px) { [data-sec="mailstart"] .start-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mailstart-dlg > p, .mailstart-dlg .howto { margin: 0 0 12px; }
+.mailstart-dlg .howto a, .mailstart-dlg .start-plan a, .mailstart-dlg form a { color: var(--accent); }
+.mailstart-dlg p:empty { display: none; }
+.mailstart-dlg fieldset { border: 0; margin: 0; padding: 0; }
+.mailstart-dlg legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+.mailstart-dlg form p { margin: 0; }
+.mailstart-dlg .copyline { margin: 0 0 12px; }
+.start-plan { list-style: none; margin: 0 0 12px; padding: 0; }
+.start-plan li { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); }
+.start-plan li > span:last-child { display: grid; gap: 1px; }
+.start-plan b { font-weight: 500; } .start-plan .nu b { font-weight: 600; }
+.start-plan small { color: var(--muted); font-size: 13px; }
+.start-plan input, .start-plan .glyph { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; accent-color: var(--accent); }
+.start-plan .glyph { display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; color: var(--accent-ink); }
+.start-plan .nu .glyph { border-color: var(--accent); }
+.start-plan .af .glyph { background: var(--accent); border-color: var(--accent); }
 #composeForm textarea { height: min(280px, 36vh); }
 .postvak-keuze { width: 100%; min-height: 42px; margin-bottom: 10px; }
 .vak { display: inline-block; max-width: 40%; padding: 0 7px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; line-height: 1.5; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

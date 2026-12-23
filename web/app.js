@@ -317,6 +317,7 @@ function drawMessages() {
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${features.postvakken.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
+  if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
   features.selectie.bar();
 }
 
@@ -995,7 +996,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -1025,6 +1026,7 @@ function renderMeer() {
       row("Contacten", { icon: "contacten", href: "#contacten" }),
       row("Kluis", { icon: "slot", href: "/kluis/", sub: "Bestanden en notities die alleen jij kunt openen" }),
       has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
+      sec("mailstart", "Mail starten of verhuizen", "Nieuw adres, oude mail erbij of overstappen"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
       me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
@@ -1151,12 +1153,14 @@ async function initSettings() {
     $("#icalUrl").value = settings.icalUrl;
     $("#icalQr").innerHTML = await (await fetch("/api/settings/ical-qr")).text();
   } else $("#icalUrl").value = "Niet beschikbaar (geen agenda-token ingesteld)";
-  document.addEventListener("click", (e) => {
-    const id = e.target.closest("[data-copy]")?.dataset.copy;
-    if (id) { navigator.clipboard?.writeText($("#" + id).value); e.target.textContent = "Gekopieerd"; }
-  });
   initImport();
 }
+
+// Elke kopieerknop, ook in vensters buiten Instellingen.
+document.addEventListener("click", (e) => {
+  const id = e.target.closest("[data-copy]")?.dataset.copy;
+  if (id) { navigator.clipboard?.writeText($("#" + id).value); e.target.textContent = "Gekopieerd"; }
+});
 
 function initMailSettings() {
   const f = $("#mailForm");
@@ -1524,8 +1528,8 @@ async function uploadFile(file) {
 function initImport() {
   const dz = $("#dropzone");
   const take = async (files) => {
-    const list = [...files].filter((f) => /\.(zip|mbox|ics)$/i.test(f.name));
-    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .ics of .vcf).");
+    const list = [...files].filter((f) => /\.(zip|mbox|eml|ics|vcf)$/i.test(f.name));
+    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics of .vcf).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
     for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }

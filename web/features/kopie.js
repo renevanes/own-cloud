@@ -6,6 +6,32 @@ export const periodOptions = (days) => (PERIODS.some(([d]) => d === days) ? PERI
   .map(([d, label]) => `<option value="${d}"${d === days ? " selected" : ""}>${label}</option>`).join("");
 export const mapNaam = (path) => (path.toUpperCase() === "INBOX" ? "Inbox" : path);
 
+/** Wat je bij deze aanbieder moet invullen om te verbinden. */
+export const inlogVelden = (p, { esc, microsoftReady, host = "" }) => `${p.id === "anders" ? `<label>Mailserver<input name="host" required placeholder="imap.aanbieder.nl" value="${esc(host)}" spellcheck="false" autocapitalize="off"></label>` : ""}
+  ${p.login === "wachtwoord" ? '<label>Wachtwoord<input name="password" type="password" required autocomplete="new-password"></label>' : ""}
+  <small>${esc(p.help)}${p.link ? ` <a href="${esc(p.link.url)}" target="_blank" rel="noopener">${esc(p.link.label)}</a>` : ""}</small>
+  ${p.id === "microsoft" && !microsoftReady ? `<label>App-ID van Microsoft<input name="appId" required spellcheck="false" autocapitalize="off" placeholder="1a2b3c4d-1234-…">
+    <small>Eén keer nodig. Microsoft laat alleen aangemelde apps bij mail, en jouw cloud is nog niet aangemeld. <a href="https://entra.microsoft.com" target="_blank" rel="noopener">Aanmelden bij Microsoft</a>: App registrations → New registration, kies 'Any Entra ID Tenant + Personal Microsoft accounts', en zet daarna bij Authentication 'Allow public client flows' aan. Vul hier het Application (client) ID in.</small></label>` : ""}`;
+
+/** Wacht tot je bij Microsoft klaar bent; null als `bezig` intussen nee zegt. */
+export async function wachtOpMicrosoft(api, login, bezig) {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 3000));
+    if (!bezig()) return null;
+    try {
+      const d = await api(`/api/mail-kopie/microsoft/${login.login}`, { method: "POST", body: {} });
+      if (!bezig()) return null;
+      if (!d.waiting) return d;
+    } catch (e) {
+      if (e instanceof TypeError || e.status >= 500) continue; // even geen verbinding
+      if (!bezig()) return null;
+      throw e;
+    }
+  }
+}
+export const microsoftCode = (login, esc) => `<p>Open de site van Microsoft, vul deze code in en log in met het postvak dat je wilt kopiëren.</p>
+  <div class="copyline"><input id="msCode" readonly value="${esc(login.code)}" aria-label="Code"><button type="button" class="ghost" data-copy="msCode">Kopiëren</button></div>`;
+
 /** Mail kopiëren uit andere postvakken: Microsoft, iCloud, KPN, Ziggo en elke andere aanbieder met IMAP. */
 export function createKopie({ api, esc, section, postvakken }) {
   const root = section("mailkopie", "Andere mail kopiëren"), fold = {};
@@ -17,10 +43,10 @@ export function createKopie({ api, esc, section, postvakken }) {
   const visible = () => !root.hidden && !document.querySelector("#tab-instellingen").hidden;
   const source = (id) => data.sources.find((s) => s.id === id);
 
-  const word = (s) => (s.status.loginAgain ? "Opnieuw inloggen" : s.status.error ? "Lukt niet" : !s.on ? "Uit" : s.status.progress && s.status.progress.done >= s.status.progress.total ? "Bij" : "Bezig");
+  const word = (s) => (s.status.loginAgain ? "Opnieuw inloggen" : s.status.error ? "Lukt niet" : !s.on ? (s.status.finished ? "Klaar" : "Uit") : s.status.progress && s.status.progress.done >= s.status.progress.total ? "Bij" : "Bezig");
   function status(s) {
     const t = s.status, p = t.progress;
-    const line = !s.on ? (t.imported ? `Gestopt. ${mails(t.imported)} gekopieerd.` : "Kies hieronder wat je wilt kopiëren en zet het aan.")
+    const line = !s.on ? (t.finished ? `Klaar. ${mails(t.imported)} opgehaald, daarna gestopt. Je wachtwoord is gewist.` : t.imported ? `Gestopt. ${mails(t.imported)} gekopieerd.` : "Kies hieronder wat je wilt kopiëren en zet het aan.")
       : `${mails(t.imported)} gekopieerd${t.failed ? `, ${nf(t.failed)} niet leesbaar` : ""}. ${!p ? "De eerste ronde begint zo." : p.done < p.total ? `${p.done} van ${p.total} mappen klaar.` : t.lastOk ? `Bijgewerkt om ${when(t.lastOk)}.` : ""}`;
     return `<p>${esc(line)}</p>${t.error ? `<p class="form-msg err">${esc(t.error)}</p>` : ""}`;
   }
@@ -30,7 +56,7 @@ export function createKopie({ api, esc, section, postvakken }) {
       <div class="row"><label>Hoe ver terug<select name="days">${periodOptions(s.days)}</select></label>
       <label>Welke map<select name="folder"><option value="">Alle mappen</option>${s.folders.map((f) => `<option value="${esc(f)}"${f === s.folder ? " selected" : ""}>${esc(mapNaam(f))}</option>`).join("")}</select></label></div>
       <label class="check"><input type="checkbox" name="apart" ${s.apart || !s.on && !s.status.imported ? "checked" : ""}> In een eigen postvak, naast je andere mail</label>
-      ${s.provider === "microsoft" ? "" : `<details class="ww"${s.status.error ? " open" : ""}><summary>Wachtwoord wijzigen</summary><label>Nieuw wachtwoord<input name="password" type="password" autocomplete="new-password"></label></details>`}
+      ${s.provider === "microsoft" ? "" : `<details class="ww"${s.status.error || !s.login ? " open" : ""}><summary>Wachtwoord wijzigen</summary><label>Nieuw wachtwoord<input name="password" type="password" autocomplete="new-password"></label></details>`}
       <p class="error" role="alert"></p>
       <div class="row-actions"><button class="primary">${s.on ? "Opslaan" : "Begin met kopiëren"}</button>
         ${s.on ? '<button type="button" class="ghost" data-do="stop">Stoppen</button>' : ""}
@@ -48,11 +74,7 @@ export function createKopie({ api, esc, section, postvakken }) {
     button.hidden = id === "gmail"; button.textContent = id === "microsoft" ? "Inloggen bij Microsoft" : "Verbinden";
     if (id === "gmail") box.innerHTML = 'Gmail heeft een eigen scherm, ook voor je Google-agenda. <a href="#instellingen/gmail">Gmail koppelen</a>';
     else if (!p) box.innerHTML = "";
-    else box.innerHTML = `${p.id === "anders" ? '<label>Mailserver<input name="host" required placeholder="imap.aanbieder.nl" spellcheck="false" autocapitalize="off"></label>' : ""}
-      ${p.login === "wachtwoord" ? '<label>Wachtwoord<input name="password" type="password" required autocomplete="new-password"></label>' : ""}
-      <small>${esc(p.help)}${p.link ? ` <a href="${esc(p.link.url)}" target="_blank" rel="noopener">${esc(p.link.label)}</a>` : ""}</small>
-      ${p.id === "microsoft" && !data.microsoftReady ? `<label>App-ID van Microsoft<input name="appId" required spellcheck="false" autocapitalize="off" placeholder="1a2b3c4d-1234-…">
-        <small>Eén keer nodig. Microsoft laat alleen aangemelde apps bij mail, en jouw cloud is nog niet aangemeld. <a href="https://entra.microsoft.com" target="_blank" rel="noopener">Aanmelden bij Microsoft</a>: App registrations → New registration, kies 'Any Entra ID Tenant + Personal Microsoft accounts', en zet daarna bij Authentication 'Allow public client flows' aan. Vul hier het Application (client) ID in.</small></label>` : ""}`;
+    else box.innerHTML = inlogVelden(p, { esc, microsoftReady: data.microsoftReady });
   }
 
   function render(message = "") {
@@ -89,9 +111,9 @@ export function createKopie({ api, esc, section, postvakken }) {
   }
 
   function wire(form) {
-    const id = form.dataset.source, f = form.elements, patch = (body) => api(`/api/mail-kopie/${id}`, { method: "PATCH", body });
+    const id = form.dataset.source, s0 = source(id), f = form.elements, patch = (body) => api(`/api/mail-kopie/${id}`, { method: "PATCH", body });
     form.onsubmit = (e) => { e.preventDefault(); run(form, async () => {
-      data = await patch({ on: true, days: Number(f.days.value), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
+      data = await patch({ on: true, ...(s0.once && s0.status.finished ? { once: false } : {}), days: Number(f.days.value), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
       postvakken.load();
       render("Opgeslagen. Het kopiëren gaat vanzelf door, ook als je dit scherm sluit.");
     }); };
@@ -112,26 +134,15 @@ export function createKopie({ api, esc, section, postvakken }) {
   function showLogin() {
     const box = root.querySelector("#kopieLogin");
     box.innerHTML = login ? `<div class="gmail-status"><div class="phase">Log in bij Microsoft</div>
-      <p>Open de site van Microsoft, vul deze code in en log in met het postvak dat je wilt kopiëren.</p>
-      <div class="copyline"><input id="msCode" readonly value="${esc(login.code)}" aria-label="Code"><button type="button" class="ghost" data-copy="msCode">Kopiëren</button></div>
+      ${microsoftCode(login, esc)}
       <div class="row-actions"><a href="${esc(login.url)}" style="color:var(--accent)" target="_blank" rel="noopener">Microsoft openen</a><button type="button" class="ghost" id="msStop">Annuleren</button></div></div>` : "";
     if (login) { box.querySelector("#msStop").onclick = () => { login = null; showLogin(); }; box.scrollIntoView({ block: "nearest" }); }
   }
   async function pollLogin(mine) {
-    while (login === mine) {
-      await new Promise((r) => setTimeout(r, 3000));
-      if (login !== mine) return;
-      try {
-        const d = await api(`/api/mail-kopie/microsoft/${mine.login}`, { method: "POST", body: {} });
-        if (login !== mine) return;
-        if (!d.waiting) { login = null; return added(d); }
-      } catch (e) {
-        if (e instanceof TypeError || e.status >= 500) continue; // even geen verbinding
-        if (login !== mine) return;
-        login = null; showLogin();
-        const p = root.querySelector("[role=status]"); p.className = "form-msg err"; p.textContent = e.message;
-        return;
-      }
+    try { const d = await wachtOpMicrosoft(api, mine, () => login === mine); if (d) { login = null; added(d); } }
+    catch (e) {
+      login = null; showLogin();
+      const p = root.querySelector("[role=status]"); p.className = "form-msg err"; p.textContent = e.message;
     }
   }
 

@@ -23,6 +23,8 @@ app.post("/__test/reset", async () => {
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));
   return { token, id };
 });
+// Een cloud waar nog geen enkele mail in staat.
+app.post("/__test/leeg", async () => { db.prepare("DELETE FROM messages").run(); return { ok: true }; });
 // Een uitnodiging in de inbox, over drie dagen om 10 uur.
 app.post("/__test/invite", async () => {
   const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");

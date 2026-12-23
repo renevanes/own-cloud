@@ -1,5 +1,6 @@
 /**
- * Postvakken die je naar Eigen Cloud kunt kopiëren (Gmail heeft een eigen koppeling: src/gmail).
+ * Postvakken die je naar Eigen Cloud kunt kopiëren. Je eerste Gmail kan ook via de eigen koppeling (src/gmail), die ook je
+ * Google-agenda volgt; een tweede Gmail, of één keer ophalen, gaat zoals bij elke andere aanbieder.
  * Servernamen en inlogregels volgens de aanbieders zelf, nagekeken op 23-12-2026:
  *  Microsoft  https://support.microsoft.com/en-us/outlook/pop-imap-and-smtp-settings-for-outlook-com (alleen inloggen via Microsoft)
  *  iCloud     https://support.apple.com/en-us/102525
@@ -21,6 +22,9 @@ export interface Aanbieder {
 }
 
 export const AANBIEDERS: Aanbieder[] = [
+  { id: "gmail", name: "Gmail (ook Google Workspace)", host: "imap.gmail.com", login: "wachtwoord", domains: ["gmail.com", "googlemail.com"],
+    help: "Gebruik een app-wachtwoord van Google (16 letters), niet je gewone wachtwoord. Daarvoor moet verificatie in twee stappen aan staan.",
+    link: { url: "https://myaccount.google.com/apppasswords", label: "App-wachtwoord maken" } },
   { id: "microsoft", name: "Microsoft (Outlook, Hotmail, Live, Microsoft 365)", host: "outlook.office365.com", login: "microsoft",
     domains: ["outlook.com", "outlook.nl", "hotmail.com", "hotmail.nl", "live.com", "live.nl", "msn.com"],
     help: "Je logt in bij Microsoft zelf; je wachtwoord komt nooit in je cloud. Zet eerst in Outlook op het web bij Instellingen → E-mail → Doorsturen en IMAP de toegang via IMAP aan.",
