@@ -3,6 +3,9 @@ import { requireOwner } from "../auth.js";
 import { setSetting } from "../db.js";
 import { AANBIEDERS, aanbieder } from "./aanbieders.js";
 import { bron, bronnen, clearError, forget, friendly, isBusy, kickKopie, MAX_BRONNEN, newBron, probe, saveBronnen, saveToken, stand, type Bron } from "./kopie.js";
+import { OWNER_ID } from "../users.js";
+import { maakPostvak } from "../postvakken/routes.js";
+import { postvakVoor } from "../postvakken/toegang.js";
 import { APP_ID, microsoftAppId, pollLogin, startLogin } from "./microsoft.js";
 import { sinceDays } from "./ophalen.js";
 
@@ -14,7 +17,7 @@ const clean = (provider: string, p: string) => (["yahoo", "fastmail", "icloud"].
 const view = (b: Bron) => {
   const s = stand(b.id);
   return {
-    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, folder: b.folder, folders: b.folders,
+    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, folder: b.folder, folders: b.folders, apart: !!b.postvak,
     status: { running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed, lastRun: s.lastRun, lastOk: s.lastOk, error: s.error, loginAgain: !!s.loginAgain, progress: s.progress },
   };
 };
@@ -57,16 +60,19 @@ export function kopieRoutes(app: FastifyInstance) {
     return { ...overview(), added: b.id };
   });
 
-  app.patch<{ Params: { id: string }; Body: { on?: boolean; days?: number; folder?: string; password?: string } }>("/api/mail-kopie/:id", async (req) => {
-    const { on, days, folder, password } = req.body;
+  app.patch<{ Params: { id: string }; Body: { on?: boolean; apart?: boolean; days?: number; folder?: string; password?: string } }>("/api/mail-kopie/:id", async (req) => {
+    const { on, apart, days, folder, password } = req.body;
     let b = need(req.params.id);
     if (folder && !b.folders.includes(folder)) throw bad("Deze map bestaat niet");
     if (password) {
       if (aanbieder(b.provider)?.login !== "wachtwoord") throw bad("Bij Microsoft log je opnieuw in");
       b = await attempt({ ...b, password: clean(b.provider, password) });
     }
+    const moves = apart !== undefined && apart !== !!b.postvak;
+    const box = !moves ? b.postvak : apart ? (postvakVoor(b.address) ?? maakPostvak({ name: b.address.slice(0, 60), kind: "kopie", address: b.address, members: [OWNER_ID] })) : undefined;
     const change = (x: Bron): Bron => ({
       ...x, user: b.user, password: b.password, folders: b.folders, on: on ?? x.on, folder: folder ?? x.folder,
+      ...(moves ? { postvak: box, was: x.postvak ?? OWNER_ID } : {}),
       // Zolang je dezelfde periode houdt, schuift de begindag niet mee.
       ...(days !== undefined && days !== x.days ? { days, since: days ? sinceDays(days) : null } : {}),
     });

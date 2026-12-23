@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 /** Meerdere berichten tegelijk kiezen en verplaatsen, lezen of een label geven. */
-export function createSelectie({ api, lijst, melding, labels }) {
+export function createSelectie({ api, lijst, melding, labels, postvakken }) {
   const box = document.querySelector("#selectieBalk"), chosen = new Set();
   let active = false;
   const stop = () => { active = false; chosen.clear(); lijst.draw(); };
@@ -13,17 +13,9 @@ export function createSelectie({ api, lijst, melding, labels }) {
     const knop = (act, icon, label) => `<button type="button" class="ghost" data-doe="${act}" title="${label}" aria-label="${label}" ${chosen.size || act === "alles" || act === "klaar" ? "" : "disabled"}>${icoon(icon)}</button>`;
     box.innerHTML = `<b role="status">${chosen.size ? chosen.size : "Kies"}</b>${knop("alles", "taken", "Alles in de lijst")}${archived ? knop("inbox", "inbox", "Naar inbox") : knop("archive", "archief", "Archiveren")}${knop(unread ? "read" : "unread", unread ? "vink" : "ongelezen", unread ? "Markeren als gelezen" : "Markeren als ongelezen")}${knop("label", "label", "Label geven")}${trash ? "" : knop("trash", "prullenbak", "Verwijderen")}${knop("klaar", "sluit", "Klaar met kiezen")}`;
   }
-  async function send(body) {
-    // De server neemt er 200 tegelijk.
-    const ids = [...chosen], before = [];
-    for (let i = 0; i < ids.length; i += 200) before.push(...(await api("/api/mail/bulk", { method: "POST", body: { ids: ids.slice(i, i + 200), ...body } })).before);
-    return before;
-  }
+  const send = (body) => postvakken.bulk([...chosen], body);
   async function undo(before) {
-    for (const folder of new Set(before.map((m) => m.folder))) {
-      const ids = before.filter((m) => m.folder === folder).map((m) => m.id);
-      for (let i = 0; i < ids.length; i += 200) await api("/api/mail/bulk", { method: "POST", body: { ids: ids.slice(i, i + 200), folder } });
-    }
+    for (const folder of new Set(before.map((m) => m.folder))) await postvakken.bulk(before.filter((m) => m.folder === folder).map((m) => m.id), { folder });
     for (const m of before) if (m.until > Date.now()) await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: m.until } });
     await lijst.changed();
   }
