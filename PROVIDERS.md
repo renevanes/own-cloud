@@ -94,7 +94,8 @@ Afspraken waar een adapter zich aan houdt:
 - **Cloud-init.** `userData` is een shellscript (cloud-init). Het bevat geen geheimen. Moet de API het in base64,
   dan codeert de adapter het.
 - **Firewall.** De server zet zelf zijn firewall (ufw). Laat de aanbieder standaard niets binnen (zoals Exoscale),
-  dan maakt de adapter een regel die alles doorlaat en laat het filteren aan de server.
+  dan maakt de adapter een regel die alles doorlaat en laat het filteren aan de server. Kan de aanbieder er een eigen
+  firewall voor zetten, dan regelt `protect(serverId, poorten)` dat (nu UpCloud); de leider houdt hem bij (`src/cluster/firewall.ts`).
 - **DNS-waarden** komen in zonebestand-notatie: A/AAAA een adres, MX `10 mail.voorbeeld.nl.`, TXT tussen
   aanhalingstekens (lang: `"…" "…"`). Een lege lijst haalt de records weg. Zet records alleen als ze anders zijn.
 - **Fouten** die de gebruiker ziet zijn Nederlands en zeggen wat hij moet doen ("Maak eerst de zone … aan").

@@ -94,7 +94,7 @@ public final class CloudInit {
                 + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades\n"
                 + "systemctl enable --now chrony\n"
                 + HostLock.HOST
-                + "command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh\n"
+                + "command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker\n"
                 + "ufw allow " + port + "/tcp\n"
                 + (data ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : "") + "\n"
                 + "ufw --force enable\n"

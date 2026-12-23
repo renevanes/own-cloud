@@ -34,7 +34,7 @@ set -e
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades python3
 systemctl enable --now chrony
 ${hostLock()}
-command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
 ufw allow 80/tcp; ufw allow 25/tcp; ufw allow 8080/tcp; ufw --force enable
 cat > /opt/proef/docker-compose.yml <<'EOF'
 services:
@@ -63,10 +63,12 @@ v ssh "$(systemctl is-active ssh.socket ssh.service | sort -u | tr '\\n' ' ')"
 v kernel "$(sysctl -n kernel.kptr_restrict kernel.yama.ptrace_scope kernel.kexec_load_disabled | tr '\\n' ' ')"
 v updates "$(unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins' | grep -c Docker)"
 v herstart "$(apt-config dump | grep -c 'Automatic-Reboot "true"')"
+v docker "$(readlink -f "$(command -v docker)") $(tr -d ' ' < /etc/docker/daemon.json | head -c 60)"
 v logs "$(docker info --format '{{.LoggingDriver}} {{.LiveRestoreEnabled}}')"
 sleep 60
 v dns "$(resolvectl flush-caches; getent hosts upcloud.com >/dev/null && echo ja)"
 v tijd "$(chronyc -n sources | grep -c '^\\^\\*')"
+v tijdbron "$(chronyc -n sources | grep -c '^\\^') $(ss -Huln | grep -c ':123 ')"
 for i in $(ls /sys/class/net | grep -E '^e'); do networkctl renew $i; done; sleep 10
 v adres "$(curl -4 -fsS --max-time 15 -o /dev/null https://api.upcloud.com/1.3/ -w '%{http_code}')"
 v klaar ja
@@ -103,8 +105,11 @@ try {
   check(!/(^| )active/.test(v.ssh ?? "active"), `SSH staat uit (${v.ssh})`);
   check(v.kernel === "2 2 1", `Kernelinstellingen (${v.kernel})`);
   check(v.updates === "1" && v.herstart === "1", `Updates van Ubuntu en Docker gaan vanzelf (${v.updates}, ${v.herstart})`);
-  check(v.logs === "local true", `Logboeken zijn begrensd (${v.logs})`);
-  check(v.dns === "ja" && v.tijd === "1" && !!v.adres && v.adres !== "000", `Achter de firewall werken DNS, tijd en het adres vernieuwen (${v.dns}, ${v.tijd}, ${v.adres})`);
+  check(v.logs === "local true", `Logboeken zijn begrensd (${v.logs}, ${v.docker})`);
+  check(v.dns === "ja" && !!v.adres && v.adres !== "000", `Achter de firewall werken DNS en het adres vernieuwen (${v.dns}, ${v.adres})`);
+  // Een proefaccount laat geen antwoorden van tijdservers door; daarna zijn het onze eigen regels die dat moeten doen.
+  if (proef) log(`○ Tijdservers bereikbaar tijdens de proef: ${v.tijd === "1" ? "ja" : "nee"} (${v.tijdbron})`);
+  else check(v.tijd === "1", `De klok loopt gelijk (${v.tijdbron})`);
   check(await open(ip, 80), "Van buiten: poort 80 is open");
   check(!(await open(ip, 8080)), "Van buiten: poort 8080 houdt UpCloud tegen");
   check(!(await open(ip, 22)), "Van buiten: poort 22 is dicht");

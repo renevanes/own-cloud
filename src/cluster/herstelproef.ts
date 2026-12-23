@@ -93,7 +93,7 @@ shutdown -P +90 # mislukt het weghalen, dan staat hij na anderhalf uur in elk ge
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y && apt-get install -y ca-certificates curl ufw
 ufw default deny incoming; ufw --force enable
-command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
 umask 077
 mkdir -p /opt/proef
 cat > /opt/proef/proef.env <<'EOF'

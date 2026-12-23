@@ -54,7 +54,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades
 systemctl enable --now chrony
 ${hostLock()}
-command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
 ufw allow ${c.clusterPort}/tcp
 ${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
 ufw --force enable
@@ -285,7 +285,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3 unattended-upgrades
 systemctl enable --now chrony
 ${hostLock()}
-command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
 ufw allow 80/tcp; ufw allow 443/tcp
 ufw --force enable
 umask 077

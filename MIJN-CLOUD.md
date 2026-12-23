@@ -24,6 +24,8 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **bijwerken**: zet meteen de nieuwste versie erop. Meestal niet nodig: de cloud doet dat zelf.
 - **herstarten**: zet de server uit en weer aan, met behoud van alles. Handig als je de DNS-regel pas later hebt gezet: de cloud
   vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
+- **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
+  ook zelf, elke 6 uur. **firewall-open** is de noodknop: alles weer open, tot je *firewall-dicht* kiest.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
@@ -88,6 +90,11 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
   Daarna gelden per gebruiker hooguit 100 ontvangers per uur en 300 per dag (`src/mail/slot.ts`).
 - **Proefaccount**: na de proef haalt UpCloud server én opslag weg als er niet is gestort. De back-up staat bij dezelfde
   aanbieder en is dan ook weg, tenzij je de extra back-up hebt.
+- **Beveiliging van de server** (`hostLock` in `src/cluster/cloudinit.ts`): versleutelde schijf, SSH uit, updates van Ubuntu en
+  Docker vanzelf (met zo nodig een herstart tussen 0 en 4 uur UTC), en de app draait zonder beheerdersrechten. Dit wordt bij het
+  maken van een server gezet; een server van vóór die tijd krijgt het pas als hij vervangen wordt. Tijdens een proefaccount
+  bepaalt UpCloud zelf de firewall. Nakijken op een echte wegwerpserver: *Actions → Live-test bij een aanbieder*, met
+  *beveiliging* aan.
 - **Openbare logboeken**: de workflow toont geen IP-adressen of sleutels. Het domein is wel openbaar: het staat in de
   workflow, en elk certificaat komt in een openbaar register.
 - **Code**: `src/console/mijncloud.ts`, `src/console/extraopslag.ts`, `src/cluster/adapters/upcloud-opslag.ts`,
