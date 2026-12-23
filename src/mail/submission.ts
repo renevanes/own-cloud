@@ -5,6 +5,7 @@ import { simpleParser, type AddressObject } from "mailparser";
 import { config } from "../config.js";
 import { runtime } from "../cluster/runtime.js";
 import { visitorKey } from "../net.js";
+import { geblokkeerd, strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { appCredentialFor } from "../security/appCredentials.js";
 import { getUser, OWNER_ID } from "../users.js";
@@ -74,11 +75,13 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
     logger: false,
     maxClients: 50,
     socketTimeout: 120_000,
+    onConnect(session, cb) { cb(geblokkeerd(session.remoteAddress) ? fail("Te veel verkeerde pogingen, probeer het later", 421) : undefined); },
     onAuth(auth, session, cb) {
       try { checkRateLimit(`submit:${visitorKey(session.remoteAddress)}`, 20); } catch { return cb(fail("Te veel pogingen, probeer het later", 454)); }
       if (runtime.featureMissing(IMAP_FEATURE)) return cb(fail("Werkt na de update van alle servers", 454));
       if (runtime.enabled && !runtime.isLeader()) return cb(fail("Even niet beschikbaar, probeer het zo opnieuw", 454));
       const id = appCredentialFor(auth.username ?? "", auth.password ?? "", "mail");
+      if (id === null) strafpunt(session.remoteAddress, 1, `mail|${auth.username}|${auth.password}`);
       if (id === null) return setTimeout(() => cb(fail("Gebruik je mailadres en een app-wachtwoord met recht op mail", 535)), 500);
       cb(null, { user: id });
     },
