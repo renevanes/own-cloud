@@ -58,14 +58,21 @@ export function parseXml(xml: string): any {
     e === "lt" ? "<" : e === "gt" ? ">" : e === "quot" ? '"' : e === "apos" ? "'" : e === "amp" ? "&" : String.fromCodePoint(e[1] === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)));
   const stack: Frame[] = [frame()];
   let root: any = null;
-  for (const m of xml.matchAll(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<(\/?)([\w:.-]+)[^>]*?(\/?)>|([^<]+)/g)) {
-    if (m[4] !== undefined) { stack[stack.length - 1].text += m[4]; continue; }
-    if (!m[2]) continue; // aanhef of commentaar
-    if (!m[1]) stack.push(frame());
-    if (m[1] || m[3]) {
+  // Bewust geen grote regex: zo blijft het lezen ook bij een raar antwoord snel.
+  for (let i = 0; i < xml.length;) {
+    const lt = xml.indexOf("<", i);
+    if (lt < 0) break;
+    stack[stack.length - 1].text += xml.slice(i, lt);
+    const stop = xml.startsWith("<?", lt) ? "?>" : xml.startsWith("<!--", lt) ? "-->" : ">", end = xml.indexOf(stop, lt);
+    if (end < 0) break;
+    i = end + stop.length;
+    if (stop !== ">") continue;
+    const close = xml[lt + 1] === "/", inner = xml.slice(lt + (close ? 2 : 1), end), name = inner.split(/[\s/]/, 1)[0];
+    if (!close) stack.push(frame());
+    if (close || inner.endsWith("/")) {
       if (stack.length < 2) break;
       const v = value(stack.pop()!), up = stack[stack.length - 1];
-      if (m[2] === "item") up.items.push(v); else up.obj[m[2]] = v;
+      if (name === "item") up.items.push(v); else up.obj[name] = v;
       if (stack.length === 1) root = v;
     }
   }

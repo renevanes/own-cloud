@@ -81,7 +81,7 @@ public final class AwsProvider implements Provider {
 
     // ───────── Signing and XML ─────────
 
-    private static String base(String region) { return Endpoints.AWS.replace("{region}", region).replaceAll("/+$", ""); }
+    private static String base(String region) { return Endpoints.AWS.replace("{region}", region); }
 
     private static String enc(String s) {
         return Bytes.encodeURIComponent(s).replace("!", "%21").replace("'", "%27").replace("(", "%28").replace(")", "%29").replace("*", "%2A");
@@ -122,7 +122,6 @@ public final class AwsProvider implements Provider {
         return f.format(new Date());
     }
 
-    private static final Pattern TOKEN = Pattern.compile("<\\?[\\s\\S]*?\\?>|<!--[\\s\\S]*?-->|<(/?)([\\w:.-]+)[^>]*?(/?)>|([^<]+)");
     private static final Pattern ENTITY = Pattern.compile("&(lt|gt|quot|apos|#x?[0-9a-fA-F]+|amp);");
 
     private static final class Frame {
@@ -159,18 +158,24 @@ public final class AwsProvider implements Provider {
         List<Frame> stack = new ArrayList<>();
         stack.add(new Frame());
         Object root = null;
-        Matcher m = TOKEN.matcher(xml);
-        while (m.find()) {
-            Frame top = stack.get(stack.size() - 1);
-            if (m.group(4) != null) { top.text.append(m.group(4)); continue; }
-            if (m.group(2) == null) continue; // prologue or comment
-            boolean close = !m.group(1).isEmpty();
+        // No big regex on purpose: this stays fast on a strange answer too.
+        for (int i = 0; i < xml.length();) {
+            int lt = xml.indexOf('<', i);
+            if (lt < 0) break;
+            stack.get(stack.size() - 1).text.append(xml, i, lt);
+            String stop = xml.startsWith("<?", lt) ? "?>" : xml.startsWith("<!--", lt) ? "-->" : ">";
+            int end = xml.indexOf(stop, lt);
+            if (end < 0) break;
+            i = end + stop.length();
+            if (!">".equals(stop)) continue;
+            boolean close = xml.startsWith("</", lt);
+            String inner = xml.substring(Math.min(end, lt + (close ? 2 : 1)), end), name = inner.split("[\\s/]", 2)[0];
             if (!close) stack.add(new Frame());
-            if (close || !m.group(3).isEmpty()) {
+            if (close || inner.endsWith("/")) {
                 if (stack.size() < 2) break;
                 Object v = stack.remove(stack.size() - 1).value();
                 Frame up = stack.get(stack.size() - 1);
-                if ("item".equals(m.group(2))) up.items.add(v); else up.obj.put(m.group(2), v);
+                if ("item".equals(name)) up.items.add(v); else up.obj.put(name, v);
                 if (stack.size() == 1) root = v;
             }
         }
