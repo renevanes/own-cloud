@@ -29,7 +29,7 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
     "@fastify/multipart": "^10.1.10",
-    "@fastify/static": "^10.1.5",
+    "@fastify/static": "^11.0.0",
     "acorn": "^8.19.2",
     "archiver": "^8.0.0",
     "better-sqlite3": "^13.2.0",

@@ -1,0 +1,1 @@
+De webserver van je cloud en het gereedschap waarmee de app gemaakt wordt zijn bijgewerkt
