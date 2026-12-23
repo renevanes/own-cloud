@@ -122,7 +122,7 @@ test("het model: alleen de eigenaar kiest, en alleen het goede bestand telt", as
   try {
     ok(await call("PUT", "/api/assistent/model", { model: "mini" }));
     const wacht = async (s: string) => { for (let i = 0; i < 100 && stand().stand !== s; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(stand().stand, s, JSON.stringify(stand())); };
-    await wacht("fout"); assert.equal(klaar(m), false);
+    await wacht("fout"); assert.equal(klaar(m), false); assert.match((stand() as any).fout, /verbinding viel weg/);
     await drainModel(); assert.equal(verzoeken.length, 1, "niet meteen weer proberen");
     await drainModel(Date.now() + 11 * 60_000); await wacht("klaar");
     assert.match(verzoeken[1]!, /^bytes=\d{4,}-$/, "gaat verder waar hij was"); assert.deepEqual(fs.readFileSync(modelPad(m)), inhoud);

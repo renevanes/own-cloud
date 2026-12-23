@@ -117,7 +117,10 @@ export async function drainModel(nu = Date.now()) {
   if (!m || klaar(m) || (fout?.id === m.id && nu - fout.op < OPNIEUW)) return;
   const taak = (bezig = { id: m.id, stop: new AbortController(), bytes: 0, controle: false });
   try { await haalOp(m, taak); fout = null; }
-  catch (e) { if (!taak.stop.signal.aborted) { fout = { id: m.id, tekst: (e as Error).message, op: Date.now() }; console.error("assistent, model ophalen:", (e as Error).message); } }
+  catch (e) { if (!taak.stop.signal.aborted) {
+    // fetch meldt een weggevallen verbinding als TypeError, met een Engelse tekst
+    const tekst = e instanceof TypeError ? "De verbinding viel weg. Over tien minuten gaat het ophalen verder waar het was." : (e as Error).message;
+    fout = { id: m.id, tekst, op: Date.now() }; console.error("assistent, model ophalen:", (e as Error).message); } }
   finally { bezig = null; }
 }
 export const stopOphalen = () => bezig?.stop.abort();
