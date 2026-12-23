@@ -67,3 +67,6 @@ export function createOffline({ api, esc, section }) {
   window.addEventListener("online", () => { message("sync").catch(() => {}); update(); }); window.addEventListener("offline", update);
   return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}) };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createOffline, instellingen: (d, naam) => d.show(naam) };

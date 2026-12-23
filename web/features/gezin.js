@@ -174,3 +174,6 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   const show = (work) => () => work().catch((err) => { open(`${head("Dat lukte niet")}${fault}`); failed(err); });
   return { refresh, hidden, from, invites: () => invites.length, calendars: show(calendars), albums: show(albums), album, shareAlbum, pick: (a) => show(() => pick(a))(), photo: (p, now) => show(() => photo(p, now))() };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createGezin };

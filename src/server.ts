@@ -38,6 +38,8 @@ import { gemakRoutes } from "./mail/gemak.js";
 import { adressenRoutes } from "./mail/adressen.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
+import { gastenRoutes } from "./calendar/gasten.js";
+import { sjabloonRoutes } from "./mail/sjablonen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
@@ -50,6 +52,7 @@ import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
@@ -75,6 +78,7 @@ export async function buildApp() {
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
   installOperations(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
+  webSchilRoutes(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {
     const png = await touchIcon();
@@ -167,6 +171,8 @@ export async function buildApp() {
   await app.register(async (s) => adressenRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
+  await app.register(async (s) => sjabloonRoutes(s));
+  await app.register(async (s) => gastenRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));

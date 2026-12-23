@@ -228,3 +228,6 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
   };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createAssistent({ ...c, vandaag: delen.vandaag }), instellingen: (d, naam) => d.settings(naam) };

@@ -6,6 +6,7 @@ import { requireAuth, uid } from "../auth.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
 import { exportIcs, importIcs } from "./ics.js";
+import { cancelGuests } from "./gasten.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 
@@ -142,7 +143,9 @@ export function calendarRoutes(app: FastifyInstance) {
         db.prepare("UPDATE events SET exdates = ?, updated = ? WHERE id = ?").run(JSON.stringify(ex), Date.now(), cur.id);
         return { ok: true, occurrenceRemoved: true };
       }
+      const cancel = cancelGuests(cur, uid(req));
       db.prepare("DELETE FROM events WHERE id = ?").run(cur.id);
+      await cancel().catch((e) => console.error("gasten afzeggen:", (e as Error).message));
       return { ok: true };
     });
 

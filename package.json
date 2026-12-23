@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "test": "tsx --test --test-concurrency=4 test/*.test.ts",
     "import": "tsx src/import/cli.ts",
     "set-password": "tsx src/setPassword.ts",
     "eigen": "tsx src/cluster/cli.ts",
