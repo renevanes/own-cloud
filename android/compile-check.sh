@@ -13,10 +13,16 @@ if [ ! -f "$JAR" ]; then
 fi
 OUT="$HERE/build/compile-check"
 rm -rf "$OUT"; mkdir -p "$OUT/stubs-src/nl/eigencloud/app" "$OUT/classes"
-cat > "$OUT/stubs-src/nl/eigencloud/app/R.java" <<'J'
-package nl.eigencloud.app;
-public final class R { public static final class drawable { public static final int ic_notify = 0x7f010000; } }
-J
+# R zoals Android hem maakt, met alleen de namen: uit de bestanden, de kleuren en de @+id's.
+RES="$HERE/app/src/main/res"
+velden() { sort -u | sed 's/.*/public static final int & = 1;/' | tr '\n' ' '; }
+{
+  echo "package nl.eigencloud.app; public final class R {"
+  for soort in drawable layout; do echo "public static final class $soort { $(ls "$RES/$soort" | sed 's/\..*//' | velden) }"; done
+  echo "public static final class color { $(grep -rhoP '<color name="\K\w+' "$RES/values" | velden) }"
+  echo "public static final class id { $(grep -rhoP '@\+id/\K\w+' "$RES/layout" | velden) }"
+  echo "}"
+} > "$OUT/stubs-src/nl/eigencloud/app/R.java"
 cat > "$OUT/stubs-src/nl/eigencloud/app/BuildConfig.java" <<'J'
 package nl.eigencloud.app;
 public final class BuildConfig { public static final String VERSION_NAME = "0.0.0"; public static final int VERSION_CODE = 1; public static final String UPDATE_REPO = "x/y"; public static final String UPDATE_IMAGE = "x/y-app"; public static final String DIENST_URL = ""; public static final String CLOUD_URL = ""; }

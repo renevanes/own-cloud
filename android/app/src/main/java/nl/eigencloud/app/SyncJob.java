@@ -91,7 +91,7 @@ public final class SyncJob extends JobService {
             new Thread(() -> {
                 try {
                     CloudApi api = CloudApi.fromApp(c);
-                    if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); }
+                    if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); }
                 } catch (IOException | RuntimeException e) {
                     // de gewone ronde (elk kwartier) kijkt ook
                 } finally {
@@ -140,6 +140,11 @@ public final class SyncJob extends JobService {
             Herinneringen.sync(c, api);
         } catch (IOException | RuntimeException e) {
             Herinneringen.plan(c); // zonder verbinding (of met een oudere cloud) geldt wat al op de telefoon staat
+        }
+        try {
+            Widgets.sync(c, api);
+        } catch (IOException | RuntimeException e) {
+            Widgets.teken(c); // laat zien van wanneer het is
         }
         Foutlogboek.stuur(c, api);
         try {

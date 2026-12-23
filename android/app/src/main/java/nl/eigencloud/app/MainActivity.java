@@ -102,6 +102,7 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         adoptPreset(false);
+        widgets();
         UpdateCheck.paused(this);
         CookieManager.getInstance().flush();
     }
@@ -110,6 +111,15 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    /** Je verlaat de app: de widgets op je beginscherm meteen laten kloppen, zonder de agenda's die je hier hebt verborgen. */
+    private void widgets() {
+        String at = web.getUrl();
+        if (at != null && Prefs.cloudUrl(this) != null && isCloud(Uri.parse(at)))
+            web.evaluateJavascript("(()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith('eigen-agenda-verborgen:')).flatMap(k=>JSON.parse(localStorage.getItem(k))??[])}catch{return null}})()",
+                    r -> { try { Widgets.verborgen(this, Json.parse(r)); } catch (RuntimeException e) { /* geen antwoord van de pagina: dan geldt de vorige keuze */ } });
+        Widgets.ververs(this, 1_000);
     }
 
     private void open(Intent i) {
@@ -416,6 +426,13 @@ public final class MainActivity extends Activity {
             event(Json.obj("type", "changed"));
         }
 
+        /** Een widget op het beginscherm zetten: "agenda" of "taken". */
+        @JavascriptInterface
+        public void widget(String soort) {
+            if (!trusted()) return;
+            main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+        }
+
         @JavascriptInterface
         public void syncNow() {
             if (!trusted()) return;
@@ -425,7 +442,9 @@ public final class MainActivity extends Activity {
         /** Er is een taak gewijzigd: meteen de wekker goed zetten. {@code ask}: er zit een herinnering op, dus vraag zo nodig of meldingen mogen. */
         @JavascriptInterface
         public void remindersChanged(boolean ask) {
-            if (!trusted() || !Herinneringen.aan(MainActivity.this)) return;
+            if (!trusted()) return;
+            Widgets.ververs(MainActivity.this, 0);
+            if (!Herinneringen.aan(MainActivity.this)) return;
             android.content.Context app = getApplicationContext();
             new Thread(() -> {
                 try {
@@ -635,7 +654,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            new Thread(() -> { CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); }).start();
+            new Thread(() -> { CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -660,6 +679,7 @@ public final class MainActivity extends Activity {
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
                     Prefs.get(c).edit().clear().apply();
+                    Widgets.forget(c);
                     Foutlogboek.wis(c);
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();
@@ -682,6 +702,7 @@ public final class MainActivity extends Activity {
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Herinneringen.forget(MainActivity.this);
                 Meldingen.forget(MainActivity.this);
+                Widgets.forget(MainActivity.this);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;
