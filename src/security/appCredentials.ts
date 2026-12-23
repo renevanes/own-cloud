@@ -13,12 +13,12 @@ export function mailLogin(login: string, secret: string): { id: number; person: 
   const own = appCredentialFor(login, secret, "mail");
   if (own !== null) return { id: own, person: own };
   const [local, domain] = login.trim().toLowerCase().split("@"), box = domain === mailDomain() ? postvakOpAdres(local) : undefined;
-  if (!box || !secret || secret.length > 200) return null;
-  const hash = crypto.createHash("sha256").update(secret).digest("hex");
-  const row = db.prepare("SELECT c.user_id, c.scopes, c.expires, c.generation FROM app_credentials c JOIN postvak_leden l ON l.user_id = c.user_id AND l.postvak_id = ? WHERE c.hash = ?").get(box.id, hash) as { user_id: number; scopes: string; expires: number; generation: number } | undefined;
-  const user = row && getUser(row.user_id);
-  if (!row || user?.status !== "active" || row.expires <= Date.now() || row.generation !== user.sessionGen || !(JSON.parse(row.scopes) as string[]).includes("mail")) return null;
-  return { id: box.id, person: row.user_id };
+  if (!box) return null;
+  // Van elk lid gelden dezelfde controles als bij inloggen met het eigen adres.
+  for (const person of db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ?").pluck().all(box.id) as number[]) {
+    if (appCredentialFor(getUser(person)?.address ?? "", secret, "mail") === person) return { id: box.id, person };
+  }
+  return null;
 }
 
 /** Controleert een app-wachtwoord (uit Account → Beveiliging). Geeft gebruiker en rechten, of null. */
