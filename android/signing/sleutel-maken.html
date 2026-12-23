@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<title>Sleutel voor Eigen Cloud maken</title>
+<meta name="claude:search" content="Eenmalig hulpje dat in de browser een geheime ondertekensleutel voor de Android-app Eigen Cloud maakt. Drie stappen: sleutel maken, kopiëren en bewaren in een wachtwoordkluis, en plakken als secret in GitHub. De sleutel blijft op het apparaat.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#f2fff9);--kop:light-dark(#00a86b,#00603d);--kopink:light-dark(#04140d,#f2fff9);--roze:light-dark(#ffd6e0,#4a1f2c);--knop:light-dark(#0b0b0b,#f2fff9);--knopink:light-dark(#fff,#04140d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+header,main,footer{padding:28px max(20px,calc(50vw - 340px))}
+header{background:var(--kop);color:var(--kopink)}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.05;font-weight:800;margin:0 0 12px}
+p{margin:0 0 14px}
+ol{list-style:none;margin:0;padding:0}
+li{padding:18px 0;border-bottom:2px solid var(--ink)}
+li:last-child{border:0}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+button,a.k{display:inline-block;min-height:48px;padding:11px 22px;border:0;border-radius:8px;background:var(--knop);color:var(--knopink);font-family:inherit;font-weight:600;font-size:17px;line-height:26px;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--kop);outline-offset:3px}
+[role=status]{min-height:26px;margin:10px 0 0;font-weight:600}
+code{font-size:16px;overflow-wrap:anywhere}
+footer{background:var(--roze)}footer p:last-child{margin:0}
+</style></head><body>
+<header><h1>Een eigen sleutel voor je app</h1><p>Drie stappen, ongeveer vijf minuten. De sleutel ontstaat op dit apparaat en wordt nergens heen gestuurd.</p></header>
+<main><ol>
+<li><h2>Maak de sleutel</h2><button id="maak">Sleutel maken</button><p role="status" id="s1"></p></li>
+<li><h2>Bewaar hem in je wachtwoordkluis</h2><p>Kopieer de sleutel en bewaar hem als notitie met de naam "Sleutel app Eigen Cloud". Dit is je enige reservekopie.</p><button id="kopie" disabled>Sleutel kopiëren</button><p role="status" id="s2"></p></li>
+<li><h2>Zet hem in GitHub</h2><p>Vul bij Name <code>ANDROID_SLEUTEL</code> in, plak de sleutel bij Secret en kies Add secret.</p><a class="k" href="https://github.com/renevanes/own-cloud/settings/secrets/actions/new" target="_blank" rel="noopener">GitHub openen</a></li>
+</ol></main>
+<footer><p>Stuur de sleutel aan niemand, ook niet aan Claude. Laat alleen weten dat hij erin staat.</p><p>Sluit je deze pagina, dan is de sleutel hier weg. Heb je hem dan nog niet bewaard, maak dan gewoon een nieuwe.</p></footer>
+<script>{
+const $ = id => document.getElementById(id);
+let sleutel = "";
+$("maak").onclick = async () => {
+  $("maak").disabled = true; $("s1").textContent = "Bezig…";
+  try {
+    const p = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+    const b = new Uint8Array(await crypto.subtle.exportKey("pkcs8", p.privateKey));
+    let t = ""; for (const x of b) t += String.fromCharCode(x);
+    sleutel = btoa(t);
+    $("s1").textContent = "Klaar. Ga door met de volgende stap."; $("kopie").disabled = false;
+  } catch { $("s1").textContent = "Dat lukte niet in deze browser. Probeer het in Chrome."; $("maak").disabled = false; }
+};
+$("kopie").onclick = async () => {
+  try { await navigator.clipboard.writeText(sleutel); $("s2").textContent = "Gekopieerd."; }
+  catch { $("s2").textContent = "Kopiëren mag niet van deze browser. Probeer het in Chrome."; }
+};
+}</script></body></html>

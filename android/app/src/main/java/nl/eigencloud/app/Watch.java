@@ -23,6 +23,8 @@ final class Watch {
         for (Object x : Json.listAt(f, "folders")) if ("inbox".equals(Json.str(x, "folder"))) unread = Json.num(x, "unread") == null ? 0 : Json.num(x, "unread").longValue();
         long seenTop = Prefs.num(c, "mail.topId");
         List<Object> msgs = Json.asList(api.getJson("/api/mail/messages?folder=inbox&limit=10"));
+        // Mail die je later wilde terugzien heeft een oud nummer; die herken je aan het moment waarop hij terugkwam.
+        long seenBack = Prefs.num(c, "mail.terug"), back = seenBack;
         long top = seenTop;
         StringBuilder lines = new StringBuilder();
         int fresh = 0;
@@ -32,7 +34,10 @@ final class Watch {
                 Number id = Json.num(m, "id");
                 if (id == null) continue;
                 top = Math.max(top, id.longValue());
-                if (id.longValue() > seenTop && !Json.truthy(Json.path(m, "is_read"))) {
+                Number returned = Json.num(m, "returned");
+                if (returned != null) back = Math.max(back, returned.longValue());
+                boolean isNew = id.longValue() > seenTop || returned != null && returned.longValue() > seenBack;
+                if (isNew && !Json.truthy(Json.path(m, "is_read"))) {
                     fresh++;
                     String name = Json.str(m, "from_name");
                     String from = name != null && !name.isEmpty() ? name : shortFrom(Json.str(m, "from_addr"));
@@ -44,6 +49,7 @@ final class Watch {
         }
         boolean firstRun = seenTop == 0;
         Prefs.setNum(c, "mail.topId", top);
+        Prefs.setNum(c, "mail.terug", back);
         if (unread == 0) { Notify.cancel(c, Notify.ID_MAIL); return; }
         if (fresh == 0 || firstRun) return; // bij de eerste keer niet je hele inbox melden
         Notification n = Notify.builder(c, Notify.MAIL)

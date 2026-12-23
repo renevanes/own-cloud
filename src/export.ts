@@ -29,6 +29,9 @@ const selections = {
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
   deliveries: "SELECT d.* FROM mail_delivery d JOIN mail_outbox o ON o.id=d.outbox_id WHERE o.user_id=?",
   rules: "SELECT * FROM mail_rules WHERE user_id=?",
+  mailPreferences: "SELECT * FROM mail_prefs WHERE user_id=?",
+  snoozed: "SELECT * FROM mail_snooze WHERE user_id=?",
+  invitations: "SELECT * FROM mail_invites WHERE user_id=?",
   tags: "SELECT t.* FROM photo_tags t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
   recognizedText: "SELECT t.* FROM photo_text t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
 };

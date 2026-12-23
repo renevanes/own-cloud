@@ -4,6 +4,7 @@ import { createContacts } from "./contacts.js";
 import { createPhotoTools } from "./photos.js";
 import { createOffline } from "./offline.js";
 import { createResourceTools } from "./resources.js";
+import { createGemak } from "./gemak.js";
 import { createFouten } from "./fouten.js";
 import { createBestanden } from "./bestanden.js";
 export function createFeatures(context) {
@@ -11,12 +12,13 @@ export function createFeatures(context) {
     const root = document.createElement("section"); root.className = "settings-sec"; root.dataset.sec = id; root.hidden = true; document.querySelector("#tab-instellingen").append(root);
     const link = document.createElement("a"); link.href = `#instellingen/${id}`; link.dataset.sec = id; link.textContent = label; document.querySelector("#settingsNav").append(link); return root;
   }
-  const mail = createMailTools({ ...context, reload: context.reloadMail });
+  const gemak = createGemak({ ...context, section });
+  const mail = createMailTools({ ...context, reload: context.reloadMail, signature: gemak.signature });
   const account = createAccountTools({ ...context, section }), resources = createResourceTools({ ...context, section });
   const contacts = createContacts(context), photos = createPhotoTools(context), offline = createOffline({ ...context, section });
   const fouten = createFouten({ ...context, section });
-  return { composer: mail.open, contacts: contacts.load, photos, bestanden: createBestanden(context), fouten: fouten.count,
+  return { composer: mail.open, gemak, contacts: contacts.load, photos, bestanden: createBestanden(context), fouten: fouten.count,
     boot: () => offline.start().catch(() => {}), clearOffline: offline.clear,
-    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); },
+    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); },
   };
 }
