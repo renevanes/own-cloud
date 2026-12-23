@@ -272,9 +272,11 @@ async function loadFolders() {
     (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
     `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">${icoon("ster")}Met ster</li>`;
   // Op de telefoon: dezelfde mappen als kleine icoontjes boven de lijst; alleen bij de open map staat de naam erbij.
-  $("#mapStrook").innerHTML = $$("#folders li").map((li) => {
-    const aan = li.classList.contains("active"), aantal = $(".count", li)?.textContent || "", naam = [...li.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join("").trim();
-    return `<button type="button" class="ghost" ${li.dataset.starred ? 'data-starred="1"' : `data-folder="${esc(li.dataset.folder)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${aantal}` : ""}">${$("svg", li)?.outerHTML ?? ""}${aan ? `<span>${esc(naam)}</span>` : ""}${aantal ? "<i></i>" : ""}</button>`;
+  const strook = [...folders.map((f) => ({ map: f.folder, teken: FOLDERS[f.folder]?.[0] ?? "label", naam: FOLDERS[f.folder]?.[1] ?? f.folder, aantal: f.unread })),
+    ...(snoozed || mail.folder === "snoozed" ? [{ map: "snoozed", teken: "klok", naam: "Later", aantal: snoozed }] : []), { map: "starred", teken: "ster", naam: "Met ster" }];
+  $("#mapStrook").innerHTML = strook.map(({ map, teken, naam, aantal }) => {
+    const aan = !mail.label && !mail.q && mail.folder === map;
+    return `<button type="button" class="ghost" ${map === "starred" ? 'data-starred="1"' : `data-folder="${esc(map)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${Number(aantal)}` : ""}">${icoon(teken)}${aan ? `<span>${esc(naam)}</span>` : ""}${aantal ? "<i></i>" : ""}</button>`;
   }).join("");
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
