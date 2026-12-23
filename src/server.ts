@@ -41,6 +41,7 @@ import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { zoekRoutes } from "./zoeken.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
@@ -145,6 +146,7 @@ export async function buildApp() {
   await app.register(async (s) => photoToolRoutes(s));
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
+  await app.register(async (s) => zoekRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(linkRoutes);

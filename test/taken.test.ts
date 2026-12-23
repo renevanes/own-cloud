@@ -86,6 +86,19 @@ test("lijsten: een lijst verwijderen gooit geen taken weg", async () => {
   assert.deepEqual(await titels("?lijst=geen"), ["Melk", "Los"]); ok(await call("GET", `/api/taken?lijst=${l.id}`), 404);
 });
 
+test("de zoekbalk vindt eigen taken en notities, open taken eerst, en niets uit de prullenbak of van een ander", async () => {
+  const klaar = await taak({ titel: "Café Zomerlust bellen" }); ok(await call("POST", `/api/taken/${klaar.id}/klaar`, { klaar: true }));
+  const open = await taak({ titel: "Reserveren", notitie: "bij zomerlust", datum: "2027-03-04" });
+  const weg = await taak({ titel: "Zomerlust weg" }); ok(await call("DELETE", `/api/taken/${weg.id}`));
+  await taak({ titel: "Zomerlust van een ander" }, lid);
+  const n = ok(await call("POST", "/api/notities", { titel: "", tekst: "Menu van ZOMERLÚST\nsoep" })), n2 = ok(await call("POST", "/api/notities", { titel: "Zomerlust oud", tekst: "" }));
+  ok(await call("DELETE", `/api/notities/${n2.id}`));
+  const g = Object.fromEntries(ok(await call("GET", "/api/zoeken?q=zomerlust")).groepen.map((x: any) => { assert.ok(!x.fout, x.soort); return [x.soort, x]; }));
+  assert.deepEqual(g.taken.items.map((x: any) => x.naar), [`#taken/${open.id}`, `#taken/${klaar.id}`]); assert.equal(g.taken.totaal, 2);
+  assert.equal(new Date(g.taken.items[0].datum).toISOString().slice(0, 10), "2027-03-04"); assert.match(g.taken.items[1].sub, /klaar/);
+  assert.deepEqual(g.notities.items.map((x: any) => [x.naar, x.titel]), [[`#notities/${n.id}`, "Menu van ZOMERLÚST soep"]]);
+});
+
 test("niemand anders ziet of wijzigt je taken en notities", async () => {
   const t = await taak({ titel: "Geheim" }), l = ok(await call("POST", "/api/taken/lijsten", { naam: "Privé" })), n = ok(await call("POST", "/api/notities", { titel: "Dagboek", tekst: "geheim" }));
   for (const [m, u, b] of [["GET", `/api/taken/${t.id}`], ["PATCH", `/api/taken/${t.id}`, { titel: "x" }], ["POST", `/api/taken/${t.id}/klaar`, { klaar: true }], ["DELETE", `/api/taken/${t.id}`], ["POST", `/api/taken/${t.id}/terugzetten`, {}],

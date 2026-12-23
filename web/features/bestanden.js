@@ -267,7 +267,7 @@ export function createBestanden({ api, esc, me, offline }) {
     const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null;
     if (trash !== st.trash || shared !== st.shared || map !== st.map) { st.page = 0; st.path = []; list.innerHTML = ""; }
     Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
-    load();
+    return load();
   }
-  return { show };
+  return { show, view };
 }

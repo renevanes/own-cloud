@@ -156,6 +156,8 @@ export function createTaken({ api, esc, changed }) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !tab.hidden && !dialog.open) refresh(); });
 
   return {
+    /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
+    leave() { if (dialog.open) dialog.close(); },
     /** #taken, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */
     async show(id) {
       await refresh();

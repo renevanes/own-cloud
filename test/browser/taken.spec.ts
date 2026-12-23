@@ -71,3 +71,13 @@ test("taken en notities die je opende blijven zonder verbinding leesbaar als je 
   await page.goto("/#notities"); await page.locator("#noteList [data-id]").click(); await expect(page.locator("#noteText")).toHaveValue("links 3, rechts 7"); await page.waitForTimeout(500);
   await context.setOffline(true); await page.reload(); await expect(page.locator("#noteText")).toHaveValue("links 3, rechts 7");
 });
+
+test("zoeken vindt een taak en een notitie, opent ze, en terug brengt je bij de resultaten", async ({ page, request }) => {
+  await page.setViewportSize(phone);
+  for (const [url, data] of [["/api/taken", { titel: "Tent lenen voor Texel" }], ["/api/notities", { titel: "Paklijst Texel", tekst: "slaapzak" }]] as const) expect((await request.post(url, { headers: auth, data })).ok()).toBeTruthy();
+  await page.locator("#zoekKnop").click(); await page.locator("#zoekQ").fill("texel");
+  await page.locator("#zoekLijst [data-soort=taken]").click(); await expect(page.locator("#taskDlg input[name=titel]")).toHaveValue("Tent lenen voor Texel");
+  await page.goBack(); await expect(page.locator("#taskDlg")).toBeHidden(); await expect(page.locator("#tab-zoeken")).toBeVisible();
+  await page.locator("#zoekLijst [data-soort=notities]").click(); await expect(page.locator("#noteText")).toHaveValue("slaapzak");
+  await page.goBack(); await expect(page.locator("#zoekLijst [data-soort=taken]")).toBeVisible();
+});
