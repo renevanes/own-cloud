@@ -176,7 +176,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
     let masterKey = verpakt ? openSleutel(verpakt, o.wachtwoord) : null;
     // Vorige keer gestopt tussen de sleutel en de configuratie? Dan verder met dezelfde sleutel.
-    let c = masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await recoverAdminConfig(masterKey, beheer)) as AdminConfig) : null;
+    let c = masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await tot(() => recoverAdminConfig(masterKey!, beheer), wacht)) as AdminConfig) : null;
     // Is de opslag bij UpCloud leeg, dan staat je cloud misschien nog in de extra back-up. Zo ja: daaruit verder, nooit leeg beginnen.
     let uitExtra = false;
     if (!c && o.backup && (actie === "opzetten" || actie === "opnieuw")) {
