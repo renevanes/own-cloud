@@ -30,6 +30,8 @@ test("vragen aan de assistent in je cloud: antwoord met bron, geen opmaak uit ee
   await stel(page, "Een traag antwoord"); await expect(laatste).toContainText("woord woord"); await page.getByRole("button", { name: "Stoppen" }).click();
   await expect(laatste).toContainText("Gestopt."); await expect(page.getByRole("button", { name: "Vraag stellen" })).toBeVisible();
   // Hoe de app werkt: de weg erheen staat eronder en brengt je er.
+  // Vlak na het stoppen kan de cloud nog bezig zijn; dan probeert het scherm het zelf opnieuw.
+  await page.route("**/api/assistent/antwoord", (r) => r.fulfill({ status: 429, json: { error: "De assistent is nog bezig met je vorige vraag" } }), { times: 1 });
   await stel(page, "Waar zet ik meldingen uit?"); await laatste.locator("[data-bron]", { hasText: "Meldingen" }).first().click();
   await expect(page.locator("#tab-instellingen .settings-sec:not([hidden])")).toHaveAttribute("data-sec", "meldingen");
   await page.goBack(); await expect(page.locator("#tab-assistent")).toBeVisible();
