@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { mailSettings, ownAddress } from "./mail/send.js";
 import { bronnen, stand } from "./mail/kopie.js";
+import { bewakingControles } from "./bewaking.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -288,6 +289,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     const gb = (st.bavail * st.bsize) / 1e9;
     checks.push({ id: "disk", group: "Servers", title: "Vrije schijfruimte", status: free < 0.1 ? "fail" : free < 0.2 ? "warn" : "ok", detail: `${gb.toFixed(1)} GB vrij (${Math.round(free * 100)}%)` });
   } catch { /* niet ondersteund */ }
+  checks.push(...bewakingControles());
 
   if (!cluster) {
     checks.push({ id: "backup", group: "Back-up", title: "Back-ups buiten deze server", status: "warn", detail: "Deze server draait los. Koppel opslag via de beheerconsole om automatische back-ups en de tijdmachine te krijgen." });

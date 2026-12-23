@@ -1,0 +1,67 @@
+package nl.eigencloud.app;
+
+import android.app.Notification;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+
+import java.io.IOException;
+import java.text.DateFormat;
+import java.util.Date;
+
+import nl.eigencloud.core.Http;
+import nl.eigencloud.core.Json;
+
+/**
+ * Een cloud die weg is kan zelf niets melden. Daarom let de telefoon van de eigenaar op: antwoordt de cloud langer dan een
+ * half uur niet terwijl er wel internet is, dan komt er één melding. Of je die wilt kies je in de cloud, bij Meldingen; de
+ * telefoon onthoudt die keuze, want op het moment zelf is hij niet op te vragen.
+ */
+final class Bereikbaar {
+    private Bereikbaar() {}
+
+    private static final String AAN = "bereikbaar.aan", BELANG = "bereikbaar.belang", NAAM = "bereikbaar.naam", SINDS = "bereikbaar.sinds", VORIGE = "bereikbaar.vorige", GEMELD = "bereikbaar.gemeld";
+
+    /** De cloud gaf antwoord op de vraag naar meldingen; {@code r} is dat antwoord. */
+    static void goed(Context c, Object r) {
+        Prefs.setNum(c, AAN, Json.truthy(Json.path(r, "bewaak", "aan")) ? 1 : 0);
+        Prefs.setStr(c, BELANG, Json.str(r, "bewaak", "belang"));
+        Prefs.setStr(c, NAAM, Json.str(r, "bewaak", "naam"));
+        weer(c);
+    }
+
+    /** Niets meer aan de hand (of een andere cloud): opnieuw beginnen met tellen. */
+    static void weer(Context c) {
+        if (Prefs.num(c, SINDS) == 0) return;
+        Prefs.setNum(c, SINDS, 0);
+        Prefs.setNum(c, GEMELD, 0);
+        Notify.cancel(c, Notify.ID_DOWN);
+    }
+
+    /** De vaste ronde lukte niet. Kijk of het echt aan de cloud ligt, en meld het als het te lang duurt. */
+    static void mis(Context c, String base) {
+        if (!internet(c)) return;
+        int status = 0;
+        try { status = Http.request("GET", base + "/healthz", null, null, 15_000).status; } catch (IOException | RuntimeException e) { /* geen antwoord */ }
+        if (!Storing.weg(status)) { weer(c); return; }
+        long nu = System.currentTimeMillis(), sinds = Storing.sinds(Prefs.num(c, SINDS), Prefs.num(c, VORIGE), nu);
+        Prefs.setNum(c, SINDS, sinds);
+        Prefs.setNum(c, VORIGE, nu);
+        if (Prefs.num(c, AAN) != 1 || !Prefs.flag(c, Prefs.NOTIFY) || !Storing.melden(sinds, nu, Prefs.num(c, GEMELD) == 1)) return;
+        String belang = Prefs.str(c, BELANG), naam = Prefs.str(c, NAAM);
+        String tekst = "Sinds ongeveer " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(sinds)) + " geeft hij geen antwoord. Kijk bij je aanbieder of de server aan staat en of er nog tegoed is.";
+        Notification n = Notify.builder(c, Meldingen.kanaal(c, "cloud.storing", belang == null ? "gewoon" : belang, naam == null ? "Je cloud is niet bereikbaar" : naam))
+                .setContentTitle("Je cloud is niet bereikbaar").setContentText(tekst)
+                .setStyle(new Notification.BigTextStyle().bigText(tekst))
+                .setContentIntent(Notify.openApp(c, "#instellingen/bewaking", 6)).setAutoCancel(true).build();
+        Notify.show(c, Notify.ID_DOWN, n);
+        Prefs.setNum(c, GEMELD, 1);
+    }
+
+    /** Echt internet: niet alleen verbonden met een wifi zonder verbinding naar buiten. */
+    private static boolean internet(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        NetworkCapabilities n = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return n != null && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+}

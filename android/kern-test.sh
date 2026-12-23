@@ -20,7 +20,7 @@ if [ ! -f "$JAR" ]; then
   mv "$JAR.tmp" "$JAR"
 fi
 # Klassen van de app die zonder toestel te testen zijn (tests in android/app/src/jvmtest); ze gebruiken de kern.
-APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java"
+APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java android/app/src/main/java/nl/eigencloud/app/Storing.java"
 rm -rf "$OUT/classes" && mkdir -p "$OUT/classes"
 if ! javac -nowarn -encoding UTF-8 --release 11 -cp "$JAR" -d "$OUT/classes" \
     $(find kern/java kern/tests/jvm android/app/src/jvmtest -name '*.java') $APP_ZUIVER > "$OUT/javac.log" 2>&1; then

@@ -49,7 +49,7 @@ test("stille uren: over middernacht, per dag, in je eigen tijdzone, en een pauze
 });
 
 test("nieuwe mail: naar de telefoon, niet in de lijst, en weg zodra je hem leest", async () => {
-  assert.deepEqual((await me("GET", "/api/meldingen/telefoon")).body, { laatste: 0, open: [], nieuw: [] });
+  assert.deepEqual((await me("GET", "/api/meldingen/telefoon")).body, { bewaak: { aan: true, belang: "gewoon", naam: "Je cloud is of was niet bereikbaar" }, laatste: 0, open: [], nieuw: [] });
   const id = await mail("Piet <piet@elders.test>", "Fiets te koop");
   const t = await tel();
   assert.equal(t.nieuw.length, 1); assert.equal(t.nieuw[0].titel, "Piet"); assert.equal(t.nieuw[0].tekst, "Fiets te koop"); assert.equal(t.nieuw[0].belang, "gewoon");
