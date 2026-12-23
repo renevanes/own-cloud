@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.71",
+    "date": "2026-12-23",
+    "changes": [
+      "Personen in je foto's: het scherm springt niet meer terwijl je cloud nog foto's bekijkt"
+    ]
+  },
+  {
     "version": "1.70",
     "date": "2026-12-23",
     "changes": [
