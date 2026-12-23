@@ -117,7 +117,7 @@ export class UpCloudProvider implements Provider {
     return d[0];
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
-  /** Netjes uit (de cloud schrijft dan alles weg) of weer aan, en wachten tot het zover is. */
+  /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */
   private async power(uuid: string, on: boolean) {
     const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";
     for (let i = 0; i < 200; i++) {
@@ -125,7 +125,7 @@ export class UpCloudProvider implements Provider {
       if (state === want) return;
       if (state === (on ? "stopped" : "started") && i % 10 === 0) await (on
         ? api(`${url}/start`, { method: "POST", headers: this.h(), body: "{}", okStatus: [409] })
-        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), okStatus: [409] }));
+        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: i < 50 ? "soft" : "hard", timeout: "120" } }), okStatus: [409] }));
       await new Promise((res) => setTimeout(res, 3000));
     }
     throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
