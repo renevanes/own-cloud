@@ -463,6 +463,7 @@ const costCases = [
   { name: "boven budget", cfg: costCfg({ catalog: costCatalog, budget: 7.5 }, costStores.slice(0, 2)), st: { manifest: null, live: { leader: true, nodes: liveNodes.slice(0, 1) } }, bytes: { "scaleway-nl-ams": 987_654_321_000, "scaleway-fr-par-backup": 0 } },
   { name: "slaapt", cfg: costCfg({ catalog: costCatalog }), st: { manifest: { state: "asleep", topology: [{ kind: "data", provider: "scaleway", region: "nl-ams-1", size: "DEV1-S" }] }, live: null }, bytes: { "scaleway-nl-ams": 2e9, "scaleway-fr-par-backup": 1e9, "hetzner-fsn1": null } },
   { name: "onbereikbaar", cfg: costCfg({ catalog: costCatalog, budget: "12,5" }), st: { manifest: { state: "awake", topology: [{ kind: "data", provider: "scaleway", region: "nl-ams-1", size: "DEV1-S" }, { kind: "data", provider: "exoscale", region: "ch-gva-2", size: "standard.small" }] }, live: null }, bytes: {} },
+  { name: "per stap", cfg: costCfg({}, [{ ...costStores[0], name: "upcloud-europe-1" }, { ...costStores[1], name: "upcloud-europe-1-backup" }]), st: { manifest: null, live: null }, bytes: { "upcloud-europe-1": 200e9, "upcloud-europe-1-backup": 51e9 } },
   { name: "nieuw", cfg: costCfg({}, []), st: { manifest: null, live: null }, bytes: {} },
 ];
 const costOffers = { stores: storeOffers(), nameOf: (id: string) => getAdapter(id)?.name ?? id };

@@ -52,6 +52,9 @@ public class ProvidersTest {
         T.eq("DELETE /dienst/v1/servers/hetzner/servers/9", api.last().toString(), "Hetzner via the Dienst's server proxy");
         api.json("^GET /dienst/v1/servers/upcloud/plan", 200, Json.parse("{\"plans\":{\"plan\":[{\"name\":\"2xCPU-4GB\",\"core_number\":2,\"memory_amount\":4096}]}}"));
         T.eq(1, UpCloudProvider.fetchSizes(Json.obj("token", "t", "api", api.base() + "/dienst/v1/servers/upcloud"), "nl-ams1").size(), "UpCloud sizes via the Dienst's server proxy");
+        T.check(UpCloudProvider.fetchSizes(Json.obj("token", "t", "api", api.base() + "/dienst/v1/servers/upcloud"), "nl-ams1").get(0).monthly == null, "no prices from the Dienst: unknown");
+        api.json("^GET /dienst/v1/servers/upcloud/price", 200, Json.parse("{\"prices\":{\"zone\":[{\"name\":\"fi-hel1\"},{\"name\":\"nl-ams1\",\"server_plan_2xCPU-4GB\":{\"amount\":1,\"price\":4.4642}}]}}"));
+        T.eq(30.0, UpCloudProvider.fetchSizes(Json.obj("token", "t", "api", api.base() + "/dienst/v1/servers/upcloud"), "nl-ams1").get(0).monthly, "UpCloud monthly price: cents per hour x 672");
     }
 
     static void scaleway(FakeApi api) throws Exception {

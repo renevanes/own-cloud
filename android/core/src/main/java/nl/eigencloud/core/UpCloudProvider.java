@@ -2,6 +2,7 @@ package nl.eigencloud.core;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -126,16 +127,36 @@ public final class UpCloudProvider implements Provider {
 
     private static final Pattern PLAN = Pattern.compile("^\\d+xCPU-\\d+GB$");
 
-    /** Plans (no prices in the API: "prijs onbekend"), smallest first. */
+    /** Monthly price in euro per plan in a zone, like upcloudPrices in upcloud.ts: cents per hour, at most 672 hours. */
+    private static Map<String, Double> prices(Map<String, Object> cfg, String zone) {
+        Map<String, Double> out = new HashMap<>();
+        Object j;
+        try {
+            j = Catalog.getJson(base(cfg) + "/price", Http.headers("authorization", auth(cfg)));
+        } catch (IOException | RuntimeException e) {
+            return out; // e.g. the server proxy of a Dienst: price unknown
+        }
+        for (Object z : Json.listAt(j, "prices", "zone")) {
+            if (!zone.equals(Json.str(z, "name"))) continue;
+            for (Map.Entry<String, Object> e : Json.asMap(z).entrySet()) {
+                Object p = e.getKey().startsWith("server_plan_") ? Json.path(e.getValue(), "price") : null;
+                if (p instanceof Number) out.put(e.getKey().substring("server_plan_".length()), Math.round(((Number) p).doubleValue() * 672) / 100.0);
+            }
+        }
+        return out;
+    }
+
+    /** Plans with their monthly price (null when unknown), smallest first. */
     public static List<Catalog.SizeOption> fetchSizes(Map<String, Object> cfg, String region) throws IOException {
         List<Catalog.SizeOption> out = new ArrayList<>();
         Object j = Catalog.getJson(base(cfg) + "/plan", Http.headers("authorization", auth(cfg)));
+        Map<String, Double> prices = prices(cfg, region);
         for (Object p : Json.listAt(j, "plans", "plan")) {
             String name = Json.str(p, "name");
             if (name == null || !PLAN.matcher(name).find()) continue;
             double ram = Catalog.d(Json.path(p, "memory_amount")) / 1024;
             Object cores = Json.path(p, "core_number");
-            out.add(new Catalog.SizeOption(name, Json.jsString(cores) + " vCPU, " + Json.numberToString(ram) + " GB", ram, Catalog.d(cores), null));
+            out.add(new Catalog.SizeOption(name, Json.jsString(cores) + " vCPU, " + Json.numberToString(ram) + " GB", ram, Catalog.d(cores), prices.get(name)));
         }
         Catalog.sortByRamCpus(out);
         return out;
@@ -161,7 +182,7 @@ public final class UpCloudProvider implements Provider {
                 s.good() ? KeyCheck.row("servers", KeyCheck.SERVERS, true)
                         : s.status == 403 ? KeyCheck.row("servers", KeyCheck.SERVERS, false, "Dit account mag geen servers bekijken. Geef het toegang: UpCloud Hub → People → Permissions.")
                         : KeyCheck.row("servers", KeyCheck.SERVERS, false, KeyCheck.failText(s)),
-                p.good() ? KeyCheck.row("sizes", KeyCheck.SIZES, true, KeyCheck.count(p.json, "plans", "plan") + " formaten; prijzen geeft UpCloud niet door") : KeyCheck.row("sizes", KeyCheck.SIZES, false, KeyCheck.failText(p)),
+                p.good() ? KeyCheck.row("sizes", KeyCheck.SIZES, true, KeyCheck.count(p.json, "plans", "plan") + " formaten") : KeyCheck.row("sizes", KeyCheck.SIZES, false, KeyCheck.failText(p)),
                 KeyCheck.row("rights", KeyCheck.RIGHTS, null, KeyCheck.RIGHTS_HIDDEN));
     }
 }
