@@ -65,7 +65,8 @@ const events = () => api("GET", `/api/events?from=${Date.now() - 864e5}&to=${Dat
 
 // ───────── app ─────────
 let device: AndroidDevice, page: Page;
-const open = () => sh(`am start -W -n ${PKG}/.MainActivity`);
+/** Zoals een tik op het pictogram. */
+const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
 async function attach() { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(20_000); }
 /** Instellingen → Telefoon met één onderdeel open, en daar een schakelaar omzetten (zoals een mens dat doet). */
 async function phoneSection(part: string) {
@@ -85,8 +86,15 @@ async function reopen() { sh("input keyevent KEYCODE_HOME"); await sleep(800); o
 const failed: string[] = [];
 async function step(name: string, fn: () => Promise<void>) {
   const t0 = Date.now();
-  try { if (page) open(); await within(fn(), 300_000, "onderdeel"); console.log(`✓ ${name} (${Math.round((Date.now() - t0) / 1000)} s)`); }
-  catch (e) {
+  try {
+    if (page) { // elk onderdeel begint met een draaiende cloud en de app in beeld, ook als het vorige misging
+      if (!server) await startCloud();
+      sh("am force-stop com.android.contacts"); open(); await sleep(500);
+      if (page.isClosed()) await attach();
+    }
+    await within(fn(), 300_000, "onderdeel");
+    console.log(`✓ ${name} (${Math.round((Date.now() - t0) / 1000)} s)`);
+  } catch (e) {
     failed.push(name); console.log(`::error::✗ ${name}: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "400", "*:W").split("\n").filter((l) => /eigen|AndroidRuntime|SyncJob/i.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
@@ -167,7 +175,8 @@ await step("Contacten: nieuw contact maken in de contacten-app zelf", async () =
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
   // Bij het eerste contact vraagt de app waar hij het moet bewaren; daar moet Eigen Cloud tussen staan.
-  if (screen().some((n) => /default account|save to|choose/i.test(n.text)) && !screen().some((n) => /^save$/i.test(n.text))) await tap(/Eigen Cloud/);
+  if (!screen().some((n) => /Eigen Cloud/.test(n.text))) await tap(/^Saving to/);
+  if (!screen().some((n) => /^save$/i.test(n.text))) await tap(/Eigen Cloud/);
   await until("Eigen Cloud is te kiezen als bewaarplek", () => screen().some((n) => /Eigen Cloud/.test(n.text)), 10_000);
   await tap(/^save$/i); await sleep(1500);
   await reopen();
@@ -226,7 +235,8 @@ await step("Delen vanuit de galerij", async () => {
   await sharp({ create: { width: 300, height: 200, channels: 3, background: "#118833" } }).png().toFile(f);
   adb("push", f, "/sdcard/Pictures/delen.png"); sh("content call --uri content://media --method scan_file --arg /sdcard/Pictures/delen.png");
   const id = /_id=(\d+)/.exec(await until("in de galerij", () => rows("content://media/external/images/media", "_id:_display_name", "_display_name='delen.png'")[0]))![1];
-  sh(`am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/${id} --grant-read-uri-permission -n ${PKG}/.ShareActivity`);
+  // Als gewone gebruiker (2000): root mag van Android geen leesrecht op een bestand doorgeven.
+  sh(`su 2000 am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/${id} --grant-read-uri-permission -n ${PKG}/.ShareActivity`);
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 

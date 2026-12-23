@@ -36,7 +36,13 @@ public final class ShareActivity extends Activity {
         ClipData clip = ClipData.newRawUri("media", uris.get(0));
         for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
         Notify.channels(this);
-        SyncJob.share(this, clip);
+        try {
+            SyncJob.share(this, clip);
+        } catch (SecurityException e) { // de andere app gaf het bestand niet echt vrij
+            Toast.makeText(this, "Deze app geeft het bestand niet door. Bewaar het eerst op je telefoon.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         Toast.makeText(this, uris.size() == 1 ? "Wordt in je cloud gezet" : uris.size() + " bestanden worden in je cloud gezet", Toast.LENGTH_SHORT).show();
         finish();
     }

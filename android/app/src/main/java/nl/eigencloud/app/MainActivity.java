@@ -73,6 +73,9 @@ public final class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (invite(i) || link(i)) return; // de huidige pagina blijft staan; de console gaat erboven open
+        // Tik op het pictogram terwijl de app nog openstaat: niet opnieuw laden, anders ben je een half geschreven mail kwijt.
+        String cloud = Prefs.cloudUrl(this), at = web.getUrl();
+        if (i.getStringExtra(EXTRA_HASH) == null && cloud != null && at != null && isCloud(Uri.parse(at)) && CloudApi.sessionToken(cloud) != null) return;
         open(i);
     }
 
