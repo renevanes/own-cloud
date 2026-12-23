@@ -104,6 +104,7 @@ jrun CryptoGoldenTest      # direct na golden.ts: het rpc-bericht is 60 s geldig
 jrun JsonTest
 jrun AiMotorTest
 jrun FormatsGoldenTest
+jrun VertalerTest
 jrun CatalogApiTest
 jrun ProvidersTest
 jrun DnsTest

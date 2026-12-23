@@ -1,0 +1,7 @@
+{
+ "Map voor de reservekopie maken lukt niet": "Could not create a folder for the backup copy",
+ "Reservekopie bewaren lukt niet": "Could not save the backup copy",
+ "Onbekende reservekopie": "Unknown backup copy",
+ "Deze reservekopie bestaat niet meer": "This backup copy no longer exists",
+ "info.json bewaren lukt niet": "Could not save info.json"
+}

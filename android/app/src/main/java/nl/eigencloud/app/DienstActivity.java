@@ -77,7 +77,7 @@ public final class DienstActivity extends Activity {
             // Een andere Dienst: opnieuw beginnen op dat adres.
             setIntent(i);
             dienst = Uri.parse(base);
-            setTitle("Beheer " + dienst.getHost());
+            setTitle(Taal.t(this, "Beheer " + dienst.getHost()));
             web.loadUrl(BeheerLink.url(base, page));
             return;
         }
@@ -118,7 +118,7 @@ public final class DienstActivity extends Activity {
             return;
         }
         dienst = Uri.parse(base);
-        setTitle("Beheer " + dienst.getHost());
+        setTitle(Taal.t(this, "Beheer " + dienst.getHost()));
         web = Assets.webView(this);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -144,9 +144,9 @@ public final class DienstActivity extends Activity {
         String host = dienst.getHost();
         String html = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<body style='font-family:sans-serif;padding:24px;line-height:1.5'>"
-                + "<h2>De dienst is niet bereikbaar</h2>"
-                + "<p>Kon " + host + " niet bereiken. Heb je internet, en klopt het adres?</p>"
-                + "<p><a href='" + dienst + "/beheer/'>Opnieuw proberen</a></p>";
+                + "<h2>" + Taal.t(this, "De dienst is niet bereikbaar") + "</h2>"
+                + "<p>" + Taal.t(this, "Kon " + host + " niet bereiken. Heb je internet, en klopt het adres?") + "</p>"
+                + "<p><a href='" + dienst + "/beheer/'>" + Taal.t(this, "Opnieuw proberen") + "</a></p>";
         v.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
 
@@ -206,7 +206,7 @@ public final class DienstActivity extends Activity {
 
     /** Antwoord van de app later aan de pagina geven (zie BROKER.md): {@code window.<fn>(waarde, fout)}. */
     private void deliver(String fn, String value, String error) {
-        String js = "window." + fn + " && window." + fn + "(" + (value == null ? "null" : Json.quote(value)) + "," + (error == null ? "null" : Json.quote(error)) + ")";
+        String js = "window." + fn + " && window." + fn + "(" + (value == null ? "null" : Json.quote(value)) + "," + (error == null ? "null" : Json.quote(Taal.t(this, error))) + ")";
         main.post(() -> { if (web != null && trusted()) web.evaluateJavascript(js, null); });
     }
 
@@ -273,9 +273,9 @@ public final class DienstActivity extends Activity {
         CancellationSignal cancel = new CancellationSignal();
         prompting = cancel;
         BiometricPrompt p = new BiometricPrompt.Builder(this)
-                .setTitle("Inloggen bij " + dienst.getHost())
-                .setSubtitle("Bevestig met je vingerafdruk")
-                .setNegativeButton("Annuleren", getMainExecutor(), (d, w) -> {
+                .setTitle(Taal.t(this, "Inloggen bij " + dienst.getHost()))
+                .setSubtitle(Taal.t(this, "Bevestig met je vingerafdruk"))
+                .setNegativeButton(Taal.t(this, "Annuleren"), getMainExecutor(), (d, w) -> {
                     if (prompting == cancel) prompting = null;
                     deliver("eigenDienstSigned", null, "Geannuleerd");
                 })

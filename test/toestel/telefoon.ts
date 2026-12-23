@@ -445,6 +445,22 @@ await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de 
   need((await events()).length === before, "er verdween iets uit de cloud");
 });
 
+voor(1);
+await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen gaan mee", async () => {
+  sh(`cmd locale set-app-locales ${PKG} --user 0 --locales en-GB`); sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
+  await page.locator("#app").waitFor({ timeout: 40_000 });
+  need(await page.evaluate(() => document.documentElement.lang) === "en", "de webapp staat niet in het Engels");
+  await until("namen van de meldingen", () => sh("dumpsys notification --noredact").includes("New version of the app"), 20_000);
+  for (const [scherm, tekst] of [["OnPhoneActivity", /on this phone/i], ["GmailActivity", /gmail/i], ["ConsoleActivity", /cloud/i]] as const) {
+    sh(`am start -W -n ${PKG}/.${scherm}`);
+    const alles = await until(`tekst op ${scherm}`, () => { const x = screen().map((n) => n.text); return x.length > 3 && x.some((t) => tekst.test(t)) ? x : null; });
+    shot(`engels-${scherm}`); console.log(`  ${scherm}: ${alles.join(" | ").slice(0, 600)}`);
+    const nl = alles.filter((t) => /\b(het|een|niet|naar|je|nog|geen|met|voor|wordt|kies|jouw)\b/i.test(t));
+    need(!nl.length, `Nederlands op ${scherm}: ${nl.join(" | ").slice(0, 400)}`);
+    sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+  }
+});
+
 voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();

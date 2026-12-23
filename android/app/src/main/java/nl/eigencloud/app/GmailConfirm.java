@@ -30,7 +30,7 @@ final class GmailConfirm {
             Prompt.show(a, title, done);
             return;
         }
-        Intent i = km.createConfirmDeviceCredentialIntent(title, "Bevestig dat jij het bent");
+        Intent i = km.createConfirmDeviceCredentialIntent(Taal.t(a, title), Taal.t(a, "Bevestig dat jij het bent"));
         if (i == null) { done.result(true, null); return; }
         pending = done;
         a.startActivityForResult(i, REQUEST);
@@ -40,7 +40,7 @@ final class GmailConfirm {
     @android.annotation.TargetApi(29)
     private static final class Prompt {
         static void show(Activity a, String title, Done done) {
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title).setSubtitle("Met je vingerafdruk of de pincode van je telefoon");
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(Taal.t(a, title)).setSubtitle(Taal.t(a, "Met je vingerafdruk of de pincode van je telefoon"));
             if (Build.VERSION.SDK_INT >= 30) {
                 b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
             } else {

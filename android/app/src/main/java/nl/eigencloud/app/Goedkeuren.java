@@ -103,9 +103,9 @@ final class Goedkeuren {
             if (k == null) { vergeet(a); klaar.fout("Deze telefoon is niet meer ingesteld. Doe dat opnieuw bij Instellingen, Beveiliging."); return; }
             Signature s = Signature.getInstance("SHA256withECDSA");
             s.initSign(k);
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(titel).setSubtitle(uitleg);
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(Taal.t(a, titel)).setSubtitle(Taal.t(a, uitleg));
             if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(OOK_SCHERMSLOT);
-            else b.setNegativeButton("Annuleren", a.getMainExecutor(), (d, w) -> klaar.fout("Geannuleerd"));
+            else b.setNegativeButton(Taal.t(a, "Annuleren"), a.getMainExecutor(), (d, w) -> klaar.fout("Geannuleerd"));
             b.build().authenticate(new BiometricPrompt.CryptoObject(s), new CancellationSignal(), a.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
                     String handtekening;

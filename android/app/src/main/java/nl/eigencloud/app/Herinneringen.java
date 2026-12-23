@@ -112,9 +112,9 @@ public final class Herinneringen extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setWhen(Json.num(t, "om").longValue())
                 .setContentIntent(Notify.openApp(c, "#" + (link == null ? "vandaag" : link.startsWith("agenda/") ? "meldingen/" + link : link), 1000 + (key.hashCode() & 0xfffff)));
-        if (text != null) b.setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text));
-        if (taak != null) b.addAction(new Notification.Action.Builder(null, "Klaar", action(c, DONE, key)).build())
-                .addAction(new Notification.Action.Builder(null, "Over een uur", action(c, LATER, key)).build());
+        if (text != null) b.setContentText(Taal.t(c, text)).setStyle(new Notification.BigTextStyle().bigText(Taal.t(c, text)));
+        if (taak != null) b.addAction(new Notification.Action.Builder(null, Taal.t(c, "Klaar"), action(c, DONE, key)).build())
+                .addAction(new Notification.Action.Builder(null, Taal.t(c, "Over een uur"), action(c, LATER, key)).build());
         c.getSystemService(NotificationManager.class).notify(key, Notify.ID_TASK, b.build());
     }
 

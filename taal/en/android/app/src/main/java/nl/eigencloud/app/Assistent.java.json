@@ -1,0 +1,13 @@
+{
+ "Deze telefoon heeft een ander soort processor. De assistent in je cloud werkt wel.": "This phone has a different kind of processor. The assistant in your cloud does work.",
+ "De processor van deze telefoon is te oud. De assistent in je cloud werkt wel.": "This phone's processor is too old. The assistant in your cloud does work.",
+ "Er is te weinig ruimte op je telefoon.": "There is not enough room on your phone.",
+ "Het ophalen is mislukt. Probeer het opnieuw.": "The download failed. Please try again.",
+ "Taalmodel ophalen": "Downloading language model",
+ "Het opgehaalde model is niet het goede bestand. Probeer het opnieuw.": "The downloaded model is not the right file. Please try again.",
+ "Het controleren is mislukt. Is er genoeg ruimte op je telefoon?": "The check failed. Is there enough room on your phone?",
+ "Er staat geen taalmodel op deze telefoon.": "There is no language model on this phone.",
+ "Er is nu te weinig vrij geheugen. Sluit andere apps of kies een kleiner model.": "There is not enough free memory right now. Close other apps or choose a smaller model.",
+ "Deze vraag klopt niet.": "This question is not valid.",
+ "Er ging iets mis.": "Something went wrong."
+}

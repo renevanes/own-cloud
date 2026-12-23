@@ -1,0 +1,7 @@
+{
+ "De assistent startte niet.": "The assistant did not start.",
+ "Onderbroken.": "Interrupted.",
+ "De assistent reageerde te lang niet.": "The assistant took too long to respond.",
+ "De assistent is gestopt, waarschijnlijk door te weinig geheugen. Sluit andere apps of kies een kleiner model.": "The assistant stopped, probably because of too little memory. Close other apps or choose a smaller model.",
+ "De assistent is gestopt.": "The assistant stopped."
+}

@@ -1,0 +1,14 @@
+{
+ "Niet gevonden (404)": "Not found (404)",
+ "Bestand groter dan verwacht": "File larger than expected",
+ "Onbekend controlegetal van de update": "Unknown checksum for the update",
+ "Geen ruimte voor de update": "No room for the update",
+ "Het downloaden is gestopt en gaat later verder": "The download was stopped and will continue later",
+ "De verbinding viel weg. De volgende keer gaat het downloaden verder waar het gebleven was.": "The connection dropped. Next time the download continues where it left off.",
+ "Er is te weinig ruimte op je telefoon voor de update": "There is not enough room on your phone for the update",
+ "Controle van de download mislukt (SHA-256 klopt niet)": "The download check failed (SHA-256 does not match)",
+ "Ongeldige omleiding": "Invalid redirect",
+ "Downloaden mislukt ({0})": "Download failed ({0})",
+ "De verbinding viel weg tijdens het downloaden": "The connection dropped during the download",
+ "Te veel omleidingen": "Too many redirects"
+}

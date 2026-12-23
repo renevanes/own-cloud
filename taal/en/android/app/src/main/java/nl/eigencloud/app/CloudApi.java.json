@@ -1,0 +1,10 @@
+{
+ "Niet ingelogd in de app": "Not signed in to the app",
+ "Vul het adres van je cloud in": "Enter the address of your cloud",
+ "Je cloud moet via https bereikbaar zijn": "Your cloud must be reachable over https",
+ "Geen verbinding met {0}. Klopt het adres, en draait je cloud?": "No connection to {0}. Is the address right, and is your cloud running?",
+ "Op dat adres draait geen Eigen Cloud": "There is no Eigen Cloud at that address",
+ "Onverwacht antwoord van {0}": "Unexpected response from {0}",
+ "Je cloud heeft geen ruimte meer": "Your cloud is out of space",
+ "Uploaden mislukt ({0})": "Upload failed ({0})"
+}

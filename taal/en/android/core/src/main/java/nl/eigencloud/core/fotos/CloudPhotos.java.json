@@ -1,0 +1,13 @@
+{
+ "Log opnieuw in in de app": "Sign in to the app again",
+ "Onverwacht antwoord van /api/photos": "Unexpected response from /api/photos",
+ "Te veel foto's": "Too many photos",
+ "Niet (meer) in je cloud": "Not (or no longer) in your cloud",
+ "Bewaren op de telefoon lukt niet": "Could not save on the phone",
+ "Te groot voor je cloud": "Too large for your cloud",
+ "Geweigerd ({0})": "Refused ({0})",
+ "Onverwacht antwoord": "Unexpected response",
+ "Je cloud kan het nu even niet aan ({0}), later verder": "Your cloud can't cope right now ({0}), continues later",
+ "{0} mislukt ({1})": "{0} failed ({1})",
+ "Geen verbinding met je cloud, later verder": "No connection to your cloud, continues later"
+}

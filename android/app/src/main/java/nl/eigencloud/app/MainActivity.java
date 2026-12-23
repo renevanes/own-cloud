@@ -163,13 +163,13 @@ public final class MainActivity extends Activity {
         String dienst = validDienst(u.getQueryParameter("dienst"));
         String code = u.getQueryParameter("code");
         if (dienst == null || code == null || !code.matches("[A-Za-z0-9-]{4,40}")) {
-            Toast.makeText(this, "Deze uitnodigingslink klopt niet. Vraag je aanbieder om een nieuwe.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, "Deze uitnodigingslink klopt niet. Vraag je aanbieder om een nieuwe."), Toast.LENGTH_LONG).show();
             return true;
         }
         Prefs.setStr(this, Prefs.INVITE_DIENST, dienst);
         Prefs.setStr(this, Prefs.INVITE_CODE, code);
         Prefs.setStr(this, Prefs.PRESET_OFF, "1"); // je neemt een cloud bij deze aanbieder
-        Toast.makeText(this, "Uitnodiging van " + Uri.parse(dienst).getHost(), Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Taal.t(this, "Uitnodiging van " + Uri.parse(dienst).getHost()), Toast.LENGTH_SHORT).show();
         ConsoleActivity.open(this);
         return true;
     }
@@ -186,26 +186,26 @@ public final class MainActivity extends Activity {
         if (!"eigencloud".equals(u.getScheme()) || !"verbinden".equals(u.getHost())) return false;
         String url = validDienst(u.getQueryParameter("cloud"));
         if (url == null || url.indexOf('/', "https://".length()) >= 0) {
-            Toast.makeText(this, "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud."), Toast.LENGTH_LONG).show();
             return true;
         }
         String host = url.substring("https://".length()), now = Prefs.cloudUrl(this);
         if (now != null) {
-            Toast.makeText(this, now.equals(url) ? "Deze telefoon is al verbonden met " + host
-                    : "Deze telefoon is al verbonden met " + now.replaceFirst("^https?://", "") + ". Koppel hem eerst los bij Instellingen, Telefoon.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, now.equals(url) ? "Deze telefoon is al verbonden met " + host
+                    : "Deze telefoon is al verbonden met " + now.replaceFirst("^https?://", "") + ". Koppel hem eerst los bij Instellingen, Telefoon."), Toast.LENGTH_LONG).show();
             return true;
         }
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle("Verbinden met " + host + "?")
-                .setMessage("Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.")
-                .setPositiveButton("Verbinden", (d, w) -> new Thread(() -> {
+                .setTitle(Taal.t(this, "Verbinden met " + host + "?"))
+                .setMessage(Taal.t(this, "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is."))
+                .setPositiveButton(Taal.t(this, "Verbinden"), (d, w) -> new Thread(() -> {
                     try {
                         connectTo(url);
                     } catch (IOException e) {
-                        main.post(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
+                        main.post(() -> Toast.makeText(this, Taal.t(this, e.getMessage()), Toast.LENGTH_LONG).show());
                     }
                 }).start())
-                .setNegativeButton("Annuleren", null)
+                .setNegativeButton(Taal.t(this, "Annuleren"), null)
                 .show();
         return true;
     }
@@ -256,7 +256,7 @@ public final class MainActivity extends Activity {
     void updateStand(Object voortgang) { event(Json.obj("type", "updateStand", "voortgang", voortgang)); }
 
     private void event(Object detail) {
-        String js = "window.dispatchEvent(new CustomEvent('eigenphone',{detail:" + Json.stringify(detail) + "}))";
+        String js = "window.dispatchEvent(new CustomEvent('eigenphone',{detail:" + Json.stringify(Taal.van(this).antwoord(detail, false)) + "}))";
         main.post(() -> web.evaluateJavascript(js, null));
     }
 
@@ -347,7 +347,7 @@ public final class MainActivity extends Activity {
         r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
         getSystemService(DownloadManager.class).enqueue(r);
-        Toast.makeText(this, "Downloaden: " + name, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Taal.t(this, "Downloaden: " + name), Toast.LENGTH_SHORT).show();
     }
 
     // ───────── Toestemmingen ─────────
@@ -417,8 +417,8 @@ public final class MainActivity extends Activity {
             Map<String, Object> backup = Json.obj("photos", Prefs.flag(c, Prefs.BACKUP_PHOTOS), "videos", Prefs.flag(c, Prefs.BACKUP_VIDEOS),
                     "wifiOnly", Prefs.flag(c, Prefs.BACKUP_WIFI_ONLY), "chargingOnly", Prefs.flag(c, Prefs.BACKUP_CHARGING_ONLY),
                     "permitted", PhotoBackup.permitted(c), "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null,
-                    "last", Prefs.num(c, "backup.last"), "failed", Prefs.num(c, "backup.failed"), "state", Prefs.str(c, "backup.state"), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
-            return Json.stringify(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
+                    "last", Prefs.num(c, "backup.last"), "failed", Prefs.num(c, "backup.failed"), "state", Prefs.str(c, "backup.state"), "stateText", Taal.t(c, Prefs.str(c, "backup.state")), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
+            return Json.stringify(Taal.van(c).antwoord(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
                     "android", android.os.Build.VERSION.RELEASE, "device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, "cloud", cloud,
                     "preset", Prefs.presetCloud(), "presetAuto", cloud == null && !presetTried && !"1".equals(Prefs.str(c, Prefs.PRESET_OFF)),
                     "backgroundLogin", cloud != null && CloudApi.sessionToken(cloud) != null,
@@ -435,7 +435,7 @@ public final class MainActivity extends Activity {
                     "biometric", Biometrics.available(c), "goedkeuren", Json.obj("kan", Goedkeuren.kan(c), "sleutel", Goedkeuren.sleutel(c)), "console", ConsoleBackend.get(c).vault.exists(),
                     "dienst", Prefs.str(c, Prefs.DIENST_URL),
                     "dienstOwn", Prefs.str(c, Prefs.DIENST_OWN_URL), "dienstName", Prefs.str(c, Prefs.DIENST_OWN_NAME),
-                    "dienstOnly", "1".equals(Prefs.str(c, Prefs.DIENST_OWN_ONLY))));
+                    "dienstOnly", "1".equals(Prefs.str(c, Prefs.DIENST_OWN_ONLY))), false));
         }
 
         /** De taal die je in je cloud koos (web/features/taal.js); de schermen van de app zelf gaan mee. */
@@ -778,7 +778,7 @@ public final class MainActivity extends Activity {
 
         // De assistent op deze telefoon (Assistent.java); antwoorden komen terug als gebeurtenis "ai".
         @JavascriptInterface
-        public String aiInfo() { return trusted() ? Assistent.get(MainActivity.this).info() : "null"; }
+        public String aiInfo() { return trusted() ? Taal.van(MainActivity.this).json(Assistent.get(MainActivity.this).info(), false) : "null"; }
 
         @JavascriptInterface
         public void aiOphalen(String id) { if (trusted()) Assistent.get(MainActivity.this).ophalen(id); }

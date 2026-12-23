@@ -1,0 +1,9 @@
+{
+ "Installeer eerst een app voor directe meldingen, zoals ntfy.": "First install an app for instant notifications, such as ntfy.",
+ "Aanmelden bij de app voor meldingen…": "Registering with the notification app…",
+ "Je cloud nam het meldadres niet aan: {0}": "Your cloud did not accept the notification address: {0}",
+ "Sleutel maken lukte niet op deze telefoon.": "Could not create a key on this phone.",
+ "Open de app voor meldingen (bijv. ntfy) en rond daar het instellen af.": "Open the notification app (e.g. ntfy) and finish the setup there.",
+ "De app voor meldingen heeft geen verbinding. Hij probeert het later opnieuw.": "The notification app has no connection. It will try again later.",
+ "Aanmelden bij de app voor meldingen lukte niet.": "Registering with the notification app failed."
+}

@@ -168,7 +168,7 @@ final class GmailBackend {
         Notification.Builder b = Notify.builder(app, Notify.MAIL).setContentIntent(pi).setAutoCancel(true).setNumber(fresh.size())
                 .setCategory(Notification.CATEGORY_EMAIL).setVisibility(Notification.VISIBILITY_PRIVATE);
         if (fresh.size() == 1) {
-            b.setContentTitle(first.fromName.isEmpty() ? first.fromAddr : first.fromName).setContentText(first.subject.isEmpty() ? "(geen onderwerp)" : first.subject)
+            b.setContentTitle(first.fromName.isEmpty() ? first.fromAddr : first.fromName).setContentText(first.subject.isEmpty() ? Taal.t(app, "(geen onderwerp)") : first.subject)
                     .setStyle(new Notification.BigTextStyle().bigText(first.subject + (first.snippet.isEmpty() ? "" : "\n" + first.snippet)));
         } else {
             Notification.InboxStyle style = new Notification.InboxStyle();
@@ -176,9 +176,9 @@ final class GmailBackend {
                 GmailStore.Msg m = fresh.get(i);
                 style.addLine((m.fromName.isEmpty() ? m.fromAddr : m.fromName) + ": " + m.subject);
             }
-            b.setContentTitle(fresh.size() + " nieuwe berichten in Gmail").setContentText(first.subject).setStyle(style);
+            b.setContentTitle(Taal.t(app, fresh.size() + " nieuwe berichten in Gmail")).setContentText(first.subject).setStyle(style);
         }
-        b.setPublicVersion(Notify.builder(app, Notify.MAIL).setContentTitle("Nieuwe mail in Gmail").build());
+        b.setPublicVersion(Notify.builder(app, Notify.MAIL).setContentTitle(Taal.t(app, "Nieuwe mail in Gmail")).build());
         Notify.show(app, NOTIFY_ID, b.build());
     }
 }

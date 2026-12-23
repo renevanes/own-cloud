@@ -55,6 +55,7 @@ android {
             java.srcDirs += "../../kern/java"
             assets.srcDirs += "$buildDir/generated/eigen-assets"
             assets.srcDirs += "$buildDir/generated/eigen-taal"
+            res.srcDirs += "$buildDir/generated/eigen-taal-res"
             jniLibs.srcDirs += "$buildDir/generated/eigen-jni/main"
         }
         debug { jniLibs.srcDirs += "$buildDir/generated/eigen-jni/debug" }
@@ -117,9 +118,9 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
 def taalWeb = tasks.register("taalWebAssets", Exec) {
     def uit = "$buildDir/generated/eigen-taal"
     workingDir "../.."
-    commandLine "node", "--import", "tsx", "scripts/taal-app.ts", uit
-    inputs.files(fileTree("../../taal"), fileTree("../../src/taal"), fileTree("../../web-console"), fileTree("../../web/shared"), fileTree("../../web/kluis"), fileTree("src/main/www"), "../../scripts/taal-app.ts")
-    outputs.dir(uit)
+    commandLine "node", "--import", "tsx", "scripts/taal-app.ts", uit, "${uit}-res"
+    inputs.files(fileTree("../../taal"), fileTree("../../src/taal"), fileTree("../../web-console"), fileTree("../../web/shared"), fileTree("../../web/kluis"), fileTree("src/main/www"), fileTree("src/main/res/values"), fileTree("src/main/java"), fileTree("../core/src/main/java"), "../../scripts/taal-app.ts")
+    outputs.dirs(uit, "${uit}-res")
 }
 // De AI-motor voor telefoons (arm64). Voor andere processors gaat er een plaatshouder mee: zonder zou Android de hele app
 // daar weigeren. De proefversie heeft voor de emulator (x86_64) wel de echte motor.

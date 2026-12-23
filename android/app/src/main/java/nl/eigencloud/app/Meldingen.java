@@ -107,7 +107,7 @@ final class Meldingen {
     /** Titel, tekst en wat er op het vergrendelscherm mag staan, voor een melding of een herinnering uit de cloud. */
     static Notification.Builder bouw(Context c, Object m) {
         String soort = Json.str(m, "soort"), belang = Json.str(m, "belang"), naam = Json.str(m, "naam"), tekst = Json.str(m, "tekst"), verborgen = Json.str(m, "verborgen");
-        String k = kanaal(c, soort, belang == null ? "gewoon" : belang, naam == null ? "Meldingen" : naam);
+        String k = kanaal(c, soort, belang == null ? "gewoon" : belang, naam == null ? Taal.t(c, "Meldingen") : naam);
         Notification.Builder b = Notify.builder(c, k).setContentTitle(Json.str(m, "titel")).setContentText(tekst)
                 .setStyle(new Notification.BigTextStyle().bigText(tekst)).setAutoCancel(true).setOnlyAlertOnce(true).setShowWhen(true);
         if (verborgen != null) b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(Notify.builder(c, k).setContentTitle(verborgen).build());
@@ -135,7 +135,7 @@ final class Meldingen {
         for (Object m : nieuw) if ("mail.nieuw".equals(Json.str(m, "soort"))) { mail.add("m" + Json.num(m, "id").longValue()); k = KANAAL + "mail.nieuw." + Json.str(m, "belang"); }
         for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == Notify.ID_FEED && "mail".equals(s.getNotification().getGroup())) { mail.add(s.getTag()); if (k == null) k = s.getNotification().getChannelId(); }
         if (mail.size() < 2 || !Notify.allowed(c)) { nm.cancel(Notify.ID_FEED_MAIL); return; }
-        nm.notify(Notify.ID_FEED_MAIL, Notify.builder(c, k).setContentTitle(mail.size() + " nieuwe berichten").setGroup("mail").setGroupSummary(true)
+        nm.notify(Notify.ID_FEED_MAIL, Notify.builder(c, k).setContentTitle(Taal.t(c, mail.size() + " nieuwe berichten")).setGroup("mail").setGroupSummary(true)
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(Notify.openApp(c, "#mail", 1)).build());
     }
 

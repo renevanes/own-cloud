@@ -1,0 +1,8 @@
+{
+ "(geen titel)": "(no title)",
+ "Een herhalende afspraak wijzig je in Eigen Cloud. Op de telefoon kun je één keer wel verwijderen.": "You change a repeating event in Eigen Cloud. On the phone you can delete a single occurrence.",
+ "Een wijziging op de telefoon kon niet naar je cloud: {0}": "A change on the phone could not be sent to your cloud: {0}",
+ "Onverwacht antwoord van /api/events": "Unexpected response from /api/events",
+ "Agenda aanmaken op de telefoon lukt niet": "Could not create the calendar on the phone",
+ "Agenda bijwerken op de telefoon mislukt: {0}": "Updating the calendar on the phone failed: {0}"
+}

@@ -221,7 +221,7 @@ public final class Console {
         Map<String, Object> store = stores.isEmpty() ? null : stores.get(0);
         String domain = c.get("domain") != null ? Json.jsString(c.get("domain")) : null;
         StringBuilder keys = new StringBuilder();
-        for (int i = 0; i < g.size(); i++) keys.append("<div>").append(g.get(i)).append("<small>groep ").append(i + 1).append("</small></div>");
+        for (int i = 0; i < g.size(); i++) keys.append("<div>").append(g.get(i)).append("<small>groep " + (i + 1) + "</small></div>");
         String storeText = "";
         if (store != null) {
             Object b = store.get("bucket") != null ? store.get("bucket") : store.get("dir") != null ? store.get("dir") : "";
