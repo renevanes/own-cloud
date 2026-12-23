@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { scanMail, filteredFolder } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
 import { notifyNewMail } from "../push.js";
+import { replyAway } from "./away.js";
 import { mailEvents } from "./events.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
@@ -45,7 +46,7 @@ export function mailboxesFor(recipients: string[] | null): number[] {
 }
 
 /** Slaat een inkomend bericht op bij elke ontvanger. Geeft de nieuwe bericht-id's terug. */
-export async function deliverInbound(input: Buffer, connection: { ip?: string; helo?: string; sender?: string; recipients?: string[] } = {}): Promise<number[]> {
+export async function deliverInbound(input: Buffer, connection: { ip?: string; helo?: string; sender?: string; recipients?: string[]; local?: boolean } = {}): Promise<number[]> {
   const { raw, recipients } = splitEnvelope(input);
   const out: number[] = [];
   const [scan, sender] = await Promise.all([scanMail(raw, connection), checkSender(raw, connection)]);
@@ -62,6 +63,8 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
     if (id) {
       if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
       out.push(id);
+      // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.
+      if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
     }
   }
   if (notify.length) { notifyNewMail(notify); mailEvents.emit("new", notify); }

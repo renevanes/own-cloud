@@ -18,6 +18,11 @@ export interface OutgoingMail {
   inReplyTo?: string;
   references?: string[];
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  headers?: Record<string, string>;
+  /** Antwoord op een uitnodiging (iCalendar, METHOD:REPLY). */
+  calendarReply?: string;
+  /** Automatisch bericht: geen kopie in Verzonden. */
+  auto?: boolean;
 }
 
 /** Instellingen uit de app gaan voor omgevingsvariabelen. */
@@ -82,6 +87,8 @@ export async function compose(mail: OutgoingMail, from: string, messageId = `<${
     inReplyTo: mail.inReplyTo,
     references: mail.references,
     attachments: mail.attachments,
+    headers: mail.headers,
+    icalEvent: mail.calendarReply ? { method: "REPLY", content: mail.calendarReply } : undefined,
     messageId,
     dkim: dkimOptions(from),
   });
@@ -161,7 +168,7 @@ export async function isLocalRecipient(recipient: string): Promise<boolean> {
 async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
   if (!(await isLocalRecipient(recipient))) return false;
   const { deliverInbound, withEnvelope } = await import("./inbound.js");
-  try { await deliverInbound(withEnvelope(raw, [recipient])); }
+  try { await deliverInbound(withEnvelope(raw, [recipient]), { local: true }); }
   // Niets is de deur uit en opslaan is herhaalbaar: gewoon later nog eens.
   catch (e) { throw Object.assign(e as Error, { responseCode: 451 }); }
   return true;

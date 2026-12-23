@@ -27,6 +27,9 @@ import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
 import { foutenRoutes } from "./fouten.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
+import { gemakRoutes } from "./mail/gemak.js";
+import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
+import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
@@ -115,6 +118,9 @@ export async function buildApp() {
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
+  await app.register(async (s) => gemakRoutes(s));
+  await app.register(async (s) => snoozeRoutes(s));
+  await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
@@ -126,6 +132,8 @@ export async function buildApp() {
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
+  const snoozeTimer = setInterval(() => { try { drainSnoozed(); } catch (e) { console.error("later terugzien:", (e as Error).message); } }, 10_000);
+  snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);

@@ -6,9 +6,29 @@ import { utcToWall, validateRecurrence, type EventRow } from "./recurrence.js";
 
 type ICALTime = InstanceType<typeof ICAL.Time>;
 
-function timeToMs(t: ICALTime): number {
+export function timeToMs(t: ICALTime): number {
   if (t.isDate) return Date.UTC(t.year, t.month - 1, t.day);
   return t.toJSDate().getTime();
+}
+
+/** Outlook en Exchange gebruiken de namen van Windows. De tijden zelf komen uit het bestand; de naam is nodig voor herhalingen. */
+const WINDOWS_ZONES: Record<string, string> = {
+  "W. Europe Standard Time": "Europe/Berlin", "Romance Standard Time": "Europe/Paris", "Central Europe Standard Time": "Europe/Budapest",
+  "Central European Standard Time": "Europe/Warsaw", "GMT Standard Time": "Europe/London", "Greenwich Standard Time": "Atlantic/Reykjavik",
+  "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kiev", "GTB Standard Time": "Europe/Bucharest",
+  "Turkey Standard Time": "Europe/Istanbul", "Russian Standard Time": "Europe/Moscow", "Israel Standard Time": "Asia/Jerusalem",
+  "South Africa Standard Time": "Africa/Johannesburg", "Morocco Standard Time": "Africa/Casablanca", "Arabian Standard Time": "Asia/Dubai",
+  "India Standard Time": "Asia/Kolkata", "SE Asia Standard Time": "Asia/Bangkok", "Singapore Standard Time": "Asia/Singapore",
+  "China Standard Time": "Asia/Shanghai", "Tokyo Standard Time": "Asia/Tokyo", "AUS Eastern Standard Time": "Australia/Sydney",
+  "New Zealand Standard Time": "Pacific/Auckland", "Eastern Standard Time": "America/New_York", "Central Standard Time": "America/Chicago",
+  "Mountain Standard Time": "America/Denver", "Pacific Standard Time": "America/Los_Angeles", "Atlantic Standard Time": "America/Halifax",
+  "E. South America Standard Time": "America/Sao_Paulo", "SA Western Standard Time": "America/La_Paz",
+};
+/** Een tijdzone die we kennen, of null: dan telt alleen het tijdstip zelf. */
+function knownZone(tzid: string | undefined): string | null {
+  if (!tzid || tzid === "floating") return null;
+  const name = WINDOWS_ZONES[tzid] ?? tzid;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: name }); return name; } catch { return null; }
 }
 
 export interface ImportResult { added: number; updated: number; skipped: number }
@@ -46,7 +66,7 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
         const allDay = ev.startDate.isDate;
         const start = timeToMs(ev.startDate);
         const end = ev.endDate ? timeToMs(ev.endDate) : start + (allDay ? 864e5 : 3600e3);
-        const tzid = allDay ? null : (ev.startDate.zone?.tzid && ev.startDate.zone.tzid !== "floating" ? ev.startDate.zone.tzid : null);
+        const tzid = allDay ? null : knownZone(ev.startDate.zone?.tzid);
 
         const recur = v.getFirstPropertyValue("rrule") as { toString(): string } | null;
         const exdates: number[] = [];
