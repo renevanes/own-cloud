@@ -59,12 +59,27 @@ export const geblokkeerd = (ip: string, now = Date.now()) => (bezoekers.get(visi
 export const blokkades = (now = Date.now()) => [...bezoekers.values()].filter((b) => b.tot > now).map((b) => ({ ip: b.ip, tot: b.tot })).sort((a, b) => b.tot - a.tot);
 export function deblokkeer() { bezoekers.clear(); }
 
+/** Zoveel verzoeken per minuut mag een bezoeker doen die niet is ingelogd; een gedeelde map met foto's past daar ruim in. */
+export const PER_MINUUT = 600;
+const tellers = new Map<string, { n: number; tot: number }>();
+export function teDruk(ip: string, now = Date.now()): boolean {
+  if (privateIp(ip)) return false;
+  const key = visitorKey(ip);
+  let t = tellers.get(key);
+  if (!t || t.tot <= now) {
+    if (tellers.size >= MAX_BEZOEKERS) { for (const [k, v] of tellers) if (v.tot <= now) tellers.delete(k); if (tellers.size >= MAX_BEZOEKERS) tellers.delete(tellers.keys().next().value!); }
+    t = { n: 0, tot: now + 60_000 }; tellers.set(key, t);
+  }
+  return ++t.n > PER_MINUUT;
+}
+
 export function installBlokkade(app: FastifyInstance, ingelogd: (req: FastifyRequest) => boolean) {
   app.addHook("onRequest", async (req, reply) => {
     if (isScan(req.url)) {
       strafpunt(req.ip, SCAN_PUNTEN);
       return reply.code(404).send({ error: "Niet gevonden" });
     }
+    if (teDruk(req.ip) && !ingelogd(req)) return reply.code(429).header("Retry-After", "60").send({ error: "Te veel verzoeken achter elkaar. Probeer het over een minuut opnieuw." });
     if (geblokkeerd(req.ip) && !ingelogd(req)) return reply.code(429).header("Retry-After", "3600").send({ error: "Vanaf dit netwerk zijn te veel verkeerde pogingen gedaan. Probeer het later opnieuw." });
   });
 }

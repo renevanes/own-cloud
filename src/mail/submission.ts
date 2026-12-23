@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { runtime } from "../cluster/runtime.js";
 import { visitorKey } from "../net.js";
 import { geblokkeerd, strafpunt } from "../security/blokkade.js";
+import { perBezoeker } from "../security/verbindingen.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { appCredentialFor } from "../security/appCredentials.js";
 import { getUser, OWNER_ID } from "../users.js";
@@ -63,6 +64,7 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
   const haveTls = !!certFile && !!keyFile && fs.existsSync(certFile) && fs.existsSync(keyFile);
   if (!haveTls && !opts.insecureForTests) { console.log("📭 Versturen vanuit mailprogramma's staat uit: nog geen certificaat"); return null; }
   const read = () => ({ cert: fs.readFileSync(certFile!), key: fs.readFileSync(keyFile!) });
+  const past = perBezoeker(15);
   const server = new SMTPServer({
     name: config.hostname,
     banner: "Eigen Cloud verzenden",
@@ -75,7 +77,8 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
     logger: false,
     maxClients: 50,
     socketTimeout: 120_000,
-    onConnect(session, cb) { cb(geblokkeerd(session.remoteAddress) ? fail("Te veel verkeerde pogingen, probeer het later", 421) : undefined); },
+    onConnect(session, cb) { cb(geblokkeerd(session.remoteAddress) ? fail("Te veel verkeerde pogingen, probeer het later", 421) : past.erbij(session, session.remoteAddress) ? undefined : fail("Te veel verbindingen tegelijk", 421)); },
+    onClose(session) { past.dicht(session); },
     onAuth(auth, session, cb) {
       try { checkRateLimit(`submit:${visitorKey(session.remoteAddress)}`, 20); } catch { return cb(fail("Te veel pogingen, probeer het later", 454)); }
       if (runtime.featureMissing(IMAP_FEATURE)) return cb(fail("Werkt na de update van alle servers", 454));

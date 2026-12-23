@@ -11,7 +11,8 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { apparaat, noteer, regels, MAX_FAILED } = await import("../src/security/logboek.js");
-const { deblokkeer, geblokkeerd, isScan, strafpunt } = await import("../src/security/blokkade.js");
+const { deblokkeer, geblokkeerd, isScan, PER_MINUUT, strafpunt, teDruk } = await import("../src/security/blokkade.js");
+const { perBezoeker } = await import("../src/security/verbindingen.js");
 const { teMakkelijk } = await import("../src/security/wachtwoord.js");
 
 const PW = "vier losse woorden achterelkaar";
@@ -84,6 +85,20 @@ test("zoeken naar bekende lekken blokkeert, gewone adressen en eigen bestanden n
   await vraag("GET", "/wp-login.php", { ip });
   assert.equal((await vraag("GET", "/", { ip })).statusCode, 429);
   deblokkeer();
+});
+
+test("één bezoeker kan je cloud niet bezet houden met verzoeken of verbindingen", async () => {
+  const ip = "192.0.2.50", nu = Date.now();
+  for (let i = 0; i < PER_MINUUT; i++) assert.equal(teDruk(ip, nu), false);
+  assert.equal(teDruk(ip, nu), true);
+  assert.equal((await vraag("GET", "/", { ip })).statusCode, 429);
+  assert.equal((await vraag("GET", "/api/me", { ip, token })).statusCode, 200, "ingelogd werkt door");
+  assert.equal(teDruk(ip, nu + 61_000), false);
+
+  const past = perBezoeker(2), a = {};
+  assert.deepEqual([past.erbij(a, "192.0.2.51"), past.erbij({}, "192.0.2.51"), past.erbij({}, "192.0.2.51"), past.erbij({}, "192.0.2.52")], [true, true, false, true]);
+  past.dicht(a); past.dicht(a);
+  assert.deepEqual([past.erbij({}, "192.0.2.51"), past.erbij({}, "192.0.2.51")], [true, false]);
 });
 
 test("een onbekende naam geeft hetzelfde antwoord als een fout wachtwoord", async () => {
