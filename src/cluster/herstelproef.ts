@@ -54,7 +54,7 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
     stap = "bestanden";
     const db = new Database(file, { readonly: true });
     try {
-      const b = await verifyRestoredBlobs(db, store, Buffer.from(o.blobKey, "hex"));
+      const b = await verifyRestoredBlobs(db, store, Buffer.from(o.blobKey, "hex"), dataDir);
       uit.bestanden = { total: b.total, missing: b.missing, damaged: b.damaged };
     } finally { db.close(); }
     if (uit.bestanden.missing || uit.bestanden.damaged) throw new Error(`${uit.bestanden.missing} bestanden ontbreken en ${uit.bestanden.damaged} zijn beschadigd`);
@@ -65,9 +65,17 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
     const { buildApp } = await import("../server.js");
     const app = await buildApp();
     try {
-      for (const pad of ["/healthz", "/api/login/info", "/"]) {
-        const a = await app.inject({ url: pad });
-        if (a.statusCode !== 200) throw new Error(`de teruggehaalde cloud antwoordt niet goed (${a.statusCode})`);
+      // Als eigenaar mail, agenda en foto's opvragen, en de nieuwste mail en foto echt openen.
+      const { createToken } = await import("../auth.js");
+      const teruggehaald = (await import("../db.js")).db, nieuwste = (sql: string) => (teruggehaald.prepare(sql).get() as { id: number } | undefined)?.id;
+      const headers = { authorization: `Bearer ${createToken(undefined, "Hersteltest")}` };
+      const mail = nieuwste("SELECT id FROM messages WHERE user_id = 1 ORDER BY id DESC LIMIT 1");
+      const foto = nieuwste("SELECT id FROM photos WHERE user_id = 1 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+      const halfJaar = 180 * 864e5;
+      for (const pad of ["/healthz", "/", "/api/me", "/api/mail/messages?folder=inbox", "/api/calendars", `/api/events?from=${Date.now() - halfJaar}&to=${Date.now() + halfJaar}`, "/api/photos",
+        ...(mail ? [`/api/mail/messages/${mail}`] : []), ...(foto ? [`/api/photos/${foto}/original`] : [])]) {
+        const a = await app.inject({ url: pad, headers });
+        if (a.statusCode !== 200) throw new Error(`${pad.split("?")[0]} geeft ${a.statusCode}`);
       }
     } finally { await app.close(); }
     return { ok: true, stap: "klaar", ...uit };
@@ -81,9 +89,10 @@ export function proefUserData(o: { image: string; opdrachtUrl: string; token: st
   return `#!/bin/bash
 # Eigen Cloud: herstelproef op een tijdelijke server
 set -euo pipefail
+shutdown -P +90 # mislukt het weghalen, dan staat hij na anderhalf uur in elk geval uit
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y && apt-get install -y ca-certificates curl ufw
-ufw --force enable
+ufw default deny incoming; ufw --force enable
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
 umask 077
 mkdir -p /opt/proef
@@ -92,7 +101,8 @@ PROEF_URL=${o.opdrachtUrl}
 PROEF_TOKEN=${o.token}
 EOF
 docker pull ${o.image}
-docker run --env-file /opt/proef/proef.env ${o.image} node dist/cluster/herstelproef.js
+docker run --env-file /opt/proef/proef.env ${o.image} node dist/cluster/herstelproef.js || true
+shutdown -P now
 `;
 }
 

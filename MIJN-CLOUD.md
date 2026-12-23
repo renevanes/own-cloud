@@ -34,15 +34,18 @@ De server en de gewone back-up staan allebei bij UpCloud. Stopt dat account, dan
 bij: Scaleway in Amsterdam. Eenmalig nodig:
 
 1. Een account bij [Scaleway](https://console.scaleway.com) met een betaalmethode.
-2. Een API-sleutel (*IAM → API-sleutels*) met het recht `ObjectStorageFullAccess`, voor het project waar de back-up in komt.
+2. Een [API-sleutel](https://console.scaleway.com/iam/api-keys) voor jezelf (niet voor een applicatie). Antwoord "ja" op de vraag of je hem
+   voor Object Storage gebruikt, en kies het project waar de back-up in komt.
 3. De twee delen als secrets `SCALEWAY_ACCESS_KEY` en `SCALEWAY_SECRET_KEY`.
 
-Kies dan **back-up**. Je cloud draait gewoon door. Daarna gaat elke wijziging vanzelf naar beide plekken. De extra back-up
+Kies dan **back-up**. Je cloud draait gewoon door. De workflow maakt met jouw sleutel een aparte sleutel voor de cloud, die kan lezen en
+toevoegen maar niets kan wissen. Zo kan ook iemand die op je server inbreekt de back-up niet weggooien. Mag jouw sleutel dat niet maken, dan
+zegt de workflow dat en gebruikt de cloud jouw sleutel. Daarna gaat elke wijziging vanzelf naar beide plekken. De extra back-up
 bewaart van alles ook de vorige versies, en houdt per ongeluk wissen 30 dagen tegen. Hij wordt nooit opgeruimd en groeit dus langzaam: elke
 dag komt er een volledige kopie van de database bij (foto's en bijlagen staan er maar één keer in).
 
 **hersteltest** bewijst dat terughalen werkt, met alleen `CLOUD_WACHTWOORD` en wat er bij Scaleway staat: de database wordt teruggezet,
-elk bestand nagekeken, en de cloud gestart. De tijdelijke server doet niets naar buiten en je echte cloud verandert niet. Het duurt
+elk bestand nagekeken, en de cloud gestart; daarna opent de test je mail, je agenda en een foto. De tijdelijke server doet niets naar buiten en je echte cloud verandert niet. Het duurt
 meestal een kwartier en kost een paar cent. Zelf controleert je cloud elke week al of beide back-ups leesbaar zijn.
 
 Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra back-up. Daarvoor zijn dezelfde secrets nodig, en een
@@ -87,4 +90,5 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
   aanbieder en is dan ook weg, tenzij je de extra back-up hebt.
 - **Openbare logboeken**: de workflow toont geen IP-adressen of sleutels. Het domein is wel openbaar: het staat in de
   workflow, en elk certificaat komt in een openbaar register.
-- **Code**: `src/console/mijncloud.ts`, `src/cluster/adapters/upcloud-opslag.ts`; `src/cluster/herstelproef.ts`; tests: `test/mijn-cloud.test.ts`, `test/extra-backup.test.ts`.
+- **Code**: `src/console/mijncloud.ts`, `src/console/extraopslag.ts`, `src/cluster/adapters/upcloud-opslag.ts`,
+  `src/cluster/herstelproef.ts`; tests: `test/mijn-cloud.test.ts`, `test/extra-backup.test.ts`.
