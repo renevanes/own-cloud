@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.76",
+    "date": "2026-12-23",
+    "changes": [
+      "Mail: allen beantwoorden, en antwoorden gaan naar het adres dat de afzender daarvoor opgeeft.",
+      "Mail: Bcc, en adressen worden aangevuld terwijl je typt, uit je contacten en de mensen met wie je mailt.",
+      "Mail: doorsturen neemt de bijlagen mee."
+    ]
+  },
+  {
     "version": "1.75",
     "date": "2026-12-23",
     "changes": [

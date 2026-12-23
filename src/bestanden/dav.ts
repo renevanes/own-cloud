@@ -15,6 +15,7 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { appCredentialFor } from "../security/appCredentials.js";
+import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { reserveSpace, spoolUpload } from "../work.js";
 import { access, sharedWith } from "./delen.js";
@@ -195,7 +196,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
     if (!h.startsWith("Basic ") || h.length > 2048) return null;
     const text = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = text.indexOf(":");
     const user = colon > 0 ? appCredentialFor(text.slice(0, colon), text.slice(colon + 1), "bestanden") : null;
-    if (user === null) checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); // alleen mislukte pogingen
+    if (user === null) { strafpunt(req.ip, 1, h); checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); } // alleen mislukte pogingen
     return user;
   };
   const need = (ok: boolean) => { if (!ok) throw fail(403, "Je mag hier alleen kijken"); };

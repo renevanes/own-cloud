@@ -20,7 +20,7 @@ import { mailOutOpen } from "./slot.js";
  */
 const WEEK = 7 * 864e5;
 export const AWAY_PER_DAY = 50;
-const ROBOT = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounces?|notifications?|newsletters?|nieuwsbrief|news|root|daemon|list|owner|request)([-_+.=].*)?$|[-_.](noreply|no-reply|bounces?|owner|request)$/i;
+export const ROBOT = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounces?|notifications?|newsletters?|nieuwsbrief|news|root|daemon|list|owner|request)([-_+.=].*)?$|[-_.](noreply|no-reply|bounces?|owner|request)$/i;
 
 export interface Inbound { sender: SenderCheck; envelopeSender?: string; /** Van een ingelogde gebruiker van deze cloud. */ local?: boolean }
 

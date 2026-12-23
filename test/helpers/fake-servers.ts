@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean } = {}) {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -16,6 +16,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     { uuid: "01000000-0000-4000-8000-000030240200", title: "Ubuntu Server 24.04 LTS (Noble Numbat)", access: "public", type: "template" },
     { uuid: "0aaaaaaa-0000-4000-8000-000000000001", title: "Ubuntu Server 24.04 kopie van de Dienst", access: "private", type: "template" },
   ];
+  const schijven = new Map<string, any>();
+  const schijf = (encrypted = "no") => { const s = { uuid: uuid(), title: "root", type: "normal", encrypted }; schijven.set(s.uuid, s); return s.uuid; };
   const upcLabels = (s: any) => Object.fromEntries((s.labels?.label ?? []).map((l: any) => [l.key, l.value]));
 
   // UpCloud Managed Object Storage: instantie → buckets en gebruikers met beleid en sleutels (geheim alleen bij het maken).
@@ -100,6 +102,14 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     if (p === "/upc/plan") return [200, { plans: { plan: [{ name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 }, { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 }] } }];
     if (p.startsWith("/upc/object-storage-2")) return opslag(c, p.slice("/upc/object-storage-2".length));
     if (p === "/upc/storage/template") return [200, { storages: { storage: templates } }];
+    if (p === "/upc/storage/private") return [200, { storages: { storage: [...schijven.values()].map(({ servers: _, ...s }) => s) } }];
+    if ((m = /^\/upc\/storage\/([0-9a-f-]{36})$/.exec(p)) && schijven.has(m[1])) {
+      const s = schijven.get(m[1]);
+      if (c.method === "DELETE") { schijven.delete(m[1]); return [204, null]; }
+      if (c.method === "PUT") Object.assign(s, c.body.storage);
+      const aan = [...upc.values()].filter((x) => x.storage_devices.storage_device.some((d: any) => d.storage === s.uuid)).map((x) => x.uuid);
+      return [200, { storage: { ...s, servers: { server: aan } } }];
+    }
     if ((m = /^\/upc\/storage\/([0-9a-f-]{36})$/.exec(p))) {
       const t = templates.find((x) => x.uuid === m![1]);
       return t ? [200, { storage: t }] : [404, { error: { error_code: "STORAGE_NOT_FOUND", error_message: "not found" } }];
@@ -109,7 +119,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       return [200, { servers: { server: [...upc.values()].filter((s) => Object.entries(want).every(([k, v]) => upcLabels(s)[k] === v)) } }];
     }
     if (p === "/upc/server" && c.method === "POST") {
-      const s = { ...c.body.server, uuid: uuid(), state: "started", created: Date.now(), ip_addresses: { ip_address: [{ access: "public", family: "IPv4", address: `198.51.100.${n % 250}` }] } };
+      const s = { ...structuredClone(c.body.server), uuid: uuid(), state: "started", created: Date.now(), ip_addresses: { ip_address: [{ access: "public", family: "IPv4", address: `198.51.100.${n % 250}` }] } };
+      for (const d of s.storage_devices.storage_device) Object.assign(d, { type: "disk", address: "virtio:0", storage: schijf(d.encrypted) });
       upc.set(s.uuid, s);
       return [202, { server: s }];
     }
@@ -127,6 +138,25 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       // De echte API geeft ook lege velden terug.
       if (c.method === "PUT") s.regels = c.body.firewall_rules.firewall_rule.map((r: any) => ({ comment: "", icmp_type: "", source_port_start: "", source_port_end: "", ...r }));
       return [200, { firewall_rules: { firewall_rule: s.regels ?? [] } }];
+    }
+    if ((m = /^\/upc\/server\/([0-9a-f-]{36})\/(start|rebuild|storage\/detach|storage\/attach)$/.exec(p)) && c.method === "POST") {
+      const s = upc.get(m[1]);
+      if (!s) return [404, { error: { error_code: "SERVER_NOT_FOUND", error_message: "not found" } }];
+      if (s.state !== "stopped") return [409, { error: { error_code: "SERVER_STATE_ILLEGAL", error_message: "state" } }];
+      const devs = s.storage_devices.storage_device;
+      if (m[2] === "start") s.state = "started";
+      if (m[2] === "storage/detach") s.storage_devices.storage_device = devs.filter((d: any) => d.address !== c.body.storage_device.address);
+      if (m[2] === "storage/attach") devs.push({ ...c.body.storage_device });
+      if (m[2] === "rebuild") {
+        const r = c.body.server_rebuild;
+        if (!devs.some((d: any) => d.storage === r.detach_disk)) return [404, { error: { error_code: "STORAGE_NOT_FOUND", error_message: "disk" } }];
+        s.storage_devices.storage_device = [];
+        // Zoals de echte API op 23-12-2026: bij een fout is de oude schijf al los.
+        if (extra.vernieuwFaalt?.()) return [409, { error: { error_code: "SERVER_STATE_ILLEGAL", error_message: "state" } }];
+        s.storage_devices.storage_device = [{ type: "disk", address: "virtio:0", storage: schijf(r.encrypted) }];
+        s.user_data = r.user_data;
+      }
+      return [202, { server: s }];
     }
     if ((m = /^\/upc\/server\/([0-9a-f-]{36})\/stop$/.exec(p)) && c.method === "POST") {
       const s = upc.get(m[1]);
@@ -159,5 +189,5 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     });
   });
   const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { calls, hz, upc, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { calls, hz, upc, schijven, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
 }

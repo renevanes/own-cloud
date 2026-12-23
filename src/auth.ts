@@ -8,6 +8,9 @@ import { runtime } from "./cluster/runtime.js";
 import { visitorKey } from "./net.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { VERSION } from "./version.js";
+import { ingelogd, noteer } from "./security/logboek.js";
+import { strafpunt } from "./security/blokkade.js";
+import { teMakkelijk } from "./security/wachtwoord.js";
 
 const SESSION_DAYS = 30;
 
@@ -36,6 +39,7 @@ export function verifyPassword(password: string, stored: string): boolean {
 export function checkPasswordRules(password: string) {
   if (password.length < 10) throw new Error("Wachtwoord moet minimaal 10 tekens zijn.");
   if (password.length > 1024) throw new Error("Wachtwoord is te lang.");
+  if (teMakkelijk(password)) throw new Error("Dit wachtwoord is te makkelijk te raden. Neem bijvoorbeeld vier losse woorden achter elkaar.");
 }
 
 /** Wachtwoord van de eigenaar (zoals altijd in settings). */
@@ -157,6 +161,8 @@ export function setSessionCookie(reply: FastifyReply, token: string) {
   });
 }
 
+const NIEMAND = hashPassword(crypto.randomBytes(32).toString("hex"));
+
 // Eenvoudige rem op inlogpogingen.
 const attempts = new Map<string, { n: number; until: number; expires: number }>();
 // Ook een rem per account, voor wie vanaf veel adressen tegelijk raadt. Waar al eens goed is ingelogd blijft inloggen dan kunnen.
@@ -180,7 +186,13 @@ export function authRoutes(app: FastifyInstance) {
     const failed = user && accountFails.get(user.id);
     const recent = failed && failed.expires > Date.now() ? failed : undefined;
     if (recent && recent.n >= ACCOUNT_FAILS && !trusted.has(`${user!.id}:${visitor}`)) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
+    const ua = String(req.headers["user-agent"] ?? "");
     const fail = (error: string, extra: Record<string, unknown> = {}) => {
+      // Alleen de vraag om de tweede code is nog geen mislukte poging.
+      if (!extra.mfaRequired || req.body.code) {
+        strafpunt(req.ip, 1, `login|${login}|${req.body?.password ?? ""}|${req.body?.code ?? ""}`);
+        noteer(user?.id ?? OWNER_ID, "mislukt", { ip: req.ip, ua, detail: extra.mfaRequired ? "Wachtwoord goed, tweede code fout" : user ? "" : "Onbekende naam" });
+      }
       const n = (a?.n ?? 0) + 1;
       if (attempts.size >= 5000) attempts.delete(attempts.keys().next().value!);
       if (user) accountFails.set(user.id, { n: (recent?.n ?? 0) + 1, expires: recent?.expires ?? Date.now() + 3600e3 });
@@ -189,7 +201,8 @@ export function authRoutes(app: FastifyInstance) {
     };
     const stored = user ? passwordHashOf(user.id) : undefined;
     const password = String(req.body?.password ?? "");
-    if (!user || !stored || !password || !verifyPassword(password, stored)) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
+    // Ook bij een onbekende naam rekenen: anders verraadt de snelheid van het antwoord welke namen bestaan.
+    if (!verifyPassword(password, stored ?? NIEMAND) || !user || !stored || !password) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
     if (user.status === "disabled") return reply.code(403).send({ error: "Je account is uitgeschakeld. Vraag de eigenaar van de cloud om hulp." });
     if (user.status !== "active") return fail("Onjuist adres of wachtwoord");
     if (hasMfa(user.id) && !secondFactor(user.id, req.body.code ?? "")) {
@@ -200,6 +213,7 @@ export function authRoutes(app: FastifyInstance) {
     trusted.add(`${user.id}:${visitor}`);
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
+    ingelogd(user.id, { ip: req.ip, ua, sessie: token.split(".")[2] });
     return { token };
   });
 
@@ -233,8 +247,10 @@ export function authRoutes(app: FastifyInstance) {
     if (!r) return reply.code(404).send({ error: expired });
     try { setUserPassword(r.id, String(req.body?.password ?? "")); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     const u = getUser(r.id)!;
-    const token = createToken(u);
+    const token = createToken(u, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
+    noteer(u.id, "wachtwoord", { ip: req.ip, ua: req.headers["user-agent"], detail: "Gekozen via de uitnodiging" });
+    ingelogd(u.id, { ip: req.ip, ua: req.headers["user-agent"], sessie: token.split(".")[2] });
     return { ok: true, token, user: { id: u.id, name: u.name, address: u.address } };
   });
 }

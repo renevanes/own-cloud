@@ -43,6 +43,14 @@ export interface NodeRow {
 
 const SHA_IN_NAME = /(?:^|\/)([0-9a-f]{64})(?:\.[a-z0-9]+)?$/;
 
+const dood = (n: { status: string }) => n.status === "removed" || n.status === "failed";
+/**
+ * Welke node hoort bij welke server? Na 'vernieuwen' (mijncloud.ts) hoort dezelfde server bij een oude, verwijderde én een
+ * nieuwe node. De levende telt, anders ruimt de cloud zijn eigen server op.
+ */
+export const perServer = <T extends { server_id: string | null; status: string }>(nodes: T[]) =>
+  new Map([...nodes].sort((a, b) => Number(dood(b)) - Number(dood(a))).map((n) => [n.server_id, n]));
+
 export class ClusterService {
   raft!: RaftNode;
   keys: Keys;
@@ -1158,13 +1166,13 @@ export class ClusterService {
   }
 
   private async cleanupZombies() {
-    const known = new Map(this.nodes("1=1").map((n) => [n.server_id, n]));
+    const known = perServer(this.nodes("1=1"));
     for (const name of Object.keys(this.cfg.providers)) {
       try {
         const p = this.provider(name);
         for (const s of await p.list(this.cfg.cluster)) {
           const n = known.get(s.serverId);
-          if (n && n.status !== "removed" && n.status !== "failed") continue;
+          if (n && !dood(n)) continue;
           const age = n ? Date.now() - n.updated : Infinity;
           const pendingRow = this.db!.prepare("SELECT updated FROM nodes WHERE id = ? AND status = 'provisioning'").get(s.nodeId) as { updated: number } | undefined;
           if (pendingRow && Date.now() - pendingRow.updated < 30 * 60_000) continue;

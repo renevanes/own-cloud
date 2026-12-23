@@ -2,9 +2,52 @@ import { icoon } from "/shared/iconen.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const base64 = (file) => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
+const MAX = 25 * 1024 ** 2;
+const sizeOf = (a) => Math.floor(a.base64.length * 3 / 4);
 const states = { queued: "Wacht op verzending", retry: "Wordt opnieuw geprobeerd", processing: "Wordt verstuurd", sent: "Aangenomen door mailserver", failed: "Mislukt", uncertain: "Ontvangst controleren", pending: "Wacht", sending: "Wordt verstuurd" };
+/** Adressen aanvullen terwijl je typt, uit je contacten en de mensen met wie je mailt. */
+function suggestAddresses(input, { api, esc }) {
+  const box = document.createElement("ul"); box.className = "aanvullen"; box.id = `aanvullen-${input.name}`; box.hidden = true; box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "Voorstellen");
+  const place = input.closest(".aan-rij") ?? input; place.after(box);
+  for (const [k, v] of [["role", "combobox"], ["aria-autocomplete", "list"], ["aria-controls", box.id], ["aria-expanded", "false"]]) input.setAttribute(k, v);
+  let items = [], at = -1, asked = 0, timer;
+  const word = () => input.value.slice(input.value.lastIndexOf(",") + 1).trim();
+  const close = () => { asked++; clearTimeout(timer); items = []; at = -1; box.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
+  function draw() {
+    box.innerHTML = items.map((a, i) => { const m = /^(.*) <(.*)>$/.exec(a); return `<li id="${box.id}-${i}" role="option" aria-selected="${i === at}" data-i="${i}">${m ? `<b>${esc(m[1])}</b> <small>${esc(m[2])}</small>` : esc(a)}</li>`; }).join("");
+    box.hidden = !items.length; input.setAttribute("aria-expanded", String(!!items.length));
+    if (at >= 0) input.setAttribute("aria-activedescendant", `${box.id}-${at}`); else input.removeAttribute("aria-activedescendant");
+  }
+  function pick(i) {
+    const before = input.value.slice(0, input.value.lastIndexOf(",") + 1);
+    input.value = `${before ? before + " " : ""}${items[i]}, `; close(); input.focus();
+    input.dispatchEvent(new Event("change", { bubbles: true })); input.form.dispatchEvent(new Event("input"));
+  }
+  input.addEventListener("input", () => {
+    const q = word(); if (q.length < 2) return close();
+    clearTimeout(timer); const mine = ++asked;
+    timer = setTimeout(async () => {
+      const rows = await api(`/api/mail/addresses?q=${encodeURIComponent(q)}`).catch(() => []);
+      if (mine !== asked || document.activeElement !== input) return;
+      // Een adres dat al af is, vervangt Enter of Tab nooit door een voorstel dat erop lijkt.
+      items = rows; at = rows.length && !/^\S+@\S+\.\S{2,}$/.test(q) ? 0 : -1; draw();
+    }, 150);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (box.hidden || e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1; draw(); }
+    else if ((e.key === "Enter" || e.key === "Tab") && at >= 0) { e.preventDefault(); pick(at); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  // Niet de focus kwijtraken bij aantikken: dan zou de lijst al dicht zijn.
+  box.addEventListener("pointerdown", (e) => e.preventDefault());
+  box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
+}
 export function createMailTools({ api, esc, reload, signature }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
+  for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
+  let fetching = Promise.resolve(), opened = 0;
   let draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
   const attachmentsLine = document.createElement("p"); attachmentsLine.className = "muted"; form.elements.files.after(attachmentsLine);
@@ -13,10 +56,28 @@ export function createMailTools({ api, esc, reload, signature }) {
   const say = (text, ok = false) => { $("#composeError").textContent = text; $("#composeError").classList.toggle("ok", ok); };
   async function contents() {
     const files = [...form.elements.files.files];
-    if (files.reduce((n, f) => n + f.size, 0) > 25 * 1024 ** 2) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
+    if (files.reduce((n, f) => n + f.size, 0) + savedAttachments.reduce((n, a) => n + sizeOf(a), 0) > MAX) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
     const attachments = [...savedAttachments, ...await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })))];
-    return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), subject: form.elements.subject.value, text: form.elements.text.value,
+    return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, text: form.elements.text.value,
       replyToId: Number(form.elements.replyToId.value) || undefined, attachments };
+  }
+  function showCopies(on) { for (const name of ["cc", "bcc"]) form.elements[name].hidden = !on; $("#ccOpen").hidden = on; }
+  $("#ccOpen").onclick = () => { showCopies(true); form.elements.cc.focus(); };
+  /** De bijlagen van een doorgestuurd bericht: ze staan daarna gewoon tussen je eigen bijlagen, en je kunt ze weghalen. */
+  async function fetchAttachments(list, current) {
+    say("Bijlagen ophalen…", true);
+    const missed = []; let room = MAX;
+    for (const a of list) {
+      if (a.size > room) { missed.push(a.filename); continue; }
+      const blob = await fetch(`/api/mail/attachments/${a.id}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+      if (!current()) return;
+      if (!blob) { missed.push(a.filename); continue; }
+      const part = { filename: a.filename, contentType: a.mime || "application/octet-stream", base64: await base64(blob) || "" };
+      if (!current()) return;
+      room -= blob.size; savedAttachments.push(part); summary(); unsaved = true;
+    }
+    if (missed.length) throw new Error(`Niet meegestuurd: ${missed.join(", ")}. Een bericht mag samen 25 MB aan bijlagen hebben. Kies Versturen om het zonder te doen.`);
+    say("");
   }
   async function saveDraft() {
     unsaved = false;
@@ -37,6 +98,8 @@ export function createMailTools({ api, esc, reload, signature }) {
     e.preventDefault(); clearTimeout(timer);
     const button = $("#sendBtn"); button.disabled = true; button.textContent = "In postvak uit zetten…";
     try {
+      // Mislukt het ophalen van een bijlage, dan gaat het bericht niet stilletjes zonder weg; nog eens versturen kan wel.
+      await fetching.catch((err) => { fetching = Promise.resolve(); throw err; });
       await saving.catch(() => {}); const body = await contents();
       if (!body.to.length) throw new Error("Vul een ontvanger in");
       const r = await api("/api/mail/send", { method: "POST", body, headers: { "Idempotency-Key": sendKey } });
@@ -53,8 +116,8 @@ export function createMailTools({ api, esc, reload, signature }) {
   });
   // Enter in Aan, Cc of Onderwerp gaat naar het volgende veld; versturen doe je bewust met de knop.
   form.addEventListener("keydown", (e) => {
-    const order = ["to", "cc", "subject", "text"], i = order.indexOf(e.target.name);
-    if (e.key === "Enter" && !e.isComposing && i >= 0 && i < 3) { e.preventDefault(); form.elements[order[i + 1]].focus(); }
+    const order = ["to", "cc", "bcc", "subject", "text"].filter((name) => !form.elements[name].hidden), i = order.indexOf(e.target.name);
+    if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented && i >= 0 && i < order.length - 1) { e.preventDefault(); form.elements[order[i + 1]].focus(); }
   });
   async function render(kind) {
     panel.innerHTML = `<div class="row"><h2 class="grow">${({ drafts: "Concepten", outbox: "Postvak uit", rules: "Mailregels" })[kind]}</h2><button class="ghost" data-close>Sluiten</button></div><div id="mailToolBody">Laden…</div><p class="error" id="mailToolError" role="status"></p>`;
@@ -91,10 +154,13 @@ export function createMailTools({ api, esc, reload, signature }) {
     // Een bewaard concept heeft zijn handtekening al.
     const sign = pre.draftId ? "" : await signature();
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
-    for (const key of ["to", "cc", "subject", "text", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
+    for (const key of ["to", "cc", "bcc", "subject", "text", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     if (sign) form.elements.text.value = sign + form.elements.text.value;
+    showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
     summary(); say(""); dialog.showModal(); if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
-    (pre.to ? form.elements.text : form.elements.to).focus();
+    (split(form.elements.to.value).length ? form.elements.text : form.elements.to).focus();
+    const mine = ++opened; fetching = pre.forward?.length ? fetchAttachments(pre.forward, () => mine === opened && dialog.open) : Promise.resolve();
+    fetching.catch((err) => { if (mine === opened) say(err.message); });
   }
   const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind) render(kind); };
