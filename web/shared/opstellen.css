@@ -1,0 +1,36 @@
+/* Nieuw bericht, beantwoorden en doorsturen: op de telefoon een eigen, schermvullend scherm (features/mail.js) */
+.opstel-kop { display: none; }
+.opmaak-balk .ic { width: 18px; height: 18px; }
+.opstel-bijlagen { display: flex; flex-wrap: wrap; gap: 6px; }
+.opstel-bijlagen:empty { display: none; }
+.opstel-bijlagen > span { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding-left: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.opstel-bijlagen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.opstel-bijlagen .ic { flex: none; width: 16px; height: 16px; }
+@media (max-width: 900px) {
+  #composeDlg { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  #composeForm { display: flex; flex-direction: column; gap: 0; height: 100%; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+  #composeForm > * { flex: none; }
+  /* De knoppen staan bovenin, dus altijd in beeld, ook boven het toetsenbord. */
+  #composeForm > .row { order: -1; position: sticky; top: 0; z-index: 2; align-items: center; gap: 4px; padding: calc(8px + env(safe-area-inset-top)) 8px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #composeForm > .row > button { min-width: 40px; padding: 8px; }
+  #composeForm > .row > .ghost { background: none; }
+  #composeForm > .row > #sendBtn { gap: 6px; padding: 8px 10px; }
+  #composeForm > .row > .ghost span, #composeForm > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .opstel-kop { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+  /* De velden zijn regels met een lijn eronder, het bericht krijgt alle ruimte die overblijft. */
+  #composeForm > input, #composeForm .aan-rij, #composeForm .van-rij, #composeForm > .opmaak-balk { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  #composeForm > input, #composeForm .aan-rij input { min-height: 48px; padding: 10px 16px; background: none; font-size: 16px; }
+  #composeForm .aan-rij input { border: 0; }
+  #composeForm input:focus { box-shadow: none; outline: none; }
+  #composeForm > input:focus, #composeForm .aan-rij:focus-within { border-bottom-color: var(--accent); box-shadow: inset 0 -1px var(--accent); }
+  #composeForm .aan-rij { padding-right: 8px; }
+  #composeForm .van-rij { padding: 4px 16px; }
+  #composeForm > .opmaak-balk { padding: 4px 8px; }
+  #composeForm .opmaak-balk button { padding: 6px 8px; }
+  #composeForm .aanvullen { margin: 4px 8px; }
+  #composeForm textarea, #composeForm .opmaak-vak { flex: 1 0 180px; height: auto; padding: 14px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; resize: none; font-size: 16px; }
+  #composeForm .opmaak-vak { overflow: visible; }
+  #composeForm > .opstel-bijlagen { padding: 8px 16px; }
+  #composeForm > .error { padding: 0 16px 8px; }
+  #composeForm > .error:empty { padding: 0; }
+}

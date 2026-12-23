@@ -4,6 +4,7 @@
  * Plakken geeft gewone tekst. Een bewaard concept of vast antwoord gaat door `clean`: die bouwt het opnieuw op met alleen
  * de tekens hieronder, dus scripts, plaatjes en andermans stijl komen er niet in.
  */
+import { icoon } from "/shared/iconen.js";
 const KEEP = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", A: "a", UL: "ul", OL: "ol", LI: "li", BR: "br", P: "div", DIV: "div", BLOCKQUOTE: "blockquote", H1: "div", H2: "div", H3: "div", H4: "div", TR: "div" };
 const SKIP = new Set(["SCRIPT", "STYLE", "TITLE", "HEAD", "TEMPLATE", "NOSCRIPT", "SVG", "MATH", "IFRAME", "OBJECT"]);
 export const safeUrl = (s) => { const t = String(s ?? "").trim(); try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : /^\S+@\S+\.\S+$/.test(t) ? `mailto:${t}` : `https://${t}`); return ["http:", "https:", "mailto:"].includes(u.protocol) && t ? u.href : null; } catch { return null; } };
@@ -53,10 +54,10 @@ export function createEditor(area, bar) {
   const box = document.createElement("div");
   box.className = "opmaak-vak"; box.contentEditable = "true"; box.hidden = true; box.setAttribute("role", "textbox"); box.setAttribute("aria-multiline", "true"); box.setAttribute("aria-label", "Bericht");
   area.after(box);
-  const buttons = [["bold", "<b>B</b>", "Vet"], ["italic", "<i>I</i>", "Cursief"], ["insertUnorderedList", "•", "Lijst"], ["link", "Link", "Link maken"]];
+  const buttons = [["bold", "vet", "Vet"], ["italic", "cursief", "Cursief"], ["insertUnorderedList", "opsomming", "Lijst"], ["link", "link", "Link maken"]];
   const tools = document.createElement("span"); tools.hidden = true; tools.className = "opmaak-knoppen";
-  tools.innerHTML = buttons.map(([k, t, l]) => `<button type="button" class="ghost" data-stijl="${k}" title="${l}" aria-label="${l}">${t}</button>`).join("");
-  const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "ghost"; toggle.textContent = "Opmaak"; toggle.setAttribute("aria-pressed", "false");
+  tools.innerHTML = buttons.map(([k, t, l]) => `<button type="button" class="ghost" data-stijl="${k}" title="${l}" aria-label="${l}">${icoon(t)}</button>`).join("");
+  const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "ghost"; toggle.innerHTML = `${icoon("opmaak")}Opmaak`; toggle.setAttribute("aria-pressed", "false");
   bar.append(toggle, tools);
   const changed = () => box.dispatchEvent(new Event("input", { bubbles: true }));
   const rich = () => !box.hidden;
