@@ -1,0 +1,11 @@
+{
+ "Alles in Nederland": "Everything in the Netherlands",
+ "Beide data-servers en de witness in Amsterdam, verdeeld over aparte datacenters. Kortste afstand, geen data over de grens.": "Both data servers and the witness in Amsterdam, spread over separate data centres. Shortest distance, no data across the border.",
+ "Koppel een aanbieder met Amsterdam (Scaleway of UpCloud)": "Connect a provider with Amsterdam (Scaleway or UpCloud)",
+ "Nederland en Duitsland": "Netherlands and Germany",
+ "Data in Amsterdam en Duitsland, de witness ergens anders. Valt een land of aanbieder weg, dan draait de rest door.": "Data in Amsterdam and Germany, the witness somewhere else. If a country or provider drops out, the rest keeps running.",
+ "Koppel een aanbieder in Nederland én een in Duitsland": "Connect a provider in the Netherlands and one in Germany",
+ "Spreid over Europa": "Spread across Europe",
+ "Drie landen en zo veel mogelijk verschillende aanbieders. Het meest bestand tegen grote storingen.": "Three countries and as many different providers as possible. The most resistant to large outages.",
+ "Koppel aanbieders in minstens drie landen (bijv. Scaleway + Hetzner)": "Connect providers in at least three countries (e.g. Scaleway + Hetzner)"
+}

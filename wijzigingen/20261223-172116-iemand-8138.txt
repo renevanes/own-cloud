@@ -1,0 +1,1 @@
+Beheer en de schermen van de Android-app zijn er nu ook in het Engels. Ze volgen de taal van je telefoon of de taal die je kiest bij Weergave en regio.

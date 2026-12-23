@@ -1,0 +1,11 @@
+{
+ "De gratis-adressendienst draait niet op de server van je Dienst": "The free address service does not run on your Service's server",
+ "Er is nog geen deSEC-token (Accounts en sleutels)": "There is no deSEC token yet (Accounts and keys)",
+ "deSEC is nu niet bereikbaar": "deSEC cannot be reached now",
+ "deSEC accepteert dit token niet": "deSEC does not accept this token",
+ "Dit token mag de accountgegevens niet lezen; deSEC laat de limiet dan niet zien.": "This token may not read the account details; deSEC then does not show the limit.",
+ "deSEC antwoordt {0} op de accountgegevens.": "deSEC answers {0} to the account details.",
+ "deSEC gaf geen geldige accountgegevens": "deSEC gave no valid account details",
+ "deSEC antwoordt {0} op de lijst met zones": "deSEC answers {0} to the list of zones",
+ "deSEC gaf geen geldige lijst met zones": "deSEC gave no valid list of zones"
+}

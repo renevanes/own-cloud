@@ -23,7 +23,7 @@ import("/shared/weergave.js").then((w) => {
     dlg.innerHTML = `<h2>Weergave en regio</h2><div id="wBox"></div><div class="row"><button class="btn primary" data-r="ok">Klaar</button></div>`;
     document.body.append(dlg);
     const box = dlg.querySelector("#wBox");
-    box.innerHTML = w.formulier();
+    box.innerHTML = w.formulier({ metTaal: true });
     w.koppel(box);
     dlg.showModal();
     dlg.addEventListener("close", () => dlg.remove());
@@ -1058,7 +1058,7 @@ function dienstOrder(bundle) {
         <label>E-mailadres<input name="email" type="email" value="${esc(config.dienst?.email ?? "")}"></label>
         <p class="muted" style="margin:0"><small>Naam, adres en telefoon vullen we niet voor je in: het register wil echte gegevens van de houder.</small></p>
       </div>
-      <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${info?.termsUrl ? `<a href="${esc(info.termsUrl)}" target="_blank" rel="noopener">voorwaarden</a>` : "voorwaarden"}${info?.privacyUrl ? ` en de <a href="${esc(info.privacyUrl)}" target="_blank" rel="noopener">privacyverklaring</a>` : ""}</span></label>
+      <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${info?.termsUrl ? `<a href="${esc(info.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"}${info?.privacyUrl ? ` en de <a href="${esc(info.privacyUrl)}" target="_blank" rel="noopener">privacyverklaring</a>` : ""}</span></label>
       <p class="msg"></p>
       <div class="next"><button class="btn primary big">Afrekenen met iDEAL</button></div>
     </form>`);
@@ -1514,7 +1514,7 @@ async function showInvoice(id) {
   dlg.showModal();
 }
 
-const PAY_STATUS = { paid: "betaald", failed: "mislukt", open: "open", pending: "bezig", expired: "verlopen", canceled: "afgebroken" };
+const PAY_STATUS = { paid: "betaald", failed: "niet gelukt", open: "nog open", pending: "bezig", expired: "verlopen", canceled: "afgebroken" };
 const day = (d) => new Date(typeof d === "number" ? d : d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 
 /** Abonnement bij de Eigen Cloud Dienst: pakket, betaalmethode, betalingen en facturen, opzeggen. */
@@ -1671,7 +1671,7 @@ async function renderOverstap(msg) {
         <div class="row"><label style="flex:0 0 140px">Postcode<input name="zipcode" required></label><label>Plaats<input name="city" required></label></div>
         <div class="row"><label>Land<input name="country" value="NL" maxlength="2" required></label><label>Telefoon<input name="phone" type="tel" placeholder="+31 6 12345678" required></label></div>
         <label>E-mailadres<input name="email" type="email" required value="${esc(v.email ?? "")}"></label></div>` : ""}
-      <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${brand?.termsUrl ? `<a href="${esc(brand.termsUrl)}" target="_blank" rel="noopener">voorwaarden</a>` : "voorwaarden"} van ${esc(v.naarNaam)}</span></label>
+      <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${brand?.termsUrl ? `<a href="${esc(brand.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"} van ${esc(v.naarNaam)}</span></label>
       <div><button class="btn primary">Afrekenen met iDEAL</button></div></form>`;
   } else if (v.stap === "betalen") {
     const s = v.bestelling;
@@ -1762,7 +1762,7 @@ async function renderOverstap(msg) {
 async function helpPanel(box, fail) {
   let list;
   try { list = (await api("/api/dienst/tickets")).tickets ?? []; } catch (err) { return fail(err); }
-  const STATUS = { open: "wacht op antwoord", beantwoord: "beantwoord", answered: "beantwoord", closed: "gesloten", gesloten: "gesloten" };
+  const STATUS = { open: "wacht op antwoord", beantwoord: "beantwoord", answered: "beantwoord", closed: "is afgesloten", gesloten: "is afgesloten" };
   box.innerHTML = `<form class="fields" id="tf"><h3 style="margin:0">Nieuwe vraag</h3>
       <label>Onderwerp<input name="subject" maxlength="120" required></label>
       <label>Je vraag<textarea name="message" rows="4" maxlength="5000" required></textarea></label>
@@ -2237,8 +2237,8 @@ function statusList(a, s) {
 function cards(o) {
   if (!o) return `<p class="muted wide" style="margin:0"><small>Kerncijfers verschijnen zodra je Dienst bereikbaar is.</small></p>`;
   const card = (label, big, sub = "") => `<div class="card"><span class="muted">${esc(label)}</span><b>${esc(big)}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ""}</div>`;
-  return card("Klanten", String(o.actief ?? 0), `${o.klanten ?? 0} account${o.klanten === 1 ? "" : "s"}`)
-    + card("Omzet deze maand", eur(Number(o.omzetMaand?.net ?? 0)), `${o.omzetMaand?.count ?? 0} betaling${o.omzetMaand?.count === 1 ? "" : "en"}, incl. btw`)
+  return card("Klanten", String(o.actief ?? 0), `${o.klanten ?? 0} ${o.klanten === 1 ? "account" : "accounts"}`)
+    + card("Omzet deze maand", eur(Number(o.omzetMaand?.net ?? 0)), `${o.omzetMaand?.count ?? 0} ${o.omzetMaand?.count === 1 ? "betaling" : "betalingen"}, incl. btw`)
     + card("Open hulpvragen", String(o.openHulpvragen ?? 0))
     + card("Achterstanden", String(o.achterstanden ?? 0));
 }
@@ -2449,7 +2449,7 @@ function hubServer(pane, a) {
     </div>
     <div class="panel">
       <div><b>Back-ups</b><br><span class="muted">${bk.bucket ? `Elk uur, versleuteld, 30 dagen niet te wissen: ${esc(bk.bucket)} bij ${esc(bk.name)} (${esc(bk.regionLabel)})` : "Nog geen back-ups"}</span></div>
-      ${ht ? `<p class="${ht.ok ? "" : "note warn"}" style="margin:0"><small>Hersteltest ${esc(time(ht.at))}: ${ht.ok ? "gelukt" : "mislukt"}${ht.backupAt ? `, back-up van ${esc(time(ht.backupAt))}` : ""}. ${esc(ht.detail)}</small></p>` : ""}
+      ${ht ? `<p class="${ht.ok ? "" : "note warn"}" style="margin:0"><small>Hersteltest ${esc(time(ht.at))}: ${ht.ok ? "gelukt" : "niet gelukt"}${ht.backupAt ? `, back-up van ${esc(time(ht.backupAt))}` : ""}. ${esc(ht.detail)}</small></p>` : ""}
       <div class="actions" style="margin:0"><button class="btn" id="hTest" ${bk.bucket ? "" : "disabled"}>Hersteltest</button></div>
       <small class="muted">De hersteltest haalt de nieuwste back-up op, ontsleutelt hem en controleert de database. Er verandert niets aan je Dienst.</small>
       ${a.alleenDienst && bk.bucket ? `<small class="muted">Je kluis staat ook versleuteld in deze opslag (met je herstelsleutel). Op een nieuw toestel: <i>Ik heb al een Eigen Cloud</i>, je herstelsleutel en de sleutels van deze opslag.</small>` : ""}
@@ -2544,7 +2544,7 @@ async function hubVoorwaarden(pane, a) {
     ${j.fout ? `<p class="msg err" style="margin:0">${esc(j.fout)}</p>` : `<p class="muted" style="margin:0"><small>In de app en bij het bestellen: voorwaarden ${link(j.termsUrl)}, privacyverklaring ${link(j.privacyUrl)}. Een eigen link (beheer → Huisstijl) gaat voor.</small></p>`}`;
 }
 
-const PR_STATUS = { open: "open", samengevoegd: "samengevoegd", gesloten: "gesloten" };
+const PR_STATUS = { open: "nog open", samengevoegd: "is samengevoegd", gesloten: "is gesloten" };
 
 /** Op de lijst van aanbieders: GitHub koppelen, je regel, aanmelden met een voorstel (pull request) en de status. */
 async function hubLijst(pane, a) {
@@ -2654,7 +2654,7 @@ function zoneLimit(pane, a) {
       z = r;
       const li = box.querySelector("[data-zstat]");
       li.className = r.zones != null && r.limiet != null && r.zones >= r.limiet * 0.8 ? "meh" : r.zones == null ? "unknown" : "";
-      li.innerHTML = `${r.zones != null ? `${r.zones} zone${r.zones === 1 ? "" : "s"} in gebruik${r.limiet != null ? ` van de ${r.limiet} die deSEC toestaat` : ""}` : "Aantal zones onbekend"}${r.fout ? `<small>${esc(r.fout)}</small>` : ""}`;
+      li.innerHTML = `${r.zones != null ? `${r.zones} ${r.zones === 1 ? "zone" : "zones"} in gebruik${r.limiet != null ? ` van de ${r.limiet} die deSEC toestaat` : ""}` : "Aantal zones onbekend"}${r.fout ? `<small>${esc(r.fout)}</small>` : ""}`;
       if (!input.value) input.value = String(Math.ceil(Math.max(100, (r.zones ?? 0) * 3) / 100) * 100);
       if (r.account) box.querySelector("[data-zhint]").textContent = `De mail gaat naar deSEC en is in het Engels. Stuur hem vanaf ${r.account}, het e-mailadres van je deSEC-account: daar vraagt deSEC om.`;
       upd();
@@ -2901,7 +2901,7 @@ async function renderDash() {
     const onderhoud = `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>` : ""}
         <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>`;
     const versies = `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? `Bezig met bijwerken naar ${esc(s.live.update.latest?.version ?? "")}…` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.mode === "auto" ? `, wordt ${s.live.update.window?.[0] === 0 && s.live.update.window[1] === 24 ? "" : "'s nachts "}automatisch bijgewerkt` : ""}`}</small></p>` : ""}
-      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "mislukt"}</small></p>` : ""}`;
+      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "niet gelukt"}</small></p>` : ""}`;
     $("#side").innerHTML = `
       <h1>${title}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${sentence}</p>
       <div class="actions">
@@ -2914,7 +2914,7 @@ async function renderDash() {
         <a class="btn" href="#opslag">Instellingen</a>
       </div>
       ${s.launch && (!s.launch.done || s.state !== "awake") ? `<h2>Opstarten</h2>${launchView(s.launch)}` : ""}
-      ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} probleem${bad === 1 ? "" : "en"} en ${warn} aandachtspunt${warn === 1 ? "" : "en"}` : warn ? `${warn} aandachtspunt${warn === 1 ? "" : "en"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
+      ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} ${bad === 1 ? "probleem" : "problemen"} en ${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : warn ? `${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
       ${tel ? `<p class="msg" id="dmsg"></p>` : versies}
       <h2>Servers</h2>
       <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? icoon("server")}</span><b>${esc(placeName(n))}</b>

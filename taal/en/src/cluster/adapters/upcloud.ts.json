@@ -1,0 +1,23 @@
+{
+ "Basic {0}": "Basic {0}",
+ "Ubuntu Server 24.04": "Ubuntu Server 24.04",
+ "UpCloud: template {0} niet gevonden": "UpCloud: template {0} not found",
+ "UpCloud heeft de schijf niet vervangen": "UpCloud did not replace the disk",
+ "{0}. Ook de oude schijf terugzetten lukte niet: {1}": "{0}. Putting the old disk back failed too: {1}",
+ "Vervangen lukte niet, de oude schijf zit er weer in: {0}": "Replacing failed, the old disk is back in place: {0}",
+ "De schijf van de server is niet eenduidig te vinden": "The server's disk cannot be identified clearly",
+ "De server bleef te lang bezig (verwacht: {0})": "The server stayed busy too long (expected: {0})",
+ "De server ging niet {0}": "The server did not go {0}",
+ "De sleutel van UpCloud mag de firewall niet instellen": "The UpCloud key may not set the firewall",
+ "UpCloud nam de firewallregels niet over": "UpCloud did not take over the firewall rules",
+ "UpCloud herkent deze sleutel niet. Maak een nieuw token: UpCloud Hub → Account → API-tokens.": "UpCloud does not recognise this key. Create a new token: UpCloud Hub → Account → API tokens.",
+ "UpCloud staat API-toegang voor dit account niet toe. Zet bij Account → Permissions 'API-toegang' aan.": "UpCloud does not allow API access for this account. Turn on 'API access' at Account → Permissions.",
+ "Dit account mag geen servers bekijken. Geef het toegang: UpCloud Hub → People → Permissions.": "This account may not view servers. Give it access: UpCloud Hub → People → Permissions.",
+ "UpCloud Ltd (Finland)": "UpCloud Ltd (Finland)",
+ "UpCloud Hub → Account → API-tokens → token maken. Zet bij Account → Permissions ook 'API-toegang' aan.": "UpCloud Hub → Account → API tokens → create token. Also turn on 'API access' at Account → Permissions.",
+ "{0} vCPU, {1} GB": "{0} vCPU, {1} GB",
+ "Eigen endpoint (zie UpCloud-console)": "Own endpoint (see UpCloud console)",
+ "Maak een Object Storage-instantie; kopieer de endpoint-URL en een toegangssleutel.": "Create an Object Storage instance; copy the endpoint URL and an access key.",
+ "€ 5 per aangebroken 250 GB": "€ 5 per 250 GB started",
+ "UpCloud Object Storage": "UpCloud Object Storage"
+}

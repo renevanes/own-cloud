@@ -38,6 +38,11 @@ vanzelf goed. Voor de rest:
   mensen in, geef dan `eigen: true` mee; dan vertalen ook korte teksten.
 - Datums in een bericht: `toLocaleDateString(streek(taal), …)` in plaats van `"nl-NL"`.
 
+## De console en de Android-app
+
+De console (`src/console`, `web-console`) werkt hetzelfde. In de Android-app zitten de schermen al vertaald: `scripts/taal-app.ts`
+maakt ze bij het bouwen (`assets/www-en`), en `Taal.java` kiest. Daarom heeft het bouwen van de app ook `npm ci` nodig.
+
 ## Een taal erbij
 
 1. Maak `taal/<code>/taal.json` met `{ "naam": "Deutsch", "streek": "de-DE" }` en zet de taal in `web/shared/talen.js`.

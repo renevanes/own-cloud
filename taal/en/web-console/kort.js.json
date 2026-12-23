@@ -1,0 +1,3 @@
+{
+ ".msg, .results, .actions, .next, details:not(.uitleg)": ".msg, .results, .actions, .next, details:not(.uitleg)"
+}

@@ -85,7 +85,7 @@ en `kern/OVERSTAPPEN.md`.
 ## Kwaliteitsregels
 
 - **Teksten** voor gebruikers: Nederlands, gewone taal, zinnen met een hoofdletter alleen aan het begin.
-- **Talen**: de webapp en de berichten van de server zijn er in het Nederlands en Engels. Schrijf gewoon Nederlands in de code, draai `npm run taal -- bij` en vul
+- **Talen**: de webapp, de console, de schermen van de app en de berichten van de server zijn er in het Nederlands en Engels. Schrijf gewoon Nederlands in de code, draai `npm run taal -- bij` en vul
   de lege vertalingen in `taal/en/…` in; anders faalt `test/taal.test.ts`. Zinnen niet uit halve woorden opbouwen. Uitleg:
   `taal/LEESMIJ.md`.
 - **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
