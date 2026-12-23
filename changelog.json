@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.61",
+    "date": "2026-12-23",
+    "changes": [
+      "De app kan straks overstappen op een eigen handtekening zonder dat je hem opnieuw moet installeren; deze versie bereidt dat voor",
+      "Je eigen cloud kan een extra back-up krijgen bij een tweede aanbieder. Stopt de eerste, dan heb je alles nog en komt je cloud daaruit terug",
+      "Je cloud kan in die extra back-up niets wissen, dus ook iemand die op je server inbreekt kan dat niet",
+      "Je kunt met één knop testen of terughalen echt werkt: je cloud komt dan op een tijdelijke server terug, en die gaat daarna weer weg",
+      "Een storing bij de ene back-up houdt je cloud en de andere back-up niet meer op",
+      "Een nieuwe afspraak die je na elf uur 's avonds maakt, komt weer op de dag die je koos en niet op de dag erna",
+      "Op telefoons met Android 9 werkt de app zichzelf nu ook bij",
+      "Uitnodigingen beantwoord je vanuit je mail met Ja, Misschien of Nee. De afspraak komt dan in je agenda. Je ziet ook of je op dat moment al iets hebt.",
+      "Een mail later terugzien: hij gaat uit je inbox en komt bovenaan terug op het moment dat jij kiest.",
+      "Zet een handtekening onder je berichten, bij Meer, Instellingen, Handtekening en afwezigheid.",
+      "Een afwezigheidsbericht met einddatum, dat vanzelf stopt. Zolang mail naar buiten uit staat, krijgen alleen mensen binnen je cloud het.",
+      "Afspraken uit Outlook komen nu ook goed in je agenda."
+    ]
+  },
+  {
     "version": "1.60",
     "date": "2026-12-23",
     "changes": [

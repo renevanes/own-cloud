@@ -1,5 +1,0 @@
-Je eigen cloud kan een extra back-up krijgen bij een tweede aanbieder. Stopt de eerste, dan heb je alles nog en komt je cloud daaruit terug
-Je cloud kan in die extra back-up niets wissen, dus ook iemand die op je server inbreekt kan dat niet
-Je kunt met één knop testen of terughalen echt werkt: je cloud komt dan op een tijdelijke server terug, en die gaat daarna weer weg
-Een storing bij de ene back-up houdt je cloud en de andere back-up niet meer op
-Een nieuwe afspraak die je na elf uur 's avonds maakt, komt weer op de dag die je koos en niet op de dag erna

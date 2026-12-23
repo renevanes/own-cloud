@@ -1,1 +1,0 @@
-De app kan straks overstappen op een eigen handtekening zonder dat je hem opnieuw moet installeren; deze versie bereidt dat voor

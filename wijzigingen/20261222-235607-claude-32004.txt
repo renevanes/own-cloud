@@ -1,5 +1,0 @@
-Uitnodigingen beantwoord je vanuit je mail met Ja, Misschien of Nee. De afspraak komt dan in je agenda. Je ziet ook of je op dat moment al iets hebt.
-Een mail later terugzien: hij gaat uit je inbox en komt bovenaan terug op het moment dat jij kiest.
-Zet een handtekening onder je berichten, bij Meer, Instellingen, Handtekening en afwezigheid.
-Een afwezigheidsbericht met einddatum, dat vanzelf stopt. Zolang mail naar buiten uit staat, krijgen alleen mensen binnen je cloud het.
-Afspraken uit Outlook komen nu ook goed in je agenda.
