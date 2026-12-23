@@ -25,6 +25,9 @@ export interface Bron {
   /** Leeg = alle mappen. */
   folder: string;
   folders: string[];
+  /** In een eigen postvak (src/postvakken) in plaats van bij de gewone mail; `was` = waar het eerst heen ging. */
+  postvak?: number;
+  was?: number;
 }
 export interface Stand {
   boxes: Record<string, BoxState>;
@@ -147,7 +150,7 @@ async function round(id: string): Promise<void> {
   if (!b?.on) return;
   const s = stand(id), started = Date.now(), deadline = started + ROUND_BUDGET_MS;
   // Uitgezet, weggehaald of iets anders gekozen: na de lopende portie stoppen.
-  const stop = () => { const now = bron(id); return Date.now() > deadline || !now?.on || now.folder !== b.folder || now.since !== b.since; };
+  const stop = () => { const now = bron(id); return Date.now() > deadline || !now?.on || now.folder !== b.folder || now.since !== b.since || now.postvak !== b.postvak; };
   s.error = null; s.pauseUntil = null; s.loginAgain = false;
   let client: ImapFlow | null = null;
   try {
@@ -157,22 +160,23 @@ async function round(id: string): Promise<void> {
     if (!list.length) throw new Error(b.folder ? `De map '${b.folder}' bestaat niet (meer). Kies een andere map.` : "Dit postvak heeft geen mappen om te kopiëren.");
     const paths = all.map((f) => f.path), now = bron(id);
     if (now && JSON.stringify(now.folders) !== JSON.stringify(paths)) saveBronnen(bronnen().map((x) => (x.id === id ? { ...x, folders: paths } : x)));
-    const ready = () => list.filter((f) => boxDone(s.boxes[f.path]) && (s.boxes[f.path].since ?? null) === b.since).length;
+    const current = (x: BoxState | undefined) => boxDone(x) && (x!.since ?? null) === b.since && (x!.into ?? 1) === (b.postvak ?? 1);
+    const ready = () => list.filter((f) => current(s.boxes[f.path])).length;
     // Eerst wat al bij is (nieuwe mail is snel klaar), daarna de mappen waarvan het archief nog loopt.
     const order = [...list].sort((x, y) => Number(boxDone(s.boxes[y.path])) - Number(boxDone(s.boxes[x.path])));
     for (const f of order) {
       if (stop()) break;
       const where = place(f), have = s.boxes[f.path];
-      if (boxDone(have) && (have.since ?? null) === b.since && where.folder !== "inbox") {
+      if (current(have) && where.folder !== "inbox") {
         const st = await client.status(f.path, { uidNext: true, uidValidity: true, highestModseq: true });
         if (st && String(st.uidValidity) === have.uidValidity && Number(st.uidNext) - 1 <= have.lastUid && (!st.highestModseq || String(st.highestModseq) === have.modseq)) continue;
       }
       await pullBox(client, {
-        path: f.path, state: have ?? null, since: b.since, counts: s.counts, stop,
+        path: f.path, into: b.postvak ?? 1, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop,
         save: (x) => { s.boxes[f.path] = x; s.progress = { done: ready(), total: list.length }; saveStand(id, s); },
         options: () => where,
         // Uit de inbox naar een andere map verplaatst: hier ook, met die map als label.
-        known: (msg) => { if (where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = 1 AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg); },
+        known: (msg) => { if (where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg, b.postvak ?? 1); },
       });
     }
     s.progress = { done: ready(), total: list.length };

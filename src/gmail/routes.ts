@@ -2,6 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { sinceDays } from "../mail/ophalen.js";
+import { maakPostvak } from "../postvakken/routes.js";
+import { postvakVoor } from "../postvakken/toegang.js";
+import { OWNER_ID } from "../users.js";
 import { keepMailOut } from "../mail/slot.js";
 import {
   cleanPassword, enableSendViaGmail, friendlyError, gmailConfig, gmailHooks, isRunning, kickGmail, maskCalendarUrl,
@@ -16,6 +19,8 @@ interface PutBody {
   password?: string;
   sendViaGmail?: boolean;
   calendars?: FollowedCalendar[];
+  /** De gekopieerde mail in een eigen postvak. */
+  apart?: boolean;
   copySent?: boolean;
   copyToInbox?: boolean;
   scope?: { days: number; label: string };
@@ -39,6 +44,7 @@ function view() {
     hasPassword: !!c.password,
     sendViaGmail: c.sendViaGmail,
     calendars: c.calendars.map((x) => ({ name: x.name, url: maskCalendarUrl(x.url) })),
+    apart: !!c.postvak,
     copySent: c.copySent,
     copyToInbox: c.copyToInbox,
     status: { ...readStatus(), running: isRunning() },
@@ -88,8 +94,15 @@ export function gmailRoutes(app: FastifyInstance) {
     }
 
     const sendViaGmail = b.sendViaGmail ?? cur.sendViaGmail;
+    const apart = b.apart ?? !!cur.postvak, moves = mode === "naast" && (apart !== !!cur.postvak || apart && address !== cur.address);
     db.transaction(() => {
       keepMailOut();
+      if (moves) {
+        const box = !apart ? undefined : postvakVoor(address) ?? maakPostvak({ name: address.slice(0, 60), kind: "kopie", address, members: [OWNER_ID] });
+        // Een ander Gmail-adres is andere mail: die van het vorige adres blijft waar hij staat.
+        setSetting("gmail_postvak_was", address === cur.address || !cur.address ? String(cur.postvak ?? OWNER_ID) : "");
+        setSetting("gmail_postvak", box ? String(box) : "");
+      }
       if (mode === "vangnet" && cur.mode !== "vangnet") {
         // Alleen mail die vanaf nu binnenkomt gaat naar Gmail.
         const max = (db.prepare("SELECT COALESCE(MAX(id), 0) AS n FROM messages").get() as { n: number }).n;

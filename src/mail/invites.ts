@@ -2,7 +2,7 @@ import fs from "node:fs";
 import ICAL from "ical.js";
 import type { FastifyInstance } from "fastify";
 import { db, getSetting } from "../db.js";
-import { requireAuth, uid } from "../auth.js";
+import { persoon, requireAuth, uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { importIcs, timeToMs } from "../calendar/ics.js";
@@ -10,6 +10,7 @@ import { expand, type EventRow } from "../calendar/recurrence.js";
 import { calendarAccessSql } from "../sharing.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { assertGemak } from "./gemak.js";
+import { kanVersturen, postvak } from "../postvakken/toegang.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { isLocalRecipient, ownAddress, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
@@ -75,6 +76,8 @@ async function inviteOf(messageId: number): Promise<Invite | null> {
 
 /** Op welke adressen kun je zijn uitgenodigd? Je eigen adres, en als eigenaar ook het Gmail-adres dat meeleest. */
 function myAddresses(userId: number): string[] {
+  const box = postvak(userId);
+  if (box?.kind === "kopie") return [(box.address ?? "").toLowerCase()];
   const list = [getUser(userId)?.address ?? "", addressIn(senderFor(userId).from)];
   if (userId === OWNER_ID) list.push(ownAddress(), getSetting("gmail_address") ?? "");
   return [...new Set(list.map((a) => a.toLowerCase()).filter(Boolean))];
@@ -93,19 +96,19 @@ function refusal(folder: string, i: Invite, saved: Saved | undefined): string | 
 }
 
 /** Wat het berichtvenster laat zien, of null als er geen uitnodiging in zit. */
-export async function inviteFor(messageId: number, folder: string, userId: number) {
+export async function inviteFor(messageId: number, folder: string, userId: number, agenda = userId) {
   const i = await inviteOf(messageId);
   if (!i) return null;
   const saved = savedAnswer(userId, i);
   const clashes = i.cancel || i.allDay || i.end <= i.start || i.end - i.start > 7 * 864e5 ? [] :
     (db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND all_day=0 AND uid NOT IN (?,?) AND ((rrule IS NULL AND start<? AND end>?) OR (rrule IS NOT NULL AND start<?))`)
-      .all(userId, userId, eventUid(i), i.uid, i.end, i.start, i.end) as EventRow[])
+      .all(agenda, agenda, eventUid(i), i.uid, i.end, i.start, i.end) as EventRow[])
       .filter((e) => { try { return expand(e, i.start, i.end).length > 0; } catch { return false; } }).map((e) => e.title);
   const changed = !!saved && i.sequence > saved.sequence;
   return {
     cancelled: i.cancel, title: i.title, location: i.location, start: i.start, end: i.end, all_day: i.allDay, recurring: !!i.rrule,
     organizer: i.organizer, answer: saved && !changed ? saved.answer : null, changed, sent: !!saved?.sent && !changed,
-    inCalendar: inCalendar(userId, i), clashes: clashes.slice(0, 3), refusal: refusal(folder, i, saved),
+    inCalendar: inCalendar(agenda, i), clashes: clashes.slice(0, 3), refusal: refusal(folder, i, saved),
   };
 }
 
@@ -153,17 +156,18 @@ export function inviteRoutes(app: FastifyInstance) {
     schema: { body: object({ answer: { enum: ["yes", "maybe", "no", "remove"] } }, ["answer"]) },
   }, async (req, reply) => {
     assertGemak();
-    const me = uid(req), msg = db.prepare("SELECT id,folder,message_id FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as { id: number; folder: string; message_id: string | null } | undefined;
+    // Een uitnodiging in een gedeeld postvak komt in de agenda van wie antwoordt.
+    const me = uid(req), ik = persoon(req), msg = db.prepare("SELECT id,folder,message_id FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as { id: number; folder: string; message_id: string | null } | undefined;
     const i = msg ? await inviteOf(msg.id) : null;
     if (!msg || !i) return reply.code(404).send({ error: "Geen uitnodiging gevonden" });
     const why = refusal(msg.folder, i, savedAnswer(me, i));
     if (why) return reply.code(409).send({ error: why });
     const { answer } = req.body;
     if (i.cancel !== (answer === "remove")) return reply.code(400).send({ error: i.cancel ? "Deze afspraak is afgezegd" : "Kies ja, misschien of nee" });
-    if (answer === "remove") { db.transaction(() => removeFromCalendar(me, i))(); return { ok: true, sent: false }; }
+    if (answer === "remove") { db.transaction(() => removeFromCalendar(ik, i))(); return { ok: true, sent: false }; }
 
     db.transaction(() => {
-      if (answer === "no") removeFromCalendar(me, i); else putInCalendar(me, i, answer);
+      if (answer === "no") removeFromCalendar(ik, i); else putInCalendar(ik, i, answer);
       db.prepare(`INSERT INTO mail_invites (user_id,uid,recurrence,answer,sequence,organizer,sent,updated) VALUES (?,?,?,?,?,?,0,?)
         ON CONFLICT(user_id,uid,recurrence) DO UPDATE SET answer=excluded.answer, sequence=excluded.sequence, organizer=excluded.organizer, sent=0, updated=excluded.updated`)
         .run(me, i.uid, i.recurrence, answer, i.sequence, i.organizer.address, Date.now());
@@ -174,14 +178,14 @@ export function inviteRoutes(app: FastifyInstance) {
     if (!mailOutOpen() && !(await isLocalRecipient(to))) return { ok: true, sent: false, reason: "mail-uit" };
     // Antwoord met het adres waarop je bent uitgenodigd, anders herkent de agenda van de organisator je niet.
     const invited = i.events.flatMap((v) => v.getAllProperties("attendee")).map((p) => bare(p.getFirstValue())).find((a) => mine.includes(a));
-    const user = getUser(me)!, address = invited ?? addressIn(senderFor(me).from);
+    const from = kanVersturen(me) ? me : ik, user = getUser(from)!, address = (from === me ? invited : undefined) ?? addressIn(senderFor(from).from);
     try {
       const queued = await enqueueMail({
         to: [to], subject: `${WORD[answer]}: ${i.title.slice(0, 200)}`,
         text: `${user.name} ${answer === "yes" ? "komt" : answer === "no" ? "komt niet" : "komt misschien"}: ${i.title}`,
         inReplyTo: msg.message_id ?? undefined, references: msg.message_id ? [msg.message_id] : undefined,
-        calendarReply: replyIcs(i, { address, name: user.name }, answer),
-      }, me);
+        calendarReply: replyIcs(i, { address, name: user.name }, answer), by: ik,
+      }, from);
       await processOutbox(queued.id);
       const failed = db.prepare("SELECT error FROM mail_delivery WHERE outbox_id=? AND status='failed'").pluck().get(queued.id) as string | undefined;
       if (failed !== undefined) return { ok: true, sent: false, reason: "mislukt", error: failed };
