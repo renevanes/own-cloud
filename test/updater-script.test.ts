@@ -61,7 +61,8 @@ test("updater: bijwerken naar een vaste versie, met kopie in de eigen opslag", (
   assert.match(u.calls(), /docker pull -q ghcr\.io\/rene\/eigen-cloud@sha256:2+/);
   assert.match(u.calls(), /docker tag .* eigen-cloud:1\.0\.0\.2/);
   assert.match(u.calls(), /curl -fsS -X PUT -T .*app\.tgz https:\/\/opslag\.test\/app\?sig=1/);
-  assert.match(u.calls(), /docker image prune -f/);
+  // Oude versies gaan weg: vóór het ophalen (dan is er ruimte) en erna.
+  assert.match(u.calls(), /docker image prune -af[^]*docker pull -q[^]*docker compose up[^]*docker image prune -af/);
   // Hetzelfde verzoek nog eens: niets doen.
   fs.writeFileSync(path.join(u.root, "calls.log"), "");
   u.run();

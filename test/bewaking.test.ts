@@ -104,3 +104,16 @@ test("opnieuw starten: niet waar het niet kan, niet tijdens een back-up, en niet
   assert.equal((await call("POST", "/api/bewaking/herstart")).statusCode, 409);
   await new Promise((r) => setTimeout(r, 700)); assert.equal(n, 1);
 });
+
+test("bijwerken met een te volle schijf: geen verzoek aan de server, wel een duidelijke uitslag", async () => {
+  const { writeUpdateRequest, localNodeInfo } = await import("../src/cluster/updates.js"), { config } = await import("../src/config.js");
+  const f = (n: string) => path.join(config.dataDir, n), req = { id: "v-1", app: "ghcr.io/a/b@sha256:1", version: "9.9" };
+  fs.writeFileSync(f("updater.json"), '{"v":2}');
+  writeUpdateRequest(req, 2.4e9);
+  assert.equal(fs.existsSync(f("update-request.json")), false);
+  const r = localNodeInfo().result!;
+  assert.deepEqual([r.id, r.ok], ["v-1", false]); assert.match(r.error!, /te weinig ruimte op de schijf: 2,4 GB vrij/);
+  writeUpdateRequest(req, 50e9);
+  assert.equal(fs.existsSync(f("update-request.json")), true);
+  fs.rmSync(f("updater.json")); fs.rmSync(f("update-request.json")); fs.rmSync(f("update-result.json"));
+});

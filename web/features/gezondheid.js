@@ -13,7 +13,7 @@ const ORDE = { fail: 0, warn: 1, ok: 2, skip: 3 }, TEGELIJK = 3;
 const RAAD = {
   domain: "Vul je adres in bij Instellingen, Mail.",
   alerts: "Vul bij Instellingen, Mail in waar meldingen heen mogen.",
-  disk: "Gooi weg wat je niet meer nodig hebt en leeg de prullenbak, of neem een grotere server.",
+  disk: "Gooi weg wat je niet meer nodig hebt en leeg de prullenbak. Helpt dat niet, geef je server dan een nieuwe of grotere schijf.",
   "backup.spread": "Je back-up werkt, maar staat op één plek. Zet er bij Beheer een tweede opslagplaats bij, het liefst in een ander land.",
   "cluster.nodes": "Bij Waar draait je cloud zie je welke server ontbreekt.",
   "dns.ptr": "Dit stel je in bij de aanbieder van je server. Het is alleen nodig om zelf mail naar buiten te sturen.",

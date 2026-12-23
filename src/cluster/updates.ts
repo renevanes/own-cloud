@@ -38,9 +38,19 @@ export function localNodeInfo(): NodeInfo {
   return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES };
 }
 
-/** Verzoek voor de updater op deze server (zie updaterScript in cloudinit.ts). */
-export function writeUpdateRequest(req: { id: string; app: string; caddy?: string | null; version: string; saveApp?: string | null; saveCaddy?: string | null }) {
+/** Zoveel ruimte moet er vrij zijn om een nieuwe versie op te halen; een volle schijf raakt ook de mail en de database. */
+export const UPDATE_RUIMTE = 3e9;
+const vrijeRuimte = () => { try { const s = fs.statfsSync(config.dataDir); return s.bavail * s.bsize; } catch { return Infinity; } };
+
+/** Verzoek voor de updater op deze server (zie updaterScript in cloudinit.ts). Is de schijf te vol, dan meteen de uitslag "mislukt". */
+export function writeUpdateRequest(req: { id: string; app: string; caddy?: string | null; version: string; saveApp?: string | null; saveCaddy?: string | null }, vrij = vrijeRuimte()) {
   if (!fs.existsSync(file("updater.json"))) throw new Error("deze server kan zichzelf niet bijwerken");
+  if (vrij < UPDATE_RUIMTE) {
+    const res: UpdateResult = { id: req.id, version: req.version, ok: false, rolledBack: false, error: `te weinig ruimte op de schijf: ${(vrij / 1e9).toFixed(1).replace(".", ",")} GB vrij, er is 3 GB nodig`, at: Date.now() };
+    fs.writeFileSync(file("update-result.json.tmp"), JSON.stringify(res));
+    fs.renameSync(file("update-result.json.tmp"), file("update-result.json"));
+    return;
+  }
   const tmp = file("update-request.json.tmp");
   fs.writeFileSync(tmp, JSON.stringify(req), { mode: 0o600 });
   fs.renameSync(tmp, file("update-request.json"));
