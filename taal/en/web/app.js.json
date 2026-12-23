@@ -319,7 +319,6 @@
  "Bestanden": "Files",
  "Op <b>{0}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.": "On <b>{0}</b> there was this, which is now missing or different. Choose what you want back.",
  "Terugzetten": "Restore",
- "Versie {0} wordt geïnstalleerd…": "Installing version {0}…",
  "Je cloud was even niet bereikbaar; de app probeert het straks weer": "Your cloud was unreachable for a moment; the app will try again soon",
  "· nog {0} te gaan": "· {0} to go",
  "Nog {0} te gaan ·": "{0} to go ·",
@@ -431,5 +430,6 @@
  "Teruggezet: {0} mail{1}, {2} {3}, {4} foto{5} en {6}.": "Restored: {0} message{1}, {2} {3}, {4} photo{5} and {6}.",
  "1 bestand": "1 file",
  "{0} bestanden": "{0} files",
- "Wachtwoord, telefoon, passkeys, tweede stap": "Password, phone, passkeys, second step"
+ "Wachtwoord, telefoon, passkeys, tweede stap": "Password, phone, passkeys, second step",
+ "Versie {0} wordt opgehaald en geïnstalleerd…": "Downloading and installing version {0}…"
 }

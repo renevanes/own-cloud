@@ -27,5 +27,6 @@
  "Beheerkluis van deze telefoon wissen?\n\nDe sleutels voor het beheer van je cloud verdwijnen van deze telefoon. Je cloud blijft draaien. Met je herstelsleutel (op je herstelblad) zet je het beheer later weer terug.": "Wipe this phone's management vault?\n\nThe keys for managing your cloud disappear from this phone. Your cloud keeps running. With your recovery key (on your recovery sheet) you can restore the management later.",
  "De app helemaal opnieuw instellen?\n\nDe app vergeet je cloud, je inlog, de beheerkluis en alle instellingen, alsof hij net is geïnstalleerd. Je cloud zelf en je foto's daarin blijven bestaan. Voor het beheer heb je daarna je herstelsleutel nodig.": "Set up the app from scratch?\n\nThe app forgets your cloud, your sign-in, the management vault and all settings, as if it was just installed. Your cloud itself and the photos in it stay. After that you need your recovery key for the management.",
  "Werk de app bij om het beheer van je dienst te openen.": "Update the app to open the management of your service.",
- "{0} beheren": "Manage {0}"
+ "{0} beheren": "Manage {0}",
+ "Versie {0} wordt geïnstalleerd…": "Installing version {0}…"
 }

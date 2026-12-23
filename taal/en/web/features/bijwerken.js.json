@@ -1,0 +1,13 @@
+{
+ "Nieuwe versie van de app ophalen: {0}%": "Downloading the new version of the app: {0}%",
+ "Even geen verbinding. Het ophalen van de nieuwe app gaat zo verder bij {0}%.": "No connection for a moment. Downloading the new app will continue shortly at {0}%.",
+ "De nieuwe app wacht op wifi. {0}% is binnen.": "The new app is waiting for Wi-Fi. {0}% has been downloaded.",
+ "Het ophalen van de nieuwe app gaat straks verder. {0}% is binnen.": "Downloading the new app will continue later. {0}% has been downloaded.",
+ "De nieuwe app is nog niet helemaal binnen: {0}%.": "The new app has not been fully downloaded yet: {0}%.",
+ "De nieuwe app wordt geïnstalleerd. De app sluit zo even.": "The new app is being installed. The app will close in a moment.",
+ "Je cloud wordt bijgewerkt. Een scherm kan zo even niet laden.": "Your cloud is being updated. A screen may briefly fail to load.",
+ "Je cloud start opnieuw op met de nieuwe versie. Dat duurt meestal een minuut.": "Your cloud is restarting with the new version. This usually takes a minute.",
+ "Je cloud is bijgewerkt naar versie {0}.": "Your cloud has been updated to version {0}.",
+ "Nu verder": "Continue now",
+ "Voortgang van het bijwerken": "Update progress"
+}
