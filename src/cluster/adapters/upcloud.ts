@@ -79,21 +79,24 @@ export class UpCloudProvider implements Provider {
     const url = `${this.base}/server/${uuid}`, clone = await this.template();
     const disk = await this.rootDisk(uuid);
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
-    await this.power(uuid, false);
     try {
-      // Even rust, en bij elke fout de oude schijf terug: een mislukte poging maakt hem al los.
-      // In twee keer: een opstartscript weigert UpCloud bij de eerste keer (409), maar niet op een server die net opnieuw is
-      // ingericht. Zo gezien in de live-tests van 23-12-2026; scripts/live-vernieuwen.ts kijkt of het nog klopt.
-      const keer = async (weg: string, over: Record<string, unknown>) => {
+      // UpCloud weigert de eerste poging(en) vaak met "in state 'stopped'", terwijl de server juist uit hoort te staan. Waarom is
+      // onbekend; dezelfde vraag lukt later wel (live-tests van 23-12-2026). Een geweigerde poging maakt de schijf al los, dus
+      // tussendoor gaat die terug en start de server weer.
+      for (let poging = 1; ; poging++) {
+        await this.power(uuid, false);
         await new Promise((res) => setTimeout(res, UPC_REST_MS()));
-        await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: { clone_source: clone, detach_disk: weg, encrypted: "yes", password_delivery: "none", ...over } }) });
-        await this.waitState(uuid, "stopped");
-        const nu = await this.rootDisk(uuid);
-        if (nu === weg) throw new Error("UpCloud heeft de schijf niet vervangen");
-        return nu;
-      };
-      const tussen = await keer(disk, { delete_detached_disk: "no", login_user: { username: "root", create_password: "no" } });
-      await keer(tussen, { delete_detached_disk: "yes", user_data: userData });
+        try {
+          await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: { clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData } }) });
+          break;
+        } catch (e) {
+          if (poging >= 5 || !/SERVER_STATE_ILLEGAL/.test((e as Error).message)) throw e;
+          await this.restoreDisk(uuid, disk);
+          await new Promise((res) => setTimeout(res, 4 * UPC_REST_MS()));
+        }
+      }
+      await this.waitState(uuid, "stopped");
+      if (await this.rootDisk(uuid) === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
       await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     } catch (e) {
       await this.restoreDisk(uuid, disk).catch((t) => { throw new Error(`${(e as Error).message}. Ook de oude schijf terugzetten lukte niet: ${(t as Error).message}`); });
