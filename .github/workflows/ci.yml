@@ -266,11 +266,12 @@ jobs:
             T=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:$IMG:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
             curl -fsS -o /dev/null -H "Authorization: Bearer $T" -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/$IMG/manifests/v$V"
           done
-          LATEST=false
-          HEAD_SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" --jq '.object.sha')
-          if [ "$HEAD_SHA" = "$GITHUB_SHA" ]; then
+          # Ook als main intussen verder is: op een drukke dag kregen servers en telefoons anders urenlang niets nieuws.
+          SERVERS=$(oras manifest fetch "ghcr.io/${{ github.repository_owner }}/eigen-cloud:latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["annotations"]["org.opencontainers.image.version"])')
+          TELEFOONS=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
+          LATEST=$(python3 scripts/is-nieuwste.py "$V" "$SERVERS" "$TELEFOONS")
+          if [ "$LATEST" = true ]; then
             for P in eigen-caddy eigen-cloud eigen-cloud-app; do oras tag "ghcr.io/${{ github.repository_owner }}/$P:v$V" latest; done
-            LATEST=true
           fi
           cp art/out/eigen-cloud.apk "Eigen-Cloud-v$V.apk"
           cp art/out/eigen-cloud.apk Eigen-Cloud.apk
@@ -284,6 +285,7 @@ jobs:
           current = json.load(open("update.json"))
           assert all(before.get(k) == current.get(k) for k in ("version", "versionCode", "commit", "sha256", "size")), "Deze versie is al gepubliceerd met andere bestanden. Verhoog het versienummer."
           CHECK
+            if [ "$LATEST" = true ]; then gh release edit "v$V" --latest; fi
           else
             gh release create "v$V" "Eigen-Cloud-v$V.apk" Eigen-Cloud.apk update.json --target "$GITHUB_SHA" --title "Eigen Cloud $V" --notes-file art/out/notes.md --latest="$LATEST"
           fi

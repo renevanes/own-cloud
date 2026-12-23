@@ -62,3 +62,57 @@ test("veel bestanden: op de telefoon per bladzijde, dus geen lange pagina", asyn
   await page.locator('#filesPager [data-blad="1"]').click(); await expect(row(page, "document 01.txt")).toHaveCount(0);
   await expect(page.locator("#fileList .file-row").first()).toBeVisible();
 });
+
+test("offline bewaren: zonder verbinding te openen, en weg zodra het in je cloud weg is of je uitlogt", async ({ page, context }) => {
+  await put(page, { name: "ticket.txt", mimeType: "text/plain", buffer: Buffer.from("stoel 12") }, { name: "reis.pdf", mimeType: "application/pdf", buffer: pdf() }, { name: "thuis.txt", mimeType: "text/plain", buffer: Buffer.from("niet mee") });
+  for (const name of ["ticket.txt", "reis.pdf"]) { await more(page, name, "Offline bewaren"); await expect(row(page, name)).toContainText("offline bewaard"); }
+  await page.addInitScript(() => Object.defineProperty(navigator, "pdfViewerEnabled", { get: () => false }));
+  await context.setOffline(true); await page.reload();
+  await expect(page.locator("#filesTitle")).toHaveText("Offline bewaard"); await expect(page.locator("#fileList .file-row")).toHaveCount(2);
+  await row(page, "ticket.txt").click(); await expect(page.locator("#fileViewer pre")).toHaveText("stoel 12"); await page.goBack();
+  const part = await page.evaluate(async () => { const id = (await (await fetch("/api/bestanden")).json()).items.find((f: any) => f.naam === "ticket.txt").id; const r = await fetch(`/api/bestanden/${id}/inhoud/x`, { headers: { range: "bytes=6-" } }); return [r.status, await r.text()]; });
+  expect(part).toEqual([206, "12"]);
+  await row(page, "reis.pdf").click(); await expect(page.locator(".pdf-balk span")).toHaveText("1 van 2"); await page.goBack();
+
+  await context.setOffline(false); await page.reload(); await expect(row(page, "thuis.txt")).toBeVisible();
+  await more(page, "ticket.txt", "Naar de prullenbak"); await expect(row(page, "ticket.txt")).toHaveCount(0);
+  await page.reload(); await expect(row(page, "reis.pdf")).toContainText("offline bewaard");
+  await expect.poll(() => page.evaluate(async () => { const n = (await caches.keys()).find((k) => k.endsWith(":bestanden"))!; return (await (await caches.open(n)).keys()).length; })).toBe(1);
+  await page.setViewportSize({ width: 1200, height: 800 }); await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("eigen-private-")))).toEqual([]);
+});
+
+test("delen: een map met iemand in je cloud en een link met wachtwoord voor iemand zonder account", async ({ page, browser }) => {
+  await page.evaluate(async () => { const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false }) }); if (!r.ok) throw new Error(await r.text()); });
+  await page.locator("#filesNew").click(); await page.locator(".files-dlg input").fill("Vakantie"); await page.locator(".files-dlg button.primary").click();
+  await row(page, "Vakantie").click(); await expect(page.locator("#filesTitle")).toHaveText("Vakantie"); await put(page, { name: "route.txt", mimeType: "text/plain", buffer: Buffer.from("naar het zuiden") }); await page.locator("#filesUp").click();
+  const dlg = page.locator(".files-dlg");
+  await more(page, "Vakantie", "Delen"); await dlg.getByText("Met iemand in je cloud").click(); await dlg.locator("[name=member]").fill("sanne"); await dlg.getByText("Uitnodigen").click();
+  await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
+
+  await more(page, "Vakantie", "Delen"); await dlg.getByText("Met een link").click(); await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Aanzetten").click();
+  await dlg.locator("[name=wachtwoord]").fill("zomer2026"); await dlg.getByText("Link maken").click();
+  const url = await dlg.locator("input[readonly]").inputValue(); expect(url).toMatch(/\/d\/[\w-]{43}$/);
+
+  const guest = await (await browser.newContext()).newPage(); await guest.goto(url);
+  await guest.locator("input[type=password]").fill("zomer2026"); await guest.getByRole("button", { name: "Openen" }).click();
+  await expect(guest.locator("h1")).toHaveText("Vakantie"); await guest.getByText("route.txt").click(); await expect(guest.locator("body")).toContainText("naar het zuiden");
+
+  const other = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await other.goto("/");
+  await other.evaluate(async () => { const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "sanne", password: "sanne-password" }) }); if (!r.ok) throw new Error(await r.text()); });
+  await other.goto("/#bestanden"); await other.reload();
+  await other.locator("[data-shared]").click(); await other.getByText("Aannemen").click(); await row(other, "Vakantie").click();
+  await expect(other.locator("#filesNote")).toContainText("alleen kijken"); await expect(other.locator("#filesUpload")).toBeHidden();
+  await row(other, "route.txt").click(); await expect(other.locator("#fileViewer pre")).toHaveText("naar het zuiden");
+});
+
+test("op je computer: een apart wachtwoord en uitleg voor de netwerkmap", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1200, height: 800 }); await page.reload();
+  const dlg = page.locator(".files-dlg"); await page.locator("#filesComputer").click();
+  await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Verder").click();
+  await dlg.getByText("Windows", { exact: true }).click(); await expect(dlg).toContainText("Verkenner");
+  const [url, user, password] = await dlg.locator("input[readonly]").evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+  const auth = { authorization: `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}` };
+  expect((await request.fetch(`${url}van-pc.txt`, { method: "PUT", headers: auth, data: "hallo" })).status()).toBe(201);
+  await dlg.getByText("Klaar").click(); await page.reload(); await expect(row(page, "van-pc.txt")).toBeVisible();
+});

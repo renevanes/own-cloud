@@ -12,7 +12,10 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 
-/** "Delen → Eigen Cloud": zet de gedeelde foto's en video's in je cloud, op de achtergrond. */
+/**
+ * "Delen → Eigen Cloud" zet foto's en video's in Foto's, "Delen → Bestanden in Eigen Cloud" zet elk soort bestand in
+ * Bestanden. Allebei op de achtergrond.
+ */
 public final class ShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
@@ -26,7 +29,13 @@ public final class ShareActivity extends Activity {
             ArrayList<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (l != null) uris.addAll(l);
         }
-        if (uris.isEmpty()) { finish(); return; }
+        // Alleen wat een andere app echt aanbiedt; nooit een pad of iets uit deze app zelf.
+        uris.removeIf(u -> u == null || !"content".equals(u.getScheme()) || String.valueOf(u.getAuthority()).startsWith(getPackageName()));
+        if (uris.isEmpty()) {
+            Toast.makeText(this, "Dit kan niet in je cloud worden gezet. Deel een bestand.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         if (CloudApi.fromApp(this) == null) {
             Toast.makeText(this, "Open eerst Eigen Cloud en log in", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, MainActivity.class));
@@ -37,7 +46,7 @@ public final class ShareActivity extends Activity {
         for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
         Notify.channels(this);
         try {
-            SyncJob.share(this, clip);
+            SyncJob.share(this, clip, in.getComponent() != null && in.getComponent().getClassName().endsWith(".ShareFiles"));
         } catch (SecurityException e) { // de andere app gaf het bestand niet echt vrij
             Toast.makeText(this, "Deze app geeft het bestand niet door. Bewaar het eerst op je telefoon.", Toast.LENGTH_LONG).show();
             finish();

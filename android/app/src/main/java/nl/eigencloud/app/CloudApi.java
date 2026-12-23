@@ -150,12 +150,21 @@ final class CloudApi {
 
     /** Fotobestand naar /api/photos/upload (multipart, gestreamd). Geeft het resultaat per bestand terug. */
     Map<String, Object> upload(String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
+        return upload("/api/photos/upload", filename, mime, lastModified, in, size);
+    }
+
+    /** Elk soort bestand naar Bestanden (bovenste map). */
+    Map<String, Object> uploadFile(String filename, String mime, long lastModified, InputStream in) throws IOException {
+        return upload("/api/bestanden/upload", filename, mime, lastModified, in, -1);
+    }
+
+    private Map<String, Object> upload(String path, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
         String boundary = "eigen" + Bytes.hex(Bytes.random(12));
         String safeName = filename.replaceAll("[\"\\r\\n]", "_");
         byte[] head = Bytes.utf8("--" + boundary + "\r\nContent-Disposition: form-data; name=\"lastModified\"\r\n\r\n" + lastModified + "\r\n"
                 + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + safeName + "\"\r\nContent-Type: " + (mime == null ? "application/octet-stream" : mime) + "\r\n\r\n");
         byte[] tail = Bytes.utf8("\r\n--" + boundary + "--\r\n");
-        HttpURLConnection c = (HttpURLConnection) new URL(base + "/api/photos/upload").openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         try {
             c.setRequestMethod("POST");
             c.setConnectTimeout(20_000);
@@ -176,6 +185,8 @@ final class CloudApi {
             if (status == 401) throw new NotLoggedIn();
             InputStream rin = status >= 400 ? c.getErrorStream() : c.getInputStream();
             String text = rin == null ? "" : Bytes.utf8(Bytes.readAll(rin));
+            // Groot bestand: staat in je cloud, alleen loopt de tweede kopie nog. Opnieuw sturen is niet nodig.
+            if (status == 503 && text.contains("\"uncertain\":true")) return Json.obj();
             if (status >= 300) throw new Refused(status, status == 507 ? "Je cloud heeft geen ruimte meer" : "Uploaden mislukt (" + status + ")");
             Object res = Json.parse(text);
             java.util.List<Object> l = Json.asList(res);

@@ -1418,7 +1418,7 @@ function renderPhone() {
         ${sw("backupChargingOnly", b.chargingOnly, "Alleen tijdens opladen")}
         ${backupLine}
         <div class="row-actions"><button class="ghost" id="phoneSync">Nu bijwerken</button></div></div>` : ""}
-      <p class="muted"><small>Je kunt ook vanuit de galerij of een andere app <b>Delen → Eigen Cloud</b> kiezen.</small></p>
+      <p class="muted"><small>Je kunt ook vanuit de galerij of een andere app <b>Delen → Eigen Cloud</b> kiezen. Met <b>Bestanden in Eigen Cloud</b> gaat elk soort bestand naar Bestanden.</small></p>
     </div>
     <div class="phone-block">
       <h3>Agenda</h3>

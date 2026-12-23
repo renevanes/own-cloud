@@ -19,7 +19,7 @@ en daarna log je in. In de code en de link (`eigencloud://verbinden?cloud=…`) 
 | Meldingen | Nieuwe mail, en als er iets mis is met je cloud. De app kijkt zelf elk kwartier en meteen bij openen. Met *Direct melden* en een UnifiedPush-app zoals ntfy (F-Droid, bij voorkeur met een server in Europa) komt nieuwe mail binnen seconden: de cloud stuurt een versleuteld seintje (RFC 8291, VAPID) zonder afzender of onderwerp, en de app kijkt dan meteen. Geen Google-diensten nodig. |
 | Op deze telefoon | Je Google-agenda bekijken en wijzigen met een eigen reservekopie, je galerij, *Uit Google Foto's halen* (Takeout-zips kiezen; de app leest ze op de telefoon en zet de foto's met datum en plaats in je cloud), je foto's uit je cloud, en hoeveel ruimte de app inneemt. Agenda en galerij werken ook zonder cloud. Op het startscherm en bij *Over*. |
 | Gmail op deze telefoon | Je Gmail lezen, zoeken en versturen op de telefoon, ook zonder internet, rechtstreeks met Gmail via een app-wachtwoord van Google (los van je cloud). Het wachtwoord staat versleuteld in de beveiligde hardware van de telefoon. Nog nieuw: nog niet op een echte telefoon getest. |
-| Delen | *Delen → Eigen Cloud* vanuit de galerij of een andere app. |
+| Delen | *Delen → Eigen Cloud* zet foto's en video's in Foto's; *Delen → Bestanden in Eigen Cloud* zet elk soort bestand in Bestanden. |
 | Downloads en uploads | Bijlagen en foto's downloaden naar *Downloads*; bestanden kiezen voor import of upload. |
 
 **Beheer** — dezelfde beheerconsole als op de computer, op je telefoon:
