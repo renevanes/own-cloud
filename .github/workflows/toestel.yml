@@ -16,6 +16,7 @@ on:
       - src/dav.ts
       - src/photos/**
       - src/push.ts
+      - src/security/telefoon.ts
       - src/taken/**
       - web/app.js
 permissions:
