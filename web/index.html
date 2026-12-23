@@ -17,7 +17,7 @@
       <i data-merk></i>
       <h1>Eigen Cloud</h1>
       <p class="muted">Je mail, agenda en foto's, in eigen beheer.</p>
-      <p class="versie-login" data-versie hidden></p>
+      <p class="versie-login"><span data-appversie hidden></span> <span data-versie hidden></span></p>
       <p id="loginApp" hidden><a class="btn ghost" data-openapp href="#"><i data-icoon="telefoon"></i>Openen in de Eigen Cloud-app</a></p>
       <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
@@ -44,9 +44,10 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a></div>
+    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-appversie hidden></button><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a></div>
     <header class="topbar">
       <i data-merk></i>
+      <button type="button" class="versie versie-balk" data-appversie hidden></button>
       <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>

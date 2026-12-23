@@ -1,0 +1,2 @@
+Bovenin elk scherm van de app zie je nu twee versies naast elkaar: die van de app op je telefoon en die van je cloud. Ook bij het inloggen
+Kleurt de versie van de app groen, dan staat er een nieuwere klaar. Tik erop om bij te werken
