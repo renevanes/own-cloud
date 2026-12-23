@@ -1,0 +1,27 @@
+/* Het zwevende icoon van de assistent en het gesprek dat eruit komt (features/zwevend.js) */
+#aiZweef { display: none; }
+.ai-zweef #aiZweef { display: grid; place-items: center; position: fixed; right: 24px; bottom: 24px; z-index: 4; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--accent); box-shadow: 0 10px 24px -10px rgb(6 58 43 / .55); }
+#aiZweef .ic { width: 24px; height: 24px; }
+/* Niet waar het gesprek al in beeld is. Het knopje bovenin is dan dubbelop. */
+.ai-zweef #app:has(#tab-assistent:not([hidden])) #aiZweef, body:has(#aiPaneel:not([hidden])) #aiZweef, .ai-zweef #app #assistentKnop { display: none; }
+.ai-zweef #assistentKnop + .zoek-knop { margin-left: auto; }
+#aiAchter { position: fixed; inset: 0; z-index: 5; background: rgb(8 16 13 / .45); }
+#aiPaneel { position: fixed; z-index: 6; right: 24px; bottom: 24px; width: 400px; height: min(620px, 100dvh - 48px); border: 1px solid var(--line); border-radius: 20px; background: var(--bg); box-shadow: 0 24px 60px -20px rgb(6 58 43 / .5); overflow: hidden; outline: 0; }
+.ai-vak { display: flex; flex-direction: column; height: 100%; padding: 12px 16px 16px; }
+.ai-vak .files-head { padding-right: 44px; margin-bottom: 4px; }
+.ai-vak .files-head h2 { flex: 1; min-width: 0; }
+.ai-vak .files-head a { color: inherit; }
+.ai-sluit { position: absolute; top: 12px; right: 12px; }
+@media (max-width: 900px) {
+  .ai-zweef #aiZweef { right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+  /* In Mail staat de knop Nieuw bericht daar al: erboven. En niet in de weg tijdens het typen. */
+  .ai-zweef #app:has(#tab-mail:not([hidden], .reading)) #aiZweef { bottom: calc(144px + env(safe-area-inset-bottom)); }
+  .ai-zweef #app:has(textarea:focus, input:not([type=checkbox], [type=radio], [type=button]):focus) #aiZweef { display: none; }
+  /* Ruimte onderaan, zodat je alles onder het icoon vandaan kunt schuiven. */
+  .ai-zweef .tab:is(#tab-contacten, #tab-instellingen, #tab-vandaag, #tab-taken, #tab-bestanden, #tab-meldingen, #tab-zoeken)::after { content: ""; display: block; flex: none; height: 72px; }
+  .ai-zweef .messages { padding-bottom: 152px; }
+  #aiPaneel { inset: 9dvh 0 0; width: auto; height: auto; border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
+  .ai-vak { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  body.ai-zweef:not(:has(#aiPaneel:not([hidden]))) #melding { right: 84px; }
+  body:has(#aiPaneel:not([hidden])) #melding { top: 12px; bottom: auto; }
+}

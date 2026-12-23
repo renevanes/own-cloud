@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { zetZwevend, zwevendAan } from "./zwevend.js";
 import { opdracht } from "./opdracht.js";
 import { wanneer } from "./vandaag.js";
 
@@ -163,7 +164,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     try {
       if (d.vraag) vraag(d.vraag);
       else if (d.haal) await haal(d.haal);
-      else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) location.hash = r.naar; }
+      else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; await verlaat(); if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) location.hash = r.naar; }
       else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
       else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
       else if (d.doe) {
@@ -176,16 +177,19 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   };
 
   // ───────── Aanzetten en instellen ─────────
+  let verlaat = async () => {};
   async function haal(waar, id) {
     if (waar === "telefoon") app.aiOphalen(id ?? telefoon().aanrader);
     else { await api("/api/assistent/model", { method: "PUT", body: { model: id ?? st.cloud.aanrader } }); await laad(); }
     ververs();
   }
   const inBeeld = () => !root.hidden && !$("#tab-instellingen").hidden;
-  function ververs() { if (!tab.hidden && !st.bezig) teken(false); if (inBeeld()) tekenInstellingen(); volg(); }
+  /** Staat het gesprek in beeld, op de eigen pagina of zwevend (zwevend.js)? */
+  const zichtbaar = () => gesprek.getClientRects().length > 0;
+  function ververs() { if (zichtbaar() && !st.bezig) teken(false); if (inBeeld()) tekenInstellingen(); volg(); }
   let timer;
   /** Zolang er iets wordt opgehaald: elke paar seconden kijken hoe ver het is. */
-  function volg() { clearTimeout(timer); if (!bezigMetOphalen() || (tab.hidden && !inBeeld())) return; timer = setTimeout(async () => { await laad(); ververs(); }, 2500); }
+  function volg() { clearTimeout(timer); if (!bezigMetOphalen() || (!zichtbaar() && !inBeeld())) return; timer = setTimeout(async () => { await laad(); ververs(); }, 2500); }
   window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "aiModel") ververs(); });
 
   function modelRegel(m, waar, gekozen) {
@@ -206,7 +210,9 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
       <h3 data-state="${c.mijn.soorten.length} van ${Object.keys(SOORT).length}">Wat hij mag lezen</h3><div class="phone-block">${Object.entries(SOORT).map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
         <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>`;
+    root.insertAdjacentHTML("beforeend", `<h3 data-state="${zwevendAan() ? "Aan" : "Uit"}">Zwevend icoon</h3><div class="phone-block"><label class="switch"><input type="checkbox" id="aiZwevend" ${zwevendAan() ? "checked" : ""}><span><b>Icoon op elk scherm</b><small>Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.</small></span></label></div>`);
     foldSections(root, fold);
+    root.querySelector("#aiZwevend").onchange = (e) => { zetZwevend(e.target.checked); const v = e.target.closest("details")?.querySelector(".fold-state"); if (v) v.textContent = e.target.checked ? "Aan" : "Uit"; };
     if (root.querySelector("#aiWifi")) root.querySelector("#aiWifi").onchange = (e) => app.aiWifi(e.target.checked);
     const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };
     root.querySelector("#aiMijn").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; try { await bewaar({ lengte: f.lengte.value, over: f.over.value }); melding("Opgeslagen."); tekenInstellingen(); } catch (err) { melding(err.message); } };
@@ -224,7 +230,13 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   });
 
   return {
-    async show() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
+    /** Als eigen pagina. */
+    async show() { document.dispatchEvent(new Event("assistentpagina")); await this.toon(); },
+    /** Zet het gesprek in een ander vak op het scherm, of (zonder vak) terug op zijn eigen pagina. */
+    verplaats(vak = tab) { const y = gesprek.scrollTop; vak.append(...(vak === tab ? gesprek.parentElement : tab).childNodes); gesprek.scrollTop = y; },
+    /** Wat er eerst moet gebeuren als een antwoord je naar een ander scherm brengt. */
+    bijVerlaten(f) { verlaat = f; },
+    async toon() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
   };
 }
