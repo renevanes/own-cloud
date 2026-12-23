@@ -19,7 +19,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), "toestel-"));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ───────── adb ─────────
-const adb = (...a: string[]) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20 });
+const adb = (...a: string[]) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 90_000 });
 /** Eén opdracht in de shell van de telefoon (die splitst zelf op spaties; tekst tussen enkele aanhalingstekens). */
 const sh = (cmd: string) => adb("shell", cmd).trim();
 const q = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
@@ -43,11 +43,11 @@ function screen(): Node[] {
 }
 /** Tikken op iets van Android zelf (een toestemmingsvraag, de contacten-app). */
 async function tap(re: RegExp, ms = 20_000) {
-  const n = await until(`"${re.source}" op het scherm; er staat: ${(() => { try { return screen().map((x) => x.text).join(" | "); } catch { return "?"; } })()}`, () => screen().find((x) => re.test(x.text)), ms);
+  const n = await until(`"${re.source}" op het scherm`, () => screen().find((x) => re.test(x.text)), ms);
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); await sleep(800);
 }
 const rows = (uri: string, cols: string, where = "") => sh(`content query --uri ${uri} --projection ${cols}${where ? ` --where ${q(where)}` : ""}`).split("\n").filter((l) => l.startsWith("Row:"));
-const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 }));
+const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
 
 // ───────── cloud ─────────
 let server: ChildProcess | null = null, token = "";
@@ -76,17 +76,21 @@ async function phoneSection(part: string) {
   if (!(await fold.evaluate((d: any) => d.open))) await fold.locator("summary").first().click();
 }
 const flag = (name: string) => page.locator(`#phoneApp [data-flag=${name}]`);
-const info = () => page.evaluate(() => JSON.parse((window as any).EigenPhone.info()));
+/** Een belofte die nooit klaar komt (een webweergave op de achtergrond antwoordt niet) houdt de proef niet op. */
+const within = <T>(p: Promise<T>, ms: number, what: string) => { let t: NodeJS.Timeout; return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error(`${what}: geen antwoord binnen ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };
+const info = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.info())), 15_000, "app");
 /** Naar het beginscherm en terug: de app werkt dan meteen alles bij. */
 async function reopen() { sh("input keyevent KEYCODE_HOME"); await sleep(800); open(); }
 
 const failed: string[] = [];
 async function step(name: string, fn: () => Promise<void>) {
   const t0 = Date.now();
-  try { await fn(); console.log(`✓ ${name} (${Math.round((Date.now() - t0) / 1000)} s)`); }
+  try { if (page) open(); await within(fn(), 300_000, "onderdeel"); console.log(`✓ ${name} (${Math.round((Date.now() - t0) / 1000)} s)`); }
   catch (e) {
     failed.push(name); console.log(`::error::✗ ${name}: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
-    try { shot(`fout-${failed.length}`); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
+    try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
+    try { console.log("  logboek:", adb("logcat", "-d", "-t", "400", "*:W").split("\n").filter((l) => /eigen|AndroidRuntime|SyncJob/i.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
+    try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
   }
   try { shot(name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)); } catch { /* scherm bezet */ }
 }
@@ -113,8 +117,8 @@ await step("Verbinden en inloggen", async () => {
 await step("Agenda: van de cloud naar de telefoon, met herinnering", async () => {
   const start = Math.ceil(Date.now() / 36e5) * 36e5 + 864e5;
   await api("POST", "/api/events", { title: "Uit de cloud", start, end: start + 36e5, reminder_min: 25 });
-  await phoneSection("Agenda"); await flag("calendar").check({ force: true });
-  await tap(/^Allow$/);
+  await phoneSection("Agenda"); await flag("calendar").click({ force: true });
+  await tap(/^allow$/i);
   const row = await until("afspraak op de telefoon", () => rows("content://com.android.calendar/events", "_id:title:hasAlarm", "title='Uit de cloud'")[0]);
   need(/hasAlarm=1/.test(row), "herinnering ontbreekt: " + row);
 });
@@ -153,8 +157,8 @@ await step("Agenda: een herhalende afspraak van de telefoon blijft herhalen", as
 
 await step("Contacten: van de cloud naar de telefoon", async () => {
   await api("POST", "/api/contacts", { name: "Anna Wolk", email: "anna@elders.test", phone: "+31612345678" });
-  await phoneSection("Contacten"); await flag("contacts").check({ force: true });
-  await tap(/^Allow$/);
+  await phoneSection("Contacten"); await flag("contacts").click({ force: true });
+  await tap(/^allow$/i);
   await until("contact op de telefoon", () => rows("content://com.android.contacts/raw_contacts", "display_name:account_type", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes("Anna Wolk")));
   need(rows("content://com.android.contacts/data", "data1:mimetype", "account_type='nl.eigencloud.app'").length >= 3, "mailadres of nummer ontbreekt");
 });
@@ -208,7 +212,7 @@ await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf
   sh("mkdir -p /sdcard/DCIM/Camera"); toPhone(await make("een.jpg", "#884422"), "IMG_een.jpg");
   await phoneSection("Foto"); await flag("backupPhotos").click({ force: true });
   await page.locator("[data-scope=all]").click();
-  await tap(/^(Allow all|Allow)$/);
+  await tap(/^(allow all|allow)$/i);
   const p = await until("foto in de cloud", async () => (await api("GET", "/api/photos")).find((x: any) => x.filename === "IMG_een.jpg"), 90_000);
   need(Math.abs(p.lat - 52.3667) < 0.01 && Math.abs(p.lon - 4.9) < 0.01, `plaats ontbreekt: ${p.lat}, ${p.lon}`);
   need(new Date(p.taken_at).getUTCFullYear() === 2026 && new Date(p.taken_at).getUTCMonth() === 4, "opnamedatum klopt niet: " + new Date(p.taken_at).toISOString());
@@ -229,7 +233,7 @@ await step("Delen vanuit de galerij", async () => {
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");
-  if (!(await info()).notify.permitted) { await flag("notifyMail").uncheck({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notifyMail").check({ force: true }); await tap(/^Allow$/); }
+  if (!(await info()).notify.permitted) { await flag("notifyMail").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notifyMail").click({ force: true }); await tap(/^allow$/i); }
   await sleep(3000); sh("input keyevent KEYCODE_HOME");
   await api("POST", "/__test/mail", { subject: "Heel oud bericht", date: Date.now() - 90 * 864e5 });
   sh(`cmd jobscheduler run -f ${PKG} 1`); await sleep(5000);
@@ -243,7 +247,7 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
   adb("install", "-r", ntfy); sh("pm grant io.heckel.ntfy android.permission.POST_NOTIFICATIONS");
   sh("dumpsys deviceidle whitelist +io.heckel.ntfy");
   sh("monkey -p io.heckel.ntfy 1 >/dev/null 2>&1"); await sleep(5000); shot("ntfy");
-  open(); await phoneSection("Meldingen"); await flag("push").check({ force: true });
+  open(); await phoneSection("Meldingen"); await flag("push").click({ force: true });
   await until("verbonden met ntfy", async () => (await info()).push.connected, 60_000);
   await sleep(6000); sh("input keyevent KEYCODE_HOME"); sh("input keyevent KEYCODE_SLEEP");
   sh("dumpsys battery unplug; dumpsys deviceidle force-idle");
@@ -262,8 +266,8 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
 
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
-  await phoneSection("Agenda"); await flag("calendar").uncheck({ force: true });
-  await phoneSection("Contacten"); await flag("contacts").uncheck({ force: true });
+  await phoneSection("Agenda"); await flag("calendar").click({ force: true });
+  await phoneSection("Contacten"); await flag("contacts").click({ force: true });
   await until("agenda weg", () => !rows("content://com.android.calendar/calendars", "_id:account_name", "account_name='Eigen Cloud'").length);
   await until("contacten weg", () => !rows("content://com.android.contacts/raw_contacts", "_id", "account_type='nl.eigencloud.app' AND deleted=0").length);
   need((await events()).length === before, "er verdween iets uit de cloud");

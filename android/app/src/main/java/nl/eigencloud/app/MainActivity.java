@@ -576,6 +576,8 @@ public final class MainActivity extends Activity {
             String cloud = Prefs.cloudUrl(MainActivity.this);
             new Thread(() -> {
                 CloudLogin.remember(MainActivity.this, cloud, user, password);
+                Prefs.setStr(MainActivity.this, "sync.error", null); // "Log in in de app" van een ronde vóór het inloggen
+                SyncJob.runNow(MainActivity.this);
                 if (owner) CloudLogin.changed(MainActivity.this, cloud, password); // ook Wachtwoorden in Beheer bijhouden
             }).start();
         }
