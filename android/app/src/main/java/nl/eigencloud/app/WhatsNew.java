@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
@@ -34,7 +33,7 @@ final class WhatsNew {
         }
     }
 
-    /** De regels van één versie (uit het log van de app of uit update.json), of een lege lijst. */
+    /** De regels van één versie uit het log van de app, of een lege lijst. */
     static List<String> changesOf(List<Object> log, String version) {
         List<String> out = new ArrayList<>();
         for (Object e : log) {
@@ -101,11 +100,5 @@ final class WhatsNew {
         } catch (PackageManager.NameNotFoundException e) {
             return true;
         }
-    }
-
-    /** Voor update.json: de regels van de versie die klaarstaat. */
-    static List<String> notesFrom(Map<String, Object> updateJson, String version) {
-        Object log = updateJson.get("changelog");
-        return log instanceof List ? changesOf(Json.asList(log), version) : new ArrayList<>();
     }
 }

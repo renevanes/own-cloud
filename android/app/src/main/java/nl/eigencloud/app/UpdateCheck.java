@@ -61,18 +61,16 @@ final class UpdateCheck {
         if (visible.get() == a) visible.clear();
     }
 
-    /** Dialoog met wat er nieuw is en een knop Bijwerken; "Later" vraagt het pas de volgende dag weer. */
+    /** Dialoog met een knop Bijwerken (wat er nieuw is staat er bewust niet bij: dat toont WhatsNew na de update); "Later" vraagt het pas de volgende dag weer. */
     private static void offer(Activity a, String version) {
         if (a.isFinishing() || visible.get() != a) return;
         String later = Prefs.str(a, "update.later");
         if (later != null && later.startsWith(version + "@") && System.currentTimeMillis() - Long.parseLong(later.substring(version.length() + 1)) < 20 * 3_600_000L) return;
-        String notes = Prefs.str(a, "update.notes");
-        StringBuilder msg = new StringBuilder();
-        if (notes != null) for (String line : notes.split("\n")) msg.append("• ").append(line).append('\n');
-        if (!Updater.canInstall(a)) msg.append(msg.length() > 0 ? "\n" : "").append("Android vraagt één keer of Eigen Cloud updates mag installeren. Zet dat aan en kom terug; daarna gaat bijwerken vanzelf.");
+        String msg = "Er is een nieuwe versie van Eigen Cloud.";
+        if (!Updater.canInstall(a)) msg += "\n\nAndroid vraagt één keer of Eigen Cloud updates mag installeren. Zet dat aan en kom terug; daarna gaat bijwerken vanzelf.";
         new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle("Nieuwe versie: " + version)
-                .setMessage(msg.length() == 0 ? "Er is een nieuwe versie van Eigen Cloud." : msg.toString().trim())
+                .setMessage(msg)
                 .setPositiveButton("Bijwerken", (d, w) -> installNow(a, true))
                 .setNegativeButton("Later", (d, w) -> Prefs.setStr(a, "update.later", version + "@" + System.currentTimeMillis()))
                 .show();
