@@ -206,7 +206,12 @@ function switchTab(target) {
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, assistent: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) {
+    loaded[tab] = true;
+    // Alleen deze onderdelen laden iets de eerste keer dat je ze opent; de rest doet dat elke keer in show().
+    const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })).get(tab);
+    if (typeof eerste === "function") eerste();
+  }
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#assistentKnop").classList.toggle("active", tab === "assistent");
