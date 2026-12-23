@@ -1,0 +1,9 @@
+{
+ "De gegevens van deze kluis kloppen niet": "The data of this vault is not correct",
+ "Kies minstens 14 tekens. Een korte zin mag ook.": "Choose at least 14 characters. A short sentence is fine too.",
+ "Dit is te makkelijk te raden. Gebruik meer verschillende tekens.": "This is too easy to guess. Use more different characters.",
+ "Een herstelcode heeft 32 tekens": "A recovery code has 32 characters",
+ "Deze kluis is met een nieuwere versie gemaakt. Werk eerst bij.": "This vault was made with a newer version. Update first.",
+ "Dit wachtwoord klopt niet": "This password is not correct",
+ "Deze herstelcode klopt niet": "This recovery code is not correct"
+}

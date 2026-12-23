@@ -216,7 +216,7 @@ export function createBestanden({ api, esc, me, offline }) {
       if (target === st.map && !st.trash) load();
     }
     running = null;
-    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} stond${double === 1 ? "" : "en"} er al.` : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
+    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} ${double === 1 ? "stond" : "stonden"} er al.` : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; };
     if (!errors.length) { const now = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === now) busy.hidden = true; }, 6000); }
     load();

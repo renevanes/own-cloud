@@ -1,0 +1,4 @@
+{
+ "button, a.btn": "button, a.btn",
+ "svg, img, i, b, small, input, .swatch": "svg, img, i, b, small, input, .swatch"
+}

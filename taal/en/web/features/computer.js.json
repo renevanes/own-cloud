@@ -1,0 +1,15 @@
+{
+ "Open Verkenner en klik met rechts op Deze pc.": "Open File Explorer and right-click This PC.",
+ "Kies Netwerkverbinding maken en plak het adres bij Map.": "Choose Map network drive and paste the address at Folder.",
+ "Vink Verbinding maken met andere referenties aan en vul naam en wachtwoord in.": "Tick Connect using different credentials and enter your name and password.",
+ "Windows opent zo bestanden tot 50 MB; grotere haal je op in de app. Komt er geen verbinding? Start dan de Windows-service WebClient.": "This way Windows opens files up to 50 MB; get larger ones in the app. No connection? Then start the Windows service WebClient.",
+ "Open Finder en kies Ga, Verbind met server.": "Open Finder and choose Go, Connect to Server.",
+ "Plak het adres en klik Verbind.": "Paste the address and click Connect.",
+ "Vul naam en wachtwoord in en laat je Mac ze bewaren.": "Enter your name and password and let your Mac remember them.",
+ "Open Bestanden en kies Andere locaties.": "Open Files and choose Other Locations.",
+ "Plak het adres bij Verbinden met server.": "Paste the address at Connect to Server.",
+ "Vul naam en wachtwoord in.": "Enter your name and password.",
+ "Map op je computer": "Folder on your computer",
+ "Kopiëren": "Copy",
+ "Adres": "Address"
+}

@@ -20,6 +20,7 @@
     "live-check": "tsx scripts/live-check.ts",
     "live-server": "tsx scripts/live-server.ts",
     "mijn-cloud": "tsx scripts/mijn-cloud.ts",
+    "taal": "tsx scripts/taal.ts",
     "test:browser": "playwright test"
   },
   "keywords": [],
@@ -29,6 +30,7 @@
     "@fastify/cookie": "^11.1.2",
     "@fastify/multipart": "^10.1.2",
     "@fastify/static": "^10.1.5",
+    "acorn": "^8.19.2",
     "archiver": "^8.0.0",
     "better-sqlite3": "^13.0.3",
     "exifr": "^7.1.3",

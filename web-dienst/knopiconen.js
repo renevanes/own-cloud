@@ -90,13 +90,64 @@ const REGELS = [
   ["puntjes", /^meer|opties/],
 ];
 
+/** Dezelfde iconen bij Engelse knoppen; de namen horen bij REGELS hierboven. */
+const ENGELS = [
+  ["vingerafdruk", /fingerprint/],
+  ["ververs", /^(working|one moment|again|refresh|renew|resume|reopen|restart|\d+%)|try again|^new (link|recovery code)/],
+  ["vink", /^(copied|sent|done|yes\b|i have|accept|confirm|allow|complete|receipt confirmed)/],
+  ["verboden", /^(decline|don.t send|refuse|block|suspend|revoke|turn off all links)/],
+  ["let-op", /^(are you sure|(continue|send) anyway)/],
+  ["terugdraai", /^(undo|restore|recover|back to (the )?default|back to inbox)/],
+  ["sluit", /^(cancel|close|no\b|not now|stop|skip|end\b)|remove from (the |my )?(list|calendar)/],
+  ["terug", /^back\b|^previous step/],
+  ["links", /^(previous|earlier|yesterday)/],
+  ["rechts", /^next( |$)(?!step)/],
+  ["verder", /^(continue|start|go to|here$|move here)/],
+  ["print", /^print/],
+  ["los", /disconnect|^release/],
+  ["prullenbak", /delete|remove|erase|^empty|clean up/],
+  ["aanuit", /turn (back )?(on|off)|enable|disable|^back on|activate|everyone again/],
+  ["download", /download|^export|save outside/],
+  ["kopieer", /^cop(y|ies)|start copying/],
+  ["uit", /sign out/],
+  ["slot", /^lock|second step|vault$/],
+  ["sleutel", /key|password|recovery code|authenticator|token|unlock/],
+  ["inloggen", /sign in|^connect\b/],
+  ["persoon-erbij", /account|invit|add (someone|user)|new contact/],
+  ["allen", /^reply all/], ["antwoord", /^reply/], ["doorsturen", /^forward/],
+  ["inbox", /to (the )?inbox|not spam/], ["archief", /archive/], ["spam", /^spam$/], ["ongelezen", /\bread\b|unread/], ["ster", /\bstar\b/], ["label", /\b(labels?|tags)\b/],
+  ["bericht", /publish/],
+  ["verzonden", /^send|\bsend\b/],
+  ["bewaar", /^save|^keep/],
+  ["verhuis", /^move|^switch/],
+  ["betaal", /\bpay|subscription/], ["koop", /^buy|^order/], ["bon", /invoice/], ["kosten", /budget|costs|limit/],
+  ["upload", /^(upload|import|put in your cloud)/],
+  ["ophalen", /fetch|update|new version|sync|put on this phone|new photos|^load more|^older/],
+  ["klok", /backup|ago$|^\d+ (hours?|minutes|days?|weeks)$|history|(older|earlier) version/],
+  ["wekker", /^later|snooze|^until|remind/], ["maan", /sleep|dark/], ["zon", /wake|today|^light$/], ["pauze", /^pause/],
+  ["gezond", /check|\btest/],
+  ["schrijf", /change|edit|rename|signature/],
+  ["wissel", /^(an)?other\b|^use$/],
+  ["bijlage", /^attachment/],
+  ["plus", /^\+|^new\b|\badd\b|^one more|^create|^make/],
+  ["stekker", /connect/], ["hulp", /help|show me how|question|explan/], ["instellingen", /set ?up|settings|manage/],
+  ["bedrijf", /provider/], ["server", /server|witness/], ["wereld", /\bdns\b|domain|\baddress\b/],
+  ["agenda", /calendar|appoint|^week$|^month$|^day$/], ["taken", /\btasks?\b|\blist\b/],
+  ["camera", /camera/], ["scan", /scan|recognise text/], ["foto", /photo|image|picture|gallery|album/], ["mail", /mail|\bbcc\b/],
+  ["telefoon", /phone/], ["computer", /computer/], ["wolk", /cloud/], ["logboek", /\blog\b|what.s new|errors/], ["personen", /merge|users|family|people|person/],
+  ["map", /folder/], ["zoek", /^search/], ["delen", /^share?\b/], ["link", /\blink\b/], ["vergroot", /^larger/], ["bel", /notif/], ["geluid", /^sound/],
+  ["extern", /^open/], ["oog", /view|show|preview|compare/],
+  ["vink", /^(choose|select|give|use|apply|all\b|everything)/],
+  ["puntjes", /^more|options/],
+];
+
 /** Hier wijst het icoon vooruit, dus staat het achter de tekst. */
 const ACHTERAAN = new Set(["rechts", "verder"]);
 
 /** De naam van het icoon bij een knoptekst, of null als er geen past. */
 export function icoonBij(tekst) {
   const t = String(tekst).replace(/\s+/g, " ").trim().toLowerCase();
-  return t ? REGELS.find(([, past]) => past.test(t))?.[0] ?? null : null;
+  return t ? (globalThis.document?.documentElement.lang === "en" ? ENGELS : REGELS).find(([, past]) => past.test(t))?.[0] ?? null : null;
 }
 
 const KNOP = "button, a.btn", VOL = "svg, img, i, b, small, input, .swatch";
@@ -110,7 +161,7 @@ function geef(knop) {
   const tekst = knop.textContent.trim(), naam = icoonBij(tekst);
   // Op een telefoon genoeg aan het kruisje naast een kop en de prullenbak in een lijst (of zet data-kort
   // op een knop of een balk vol knoppen); de tekst blijft er voor een schermlezer.
-  const kort = tekst === "Sluiten" ? knop.previousElementSibling?.matches("h1, h2, h3") : knop.closest("[data-kort]") || /^(Verwijderen|Weghalen)$/.test(tekst) && knop.closest(".feature-list li");
+  const kort = naam === "sluit" && !tekst.includes(" ") ? knop.previousElementSibling?.matches("h1, h2, h3") : knop.closest("[data-kort]") || naam === "prullenbak" && !tekst.includes(" ") && knop.closest(".feature-list li");
   knop.classList.toggle("kort", !!kort && !!naam); if (kort) knop.title = tekst;
   if (naam) knop.insertAdjacentHTML(ACHTERAAN.has(naam) ? "beforeend" : "afterbegin", icoon(naam, "kn"));
 }

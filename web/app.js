@@ -12,6 +12,7 @@ import { suggestAddresses } from "./features/mail.js";
 import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
+import { taalVanAccount } from "./features/taal.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
@@ -139,6 +140,7 @@ window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" &
 let booted = false;
 async function boot() {
   try { const r = await api("/api/me"); me = r.user; toonVersie(r.version); } catch { return showLogin(); }
+  if (await taalVanAccount(me)) return;
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
@@ -1107,7 +1109,7 @@ function showSettings(sec) {
   if (sec === "telefoon") renderPhone();
   if (sec === "gebruikers") { foldFieldsets($("#userForm")); loadUsers(); }
   if (sec === "account") loadAccount();
-  if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier(); weergaveKoppel(box); }
+  if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier({ metTaal: true }); weergaveKoppel(box); }
   features.settings(sec);
 }
 
@@ -1598,7 +1600,7 @@ function renderTm() {
       try {
         const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number) } });
         const { messages, events, photos, files = 0 } = r.restored;
-        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} afspra${events === 1 ? "ak" : "ken"}, ${photos} foto${photos === 1 ? "" : "'s"} en ${files} bestand${files === 1 ? "" : "en"}.</p>`;
+        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} ${events === 1 ? "afspraak" : "afspraken"}, ${photos} foto${photos === 1 ? "" : "'s"} en ${files === 1 ? "1 bestand" : `${files} bestanden`}.</p>`;
       } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; alert(err.message); }
     }
   };

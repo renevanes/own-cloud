@@ -1,0 +1,34 @@
+# Talen
+
+Eigen Cloud is in het Nederlands geschreven. In deze map staan de vertalingen; nu alleen Engels (`en`). De server vertaalt
+een scherm als hij het verstuurt (`src/taal`), in de taal die iemand koos bij Instellingen, Weergave en regio. Wie niets koos,
+krijgt de taal van zijn toestel. Kennen we die niet, dan Nederlands.
+
+## Een scherm maken of wijzigen
+
+1. Schrijf je tekst gewoon in het Nederlands in de code. Geen sleutels, geen functie eromheen.
+2. Draai `npm run taal -- bij`. Nieuwe teksten komen met een lege vertaling in `taal/en/<pad van het bestand>.json`, en teksten
+   die nergens meer staan gaan weg.
+3. Vul de lege vertalingen in. `npm run taal` zegt wat er nog mist; `test/taal.test.ts` laat een voorstel zonder vertaling falen.
+
+Elk bronbestand heeft een eigen vertaalbestand, dus twee mensen botsen niet. Staat een tekst al vertaald bij een ander bestand,
+dan hoeft het niet nog een keer. Is hij op twee plaatsen anders vertaald ("Aan" is On of To), dan kiest elk bestand zelf.
+
+## Wat je moet weten
+
+- `{0}`, `{1}` zijn ingevulde waarden. Ze mogen van plaats wisselen maar niet wegvallen. Tags als `<b>` ook niet.
+- Een zin in stukken (`"afspra" + (n === 1 ? "ak" : "ken")`) is niet te vertalen. Schrijf hele woorden:
+  `n === 1 ? "afspraak" : "afspraken"`.
+- Eén los woord met een kleine letter kan ook code zijn. Dat wordt alleen vertaald als je het zelf in het vertaalbestand van dat
+  bestand zet. Kijk dus even in het Engels naar je scherm.
+- Vergelijk in code nooit met een tekst die op het scherm staat (`knop.textContent === "Opslaan"`). Gebruik een `data-`kenmerk.
+- `"nl-NL"` bij datums en getallen wordt vanzelf de streek uit `taal/<taal>/taal.json`.
+- Een bestand dat zelf met taal werkt (zoals `web/features/snel.js`) begint met `// taal: niet vertalen` en de reden.
+- Wat mensen zelf schreven (mail, namen, taken) wordt nooit vertaald.
+
+## Een taal erbij
+
+1. Maak `taal/<code>/taal.json` met `{ "naam": "Deutsch", "streek": "de-DE" }` en zet de taal in `web/shared/talen.js`.
+2. Draai `npm run taal -- bij` en vul alles in.
+3. Knopiconen kiezen op de Engelse of Nederlandse tekst (`web/shared/knopiconen.js`), en snel toevoegen leest een zin per taal
+   (`web/features/snel-en.js`). Maak daar ook een versie voor de nieuwe taal.

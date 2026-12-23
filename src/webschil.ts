@@ -7,13 +7,17 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
+import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
 
 const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg"];
 const LIJST = "/features/lijst.js";
 
-export function webSchil(root: string) {
+export function webSchil(root: string, taal = BASIS) {
   const map = (naam: string, soort: RegExp) => fs.readdirSync(path.join(root, naam)).filter((f) => soort.test(f)).sort().map((f) => `/${naam}/${f}`);
-  const lees = (bestand: string) => fs.readFileSync(path.join(root, bestand));
+  const lees = (bestand: string) => {
+    const data = fs.readFileSync(path.join(root, bestand));
+    return taal !== BASIS && /\.(js|html)$/.test(bestand) ? Buffer.from(vertaalBestand(taal, `web${bestand}`, data.toString())) : data;
+  };
   const features = map("features", /\.js$/);
   const lijst = features.filter((f) => /^export const onderdeel\b/m.test(lees(f).toString()))
     .map((f) => { const naam = path.basename(f, ".js"); return `export { onderdeel as ${naam} } from "./${naam}.js";\n`; }).join("");
@@ -26,7 +30,10 @@ export function webSchil(root: string) {
 }
 
 export function webSchilRoutes(app: FastifyInstance, root: string) {
-  const { lijst, sw } = webSchil(root);
-  for (const [url, tekst] of [[LIJST, lijst], ["/sw.js", sw]])
-    app.get(url, async (_req, reply) => reply.type("text/javascript; charset=utf-8").header("Cache-Control", "public, max-age=0").send(tekst));
+  // Per taal een eigen verzameling: kiest iemand een andere taal, dan haalt de browser vanzelf die schermen op.
+  const klaar = new Map<string, ReturnType<typeof webSchil>>();
+  const schil = (taal: string) => { let s = klaar.get(taal); if (!s) klaar.set(taal, (s = webSchil(root, taal))); return s; };
+  schil(BASIS);
+  for (const [url, welke] of [[LIJST, "lijst"], ["/sw.js", "sw"]] as const)
+    app.get(url, async (req, reply) => reply.type("text/javascript; charset=utf-8").header("Cache-Control", "public, max-age=0").header("Vary", "Accept-Language, Cookie").send(schil(taalVan(req))[welke]));
 }

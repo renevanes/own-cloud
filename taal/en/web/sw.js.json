@@ -1,0 +1,18 @@
+{
+ "Samen kunnen je offline bestanden 1 GB zijn. Haal er eerst een weg.": "Your offline files can be 1 GB in total. Remove one first.",
+ "De sessie is veranderd. Lokale gegevens zijn gewist.": "The session has changed. Local data has been erased.",
+ "bytes */{0}": "bytes */{0}",
+ "bytes {0}-{1}/{2}": "bytes {0}-{1}/{2}",
+ "Log opnieuw in. Lokale gegevens zijn gewist.": "Sign in again. Local data has been erased.",
+ "Je cloud is nog niet bereikbaar.": "Your cloud can't be reached yet.",
+ "Dit is niet offline bewaard. Verbind met je cloud om het op te halen.": "This has not been kept offline. Connect to your cloud to fetch it.",
+ "Deze handeling heeft een verbinding met je cloud nodig.": "This action needs a connection to your cloud.",
+ "Er staan al 50 wijzigingen in de wachtrij. Verbind eerst met je cloud.": "There are already 50 changes in the queue. Connect to your cloud first.",
+ "Deze wijziging is te groot om offline te bewaren.": "This change is too large to keep offline.",
+ "Haal eerst de nieuwste versie op voordat je dit offline wijzigt.": "First fetch the latest version before changing this offline.",
+ "Log opnieuw in bij je cloud": "Sign in to your cloud again",
+ "Daarna krijg je hier weer meldingen.": "After that you will get notifications here again.",
+ "Er is iets nieuws in je cloud": "There is something new in your cloud",
+ "{0} nieuwe berichten": "{0} new messages",
+ "Onbekende handeling": "Unknown action"
+}

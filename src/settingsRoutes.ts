@@ -10,6 +10,8 @@ import { runtime } from "./cluster/runtime.js";
 import { secondFactor } from "./security/account.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { apparaat, noteer, waarschuw } from "./security/logboek.js";
+import { isTaal } from "./taal/index.js";
+import { zetTaal } from "./taal/gebruiker.js";
 import { OUT_PER_DAY, OUT_PER_HOUR, keepMailOut, mailOutOpen } from "./mail/slot.js";
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
@@ -91,6 +93,14 @@ export function settingsRoutes(app: FastifyInstance) {
     }
     cache = null;
     return { ok: true };
+  });
+
+  /** De taal van je cloud (iedereen, voor zichzelf). "auto" volgt elk toestel. */
+  app.put<{ Body: { taal?: string } }>("/api/settings/taal", async (req, reply) => {
+    const taal = req.body?.taal;
+    if (taal !== "auto" && !isTaal(taal)) return reply.code(400).send({ error: "Deze taal is er nog niet." });
+    zetTaal(uid(req), taal);
+    return { ok: true, taal };
   });
 
   /** Je eigen wachtwoord wijzigen (iedereen). Je krijgt meteen een nieuwe sessie. */
