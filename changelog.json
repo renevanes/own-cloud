@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.103",
+    "date": "2026-12-23",
+    "changes": [
+      "De bouwstenen waar je cloud op draait zijn bijgewerkt, met de nieuwste verbeteringen voor veiligheid en snelheid",
+      "Als je uitlogt, komt je agenda niet meer even terug op het beginscherm van je telefoon"
+    ]
+  },
+  {
     "version": "1.102",
     "date": "2026-12-23",
     "changes": [
