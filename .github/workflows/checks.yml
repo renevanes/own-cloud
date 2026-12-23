@@ -35,6 +35,16 @@ jobs:
       - run: npm ci
       - run: node scripts/face-models.mjs
       - run: npm run typecheck && npm run build && npm test
+  # Naast de andere tests in plaats van erna: dat scheelt wachten.
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-eng
+      - run: npm ci
+      - run: node scripts/face-models.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       # Wat er op het scherm stond toen een browsertest misging.

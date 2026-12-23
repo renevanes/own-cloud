@@ -308,6 +308,29 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   sh("cmd statusbar collapse");
 });
 
+const thuis = async () => { sh("input keyevent KEYCODE_HOME"); await sleep(1500); };
+const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
+await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
+  const start = Date.now() + 2 * 36e5;
+  await api("POST", "/api/events", { title: "Kapper", start, end: start + 36e5 });
+  const { id } = await api("POST", "/api/taken", { titel: "Planten water geven", datum: new Date().toLocaleDateString("sv") });
+  await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=taken]").click();
+  await tap(/^klaar$/i); await tap(/add (automatically|to home)/i); await thuis();
+  await until("de taak op het beginscherm", () => ziet(/^Planten water geven$/), 40_000); shot("widget-taken");
+  await tap(/^Klaar: Planten/); await tap(/^Terugzetten: Planten/, 5_000); await sleep(8000);
+  need(!(await api("GET", `/api/taken/${id}`)).klaar, "teruggezet, en toch afgevinkt in de cloud");
+  await tap(/^Klaar: Planten/);
+  await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar, 30_000);
+  await until("van het beginscherm", () => !ziet(/^Planten/), 20_000);
+  open(); await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=agenda]").click();
+  await tap(/^alleen tijden$/i); await tap(/^klaar$/i); await tap(/add (automatically|to home)/i); await thuis();
+  await until("een afspraak zonder titel", () => ziet(/^Afspraak$/), 40_000); need(!ziet(/Kapper/), "de titel staat er toch");
+  shot("widget-agenda");
+  await tap(/^Afspraak$/);
+  await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Kapper", 30_000);
+  await page.locator('#eventDlg button[value="cancel"]').first().click();
+});
+
 await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefoon", async () => {
   // Alleen de dagelijkse gang van zaken: instellen in de app zelf, en kijken wat Android ervan maakt.
   await page.evaluate(() => { location.hash = "#instellingen/meldingen"; });
@@ -380,6 +403,11 @@ await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de 
   await until("agenda weg", () => !rows("content://com.android.calendar/calendars", "_id:account_name", "account_name='Eigen Cloud'").length);
   await until("contacten weg", () => !rows("content://com.android.contacts/raw_contacts", "_id", "account_type='nl.eigencloud.app' AND deleted=0").length);
   need((await events()).length === before, "er verdween iets uit de cloud");
+});
+
+await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
+  await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
+  await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");
 });
 
 try { fs.writeFileSync(path.join(out, "logcat.txt"), adb("logcat", "-d", "-v", "time")); } catch { /* te groot */ }

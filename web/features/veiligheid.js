@@ -52,3 +52,6 @@ export function createVeiligheid({ api, esc, section }) {
   }
   return { show: (name) => { if (name === "veiligheid") { tonen = PER_PAGINA; if (!check) root.innerHTML = "<h2>Veiligheidscheck</h2><p>Bezig met laden…</p>"; laad(); } } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createVeiligheid, instellingen: (d, naam) => d.show(naam) };

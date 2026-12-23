@@ -1,10 +1,31 @@
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type Database from "better-sqlite3";
+
+interface Migratie { id: number; name: string; sql: string }
+
+/** Migraties met een eigen bestand: <nummer>-<onderwerp>.ts, met als nummer het tijdstip (src/migraties/LEESMIJ.md). */
+export async function laadMigraties(map: string): Promise<Migratie[]> {
+  if (!fs.existsSync(map)) return [];
+  const uit: Migratie[] = [];
+  for (const f of fs.readdirSync(map).filter((n) => /\.(ts|js)$/.test(n) && !n.endsWith(".d.ts")).sort()) {
+    const id = Number(/^(\d{12})-[a-z0-9-]+\.(?:ts|js)$/.exec(f)?.[1]);
+    const { name, sql } = (await import(pathToFileURL(path.join(map, f)).href)).default ?? {};
+    if (!id || !name || !sql) throw new Error(`Migratie ${f} klopt niet: zie src/migraties/LEESMIJ.md`);
+    if (uit.some((m) => m.id === id)) throw new Error(`Twee migraties met nummer ${id}: geef er één een ander tijdstip`);
+    uit.push({ id, name, sql });
+  }
+  return uit;
+}
+const LOSSE = await laadMigraties(path.join(import.meta.dirname, "migraties"));
 
 /** DDL runs before replication on every node and before replaying restored entries. */
 export const SCHEMA_CAPABILITY = "review-v1";
 export function migrateFeatures(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS _schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);`);
-  const migrations = [{ id: 1, name: "Veilige accounts en uitbreidingen", sql: `
+  // Deze lijst groeit niet meer: een nieuwe migratie krijgt een eigen bestand in src/migraties/.
+  const migrations: Migratie[] = [{ id: 1, name: "Veilige accounts en uitbreidingen", sql: `
     CREATE TABLE IF NOT EXISTS auth_sessions (
       id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, generation INTEGER NOT NULL, created INTEGER NOT NULL,
       expires INTEGER NOT NULL, last_used INTEGER NOT NULL, label TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
@@ -282,7 +303,7 @@ export function migrateFeatures(db: Database.Database) {
       message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL
     );
   ` }];
-  for (const m of migrations) {
+  for (const m of [...migrations, ...LOSSE]) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
     db.transaction(() => {
       db.exec(m.sql);

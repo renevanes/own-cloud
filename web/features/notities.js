@@ -116,3 +116,6 @@ export function createNotities({ api, esc }) {
     leave: () => save(),
   };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createNotities };

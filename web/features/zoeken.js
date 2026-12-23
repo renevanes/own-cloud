@@ -86,3 +86,6 @@ export function createZoeken({ api, esc, openers }) {
     show() { if (st.q) zoek(); else veld.focus(); },
   };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createZoeken };

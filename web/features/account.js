@@ -90,3 +90,6 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
   }
   return { show: (name) => { if (name === "beveiliging") return renderSecurity(); if (name === "delen") return renderSharing(); if (name === "gegevens") return renderData(); } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createAccountTools, instellingen: (d, naam) => d.show(naam) };
