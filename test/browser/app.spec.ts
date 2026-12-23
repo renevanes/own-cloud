@@ -458,7 +458,7 @@ test("versturen ongedaan maken, en een bericht later versturen en weer aanpassen
   await page.locator("#sendLater").click(); await page.locator("#snoozeDlg [data-at]").first().click();
   await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#melding")).toContainText("Wordt verstuurd op");
   await page.getByRole("button", { name: "Mappen" }).click(); await page.locator('[data-kind="outbox"]').click(); await expect(page.locator("#mailToolBody")).toContainText("Wordt verstuurd op");
-  await page.locator("[data-concept]").click(); await expect(f.locator("[name=subject]")).toHaveValue("Te snel");
+  await page.locator("[data-concept]").click(); await expect(page.locator("#composeDlg")).toBeVisible(); await expect(f.locator("[name=subject]")).toHaveValue("Te snel");
   expect((await (await page.request.get("/api/mail/outbox")).json()).length).toBe(0);
 });
 
