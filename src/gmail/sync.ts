@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { ImapFlow, type FetchMessageObject } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
 import { storeRawMessage } from "../mail/store.js";
+import { nieuweMail } from "../meldingen/mail.js";
 import { mailSettings } from "../mail/send.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { importIcs } from "../calendar/ics.js";
@@ -235,7 +236,10 @@ async function pullMail(client: ImapFlow, status: GmailStatus, deadline: number)
             opts.isRead = !!m.flags?.has("\\Seen");
             opts.isStarred = !!m.flags?.has("\\Flagged") || [...(m.labels ?? [])].includes("\\Starred");
             try {
-              if (await storeRawMessage(m.source, opts)) status.counts.imported++;
+              const id = await storeRawMessage(m.source, opts);
+              if (id) status.counts.imported++;
+              // Pas als alles één keer binnen is: het ophalen van je bestaande mail is geen nieuws.
+              if (id && prevModseq && opts.folder === "inbox") nieuweMail([{ userId: 1, id }]);
             } catch (e) {
               // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
               if (isNotLeader(e) || storageFull(e)) throw e;

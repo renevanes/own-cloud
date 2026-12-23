@@ -100,6 +100,7 @@ async function main() {
         const prev = health.previousHealth();
         const { worse, fixed } = health.isMailNoticeDue(prev, checks);
         health.rememberHealth(checks);
+        (await import("./meldingen/rondes.js")).meldGezondheid(prev, checks);
         const to = getSetting("alert_email");
         if (to && Object.keys(prev).length && (worse.length || fixed.length)) {
           const { sendNotice } = await import("./mail/send.js");

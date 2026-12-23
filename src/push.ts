@@ -10,9 +10,9 @@ import { config } from "./config.js";
 import { privateIp } from "./net.js";
 
 /**
- * Directe meldingen via UnifiedPush (bijv. de ntfy-app als "distributor"): bij nieuwe mail stuurt de cloud een
- * versleuteld berichtje (RFC 8291, aes128gcm) naar het adres dat de telefoon opgaf, met VAPID (RFC 8292) als afzender.
- * De inhoud is alleen "kijk nu even" — geen afzender of onderwerp — de app haalt daarna zelf de details op.
+ * Directe meldingen via UnifiedPush (bijv. de ntfy-app als "distributor") of Web Push (een browser op je computer): is er
+ * iets te melden (src/meldingen), dan stuurt de cloud een versleuteld berichtje (RFC 8291, aes128gcm) naar het adres dat de telefoon of browser opgaf, met VAPID (RFC 8292) als afzender.
+ * De inhoud is alleen "kijk nu even" — geen afzender of onderwerp — het toestel haalt daarna zelf de details op.
  *
  * Veilig sturen: alleen https, geen adressen in het eigen netwerk (ook niet via DNS), geen doorverwijzingen,
  * korte time-out. Een adres dat 404/410 geeft is verlopen en wordt vergeten.
@@ -87,6 +87,7 @@ function checkEndpoint(endpoint: string): URL {
   return u;
 }
 
+const vergeet = (id: string) => { if (db.prepare("SELECT 1 FROM melding_apparaten WHERE id = ?").get(id)) db.prepare("DELETE FROM melding_apparaten WHERE id = ?").run(id); };
 type Sub = { id: string; user_id: number; endpoint: string; p256dh: string; auth: string };
 
 async function send(sub: Sub, message: Record<string, unknown>, urgency: "high" | "normal" = "high"): Promise<boolean> {
@@ -98,7 +99,7 @@ async function send(sub: Sub, message: Record<string, unknown>, urgency: "high" 
       headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: urgency, Authorization: vapidHeader(sub.endpoint) },
     });
     await res.body?.cancel().catch(() => {});
-    if (res.status === 404 || res.status === 410) { db.prepare("DELETE FROM push_subscriptions WHERE id = ?").run(sub.id); return false; }
+    if (res.status === 404 || res.status === 410) { db.prepare("DELETE FROM push_subscriptions WHERE id = ?").run(sub.id); vergeet(sub.id); return false; }
     const ok = res.status >= 200 && res.status < 300;
     db.prepare("UPDATE push_subscriptions SET last_ok = CASE WHEN ? THEN ? ELSE last_ok END, failures = CASE WHEN ? THEN 0 ELSE failures + 1 END WHERE id = ?").run(ok ? 1 : 0, Date.now(), ok ? 1 : 0, sub.id);
     return ok;
@@ -109,34 +110,34 @@ async function send(sub: Sub, message: Record<string, unknown>, urgency: "high" 
 }
 
 const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(PUSH_FEATURE) ? "Je servers worden nog bijgewerkt. Directe meldingen kunnen zodra alle dataservers de nieuwste versie draaien." : null);
-const lastSent = new Map<number, number>();
+export type Doel = "telefoon" | "computer";
+/** Een abonnement van een browser staat ook in melding_apparaten; de rest zijn telefoons met de app. */
+const SUBS = `SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth, COALESCE(a.soort, 'telefoon') AS doel FROM push_subscriptions s LEFT JOIN melding_apparaten a ON a.id = s.id WHERE s.user_id = ?`;
+const WACHT = 20_000;
+const beurt = new Map<string, { laatst: number; straks?: NodeJS.Timeout }>();
 
-/** Nieuwe mail voor deze gebruikers: hooguit één melding per 20 seconden per gebruiker. Wacht niet op de telefoon. */
-export function notifyNewMail(userIds: number[]) {
+/**
+ * Seintje "kijk nu even" naar de telefoons of computers van iemand; wat er te melden is halen ze zelf op. Bij mail hooguit
+ * één per 20 seconden, met zo nodig nog één aan het eind daarvan, zodat ook de laatste mail meteen gezien wordt.
+ */
+export function seintje(userId: number, type: "mail" | "taken" | "melding", doel: Doel) {
   if (!runtime.isLeader() || blocked()) return;
-  const now = Date.now();
-  for (const id of new Set(userIds)) {
-    if ((lastSent.get(id) ?? 0) > now - 20_000) continue;
-    lastSent.set(id, now);
-    const subs = db.prepare("SELECT id,user_id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id = ? AND failures < 50").all(id) as Sub[];
-    for (const s of subs) void send(s, { type: "mail" });
+  const sleutel = `${userId}:${doel}:${type}`, b = beurt.get(sleutel) ?? { laatst: 0 }, over = b.laatst + WACHT - Date.now();
+  if (type === "mail" && over > 0) {
+    if (!b.straks) { b.straks = setTimeout(() => { b.straks = undefined; b.laatst = 0; try { seintje(userId, type, doel); } catch { /* de server stopt net */ } }, over); b.straks.unref(); }
+    return;
   }
+  b.laatst = Date.now(); beurt.set(sleutel, b);
+  for (const s of (db.prepare(`${SUBS} AND s.failures < 50`).all(userId) as (Sub & { doel: Doel })[])) if (s.doel === doel) void send(s, { type });
 }
 
-/** Een herinnering van een taak gaat nu af. Hooguit één seintje per gebruiker; welke taak het is haalt de telefoon zelf op. */
-export function notifyReminders(userIds: number[]) {
-  if (!runtime.isLeader() || blocked()) return;
-  for (const id of userIds)
-    for (const s of db.prepare("SELECT id,user_id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id = ? AND failures < 50").all(id) as Sub[]) void send(s, { type: "taken" });
-}
-
-const list = (userId: number) => db.prepare("SELECT id,label,created,last_ok AS lastOk,failures FROM push_subscriptions WHERE user_id = ? ORDER BY created").all(userId);
+const list = (userId: number) => db.prepare("SELECT s.id, s.label, s.created, s.last_ok AS lastOk, s.failures, COALESCE(a.soort, 'telefoon') AS soort FROM push_subscriptions s LEFT JOIN melding_apparaten a ON a.id = s.id WHERE s.user_id = ? ORDER BY s.created").all(userId);
 
 export function pushRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/push", async (req) => ({ vapidPublicKey: vapidPublicKey(), devices: list(uid(req)), blocked: blocked() }));
-  app.post<{ Body: { endpoint: string; p256dh: string; auth: string; label?: string } }>("/api/push/subscriptions", {
-    schema: { body: object({ endpoint: string(1000), p256dh: string(200), auth: string(100), label: string(80) }, ["endpoint", "p256dh", "auth"]) },
+  app.post<{ Body: { endpoint: string; p256dh: string; auth: string; label?: string; soort?: "browser" } }>("/api/push/subscriptions", {
+    schema: { body: object({ endpoint: string(1000), p256dh: string(200), auth: string(100), label: string(80), soort: { enum: ["browser"] } }, ["endpoint", "p256dh", "auth"]) },
   }, async (req, reply) => {
     const why = blocked();
     if (why) return reply.code(409).send({ error: why });
@@ -144,19 +145,22 @@ export function pushRoutes(app: FastifyInstance) {
     const key = Buffer.from(req.body.p256dh, "base64url"), auth = Buffer.from(req.body.auth, "base64url");
     if (key.length !== 65 || key[0] !== 4 || auth.length !== 16) return reply.code(400).send({ error: "Ongeldige sleutels van de telefoon" });
     try { const probe = crypto.createECDH("prime256v1"); probe.generateKeys(); probe.computeSecret(key); } catch { return reply.code(400).send({ error: "Ongeldige sleutels van de telefoon" }); }
-    const me = uid(req), label = (req.body.label ?? "").trim().slice(0, 80) || "Telefoon";
+    const me = uid(req), browser = req.body.soort === "browser", label = (req.body.label ?? "").trim().slice(0, 80) || (browser ? "Browser" : "Telefoon");
+    if (browser && runtime.featureMissing("meldingen-v1")) return reply.code(409).send({ error: "Je servers worden nog bijgewerkt. Meldingen op je computer kunnen daarna." });
     const id = crypto.createHash("sha256").update(`${me}:${req.body.endpoint}`).digest("hex").slice(0, 32);
     db.transaction(() => {
       if ((db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ? AND id != ?").get(me, id) as { n: number }).n >= 20)
         throw Object.assign(new Error("Maximaal 20 apparaten met directe meldingen"), { statusCode: 400 });
       db.prepare(`INSERT INTO push_subscriptions (id,user_id,endpoint,p256dh,auth,label,created,failures) VALUES (?,?,?,?,?,?,?,0)
         ON CONFLICT(id) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, label=excluded.label, failures=0`).run(id, me, req.body.endpoint, b64u(key), b64u(auth), label, Date.now());
+      if (browser) db.prepare("INSERT OR REPLACE INTO melding_apparaten (id, user_id, soort) VALUES (?,?,'computer')").run(id, me);
     })();
     return { ok: true, id, vapidPublicKey: vapidPublicKey() };
   });
   app.delete<{ Params: { id: string } }>("/api/push/subscriptions/:id", async (req, reply) => {
     const r = db.prepare("DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
+    vergeet(req.params.id);
     return { ok: true, devices: list(uid(req)) };
   });
   app.post("/api/push/test", async (req, reply) => {

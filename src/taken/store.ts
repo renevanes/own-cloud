@@ -7,7 +7,7 @@
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
-import { notifyReminders } from "../push.js";
+import { meld } from "../meldingen/index.js";
 
 export const TAKEN_FEATURE = "taken-v1";
 /** Weggegooide taken en notities blijven zo lang terug te halen. */
@@ -76,14 +76,14 @@ export function complete(t: TaskRow, now = Date.now()): TaskRow {
   return db.prepare("SELECT * FROM tasks WHERE id = ?").get(t.id) as TaskRow;
 }
 
-/** Herinneringen die nu af moeten gaan: één seintje naar de telefoons van die gebruiker; de telefoon haalt zelf op welke. */
+/** Herinneringen die nu af moeten gaan: een melding voor die gebruiker. De telefoon heeft er zelf ook al een wekker voor gezet. */
 export function drainReminders(now = Date.now()): number {
   if (!runtime.isLeader() || blocked()) return 0;
-  const due = db.prepare(`SELECT id, user_id, remind_at FROM tasks WHERE remind_at <= ? AND reminded_at IS NULL AND done_at IS NULL AND deleted_at IS NULL
-    ORDER BY remind_at LIMIT 500`).all(now) as { id: number; user_id: number; remind_at: number }[];
+  const due = db.prepare(`SELECT id, user_id, remind_at, title FROM tasks WHERE remind_at <= ? AND reminded_at IS NULL AND done_at IS NULL AND deleted_at IS NULL
+    ORDER BY remind_at LIMIT 500`).all(now) as { id: number; user_id: number; remind_at: number; title: string }[];
   if (!due.length) return 0;
   db.transaction(() => { for (const t of due) db.prepare("UPDATE tasks SET reminded_at = ? WHERE id = ?").run(now, t.id); })();
-  notifyReminders([...new Set(due.map((t) => t.user_id))]);
+  for (const t of due) meld(t.user_id, "taken.herinnering", { titel: t.title, tekst: "Herinnering", link: `taken/${t.id}`, sleutel: `taak:${t.id}:${t.remind_at}`, wekker: true }, now);
   return due.length;
 }
 

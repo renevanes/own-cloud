@@ -26,6 +26,8 @@ import { accountSecurityRoutes } from "./security/account.js";
 import { touchIcon } from "./security/appleProfile.js";
 import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
+import { meldingRoutes } from "./meldingen/routes.js";
+import { meldRonde } from "./meldingen/rondes.js";
 import { foutenRoutes } from "./fouten.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
@@ -133,6 +135,7 @@ export async function buildApp() {
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => pushRoutes(s));
+  await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
@@ -160,6 +163,8 @@ export async function buildApp() {
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
   const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
+  const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
