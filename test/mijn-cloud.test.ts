@@ -19,7 +19,8 @@ const BUCKET = "mijn-cloud-gegevens";
 test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_000 }, async (t) => {
   const s3 = fakeS3();
   const S3 = `http://127.0.0.1:${await s3.listening}`;
-  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }) });
+  let faalt = false;
+  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }), vernieuwFaalt: () => faalt });
   const domeinen = ["vanes.nl"];
   const desec = http.createServer((req, res) => {
     const goed = req.headers.authorization === "Token de-tok";
@@ -113,6 +114,39 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   await mijnCloud("firewall-open", { ...o, domein: "mijn.vanes.nl" });
   assert.equal(vuur().firewall, "off");
 
+  // Vernieuwen: dezelfde server en hetzelfde adres, een nieuwe versleutelde schijf, en de oude blijft tot je hem weghaalt.
+  const mijn = { ...o, domein: "mijn.vanes.nl" }, oud = laatste(), oudeSchijf = oud.srv.storage_devices.storage_device[0].storage, adres = oud.srv.ip_addresses.ip_address[0].address;
+  zetManifest({ ...manifest, nodes: [{ ...manifest.nodes[0], ipv4: adres }], topology: [{ kind: "data", provider: "upcloud", region: "nl-ams1", size: "2xCPU-4GB" }] });
+  faalt = true;
+  await assert.rejects(mijnCloud("vernieuwen", mijn), /de oude schijf zit er weer in/);
+  assert.equal(laatste().srv.storage_devices.storage_device[0].storage, oudeSchijf);
+  assert.equal(laatste().srv.state, "started");
+  faalt = false;
+  await mijnCloud("vernieuwen", mijn);
+  assert.equal(upc.upc.size, 1);
+  const nieuw = laatste();
+  assert.equal(nieuw.srv.uuid, oud.srv.uuid);
+  assert.equal(nieuw.srv.state, "started");
+  assert.notEqual(nieuw.cfg.nodeId, oud.cfg.nodeId);
+  assert.equal(nieuw.cfg.advertise.ipv4, adres);
+  assert.equal(nieuw.cfg.selfInfo?.serverId, oud.srv.uuid);
+  assert.equal(nieuw.cfg.bootstrapTerm, manifest.term + 1);
+  assert.equal(nieuw.cfg.masterKey, cfg.masterKey);
+  assert.equal(nieuw.srv.labels.label.find((l: any) => l.key === "cluster").value, "mijn-cloud");
+  assert.equal(upc.schijven.get(nieuw.srv.storage_devices.storage_device[0].storage).encrypted, "yes");
+  assert.equal(upc.schijven.get(oudeSchijf).title, "mijn-cloud oude schijf");
+  await assert.rejects(mijnCloud("vernieuwen", mijn), /oude-schijf-weg/);
+  leeft = false;
+  await assert.rejects(mijnCloud("oude-schijf-weg", mijn), /blijft de oude schijf/);
+  leeft = true;
+  await mijnCloud("oude-schijf-weg", mijn);
+  assert.ok(!upc.schijven.has(oudeSchijf));
+  assert.ok(upc.schijven.has(nieuw.srv.storage_devices.storage_device[0].storage), "de schijf in gebruik blijft");
+  // Te oude back-up: niets aanraken.
+  zetManifest({ ...manifest, updated: Date.now() - 3600e3, nodes: [{ ...manifest.nodes[0], ipv4: adres }] });
+  await assert.rejects(mijnCloud("vernieuwen", mijn), /ouder dan tien minuten/);
+  assert.equal(laatste().srv.state, "started");
+
   // Servers bij een andere aanbieder: hier geen tweede leider starten.
   zetManifest({ ...manifest, nodes: [{ ...manifest.nodes[0], provider: "hetzner" }] });
   upc.upc.clear();
@@ -187,4 +221,12 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   await assert.rejects(mijnCloud("bijwerken", { ...met, vraag: cloud([stand("1.57"), stand("1.57", { failed: { version: "1.58", at: 2 } })]).vraag }), /1\.58 startte niet goed/);
   await assert.rejects(mijnCloud("bijwerken", { ...met, vraag: async (_i: string, _h: string, pad: string) => ({ status: pad === "/healthz" ? 200 : 401, json: {} }) }), /Nu bijwerken/);
   assert.equal(upc.upc.size, 1);
+});
+
+test("na vernieuwen telt de levende node, zodat de cloud zijn eigen server nooit opruimt", async () => {
+  const { perServer } = await import("../src/cluster/service.js");
+  const oud = { id: "n-oud", server_id: "s1", status: "removed" }, nieuw = { id: "n-nieuw", server_id: "s1", status: "ready" };
+  assert.equal(perServer([oud, nieuw]).get("s1")!.id, "n-nieuw");
+  assert.equal(perServer([nieuw, oud]).get("s1")!.id, "n-nieuw");
+  assert.equal(perServer([oud]).get("s1")!.status, "removed");
 });
