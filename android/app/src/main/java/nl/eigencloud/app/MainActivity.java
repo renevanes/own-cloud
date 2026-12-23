@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
@@ -38,11 +39,13 @@ import nl.eigencloud.core.Json;
  */
 public final class MainActivity extends Activity {
     static final String EXTRA_HASH = "hash";
-    private static final int REQ_FILES = 1, REQ_PERMS = 2;
+    private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
 
     private WebView web;
     private final Handler main = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> fileCallback;
+    /** Waar de camera de foto neerzet, zolang hij open is. */
+    private Uri cameraFoto;
     private volatile String currentUrl = "";
     private String pendingFlag;
     /** De voorgekozen cloud zolang je er nog niet bent ingelogd. Pas na het inloggen is het jouw cloud (Prefs.CLOUD_URL). */
@@ -256,6 +259,7 @@ public final class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
+            if (params.isCaptureEnabled() && camera()) return true; // zonder camera-app: gewoon een foto kiezen
             Intent i = params.createIntent();
             if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try {
@@ -268,8 +272,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Papier scannen: de camera-app openen. De foto komt alleen in deze app terecht, niet in de galerij. */
+    private boolean camera() {
+        try {
+            Uri foto = ScanFoto.nieuw(this);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto);
+            i.setClipData(ClipData.newRawUri("", foto)); // zo geldt de toestemming hieronder ook voor EXTRA_OUTPUT
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i, REQ_CAMERA);
+            cameraFoto = foto;
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
+        if (req == REQ_CAMERA) {
+            Uri foto = cameraFoto;
+            cameraFoto = null;
+            boolean gelukt = foto != null && ScanFoto.gemaakt(this, foto) && result == RESULT_OK;
+            if (fileCallback != null) fileCallback.onReceiveValue(gelukt ? new Uri[]{foto} : null);
+            fileCallback = null;
+            return;
+        }
         if (req != REQ_FILES || fileCallback == null) { super.onActivityResult(req, result, data); return; }
         List<Uri> uris = new ArrayList<>();
         if (result == RESULT_OK && data != null) {

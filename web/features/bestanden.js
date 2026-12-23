@@ -3,6 +3,7 @@ import { bytes, datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { createDelen } from "./delen.js";
 import { openComputer } from "./computer.js";
+import { createScannen } from "./scannen.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline }) {
@@ -45,7 +46,7 @@ export function createBestanden({ api, esc, me, offline }) {
     $("#filesUp").hidden = !st.trash && !st.shared && !here;
     $("#filesComputer").hidden = !top || phoneScreen();
     $("#filesTrash").hidden = st.trash || st.shared || st.offline || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
-    $("#filesNew").hidden = $("#filesUpload").hidden = st.trash || st.shared || st.offline || st.from?.schrijven === false; $(".files-tools", tab).hidden = st.trash || st.shared;
+    $("#filesNew").hidden = $("#filesScan").hidden = $("#filesUpload").hidden = st.trash || st.shared || st.offline || st.from?.schrijven === false; $(".files-tools", tab).hidden = st.trash || st.shared;
     // Kruimels: alleen nuttig als je dieper dan één map zit.
     $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [st.from ? { id: "gedeeld", name: "Gedeeld met mij" } : { id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
     say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
@@ -246,6 +247,12 @@ export function createBestanden({ api, esc, me, offline }) {
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => ask("Nieuwe map", "Naam", "", "Maken", (naam) => api("/api/bestanden/map", { method: "POST", body: { naam, map: st.map } }));
+  const scannen = createScannen({ esc, map: () => st.map, klaar({ naam }) {
+    busy.hidden = false; busy.innerHTML = `<span class="grow">${esc(naam)} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.</span><button type="button" class="ghost">Sluiten</button>`;
+    $("button", busy).onclick = () => { busy.hidden = true; }; const dit = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === dit) busy.hidden = true; }, 10_000);
+    load();
+  } });
+  $("#filesScan").onclick = scannen.open;
   $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
   $("#filesTrash").onclick = () => go("prullenbak");
   $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : null));

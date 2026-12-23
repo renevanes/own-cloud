@@ -24,6 +24,7 @@ const selections = {
   albums: "SELECT * FROM albums WHERE user_id=?",
   albumPhotos: "SELECT ap.* FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE a.user_id=?",
   files: "SELECT id,parent_id,is_folder,name,size,sha256,created,updated,deleted_at FROM files WHERE user_id=? ORDER BY id",
+  scannedText: "SELECT t.file_id,t.text FROM file_text t WHERE t.user_id=? AND t.status='done'",
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
   drafts: "SELECT id,mail,updated FROM mail_drafts WHERE user_id=?",
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
