@@ -16,7 +16,6 @@ process.env.DATA_DIR = path.join(base, "data");
 const costs = await import("../src/cluster/costs.js");
 const consoleCosts = await import("../src/console/costs.js");
 const { consoleSettings } = await import("../src/cluster/admin.js");
-const { isMailNoticeDue } = await import("../src/health.js");
 const { registerAdapter } = await import("../src/cluster/adapters.js");
 const { storeOffers } = await import("../src/console/catalog.js");
 const { ClusterService } = await import("../src/cluster/service.js");
@@ -56,6 +55,7 @@ test("lijstprijzen: Scaleway nagekeken, de rest onbekend (null)", () => {
   const p = Object.fromEntries(storeOffers().map((o) => [o.id, o.pricePerGbMonth]));
   assert.equal(p.scaleway, 0.01606);
   for (const id of ["hetzner", "upcloud", "exoscale", "ovh", "custom"]) assert.equal(p[id], null, id);
+  assert.deepEqual(storeOffers().find((o) => o.id === "upcloud")!.priceStep, { gb: 250, price: 5 });
 });
 
 test("draaiende servers: wakker, slapend, onbereikbaar", () => {
@@ -78,40 +78,37 @@ test("instellingen voor het cluster: budget_month en cost_servers", () => {
   assert.equal(consoleSettings({ dns: [], console: {} } as never).budget_month, "", "geen budget: leeg (wist een eerder budget)");
 });
 
-test("controle Kosten: aandachtspunt boven het budget, één melding", () => {
-  const over = costs.costCheck({ total: 30.4, complete: true, budget: 25 });
-  assert.equal(over.status, "warn");
-  assert.equal(over.group, "Kosten");
-  assert.match(over.detail, /€ 30,40 per maand; je budget is € 25,00/);
-  const ok = costs.costCheck({ total: 20, complete: false, budget: 25 });
-  assert.equal(ok.status, "ok");
-  assert.match(ok.detail, /prijs onbekend/);
-  assert.deepEqual(isMailNoticeDue({ costs: "ok" }, [over]).worse.map((c) => c.id), ["costs"], "eerste keer: melden");
-  assert.equal(isMailNoticeDue({ costs: "warn" }, [over]).worse.length, 0, "daarna niet opnieuw");
-  assert.deepEqual(isMailNoticeDue({ costs: "warn" }, [ok]).fixed.map((c) => c.id), ["costs"], "weer binnen budget");
+test("opslag per aangebroken stap: alle opslag van die aanbieder samen, minstens één stap", () => {
+  const step = { gb: 250, price: 5 }, kost = (...bytes: (number | null)[]) => costs.estimate([], bytes.map((b, i) => ({ name: `s${i}`, provider: "upcloud", bytes: b, pricePerGbMonth: null, step })), (id) => id);
+  assert.deepEqual([kost(0), kost(100e9, 149e9), kost(250e9), kost(200e9, 51e9)].map((e) => [e.total, e.complete]), [[5, true], [5, true], [5, true], [10, true]]);
+  assert.deepEqual([kost(1e9, null).providers[0].storage, kost(null).complete], [null, false], "niet te meten: onbekend");
 });
 
-test("cluster: schatting tegen het budget (refreshCosts), opslag eens per 6 uur gemeten", async () => {
-  let lists = 0;
-  const settings: Record<string, string> = { budget_month: "5", cost_servers: JSON.stringify({ "scaleway/nl-ams-1/DEV1-S": 6.42 }) };
-  const fake = {
-    getSetting: (k: string) => settings[k],
-    nodes: () => [
-      { provider: "scaleway", region: "nl-ams-1", size: "DEV1-S", monthly_cost: null },
-      { provider: "manual", region: "x", size: "y", monthly_cost: null },
-    ],
-    stores: [{ name: "scaleway-nl-ams", list: async () => { lists++; return [{ key: "a", size: 2e9 }, { key: "b", size: 1e9 }]; } }],
-    storeBytes: new Map(),
-    costs: null as unknown,
-  };
-  const refresh = (ClusterService.prototype as unknown as { refreshCosts(this: typeof fake): Promise<void> }).refreshCosts;
-  await refresh.call(fake);
-  assert.deepEqual(fake.costs, { total: 6.47, complete: true, budget: 5 });
-  await refresh.call(fake);
-  assert.equal(lists, 1, "bytes uit de cache");
-  settings.budget_month = "";
-  await refresh.call(fake);
-  assert.equal(fake.costs, null, "zonder budget geen controle");
+test("cluster: schatting met prijzen van de aanbieder, verbruik en tegoed (refreshCosts), zo min mogelijk vragen", async () => {
+  let lists = 0, sizes = 0, accounts = 0, stuk = false;
+  const undo = registerAdapter({ id: "nepwolk", name: "Nepwolk", owner: "Test", home: "NL", signupUrl: "", keyHelp: "", fields: [], testOnly: true,
+    servers: { regions: [], create: () => { throw new Error("niet nodig"); }, fetchSizes: async () => { sizes++; return [{ size: "klein", label: "", ramGb: 2, cpus: 1, monthly: 13 }]; },
+      account: async () => { accounts++; if (stuk) throw new Error("stuk"); return { spent: 3.21, balance: 10 }; } },
+    storage: { name: "Nepwolk", regions: [], keyHelp: "", pricePerGbMonth: null, priceStep: { gb: 250, price: 5 } } });
+  try {
+    const settings: Record<string, string> = {};
+    const fake = Object.assign(Object.create(ClusterService.prototype), {
+      cfg: { providers: { nepwolk: { token: "t" } } },
+      getSetting: (k: string) => settings[k],
+      nodes: () => [{ provider: "nepwolk", region: "nl", size: "klein", monthly_cost: null }, { provider: "manual", region: "x", size: "y", monthly_cost: null }],
+      stores: [{ name: "nepwolk-nl", list: async () => { lists++; return [{ key: "a", size: 2e9 }, { key: "b", size: 1e9 }]; } }],
+      storeBytes: new Map(), livePrices: new Map(), accounts: new Map(), costs: null, costsBusy: null,
+    });
+    const s = await fake.kostenStand(false);
+    assert.deepEqual([s.total, s.complete, s.sleeping], [18, true, false]);
+    assert.deepEqual(s.providers.map((p: any) => [p.id, p.name, p.servers, p.storage, p.bytes, p.spent, p.balance]), [["nepwolk", "Nepwolk", 13, 5, 3e9, 3.21, 10]]);
+    await fake.refreshCosts(); await fake.kostenStand(true);
+    assert.deepEqual([lists, sizes, accounts], [1, 1, 1], "alles uit de cache");
+    stuk = true; for (const a of fake.accounts.values()) a.at = 0;
+    assert.equal((await fake.refreshCosts()).providers[0].balance, 10, "even niet te lezen: de vorige waarde blijft");
+    settings.cost_servers = JSON.stringify({ "nepwolk/nl/klein": 9 });
+    assert.equal((await fake.refreshCosts()).total, 14, "de prijs uit de console gaat voor");
+  } finally { undo(); }
 });
 
 test("beheerconsole: GET /api/costs en het budget", async () => {

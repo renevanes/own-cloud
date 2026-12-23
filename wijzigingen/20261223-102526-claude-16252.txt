@@ -1,5 +1,0 @@
-Nieuw bij Meer: de Veiligheidscheck. Je ziet wat goed staat, wat beter kan en wie er inlogde, en je logt met één knop overal uit.
-Logt er een nieuw apparaat of een nieuwe plek in, dan krijg je daar bericht van in je mail.
-Wie steeds verkeerde wachtwoorden probeert of naar zwakke plekken zoekt, wordt vanzelf een tijd buitengesloten.
-Een nieuw wachtwoord dat makkelijk te raden is, wordt geweigerd.
-Eén computer kan je cloud niet meer bezet houden: er is nu een maximum aan verbindingen en verzoeken per bezoeker.

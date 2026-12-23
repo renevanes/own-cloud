@@ -56,6 +56,11 @@ for (const [id, read] of Object.entries(accounts)) {
   for (const [k, v] of Object.entries(fields)) if (!v) delete fields[k];
   if (a.servers?.check && (id !== "ovh" || fields.projectId)) {
     print(`${a.name} — servers`, await a.servers.check(fields));
+    // Logboeken kunnen openbaar zijn: alleen of het te lezen is, nooit de bedragen.
+    if (a.servers.account) {
+      const k = await a.servers.account(fields, new Date().toISOString().slice(0, 7));
+      console.log(`  Verbruik deze maand ${k.spent === null ? "niet te lezen" : "gelezen"}, tegoed ${k.balance === null ? "niet te lezen" : "gelezen"} (bedragen staan hier niet)`);
+    }
     console.log("  Formaten en prijzen per regio:");
     for (const r of a.servers.regions) {
       try {

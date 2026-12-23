@@ -21,6 +21,7 @@ import { gmailRoutes } from "./gmail/routes.js";
 import { kopieRoutes } from "./mail/kopieRoutes.js";
 import { appDistRoutes } from "./appDist.js";
 import { usersRoutes } from "./usersRoutes.js";
+import { kostenRoutes } from "./kosten.js";
 import { installApiSchemas, ownerOnly } from "./apiContract.js";
 import { installOperations } from "./operations.js";
 import { accountSecurityRoutes } from "./security/account.js";
@@ -141,6 +142,7 @@ export async function buildApp() {
   await app.register(async (s) => kopieRoutes(s));
   await app.register(async (s) => appDistRoutes(s));
   await app.register(async (s) => usersRoutes(s));
+  await app.register(async (s) => kostenRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => pushRoutes(s));
