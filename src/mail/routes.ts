@@ -11,6 +11,7 @@ import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
 import { hasOthers } from "./adressen.js";
+import { labelsOf } from "./labels.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
@@ -23,12 +24,11 @@ export function ftsQuery(q: string) {
 
 function foldersOf(me: number) {
   const rows = db.prepare("SELECT folder, COUNT(*) AS total, SUM(is_read = 0) AS unread FROM messages WHERE user_id = ? GROUP BY folder").all(me) as { folder: string; total: number; unread: number }[];
-  const labels = db.prepare("SELECT DISTINCT j.value AS label FROM messages, json_each(messages.labels) j WHERE messages.user_id = ? ORDER BY 1").all(me) as { label: string }[];
   // Mail die later terugkomt staat in het archief, maar telt daar niet mee.
   const later = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'").get(me) as { total: number; unread: number };
   const archive = rows.find((r) => r.folder === "archive");
   if (archive) { archive.total -= later.total; archive.unread -= later.unread; }
-  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: labels.map((l) => l.label) };
+  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: labelsOf(me) };
 }
 
 interface ListQuery { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string; postvak?: string }
@@ -70,7 +70,7 @@ export function mailRoutes(app: FastifyInstance) {
     return {
       snoozed: all.reduce((n, x) => n + x.snoozed, 0),
       folders: FOLDERS.map((folder, i) => ({ folder, total: all.reduce((n, x) => n + x.folders[i].total, 0), unread: all.reduce((n, x) => n + x.folders[i].unread, 0) })),
-      labels: [...new Set(all.flatMap((x) => x.labels))].sort(),
+      labels: [...new Set(all.flatMap((x) => x.labels))].sort((a, b) => a.localeCompare(b, "nl", { sensitivity: "base" })),
     };
   });
 
