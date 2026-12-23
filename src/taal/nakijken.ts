@@ -31,6 +31,8 @@ export function teksten(): Map<string, Map<string, boolean>> {
   for (const f of MAPPEN.flatMap(lijst)) {
     const gevonden = new Map<string, boolean>(), bron = fs.readFileSync(path.join(TOP, f), "utf8");
     const noteer = (sleutel: string, zeker: boolean) => { if (!f.endsWith(".ts") || !zeker || (!PROTOCOL.test(sleutel) && !DATABASE.test(sleutel))) gevonden.set(sleutel, zeker || !!gevonden.get(sleutel)); return undefined; };
+    // Bij TypeScript haalt esbuild het commentaar weg voordat vertaalJs dit ziet.
+    if (/^\/\/ taal: niet vertalen/m.test(bron)) continue;
     if (f.endsWith(".html")) vertaalTekst(bron, noteer); else vertaalJs(f.endsWith(".ts") ? transformSync(bron, { loader: "ts", target: "esnext", charset: "utf8" }).code : bron, noteer);
     uit.set(f, gevonden);
   }

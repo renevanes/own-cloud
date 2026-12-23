@@ -53,6 +53,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
 - **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in
   `web/features/verversen.js` (met een functie `ververs` in je onderdeel). Maak geen eigen timer.
+- **Zoeken in instellingen**: elke kop, keuze en knop op een scherm staat vanzelf in de zoekbalk en bij de assistent (`src/wegwijzer` leest de
+  schermen). Iets zonder eigen instelling ("hoe doe ik dat?") of een ander woord ervoor zet je in `src/wegwijzer/hulp.ts`.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
   (`src/webschil.ts`). Alles in `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
 - **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in

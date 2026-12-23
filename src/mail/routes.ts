@@ -12,6 +12,7 @@ import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js
 import { inviteFor } from "./invites.js";
 import { hasOthers } from "./adressen.js";
 import { labelsOf } from "./labels.js";
+import { IN_BIJLAGE } from "../documenttekst.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
@@ -40,8 +41,8 @@ function messagesOf(me: number, query: ListQuery, limit: number): { top: ListRow
   const where: string[] = ["user_id = ?"];
   const params: unknown[] = [me];
   if (q) {
-    where.push("id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)");
-    params.push(ftsQuery(q));
+    where.push(`(id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`);
+    params.push(ftsQuery(q), ftsQuery(q));
   } else if (folder) {
     where.push("folder = ?");
     params.push(folder);

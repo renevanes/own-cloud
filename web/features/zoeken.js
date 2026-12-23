@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
+import { wijsAan } from "./wijzen.js";
 
 /**
  * Eén zoekbalk voor alles (src/zoeken.ts). Zonder keuze van elk onderdeel de beste paar; kies je een onderdeel, dan alles daarvan
@@ -37,6 +38,7 @@ export function createZoeken({ api, esc, openers }) {
   const regel = (g, r, i) => {
     const wanneer = !r.datum ? "" : g.soort === "agenda" && !r.heleDag ? datumTijd(r.datum) : dag(r.datum);
     const icon = g.soort === "bestanden" ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
+    if (r.alleen === "app") r = { ...r, tekst: "In de app op je telefoon" };
     return `<li><button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}"><span class="tegel">${icoon(icon)}</span><span class="grow"><b>${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
   };
   const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
@@ -76,7 +78,7 @@ export function createZoeken({ api, esc, openers }) {
     const meer = e.target.closest("[data-kies]"); if (meer) return kies(meer.dataset.kies);
     const b = e.target.closest("[data-i]"); if (!b) return;
     const g = st.groepen.find((x) => x.soort === b.dataset.soort), r = g?.items[Number(b.dataset.i)]; if (!r) return;
-    try { if (openers[g.soort]) await openers[g.soort](r, g.items); else if (r.naar) location.hash = r.naar; }
+    try { if (openers[g.soort]) await openers[g.soort](r, g.items); else if (r.naar) await wijsAan(r); }
     catch (err) { status.hidden = false; status.textContent = err.message; }
   };
   matchMedia("(max-width: 900px)").addEventListener("change", () => { if (st.q) { st.blad = 0; zoek(); } });

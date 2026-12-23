@@ -17,8 +17,8 @@ let app: Awaited<ReturnType<typeof buildApp>>, owner: string, member: string, me
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
 const zoek = async (q: string, token = owner, extra = "") => ok(await call("GET", `/api/zoeken?q=${encodeURIComponent(q)}${extra}`, undefined, token)).groepen as any[];
-/** { soort: [titels] } van alles wat gevonden is. */
-const vind = async (q: string, token = owner) => Object.fromEntries((await zoek(q, token)).filter((g) => g.totaal).map((g) => { assert.ok(!g.fout); return [g.soort, g.items.map((i: any) => i.titel)]; }));
+/** { soort: [titels] } van alles wat gevonden is; de schermen en instellingen hebben hun eigen proef. */
+const vind = async (q: string, token = owner) => Object.fromEntries((await zoek(q, token)).filter((g) => g.totaal && g.soort !== "instellingen").map((g) => { assert.ok(!g.fout); return [g.soort, g.items.map((i: any) => i.titel)]; }));
 const mail = (userId: number, subject: string, text: string, folder: any = "inbox") => storeRawMessage(Buffer.from(`From: Anna <anna@buiten.test>\r\nTo: x@zoek.test\r\nSubject: ${subject}\r\nMessage-ID: <${Math.random()}@t>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`), { userId, folder });
 const foto = (userId: number, filename: string) => Number(db.prepare("INSERT INTO photos (sha256, path, filename, mime, taken_at, added, size, user_id) VALUES (?,?,?,'image/jpeg',?,1,1,?)").run(`${filename}-${userId}`, `x/${filename}`, filename, Date.now(), userId).lastInsertRowid);
 const deel = async (kind: string, resourceId: number) => { const { id } = ok(await call("POST", "/api/sharing", { kind, resourceId, member: "member", role: "read" })); return { id, neemAan: async () => ok(await call("POST", `/api/sharing/${id}/respond`, { accept: true }, member)) }; };
@@ -86,6 +86,13 @@ test("namen van personen en albums van een ander lekken niet via een gedeelde fo
   assert.deepEqual([await vind("annemiek"), await vind("verrassing"), await vind("vrij", member)], [{ fotos: ["strand.jpg"] }, { fotos: ["strand.jpg"] }, { fotos: ["strand.jpg"] }]);
   assert.deepEqual([await vind("annemiek", member), await vind("verrassing", member)], [{}, {}]);
   ok(await call("DELETE", `/api/photos/${p}`)); assert.deepEqual([await vind("strand"), await vind("strand", member)], [{}, {}], "prullenbak telt niet mee");
+});
+
+test("instellingen: bovenaan als de naam klopt, met de weg erheen, en voor een ander alleen wat die zelf kan", async () => {
+  const groepen = await zoek("stille uren"), [r] = groepen[0].items; assert.equal(groepen[0].soort, "instellingen");
+  assert.deepEqual([r.titel, r.naar], ["Stille uren", "#instellingen/meldingen"]); assert.match(r.sub, /Meldingen/); assert.ok(r.plek.length);
+  const en = ok(await app.inject({ url: "/api/zoeken?q=quiet%20hours", headers: { authorization: `Bearer ${owner}`, "accept-language": "en" } })).groepen[0]; assert.equal(en.items[0].titel, "Quiet hours");
+  const van = async (t: string) => ((await zoek("server", t, "&soort=instellingen&aantal=60"))[0].items as any[]).length; assert.ok(await van(owner) > await van(member));
 });
 
 test("agenda: eerst wat komt, een herhaling met de eerstvolgende keer, daarna wat is geweest; bladeren telt door", async () => {

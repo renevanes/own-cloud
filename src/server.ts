@@ -65,6 +65,8 @@ import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
+import { drainDocumenten } from "./documenttekst.js";
+import { kijker, wijzers } from "./wegwijzer/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
@@ -223,6 +225,11 @@ export async function buildApp() {
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
   const scanTimer = setInterval(() => void drainScans().catch((e) => console.error("scans:", (e as Error).message)), 10_000);
   scanTimer.unref(); app.addHook("onClose", async () => { clearInterval(scanTimer); });
+  const documentTimer = setInterval(() => void drainDocumenten().catch((e) => console.error("documenten:", (e as Error).message)), 10_000);
+  documentTimer.unref(); app.addHook("onClose", async () => { clearInterval(documentTimer); });
+  // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
+  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(1)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
+  wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
   const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
