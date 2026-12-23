@@ -4,6 +4,9 @@
  *
  *   gradle :app:assembleDebug (in android/), een gestarte emulator met `adb root`, en dan: npx tsx test/toestel/telefoon.ts <apk> [ntfy.apk]
  *
+ * In drie delen naast elkaar, elk op een eigen toestel: TOESTEL_DEEL=1, 2 of 3 (zonder: alles achter elkaar). `voor(…)` zegt bij
+ * welk deel de onderdelen eronder horen; wat op elkaar voortbouwt staat in hetzelfde deel.
+ *
  * Draait in GitHub Actions (.github/workflows/toestel.yml). Elk onderdeel staat los: gaat er één mis, dan gaan de andere door.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -84,7 +87,11 @@ const info = () => within(page.evaluate(() => JSON.parse((window as any).EigenPh
 async function reopen() { sh("input keyevent KEYCODE_HOME"); await sleep(800); open(); }
 
 const failed: string[] = [];
+const DEEL = Number(process.env.TOESTEL_DEEL || 0);
+let delen = [1, 2, 3];
+const voor = (...n: number[]) => { delen = n; };
 async function step(name: string, fn: () => Promise<void>) {
+  if (DEEL && !delen.includes(DEEL)) return;
   const t0 = Date.now();
   try {
     if (page) { // elk onderdeel begint met een draaiende cloud en de app in beeld, ook als het vorige misging
@@ -122,6 +129,7 @@ await step("Verbinden en inloggen", async () => {
   need((await info()).cloud === BASE, "cloud niet onthouden");
 });
 
+voor(1);
 await step("Agenda: van de cloud naar de telefoon, met herinnering", async () => {
   const start = Math.ceil(Date.now() / 36e5) * 36e5 + 864e5;
   await api("POST", "/api/events", { title: "Uit de cloud", start, end: start + 36e5, reminder_min: 25 });
@@ -277,6 +285,7 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
 });
 
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
+voor(2, 3);
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");
   if (!(await info()).notify.permitted) { await flag("notify").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await tap(/^allow$/i); }
@@ -289,6 +298,7 @@ await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", a
   await until("melding met het onderwerp", () => notes().includes("Eerste echte mail"), 30_000);
 });
 
+voor(2);
 await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op de melding vinkt hem af", async () => {
   const at = Date.now() + 75_000;
   const { id } = await api("POST", "/api/taken", { titel: "Vuilnis buiten zetten", herinnering: at });
@@ -331,6 +341,7 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await page.locator('#eventDlg button[value="cancel"]').first().click();
 });
 
+voor(3);
 await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefoon", async () => {
   // Alleen de dagelijkse gang van zaken: instellen in de app zelf, en kijken wat Android ervan maakt.
   await page.evaluate(() => { location.hash = "#instellingen/meldingen"; });
@@ -373,12 +384,14 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
   finally { sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"); }
 });
 
+voor(1);
 await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
   token = (await api("POST", "/api/security/sessions/revoke-others")).token;
   sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });
 });
 
+voor(3);
 await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
   const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");
   const eerst = await ai(); need(eerst.kan, `kan niet: ${eerst.reden}`);
@@ -396,6 +409,7 @@ await step("Assistent op de telefoon: model ophalen, controleren en antwoorden",
   need((await ai()).modellen.find((x: any) => x.id === "mini").stand === "uit", "model niet weggehaald");
 });
 
+voor(1);
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
   await phoneSection("Agenda"); await flag("calendar").click({ force: true });
@@ -405,6 +419,7 @@ await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de 
   need((await events()).length === before, "er verdween iets uit de cloud");
 });
 
+voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
   await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");
