@@ -494,12 +494,13 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   .side.open + .side-achter { display: block; position: fixed; inset: 0; z-index: 5; background: rgb(8 16 13 / .45); }
   .list-pane { border: 0; }
   .search { padding: 10px 10px 8px; }
-  .map-strook { display: flex; justify-content: space-between; gap: 2px; padding: 0 10px 6px; }
-  .map-strook button { position: relative; flex: 0 1 40px; min-width: 32px; min-height: 40px; padding: 0; color: var(--muted); }
+  #tab-mail:not(.reading, .strook-dicht) { grid-template-columns: 48px minmax(0, 1fr); }
+  #tab-mail:not(.reading, .strook-dicht) .map-strook { display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 10px 4px 8px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); }
+  #mapStrook { display: grid; gap: 4px; }
+  .map-strook button { position: relative; flex: none; width: 40px; min-height: 40px; padding: 0; color: var(--muted); }
   .map-strook button .ic { width: 18px; height: 18px; }
-  .map-strook [aria-current] { flex: none; gap: 6px; padding: 0 12px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
-  .map-strook i { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  .map-strook [aria-current] i { display: none; }
+  .map-strook [aria-current] { background: var(--accent-soft); color: var(--accent); }
+  .map-strook nav button > i { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .messages { padding: 0 6px 84px; }
   .fab { display: grid; place-items: center; position: absolute; right: 16px; bottom: 16px; z-index: 4; width: 56px; height: 56px; padding: 0; border-radius: 18px; box-shadow: 0 10px 24px -8px rgb(6 58 43 / .6); }
   .fab .ic { width: 24px; height: 24px; }
