@@ -2,6 +2,7 @@
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
+import { periodOptions, mapNaam } from "./features/kopie.js";
 import { vangSchermfouten } from "./features/fouten.js";
 import { dagVan } from "./features/taken.js";
 import { dagGrens } from "./features/vandaag.js";
@@ -901,7 +902,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -939,6 +940,7 @@ function renderMeer() {
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
+      ${owner ? sec("mailkopie", "Andere mail kopiëren", "Microsoft, iCloud, KPN, Ziggo en meer") : ""}
       ${owner ? sec("opslag", "Opslag en spamcontrole") : ""}
       ${sec("tijdmachine", "Tijdmachine")}
       ${has("fouten") ? row("Foutlogboek", { icon: "fout", href: "#instellingen/fouten", sub: "Wanneer de app vastliep", value: foutenNieuw ? `${foutenNieuw} nieuw` : "" }) : ""}
@@ -1255,7 +1257,7 @@ async function loadUsers() {
 // ═════════════ GMAIL ═════════════
 const GMAIL_HINTS = {
   uit: "Eigen Cloud werkt los van Gmail.",
-  naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, de eerste keer met je hele archief. Wat je in Gmail leest, archiveert of een ster geeft, zie je hier ook.",
+  naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, en jij kiest hoe ver terug. Wat je in Gmail leest, archiveert of een ster geeft, zie je hier ook.",
   vangnet: "Je mail komt bij Eigen Cloud binnen. Elke nieuwe mail gaat ook naar Gmail, zodat je daar altijd terug kunt.",
 };
 let gmail = null, gmailTimer = null, gmailInit = false;
@@ -1280,8 +1282,17 @@ function applyGmailMode() {
   $$("fieldset[data-show]", f).forEach((fs) => (fs.hidden = !fs.dataset.show.split(" ").includes(mode)));
 }
 
+/** De labels uit Gmail; voor de eerste test kennen we alleen het label dat al gekozen is. */
+function gmailLabels(labels, chosen) {
+  const all = [...new Set([...(chosen ? [chosen] : []), ...labels])];
+  $("#gmailForm").elements.scopeLabel.innerHTML = `<option value="">Alle mail</option>` + all.map((l) => `<option value="${esc(l)}"${l === chosen ? " selected" : ""}>${esc(mapNaam(l))}</option>`).join("");
+}
+const gmailScope = (f) => ({ days: Number(f.elements.scopeDays.value), label: f.elements.scopeLabel.value });
+
 function fillGmail() {
   const f = $("#gmailForm");
+  f.elements.scopeDays.innerHTML = periodOptions(gmail.scope.days);
+  gmailLabels([...f.elements.scopeLabel.options].map((o) => o.value).filter(Boolean), gmail.scope.label);
   f.elements.mode.value = gmail.mode;
   f.elements.address.value = gmail.address;
   f.elements.password.value = "";
@@ -1313,7 +1324,7 @@ function renderGmailStatus() {
         : `<div><b>${nf(s.counts.copied)}</b>mails naar Gmail gekopieerd</div>`}
       <div><b>${esc(when(s.lastOk))}</b>laatst gelukt</div>
     </div>
-    ${init ? `<div class="initial"><span>Eerste keer ophalen: ${nf(init.done)} van ${nf(init.total)} berichten</span><span class="bar"><i style="width:${Math.floor((init.done / init.total) * 100)}%"></i></span><small class="muted">Dit gaat in porties door, ook als je deze pagina sluit.</small></div>` : ""}
+    ${init ? `<div class="initial"><span>Eerste keer ophalen: ${nf(init.done)} van ${nf(init.total)} berichten</span><span class="bar"><i style="width:${Math.floor((init.done / init.total) * 100)}%"></i></span><small class="muted">De nieuwste mail komt eerst. Dit gaat door, ook als je deze pagina sluit.</small></div>` : ""}
     ${s.error ? `<p class="form-msg err">${esc(s.error)}</p>` : ""}`;
 }
 
@@ -1339,8 +1350,9 @@ function initGmail() {
     const out = $("#gmailTestMsg");
     msg(out, "Verbinden met Gmail…", true);
     try {
-      const r = await api("/api/gmail/test", { method: "POST", body: { address: f.elements.address.value, password: f.elements.password.value || undefined } });
-      msg(out, `Gelukt. In 'Alle e-mail' staan ${r.total.toLocaleString("nl-NL")} berichten.`, true);
+      const r = await api("/api/gmail/test", { method: "POST", body: { address: f.elements.address.value, password: f.elements.password.value || undefined, scope: gmailScope(f) } });
+      gmailLabels(r.labels, f.elements.scopeLabel.value);
+      msg(out, `Gelukt. In Gmail staan ${r.total.toLocaleString("nl-NL")} berichten.${f.elements.mode.value === "naast" && r.inScope < r.total ? ` Met je keuze hieronder kopieer je er ${r.inScope.toLocaleString("nl-NL")}.` : ""}`, true);
     } catch (err) { msg(out, err.message, false); }
   };
   $("#gmailSyncNow").onclick = async () => {
@@ -1353,7 +1365,7 @@ function initGmail() {
     try {
       gmail = await api("/api/gmail", { method: "PUT", body: {
         mode: f.elements.mode.value, address: f.elements.address.value, password: f.elements.password.value || undefined,
-        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars,
+        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars, scope: gmailScope(f),
       } });
       fillGmail();
       msg($("#gmailMsg"), gmail.mode === "uit" ? "Opgeslagen. De koppeling staat uit." : "Opgeslagen. De eerste ronde begint meteen.", true);

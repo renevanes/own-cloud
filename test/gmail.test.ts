@@ -185,6 +185,30 @@ test("naast Gmail: nieuwe UIDVALIDITY → opnieuw vanaf het begin, zonder dubbel
   assert.deepEqual(row("a6"), { folder: "archive", labels: '["Werk"]', is_read: 1, is_starred: 0 });
 });
 
+test("naast Gmail: klein beginnen met een label of periode, en later ruimer", async () => {
+  await call("PUT", "/api/gmail", { mode: "uit" });
+  const old = new Date(Date.now() - 100 * 864e5);
+  const c = new ImapFlow({ host: "127.0.0.1", port: imap.address().port, secure: false, doSTARTTLS: false, auth: { user: GMAIL, pass: "abcdefghijklmnop" }, logger: false } as never);
+  await c.connect(); await c.mailboxCreate("Reizen").catch(() => {}); await c.logout();
+  // Net als Gmail noemt de labelmap zijn eigen label niet.
+  imap.appendMessage("Reizen", ["\\Seen"], new Date(), msg("r1", "Tickets"), null, { "X-GM-LABELS": ["\\Inbox"] });
+  imap.appendMessage("Reizen", ["\\Seen"], old, msg("r2", "Oude reis"), null, { "X-GM-LABELS": [] });
+  imap.appendMessage(ALL, ["\\Seen"], old, msg("oud1", "Oud archief"), null, { "X-GM-LABELS": [] });
+  const t = await call("POST", "/api/gmail/test", { scope: { days: 30, label: "Reizen" } });
+  assert.equal(t.statusCode, 200, t.body); assert.ok(t.json().labels.includes("Reizen")); assert.equal(t.json().inScope, 1);
+  let r = await call("PUT", "/api/gmail", { mode: "naast", scope: { days: 30, label: "Reizen" } });
+  assert.equal(r.statusCode, 200, r.body); assert.equal(r.json().scope.label, "Reizen");
+  assert.equal((await sync()).error, null);
+  assert.deepEqual([row("r1")!.folder, row("r1")!.labels, row("r2"), row("oud1")], ["inbox", '["Reizen"]', undefined, undefined]);
+  const since = r.json().scope.since;
+  r = await call("PUT", "/api/gmail", { scope: { days: 30, label: "" } });
+  assert.equal(r.json().scope.since, since, "dezelfde periode schuift niet op");
+  let st = await sync(); assert.equal(st.error, null); assert.equal(row("oud1"), undefined);
+  const before = st.counts.imported;
+  await call("PUT", "/api/gmail", { scope: { days: 0, label: "" } });
+  st = await sync(); assert.equal(st.error, null); assert.ok(row("oud1")); assert.equal(st.counts.imported, before + 1, "wat er al stond niet opnieuw");
+});
+
 test("naast Gmail: MX blijft bij Google en is in orde, geen MX in de verwachte records", async () => {
   health.net.resolver = {
     resolveMx: async () => [{ exchange: "aspmx.l.google.com", priority: 1 }],

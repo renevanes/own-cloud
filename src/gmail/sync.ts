@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import { ImapFlow, type FetchMessageObject } from "imapflow";
+import type { ImapFlow } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
-import { storeRawMessage } from "../mail/store.js";
+import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
 import { mailSettings } from "../mail/send.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { importIcs } from "../calendar/ics.js";
@@ -18,6 +18,12 @@ import { runtime } from "../cluster/runtime.js";
  * Alle voortgang staat in de gerepliceerde settings-tabel, zodat een nieuwe clusterleider verder gaat waar de vorige stopte.
  */
 
+/** Wat er gekopieerd wordt: hoe ver terug (0 = alles) en eventueel één label. `since` ligt vast vanaf het moment van kiezen. */
+export interface GmailScope { days: number; since: number | null; label: string }
+export const ALLES: GmailScope = { days: 0, since: null, label: "" };
+/** Voor wie nog niets koos: klein beginnen. */
+export const START_DAYS = 30;
+
 export type GmailMode = "uit" | "naast" | "vangnet";
 export interface FollowedCalendar { name: string; url: string }
 export interface GmailStatus {
@@ -33,9 +39,6 @@ export interface GmailStatus {
 
 export const LABEL = "Eigen Cloud";
 export const CAL_PREFIX = "Google: ";
-const BATCH = 100;
-/** Zoveel mail tegelijk in het geheugen: honderd berichten met grote bijlagen passen niet op een kleine server. */
-const BATCH_BYTES = 24 * 1024 * 1024;
 const ROUND_BUDGET_MS = 40_000;
 
 // ───────── Instellingen ─────────
@@ -47,6 +50,7 @@ const json = <T>(key: string, fallback: T): T => {
 export function gmailConfig() {
   const m = getSetting("gmail_mode");
   return {
+    scope: json<GmailScope | null>("gmail_scope", null) ?? ALLES,
     mode: (m === "naast" || m === "vangnet" ? m : "uit") as GmailMode,
     address: getSetting("gmail_address") ?? "",
     password: getSetting("gmail_password") ?? "",
@@ -140,18 +144,8 @@ export function friendlyError(e: unknown): string {
 
 // ───────── IMAP ─────────
 
-export async function connectGmail(address: string, password: string): Promise<ImapFlow> {
-  const t = imapTarget();
-  const client = new ImapFlow({
-    host: t.host, port: t.port, secure: t.secure, doSTARTTLS: t.secure ? undefined : false,
-    auth: { user: address, pass: cleanPassword(password) },
-    logger: false, disableAutoIdle: true, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 120_000,
-    clientInfo: { name: "Eigen Cloud" },
-  } as ConstructorParameters<typeof ImapFlow>[0]);
-  client.on("error", () => { /* wordt via de lopende opdracht gemeld */ });
-  await client.connect();
-  return client;
-}
+export const connectGmail = (address: string, password: string): Promise<ImapFlow> =>
+  connectImap({ ...imapTarget(), user: address, password: cleanPassword(password) });
 
 async function findAllMail(client: ImapFlow) {
   const boxes = await client.list();
@@ -161,105 +155,41 @@ async function findAllMail(client: ImapFlow) {
 
 const NO_ALL_MAIL = "De map 'Alle e-mail' is niet zichtbaar via IMAP. Zet in Gmail bij Instellingen → Labels 'Alle e-mail' op 'Weergeven in IMAP'.";
 
-/** Verbindingstest voor de knop "Verbinding testen". */
-export async function testConnection(address: string, password: string) {
+/** Verbindingstest voor de knop "Verbinding testen": welke labels zijn er, en hoeveel mail valt er binnen de keuze. */
+export async function testConnection(address: string, password: string, scope: GmailScope = ALLES) {
   const client = await connectGmail(address, password);
   try {
     const { boxes, all } = await findAllMail(client);
     if (!all) throw new Error(NO_ALL_MAIL);
-    const st = await client.status(all.path, { messages: true });
-    return { ok: true as const, mailboxes: boxes.length, allMail: all.path, total: st ? st.messages ?? 0 : 0 };
+    const labels = boxes.filter((b) => selectable(b) && (b.path === "INBOX" || !b.specialUse)).map((b) => b.path);
+    const total = await countMessages(client, all.path, null);
+    const inScope = !scope.label && scope.since === null ? total : labels.includes(scope.label) || !scope.label ? await countMessages(client, scope.label || all.path, scope.since) : 0;
+    return { ok: true as const, mailboxes: boxes.length, allMail: all.path, total, labels, inScope };
   } finally {
     await client.logout().catch(() => client.close());
   }
 }
 
-const bracket = (id: string | undefined | null) => (id ? (id.startsWith("<") ? id : `<${id}>`) : null);
+interface ImapState extends BoxState { /** Leeg = 'Alle e-mail', anders het gekozen label. */ label?: string }
 
-const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
-
-interface ImapState { uidValidity: string; lastUid: number; modseq?: string }
-
-/** Haalt nieuwe berichten uit 'Alle e-mail' op (in porties), en neemt gelezen/ster-wijzigingen over. */
-async function pullMail(client: ImapFlow, status: GmailStatus, deadline: number) {
-  const { all } = await findAllMail(client);
+/** Haalt nieuwe berichten op (in porties) uit 'Alle e-mail' of het gekozen label, en neemt gelezen/ster-wijzigingen over. */
+async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus, deadline: number) {
+  const { boxes, all } = await findAllMail(client);
   if (!all) throw new Error(NO_ALL_MAIL);
-  const lock = await client.getMailboxLock(all.path, { readOnly: true });
-  try {
-    const box = client.mailbox;
-    if (!box) throw new Error("Kon 'Alle e-mail' niet openen");
-    const uidValidity = String(box.uidValidity);
-    let state = json<ImapState | null>("gmail_imap_state", null);
-    if (!state || state.uidValidity !== uidValidity) {
-      // Nieuw of door Gmail opnieuw genummerd: vanaf het begin (dubbele berichten worden overgeslagen).
-      state = { uidValidity, lastUid: 0 };
-      setSetting("gmail_imap_state", JSON.stringify(state));
-    }
-    const prevModseq = state.modseq;
-
-    // Gelezen/ster-wijzigingen sinds de vorige ronde (alleen als de server CONDSTORE heeft).
-    if (prevModseq && box.highestModseq && String(box.highestModseq) !== prevModseq && state.lastUid > 0) {
-      // Alleen de mailbox van de eigenaar: de Gmail-koppeling is van hem.
-      const upd = db.prepare("UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = 1 AND (is_read != ? OR is_starred != ?)");
-      for await (const m of client.fetch(`1:${state.lastUid}`, { uid: true, flags: true, envelope: true, labels: true }, { uid: true, changedSince: BigInt(prevModseq) })) {
-        const id = bracket(m.envelope?.messageId);
-        if (!id || !m.flags) continue;
-        // In Gmail gearchiveerd: dan ook hier uit de inbox. Andersom niet, want hier opruimen mag los van Gmail.
-        if (m.labels && ![...m.labels].some((l) => /^\\?inbox$/i.test(l))) db.prepare("UPDATE messages SET folder = 'archive' WHERE message_id = ? AND user_id = 1 AND folder = 'inbox'").run(id);
-        const read = m.flags.has("\\Seen") ? 1 : 0;
-        const star = m.flags.has("\\Flagged") ? 1 : 0;
-        upd.run(read, star, id, read, star);
-      }
-    }
-    const nowModseq = box.highestModseq ? String(box.highestModseq) : undefined;
-
-    for (;;) {
-      const found = (await client.search({ uid: `${state.lastUid + 1}:*` }, { uid: true })) || [];
-      const pending = found.filter((u) => u > state!.lastUid).sort((a, b) => a - b);
-      const total = box.exists ?? 0;
-      status.initialSync = { done: Math.max(0, total - pending.length), total };
-      if (!pending.length) break;
-      const sizes = new Map<number, number>();
-      for await (const m of client.fetch(pending.slice(0, BATCH).join(","), { uid: true, size: true }, { uid: true })) sizes.set(m.uid, m.size ?? 0);
-      let bytes = 0;
-      let n = 0;
-      while (n < Math.min(pending.length, BATCH) && (n === 0 || bytes + (sizes.get(pending[n]) ?? 0) <= BATCH_BYTES)) bytes += sizes.get(pending[n++]) ?? 0;
-      const batch = pending.slice(0, n);
-      const msgs: FetchMessageObject[] = [];
-      for await (const m of client.fetch(batch.join(","), { uid: true, source: true, flags: true, labels: true }, { uid: true })) msgs.push(m);
-      msgs.sort((a, b) => a.uid - b.uid);
-      try {
-        for (const m of msgs) {
-          if (m.source) {
-            const opts = gmailLabelListToOptions([...(m.labels ?? [])]);
-            opts.isRead = !!m.flags?.has("\\Seen");
-            opts.isStarred = !!m.flags?.has("\\Flagged") || [...(m.labels ?? [])].includes("\\Starred");
-            try {
-              if (await storeRawMessage(m.source, opts)) status.counts.imported++;
-            } catch (e) {
-              // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
-              if (isNotLeader(e) || storageFull(e)) throw e;
-              status.counts.failed++;
-              console.error(`gmail: bericht uid ${m.uid} overgeslagen:`, (e as Error).message);
-            }
-          }
-          state.lastUid = m.uid;
-        }
-        // Ontbrekende UIDs in deze portie (bijv. net verwijderd) niet opnieuw proberen.
-        state.lastUid = Math.max(state.lastUid, batch[batch.length - 1]);
-      } finally {
-        setSetting("gmail_imap_state", JSON.stringify(state));
-      }
-      status.initialSync = { done: Math.max(0, total - pending.length + batch.length), total };
-      if (Date.now() > deadline) break;
-    }
-    if (nowModseq) {
-      state.modseq = nowModseq;
-      setSetting("gmail_imap_state", JSON.stringify(state));
-    }
-  } finally {
-    lock.release();
-  }
+  if (scope.label && !boxes.some((b) => b.path === scope.label)) throw new Error(`Het label '${scope.label}' staat niet (meer) in Gmail. Kies een ander label.`);
+  const saved = json<ImapState | null>("gmail_imap_state", null);
+  await pullBox(client, {
+    path: scope.label || all.path,
+    state: saved && (saved.label ?? "") === scope.label ? saved : null,
+    save: (s) => setSetting("gmail_imap_state", JSON.stringify({ ...s, label: scope.label })),
+    since: scope.since,
+    counts: status.counts,
+    options: gmailLabelListToOptions,
+    gmailLabels: true,
+    ownLabel: scope.label === "INBOX" ? "\\Inbox" : scope.label || undefined,
+    stop: () => Date.now() > deadline,
+    progress: (done, total) => { status.initialSync = { done, total }; },
+  });
 }
 
 // ───────── Vangnet: kopie naar Gmail ─────────
@@ -401,7 +331,7 @@ export async function gmailRound(): Promise<void> {
       let client: ImapFlow | null = null;
       try {
         client = await connectGmail(cfg.address, cfg.password);
-        if (cfg.mode === "naast") await pullMail(client, status, deadline);
+        if (cfg.mode === "naast") await pullMail(client, cfg.scope, status, deadline);
         else await pushMail(client, cfg, status, deadline);
       } catch (e) {
         if (isNotLeader(e)) throw e;
