@@ -3,8 +3,10 @@ import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { renderNodig, regelVenster, verhuisVenster, NODIG_CSS } from "./nodig.js";
 import { telefoon, vouw, vouwKaders } from "./kort.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
+import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
 vulIconen();
+volgKnoppen();
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}${SOEV_CSS}</style>`);
 
 const $ = (s, el = document) => el.querySelector(s);

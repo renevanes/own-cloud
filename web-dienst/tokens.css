@@ -69,6 +69,11 @@ select:not([multiple]):not([size]) { appearance: none; -webkit-appearance: none;
 .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.28em; }
 .ic.klein { width: 15px; height: 15px; vertical-align: -.16em; }
 .ic.vol { fill: currentColor; }
+/* Iconen die knoppen vanzelf krijgen (knopiconen.js). Zonder gewicht, zodat de opmaak van de knop zelf voorgaat. */
+:where(button:has(> .kn)) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.ic.kn { width: 18px; height: 18px; pointer-events: none; }
+:is(.small, .link) > .ic.kn { width: 15px; height: 15px; }
+@media (max-width: 900px) { button.kort.kort { font-size: 0; gap: 0; padding: 8px 10px; min-width: 40px; } .kort > .ic.kn { width: 20px; height: 20px; } }
 .merk { width: 32px; height: 32px; flex: none; display: block; }
 .merk rect { fill: var(--merk, #0c6b4e); }
 .merk .wolk { fill: #fff; }

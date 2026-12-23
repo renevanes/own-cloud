@@ -5,10 +5,12 @@
  */
 import "/shared/weergave.js";
 import { icoon } from "/shared/iconen.js";
+import { volgKnoppen } from "/shared/knopiconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { api, bewaar, inApp, kopieer, oudeApp, vinger, weg } from "./brug.js";
 import { aantalDelen, bestandSleutel, DEEL, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
 
+volgKnoppen();
 const SLOT_NA = 5 * 60_000, WEG_NA = 60_000, MAX_BESTAND = 250e6, MAX_TEKST = 20_000;
 const main = document.querySelector("#kluis"), $ = (s, el = main) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

@@ -3,7 +3,9 @@
 
 import { kort, bladeren } from "./kort.js";
 import { icoon, vulIconen } from "./iconen.js";
+import { volgKnoppen } from "./knopiconen.js";
 vulIconen();
+volgKnoppen();
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
