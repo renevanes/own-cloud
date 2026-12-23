@@ -148,6 +148,7 @@ public final class Herinneringen extends BroadcastReceiver {
             else api.sendJson("PATCH", path, Json.obj("herinnering", System.currentTimeMillis() + HOUR));
             cancel(c, key);
             sync(c, api);
+            Widgets.ververs(c, 0);
         } catch (IOException e) {
             show(c, key, task, "Dat lukte nu niet. Probeer het zo nog eens, of open de taak.");
         }

@@ -284,12 +284,12 @@ async function loadFolders() {
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
     (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
     `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">${icoon("ster")}Met ster</li>`;
-  // Op de telefoon: dezelfde mappen als kleine icoontjes boven de lijst; alleen bij de open map staat de naam erbij.
+  // Op de telefoon: dezelfde mappen als kleine icoontjes in een smalle balk links van de lijst.
   const strook = [...folders.map((f) => ({ map: f.folder, teken: FOLDERS[f.folder]?.[0] ?? "label", naam: FOLDERS[f.folder]?.[1] ?? f.folder, aantal: f.unread })),
     ...(snoozed || mail.folder === "snoozed" ? [{ map: "snoozed", teken: "klok", naam: "Later", aantal: snoozed }] : []), { map: "starred", teken: "ster", naam: "Met ster" }];
   $("#mapStrook").innerHTML = strook.map(({ map, teken, naam, aantal }) => {
     const aan = !mail.label && !mail.q && mail.folder === map;
-    return `<button type="button" class="ghost" ${map === "starred" ? 'data-starred="1"' : `data-folder="${esc(map)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${Number(aantal)}` : ""}">${icoon(teken)}${aan ? `<span>${esc(naam)}</span>` : ""}${aantal ? "<i></i>" : ""}</button>`;
+    return `<button type="button" class="ghost" ${map === "starred" ? 'data-starred="1"' : `data-folder="${esc(map)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${Number(aantal)}` : ""}">${icoon(teken)}${aantal ? "<i></i>" : ""}</button>`;
   }).join("");
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
@@ -448,7 +448,11 @@ function initMail() {
   menu.className = "ghost back icoonknop"; menu.type = "button"; menu.innerHTML = icoon("meer"); menu.setAttribute("aria-label", "Mappen");
   const side = $(".side"), achter = document.createElement("div"); achter.className = "side-achter"; side.after(achter);
   const klapIn = sluitMappen;
-  menu.onclick = () => side.classList.toggle("open");
+  // Op de telefoon heeft het menu drie standen: verborgen, een smalle balk met icoontjes, en helemaal open. Verborgen of smal blijft onthouden.
+  const tab = $("#tab-mail"), verberg = (dicht) => { tab.classList.toggle("strook-dicht", dicht); try { localStorage.setItem("mail-menu", dicht ? "dicht" : "smal"); } catch { /* zonder opslag onthouden we het niet */ } };
+  try { tab.classList.toggle("strook-dicht", localStorage.getItem("mail-menu") === "dicht"); } catch { /* dan gewoon smal */ }
+  menu.onclick = () => { if (tab.classList.contains("strook-dicht")) verberg(false); else side.classList.toggle("open"); };
+  $("#strookDicht").onclick = () => { verberg(true); menu.focus(); };
   // Een tik op de open ruimte, naast het menu of in het lege deel ervan, klapt het menu in.
   achter.onclick = klapIn; side.onclick = (e) => { if (e.target === side) klapIn(); };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dialog[open]")) klapIn(); });
@@ -1695,6 +1699,11 @@ function renderPhone() {
       ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.")}
       ${i.contacts.on ? `<p class="phone-state${i.contacts.error ? " warn" : ""}">${i.contacts.error ? esc(i.contacts.error) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>` : ""}
     </div>` : ""}
+    ${typeof phone.widget === "function" ? `<div class="phone-block">
+      <h3>Widgets</h3>
+      <p>Je agenda en taken op het beginscherm van je telefoon. Taken vink je daar meteen af.</p>
+      <div class="row-actions"><button class="ghost" data-widget="agenda">Agenda erbij</button><button class="ghost" data-widget="taken">Taken erbij</button></div>
+    </div>` : ""}
     <div class="phone-block">
       <h3>Meldingen</h3>
       ${i.notify.all === undefined ? `${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
@@ -1741,6 +1750,7 @@ function renderPhone() {
   });
   box.querySelectorAll("[data-scope]").forEach((el) => el.onclick = () => { phoneAskScope = false; phone.backupFrom(el.dataset.scope); phone.set("backupPhotos", true); });
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
+  box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
   $("#phoneConsole").onclick = () => phone.openConsole();
   $("#phoneCheck").onclick = (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); };
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });

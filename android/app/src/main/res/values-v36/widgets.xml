@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- home_screen (1) + not_keyguard (8): nooit op het vergrendelscherm. Als getal, want compileSdk 34 kent de naam nog niet. -->
+    <integer name="widget_plek">9</integer>
+</resources>
