@@ -4,6 +4,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
+process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");
 process.env.MAILKOPIE_TEST_IMAP = postvak.address; process.env.MAILKOPIE_TEST_MICROSOFT = microsoft.url;
@@ -55,6 +56,12 @@ app.post("/__test/many-faces", async () => {
   return { ok: true };
 });
 app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
+// De assistent met een nagebootste motor: het model lijkt opgehaald.
+const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");
+app.post("/__test/assistent", async () => {
+  fs.mkdirSync(path.dirname(modelPad(MODELLEN[0])), { recursive: true }); fs.writeFileSync(modelPad(MODELLEN[0]), ""); fs.truncateSync(modelPad(MODELLEN[0]), MODELLEN[0].grootte);
+  kiesModel(MODELLEN[0].id); return { ok: true };
+});
 // Kosten zoals het cluster ze aanlevert.
 app.post("/__test/kosten", async () => {
   (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });

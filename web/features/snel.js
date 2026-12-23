@@ -143,3 +143,9 @@ export function lees(invoer, nu = new Date()) {
   if (/^\p{Ll}(?!\p{Lu})/u.test(titel)) titel = titel[0].toUpperCase() + titel.slice(1);
   return { soort, titel, datum: datum ? dagVan(datum) : null, start, eind: tot, herhaal, herinnering: herinnering !== null && herinnering > nu.getTime() ? herinnering : null };
 }
+
+/** Van een zin een taak of afspraak; een afspraak zonder dag is er een van vandaag. */
+export function planVan(zin, andere = null) {
+  const p = lees(zin), soort = andere ?? p.soort;
+  return { ...p, soort, datum: p.datum ?? (soort === "afspraak" ? dagVan(new Date()) : null) };
+}

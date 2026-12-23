@@ -1,0 +1,1 @@
+Dit is een plaatshouder: de AI-motor werkt niet op dit soort processor (zie android/app/build.gradle).
