@@ -23,6 +23,7 @@ import { mailStartRoutes } from "./mail/start.js";
 import { appDistRoutes } from "./appDist.js";
 import { usersRoutes } from "./usersRoutes.js";
 import { kostenRoutes } from "./kosten.js";
+import { bewakingRoutes, installBewaking } from "./bewaking.js";
 import { installApiSchemas, ownerOnly } from "./apiContract.js";
 import { installOperations } from "./operations.js";
 import { accountSecurityRoutes } from "./security/account.js";
@@ -79,6 +80,7 @@ export async function buildApp() {
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
   installOperations(app);
+  installBewaking(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
   webSchilRoutes(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
@@ -163,6 +165,7 @@ export async function buildApp() {
   await app.register(async (s) => appDistRoutes(s));
   await app.register(async (s) => usersRoutes(s));
   await app.register(async (s) => kostenRoutes(s));
+  await app.register(async (s) => bewakingRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => pushRoutes(s));

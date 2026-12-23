@@ -1,6 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
+import { tekenGezondheid, watErIs } from "./features/gezondheid.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { periodOptions, mapNaam } from "./features/kopie.js";
 import { vangSchermfouten } from "./features/fouten.js";
@@ -958,7 +959,6 @@ async function initNodes() {
 
 
 // ═════════════ GEZONDHEID ═════════════
-const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
 let healthData = null;
 
 async function refreshHealthBanner(fresh = false) {
@@ -996,13 +996,13 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
     const sm = healthData?.summary;
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
-    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
+    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? watErIs(sm) : "Alles werkt goed";
     status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, bestanden, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
@@ -1029,6 +1029,7 @@ function renderMeer() {
       sec("mailstart", "Mail starten of verhuizen", "Nieuw adres, oude mail erbij of overstappen"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
+      owner ? sec("bewaking", "Bewaking en beheer", "Drukte, onderbrekingen en onderhoud") : "",
       me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
       owner ? sec("soevereiniteit", "Soevereiniteit", "Wie macht heeft over je cloud") : "",
       owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
@@ -1069,39 +1070,7 @@ async function telFouten() {
   if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer();
 }
 
-function renderHealth() {
-  const manual = (c) => (c.manual ? `<div class="records"><span class="muted"><small>Zet dit record bij je DNS-beheerder:</small></span>${c.manual.map((r, i) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code id="rec-${c.id}-${i}">${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div>` : "");
-  if (!healthData) return;
-  const { checks, summary, checkedAt } = healthData;
-  $("#healthSummary").textContent = summary.fail || summary.warn
-    ? `${summary.ok} in orde, ${summary.warn} let op, ${summary.fail} probleem${summary.fail === 1 ? "" : "en"} · gecontroleerd om ${fmtTime(checkedAt)}`
-    : `Alles in orde · gecontroleerd om ${fmtTime(checkedAt)}`;
-  const groups = ["Mail", "Domein", "Back-up", "Servers", "Meldingen", "Kosten"];
-  const order = { fail: 0, warn: 1, ok: 2, skip: 3 };
-  let opened = false;
-  $("#healthList").innerHTML = groups.map((g) => {
-    const items = checks.filter((c) => c.group === g).sort((a, b) => order[a.status] - order[b.status]);
-    if (!items.length) return "";
-    // Telefoon: per onderdeel een uitklapblok; alleen het eerste onderdeel dat aandacht nodig heeft staat open.
-    const attention = items.filter((c) => c.status === "fail" || c.status === "warn").length;
-    const openIt = attention && !opened && (opened = true), small = phoneScreen();
-    const head = small ? `<details class="fold"${openIt ? " open" : ""}><summary>${g} · ${attention ? `${attention} let op` : "in orde"}</summary>` : `<div><h3>${g}</h3>`;
-    return `${head}<ul class="checks">${items.map((c) => small ? `
-      <li class="${c.status} klap"><details><summary><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span><span class="title">${esc(c.title)}</span></summary>
-        <p class="detail">${esc(c.detail)}</p>${manual(c)}
-        ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}</details></li>` : `
-      <li class="${c.status}"><span class="glyph" aria-label="${c.status}">${GLYPH[c.status]}</span>
-        <span class="title">${esc(c.title)}</span>
-        ${c.fix ? `<span class="act"><button class="ghost" data-fix="${c.fix.action}">${esc(c.fix.label)}</button></span>` : ""}
-        <span class="detail">${esc(c.detail)}</span>
-        ${manual(c)}
-      </li>`).join("")}</ul>${small ? "</details>" : "</div>"}`;
-  }).join("");
-  if (phoneScreen()) {
-    oneOpen($$("#healthList > details"));
-    $$("#healthList > details").forEach((g) => oneOpen($$("li details", g)));
-  }
-}
+function renderHealth() { if (healthData) tekenGezondheid(healthData, { lijst: $("#healthList"), kop: $("#healthSummary"), esc }); }
 
 // ═════════════ INSTELLINGEN ═════════════
 let settings = null;

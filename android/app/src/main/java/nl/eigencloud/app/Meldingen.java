@@ -34,6 +34,7 @@ final class Meldingen {
         String na = Prefs.str(c, NA);
         // Zonder "na" (nieuw op deze telefoon, of meldingen staan hier uit) alleen onthouden waar we zijn: niet alles van vroeger melden.
         Object r = api.getOrNull("/api/meldingen/telefoon" + (na == null || !aan ? "" : "?na=" + na));
+        Bereikbaar.goed(c, r);
         if (r == null) {
             zet(c, false);
             Watch.mail(c, api);
@@ -67,6 +68,7 @@ final class Meldingen {
     /** Uitgelogd of losgekoppeld: niets van die cloud meer in beeld, en bij een volgende opnieuw beginnen. */
     static synchronized void forget(Context c) {
         opruimen(c, null);
+        Bereikbaar.weer(c);
         Prefs.setStr(c, NA, null);
         zet(c, false);
     }

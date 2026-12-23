@@ -70,6 +70,19 @@ app.post("/__test/kosten", async () => {
   (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
+// Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.
+let herstarts = 0;
+app.post("/__test/bewaking", async () => {
+  const b = await import("../../src/bewaking.js"), { config } = await import("../../src/config.js"), { setSetting } = await import("../../src/db.js"), nu = Date.now(), MIN = 60_000;
+  fs.writeFileSync(path.join(config.dataDir, "bewaking.json"), JSON.stringify(Array.from({ length: 280 }, (_, i) => ({ at: nu - (280 - i) * 5 * MIN, cpu: Math.round(12 + 9 * Math.sin(i / 17) + (i > 200 && i < 215 ? 55 : 0) + (i * 7) % 5), mem: 61 + (i % 40) / 10, schijf: 38 + i / 280, n: 20 + (i * 13) % 37, ms: 24, f: i % 90 === 0 ? 1 : 0 })).filter((_, i) => i < 120 || i > 124)));
+  b.begin();
+  setSetting("bewaking_hart", String(nu)); setSetting("bewaking_sinds", String(nu - 29 * 864e5));
+  setSetting("bewaking_dagen", JSON.stringify(Object.fromEntries(Array.from({ length: 29 }, (_, i) => [b.dagVan(nu - (29 - i) * 864e5), { m: 288, cpu: 10 + (i * 5) % 14, cpuMax: 70, mem: 60 + i % 7, memMax: 80, schijf: 30 + i / 4, n: 6000 + i * 90, f: 2 }]))));
+  setSetting("bewaking_storingen", JSON.stringify([{ van: nu - 13 * 36e5, tot: nu - 13 * 36e5 + 21 * MIN, reden: "storing" }, { van: nu - 5 * 864e5, tot: nu - 5 * 864e5 + 4 * MIN, reden: "bijwerken" }]));
+  b.bewakingBron.herstart = () => { herstarts++; };
+  return { ok: true };
+});
+app.get("/__test/herstarts", async () => ({ herstarts }));
 await app.listen({ port: 4137, host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", () => void close()); process.on("SIGINT", () => void close());

@@ -44,6 +44,8 @@ export interface Opties {
   naam?: string;
   regio?: string;
   log: (regel: string) => void;
+  /** Bij status ook ophalen wat er bij Gezondheid niet in orde is. */
+  metGezondheid?: boolean;
   /** Voor tests. */
   opslagUrl?: (adres: string) => string;
   backupUrl?: string;
@@ -132,7 +134,7 @@ async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise
 const bijwerkStand = (u: { mode: string; window: [number, number] }) => u.mode !== "auto" ? "hij werkt zichzelf niet bij"
   : u.window[1] - u.window[0] >= 24 ? "hij werkt zichzelf meteen bij" : `hij werkt zichzelf bij tussen ${u.window[0]}:00 en ${u.window[1]}:00`;
 
-export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string }> {
+export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; gezondheid?: string[] }> {
   for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
@@ -194,6 +196,15 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const anderAdres = !!c && c.domain !== domein;
 
     const ipVan = (m: Manifest | null) => m?.nodes.find((n) => n.status !== "removed" && n.kind === "data" && n.ipv4)?.ipv4 ?? null;
+    /** Wat er bij Gezondheid niet in orde is. Alleen lezen, en daarna weer uitgelogd. Er kunnen adressen in staan: nooit loggen. */
+    const leesGezondheid = async (ip: string) => {
+      const token = (await vraag(ip, host, "/api/login", { password: o.wachtwoord }).catch(() => null))?.json?.token as string | undefined;
+      if (!token) { o.log("○ Gezondheid is niet te lezen: inloggen met CLOUD_WACHTWOORD lukt niet"); return undefined; }
+      try {
+        const h = (await vraag(ip, host, "/api/health?fresh=1", undefined, token)).json;
+        return (h?.checks as { id: string; title: string; status: string; detail: string }[] | undefined)?.filter((c) => c.status === "fail" || c.status === "warn").map((c) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`);
+      } catch { return undefined; } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
+    };
     const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
 
     if (actie === "opzetten" && bestaand.length && anderAdres) throw new Error("Je cloud draait nog op zijn vorige adres. Kies 'opnieuw' om hem op het nieuwe adres te zetten; hij is dan ongeveer tien minuten weg.");
@@ -277,7 +288,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       else if (wachtOpDns) dnsUitleg();
       else if (bestaand.length) o.log(ok ? "✓ Je cloud draait" : "✗ Je server bestaat, maar je cloud antwoordt niet. Is hij net gestart, wacht dan een kwartier. Kies anders 'opnieuw'.");
       else o.log("○ Er draait nu geen server. Kies 'opzetten': dan komt je cloud terug uit de back-up.");
-      return { domein, draait: ok, ...(ip && bestaand.length ? { ip } : {}) };
+      const gezondheid = ok && o.metGezondheid ? await leesGezondheid(ip!) : undefined;
+      return { domein, draait: ok, ...(ip && bestaand.length ? { ip } : {}), ...(gezondheid ? { gezondheid } : {}) };
     }
 
     if (actie === "opnieuw" && bestaand.length) {

@@ -213,6 +213,12 @@ test("mijn cloud: zonder deSEC, met één eigen DNS-regel", { timeout: 60_000 },
   };
   await mijnCloud("status", { ...met, vraag: cloud([]).vraag });
   assert.ok(regels.includes("  Versie 1.56"));
+  // Wat er mis is bij Gezondheid: alleen op verzoek, niet in het logboek, en daarna weer uitgelogd.
+  const checks = [{ id: "disk", title: "Vrije schijfruimte", status: "warn", detail: "2 GB vrij" }, { id: "tls", title: "HTTPS", status: "ok", detail: "goed" }];
+  const gezond = cloud([{ checks }]), metGezond = await mijnCloud("status", { ...met, vraag: gezond.vraag, metGezondheid: true });
+  assert.deepEqual(metGezond.gezondheid, ["warn disk: Vrije schijfruimte. 2 GB vrij"]);
+  assert.equal(gezond.paden.at(-1), "/api/logout");
+  assert.ok(!regels.join("\n").includes("schijfruimte"));
   const oudeFout = { failed: { version: "1.55", at: 1 } };
   const goedeUpdate = cloud([stand("1.56", oudeFout), stand("1.56", oudeFout), null, stand("1.57", { running: {} }), stand("1.57")]);
   await mijnCloud("bijwerken", { ...met, vraag: goedeUpdate.vraag });

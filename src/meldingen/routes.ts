@@ -103,7 +103,10 @@ export function meldingRoutes(app: FastifyInstance) {
     const me = uid(req as never), i = lees(me), { na } = req.query as { na?: number };
     const waar = `m.user_id = ? AND m.${doel} = 1 AND ${OPEN_SQL}${doel === "telefoon" ? " AND m.wekker = 0" : ""}`;
     const rijen = na === undefined ? [] : db.prepare(`SELECT m.* FROM meldingen m WHERE ${waar} AND m.id > ? AND m.gemaakt > ? ORDER BY m.id DESC LIMIT 20`).all(me, na, Date.now() - DAY) as Rij[];
+    const storing = soort("cloud.storing")!, s = keuze(i, storing);
     return {
+      // Is de cloud weg, dan kan hij niets sturen: de telefoon onthoudt dit en let zelf op (Bereikbaar.java).
+      ...(doel === "telefoon" && me === OWNER_ID ? { bewaak: { aan: i.aan && s.telefoon, belang: s.belang, naam: storing.naam } } : {}),
       laatste: (db.prepare("SELECT MAX(id) FROM meldingen WHERE user_id = ?").pluck().get(me) as number | null) ?? 0,
       open: db.prepare(`SELECT m.id FROM meldingen m WHERE ${waar} ORDER BY m.id DESC LIMIT 200`).pluck().all(me) as number[],
       nieuw: rijen.reverse().flatMap((r) => { const s = soort(r.soort); return s ? [{ id: r.id, soort: s.id, naam: s.naam, belang: keuze(i, s).belang, gemaakt: r.gemaakt, link: `meldingen/${r.id}`, ...tekst(i, s, r) }] : []; }),

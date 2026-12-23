@@ -202,6 +202,8 @@ valid() { [[ -n "$ALLOWED" && "$1" == "$ALLOWED"* && "$1" =~ ^[a-z0-9./:_-]+@sha
 valid "$APP" || { result 0 0 0 "app-image niet toegestaan: $APP"; exit 0; }
 HAS_CADDY=0; grep -q '# eigen-caddy$' "$COMPOSE" && HAS_CADDY=1
 if [ "$HAS_CADDY" = 1 ]; then valid "$CADDY" || { result 0 0 0 "caddy-image niet toegestaan: $CADDY"; exit 0; }; fi
+# Elke versie is een eigen image. Alles wat niet draait mag weg; zonder -a blijven ze staan en loopt de schijf vol.
+docker image prune -af >/dev/null 2>&1 || true
 docker pull -q "$APP" >/dev/null || { result 0 0 0 "downloaden van $APP mislukt"; exit 0; }
 if [ "$HAS_CADDY" = 1 ]; then docker pull -q "$CADDY" >/dev/null || { result 0 0 0 "downloaden van $CADDY mislukt"; exit 0; }; fi
 cp "$COMPOSE" "$COMPOSE.prev"
@@ -234,7 +236,7 @@ if [ -n "$SAVE_APP" ]; then
   rm -rf "$T"
 fi
 result 1 0 "$saved" ""
-docker image prune -f >/dev/null 2>&1 || true`;
+docker image prune -af >/dev/null 2>&1 || true`;
 }
 
 // ───────── De Eigen Cloud Dienst van een aanbieder, op één eigen server ─────────

@@ -143,6 +143,7 @@ public final class SyncJob extends JobService {
             return false;
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "sync.error", "Je cloud was niet bereikbaar (" + e.getMessage() + ")");
+            Bereikbaar.mis(c, api.base);
         }
         try {
             Herinneringen.sync(c, api);

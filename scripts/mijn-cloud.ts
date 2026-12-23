@@ -38,6 +38,13 @@ async function dnsGegevens(ip: string, domein: string) {
     if (ns.length) { regel("nameservers", `${zone}: ${ns.join(" ")}`); break; }
   }
 }
+/** Een langere tekst voor wie de geheime sleutel heeft: elke regel in stukken die in één RSA-blok passen, aangevuld tot vaste lengte. */
+function leesbaarVoorEigenaar(naam: string, regels: string[]) {
+  const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
+  const alles = Buffer.from(regels.join("\n") || "alles in orde");
+  // Altijd evenveel blokken, zodat ook het aantal niets zegt over wat er aan de hand is.
+  for (let i = 0; i < 24; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
+}
 let code = 0;
 try {
   const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg"];
@@ -47,8 +54,9 @@ try {
   const r = await mijnCloud(actie as Actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"), backup,
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
-    log: (s) => console.log(verberg(s)),
+    log: (s) => console.log(verberg(s)), metGezondheid: actie === "status" && !!env("LEES_SLEUTEL"),
   });
+  if (r.gezondheid) leesbaarVoorEigenaar("gezondheid", r.gezondheid);
   if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein);
   if (actie !== "status" && !r.draait && !r.wachtOpDns) code = 1;
 } catch (e) {
