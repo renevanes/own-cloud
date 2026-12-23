@@ -50,7 +50,7 @@ jobs:
       - run: npm ci && npx playwright install --with-deps chromium
       - run: |
           for i in $(seq 1 60); do
-            DEBUG=pw:api,pw:webserver npx playwright test test/browser/app.spec.ts -g "laat op de avond|Enter slaat" --repeat-each 4 > uit.log 2>&1 || { echo "RONDE $i MIS"; grep -v "^$" uit.log | tail -150; for f in $(find test-results -name "*.md"); do cat "$f"; done; exit 1; }
+            DEBUG=pw:api,pw:webserver npx playwright test test/browser/app.spec.ts -g "laat op de avond|Enter slaat" --repeat-each 4 > uit.log 2>&1 || { echo "RONDE $i MIS"; grep -v "^$" uit.log | awk '{b[NR]=$0} /\+[0-9.]+s$/ {m=NR} END {n=0; for(i=1;i<=NR;i++) if (b[i] ~ /\+([3-9]|[12][0-9])s$/) print i": "b[i]; for(i=1;i<=NR;i++) if (b[i] ~ /browserContext.close started/ && b[i] ~ /s$/) {print "--- einde toets op regel " i} for(i=1;i<=NR;i++) print i": "b[i]}'; exit 1; }
             [ $SECONDS -gt 500 ] && break
           done; echo "rondes: $i"
   android:
