@@ -32,6 +32,9 @@ const selections = {
   mailPreferences: "SELECT * FROM mail_prefs WHERE user_id=?",
   snoozed: "SELECT * FROM mail_snooze WHERE user_id=?",
   invitations: "SELECT * FROM mail_invites WHERE user_id=?",
+  notes: "SELECT id,title,body,pinned,created,updated,deleted_at FROM user_notes WHERE user_id=? ORDER BY id",
+  taskLists: "SELECT id,name,created FROM task_lists WHERE user_id=? ORDER BY id",
+  tasks: "SELECT id,list_id,title,note,due,remind_at,repeat,tz,done_at,created,updated,deleted_at FROM tasks WHERE user_id=? ORDER BY id",
   tags: "SELECT t.* FROM photo_tags t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
   recognizedText: "SELECT t.* FROM photo_text t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
 };

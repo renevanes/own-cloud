@@ -53,6 +53,8 @@
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
         <button data-tab="fotos"><i data-icoon="foto"></i><span>Foto's</span></button>
         <button data-tab="bestanden"><i data-icoon="map"></i><span>Bestanden</span></button>
+        <button data-tab="taken" class="wide-only"><i data-icoon="taken"></i><span>Taken</span></button>
+        <button data-tab="notities" class="wide-only"><i data-icoon="notitie"></i><span>Notities</span></button>
         <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
         <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
@@ -141,6 +143,46 @@
       <div id="filesBusy" class="files-busy" role="status" hidden></div>
       <ul id="fileList" class="file-list"></ul>
       <div class="files-pager" id="filesPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
+    </main>
+
+    <!-- TAKEN -->
+    <main id="tab-taken" class="tab" hidden>
+      <div class="files-head">
+        <h2>Taken</h2>
+        <button type="button" id="taskListEdit" class="ghost icoonknop" aria-label="Lijst wijzigen" hidden><i data-icoon="schrijf"></i></button>
+        <button type="button" id="taskListNew" class="ghost" aria-label="Nieuwe lijst"><i data-icoon="plus"></i>Lijst</button>
+      </div>
+      <div class="files-tools"><select id="taskView" aria-label="Welke taken"></select></div>
+      <form id="taskForm" class="taak-nieuw"><input name="titel" maxlength="500" placeholder="Nieuwe taak" aria-label="Nieuwe taak" autocomplete="off" enterkeyhint="done">
+        <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
+      <div id="taskToast" class="files-busy" role="status" hidden></div>
+      <ul id="taskList" class="file-list taken"></ul>
+      <div class="files-pager" id="taskPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
+    </main>
+
+    <!-- NOTITIES -->
+    <main id="tab-notities" class="tab" hidden>
+      <section class="notes-pane">
+        <div class="files-head">
+          <button type="button" id="notesUp" class="ghost icoonknop" aria-label="Terug" hidden><i data-icoon="links"></i></button>
+          <h2 id="notesTitle">Notities</h2>
+          <button type="button" id="notesTrash" class="ghost icoonknop" aria-label="Prullenbak"><i data-icoon="prullenbak"></i></button>
+          <button type="button" id="notesNew" class="primary icoonknop" aria-label="Nieuwe notitie"><i data-icoon="plus"></i></button>
+        </div>
+        <div class="files-tools"><input type="search" id="noteSearch" placeholder="Zoeken in notities" aria-label="Zoeken in notities"></div>
+        <p id="notesNote" class="muted" hidden></p>
+        <ul id="noteList" class="file-list"></ul>
+        <div class="files-pager" id="notePager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
+      </section>
+      <section class="note-pane">
+        <p id="noteNone" class="muted"><i data-icoon="notitie"></i>Kies een notitie of maak een nieuwe</p>
+        <div id="noteEditor" hidden>
+          <div class="note-bar"><button type="button" id="noteClose" class="ghost back"><i data-icoon="links"></i>Terug</button><span id="noteState" class="muted" role="status"></span>
+            <button type="button" id="noteBack" class="ghost" hidden>Terugzetten</button><button type="button" id="notePin" class="ghost icoonknop"><i data-icoon="vast"></i></button><button type="button" id="noteDelete" class="ghost icoonknop danger"><i data-icoon="prullenbak"></i></button></div>
+          <input id="noteTitle" maxlength="500" placeholder="Titel" aria-label="Titel" autocomplete="off">
+          <textarea id="noteText" maxlength="200000" placeholder="Schrijf hier" aria-label="Notitie"></textarea>
+        </div>
+      </section>
     </main>
 
     <!-- NODES -->

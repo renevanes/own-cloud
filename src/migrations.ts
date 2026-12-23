@@ -186,6 +186,28 @@ export function migrateFeatures(db: Database.Database) {
       sequence INTEGER NOT NULL, organizer TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL,
       PRIMARY KEY (user_id, uid, recurrence)
     );
+  ` }, { id: 12, name: "Notities en taken", sql: `
+    CREATE TABLE IF NOT EXISTS user_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL, deleted_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS user_notes_user ON user_notes(user_id, deleted_at, updated);
+    CREATE TABLE IF NOT EXISTS task_lists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS task_lists_user ON task_lists(user_id);
+    CREATE TABLE IF NOT EXISTS tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+      list_id INTEGER,                      -- NULL = "Mijn taken"
+      title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+      due TEXT,                             -- kalenderdag, JJJJ-MM-DD
+      remind_at INTEGER, reminded_at INTEGER,
+      repeat TEXT NOT NULL DEFAULT '', repeat_day INTEGER, tz TEXT NOT NULL,
+      done_at INTEGER, created INTEGER NOT NULL, updated INTEGER NOT NULL, deleted_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS tasks_user ON tasks(user_id, done_at, due);
+    CREATE INDEX IF NOT EXISTS tasks_list ON tasks(list_id);
+    CREATE INDEX IF NOT EXISTS tasks_remind ON tasks(remind_at) WHERE reminded_at IS NULL;
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;

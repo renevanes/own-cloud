@@ -15,6 +15,7 @@ on:
       - src/dav.ts
       - src/photos/**
       - src/push.ts
+      - src/taken/**
       - web/app.js
 permissions:
   contents: read

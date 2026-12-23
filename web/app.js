@@ -3,6 +3,7 @@ import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { vangSchermfouten } from "./features/fouten.js";
+import { dagVan } from "./features/taken.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
@@ -55,7 +56,7 @@ const isOwner = () => !!me?.owner;
 const features = createFeatures({ api, esc, me: () => me, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); loadCalendar(); }
   if (loaded.fotos) { const rows = await api("/api/albums"); fillAlbums(rows); }
-} });
+}, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); } });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -173,15 +174,16 @@ async function showInvite(code) {
 const loaded = {};
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!["mail", "agenda", "fotos", "bestanden", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
+  if (!["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
+  if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
-  if (tab === "bestanden") features.bestanden.show(sub);
+  if (["bestanden", "taken", "notities"].includes(tab)) features[tab].show(sub);
 }
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes|bestanden)/.test(h)) switchTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes|bestanden|taken|notities)/.test(h)) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
 window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
@@ -322,7 +324,7 @@ function initMail() {
 }
 
 // ═════════════ AGENDA ═════════════
-const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [] };
+const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [], tasks: [] };
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 async function loadCalendar() {
@@ -330,6 +332,8 @@ async function loadCalendar() {
   const start = new Date(first); start.setDate(1 - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
   const end = new Date(start); end.setDate(start.getDate() + 42);
   cal.events = await api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`);
+  // Open taken met een datum staan er ook bij (zonder verbinding of tijdens een update gewoon niet).
+  cal.tasks = (await api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null))?.items ?? [];
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
 
   $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
@@ -342,6 +346,7 @@ async function loadCalendar() {
     html += `<div class="day ${d.getMonth() !== first.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
       <span class="num">${d.getDate()}</span>
       ${evs.slice(0, 3).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : fmtTime(e.occurrence_start) + " "}${esc(e.title)}</div>`).join("")}
+      ${cal.tasks.some((t) => t.datum === dagVan(d)) ? `<div class="ev taak">${icoon("taken", "klein")}${cal.tasks.filter((t) => t.datum === dagVan(d)).length}</div>` : ""}
       ${evs.length > 3 ? `<div class="muted" style="font-size:11px">+${evs.length - 3}</div>` : ""}
     </div>`;
   }
@@ -357,7 +362,8 @@ function renderDayList() {
   $("#dayList").innerHTML = `<h3 style="margin:8px 0 2px">${ds.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</h3>` +
     (evs.map((e, i) => `<div class="item" data-i="${cal.events.indexOf(e)}" style="border-left-color:${color(e.calendar_id)}">
       <b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}</small>
-    </div>`).join("") || `<p class="muted">Geen afspraken</p>`);
+    </div>`).join("") || `<p class="muted">Geen afspraken</p>`) +
+    cal.tasks.filter((t) => t.datum === dagVan(ds)).map((t) => `<a class="item taak" href="#taken/${t.id}">${icoon("taken", "klein")}<b>${esc(t.titel)}</b></a>`).join("");
 }
 
 const toLocalInput = (ms, dateOnly) => {
@@ -770,6 +776,8 @@ function renderMeer() {
       typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
     ${group("Je cloud", [
+      row("Taken", { icon: "taken", href: "#taken" }),
+      row("Notities", { icon: "notitie", href: "#notities" }),
       row("Contacten", { icon: "contacten", href: "#contacten" }),
       sec("delen", "Delen met familie"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
@@ -1433,8 +1441,9 @@ function renderPhone() {
     <div class="phone-block">
       <h3>Meldingen</h3>
       ${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
+      ${i.notify.tasks === undefined ? "" : sw("notifyTasks", i.notify.tasks, "Herinneringen van taken")}
       ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}
-      ${!i.notify.permitted && (i.notify.mail || i.notify.health) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
+      ${!i.notify.permitted && (i.notify.mail || i.notify.health || i.notify.tasks) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
       ${i.push ? `${sw("push", i.push.on, "Direct melden", i.push.available ? `Via ${esc(i.push.distributor)}: nieuwe mail binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen afzender of onderwerp.` : "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.")}
       ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt nieuwe mail direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
       <p class="muted"><small>${i.push?.on && i.push.connected ? "Daarnaast kijkt de app elk kwartier zelf, voor het geval een seintje niet aankomt." : "Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen."}</small></p>

@@ -246,6 +246,49 @@ input[type=search]:focus { background-color: var(--panel); }
   #filesNew { width: 40px; padding: 0; } #filesNew span { display: none; }
 }
 
+/* Taken en notities */
+#tab-taken { padding: 18px 20px; overflow: auto; }
+#tab-taken > * { max-width: 760px; }
+.taak-nieuw { display: flex; gap: 6px; margin-bottom: 8px; }
+.taak-nieuw input { flex: 1; min-width: 0; }
+.taak-nieuw .icoonknop { width: 42px; min-height: 42px; }
+.taak-nieuw .ghost { background: var(--sunk); }
+.file-list.taken .taak-kop { padding: 12px 4px 2px; border: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.file-list.taken .taak-kop.laat { color: var(--danger); }
+.file-list.taken small, #noteList small { display: flex; align-items: center; gap: 4px; }
+.file-list.taken .file-row { min-height: 54px; }
+.vinkje { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.vinkje .ic { width: 24px; height: 24px; padding: 3px; border: 2px solid var(--muted); border-radius: 50%; color: transparent; }
+.vinkje:hover .ic { border-color: var(--accent); }
+.vinkje[aria-checked=true] .ic { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.taak-rij > label { flex: 1; }
+.cal-grid .ev.taak { display: flex; align-items: center; gap: 4px; background: var(--sunk); color: var(--muted); }
+.day-list .item.taak { display: flex; align-items: center; gap: 8px; border-left-color: var(--muted); color: inherit; text-decoration: none; }
+#tab-notities { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); overflow: hidden; }
+.notes-pane { padding: 18px 16px; border-right: 1px solid var(--line); overflow: auto; }
+.note-pane { display: grid; min-height: 0; }
+#noteNone { place-self: center; display: grid; justify-items: center; gap: 12px; }
+#noteNone .ic { width: 36px; height: 36px; stroke-width: 1.25; }
+#noteEditor { display: flex; flex-direction: column; min-height: 0; padding: 14px 24px 20px; }
+.note-bar { display: flex; align-items: center; gap: 4px; min-height: 42px; }
+#noteState { flex: 1; min-width: 0; font-size: 13px; line-height: 1.3; }
+#noteTitle, #noteText { border: 0; padding: 8px 2px; background: none; box-shadow: none; }
+#noteTitle { font-size: 22px; font-weight: 600; }
+#noteText { flex: 1; min-height: 0; resize: none; font: inherit; line-height: 1.55; }
+#notePin[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+#noteList .file-row.open { background: var(--accent-soft); }
+@media (max-width: 900px) {
+  #tab-taken { padding: 10px 14px; }
+  .files-tools #taskView { flex: 1; }
+  .cal-grid .ev.taak { display: inline-block; background: var(--muted); } .cal-grid .ev.taak .ic { display: none; }
+  #tab-notities { grid-template-columns: minmax(0, 1fr); }
+  .notes-pane { padding: 10px 14px; border: 0; }
+  .note-pane, #tab-notities.reading .notes-pane { display: none; }
+  #tab-notities.reading .note-pane { display: grid; }
+  #noteEditor { padding: 6px 14px 10px; }
+  .dlg .taak-rij:has(> label input[type^="date"]) { flex-direction: row; }
+}
+
 /* Dialogen */
 .dlg { border: 0; border-radius: 20px; padding: 22px 24px; width: min(620px, 94vw); max-height: 94vh; background: var(--panel); color: var(--text); box-shadow: var(--shadow-l); }
 .dlg[open] { animation: op .18s ease-out; }

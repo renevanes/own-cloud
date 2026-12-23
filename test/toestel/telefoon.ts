@@ -253,6 +253,25 @@ await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", a
   await until("melding met het onderwerp", () => notes().includes("Eerste echte mail"), 30_000);
 });
 
+await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op de melding vinkt hem af", async () => {
+  const at = Date.now() + 75_000;
+  const { id } = await api("POST", "/api/taken", { titel: "Vuilnis buiten zetten", herinnering: at });
+  await reopen();
+  await until("wekker staat", () => sh("dumpsys alarm").includes("nl.eigencloud.app.HERINNERING"), 40_000);
+  sh("input keyevent KEYCODE_HOME");
+  await stopCloud();
+  need(!notes().includes("Vuilnis buiten zetten"), "de herinnering kwam te vroeg");
+  await until("herinnering op het scherm", () => notes().includes("Vuilnis buiten zetten"), Math.max(0, at - Date.now()) + 60_000);
+  console.log(`  herinnering ${Math.round((Date.now() - at) / 1000)} s na het gekozen moment`);
+  await startCloud();
+  sh("cmd statusbar expand-notifications"); await sleep(1500); shot("herinnering");
+  if (!screen().some((n) => /^klaar$/i.test(n.text))) { await tap(/Vuilnis buiten zetten/); }
+  await tap(/^klaar$/i);
+  await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar);
+  await until("melding weg", () => !notes().includes("Vuilnis buiten zetten"), 20_000);
+  sh("cmd statusbar collapse");
+});
+
 if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", async () => {
   adb("install", "-r", ntfy); sh("pm grant io.heckel.ntfy android.permission.POST_NOTIFICATIONS");
   sh("dumpsys deviceidle whitelist +io.heckel.ntfy");
