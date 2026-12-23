@@ -122,8 +122,7 @@ public final class AwsProvider implements Provider {
         return f.format(new Date());
     }
 
-    private static final Pattern NOISE = Pattern.compile("<\\?.*?\\?>|<!--.*?-->", Pattern.DOTALL);
-    private static final Pattern TOKEN = Pattern.compile("<(/?)([\\w:.-]+)[^>]*?(/?)>|([^<]+)");
+    private static final Pattern TOKEN = Pattern.compile("<\\?[\\s\\S]*?\\?>|<!--[\\s\\S]*?-->|<(/?)([\\w:.-]+)[^>]*?(/?)>|([^<]+)");
     private static final Pattern ENTITY = Pattern.compile("&(lt|gt|quot|apos|#x?[0-9a-fA-F]+|amp);");
 
     private static final class Frame {
@@ -160,10 +159,11 @@ public final class AwsProvider implements Provider {
         List<Frame> stack = new ArrayList<>();
         stack.add(new Frame());
         Object root = null;
-        Matcher m = TOKEN.matcher(NOISE.matcher(xml).replaceAll(""));
+        Matcher m = TOKEN.matcher(xml);
         while (m.find()) {
             Frame top = stack.get(stack.size() - 1);
             if (m.group(4) != null) { top.text.append(m.group(4)); continue; }
+            if (m.group(2) == null) continue; // prologue or comment
             boolean close = !m.group(1).isEmpty();
             if (!close) stack.add(new Frame());
             if (close || !m.group(3).isEmpty()) {

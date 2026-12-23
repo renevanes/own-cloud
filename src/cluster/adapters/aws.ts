@@ -58,8 +58,9 @@ export function parseXml(xml: string): any {
     e === "lt" ? "<" : e === "gt" ? ">" : e === "quot" ? '"' : e === "apos" ? "'" : e === "amp" ? "&" : String.fromCodePoint(e[1] === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)));
   const stack: Frame[] = [frame()];
   let root: any = null;
-  for (const m of xml.replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([\w:.-]+)[^>]*?(\/?)>|([^<]+)/g)) {
+  for (const m of xml.matchAll(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<(\/?)([\w:.-]+)[^>]*?(\/?)>|([^<]+)/g)) {
     if (m[4] !== undefined) { stack[stack.length - 1].text += m[4]; continue; }
+    if (!m[2]) continue; // aanhef of commentaar
     if (!m[1]) stack.push(frame());
     if (m[1] || m[3]) {
       if (stack.length < 2) break;
