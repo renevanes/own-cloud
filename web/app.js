@@ -54,9 +54,10 @@ const fmtTime = (ms) => tijd(ms);
 let me = null;
 const isOwner = () => !!me?.owner;
 const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
-  if (loaded.agenda) { cal.calendars = await api("/api/calendars"); loadCalendar(); }
-  if (loaded.fotos) { const rows = await api("/api/albums"); fillAlbums(rows); }
-}, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); } });
+  await features.gezin.refresh();
+  if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
+  if (loaded.fotos) fillAlbums(await api("/api/albums"));
+}, openAlbum: (id) => showAlbum(id), photosChanged: () => loadPhotos(true), tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); } });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -366,7 +367,7 @@ async function loadCalendar() {
   const first = new Date(cal.month);
   const start = new Date(first); start.setDate(1 - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
   const end = new Date(start); end.setDate(start.getDate() + 42);
-  cal.events = await api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`);
+  cal.events = (await api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`)).filter((e) => !features.gezin.hidden(e.calendar_id));
   // Open taken met een datum staan er ook bij (zonder verbinding of tijdens een update gewoon niet).
   cal.tasks = (await api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null))?.items ?? [];
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
@@ -393,10 +394,11 @@ function renderDayList() {
   const ds = new Date(cal.selected); ds.setHours(0, 0, 0, 0);
   const de = new Date(ds); de.setDate(ds.getDate() + 1);
   const evs = cal.events.filter((e) => e.occurrence_start < de.getTime() && e.occurrence_end > ds.getTime());
-  const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
-  $("#dayList").innerHTML = `<h3 style="margin:8px 0 2px">${ds.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</h3>` +
+  const calendar = (id) => cal.calendars.find((c) => c.id === id), color = (id) => calendar(id)?.color || "#3f6f4a";
+  const whose = (id) => { const c = calendar(id); return c?.ownerName ? ` · ${esc(c.name)} van ${esc(c.ownerName)}` : ""; };
+  $("#dayList").innerHTML = `<div class="day-head"><h3>${ds.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</h3><button type="button" class="ghost" data-agendas>${icoon("agenda")}Agenda's</button></div>` +
     (evs.map((e, i) => `<div class="item" data-i="${cal.events.indexOf(e)}" style="border-left-color:${color(e.calendar_id)}">
-      <b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}</small>
+      <b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}${whose(e.calendar_id)}</small>
     </div>`).join("") || `<p class="muted">Geen afspraken</p>`) +
     cal.tasks.filter((t) => t.datum === dagVan(ds)).map((t) => `<a class="item taak" href="#taken/${t.id}">${icoon("taken", "klein")}<b>${esc(t.titel)}</b></a>`).join("");
 }
@@ -412,8 +414,8 @@ function openEvent(ev) {
   const writable = cal.calendars.filter((c) => c.role !== "read");
   $("#calSelect").innerHTML = cal.calendars.filter((c) => c.role !== "read" || c.id === ev?.calendar_id).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   const readOnly = !!ev && cal.calendars.find((c) => c.id === ev.calendar_id)?.role === "read";
-  f.querySelector('button[value="save"]').disabled = readOnly;
-  $("#eventDlgTitle").textContent = ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
+  for (const el of f.elements) if (el.value !== "cancel" && el.type !== "hidden") el.disabled = readOnly;
+  $("#eventDlgTitle").textContent = readOnly ? "Afspraak bekijken" : ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
   $("#deleteEvent").hidden = !ev?.id || readOnly;
   const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
   const end = ev?.end ?? start + 3600e3;
@@ -425,7 +427,7 @@ function openEvent(ev) {
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
   f.elements.rrule.value = ev?.rrule ?? "";
   if (ev?.rrule && !f.elements.rrule.value) { f.elements.rrule.add(new Option("Aangepast: " + ev.rrule, ev.rrule)); f.elements.rrule.value = ev.rrule; }
-  f.elements.calendar_id.value = ev?.calendar_id ?? writable[0]?.id;
+  f.elements.calendar_id.value = ev?.calendar_id ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
   f.elements.reminder_min.value = ev?.reminder_min ?? "";
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   $("#eventDlg").showModal();
@@ -471,6 +473,7 @@ async function initAgenda() {
   $("#calGrid").onclick = (e) => { const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
   $("#calGrid").ondblclick = (e) => { if (e.target.closest(".day")) openEvent(); };
   $("#dayList").onclick = async (e) => {
+    if (e.target.closest("[data-agendas]")) return features.gezin.calendars();
     const it = e.target.closest(".item"); if (!it) return;
     const occ = cal.events[Number(it.dataset.i)];
     const full = await api("/api/events/" + occ.id);
@@ -480,12 +483,14 @@ async function initAgenda() {
   $("#calNext").onclick = () => { cal.month.setMonth(cal.month.getMonth() + 1); loadCalendar(); };
   $("#calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.selected = n; loadCalendar(); };
   $("#newEvent").onclick = () => openEvent();
+  $("#calList").onclick = features.gezin.calendars;
+  features.gezin.refresh();
   loadCalendar();
 }
 
 // ═════════════ FOTO'S ═════════════
 // lijst = waar je doorheen bladert: het raster zelf (items) of de zoekresultaten.
-const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: "", index: -1 };
+const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: null, index: -1 }; // album: het geopende album (rij uit /api/albums), of null
 
 async function loadPhotos(reset = false) {
   if (ph.loading || (ph.done && !reset)) return;
@@ -496,7 +501,7 @@ async function loadPhotos(reset = false) {
   if (features.photos.tag()) p.set("tag", features.photos.tag());
   if (features.photos.person?.()) p.set("person", features.photos.person());
   if (ph.filter) p.set(ph.filter, "1");
-  if (ph.album) p.set("album", ph.album);
+  if (ph.album) p.set("album", ph.album.id);
   const last = ph.items.at(-1);
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
   const rows = await api("/api/photos?" + p);
@@ -511,7 +516,7 @@ async function loadPhotos(reset = false) {
     ph.items.push(r);
   }
   $("#photoGrid").insertAdjacentHTML("beforeend", html);
-  if (!ph.items.length) $("#photoGrid").innerHTML = `<p class="muted">Nog geen foto's. Upload er een paar of importeer je Google Foto's.</p>`;
+  if (!ph.items.length) $("#photoGrid").innerHTML = ph.album && !ph.filter && !features.photos.search() ? `<p class="muted">Dit album is nog leeg.</p>` : `<p class="muted">Nog geen foto's. Upload er een paar of importeer je Google Foto's.</p>`;
   ph.loading = false;
 }
 
@@ -521,6 +526,7 @@ function showPhoto(i) {
   const p = ph.lijst[i], src = `/api/photos/${p.id}/original`;
   $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
   features.photos.annotate(p);
+  $("#pvAlbum").hidden = ph.lijst === ph.items && ph.album?.role === "read";
   $("#pvInfo").textContent = `${fmtFull(p.taken_at)}${p.camera ? " · " + p.camera : ""}${p.description ? " · " + p.description : ""}`;
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
   $("#pvDownload").href = src + "?download=1";
@@ -528,23 +534,42 @@ function showPhoto(i) {
   if (ph.lijst === ph.items && i > ph.items.length - 10) loadPhotos();
 }
 
+/** De albums zijn (opnieuw) opgehaald: het geopende album bijwerken, of sluiten als het weg is of niet meer gedeeld wordt. */
 function fillAlbums(rows) {
-  $("#albumFilter").innerHTML = `<option value="">Alle albums</option>` + rows.map((a) => `<option value="${a.id}">${esc(a.name)} (${a.count})</option>`).join("");
-  $("#albumFilter").value = ph.album;
-  if (ph.album && !$("#albumFilter").value) { ph.album = $("#albumFilter").value = ""; loadPhotos(true); }
+  if (!ph.album) return;
+  ph.album = rows.find((a) => a.id === ph.album.id) ?? null;
+  drawAlbum();
+  if (!ph.album) loadPhotos(true);
+}
+async function showAlbum(id) {
+  ph.album = id ? (await api("/api/albums").catch(() => [])).find((a) => a.id === id) ?? null : null;
+  $("#uploadStatus").textContent = "";
+  drawAlbum(); loadPhotos(true);
+}
+/** De balk boven een geopend album: terug, naam, foto's erbij zetten, delen en meer. */
+function drawAlbum() {
+  const a = ph.album, bar = $("#albumBar");
+  bar.hidden = !a; $("#photoUpload").hidden = a?.role === "read";
+  if (!a) { bar.innerHTML = ""; return; }
+  const sub = features.gezin.from(a);
+  bar.innerHTML = `<button type="button" class="ghost icoonknop" data-album="terug" aria-label="Terug naar al je foto's">${icoon("links")}</button><h2>${esc(a.name)}${sub ? `<small>${esc(sub)}</small>` : ""}</h2>
+    ${a.role === "read" ? "" : `<button type="button" class="ghost" data-album="erbij" aria-label="Foto's toevoegen">${icoon("plus")}<span>Foto's toevoegen</span></button>`}
+    ${a.role === "owner" ? `<button type="button" class="ghost" data-album="delen" aria-label="Album delen">${icoon("delen")}<span>Delen</span></button>` : ""}<button type="button" class="ghost icoonknop" data-album="meer" aria-label="Meer">${icoon("puntjes")}</button>`;
 }
 
 async function uploadFiles(files) {
-  const list = [...files];
+  const list = [...files], album = ph.album;
+  if (album?.role === "read") return; // slepen naar een album dat je alleen mag bekijken
   let done = 0, added = 0, dup = 0;
   for (let i = 0; i < list.length; i += 5) {
     const fd = new FormData();
     for (const f of list.slice(i, i + 5)) { fd.append("lastModified", String(f.lastModified)); fd.append("file", f, f.name); }
-    const res = await api("/api/photos/upload", { method: "POST", body: fd });
+    const res = await api("/api/photos/upload" + (album ? `?album=${album.id}` : ""), { method: "POST", body: fd });
     for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; }
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
   $("#uploadStatus").textContent = `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
+  if (album) await api("/api/albums").then(fillAlbums).catch(() => {});
   loadPhotos(true);
 }
 
@@ -553,6 +578,7 @@ $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
 $("#pvNext").onclick = () => showPhoto(ph.index + 1);
 $("#pvClose").onclick = () => { $("#pvMedia").innerHTML = ""; $("#photoDlg").close(); };
 $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
+$("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
   if (!confirm("Deze foto definitief verwijderen?")) return;
   const p = ph.lijst[ph.index];
@@ -572,10 +598,13 @@ $("#pvMedia").addEventListener("touchend", (e) => { const dx = e.changedTouches[
 
 async function initPhotos() {
   features.photos.tags(); features.photos.onSearch(() => loadPhotos(true));
-  const albums = await api("/api/albums");
-  fillAlbums(albums);
+  features.gezin.refresh();
   $("#photoFilter").onchange = (e) => { ph.filter = e.target.value; loadPhotos(true); };
-  $("#albumFilter").onchange = (e) => { ph.album = e.target.value; loadPhotos(true); };
+  $("#albumButton").onclick = features.gezin.albums;
+  $("#albumBar").onclick = (e) => {
+    const b = e.target.closest("[data-album]")?.dataset.album; if (!b) return;
+    if (b === "terug") showAlbum(null); else if (b === "erbij") features.gezin.pick(ph.album); else if (b === "delen") features.gezin.shareAlbum(ph.album); else features.gezin.album(ph.album);
+  };
   $("#uploadInput").onchange = (e) => uploadFiles(e.target.files);
   $("#photoGrid").onclick = (e) => { const t = e.target.closest(".ph"); if (t) { ph.lijst = ph.items; showPhoto(Number(t.dataset.i)); } };
   new IntersectionObserver((en) => { if (en[0].isIntersecting) loadPhotos(); }, { root: $("#tab-fotos"), rootMargin: "800px" }).observe($("#photoSentinel"));
@@ -817,7 +846,7 @@ function renderMeer() {
       row("Taken", { icon: "taken", href: "#taken" }),
       row("Notities", { icon: "notitie", href: "#notities" }),
       row("Contacten", { icon: "contacten", href: "#contacten" }),
-      sec("delen", "Delen met familie"),
+      has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
       owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
@@ -915,7 +944,7 @@ function showSettings(sec) {
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
   // Elk onderdeel heeft bovenaan een weg terug naar Meer (ook de terugknop van Android gaat daarheen).
   $("#secBack").hidden = sec === "meer";
-  if (sec === "meer") { renderMeer(); telFouten(); }
+  if (sec === "meer") { renderMeer(); telFouten(); const had = features.gezin.invites(); features.gezin.refresh().then(() => { if (features.gezin.invites() !== had && !$('.settings-sec[data-sec="meer"]').hidden) renderMeer(); }); }
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") loadUploads();
@@ -1035,7 +1064,7 @@ function initAccount() {
 async function loadAccount() {
   const a = await api("/api/account").catch(() => null);
   if (!a) return;
-  $("#accountWho").textContent = `${a.address}${a.owner ? " · eigenaar van deze cloud" : ""} · in gebruik: ${fmtBytes(a.storage.total)}`;
+  $("#accountWho").textContent = `${a.address}${a.owner ? " · eigenaar van deze cloud" : ""} · in gebruik: ${fmtBytes(a.storage.total)}${a.limit ? ` van ${fmtBytes(a.limit)}` : ""}`;
   if (document.activeElement !== $("#nameForm").elements.name) $("#nameForm").elements.name.value = a.name;
 }
 
@@ -1084,7 +1113,8 @@ function initUsers() {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: true } });
       } else if (b.dataset.act === "enable") {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });
-      } else if (b.dataset.act === "remove") return removeUser(u);
+      } else if (b.dataset.act === "quota") return features.quota(u, usersData.defaultLimit, loadUsers);
+      else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
     } catch (err) { alert(err.message); }
   };
@@ -1133,8 +1163,9 @@ async function loadUsers() {
           <button class="ghost" data-act="invite" data-id="${u.id}">${u.status === "invited" ? "Nieuwe link" : "Uitnodigingslink"}</button>
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
+        <button class="ghost" data-act="quota" data-id="${u.id}">Opslag instellen</button>
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
-      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
+      <span class="meta"><span${u.limit && u.storage.total >= u.limit * .9 ? ' class="warn-text"' : ""}>In gebruik: ${fmtBytes(u.storage.total)}${u.limit ? ` van ${fmtBytes(u.limit)}` : ""}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");
   if (phoneScreen()) oneOpen($$("#userList details"));
 }

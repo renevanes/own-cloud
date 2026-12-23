@@ -7,10 +7,11 @@ export const string = (maxLength = 1000) => ({ type: "string", maxLength });
 export const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 export const list = (items: unknown, maxItems = 500) => ({ type: "array", items, maxItems });
 const boolean = { type: "boolean" };
-const nullableText = { anyOf: [string(64_000), { type: "null" }] };
+// Geen anyOf: daarbij zet de controle een lege waarde (null) stil om in 0 of "", en wordt "geen herinnering" een herinnering op 0 minuten.
+const nullableText = { ...string(64_000), type: ["string", "null"] };
 const date = integer(-2_208_988_800_000, 7_258_118_400_000);
 const event = { title: string(1000), description: nullableText, location: nullableText, start: date, end: date,
-  calendar_id: integer(1), all_day: boolean, tz: { anyOf: [string(100), { type: "null" }] }, rrule: nullableText, reminder_min: { anyOf: [integer(0, 525600), { type: "null" }] } };
+  calendar_id: integer(1), all_day: boolean, tz: { ...string(100), type: ["string", "null"] }, rrule: nullableText, reminder_min: { ...integer(0, 525600), type: ["integer", "null"] } };
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
   subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1),
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
@@ -26,6 +27,8 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/calendars": { body: object({ name: string(120), color: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" } }, ["name"]) },
   "PATCH /api/calendars/:id": { body: object({ name: { ...string(120), minLength: 1 }, color: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" } }) },
   "POST /api/albums": { body: object({ name: string(120) }, ["name"]) },
+  "PATCH /api/albums/:id": { body: object({ name: string(120) }, ["name"]) },
+  "POST /api/photos/upload": { querystring: object({ album: integer(1) }) },
   "POST /api/albums/:id/photos": { body: object({ photo_ids: list(integer(1)) }, ["photo_ids"]) },
   "PATCH /api/photos/:id": { body: object({ is_favorite: boolean, description: string(64000), taken_at: date }) },
   "POST /api/settings/password": { body: object({ current: string(1024), next: string(1024), code: string(100) }, ["current", "next"]) },

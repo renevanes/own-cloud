@@ -219,7 +219,7 @@ download je je eigen gegevens en originelen, inclusief een controlelijst van all
 Zie [de overgang en functies van 1.17](RELEASE-1.17.md) en [het toegangs- en versleutelingsmodel](TRUST.md).
 
 Iedereen in je cloud heeft een eigen mailadres (`naam@jouwdomein`), wachtwoord, agenda's en foto's. Gebruikers zien
-elkaars gegevens alleen via geaccepteerde gedeelde agenda's of albums. De eerste gebruiker is de eigenaar: die voegt onder **Instellingen → Gebruikers** mensen toe (met
+elkaars gegevens alleen als iemand zelf een agenda, album, map of bestand deelt en de ander dat aanneemt. Per gebruiker is in te stellen hoeveel opslag die krijgt. De eerste gebruiker is de eigenaar: die voegt onder **Instellingen → Gebruikers** mensen toe (met
 een eerste wachtwoord of een uitnodigingslink), zet wachtwoorden opnieuw, schakelt iemand uit of verwijdert iemand
 met al zijn gegevens. Servers, domein, mailinstellingen en Gmail-koppeling blijven bij de eigenaar. Het maximum komt
 uit de instelling `max_users` (leeg of 0 = onbeperkt). Mail naar onbekende adressen op je domein komt zoals altijd

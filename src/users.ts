@@ -129,6 +129,11 @@ export function storageUsage(): Map<number, Usage> {
   return out;
 }
 
+/** Hoeveel iemand mag bewaren, in bytes; 0 = geen limiet. Zonder eigen limiet geldt de standaard van de cloud. */
+export function storageLimit(userId: number): number {
+  return Number(getSetting(`storage_limit:${userId}`) ?? getSetting("storage_limit_bytes") ?? 0) || 0;
+}
+
 // ───────── Uitnodigingen ─────────
 
 export const INVITE_DAYS = 7;
@@ -166,6 +171,7 @@ export function deleteUserData(userId: number) {
   ].map((r) => r.p);
   const counts = db.transaction(() => {
     db.prepare("DELETE FROM resource_shares WHERE owner_id = ? OR member_id = ?").run(userId, userId);
+    db.prepare("DELETE FROM settings WHERE key = ?").run(`storage_limit:${userId}`);
     for (const table of ["file_links", "files", "faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     db.prepare("DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);

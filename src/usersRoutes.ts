@@ -2,11 +2,11 @@
  * Gebruikers beheren (alleen de eigenaar) en je eigen account (iedereen).
  */
 import type { FastifyInstance } from "fastify";
-import { db, setSetting } from "./db.js";
+import { db, getSetting, setSetting } from "./db.js";
 import { hashPassword, checkPasswordRules, requireAuth, requireOwner, setUserPassword, uid } from "./auth.js";
 import {
   INVITE_DAYS, OWNER_ID, countUsers, defaultCalendar, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
-  newInviteCode, sha256, storageUsage, userRow, usersBlocked,
+  newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
 import { publicBase } from "./settingsRoutes.js";
 import { VERSION } from "./version.js";
@@ -35,7 +35,9 @@ export function usersRoutes(app: FastifyInstance) {
         inviteExpires: u.status === "invited" ? rows.get(u.id)?.invite_expires ?? null : null,
         created: rows.get(u.id)?.created ?? null,
         storage: usage.get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 },
+        limit: storageLimit(u.id), ownLimit: getSetting(`storage_limit:${u.id}`) !== undefined,
       })),
+      defaultLimit: Number(getSetting("storage_limit_bytes") ?? 0),
     };
   };
 
@@ -134,7 +136,7 @@ export function usersRoutes(app: FastifyInstance) {
 
   app.get("/api/account", async (req) => {
     const u = getUser(uid(req))!;
-    return { id: u.id, name: u.name, address: u.address, owner: u.owner, storage: storageUsage().get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 } };
+    return { id: u.id, name: u.name, address: u.address, owner: u.owner, storage: storageUsage().get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 }, limit: storageLimit(u.id) };
   });
 
   app.put<{ Body: { name?: string } }>("/api/account", async (req, reply) => {

@@ -106,8 +106,9 @@ export async function drainFaces(limit = 15) {
         if (e instanceof FacesUnavailable) { engineState = "unavailable"; engineCheckedAt = Date.now(); break; }
         error = "Deze foto kon niet worden bekeken";
       }
-      if (!writable() || getUser(p.user_id)?.status !== "active" || !facesEnabled(p.user_id) || !db.prepare("SELECT 1 FROM photos WHERE id=? AND deleted_at IS NULL").get(p.id)) continue;
       if (runtime.enabled && !(await runtime.waitDurable())) break;
+      // Pas na het wachten kijken of het nog mag: zet iemand het intussen uit, dan mag er niets meer bij komen.
+      if (!writable() || getUser(p.user_id)?.status !== "active" || !facesEnabled(p.user_id) || !db.prepare("SELECT 1 FROM photos WHERE id=? AND deleted_at IS NULL").get(p.id)) continue;
       if (faces) storeFaces(p.id, p.user_id, faces);
       else db.prepare("INSERT OR REPLACE INTO face_scans (photo_id, user_id, status, faces, error, updated) VALUES (?,?,'failed',0,?,?)").run(p.id, p.user_id, error ?? null, Date.now());
       done++;
@@ -129,6 +130,8 @@ function personByName(userId: number, name: string): number {
   return (db.prepare("SELECT id FROM face_people WHERE user_id=? AND name=?").get(userId, name) as { id: number }).id;
 }
 
+/** Een losgehaald gezicht begint een eigen groep met een nummer onder nul (zie remove). */
+const clusterId = integer(Number.MIN_SAFE_INTEGER);
 const cleanName = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 
 export function faceRoutes(app: FastifyInstance) {
@@ -162,7 +165,7 @@ export function faceRoutes(app: FastifyInstance) {
   });
 
   /** Gezichten in een groep (om te controleren voor je een naam geeft). */
-  app.get<{ Querystring: { cluster?: number; person?: number } }>("/api/faces/list", { schema: { querystring: object({ cluster: integer(1), person: integer(1) }) } }, async (req, reply) => {
+  app.get<{ Querystring: { cluster?: number; person?: number } }>("/api/faces/list", { schema: { querystring: object({ cluster: clusterId, person: integer(1) }) } }, async (req, reply) => {
     const me = uid(req);
     if (!req.query.cluster === !req.query.person) return reply.code(400).send({ error: "Kies een groep of een persoon" });
     return db.prepare(`SELECT f.id, f.photo_id AS photoId FROM faces f JOIN photos p ON p.id=f.photo_id AND p.deleted_at IS NULL WHERE f.user_id=? AND ${req.query.cluster ? "f.cluster=? AND f.person_id IS NULL" : "f.person_id=?"} ORDER BY p.taken_at DESC LIMIT 200`)
@@ -194,7 +197,7 @@ export function faceRoutes(app: FastifyInstance) {
 
   /** Naam geven aan een groep of één gezicht. Dezelfde naam als een bestaande persoon voegt ze samen. */
   app.post<{ Body: { name: string; cluster?: number; face?: number } }>("/api/faces/name", {
-    schema: { body: object({ name: { ...string(80), minLength: 1 }, cluster: integer(1), face: integer(1) }, ["name"]) },
+    schema: { body: object({ name: { ...string(80), minLength: 1 }, cluster: clusterId, face: integer(1) }, ["name"]) },
   }, async (req, reply) => {
     const me = uid(req), name = cleanName(req.body.name);
     if (!name || !req.body.cluster === !req.body.face) return reply.code(400).send({ error: "Geef een naam en kies een groep of gezicht" });

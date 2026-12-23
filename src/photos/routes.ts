@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile } from "./store.js";
 import { ensureLocal } from "../blobs.js";
-import { accessiblePhoto, resourceAccess } from "../sharing.js";
+import { accessiblePhoto, resourceAccess, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
@@ -58,8 +58,9 @@ export function photoRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/photos/:id", async (req, reply) => {
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare(`SELECT ${LIST_COLS}, size FROM photos WHERE id = ?`).get(req.params.id) : null;
     if (!p) return reply.code(404).send({ error: "Niet gevonden" });
-    const albums = db.prepare("SELECT a.id, a.name FROM albums a JOIN album_photos ap ON ap.album_id = a.id WHERE ap.photo_id = ? AND a.user_id = ?").all(req.params.id, uid(req));
-    return { ...p, albums };
+    const albums = db.prepare("SELECT a.id, a.name FROM albums a JOIN album_photos ap ON ap.album_id = a.id WHERE ap.photo_id = ?").all(req.params.id) as { id: number; name: string }[];
+    const own = !!db.prepare("SELECT 1 FROM photos WHERE id = ? AND user_id = ?").get(req.params.id, uid(req));
+    return { ...p, own, albums: albums.filter((a) => resourceAccess("album", a.id, uid(req))) };
   });
 
   app.get<{ Params: { id: string } }>("/api/photos/:id/thumb", async (req, reply) => {
@@ -77,9 +78,12 @@ export function photoRoutes(app: FastifyInstance) {
     return sendFileRange(req, reply, file, p.mime);
   });
 
-  /** Upload (multipart, meerdere bestanden). */
-  app.post("/api/photos/upload", async (req) => {
-    const userId = uid(req);
+  const addToAlbum = db.prepare("INSERT OR IGNORE INTO album_photos (album_id, photo_id) SELECT ?, id FROM photos WHERE id = ? AND user_id = ? AND deleted_at IS NULL");
+
+  /** Upload (multipart, meerdere bestanden). Met ?album= komen ze ook meteen in dat album. */
+  app.post<{ Querystring: { album?: number } }>("/api/photos/upload", async (req, reply) => {
+    const userId = uid(req), album = req.query.album;
+    if (album && !resourceAccess("album", album, userId, true)) return reply.code(404).send({ error: "In dit album kun je geen foto's zetten" });
     const results: { filename: string; id?: number; duplicate?: boolean; error?: string }[] = [];
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "upload-"));
     try {
@@ -94,6 +98,8 @@ export function photoRoutes(app: FastifyInstance) {
         if (lastModified > 0) fs.utimesSync(tmp, lastModified / 1000, lastModified / 1000);
         try {
           const r = await addPhotoFromFile(tmp, { filename: part.filename }, { move: true, userId, reserved: true });
+          // Opnieuw kijken: het delen kan tijdens een lange upload gestopt zijn.
+          if (album && resourceAccess("album", album, userId, true)) addToAlbum.run(album, r.id, userId);
           results.push({ filename: part.filename, ...r });
         } catch (e) {
           results.push({ filename: part.filename, error: (e as Error).message });
@@ -129,10 +135,10 @@ export function photoRoutes(app: FastifyInstance) {
 
   // ── Albums ──
   app.get("/api/albums", async (req) =>
-    db.prepare(`SELECT a.id, a.name, a.user_id AS ownerId, CASE WHEN a.user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') END AS role, COUNT(p.id) AS count,
+    withSharing("album", db.prepare(`SELECT a.id, a.name, a.user_id AS ownerId, CASE WHEN a.user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') END AS role, COUNT(p.id) AS count,
       (SELECT ap2.photo_id FROM album_photos ap2 JOIN photos p2 ON p2.id=ap2.photo_id WHERE ap2.album_id=a.id AND p2.deleted_at IS NULL ORDER BY p2.taken_at DESC LIMIT 1) AS cover_id
       FROM albums a LEFT JOIN album_photos ap ON ap.album_id=a.id LEFT JOIN photos p ON p.id=ap.photo_id AND p.deleted_at IS NULL
-      WHERE a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') GROUP BY a.id ORDER BY a.name`).all(uid(req), uid(req), uid(req), uid(req)));
+      WHERE a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') GROUP BY a.id ORDER BY a.name COLLATE NOCASE, a.id`).all(uid(req), uid(req), uid(req), uid(req)) as { id: number; ownerId: number }[], uid(req)));
 
   app.post<{ Body: { name: string } }>("/api/albums", async (req, reply) => {
     const name = String(req.body?.name ?? "").trim();
@@ -141,13 +147,18 @@ export function photoRoutes(app: FastifyInstance) {
     return db.prepare("SELECT id, name FROM albums WHERE name = ? AND user_id = ?").get(name, uid(req));
   });
 
-  const ownAlbum = (userId: number, id: unknown) => !!db.prepare("SELECT 1 FROM albums WHERE id = ? AND user_id = ?").get(id, userId);
+  app.patch<{ Params: { id: string }; Body: { name: string } }>("/api/albums/:id", async (req, reply) => {
+    const name = req.body.name.trim(), me = uid(req);
+    if (!name) return reply.code(400).send({ error: "Geef het album een naam" });
+    if (db.prepare("SELECT 1 FROM albums WHERE name = ? AND user_id = ? AND id != ?").get(name, me, req.params.id)) return reply.code(409).send({ error: "Je hebt al een album met deze naam" });
+    const r = db.prepare("UPDATE albums SET name = ? WHERE id = ? AND user_id = ?").run(name, req.params.id, me);
+    return r.changes ? { ok: true } : reply.code(404).send({ error: "Niet gevonden" });
+  });
 
   app.post<{ Params: { id: string }; Body: { photo_ids: number[] } }>("/api/albums/:id/photos", async (req, reply) => {
     const me = uid(req);
     if (!resourceAccess("album", req.params.id, me, true)) return reply.code(404).send({ error: "Niet gevonden" });
-    const ins = db.prepare("INSERT OR IGNORE INTO album_photos (album_id, photo_id) SELECT ?, id FROM photos WHERE id = ? AND user_id = ?");
-    db.transaction(() => { for (const pid of req.body?.photo_ids ?? []) ins.run(req.params.id, pid, me); })();
+    db.transaction(() => { for (const pid of req.body?.photo_ids ?? []) addToAlbum.run(req.params.id, pid, me); })();
     return { ok: true };
   });
 

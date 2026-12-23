@@ -1,5 +1,33 @@
 import { icoon } from "/shared/iconen.js";
 
+const RECHTEN = {
+  file: ["Alleen kijken", "Samen wijzigen"], calendar: ["Alleen bekijken", "Samen wijzigen"], album: ["Alleen bekijken", "Ook foto's toevoegen"],
+};
+
+/**
+ * Delen met mensen in dezelfde cloud: wie erbij kan, iemand uitnodigen en het delen stoppen. Voor een bestand of map ("file"),
+ * een agenda ("calendar") of een album ("album"); `samen` = mag de ander ook wijzigen.
+ */
+export function createMensen({ api, esc, me, dialog, open, changed }) {
+  const $ = (s) => dialog.querySelector(s), error = (err) => { $(".error").textContent = err.message; };
+  return async function people({ kind, id, naam, samen = true }) {
+    const [all, everyone] = await Promise.all([api("/api/sharing"), api("/api/sharing/people")]);
+    const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.owner_id === me().id), [read, write] = RECHTEN[kind];
+    const others = everyone.filter((p) => !now.some((s) => s.member_id === p.id && s.status !== "declined"));
+    const state = { invited: ", nog niet aangenomen", declined: ", afgewezen" };
+    open(`<div class="row"><h3 class="grow">Delen met iemand in je cloud</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
+      <ul class="files-acts">${now.map((s) => `<li class="deel-rij"><span class="grow"><b>${esc(s.member ?? "Onbekend")}</b><small>${esc((s.role === "write" ? write : read) + (state[s.status] ?? ""))}</small></span><button type="button" class="ghost danger" data-weg="${esc(s.id)}">${s.status === "accepted" ? "Stoppen" : "Intrekken"}</button></li>`).join("")}</ul>
+      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${esc(p.address)})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
+        : `<p>${everyone.length ? "Je deelt dit al met iedereen in je cloud." : `Er is nog niemand anders in je cloud.${me().owner ? "" : " De eigenaar kan iemand toevoegen."}`}</p><p class="error" role="alert"></p>${everyone.length || !me().owner ? "" : '<div class="row"><span class="grow"></span><a class="btn primary" href="#instellingen/gebruikers" data-close>Iemand toevoegen</a></div>'}`}`);
+    const again = () => people({ kind, id, naam, samen });
+    const form = $("form"); if (form) form.onsubmit = async (e) => {
+      e.preventDefault(); const el = e.target.elements;
+      try { await api("/api/sharing", { method: "POST", body: { kind, resourceId: id, member: el.member.value, role: el.role.value } }); changed(); await again(); } catch (err) { error(err); }
+    };
+    $("ul").onclick = async (e) => { const share = e.target.closest("[data-weg]")?.dataset.weg; if (share) try { await api(`/api/sharing/${share}`, { method: "DELETE" }); changed(); await again(); } catch (err) { error(err); } };
+  };
+}
+
 /** Het venster "Delen" bij een bestand of map: met iemand in je cloud, of met een link (src/bestanden/delen.ts). */
 export function createDelen({ api, esc, me, dialog, open, changed }) {
   const $ = (s) => dialog.querySelector(s);
@@ -8,21 +36,12 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   const row = (name, small, id, label) => `<li class="deel-rij"><span class="grow"><b>${esc(name)}</b><small>${esc(small)}</small></span><button type="button" class="ghost danger" data-weg="${esc(id)}">${label}</button></li>`;
   const error = (err) => { $(".error").textContent = err.message; };
 
+  const people = createMensen({ api, esc, me, dialog, open, changed });
+
   function start(f) {
     open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
       <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li></ul><p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links : people)(f).catch(error); };
-  }
-
-  async function people(f) {
-    const { mensen } = await api(`/api/bestanden/${f.id}/delen`);
-    open(`${head(f, "Delen met iemand in je cloud")}<ul class="files-acts">${mensen.map((m) => row(m.naam, `${m.schrijven ? "Samen wijzigen" : "Alleen kijken"}${m.status === "invited" ? ", nog niet aangenomen" : m.status === "declined" ? ", afgewezen" : ""}`, m.id, "Intrekken")).join("")}</ul>
-      <form><label>Mailadres van de ander<input name="member" required maxlength="320" autocomplete="off" autocapitalize="none"></label><label>Wat mag die persoon?<select name="role"><option value="read">Alleen kijken</option>${f.isMap ? '<option value="write">Samen wijzigen</option>' : ""}</select></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`);
-    $("form").onsubmit = async (e) => {
-      e.preventDefault(); const el = e.target.elements;
-      try { await api("/api/sharing", { method: "POST", body: { kind: "file", resourceId: f.id, member: el.member.value.trim(), role: el.role.value } }); changed(); await people(f); } catch (err) { error(err); }
-    };
-    $("ul").onclick = async (e) => { const id = e.target.closest("[data-weg]")?.dataset.weg; if (id) try { await api(`/api/sharing/${id}`, { method: "DELETE" }); changed(); await people(f); } catch (err) { error(err); } };
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : people({ kind: "file", id: f.id, naam: f.naam, samen: f.isMap })).catch(error); };
   }
 
   async function links(f) {
