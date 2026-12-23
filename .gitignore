@@ -11,6 +11,7 @@ android/signing/*.jks
 android/signing/*.keystore
 android/signing/*.p12
 android/signing/*.pfx
+android/signing/**/*.pk8
 android/signing/signing.properties
 playwright-report/
 test-results/

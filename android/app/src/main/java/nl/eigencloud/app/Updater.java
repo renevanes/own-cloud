@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.content.pm.Signature;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
@@ -22,7 +21,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
-import java.util.Arrays;
 import java.util.Map;
 
 import nl.eigencloud.core.Bytes;
@@ -255,16 +253,6 @@ final class Updater {
         return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
-    @SuppressWarnings("deprecation")
-    private static Signature[] signatures(PackageInfo p) {
-        if (p == null) return null;
-        if (Build.VERSION.SDK_INT >= 28) return p.signingInfo == null ? null : p.signingInfo.getApkContentsSigners();
-        return p.signatures;
-    }
-
-    @SuppressWarnings("deprecation")
-    private static int sigFlag() { return Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES; }
-
     /** Downloadt, controleert en installeert {@code r}. Gooit een IOException met een Nederlandse uitleg. */
     static void install(Context c, Release r) throws IOException {
         File dir = new File(c.getCacheDir(), "update");
@@ -277,11 +265,11 @@ final class Updater {
         else download(token(), r.apkDigest, apk, max);
         PackageManager pm = c.getPackageManager();
         PackageInfo mine, theirs;
-        try { mine = pm.getPackageInfo(c.getPackageName(), sigFlag()); } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
-        theirs = pm.getPackageArchiveInfo(apk.getPath(), sigFlag());
+        try { mine = pm.getPackageInfo(c.getPackageName(), Ondertekening.vlag()); } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
+        theirs = pm.getPackageArchiveInfo(apk.getPath(), Ondertekening.vlag());
         if (theirs == null || !c.getPackageName().equals(theirs.packageName)) throw new IOException("De download is geen Eigen Cloud-app");
-        if (!Arrays.equals(signatures(mine), signatures(theirs))) {
-            throw new IOException("De nieuwe versie is met een andere sleutel ondertekend. Verwijder de app één keer en installeer de nieuwe versie handmatig.");
+        if (!Ondertekening.zelfdeMaker(mine, theirs)) {
+            throw new IOException("De nieuwe versie heeft een andere handtekening dan deze app en is daarom niet geïnstalleerd.");
         }
         PackageInstaller pi = pm.getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
