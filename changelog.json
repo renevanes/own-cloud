@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.67",
+    "date": "2026-12-23",
+    "changes": [
+      "Eén zoekbalk voor alles: zoek tegelijk in je mail, agenda, contacten, foto's en bestanden. Op je telefoon zit Zoeken bovenaan elk scherm, op de computer in de balk links (of druk op Ctrl+K).",
+      "Zoeken vindt ook wat anderen met je delen, en je hoeft niet op accenten of hoofdletters te letten.",
+      "Met de terugknop ga je van een gevonden bericht, afspraak, foto of bestand zo terug naar je zoekresultaten."
+    ]
+  },
+  {
     "version": "1.66",
     "date": "2026-12-23",
     "changes": [

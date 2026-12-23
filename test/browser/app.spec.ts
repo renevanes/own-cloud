@@ -85,6 +85,33 @@ test("face recognition: switch it on under Personen, name a group, and find the 
   expect(errors).toEqual([]);
 });
 
+test("face recognition on a phone: short screen, pages, and a half typed name survives while photos are being looked at", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 780 });
+  await request.post("/__test/faces");
+  await page.locator(".tabs [data-tab=fotos]").click(); await page.locator("#facesButton").click();
+  const dlg = page.locator("#facesDialog");
+  await dlg.locator("[data-enable]").click(); await expect(dlg.locator("#faceProgress")).toBeVisible();
+  await request.post("/__test/drain-faces"); await request.post("/__test/many-faces");
+  await dlg.locator("[data-close]").click(); await page.locator("#facesButton").click();
+  await expect(dlg.locator(".face-name")).toHaveCount(4);
+  await expect(dlg.locator(".face-pager")).toContainText("1 van 3");
+  expect(await dlg.evaluate((d) => d.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.3);
+  await dlg.locator(".face-pager button", { hasText: "Volgende" }).click();
+  await expect(dlg.locator(".face-pager")).toContainText("2 van 3");
+  await dlg.locator(".face-name input").first().fill("An");
+  await page.locator("#facesDialog h2").click(); // het veld is niet meer actief, de tekst staat er nog
+  await page.waitForResponse((r) => r.url().endsWith("/api/faces"), { timeout: 8000 });
+  await expect(dlg.locator(".face-name input").first()).toHaveValue("An");
+  await dlg.locator("[data-check]").first().click();
+  await expect(dlg.locator("h2")).toHaveText("Gezichten in deze groep");
+  await dlg.locator("[data-remove]").first().click(); await expect(dlg.locator("[data-remove]")).toHaveCount(1);
+  await dlg.locator("[data-back]").click(); await expect(dlg.locator("h2")).toHaveText("Personen");
+  await dlg.locator("summary", { hasText: "Uitzetten" }).click(); await expect(dlg.locator("[data-disable]")).toBeVisible();
+  await expect(dlg.locator(".face-name").first()).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test("Meer: one grouped list on a phone, every part opens with a way back, and the tabs sit at the bottom", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -119,7 +146,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
 test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const lang: string[] = [];
-  for (const hash of ["nodes", "bestanden", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak"]) {
+  for (const hash of ["zoeken", "nodes", "bestanden", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak"]) {
     await page.goto(`/#${hash}`); await page.waitForTimeout(400);
     const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
     if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);

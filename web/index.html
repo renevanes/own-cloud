@@ -44,11 +44,12 @@
   </section>
 
   <div id="app" hidden>
-    <button type="button" class="versie versie-boven" data-versie hidden></button>
+    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a></div>
     <header class="topbar">
       <i data-merk></i>
       <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
+        <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
         <button data-tab="mail" class="active"><i data-icoon="mail"></i><span>Mail</span></button>
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
         <button data-tab="fotos"><i data-icoon="foto"></i><span>Foto's</span></button>
@@ -67,6 +68,16 @@
         <label>Naam<input name="name" required maxlength="1000"></label><label>E-mailadres<input name="email" type="email" maxlength="320"></label><label>Telefoon<input name="phone" type="tel" maxlength="100"></label>
         <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div>
       </form><p id="contactMessage" role="status"></p><ul id="contactList" class="feature-list"></ul>
+    </main>
+
+    <!-- ZOEKEN IN ALLES -->
+    <main id="tab-zoeken" class="tab" hidden>
+      <form id="zoekForm" role="search"><input type="search" id="zoekQ" placeholder="Zoeken in alles" aria-label="Zoeken in alles" maxlength="200" autocomplete="off" enterkeyhint="search"></form>
+      <div id="zoekSoorten" class="zoek-soorten" role="group" aria-label="Waarin zoeken" hidden></div>
+      <p id="zoekStatus" class="muted" role="status" hidden></p>
+      <p id="zoekUitleg" class="muted">Zoek in je mail, agenda, contacten, foto's en bestanden tegelijk. Ook in wat anderen met je delen.</p>
+      <div id="zoekLijst"></div>
+      <div class="files-pager" id="zoekPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>
 
     <!-- MAIL -->

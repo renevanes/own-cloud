@@ -13,7 +13,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { addPhotoFromFile } = await import("../src/photos/store.js");
-const { drainFaces, setFaceEngine } = await import("../src/photos/faces/index.js");
+const { drainFaces, eraseFaces, setFaceEngine } = await import("../src/photos/faces/index.js");
 const { onnxEngine, cosine, modelDir, MODEL_FILES } = await import("../src/photos/faces/engine.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, member: string;
@@ -100,6 +100,43 @@ test("face recognition stays off until switched on, groups similar faces, names 
   for (const t of ["faces", "face_scans", "face_people"]) assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n, 0, t);
   assert.equal(await drainFaces(), 0);
   void blue2;
+});
+
+test("someone taken out of a group can form a group of their own that you can name", async () => {
+  ok(await call("PUT", "/api/faces/settings", { enabled: true }));
+  await drainFaces();
+  const all = ok(await call("GET", "/api/faces"));
+  const row = ok(await call("GET", `/api/faces/list?cluster=${all.groups[0].cluster}`))[0];
+  ok(await call("POST", `/api/faces/${row.id}/remove`, {}));
+  // Een ander gezicht komt bij het losgehaalde gezicht: samen zijn ze een groep van twee.
+  const other = db.prepare("SELECT id FROM faces WHERE id<>? AND cluster=?").get(row.id, all.groups[0].cluster) as { id: number };
+  db.prepare("UPDATE faces SET cluster=(SELECT cluster FROM faces WHERE id=?) WHERE id=?").run(row.id, other.id);
+  const own = (db.prepare("SELECT cluster FROM faces WHERE id=?").get(row.id) as { cluster: number }).cluster;
+  assert.ok(ok(await call("GET", "/api/faces")).groups.some((g: any) => g.cluster === own));
+  assert.equal(ok(await call("GET", `/api/faces/list?cluster=${own}`)).length, 2);
+  ok(await call("POST", "/api/faces/name", { cluster: own, name: "Carla" }));
+  ok(await call("PUT", "/api/faces/settings", { enabled: false }));
+});
+
+test("switching off while a photo is being looked at leaves nothing behind", async () => {
+  await photo({ r: 210, g: 40, b: 10 });
+  ok(await call("PUT", "/api/faces/settings", { enabled: false }));
+  ok(await call("PUT", "/api/faces/settings", { enabled: true }));
+  const { runtime } = await import("../src/cluster/runtime.js");
+  const enabled = Object.getOwnPropertyDescriptor(runtime, "enabled"), wait = runtime.waitDurable;
+  let switched = false;
+  // Uitzetten precies terwijl de cloud wacht tot alles op de andere server staat.
+  Object.defineProperty(runtime, "enabled", { value: true, configurable: true, writable: true });
+  (runtime as any).waitDurable = async () => {
+    if (!switched) { switched = true; eraseFaces(1); db.prepare("UPDATE face_users SET enabled=0").run(); }
+    return true;
+  };
+  try { await drainFaces(1); } finally {
+    if (enabled) Object.defineProperty(runtime, "enabled", enabled); else delete (runtime as any).enabled;
+    runtime.waitDurable = wait;
+  }
+  assert.ok(switched);
+  for (const t of ["faces", "face_scans"]) assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n, 0, t);
 });
 
 const models = Object.values(MODEL_FILES).every((f) => fs.existsSync(path.join(modelDir(), f)));

@@ -39,12 +39,18 @@ export function createContacts({ api, esc }) {
       form.reset(); edit(false); status.textContent = r.queued ? "Wijziging staat op dit apparaat in de wachtrij." : "Contact opgeslagen."; load();
     } catch (err) { status.textContent = err.message; }
   };
+  const bewerk = (c) => { for (const key of ["id", "revision", "name", "email", "phone"]) form.elements[key].value = c[key] ?? ""; edit(true); form.elements.name.focus(); };
+  /** Vanuit zoeken: haal de nieuwste versie op en open dit contact. */
+  async function open(id) {
+    await load(); const c = rows.find((r) => r.id === id);
+    if (c) bewerk(c); else status.textContent = "Dit contact bestaat niet meer.";
+  }
   root.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const c = rows.find((r) => r.id === (b.dataset.edit ?? b.dataset.delete)); if (!c) return;
-    if (b.dataset.edit) { for (const key of ["id", "revision", "name", "email", "phone"]) form.elements[key].value = c[key] ?? ""; edit(true); form.elements.name.focus(); }
+    if (b.dataset.edit) bewerk(c);
     if (b.dataset.delete && confirm(`Contact ${c.name} verwijderen?`)) try { await api(`/api/contacts/${c.id}`, { method: "DELETE", headers: { "If-Match": `"contact-${c.id}-${c.revision}"` } }); load(); } catch (err) { status.textContent = err.message; }
   };
   form.querySelector("[type=reset]").addEventListener("click", () => edit(false));
   form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; }); };
-  return { load };
+  return { load, open };
 }
