@@ -85,7 +85,7 @@ test("offline bewaren: zonder verbinding te openen, en weg zodra het in je cloud
 test("delen: een map met iemand in je cloud en een link met wachtwoord voor iemand zonder account", async ({ page, browser }) => {
   await page.evaluate(async () => { const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false }) }); if (!r.ok) throw new Error(await r.text()); });
   await page.locator("#filesNew").click(); await page.locator(".files-dlg input").fill("Vakantie"); await page.locator(".files-dlg button.primary").click();
-  await row(page, "Vakantie").click(); await put(page, { name: "route.txt", mimeType: "text/plain", buffer: Buffer.from("naar het zuiden") }); await page.locator("#filesUp").click();
+  await row(page, "Vakantie").click(); await expect(page.locator("#filesTitle")).toHaveText("Vakantie"); await put(page, { name: "route.txt", mimeType: "text/plain", buffer: Buffer.from("naar het zuiden") }); await page.locator("#filesUp").click();
   const dlg = page.locator(".files-dlg");
   await more(page, "Vakantie", "Delen"); await dlg.getByText("Met iemand in je cloud").click(); await dlg.locator("[name=member]").fill("sanne"); await dlg.getByText("Uitnodigen").click();
   await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
