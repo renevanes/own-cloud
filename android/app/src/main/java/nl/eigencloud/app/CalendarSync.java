@@ -243,7 +243,8 @@ final class CalendarSync {
             if (e == null || Json.num(e, "occurrence_start") == null || Json.num(e, "occurrence_end") == null) continue;
             String key = Json.jsString(e.get("id")) + ":" + Json.jsString(e.get("occurrence_start"));
             if (busy.contains(key)) continue;
-            String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("t", e.get("title"), "l", e.get("location"), "d", e.get("description"),
+            // "v" ophogen = alle rijen één keer opnieuw zetten (2: met _SYNC_ID en altijd een plaats).
+            String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("v", 2, "t", e.get("title"), "l", e.get("location"), "d", e.get("description"),
                     "s", e.get("occurrence_start"), "e", e.get("occurrence_end"), "a", e.get("all_day"), "r", e.get("reminder_min"))))).substring(0, 16);
             long[] existing = have.remove(key);
             if (existing != null && hash.equals(haveHash.get(key))) continue;
@@ -252,7 +253,8 @@ final class CalendarSync {
             ContentValues v = new ContentValues();
             v.put(CalendarContract.Events.CALENDAR_ID, cal);
             v.put(CalendarContract.Events.TITLE, Json.jsString(e.get("title")));
-            if (e.get("location") != null) v.put(CalendarContract.Events.EVENT_LOCATION, Json.jsString(e.get("location")));
+            // Nooit leeg laten (NULL): de agenda-app van kaal Android loopt daarop vast bij een herinnering.
+            v.put(CalendarContract.Events.EVENT_LOCATION, e.get("location") == null ? "" : Json.jsString(e.get("location")));
             if (e.get("description") != null) v.put(CalendarContract.Events.DESCRIPTION, Json.jsString(e.get("description")));
             v.put(CalendarContract.Events.DTSTART, Json.num(e, "occurrence_start").longValue());
             v.put(CalendarContract.Events.DTEND, Json.num(e, "occurrence_end").longValue());
@@ -261,6 +263,8 @@ final class CalendarSync {
             v.put(CalendarContract.Events.EVENT_TIMEZONE, allDay ? "UTC" : TimeZone.getDefault().getID());
             Number rem = Json.num(e, "reminder_min");
             v.put(CalendarContract.Events.HAS_ALARM, rem != null ? 1 : 0);
+            // Zonder _SYNC_ID wist Android een verwijderde afspraak spoorloos, en zetten wij hem de volgende ronde terug.
+            v.put(CalendarContract.Events._SYNC_ID, key);
             v.put(CalendarContract.Events.SYNC_DATA1, key);
             v.put(CalendarContract.Events.SYNC_DATA2, hash);
             v.put(CalendarContract.Events.SYNC_DATA3, e.get("rrule") != null && !Json.jsString(e.get("rrule")).isEmpty() ? "r" : "");
