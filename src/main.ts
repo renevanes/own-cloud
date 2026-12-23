@@ -113,6 +113,10 @@ async function main() {
     const gmailTick = () => { if ((getSetting("gmail_mode") ?? "uit") !== "uit") tickGmail(); };
     setInterval(gmailTick, 60_000).unref();
     setTimeout(gmailTick, 5_000).unref();
+    // Andere postvakken kopiëren: elke minuut kijken wie er aan de beurt is.
+    const { tickKopie } = await import("./mail/kopie.js");
+    setInterval(tickKopie, 60_000).unref();
+    setTimeout(tickKopie, 5_000).unref();
     return;
   }
 

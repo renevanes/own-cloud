@@ -67,6 +67,9 @@ en `kern/OVERSTAPPEN.md`.
 - **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
   routes en exact dezelfde JSON, want beide gebruiken `web-console/console.js`. Gedeelde formaten staan in de
   golden-tests (`scripts/golden.ts` ↔ `FormatsGoldenTest.java`).
+- **Meldingen** lopen altijd via `src/meldingen`: meld een nieuwe soort aan met `registreerSoort({ id: "onderdeel.wat", … })`
+  (`soorten.ts`) en roep daarna `meld(userId, "onderdeel.wat", { titel, tekst, link, sleutel })` aan. Instelscherm, lijst,
+  telefoon, computer, stille uren en pauze werken dan vanzelf. Stuur zelf geen push en geen mail om iets te melden.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API
