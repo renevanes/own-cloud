@@ -1,0 +1,230 @@
+import { icoon } from "/shared/iconen.js";
+import { bytes } from "/shared/weergave.js";
+import { foldSections } from "./fold.js";
+import { melding } from "./melding.js";
+import { opdracht } from "./opdracht.js";
+import { wanneer } from "./vandaag.js";
+
+const NAAM = { telefoon: "Op deze telefoon", cloud: "In je cloud" };
+const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Namen van bestanden", "map"] };
+const LENGTE = { kort: "Kort", normaal: "Gewoon", uitgebreid: "Uitgebreid" };
+const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Zet morgen 15 uur tandarts in mijn agenda"];
+const BEWAAR = "assistentPlek";
+
+/**
+ * De eigen AI-assistent (src/assistent). Het model draait op deze telefoon (alleen in de app) of op je eigen server. In beide
+ * gevallen zoekt je cloud eerst op wat bij de vraag past. Het gesprek staat alleen in dit scherm en wordt nergens bewaard.
+ */
+export function createAssistent({ api, esc, section, vandaag, openers }) {
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-assistent"), gesprek = $("#aiGesprek"), form = $("#aiForm"), veld = form.elements.vraag, plekKeuze = $("#aiPlek");
+  const root = section("assistent", "Assistent"), fold = { open: null }, app = typeof window.EigenPhone?.aiInfo === "function" ? window.EigenPhone : null;
+  const st = { cloud: null, fout: "", beurten: [], bezig: null, nr: Math.floor(Math.random() * 1e9) };
+
+  // ───────── Waar kan hij nadenken? ─────────
+  const telefoon = () => { try { return JSON.parse(app?.aiInfo() ?? "null"); } catch { return null; } };
+  const telModel = (t = telefoon()) => t?.kan ? t.modellen.find((m) => m.id === t.gekozen && m.stand === "klaar") ?? t.modellen.find((m) => m.stand === "klaar") : null;
+  const cloudKlaar = () => st.cloud?.cloud.stand === "klaar";
+  const plekken = () => [...(telModel() ? ["telefoon"] : []), ...(cloudKlaar() ? ["cloud"] : [])];
+  /** Jouw keuze; anders de telefoon als daar een model staat, want die hoeft niets te delen met je mail en is meestal sneller. */
+  const plek = () => { const p = plekken(), wil = localStorage.getItem(BEWAAR); return p.includes(wil) ? wil : p[0] ?? null; };
+
+  async function laad() { try { st.cloud = await api("/api/assistent"); st.fout = ""; } catch (e) { st.fout = e.status === 404 ? "Je servers worden nog bijgewerkt. De assistent kan daarna." : e.message; } }
+  const bezigMetOphalen = () => st.cloud?.cloud.stand === "ophalen" || telefoon()?.modellen?.some((m) => ["ophalen", "controle", "wacht"].includes(m.stand));
+
+  // ───────── Tekenen ─────────
+  const voortgang = (naam, deel, tekst) => `<div class="ai-kaart"><p><b>${esc(naam)}</b><br><small class="muted">${esc(tekst)}</small></p><div class="ai-balk"><i style="width:${Math.round((deel || 0) * 100)}%"></i></div></div>`;
+  const telTekst = (m) => (m.stand === "wacht" ? "Wacht op wifi" : m.stand === "controle" ? "Wordt gecontroleerd" : `Wordt opgehaald, ${Math.floor((m.deel || 0) * 100)}%`);
+  const cloudTekst = (c) => (c.controle ? "Wordt gecontroleerd" : `Wordt opgehaald, ${Math.floor((c.deel || 0) * 100)}%`);
+
+  function begin() {
+    const t = telefoon(), c = st.cloud;
+    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+    const m = t?.kan && t.modellen.find((x) => x.id === t.aanrader), s = c?.eigenaar && c.modellen.find((x) => x.id === c.aanrader), loopt = [
+      ...(t?.modellen ?? []).filter((x) => ["ophalen", "controle", "wacht"].includes(x.stand)).map((x) => voortgang(NAAM.telefoon, x.deel, telTekst(x))),
+      ...(c?.cloud.stand === "ophalen" ? [voortgang(NAAM.cloud, c.cloud.deel, cloudTekst(c.cloud))] : [])];
+    const mis = [t?.modellen?.find((x) => x.stand === "fout")?.fout, c?.cloud.fout, st.fout].filter(Boolean);
+    const knoppen = loopt.length ? "" : [m ? `<button type="button" class="primary" data-haal="telefoon">Op deze telefoon zetten (${bytes(m.grootte)})</button>` : "", s ? `<button type="button" class="${m ? "ghost" : "primary"}" data-haal="cloud">In je cloud zetten (${bytes(s.grootte)})</button>` : ""].join("");
+    return `<div class="ai-begin">${icoon("assistent")}<h3>Je eigen assistent</h3>
+      <p class="muted">Stel vragen over je agenda, taken, mail en notities. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.</p>
+      ${loopt.join("")}${mis.map((x) => `<p class="error">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
+  }
+
+  /** Vet en opsommingen, verder gewone tekst: geen links of plaatjes, ook niet als die in een mail stonden. */
+  const opmaak = (t) => esc(t.trim()).replace(/^#+ +/gm, "").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^( *)[*-] +/gm, "$1• ");
+  function beurt(b, i) {
+    if (b.kaart) return `<div class="ai-ik">${esc(b.vraag)}</div>${kaart(b, i)}`;
+    const wacht = b === st.bezig && !b.antwoord ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
+    const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(SOORT[r.soort][1])}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
+    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${bron}</div>`;
+  }
+  function kaart(b, i) {
+    const p = b.kaart, notitie = p.soort === "notitie", w = notitie ? "" : wanneer(p);
+    if (b.gedaan) return `<div class="ai-hij">${esc(b.gedaan)}</div>`;
+    return `<div class="ai-kaart"><p><b>${notitie ? "Notitie" : p.soort === "taak" ? "Taak" : "Afspraak"}${w ? `: ${esc(w)}` : ""}</b><br>${esc(notitie ? p.tekst : p.titel)}</p>
+      <div class="row-actions"><button type="button" class="primary" data-doe="${i}">Toevoegen</button>${notitie ? "" : `<button type="button" class="ghost" data-pas="${i}">Aanpassen</button>`}<button type="button" class="ghost" data-toch="${i}">Toch een vraag</button></div></div>`;
+  }
+  function teken(naarOnder = true) {
+    const p = plekken(), nu = plek();
+    form.hidden = !nu && !st.beurten.length; $("#aiNieuw").hidden = !st.beurten.length;
+    plekKeuze.hidden = p.length < 2; plekKeuze.innerHTML = p.map((x) => `<option value="${x}" ${x === nu ? "selected" : ""}>${NAAM[x]}</option>`).join("");
+    gesprek.innerHTML = st.beurten.length ? st.beurten.map(beurt).join("") : begin();
+    if (naarOnder && st.beurten.length) gesprek.scrollTop = gesprek.scrollHeight;
+    knop();
+  }
+  function knop() { const b = $("#aiKnop"), stop = !!st.bezig; b.innerHTML = icoon(stop ? "stop" : "verzonden"); b.setAttribute("aria-label", stop ? "Stoppen" : "Vraag stellen"); }
+  /** Tijdens het antwoorden alleen de laatste tekst bijwerken; meelopen zolang je zelf niet omhoog hebt geschoven. */
+  function groei() {
+    const el = gesprek.querySelector(".ai-hij:last-child .tekst"); if (!el || !st.bezig) return;
+    const onder = gesprek.scrollHeight - gesprek.scrollTop - gesprek.clientHeight < 80;
+    el.innerHTML = st.bezig.antwoord ? opmaak(st.bezig.antwoord) : `<span class="muted">${st.bezig.stap}</span>`;
+    if (onder) gesprek.scrollTop = gesprek.scrollHeight;
+  }
+
+  // ───────── Een vraag stellen ─────────
+  const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const eerder = (b) => st.beurten.slice(0, st.beurten.indexOf(b)).filter((x) => x.antwoord && !x.kaart).slice(-3).flatMap((x) => [{ rol: "ik", tekst: x.vraag }, { rol: "assistent", tekst: x.antwoord.slice(0, 4000) }]);
+
+  async function inCloud(b, vraag) {
+    b.stop = new AbortController();
+    const r = await fetch("/api/assistent/antwoord", { method: "POST", signal: b.stop.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(vraag) });
+    if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error ?? "De assistent is nu niet bereikbaar.");
+    const lezer = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = "", af = false;
+    for (;;) {
+      const { done, value } = await lezer.read(); if (done) break;
+      buf += value;
+      for (let i; (i = buf.indexOf("\n\n")) >= 0; buf = buf.slice(i + 2)) {
+        if (!buf.startsWith("data: ")) continue;
+        const o = JSON.parse(buf.slice(6, i));
+        if (o.bronnen) { b.bronnen = o.bronnen; b.stap = o.wachtend ? "Wacht op een andere vraag…" : "Aan het lezen…"; }
+        if (o.t) b.antwoord = (b.antwoord ?? "") + o.t;
+        if (o.fout) throw new Error(o.fout);
+        if (o.klaar) af = true;
+        groei();
+      }
+    }
+    if (!af) throw new Error("De verbinding met je cloud viel weg.");
+  }
+
+  async function opTelefoon(b, vraag) {
+    let v;
+    try { v = await api("/api/assistent/vraag", { method: "POST", body: vraag }); }
+    catch (e) {
+      if (e.status && e.status !== 503) throw e;
+      // Zonder verbinding kan hij nog wel praten en schrijven, alleen niet bij je gegevens.
+      b.let = "Zonder verbinding met je cloud: dit antwoord gebruikt je gegevens niet.";
+      v = { bronnen: [], max: 450, temp: 0.3, berichten: [{ role: "system", content: `Je bent de assistent van Eigen Cloud. Antwoord in het Nederlands, kort en duidelijk. Je kunt nu niet bij de agenda, mail of andere gegevens van de gebruiker; zeg dat als ernaar gevraagd wordt. Verzin niets. Vandaag is het ${new Date().toLocaleDateString("nl-NL", { dateStyle: "full" })}.` },
+        ...vraag.gesprek.map((g) => ({ role: g.rol === "ik" ? "user" : "assistant", content: g.tekst.slice(0, 1200) })), { role: "user", content: vraag.vraag }] };
+    }
+    if (b !== st.bezig) return;
+    b.bronnen = v.bronnen; b.stap = "Aan het lezen…"; groei();
+    const nr = ++st.nr;
+    await new Promise((klaar, mis) => {
+      const luister = (e) => {
+        const d = e.detail; if (d?.type !== "ai" || d.nr !== nr) return;
+        if (d.t) { b.antwoord = (b.antwoord ?? "") + d.t; groei(); }
+        if (d.fout) { window.removeEventListener("eigenphone", luister); mis(new Error(d.fout)); }
+        if (d.klaar) { window.removeEventListener("eigenphone", luister); klaar(); }
+      };
+      window.addEventListener("eigenphone", luister);
+      b.stop = { abort: () => app.aiStop() };
+      app.aiVraag(nr, JSON.stringify({ messages: v.berichten, max: v.max, temp: v.temp }));
+    });
+  }
+
+  async function beantwoord(b) {
+    const waar = plek(); if (!waar) return;
+    st.bezig = b; b.stap = "Even zoeken…"; teken();
+    try {
+      await (waar === "telefoon" ? opTelefoon : inCloud)(b, { vraag: b.vraag, tz: tz(), gesprek: eerder(b) });
+      if (!b.antwoord && !b.gestopt) b.fout = "Er kwam geen antwoord. Probeer het anders te vragen.";
+    } catch (e) { if (!b.gestopt) b.fout = e.message; }
+    if (st.bezig === b) st.bezig = null;
+    if (b.gestopt) b.let = "Gestopt.";
+    teken();
+  }
+  function stop() { const b = st.bezig; if (!b) return; b.gestopt = true; b.stop?.abort(); if (!b.stop) { st.bezig = null; b.let = "Gestopt."; teken(); } }
+  function vraag(tekst) {
+    tekst = tekst.trim(); if (!tekst || st.bezig) return;
+    veld.value = ""; hoogte();
+    const b = { vraag: tekst, kaart: opdracht(tekst) };
+    st.beurten.push(b);
+    if (b.kaart) teken(); else beantwoord(b);
+  }
+
+  const hoogte = () => { veld.style.height = "auto"; veld.style.height = `${Math.min(132, veld.scrollHeight + 2)}px`; };
+  veld.oninput = hoogte;
+  veld.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
+  form.onsubmit = (e) => { e.preventDefault(); if (st.bezig) stop(); else vraag(veld.value); };
+  plekKeuze.onchange = () => localStorage.setItem(BEWAAR, plekKeuze.value);
+  $("#aiNieuw").onclick = () => { stop(); st.beurten = []; st.bezig = null; teken(); veld.focus(); };
+  gesprek.onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const d = b.dataset, nr = Number(d.doe ?? d.pas ?? d.toch), item = st.beurten[nr];
+    try {
+      if (d.vraag) vraag(d.vraag);
+      else if (d.haal) await haal(d.haal);
+      else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) location.hash = r.naar; }
+      else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
+      else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
+      else if (d.doe) {
+        b.disabled = true;
+        if (item.kaart.soort === "notitie") { const n = await api("/api/notities", { method: "POST", body: { titel: "", tekst: item.kaart.tekst } }); melding("Notitie erbij.", () => api(`/api/notities/${n.id}`, { method: "DELETE" })); }
+        else await vandaag.voegToe(item.kaart);
+        item.gedaan = item.kaart.soort === "notitie" ? "Het staat in je notities." : item.kaart.soort === "taak" ? "Het staat bij je taken." : "Het staat in je agenda."; teken();
+      }
+    } catch (err) { b.disabled = false; melding(err.message); }
+  };
+
+  // ───────── Aanzetten en instellen ─────────
+  async function haal(waar, id) {
+    if (waar === "telefoon") app.aiOphalen(id ?? telefoon().aanrader);
+    else { await api("/api/assistent/model", { method: "PUT", body: { model: id ?? st.cloud.aanrader } }); await laad(); }
+    ververs();
+  }
+  const inBeeld = () => !root.hidden && !$("#tab-instellingen").hidden;
+  function ververs() { if (!tab.hidden && !st.bezig) teken(false); if (inBeeld()) tekenInstellingen(); volg(); }
+  let timer;
+  /** Zolang er iets wordt opgehaald: elke paar seconden kijken hoe ver het is. */
+  function volg() { clearTimeout(timer); if (!bezigMetOphalen() || (tab.hidden && !inBeeld())) return; timer = setTimeout(async () => { await laad(); ververs(); }, 2500); }
+  window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "aiModel") ververs(); });
+
+  function modelRegel(m, waar, gekozen) {
+    const actief = m.stand === "klaar", loopt = ["ophalen", "controle", "wacht"].includes(m.stand);
+    const doen = loopt ? `<button type="button" class="ghost" data-weg="${waar}:${m.id}">Stoppen</button>` : actief ? `${gekozen ? "" : `<button type="button" class="primary" data-kies="${waar}:${m.id}">Gebruiken</button>`}<button type="button" class="ghost danger" data-weg="${waar}:${m.id}">Verwijderen</button>`
+      : m.past ? `<button type="button" class="ghost" data-kies="${waar}:${m.id}">${m.stand === "fout" ? "Opnieuw proberen" : `Ophalen (${bytes(m.grootte)})`}</button>` : "";
+    return `<div class="ai-model"><p><b>${esc(m.naam)}</b> <span class="muted">${esc(m.versie)}${gekozen && actief ? ", in gebruik" : m.aanrader ? ", past het best" : ""}</span><br><small class="muted">${esc(!m.past && !actief ? "Te groot voor het geheugen." : m.uitleg)}</small></p>
+      ${loopt ? `<div class="ai-balk"><i style="width:${Math.round((m.deel || 0) * 100)}%"></i></div><small class="muted">${esc(waar === "cloud" ? cloudTekst(m) : telTekst(m))}</small>` : ""}${m.fout ? `<p class="error">${esc(m.fout)}</p>` : ""}${doen ? `<div class="row-actions">${doen}</div>` : ""}</div>`;
+  }
+  function tekenInstellingen() {
+    const c = st.cloud, t = telefoon();
+    if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error">${esc(st.fout)}</p>`; return; }
+    const over = root.querySelector("textarea")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s);
+    root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
+      ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${t.modellen.map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
+        <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
+      ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${c.modellen.map((m) => modelRegel({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : { stand: "uit" }), aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Er staat één model tegelijk op. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
+      <h3 data-state="${c.mijn.soorten.length} van ${Object.keys(SOORT).length}">Wat hij mag lezen</h3><div class="phone-block">${Object.entries(SOORT).map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
+      <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
+        <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>`;
+    foldSections(root, fold);
+    if (root.querySelector("#aiWifi")) root.querySelector("#aiWifi").onchange = (e) => app.aiWifi(e.target.checked);
+    const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };
+    root.querySelector("#aiMijn").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; try { await bewaar({ lengte: f.lengte.value, over: f.over.value }); melding("Opgeslagen."); tekenInstellingen(); } catch (err) { melding(err.message); } };
+    root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort) }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
+  }
+  root.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-kies], [data-weg]"); if (!b) return;
+    const [waar, id] = (b.dataset.kies ?? b.dataset.weg).split(":"); b.disabled = true;
+    try {
+      if (b.dataset.kies) await haal(waar, id);
+      else if (waar === "telefoon") app.aiWeg(id);
+      else { await api("/api/assistent/model", { method: "PUT", body: { model: null } }); await laad(); }
+    } catch (err) { melding(err.message); }
+    ververs();
+  });
+
+  return {
+    async show() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
+    async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
+  };
+}

@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.addJavascriptInterface(new Phone(), "EigenPhone");
+        Assistent.get(this).melder(this::event);
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, disposition, mime));
         if (b != null) { preset = b.getString("preset"); presetTried = b.getBoolean("presetTried"); web.restoreState(b); }
         else open(getIntent());
@@ -241,6 +242,8 @@ public final class MainActivity extends Activity {
 
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
+            // De kluis komt uit de app zelf, nooit van de server (zie KluisActivity).
+            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this); return true; }
             if (isCloud(u) || Assets.ours(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { /* niets om mee te openen */ }
             return true;
@@ -309,6 +312,7 @@ public final class MainActivity extends Activity {
                 return new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR};
             case Prefs.CONTACTS:
                 return new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
+            case Prefs.NOTIFY:
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
             case Prefs.NOTIFY_TASKS:
@@ -372,7 +376,7 @@ public final class MainActivity extends Activity {
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
                     "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
                             "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
-                    "notify", Json.obj("mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
+                    "notify", Json.obj("all", Prefs.flag(c, Prefs.NOTIFY), "mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
@@ -392,6 +396,7 @@ public final class MainActivity extends Activity {
                     if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
                     if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(MainActivity.this)).start();
                     if (flag.equals(Prefs.NOTIFY_TASKS)) Herinneringen.forget(MainActivity.this);
+                    if (flag.equals(Prefs.NOTIFY)) Meldingen.ververs(getApplicationContext());
                     if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(MainActivity.this)).start();
                     event(Json.obj("type", "changed", "flag", flag));
                     return;
@@ -422,7 +427,7 @@ public final class MainActivity extends Activity {
         /** Er is een taak gewijzigd: meteen de wekker goed zetten. {@code ask}: er zit een herinnering op, dus vraag zo nodig of meldingen mogen. */
         @JavascriptInterface
         public void remindersChanged(boolean ask) {
-            if (!trusted() || !Prefs.flag(MainActivity.this, Prefs.NOTIFY_TASKS)) return;
+            if (!trusted() || !Herinneringen.aan(MainActivity.this)) return;
             android.content.Context app = getApplicationContext();
             new Thread(() -> {
                 try {
@@ -431,9 +436,22 @@ public final class MainActivity extends Activity {
                 } catch (IOException | RuntimeException e) { SyncJob.runNow(app); }
             }).start();
             if (ask && !Notify.allowed(app)) main.post(() -> {
-                pendingFlag = Prefs.NOTIFY_TASKS;
-                requestPermissions(permissionsFor(Prefs.NOTIFY_TASKS), REQ_PERMS);
+                pendingFlag = Prefs.NOTIFY;
+                requestPermissions(permissionsFor(Prefs.NOTIFY), REQ_PERMS);
             });
+        }
+
+        /** Er is iets gewijzigd bij Instellingen, Meldingen (of er kwam een proef): meteen ophalen en de wekkers goed zetten. */
+        @JavascriptInterface
+        public void meldingenChanged() {
+            if (trusted()) Meldingen.ververs(getApplicationContext());
+        }
+
+        /** Geluid en trillen van één soort melding kiezen, in de instellingen van Android. */
+        @JavascriptInterface
+        public void meldingGeluid(String soort, String belang, String naam) {
+            if (!trusted() || soort == null || !soort.matches("[a-z.]{3,60}") || belang == null || !belang.matches("stil|gewoon|dringend") || naam == null) return;
+            main.post(() -> startActivity(Meldingen.geluid(MainActivity.this, soort, belang, naam)));
         }
 
         @JavascriptInterface
@@ -619,7 +637,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            new Thread(() -> { CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); }).start();
+            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -638,8 +656,9 @@ public final class MainActivity extends Activity {
             main.post(() -> {
                 MainActivity c = MainActivity.this;
                 ConsoleBackend.get(c).vault.destroy();
-                Biometrics.forget(c);
+                Biometrics.forget(c, Biometrics.BEHEER);
                 if ("all".equals(scope)) {
+                    Biometrics.forget(c, Biometrics.KLUIS);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
@@ -662,9 +681,11 @@ public final class MainActivity extends Activity {
         public void forget() {
             if (!trusted()) return;
             main.post(() -> {
+                Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Herinneringen.forget(MainActivity.this);
+                Meldingen.forget(MainActivity.this);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;
@@ -677,5 +698,24 @@ public final class MainActivity extends Activity {
                 web.loadUrl(Assets.ORIGIN + "/start.html");
             });
         }
+
+        // De assistent op deze telefoon (Assistent.java); antwoorden komen terug als gebeurtenis "ai".
+        @JavascriptInterface
+        public String aiInfo() { return trusted() ? Assistent.get(MainActivity.this).info() : "null"; }
+
+        @JavascriptInterface
+        public void aiOphalen(String id) { if (trusted()) Assistent.get(MainActivity.this).ophalen(id); }
+
+        @JavascriptInterface
+        public void aiWeg(String id) { if (trusted()) Assistent.get(MainActivity.this).weg(id); }
+
+        @JavascriptInterface
+        public void aiWifi(boolean alleen) { if (trusted()) Assistent.get(MainActivity.this).wifi(alleen); }
+
+        @JavascriptInterface
+        public void aiVraag(int nr, String json) { if (trusted() && json != null && json.length() < 200_000) Assistent.get(MainActivity.this).vraag(nr, json); }
+
+        @JavascriptInterface
+        public void aiStop() { if (trusted()) Assistent.get(MainActivity.this).stop(); }
     }
 }

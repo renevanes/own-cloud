@@ -4,6 +4,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
+process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");
 process.env.MAILKOPIE_TEST_IMAP = postvak.address; process.env.MAILKOPIE_TEST_MICROSOFT = microsoft.url;
@@ -30,6 +31,9 @@ app.post("/__test/invite", async () => {
 });
 // Een gewone mail met een gekozen onderwerp.
 app.post<{ Body: { subject: string; to?: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: ${req.body.to ?? "owner@browser.test"}\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`), { userId: req.body.to ? postvakOpAdres(req.body.to.split("@")[0])?.id : undefined }) }));
+// Een melding van een onderdeel naar keuze.
+const { meld } = await import("../../src/meldingen/index.js");
+app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
@@ -53,6 +57,12 @@ app.post("/__test/many-faces", async () => {
   return { ok: true };
 });
 app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
+// De assistent met een nagebootste motor: het model lijkt opgehaald.
+const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");
+app.post("/__test/assistent", async () => {
+  fs.mkdirSync(path.dirname(modelPad(MODELLEN[0])), { recursive: true }); fs.writeFileSync(modelPad(MODELLEN[0]), ""); fs.truncateSync(modelPad(MODELLEN[0]), MODELLEN[0].grootte);
+  kiesModel(MODELLEN[0].id); return { ok: true };
+});
 // Kosten zoals het cluster ze aanlevert.
 app.post("/__test/kosten", async () => {
   (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });

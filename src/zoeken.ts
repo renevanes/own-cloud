@@ -36,6 +36,12 @@ export function zoekbron(bron: Zoekbron) {
   if (at >= 0) bronnen[at] = bron; else bronnen.push(bron);
 }
 
+/** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
+export function zoekIn(soort: string, me: number, woorden: string[], aantal: number): { totaal: number; items: Zoekresultaat[] } {
+  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0) ?? { totaal: 0, items: [] }; }
+  catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { totaal: 0, items: [] }; }
+}
+
 /** Zelfde voorwaarde voor elk woord. In `sql` staat per ? hetzelfde woord. */
 const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
 const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({

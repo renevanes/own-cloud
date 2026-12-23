@@ -214,6 +214,20 @@ export function migrateFeatures(db: Database.Database) {
       ip TEXT NOT NULL DEFAULT '', apparaat TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '', aantal INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS security_events_user ON security_events(user_id, at);
+  ` }, { id: 14, name: "Meldingen", sql: `
+    CREATE TABLE IF NOT EXISTS meldingen (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, soort TEXT NOT NULL, sleutel TEXT,
+      titel TEXT NOT NULL, tekst TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
+      bericht INTEGER,                      -- mail: gelezen of uit de inbox = melding vervalt
+      lijst INTEGER NOT NULL, telefoon INTEGER NOT NULL, computer INTEGER NOT NULL,
+      wekker INTEGER NOT NULL DEFAULT 0,    -- de telefoon zet hiervoor zelf de wekker
+      wacht INTEGER NOT NULL DEFAULT 0,     -- kwam binnen in stille uren; nog niet samengevat
+      gemaakt INTEGER NOT NULL, gelezen INTEGER, UNIQUE (user_id, sleutel)
+    );
+    CREATE INDEX IF NOT EXISTS meldingen_user ON meldingen(user_id, id);
+    CREATE INDEX IF NOT EXISTS meldingen_wacht ON meldingen(user_id) WHERE wacht = 1;
+    CREATE TABLE IF NOT EXISTS melding_instellingen (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL, bijgewerkt INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS melding_apparaten (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, soort TEXT NOT NULL);
   ` }, { id: 15, name: "Uitgebreide mailregels en eigen labels", sql: `
     CREATE TABLE IF NOT EXISTS mail_rule_extra (
       rule_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
@@ -224,6 +238,25 @@ export function migrateFeatures(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS mail_labels (
       user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (user_id, name)
     );
+  ` }, { id: 16, name: "Kluis", sql: `
+    -- Alles hierin is op het apparaat van de gebruiker versleuteld (src/kluis, web/kluis/geheim.js).
+    CREATE TABLE IF NOT EXISTS kluizen (
+      user_id INTEGER PRIMARY KEY, id TEXT NOT NULL,
+      sleutels TEXT NOT NULL,               -- de hoofdsleutel, versleuteld met het wachtwoord en met de herstelcode
+      bewijs TEXT NOT NULL,                 -- hash van een bewijs dat alleen een open kluis kan geven
+      versie INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS kluis_items (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, kop TEXT NOT NULL, versie INTEGER NOT NULL,
+      delen INTEGER NOT NULL, klaar INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, deleted_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS kluis_items_user ON kluis_items(user_id, id);
+    CREATE TABLE IF NOT EXISTS kluis_delen (
+      item_id TEXT NOT NULL, n INTEGER NOT NULL, user_id INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+      PRIMARY KEY (item_id, n)
+    );
+    CREATE INDEX IF NOT EXISTS kluis_delen_user ON kluis_delen(user_id);
+    CREATE INDEX IF NOT EXISTS kluis_delen_path ON kluis_delen(path);
   ` }, { id: 20, name: "Extra en gedeelde postvakken", sql: `
     CREATE TABLE IF NOT EXISTS postvakken (
       user_id INTEGER PRIMARY KEY,          -- het nummer in users (zonder wachtwoord)

@@ -240,10 +240,46 @@ await step("Delen vanuit de galerij", async () => {
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 
+await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
+  const wachtwoord = "paarse-olifant-fietst-42";
+  await page.evaluate(() => { location.hash = "#instellingen/meer"; });
+  let vorige: Page | null = null;
+  const kluisOpenen = async () => {
+    await page.evaluate(() => (document.querySelector('a[href="/kluis/"]') as any).click());
+    // Alle webweergaven van de app zitten in één verbinding; w.page() geeft altijd de eerste (het hoofdscherm).
+    return until("de kluis staat open", () => {
+      const pages = page.context().pages();
+      const p = pages.find((x) => x !== vorige && !x.isClosed() && x.url().includes("/kluis/"));
+      if (!p) throw new Error(`${pages.map((x) => x.url()).join(", ")}; in beeld: ${/ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0]}`);
+      p.setDefaultTimeout(20_000); vorige = p;
+      return p;
+    }, 40_000);
+  };
+  const k = await kluisOpenen();
+  need(k.url().startsWith("https://appassets.androidplatform.net/kluis/"), "de kluis kwam van de server: " + k.url());
+  await k.locator("[name=w]").fill(wachtwoord); await k.locator("form button.primary").click();
+  const code = (await k.locator("#code").textContent())!;
+  await k.locator("[name=c]").fill(code.slice(-4)); await k.locator("form button.primary").click();
+  await k.locator("#nieuw").click(); await k.locator("#n").fill("Van de telefoon"); await k.locator("#t").fill("alleen voor mij");
+  await until("notitie bewaard", async () => (await k.locator("#stand").textContent()) === "Opgeslagen en versleuteld");
+  await k.locator("#terug").click();
+  const { pdf } = await import("../helpers/pdf.js");
+  await k.locator("#files").setInputFiles([{ name: "geheim.pdf", mimeType: "application/pdf", buffer: pdf() }, { name: "groot.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3_000_000, 5) }]);
+  await until("bestanden in de kluis", async () => /2 bestanden/.test((await k.locator("#bezig").textContent()) ?? ""), 90_000);
+  await k.locator(".regel", { hasText: "geheim.pdf" }).click(); await k.locator(".kijker canvas").waitFor(); await k.locator("#ks").click();
+  const { items } = await api("GET", "/api/kluis/items");
+  need(items.length === 3 && !JSON.stringify(items).includes("telefoon"), "de cloud kreeg niet het verwachte: " + JSON.stringify(items).slice(0, 300));
+  sh("input keyevent KEYCODE_BACK"); await sleep(1500);
+  const weer = await kluisOpenen(); // een nieuw scherm begint altijd op slot
+  await weer.locator("#kwijt").waitFor(); await weer.locator("[name=w]").fill(wachtwoord); await weer.locator("form button").click();
+  await weer.locator(".regel", { hasText: "Van de telefoon" }).waitFor();
+  sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+});
+
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");
-  if (!(await info()).notify.permitted) { await flag("notifyMail").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notifyMail").click({ force: true }); await tap(/^allow$/i); }
+  if (!(await info()).notify.permitted) { await flag("notify").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await tap(/^allow$/i); }
   await sleep(3000); sh("input keyevent KEYCODE_HOME");
   await api("POST", "/__test/mail", { subject: "Heel oud bericht", date: Date.now() - 90 * 864e5 });
   sh(`cmd jobscheduler run -f ${PKG} 1`); await sleep(5000);
@@ -272,6 +308,33 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   sh("cmd statusbar collapse");
 });
 
+await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefoon", async () => {
+  // Alleen de dagelijkse gang van zaken: instellen in de app zelf, en kijken wat Android ervan maakt.
+  await page.evaluate(() => { location.hash = "#instellingen/meldingen"; });
+  const sec = page.locator('.settings-sec[data-sec="meldingen"]');
+  await sec.locator("summary", { hasText: "Delen" }).click(); await sec.locator('[data-soort="delen.uitnodiging"]').click();
+  await page.locator("#meldingDlg [name=belang]").selectOption("dringend"); await page.locator("#meldingDlg [data-proef]").click();
+  await until("proef op de telefoon", () => notes().includes("Proef: Iemand deelt iets met je"), 30_000);
+  need(notes().includes("m1.delen.uitnodiging.dringend"), "het belang kwam niet mee");
+  await page.locator("#meldingDlg button.primary").click();
+  // Een afspraak zonder eigen herinnering, met je standaard van tien minuten: de telefoon zet zelf de wekker.
+  await api("PUT", "/api/meldingen/instellingen", { soort: { id: "agenda.herinnering", vooraf: 10 } });
+  const start = Date.now() + 11 * 60_000; await api("POST", "/api/events", { title: "Tandarts zo", start, end: start + 36e5 });
+  await reopen(); await sleep(4000); sh("input keyevent KEYCODE_HOME");
+  need(!notes().includes("Tandarts zo"), "de herinnering kwam te vroeg");
+  await until("herinnering aan de afspraak", () => notes().includes("Tandarts zo"), 120_000);
+  sh("cmd statusbar expand-notifications"); await sleep(1500); shot("meldingen"); await tap(/Tandarts zo/);
+  await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Tandarts zo", 30_000);
+  await page.locator('#eventDlg button[value="cancel"]').first().click();
+  // Uit op deze telefoon: niets meer in beeld, en later ook geen inhaalslag.
+  await phoneSection("Meldingen"); await flag("notify").click({ force: true });
+  await until("alles weg", () => !notes().includes("Proef: Iemand"), 20_000);
+  await api("POST", "/__test/mail", { subject: "Terwijl het uit stond" }); await sleep(1000);
+  await reopen(); await sleep(5000); need(!notes().includes("Terwijl het uit stond"), "melding terwijl het uit staat");
+  await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await sleep(5000);
+  need(!notes().includes("Terwijl het uit stond"), "oude melding na weer aanzetten");
+});
+
 if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", async () => {
   adb("install", "-r", ntfy); sh("pm grant io.heckel.ntfy android.permission.POST_NOTIFICATIONS");
   sh("dumpsys deviceidle whitelist +io.heckel.ntfy");
@@ -281,7 +344,7 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
   await sleep(6000); sh("input keyevent KEYCODE_HOME"); sh("input keyevent KEYCODE_SLEEP");
   sh("dumpsys battery unplug; dumpsys deviceidle force-idle");
   await sleep(21_000);
-  await api("POST", "/__test/mail", { subject: "Seintje binnen seconden", push: true });
+  await api("POST", "/__test/mail", { subject: "Seintje binnen seconden" });
   const t0 = Date.now();
   try { await until("melding zonder op het kwartier te wachten", () => notes().includes("Seintje binnen seconden"), 60_000); console.log(`  melding na ${Math.round((Date.now() - t0) / 1000)} s`); }
   finally { sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"); }
@@ -291,6 +354,23 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
   token = (await api("POST", "/api/security/sessions/revoke-others")).token;
   sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });
+});
+
+await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
+  const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");
+  const eerst = await ai(); need(eerst.kan, `kan niet: ${eerst.reden}`);
+  // Het kleinste model (580 MB); de emulator heeft niet altijd wifi.
+  await page.evaluate(() => { (window as any).EigenPhone.aiWifi(false); (window as any).EigenPhone.aiOphalen("mini"); });
+  await until("model klaar", async () => { const m = (await ai()).modellen.find((x: any) => x.id === "mini"); if (m.stand === "fout") throw new Error(m.fout); return m.stand === "klaar"; }, 200_000);
+  await api("POST", "/api/notities", { titel: "Wifi vakantiehuis", tekst: "Het netwerk heet Duinzicht en de code is zeester42." });
+  await page.evaluate(() => { location.hash = "#assistent"; });
+  await page.locator("#aiForm textarea").fill("Wat is de wifi-code van het vakantiehuis?"); await page.locator("#aiKnop").click();
+  const tekst = page.locator("#aiGesprek .ai-hij .tekst");
+  await until("antwoord klaar", async () => { const f = page.locator("#aiGesprek .error"); if (await f.count()) throw new Error((await f.first().textContent())!); return (await page.locator("#aiKnop").getAttribute("aria-label")) === "Vraag stellen" && (await tekst.textContent()); }, 90_000);
+  const antwoord = (await tekst.textContent())!; console.log(`  antwoord: ${antwoord.slice(0, 300)}`);
+  need(antwoord.includes("zeester42"), "het antwoord klopt niet: " + antwoord.slice(0, 300));
+  await page.evaluate(() => (window as any).EigenPhone.aiWeg("mini"));
+  need((await ai()).modellen.find((x: any) => x.id === "mini").stand === "uit", "model niet weggehaald");
 });
 
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {

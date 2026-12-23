@@ -109,6 +109,9 @@ test("samen in één postvak: lezen, antwoorden namens het postvak, en zien wie 
 
   assert.equal((await call("PUT", `/api/mail/filter?postvak=${info}`, { url: "", threshold: 6 }, sanne)).statusCode, 403);
   const id = await receive("info@huis.test");
+  // De melding gaat naar wie erin zit en meldingen aan heeft, met de naam van het postvak erbij.
+  const gemeld = db.prepare("SELECT user_id, tekst FROM meldingen WHERE bericht = ?").all(id) as { user_id: number; tekst: string }[];
+  assert.deepEqual(gemeld.map((m) => m.user_id), [1]); assert.match(gemeld[0].tekst, /\(Info\)$/);
   const sent = ok(await call("POST", `/api/mail/send?postvak=${info}`, { to: "tim@huis.test", subject: "Re: Vraag", text: "Komt goed", replyToId: id }, sanne));
   assert.equal(sent.status, "sent");
   const got = (await lijst("folder=inbox", tim))[0]; assert.equal(got.from_addr, "info@huis.test"); assert.equal(got.from_name, "Info");

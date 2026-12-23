@@ -54,7 +54,9 @@ android {
             // Het gedeelde basisframework van René Tools (kern/, een gecontroleerde kopie; zie kern/OVERSTAPPEN.md).
             java.srcDirs += "../../kern/java"
             assets.srcDirs += "$buildDir/generated/eigen-assets"
+            jniLibs.srcDirs += "$buildDir/generated/eigen-jni/main"
         }
+        debug { jniLibs.srcDirs += "$buildDir/generated/eigen-jni/debug" }
     }
 
     signingConfigs {
@@ -70,6 +72,14 @@ android {
         release {
             minifyEnabled false
             signingConfig signingConfigs.release
+        }
+    }
+
+    // De AI-motor (motor/) is een los programma dat de app start: Android moet het uitpakken en het blijft zoals het is.
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            keepDebugSymbols += "**/libllm.so"
         }
     }
 
@@ -91,9 +101,23 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
     from("../../web-console")
     from("../../web/shared") { into "shared" }
     from("../../web/fonts") { into "fonts" }
+    // De kluis en de pdf-lezer die hij gebruikt: bewust uit de app en niet van de server (KluisActivity).
+    from("../../web/kluis") { into "kluis" }
+    from("../../web/pdf") { into "pdf" }
     from("../../changelog.json")
     // De lijst van aanbieders zoals bij deze versie (als de app de lijst op GitHub niet kan ophalen).
     from("../../aanbieders.json")
+    // Welke taalmodellen de assistent op deze telefoon kan ophalen, en de licenties van de motor.
+    from("../../motor/modellen.json")
+    from("../../motor/licenties") { into "licenties" }
     from("src/main/www")
 }
-preBuild.dependsOn copyWeb
+// De AI-motor voor telefoons (arm64). Voor andere processors gaat er een plaatshouder mee: zonder zou Android de hele app
+// daar weigeren. De proefversie heeft voor de emulator (x86_64) wel de echte motor.
+def copyMotor = tasks.register("copyMotor", Sync) {
+    into "$buildDir/generated/eigen-jni"
+    from("../../motor/jni") { into "main" }
+    ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libllm.so" } } }
+    from("../../motor/linux-x64/llm") { into "debug/x86_64"; rename { "libllm.so" } }
+}
+preBuild.dependsOn copyWeb, copyMotor

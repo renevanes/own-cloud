@@ -94,6 +94,7 @@ jrun() { local t=$1; shift; run "$t" env "$@" java "${JAVA_OPTS[@]}" -cp "$CP" "
 run golden.ts npx tsx scripts/golden.ts "$BUILD/golden.json"
 jrun CryptoGoldenTest      # direct na golden.ts: het rpc-bericht is 60 s geldig
 jrun JsonTest
+jrun AiMotorTest
 jrun FormatsGoldenTest
 jrun CatalogApiTest
 jrun ProvidersTest

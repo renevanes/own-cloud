@@ -28,6 +28,8 @@ import { accountSecurityRoutes } from "./security/account.js";
 import { touchIcon } from "./security/appleProfile.js";
 import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
+import { meldingRoutes } from "./meldingen/routes.js";
+import { meldRonde } from "./meldingen/rondes.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
@@ -50,12 +52,19 @@ import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { zoekRoutes } from "./zoeken.js";
+import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
+import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** Zelfde regel als in de app (android/app Assets.java, KLUIS_CSP). */
+const KLUIS_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** Een vraag aan de assistent wijzigt niets: er valt dus niets te bevestigen of op te slaan. */
+const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord)(?:\?|$)/;
 
 export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
@@ -110,7 +119,7 @@ export async function buildApp() {
   };
   app.addHook("onSend", async (req, reply, payload) => {
     // Bevestig alleen metadata én bestanden met een tweede duurzame kopie (node of objectopslag).
-    if (runtime.enabled && !req.url.startsWith("/d/") && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR", "MKCOL", "COPY", "MOVE", "LOCK", "PROPPATCH"].includes(req.method) && reply.statusCode < 400 && !(await confirmed(req.url))) {
+    if (runtime.enabled && !req.url.startsWith("/d/") && !ALLEEN_LEZEN.test(req.url) && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR", "MKCOL", "COPY", "MOVE", "LOCK", "PROPPATCH"].includes(req.method) && reply.statusCode < 400 && !(await confirmed(req.url))) {
       reply.code(503).header("Retry-After", "3").header("Content-Type", "application/json");
       reply.removeHeader("Content-Length");
       payload = JSON.stringify({ error: "Je wijziging is nog niet veilig bevestigd. Probeer hetzelfde verzoek opnieuw.", uncertain: true, operationId: req.headers["idempotency-key"] ?? req.id });
@@ -124,6 +133,8 @@ export async function buildApp() {
     // Een privécloud hoort niet in zoekmachines; en eenmaal via HTTPS bezocht, altijd via HTTPS.
     reply.header("X-Robots-Tag", "noindex, nofollow");
     if (process.env.NODE_ENV === "production") reply.header("Strict-Transport-Security", "max-age=31536000");
+    // De kluis is een eigen pagina met een strengere regel: niets van buiten, en niet in een ander scherm te tonen.
+    if (req.url.startsWith("/kluis/")) reply.header("Content-Security-Policy", KLUIS_CSP).header("X-Frame-Options", "DENY").header("Cross-Origin-Opener-Policy", "same-origin").header("Cache-Control", "no-cache");
     // Een bestand van de gebruiker zelf krijgt een strengere regel mee (src/bestanden/routes.ts).
     if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
     if (req.url.startsWith("/api/") || req.url.startsWith("/ical/")) reply.header("Cache-Control", "no-store");
@@ -148,6 +159,7 @@ export async function buildApp() {
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => pushRoutes(s));
+  await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => veiligheidRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
@@ -167,11 +179,13 @@ export async function buildApp() {
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
   await app.register(async (s) => zoekRoutes(s));
+  await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(linkRoutes);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
+  await app.register(async (s) => kluisRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
@@ -180,13 +194,15 @@ export async function buildApp() {
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
   const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
+  const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

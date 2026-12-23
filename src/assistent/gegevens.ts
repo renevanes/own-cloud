@@ -1,0 +1,153 @@
+/**
+ * Wat de assistent bij een vraag te lezen krijgt: een handvol regels uit je eigen agenda, taken, mail, notities, contacten en
+ * bestandsnamen die bij de vraag passen. Het zoeken gaat via dezelfde bronnen als de zoekbalk (src/zoeken.ts), dus hij ziet
+ * nooit iets wat je zelf niet kunt openen. Het model leest alleen; het kan niets wijzigen of versturen.
+ */
+import { db } from "../db.js";
+import { calendarAccessSql } from "../sharing.js";
+import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
+import { formatDay, parseDay } from "../taken/store.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
+import { plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
+
+export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden"] as const;
+export type Soort = (typeof SOORTEN)[number];
+export interface Bron extends Zoekresultaat { soort: Soort }
+interface Regel { soort: Soort; tekst: string; gewicht: number; volgorde: number; bron: Bron }
+
+const DAG = 864e5;
+const KOP: Record<Soort, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden (alleen de naam)" };
+const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
+// Woorden die in bijna elke vraag staan en dus niets zeggen over waar het antwoord te vinden is.
+const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier daar is was zijn waren ben bent wordt worden werd heb hebt heeft had hebben ik je jij jouw u uw mij mijn me we wij ons onze ze zij hun hem haar hij
+  wat wie waar wanneer welke welk hoe waarom hoeveel laat lang vaak kan kun kunt kunnen kon moet moeten moest mag mogen wil wilt willen zal zou zullen ga gaat gaan ging doe doet doen deed staat staan stond komt komen kwam
+  in op aan van voor met naar bij uit om over tot door onder tussen na te als dan ook nog al wel niet geen iets niets alles alle veel meer meest eerste laatste volgende nieuwe nieuw
+  geef zoek vind vertel zeg laat zien toon maak schrijf lees weet kijk help graag even eens misschien alsjeblieft
+  vandaag morgen gisteren overmorgen week weekend maand jaar dag dagen uur tijd datum ochtend middag avond maandag dinsdag woensdag donderdag vrijdag zaterdag zondag
+  agenda afspraak afspraken taak taken mail mails mailtje mailtjes bericht berichten notitie notities contact contacten bestand bestanden the and what when where who how my is are to of for`.split(/\s+/));
+
+export function zoekwoorden(vraag: string): string[] {
+  const uit = plat(vraag).split(/[^\p{L}\p{N}@.-]+/u).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w.length >= 3 && !LEEG.has(w));
+  return [...new Set(uit)].slice(0, 6);
+}
+
+/** Over welke dagen gaat de vraag? Geeft dagen ten opzichte van vandaag [van, tot), of null. */
+export function periode(vraag: string, weekdag: number): [number, number] | null {
+  const v = plat(vraag), heeft = (r: RegExp) => r.test(v), totMaandag = ((8 - weekdag) % 7) || 7;
+  if (heeft(/\bovermorgen\b/)) return [2, 3];
+  if (heeft(/\bgisteren\b/)) return [-1, 0];
+  if (heeft(/\bmorgen(ochtend|middag|avond)?\b/) && !heeft(/\b(goede|goeie)\s?morgen\b/)) return heeft(/\bvandaag\b/) ? [0, 2] : [1, 2];
+  if (heeft(/\b(vandaag|vanmorgen|vanochtend|vanmiddag|vanavond|vannacht)\b/)) return [0, 1];
+  if (heeft(/\bvolgende week\b/)) return [totMaandag, totMaandag + 7];
+  if (heeft(/\b(vorige|afgelopen) week\b/)) return [totMaandag - 14, totMaandag - 7];
+  if (heeft(/\b(deze|komende) week\b/)) return [0, 8];
+  if (heeft(/\bweekend\b/)) { const za = (6 - weekdag + 7) % 7; return weekdag === 0 ? [0, 1] : [za, za + 2]; }
+  const d = DAGEN.findIndex((n) => new RegExp(`\\b${n}(ochtend|middag|avond)?\\b`).test(v));
+  if (d >= 0) { const n = (d - weekdag + 7) % 7; return [n, n + 1]; }
+  if (heeft(/\b(deze|komende|volgende) maand\b/)) return [0, 45];
+  return null;
+}
+
+/** Een kort stuk van een lange tekst: rond de gezochte woorden, zonder links en witregels. */
+export function stuk(tekst: string, woorden: string[], lengte: number): string {
+  const t = tekst.slice(0, 200_000).replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+  if (t.length <= lengte) return t;
+  const p = plat(t), plekken = woorden.map((w) => p.indexOf(w)).filter((i) => i >= 0);
+  const begin = plekken.length ? Math.max(0, Math.min(...plekken) - Math.floor(lengte / 4)) : 0;
+  return `${begin ? "… " : ""}${t.slice(begin, begin + lengte).trim()}${begin + lengte < t.length ? " …" : ""}`;
+}
+
+export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number }): { tekst: string; bronnen: Bron[] } {
+  const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
+  const v = plat(vraag), woorden = zoekwoorden(vraag), vak = periode(vraag, weekdag), mag = new Set(o.soorten), regels: Regel[] = [], gezien = new Set<string>();
+  const erbij = (soort: Soort, id: number | string, regel: () => Omit<Regel, "soort"> | null) => {
+    const sleutel = `${soort}:${id}`; if (gezien.has(sleutel)) return;
+    const r = regel(); if (!r) return;
+    gezien.add(sleutel); regels.push({ soort, ...r });
+  };
+  const datum = (ms: number, tz = o.tz) => {
+    const w = utcToWall(ms, tz), n = Math.floor(w / DAG) - dag0 / DAG, d = new Date(w);
+    const naam = n === 0 ? "vandaag, " : n === 1 ? "morgen, " : n === -1 ? "gisteren, " : "";
+    return `${naam}${d.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", ...(d.getUTCFullYear() === new Date(wand).getUTCFullYear() ? {} : { year: "numeric" }) })}`;
+  };
+  const klok = (ms: number) => new Date(utcToWall(ms, o.tz)).toISOString().slice(11, 16);
+  const kalender = (dag: string) => datum(parseDay(dag), "UTC");
+
+  // ───────── Agenda ─────────
+  const afspraak = (e: EventRow & { agenda: string }, start: number, gewicht: number) => {
+    const eind = start + (e.end - e.start), hele = !!e.all_day;
+    const wanneer = hele ? `${datum(start, "UTC")}${eind - start > DAG ? ` tot en met ${datum(eind - DAG, "UTC")}` : ""}, hele dag` : `${datum(start)} ${klok(start)} tot ${eind - start > DAG ? `${datum(eind)} ` : ""}${klok(eind)}`;
+    const extra = [e.location, e.description && stuk(e.description, woorden, 160)].filter(Boolean).join(", ");
+    return { tekst: `${wanneer}: ${e.title}${extra ? ` (${extra})` : ""}`, gewicht, volgorde: start, bron: { soort: "agenda" as const, id: e.id, titel: e.title, datum: start, heleDag: hele } };
+  };
+  const overAgenda = /\b(agenda|afspra\w*|programma|planning|gepland|plannen|druk|vrij|wanneer|hoe laat|verjaardag\w*|vakanties?)\b/.test(v);
+  if (mag.has("agenda") && (vak || overAgenda)) {
+    const [van, tot] = vak ?? [0, 14], a = wallToUtc(dag0 + van * DAG, o.tz), b = wallToUtc(dag0 + tot * DAG, o.tz);
+    const rijen = db.prepare(`SELECT e.*, c.name AS agenda FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND e.start < ? AND (e.end > ? OR e.rrule IS NOT NULL) ORDER BY e.start DESC LIMIT 1000`)
+      .all(me, me, b + DAG, a - DAG) as (EventRow & { agenda: string })[];
+    const keren = rijen.flatMap((e) => {
+      // Een hele dag staat in UTC en hoort dus bij de kalenderdag, niet bij het tijdstip.
+      const [x, y] = e.all_day ? [dag0 + van * DAG, dag0 + tot * DAG] : [a, b];
+      try { return expand(e, x, y).map((k) => ({ e, start: k.occurrence_start })); } catch { return []; }
+    }).sort((x, y) => x.start - y.start).slice(0, 25);
+    keren.forEach(({ e, start }, i) => erbij("agenda", `${e.id}@${start}`, () => afspraak(e, start, (vak ? 5 : overAgenda ? 3 : 2) - i / 20)));
+  }
+
+  // ───────── Taken ─────────
+  type Taak = { id: number; title: string; note: string; due: string | null; done_at: number | null };
+  const taak = (t: Taak, gewicht: number) => {
+    const laat = !t.done_at && t.due && parseDay(t.due) < dag0;
+    const wanneer = t.done_at ? `klaar sinds ${datum(t.done_at)}` : t.due ? `${laat ? "te laat, " : ""}${kalender(t.due)}` : "zonder datum";
+    return { tekst: `${t.title} (${wanneer})${t.note ? `: ${stuk(t.note, woorden, 200)}` : ""}`, gewicht, volgorde: t.due ? parseDay(t.due) : Infinity, bron: { soort: "taken" as const, id: t.id, titel: t.title, naar: `#taken/${t.id}` } };
+  };
+  if (mag.has("taken") && (vak || /\b(taak|taken|takenlijst|todo|te doen|doen|moet ik|moeten we|vergeten|programma|planning)\b/.test(v))) {
+    const eind = vak ? formatDay(dag0 + (vak[1] - 1) * DAG) : "9999-12-31";
+    const rijen = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE user_id = ? AND deleted_at IS NULL AND done_at IS NULL AND (due <= ? OR (? AND due IS NULL)) ORDER BY due IS NULL, due, id LIMIT 20").all(me, eind, vak ? 0 : 1) as Taak[];
+    rijen.forEach((t, i) => erbij("taken", t.id, () => taak(t, 4 - i / 20)));
+  }
+
+  // ───────── Mail ─────────
+  type Post = { id: number; subject: string | null; from_name: string | null; from_addr: string | null; to_addrs: string | null; folder: string; body_text: string | null; snippet: string | null; date: number; is_read: number };
+  const POST = "id,subject,from_name,from_addr,to_addrs,folder,substr(body_text,1,20000) AS body_text,snippet,date,is_read";
+  const post = (m: Post, gewicht: number, lengte: number) => {
+    let aan = ""; try { aan = (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((x) => x.name || x.address).slice(0, 3).join(", "); } catch { /* geen adressen */ }
+    const wie = m.folder === "sent" ? `door jou gestuurd aan ${aan}` : `van ${m.from_name || m.from_addr || "onbekend"}`;
+    return { tekst: `${datum(m.date)} ${klok(m.date)}, ${wie}${m.is_read ? "" : " (ongelezen)"}, onderwerp "${m.subject || "geen onderwerp"}": ${stuk(m.body_text || m.snippet || "", woorden, lengte)}`, gewicht, volgorde: -m.date,
+      bron: { soort: "mail" as const, id: m.id, titel: m.subject || "(geen onderwerp)", datum: m.date } };
+  };
+  if (mag.has("mail") && /\b(e?-?mails?|mailtjes?|berichten|bericht|inbox|postvak|ongelezen|gemaild|gestuurd|geschreven)\b/.test(v) && (!woorden.length || /\b(ongelezen|nieuwe|laatste|vandaag)\b/.test(v))) {
+    const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id = ? AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all(me) as Post[];
+    rijen.forEach((m, i) => erbij("mail", m.id, () => post(m, 4 - i / 10, 140)));
+  }
+
+  // ───────── Op woorden, in alles wat aan staat ─────────
+  const raak = new Map<string, { soort: Soort; item: Zoekresultaat; punten: number }>();
+  for (const w of woorden) for (const soort of SOORTEN) {
+    if (!mag.has(soort)) continue;
+    // Meervoud vindt ook het enkelvoud: "facturen" zoekt ook op "factu".
+    const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = zoekIn(soort, me, [stam], 12);
+    // Een woord dat bijna overal in staat zegt weinig; een zeldzaam woord juist veel.
+    r.items.forEach((item, i) => {
+      const k = `${soort}:${item.id}`, oud = raak.get(k), punten = 2 / (1 + Math.log10(r.totaal)) + (plat(item.titel).includes(stam) ? 0.6 : 0) - i / 100;
+      if (oud) oud.punten += punten + 1; else raak.set(k, { soort, item, punten });
+    });
+  }
+  const beste = [...raak.values()].sort((a, b) => b.punten - a.punten), per = new Map<Soort, number>();
+  for (const { soort, item, punten } of beste) {
+    const n = per.get(soort) ?? 0; if (n >= 4) continue;
+    per.set(soort, n + 1);
+    const id = Number(item.id), gewicht = punten + 1, lengte = n ? 300 : 700;
+    if (soort === "mail") erbij(soort, id, () => { const m = db.prepare(`SELECT ${POST} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(me).map(() => "?").join(",")})`).get(id, ...mijnPostvakken(me)) as Post | undefined; return m ? post(m, gewicht, lengte) : null; });
+    if (soort === "notities") erbij(soort, id, () => { const t = db.prepare("SELECT title, body FROM user_notes WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as { title: string; body: string } | undefined;
+      return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...item, soort } } : null; });
+    if (soort === "taken") erbij(soort, id, () => { const t = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
+    if (soort === "agenda") erbij(soort, `${id}@${item.datum}`, () => { const e = db.prepare(`SELECT e.*, '' AS agenda FROM events e WHERE e.id = ? AND ${calendarAccessSql("e")}`).get(id, me, me) as (EventRow & { agenda: string }) | undefined; return e ? afspraak(e, item.datum ?? e.start, gewicht) : null; });
+    if (soort === "contacten" || soort === "bestanden") erbij(soort, id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht: soort === "bestanden" ? gewicht - 1 : gewicht, volgorde: 0, bron: { ...item, soort } }));
+  }
+
+  // Het belangrijkste eerst, tot de ruimte op is; daarna per onderdeel in een gewone volgorde.
+  const mee: Regel[] = []; let over = o.ruimte;
+  for (const r of regels.sort((a, b) => b.gewicht - a.gewicht)) { if (r.tekst.length + 4 > over) continue; over -= r.tekst.length + 4; mee.push(r); }
+  const tekst = SOORTEN.filter((s) => mee.some((r) => r.soort === s)).map((s) => `[${KOP[s]}]\n${mee.filter((r) => r.soort === s).sort((a, b) => a.volgorde - b.volgorde).map((r) => `- ${r.tekst}`).join("\n")}`).join("\n");
+  return { tekst: `Nu: ${datum(nu).replace(/^vandaag, /, "")} ${new Date(wand).getUTCFullYear()}, ${klok(nu)}.\n${tekst || "Er is niets gevonden dat bij de vraag past."}`, bronnen: mee.slice(0, 4).map((r) => r.bron) };
+}
