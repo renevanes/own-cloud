@@ -373,7 +373,7 @@ function openEvent(ev) {
   f.querySelector('button[value="save"]').disabled = readOnly;
   $("#eventDlgTitle").textContent = ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
   $("#deleteEvent").hidden = !ev?.id || readOnly;
-  const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(new Date().getHours() + 1, 0, 0, 0); return d.getTime(); })();
+  const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
   const end = ev?.end ?? start + 3600e3;
   const allDay = !!ev?.all_day;
   f.elements.all_day.checked = allDay;

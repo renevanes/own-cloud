@@ -208,6 +208,15 @@ test("linking the app: a QR code on the computer, a button on an Android phone, 
   await tel.context.close();
 });
 
+test("een nieuwe afspraak laat op de avond komt op de gekozen dag", async ({ page }) => {
+  const laat = new Date(); laat.setHours(23, 30, 0, 0);
+  await page.clock.setFixedTime(laat); await page.reload();
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click();
+  await page.locator("#eventForm input[name=title]").fill("Late afspraak"); await page.keyboard.press("Enter");
+  await expect(page.locator("#eventDlg")).toBeHidden(); await expect(page.locator("#dayList .item")).toContainText("Late afspraak");
+  await page.locator("#dayList .item").click(); await page.locator("#deleteEvent").click(); await expect(page.locator("#dayList .item")).toHaveCount(0);
+});
+
 test("Enter slaat een afspraak op en verwijdert hem niet; Enter in een nieuw bericht sluit het venster niet", async ({ page }) => {
   await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click();
   await page.locator("#eventForm input[name=title]").fill("Tandarts"); await page.keyboard.press("Enter");

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -171,11 +172,23 @@ export class S3Store implements ObjectStore {
 
   async put(key: string, body: Buffer | Readable, size?: number) {
     // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
-    if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
-    const extra: Record<string, string> = Buffer.isBuffer(body) ? { "content-md5": crypto.createHash("md5").update(body).digest("base64") } : {};
-    const r = await this.req("PUT", key, {}, body, size, extra);
-    const text = await r.body.text();
-    if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+    // Grote bestanden (video's) gaan daarvoor eerst naar de schijf, anders raakt het geheugen van een kleine server vol.
+    let tmp: string | null = null, md5: string | null = null;
+    try {
+      if (!Buffer.isBuffer(body) && this.purpose === "backup" && size !== undefined && size > 8 * 1024 * 1024) {
+        const dir = path.join(process.env.DATA_DIR ?? os.tmpdir(), "tmp");
+        fs.mkdirSync(dir, { recursive: true });
+        tmp = path.join(dir, `put-${crypto.randomBytes(6).toString("hex")}`);
+        const hash = crypto.createHash("md5");
+        await pipeline(body, async function* (src) { for await (const c of src) { hash.update(c as Buffer); yield c; } }, fs.createWriteStream(tmp));
+        md5 = hash.digest("base64");
+        body = fs.createReadStream(tmp);
+      } else if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
+      if (Buffer.isBuffer(body)) md5 = crypto.createHash("md5").update(body).digest("base64");
+      const r = await this.req("PUT", key, {}, body, size, md5 ? { "content-md5": md5 } : {});
+      const text = await r.body.text();
+      if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+    } finally { if (tmp) fs.rmSync(tmp, { force: true }); }
   }
   async get(key: string) {
     const r = await this.req("GET", key);

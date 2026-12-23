@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type Database from "better-sqlite3";
@@ -7,8 +9,8 @@ import type { ObjectStore } from "./stores.js";
 
 export interface BlobProof { total: number; checked: number; bytes: number; missing: number; damaged: number; failures: string[] }
 
-/** Verify every reference from the restored database, including staging and queued outgoing mail. */
-export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer): Promise<BlobProof> {
+/** Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore). */
+export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string): Promise<BlobProof> {
   const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, failures: [] };
   const seen = new Set<string>();
   const rows = db.prepare(`SELECT raw_path AS p, size, NULL AS hash, 0 AS thumbnail FROM messages WHERE raw_path IS NOT NULL
@@ -27,7 +29,12 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       const stream = await store.get(`blobs/${r.p}`);
       if (!stream) { proof.missing++; if (proof.failures.length < 20) proof.failures.push(`Ontbreekt: ${r.p}`); continue; }
       const hash = crypto.createHash("sha256"); let bytes = 0;
-      await pipeline(stream, new DecryptStream(key), new Writable({ write(chunk: Buffer, _enc, cb) { hash.update(chunk); bytes += chunk.length; cb(); } }));
+      const count = (chunk: Buffer) => { hash.update(chunk); bytes += chunk.length; };
+      if (into) {
+        const file = path.join(into, r.p);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        await pipeline(stream, new DecryptStream(key), async function* (src) { for await (const c of src) { count(c as Buffer); yield c; } }, fs.createWriteStream(file));
+      } else await pipeline(stream, new DecryptStream(key), new Writable({ write(chunk: Buffer, _enc, cb) { count(chunk); cb(); } }));
       const expected = r.hash ?? (!r.thumbnail ? /([0-9a-f]{64})(?:\.[a-z0-9]+)?$/.exec(r.p)?.[1] : null);
       if ((r.size !== null && bytes !== r.size) || (expected && hash.digest("hex") !== expected)) throw new Error("Inhoud of grootte klopt niet");
       proof.checked++; proof.bytes += bytes;

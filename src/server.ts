@@ -12,6 +12,7 @@ import { photoRoutes } from "./photos/routes.js";
 import { runtime } from "./cluster/runtime.js";
 import { proxyTo } from "./cluster/proxy.js";
 import { isNotLeader } from "./cluster/fence.js";
+import { BACKUP_ROUTE } from "./cluster/admin.js";
 import { clusterRoutes } from "./cluster/routes.js";
 import { settingsRoutes } from "./settingsRoutes.js";
 import { importRoutes, drainImports } from "./import/routes.js";
@@ -72,7 +73,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
