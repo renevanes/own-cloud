@@ -81,7 +81,7 @@ De APK wordt gebouwd door GitHub Actions (`.github/workflows/android.yml`): eers
 `gradle :app:assembleRelease`, ondertekend met jouw sleutel. Elke nieuwe versie in `package.json` op `main` komt als Release online.
 De vier secrets staan bovenaan dat workflow-bestand beschreven.
 
-Zelf bouwen: Android Studio (of JDK 17 + Android SDK 34 + Gradle 8.9) en in deze map `gradle :app:assembleDebug`.
+Zelf bouwen: Android Studio (of JDK 17 + Android SDK 34 + Gradle 8.13) en in deze map `gradle :app:assembleDebug`.
 De schermen van de console komen bij het bouwen uit `web-console/` en `web/shared/` (één bron voor computer en telefoon).
 
 ## Opbouw
