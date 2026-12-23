@@ -185,12 +185,18 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     const leader = await findLeader(h, token);
     const pid = pidOf(h, leader.id)!;
     const dbFile = path.join(nodeDirs(h)[leader.id], "eigen-cloud.sqlite");
-    process.kill(-pid, "SIGSTOP");
     let other: { id: string; apiUrl: string };
     try {
-      // Binnen de lease mag nog geschreven worden: deze wijziging bereikt het cluster nooit (verweesd).
-      const db = new Database(dbFile);
-      db.prepare("INSERT INTO settings (key, value) VALUES ('verweesd', 'ja')").run();
+      const db = new Database(dbFile, { timeout: 100 });
+      // Bevriest hij net midden in een schrijfactie, dan houdt hij de database op slot: laat hem die afmaken en bevries opnieuw.
+      for (let n = 0; ; n++) {
+        process.kill(-pid, "SIGSTOP");
+        // Binnen de lease mag nog geschreven worden: deze wijziging bereikt het cluster nooit (verweesd).
+        try { db.prepare("INSERT INTO settings (key, value) VALUES ('verweesd', 'ja')").run(); break; } catch (e) {
+          if ((e as { code?: string }).code !== "SQLITE_BUSY" || n >= 20) throw e;
+          process.kill(-pid, "SIGCONT"); await new Promise((r) => setTimeout(r, 50));
+        }
+      }
       other = await waitFor("nieuwe leider tijdens bevriezing", async () => {
         for (const n of liveApis(h).filter((x) => x.id !== leader.id)) {
           const s = await localStatus(n.apiUrl, token);

@@ -16,7 +16,7 @@ const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const app = await buildApp();
 app.post("/__test/reset", async () => {
   db.pragma("foreign_keys=OFF");
-  for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'messages_fts%' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
+  for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
   setPassword("browser-test-password");
   const token = createToken(undefined, "Chrome Linux");

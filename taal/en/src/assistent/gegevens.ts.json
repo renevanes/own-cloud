@@ -1,5 +1,4 @@
 {
- "Bestanden (alleen de naam)": "Files (the name only)",
  "zonder datum": "no date",
  "geen onderwerp": "no subject",
  "Er is niets gevonden dat bij de vraag past.": "Nothing was found that matches the question.",
@@ -25,5 +24,17 @@
  "Mail": "Mail",
  "Notities": "Notes",
  "Contacten": "Contacts",
- "(geen onderwerp)": "(no subject)"
+ "(geen onderwerp)": "(no subject)",
+ "Waar je dit in de app vindt": "Where to find this in the app",
+ "tekst op de foto": "text in the photo",
+ "ga naar": "go to",
+ "alleen in de app op je telefoon": "only in the app on your phone",
+ "dan": "then",
+ "met": "with",
+ "gemaakt": "taken",
+ "map": "folder",
+ "foto": "photo",
+ "video": "video",
+ "tags": "tags",
+ "bijlage": "attachment"
 }

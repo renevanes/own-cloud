@@ -5,11 +5,13 @@ import { melding } from "./melding.js";
 import { zetZwevend, zwevendAan } from "./zwevend.js";
 import { opdracht } from "./opdracht.js";
 import { wanneer } from "./vandaag.js";
+import { wijsAan } from "./wijzen.js";
 
 const NAAM = { telefoon: "Op deze telefoon", cloud: "In je cloud" };
-const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Namen van bestanden", "map"] };
+const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Bestanden", "map"], fotos: ["Foto's", "foto"] };
+const ICOON = (soort) => SOORT[soort]?.[1] ?? "weergave"; // de weg naar een scherm of instelling heeft geen eigen soort
 const LENGTE = { kort: "Kort", normaal: "Gewoon", uitgebreid: "Uitgebreid" };
-const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Zet morgen 15 uur tandarts in mijn agenda"];
+const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Waar zet ik meldingen uit?", "Zet morgen 15 uur tandarts in mijn agenda"];
 const BEWAAR = "assistentPlek";
 
 /**
@@ -46,7 +48,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     const mis = [t?.modellen?.find((x) => x.stand === "fout")?.fout, c?.cloud.fout, st.fout].filter(Boolean);
     const knoppen = loopt.length ? "" : [m ? `<button type="button" class="primary" data-haal="telefoon">Op deze telefoon zetten (${bytes(m.grootte)})</button>` : "", s ? `<button type="button" class="${m ? "ghost" : "primary"}" data-haal="cloud">In je cloud zetten (${bytes(s.grootte)})</button>` : ""].join("");
     return `<div class="ai-begin">${icoon("assistent")}<h3>Je eigen assistent</h3>
-      <p class="muted">Stel vragen over je agenda, taken, mail en notities. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.</p>
+      <p class="muted">Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.</p>
       ${loopt.join("")}${mis.map((x) => `<p class="error">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
   }
 
@@ -55,7 +57,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   function beurt(b, i) {
     if (b.kaart) return `<div class="ai-ik">${esc(b.vraag)}</div>${kaart(b, i)}`;
     const wacht = b === st.bezig && !b.antwoord ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
-    const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(SOORT[r.soort][1])}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
+    const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(ICOON(r.soort))}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
     return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${bron}</div>`;
   }
   function kaart(b, i) {
@@ -87,7 +89,10 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
 
   async function inCloud(b, vraag) {
     b.stop = new AbortController();
-    const r = await fetch("/api/assistent/antwoord", { method: "POST", signal: b.stop.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(vraag) });
+    const stel = () => fetch("/api/assistent/antwoord", { method: "POST", signal: b.stop.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(vraag) });
+    let r = await stel();
+    // Net op Stoppen getikt: de cloud heeft even nodig om de vorige vraag los te laten.
+    for (let n = 0; r.status === 429 && n < 10; n++) { await new Promise((klaar) => { setTimeout(klaar, 300); }); r = await stel(); }
     if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error ?? "De assistent is nu niet bereikbaar.");
     const lezer = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = "", af = false;
     for (;;) {
@@ -164,7 +169,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     try {
       if (d.vraag) vraag(d.vraag);
       else if (d.haal) await haal(d.haal);
-      else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; await verlaat(); if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) location.hash = r.naar; }
+      else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; await verlaat(); if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) await wijsAan(r); }
       else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
       else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
       else if (d.doe) {
