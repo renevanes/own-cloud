@@ -22,11 +22,12 @@ public final class AppDownloadTest {
     /** Per verzoek vanaf welke byte er gevraagd werd. */
     static final List<Integer> VANAF = Collections.synchronizedList(new ArrayList<>());
     static final List<String> AUTH = Collections.synchronizedList(new ArrayList<>());
+    static final Download.Stap STIL = (klaar, totaal) -> { };
     static volatile boolean hervat = true, breekAf;
 
     static byte[] lees(File f) throws IOException { return Files.readAllBytes(f.toPath()); }
     static String fout(AppDownload.Bron b, File dir, String sha, int max) {
-        try { AppDownload.haal(b, dir, sha, max, () -> false); return null; } catch (IOException e) { return e.getClass().getSimpleName() + ": " + e.getMessage(); }
+        try { AppDownload.haal(b, dir, sha, max, STIL, () -> false); return null; } catch (IOException e) { return e.getClass().getSimpleName() + ": " + e.getMessage(); }
     }
 
     public static void main(String[] args) throws Exception {
@@ -58,27 +59,30 @@ public final class AppDownloadTest {
                 AppDownload.Bron b = bronnen[i];
                 String wie = i == 0 ? "openbaar: " : "met toegang: ";
                 VANAF.clear(); AUTH.clear();
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP) && VANAF.equals(Arrays.asList(0)), wie + "in één keer");
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, STIL, () -> false)), APP) && VANAF.equals(Arrays.asList(0)), wie + "in één keer");
                 check(AUTH.get(0).equals(i == 0 ? "null" : "Bearer geheim"), wie + "token alleen waar het hoort");
                 VANAF.clear();
-                AppDownload.haal(b, dir, sha, MAX, () -> false);
+                AppDownload.haal(b, dir, sha, MAX, STIL, () -> false);
                 check(VANAF.isEmpty(), wie + "al helemaal binnen: niets opgehaald");
 
                 Files.write(deel.toPath(), Arrays.copyOf(APP, 120_000));
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP) && VANAF.equals(Arrays.asList(120_000)), wie + "alleen de rest");
+                List<Long> stappen = new ArrayList<>();
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, (klaar, totaal) -> { check(totaal == APP.length, wie + "totaal is het hele bestand"); stappen.add(klaar); }, () -> false)), APP)
+                        && VANAF.equals(Arrays.asList(120_000)), wie + "alleen de rest");
+                check(stappen.get(0) >= 120_000 && stappen.get(stappen.size() - 1) == APP.length, wie + "voortgang telt verder waar hij was");
 
                 byte[] stuk = Arrays.copyOf(APP, 120_000);
                 stuk[7] ^= 1;
                 Files.write(deel.toPath(), stuk);
                 VANAF.clear();
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP) && VANAF.equals(Arrays.asList(120_000, 0)), wie + "beschadigd stuk: opnieuw van het begin");
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, STIL, () -> false)), APP) && VANAF.equals(Arrays.asList(120_000, 0)), wie + "beschadigd stuk: opnieuw van het begin");
 
                 Files.write(deel.toPath(), new byte[APP.length + 5]);
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP), wie + "te lang stuk: opnieuw");
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, STIL, () -> false)), APP), wie + "te lang stuk: opnieuw");
 
                 hervat = false;
                 Files.write(deel.toPath(), Arrays.copyOf(APP, 120_000));
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP), wie + "server die niet kan hervatten");
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, STIL, () -> false)), APP), wie + "server die niet kan hervatten");
                 hervat = true;
 
                 // Een half bestand van een andere versie wordt nooit aangevuld
@@ -86,7 +90,7 @@ public final class AppDownloadTest {
                 File oud = AppDownload.deel(dir, anders);
                 Files.write(oud.toPath(), Arrays.copyOf(APP, 50_000));
                 VANAF.clear();
-                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, () -> false)), APP) && VANAF.equals(Arrays.asList(0)) && !oud.exists(), wie + "andere versie: weg en van het begin");
+                check(Arrays.equals(lees(AppDownload.haal(b, dir, sha, MAX, STIL, () -> false)), APP) && VANAF.equals(Arrays.asList(0)) && !oud.exists(), wie + "andere versie: weg en van het begin");
 
                 // Niet wat er in de update-informatie staat: niets installeren en niets bewaren
                 String f = fout(b, dir, anders, MAX);
@@ -96,7 +100,7 @@ public final class AppDownloadTest {
 
                 // Stoppen (geen wifi meer): wat er is blijft staan
                 Files.write(deel.toPath(), Arrays.copyOf(APP, 120_000));
-                try { AppDownload.haal(b, dir, sha, MAX, () -> true); check(false, wie + "had moeten stoppen"); } catch (AppDownload.NietNu e) { /* goed */ }
+                try { AppDownload.haal(b, dir, sha, MAX, STIL, () -> true); check(false, wie + "had moeten stoppen"); } catch (AppDownload.NietNu e) { /* goed */ }
                 check(deel.length() >= 120_000, wie + "gestopt: het stuk blijft staan");
                 deel.delete();
             }
@@ -106,7 +110,7 @@ public final class AppDownloadTest {
             check(fout(bronnen[1], dir, sha, MAX) != null && deel.length() == 100_000, "afgebroken: het eerste stuk staat er");
             breekAf = false;
             VANAF.clear();
-            check(Arrays.equals(lees(AppDownload.haal(bronnen[0], dir, sha, MAX, () -> false)), APP) && VANAF.equals(Arrays.asList(100_000)), "daarna verder, ook van een andere plek");
+            check(Arrays.equals(lees(AppDownload.haal(bronnen[0], dir, sha, MAX, STIL, () -> false)), APP) && VANAF.equals(Arrays.asList(100_000)), "daarna verder, ook van een andere plek");
 
             check(Arrays.equals(AppDownload.klein(basis + "/app", null, null, sha, MAX), APP), "klein bestand");
             try { AppDownload.klein(basis + "/weg", null, null, null, MAX); check(false, "404"); } catch (AppDownload.NotFound e) { /* goed */ }

@@ -1,0 +1,11 @@
+{
+ "Versie {0} wordt geïnstalleerd": "Installing version {0}",
+ "Versie {0} wacht op wifi": "Version {0} is waiting for Wi-Fi",
+ "Versie {0} is nog niet helemaal binnen": "Version {0} has not been fully downloaded yet",
+ "Versie {0} wordt opgehaald": "Downloading version {0}",
+ "De app sluit zo even": "The app will close in a moment",
+ "{0}% · even geen verbinding, gaat zo verder": "{0}% · no connection for a moment, will continue shortly",
+ "{0}% is binnen. Tik om nu verder te gaan": "{0}% downloaded. Tap to continue now",
+ "{0}% is binnen. Het ophalen gaat straks vanzelf verder": "{0}% downloaded. It will continue by itself later",
+ "{0}% is binnen. Tik om verder te gaan": "{0}% downloaded. Tap to continue"
+}

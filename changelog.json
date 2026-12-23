@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.98",
+    "date": "2026-12-23",
+    "changes": [
+      "Je ziet nu hoe ver een update van de app is: in de app en in een melding op je telefoon. Ook of hij op wifi of op verbinding wacht, met een knop om meteen verder te gaan.",
+      "Wordt je cloud zelf bijgewerkt, dan staat dat bovenaan in beeld, met een seintje als hij klaar is."
+    ]
+  },
+  {
     "version": "1.97",
     "date": "2026-12-23",
     "changes": [

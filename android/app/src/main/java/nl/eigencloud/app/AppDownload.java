@@ -24,7 +24,7 @@ final class AppDownload {
     private AppDownload() {}
 
     /** Een plek waar de app te halen is; schrijft naar deel en gaat verder als daar al iets staat. */
-    interface Bron { void haal(File deel, long max, BooleanSupplier stop) throws Exception; }
+    interface Bron { void haal(File deel, long max, Download.Stap stap, BooleanSupplier stop) throws Exception; }
 
     /** Nu even niet (netwerk mag niet meer, of er loopt al een update). Geen fout om te laten zien als het vanzelf ging. */
     static final class NietNu extends IOException {
@@ -41,11 +41,11 @@ final class AppDownload {
     }
 
     static Bron openbaar(String url) {
-        return (deel, max, stop) -> Download.haal(url, deel, 0, max, (klaar, totaal) -> { }, stop);
+        return (deel, max, stap, stop) -> Download.haal(url, deel, 0, max, stap, stop);
     }
 
     static Bron metToegang(String url, String auth, String authFor) {
-        return (deel, max, stop) -> fetch(url, auth, authFor, deel, max, true, stop);
+        return (deel, max, stap, stop) -> fetch(url, auth, authFor, deel, max, true, stap, stop);
     }
 
     static File deel(File dir, String sha) { return new File(dir, sha + ".apk"); }
@@ -54,7 +54,7 @@ final class AppDownload {
      * Geeft het hele, gecontroleerde bestand. Bij een onderbreking blijft het halve bestand staan voor de volgende keer.
      * Klopt een aangevuld bestand niet, dan één keer helemaal opnieuw.
      */
-    static File haal(Bron bron, File dir, String sha, long max, BooleanSupplier stop) throws IOException {
+    static File haal(Bron bron, File dir, String sha, long max, Download.Stap stap, BooleanSupplier stop) throws IOException {
         if (!sha.matches("[0-9a-f]{64}")) throw new IOException("Onbekend controlegetal van de update");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Geen ruimte voor de update");
         File deel = deel(dir, sha);
@@ -64,7 +64,7 @@ final class AppDownload {
             for (int keer = 0; keer < 2; keer++) {
                 long stond = deel.length();
                 if (stond > 0 && sha.equals(Download.sha256(deel))) return deel; // was al helemaal binnen
-                bron.haal(deel, max, stop);
+                bron.haal(deel, max, stap, stop);
                 if (sha.equals(Download.sha256(deel))) return deel;
                 weg(deel);
                 if (stond == 0) break;
@@ -99,7 +99,7 @@ final class AppDownload {
      * mee naar adressen die met {@code authFor} beginnen (dus niet naar de opslag waar ghcr.io naar doorstuurt). Met
      * {@code verder} vult hij aan wat er al staat; kan de server dat niet, dan begint hij opnieuw.
      */
-    static void fetch(String url, String auth, String authFor, File out, long max, boolean verder, BooleanSupplier stop) throws IOException {
+    static void fetch(String url, String auth, String authFor, File out, long max, boolean verder, Download.Stap stap, BooleanSupplier stop) throws IOException {
         long er = verder ? out.length() : 0;
         for (int hop = 0; hop < 6; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -132,6 +132,7 @@ final class AppDownload {
                         n += k;
                         if (n > max) throw new TeGroot();
                         os.write(buf, 0, k);
+                        stap.stap(n, Math.max(0, totaal));
                     }
                 }
                 if (n < totaal) throw new IOException("De verbinding viel weg tijdens het downloaden");
@@ -147,7 +148,7 @@ final class AppDownload {
     static byte[] klein(String url, String auth, String authFor, String sha, int max) throws IOException {
         File tmp = File.createTempFile("info", null);
         try {
-            fetch(url, auth, authFor, tmp, max, false, () -> false);
+            fetch(url, auth, authFor, tmp, max, false, (klaar, totaal) -> { }, () -> false);
             if (sha != null) {
                 String is;
                 try { is = Download.sha256(tmp); } catch (Exception e) { throw new IOException(e); }
