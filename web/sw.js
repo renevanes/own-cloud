@@ -1,8 +1,8 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.81-week", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const PUBLIC = "eigen-shell-1.82-week", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/taken.js", "/features/vandaag.js", "/features/snel.js", "/features/vegen.js", "/features/melding.js", "/features/notities.js", "/features/zoeken.js", "/features/delen.js", "/features/gezin.js", "/features/computer.js", "/features/gemak.js", "/features/regels.js", "/features/week.js", "/features/opmaak.js", "/features/sjablonen.js", "/features/labels.js", "/features/selectie.js", "/features/kopie.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/features/kosten.js", "/features/veiligheid.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/taken.js", "/features/vandaag.js", "/features/snel.js", "/features/vegen.js", "/features/melding.js", "/features/meldingen.js", "/features/notities.js", "/features/zoeken.js", "/features/assistent.js", "/features/opdracht.js", "/features/delen.js", "/features/gezin.js", "/features/computer.js", "/features/gemak.js", "/features/regels.js", "/features/week.js", "/features/opmaak.js", "/features/sjablonen.js", "/features/labels.js", "/features/selectie.js", "/features/kopie.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/features/kosten.js", "/features/veiligheid.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -154,7 +154,7 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), { stat
 async function write(request) {
   const saved = request.clone(), path = new URL(request.url).pathname;
   if (path === "/api/logout") {
-    await clear(); await table("meta", "put", true, "signedOut");
+    await pushUit(); await clear(); await table("meta", "put", true, "signedOut");
     return fetch(request).catch(() => json({ ok: true, localSignOut: true }));
   }
   if (path === "/api/login/passkey/options") return fetch(request);
@@ -182,6 +182,40 @@ async function write(request) {
     return json({ ok: true, queued: true, operationId: id }, 202);
   }
 }
+// ───────── Meldingen op deze computer ─────────
+// Een seintje bevat zelf niets; wat er te melden is haalt deze browser op bij je eigen cloud.
+async function pushUit() {
+  const p = await table("meta", "get", "push"); if (!p) return;
+  await table("meta", "put", null, "push");
+  await fetch("/api/push/subscriptions/" + p.id, { method: "DELETE", credentials: "same-origin" }).catch(() => {});
+  await (await self.registration.pushManager?.getSubscription())?.unsubscribe().catch(() => {});
+}
+const toon = (titel, { tekst, link, tag, belang }) => self.registration.showNotification(titel, { body: tekst, tag, silent: belang === "stil", requireInteraction: belang === "dringend", icon: "/icon.svg", data: { link } }).catch(() => {}); // toestemming ingetrokken: de lijst in de app klopt dan nog wel
+async function toonNieuwe() {
+  const p = await table("meta", "get", "push"); let r;
+  try { r = await fetch(`/api/meldingen/computer${p ? `?na=${p.na}` : ""}`, { cache: "no-store", credentials: "same-origin" }); } catch { /* geen verbinding */ }
+  if (!p || r?.status === 401) { await toon("Log opnieuw in bij je cloud", { tekst: "Daarna krijg je hier weer meldingen.", link: "vandaag", tag: "inloggen" }); return; }
+  if (!r?.ok) { await toon("Er is iets nieuws in je cloud", { tekst: "", link: "meldingen", tag: "onbekend" }); return; }
+  const { laatste, open, nieuw } = await r.json(), mail = nieuw.filter((m) => m.soort === "mail.nieuw");
+  // Wat je intussen ergens anders al zag of deed, hoeft hier niet te blijven staan.
+  for (const n of await self.registration.getNotifications()) if (/^m\d+$/.test(n.tag) && !open.includes(Number(n.tag.slice(1)))) n.close();
+  // Veel mail tegelijk: één melding in plaats van een rij.
+  if (mail.length > 3) await toon(`${mail.length} nieuwe berichten`, { tekst: [...new Set(mail.map((m) => m.titel))].slice(0, 4).join(", "), link: "mail", tag: "mail", belang: mail[0].belang });
+  for (const m of nieuw) if (mail.length <= 3 || m.soort !== "mail.nieuw") await toon(m.titel, { ...m, tag: `m${m.id}` });
+  await table("meta", "put", { ...p, na: Math.max(p.na, laatste) }, "push");
+  for (const c of await self.clients.matchAll()) c.postMessage({ type: "melding" });
+}
+let toonBeurt = Promise.resolve();
+self.addEventListener("push", (event) => { toonBeurt = toonBeurt.catch(() => {}).then(toonNieuwe); event.waitUntil(toonBeurt); });
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = "/#" + (event.notification.data?.link ?? "meldingen");
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window" });
+    if (open) { try { await open.navigate(url); await open.focus(); return; } catch { /* dan een nieuw venster */ } }
+    await self.clients.openWindow(url);
+  })());
+});
 async function syncQueue() {
   if (syncing) return syncing;
   syncing = (async () => {
@@ -201,7 +235,7 @@ async function syncQueue() {
   return syncing;
 }
 self.addEventListener("install", (event) => event.waitUntil(caches.open(PUBLIC).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
-self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-") && name !== PUBLIC) await caches.delete(name); await self.clients.claim(); })()));
+self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-1.82-week") && name !== PUBLIC) await caches.delete(name); await self.clients.claim(); })()));
 self.addEventListener("fetch", (event) => {
   const request = event.request, url = new URL(request.url); if (url.origin !== self.location.origin) return;
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
@@ -225,6 +259,7 @@ self.addEventListener("message", (event) => {
         await rememberUser(user);
         value = { ok: true };
       } else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
+      else if (message.type === "push-aan") { await table("meta", "put", message.push, "push"); value = { ok: true }; }
       else if (message.type === "keep-start") value = await keepStart(message.file);
       else if (message.type === "keep-done") { await keepDone(message.file, message.identity); value = { ok: true }; }
       else if (message.type === "keep-drop") { await drop(message.id); value = { ok: true }; }

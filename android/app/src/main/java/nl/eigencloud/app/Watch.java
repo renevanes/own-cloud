@@ -10,8 +10,8 @@ import java.util.Map;
 import nl.eigencloud.core.Json;
 
 /**
- * Meldingen zonder Google-push: de app kijkt zelf elk kwartier (en bij openen) of er nieuwe mail is en of je
- * cloud gezond is. Daardoor kan een melding tot een kwartier later komen dan bij Gmail.
+ * Meldingen bij een cloud van voor versie 1.75: die bepaalt nog niet zelf wat er te melden is ({@link Meldingen}). De app
+ * kijkt dan zelf of er nieuwe mail is en of je cloud gezond is.
  */
 final class Watch {
     private Watch() {}

@@ -1,0 +1,1 @@
+De melding over een nieuwe versie van de app laat niet meer vooraf zien wat er nieuw is. Dat zie je één keer na het bijwerken.

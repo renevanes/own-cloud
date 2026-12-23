@@ -157,7 +157,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
 test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const lang: string[] = [];
-  for (const hash of ["vandaag", "zoeken", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak", "instellingen/mailkopie", "instellingen/gmail"]) {
+  for (const hash of ["vandaag", "zoeken", "assistent", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak", "instellingen/mailkopie", "instellingen/gmail", "instellingen/assistent", "meldingen", "instellingen/meldingen"]) {
     await page.goto(`/#${hash}`); await page.waitForTimeout(400);
     const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
     if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);

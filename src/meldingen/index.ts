@@ -1,0 +1,68 @@
+/**
+ * Meldingen: één weg voor alle onderdelen. Een onderdeel roept meld(gebruiker, soort, bericht) aan; hier wordt gekeken wat
+ * die gebruiker voor die soort koos (telefoon, computer, lijst, stille uren) en gaat er zo nodig een seintje uit. De tekst
+ * zelf gaat nooit met het seintje mee: telefoon en computer halen die daarna op bij je eigen cloud (routes.ts).
+ */
+import { db } from "../db.js";
+import { runtime } from "../cluster/runtime.js";
+import { getUser, OWNER_ID } from "../users.js";
+import { seintje, type Doel } from "../push.js";
+import { keuze, lees, stilOp } from "./instellingen.js";
+import { soort } from "./soorten.js";
+export { registreerSoort } from "./soorten.js";
+
+export const MELDINGEN_FEATURE = "meldingen-v1";
+export const KEEP_MS = 30 * 864e5, MAX_ROWS = 500;
+export const blocked = () => runtime.featuresBlocked()
+  ?? (runtime.featureMissing(MELDINGEN_FEATURE) ? "Je servers worden nog bijgewerkt. Meldingen instellen kan zodra alle dataservers de nieuwste versie draaien." : null);
+
+export interface Bericht {
+  titel: string; tekst?: string;
+  /** Scherm in de cloud, zonder #: "taken/12". */
+  link?: string;
+  /** Dezelfde sleutel geeft bij dezelfde gebruiker nooit een tweede melding. */
+  sleutel?: string;
+  /** Nummer van een mail: is die gelezen of weg uit de inbox, dan vervalt de melding vanzelf. */
+  bericht?: number;
+  /** Gaat door stille uren en pauze heen (bijvoorbeeld een belangrijke afzender). */
+  altijd?: boolean;
+  /** De telefoon heeft hiervoor zelf al een wekker gezet (wekkers.ts) en laat deze dus niet nog eens zien. */
+  wekker?: boolean;
+  /** Proefmelding: altijd meteen, en niet in de lijst. */
+  proef?: boolean;
+}
+export interface Rij {
+  id: number; user_id: number; soort: string; sleutel: string | null; titel: string; tekst: string; link: string; bericht: number | null;
+  lijst: number; telefoon: number; computer: number; wekker: number; wacht: number; gemaakt: number; gelezen: number | null;
+}
+/** Nog niet gezien (voor in een WHERE op meldingen m). */
+export const OPEN_SQL = "m.gelezen IS NULL AND (m.bericht IS NULL OR EXISTS (SELECT 1 FROM messages b WHERE b.id = m.bericht AND b.is_read = 0 AND b.folder = 'inbox'))";
+
+/** Geeft true als er een melding is gemaakt. Een melding die niet lukt mag het werk zelf nooit tegenhouden. */
+export function meld(userId: number, soortId: string, b: Bericht, now = Date.now()): boolean {
+  const s = soort(soortId);
+  if (!s) throw new Error(`Onbekende soort melding: ${soortId}`);
+  try {
+    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID)) return false;
+    const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
+    const telefoon = aan && k.telefoon, computer = aan && k.computer;
+    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && stilOp(i, now);
+    // Wat in stille uren binnenkomt is altijd terug te vinden in de lijst.
+    const lijst = !b.proef && (k.lijst || stil);
+    if (!lijst && !telefoon && !computer) return false;
+    const r = db.prepare("INSERT OR IGNORE INTO meldingen (user_id,soort,sleutel,titel,tekst,link,bericht,lijst,telefoon,computer,wekker,wacht,gemaakt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run(userId, s.id, b.sleutel ?? null, b.titel.slice(0, 200), (b.tekst ?? "").slice(0, 500), b.link ?? "", b.bericht ?? null, lijst ? 1 : 0,
+        telefoon && !stil ? 1 : 0, computer && !stil ? 1 : 0, b.wekker ? 1 : 0, stil ? 1 : 0, now);
+    if (!r.changes) return false;
+    const type = s.onderdeel === "mail" ? "mail" : s.onderdeel === "taken" ? "taken" : "melding";
+    const doelen: Doel[] = stil ? [] : [...(telefoon ? ["telefoon" as const] : []), ...(computer ? ["computer" as const] : [])];
+    for (const doel of doelen) seintje(userId, type, doel);
+    return true;
+  } catch (e) { console.error(`melding ${soortId}:`, (e as Error).message); return false; }
+}
+
+/** Het probleem is voorbij: de meldingen van deze soort zijn niet meer nodig (ook niet op de telefoon). */
+export function afgehandeld(soortId: string, now = Date.now()) {
+  if (!runtime.isLeader() || blocked()) return;
+  if (db.prepare("SELECT 1 FROM meldingen WHERE soort = ? AND gelezen IS NULL").get(soortId)) db.prepare("UPDATE meldingen SET gelezen = ? WHERE soort = ? AND gelezen IS NULL").run(now, soortId);
+}

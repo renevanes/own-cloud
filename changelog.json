@@ -1,5 +1,34 @@
 [
   {
+    "version": "1.81",
+    "date": "2026-12-23",
+    "changes": [
+      "Meldingen uit alle onderdelen: mail, agenda, taken, foto's, delen en je cloud zelf. Je vindt ze achter de bel bovenaan",
+      "Bij Meer, Instellingen, Meldingen kies je per soort of je iets krijgt op je telefoon, op je computer of alleen in de lijst, hoe opvallend het is en welk geluid erbij hoort",
+      "Stille uren en een pauze: wat dan binnenkomt krijg je daarna in één bericht. Herinneringen gaan gewoon door, tenzij je dat uitzet",
+      "Nieuwe mail alleen melden van je contacten, of juist altijd of nooit van bepaalde afzenders",
+      "Zelf aan te zetten: elke ochtend een overzicht van je dag, en foto's van deze dag in eerdere jaren"
+    ]
+  },
+  {
+    "version": "1.80",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw: je eigen AI-assistent. Stel vragen over je agenda, taken, mail en notities, of laat hem iets schrijven. Je vragen gaan naar geen enkele AI-dienst",
+      "De assistent werkt op je eigen server, en in de app ook op je telefoon zelf. Kies een model via Instellingen, Assistent",
+      "Zeg \"zet morgen 15 uur tandarts in mijn agenda\" en je hoeft alleen nog op Toevoegen te tikken"
+    ]
+  },
+  {
+    "version": "1.79",
+    "date": "2026-12-23",
+    "changes": [
+      "Mailregels kunnen meer: meerdere voorwaarden tegelijk, een label geven, als gelezen markeren of een ster geven. Ze werken ook op nieuwe mail uit Gmail en je andere postvakken.",
+      "Mail: zelf labels maken, geven, hernoemen en weghalen.",
+      "Mail: meerdere berichten tegelijk kiezen en archiveren, verwijderen of een label geven, met een weg terug."
+    ]
+  },
+  {
     "version": "1.78",
     "date": "2026-12-23",
     "changes": [

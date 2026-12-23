@@ -34,6 +34,8 @@ test("een nieuw apparaat of een nieuwe plek geeft een bericht, het eerste en een
   assert.deepEqual(regels(1).map((r) => r.soort), ["login", "login"]);
   assert.equal((await login(PW, "198.51.100.1", FIREFOX)).statusCode, 200);
   assert.deepEqual(await wacht(1), ["Nieuw apparaat ingelogd: Firefox op Linux"]);
+  // En één melding op je toestellen, dringend en ook in stille uren.
+  assert.deepEqual(db.prepare("SELECT soort, titel, link, telefoon, computer FROM meldingen").all(), [{ soort: "veilig.nieuw", titel: "Nieuw apparaat ingelogd: Firefox op Linux", link: "instellingen/veiligheid", telefoon: 1, computer: 1 }]);
   assert.equal((await login(PW, "203.0.113.5")).statusCode, 200);
   assert.equal((await wacht(2))[1], "Ingelogd vanaf een nieuwe plek: Chrome op Windows");
   assert.equal((await login(PW, "203.0.113.5")).statusCode, 200);

@@ -6,7 +6,7 @@ import android.content.Intent;
 
 /**
  * Berichten van de UnifiedPush-distributor. Alles wat niet bij ons eigen token hoort, negeren we: een andere app kan deze
- * ontvanger ook aanroepen, maar kan zo hooguit laten kijken of er nieuwe mail is.
+ * ontvanger ook aanroepen, maar kan zo hooguit laten kijken of er iets te melden is.
  */
 public final class PushReceiver extends BroadcastReceiver {
     @Override

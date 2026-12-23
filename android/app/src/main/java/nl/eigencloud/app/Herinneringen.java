@@ -19,7 +19,7 @@ import java.util.Set;
 import nl.eigencloud.core.Json;
 
 /**
- * Herinneringen van taken. De telefoon haalt de herinneringen van de komende maand op en zet zelf de wekker voor de
+ * Herinneringen aan taken en afspraken. De telefoon haalt de herinneringen van de komende maand op en zet zelf de wekker voor de
  * eerstvolgende. Daardoor gaan ze op tijd af, ook zonder verbinding en zonder app voor directe meldingen. Vink je een taak
  * ergens anders af, dan merkt de telefoon dat bij het eerstvolgende bijwerken (hooguit een kwartier, zie {@link SyncJob}).
  */
@@ -30,20 +30,41 @@ public final class Herinneringen extends BroadcastReceiver {
 
     /** Ophalen wat er komt, en de wekker daarop zetten. Niet op de UI-thread. */
     static void sync(Context c, CloudApi api) throws IOException {
-        if (Prefs.flag(c, Prefs.NOTIFY_TASKS)) Prefs.setStr(c, LIST, Json.stringify(api.getJson("/api/taken/herinneringen")));
+        if (aan(c)) {
+            Object r = api.getOrNull("/api/meldingen/wekkers"); // met je keuzes bij Meldingen al toegepast
+            Prefs.setStr(c, LIST, Json.stringify(r != null ? r : api.getJson("/api/taken/herinneringen")));
+        }
         plan(c);
     }
 
+    static boolean aan(Context c) { return Prefs.flag(c, Prefs.NOTIFY) && (Meldingen.nieuw(c) || Prefs.flag(c, Prefs.NOTIFY_TASKS)); }
+
+    /** Een herinnering van een oudere cloud (of nog van voor de vorige update van de app) in de vorm van nu. */
+    private static Object vorm(Object t) {
+        if (Json.str(t, "sleutel") != null) return t;
+        Number id = Json.num(t, "id"), at = Json.num(t, "herinnering");
+        if (id == null || at == null) return null;
+        return Json.obj("sleutel", "taak:" + id.longValue() + ":" + at.longValue(), "soort", "taken.herinnering", "naam", "Herinnering aan een taak", "belang", "dringend",
+                "om", at.longValue(), "titel", Json.str(t, "titel"), "tekst", "Herinnering", "link", "taken/" + id.longValue(), "taak", id.longValue(), "datum", Json.str(t, "datum"));
+    }
+
+    /** Je agenda staat ook in de agenda-app van de telefoon, en die herinnert je al aan deze afspraak. */
+    private static boolean dubbel(Context c, Object w) { return Json.truthy(Json.path(w, "eigen")) && Prefs.flag(c, Prefs.CALENDAR) && CalendarSync.permitted(c); }
+
     /** Laat zien wat nu af moet gaan, haalt weg wat klaar is, en zet de wekker voor de volgende. */
     static synchronized void plan(Context c) {
-        boolean on = Prefs.flag(c, Prefs.NOTIFY_TASKS);
+        boolean on = aan(c);
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
         Set<String> before = keys(c), after = new HashSet<>();
         if (on) {
-            for (Object t : read(c, LIST)) {
-                Number id = Json.num(t, "id"), at = Json.num(t, "herinnering");
-                if (id == null || at == null) continue;
-                String key = id.longValue() + ":" + at.longValue();
+            for (Object w : read(c, LIST)) {
+                Object t = vorm(w);
+                Number at = Json.num(t, "om");
+                String key = Json.str(t, "sleutel");
+                if (at == null || key == null || dubbel(c, t)) continue;
+                // Zonder verbinding kan een afspraak intussen voorbij zijn: dan geen herinnering meer.
+                Number begin = Json.num(t, "taak") == null ? Json.num(t, "begin") : null;
+                if (begin != null && begin.longValue() < now - 15 * 60_000L) continue;
                 if (at.longValue() > now) { next = Math.min(next, at.longValue()); continue; }
                 after.add(key);
                 if (!before.contains(key)) show(c, key, t, null);
@@ -74,24 +95,25 @@ public final class Herinneringen extends BroadcastReceiver {
 
     private static Set<String> keys(Context c) {
         Set<String> out = new HashSet<>();
-        for (Object o : read(c, SHOWN)) out.add(String.valueOf(o));
+        for (Object o : read(c, SHOWN)) { String k = String.valueOf(o); out.add(k.matches("\\d+:\\d+") ? "taak:" + k : k); }
         return out;
     }
 
-    private static void cancel(Context c, String key) { c.getSystemService(NotificationManager.class).cancel(key, Notify.ID_TASK); }
+    private static void cancel(Context c, String key) {
+        c.getSystemService(NotificationManager.class).cancel(key, Notify.ID_TASK);
+        if (key.startsWith("taak:")) c.getSystemService(NotificationManager.class).cancel(key.substring(5), Notify.ID_TASK); // van voor deze versie van de app
+    }
 
     private static void show(Context c, String key, Object t, String text) {
         if (!Notify.allowed(c)) return;
-        String title = Json.str(t, "titel"), id = String.valueOf(Json.num(t, "id").longValue());
-        Notification.Builder b = Notify.builder(c, Notify.TASKS)
-                .setContentTitle(title == null ? "Taak" : title)
-                .setContentText(text != null ? text : "Herinnering")
+        Number taak = Json.num(t, "taak");
+        String link = Json.str(t, "link");
+        Notification.Builder b = Meldingen.bouw(c, t)
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setWhen(Json.num(t, "herinnering").longValue()).setShowWhen(true)
-                .setContentIntent(Notify.openApp(c, "#taken/" + id, 1000 + (int) (Json.num(t, "id").longValue() % 1_000_000)))
-                .setAutoCancel(true)
-                .setOnlyAlertOnce(true)
-                .addAction(new Notification.Action.Builder(null, "Klaar", action(c, DONE, key)).build())
+                .setWhen(Json.num(t, "om").longValue())
+                .setContentIntent(Notify.openApp(c, "#" + (link == null ? "vandaag" : link.startsWith("agenda/") ? "meldingen/" + link : link), 1000 + (key.hashCode() & 0xfffff)));
+        if (text != null) b.setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text));
+        if (taak != null) b.addAction(new Notification.Action.Builder(null, "Klaar", action(c, DONE, key)).build())
                 .addAction(new Notification.Action.Builder(null, "Over een uur", action(c, LATER, key)).build());
         c.getSystemService(NotificationManager.class).notify(key, Notify.ID_TASK, b.build());
     }
@@ -116,9 +138,9 @@ public final class Herinneringen extends BroadcastReceiver {
     /** "Klaar" of "Over een uur" op de melding. Lukt het niet, dan blijft de melding staan en zegt hij dat. */
     private static void answer(Context c, boolean ready, String key) {
         Object task = null;
-        for (Object t : read(c, LIST)) if (key.equals(Json.num(t, "id") == null ? null : Json.num(t, "id").longValue() + ":" + Json.num(t, "herinnering").longValue())) task = t;
-        if (task == null) { cancel(c, key); return; }
-        String path = "/api/taken/" + Json.num(task, "id").longValue();
+        for (Object w : read(c, LIST)) { Object t = vorm(w); if (key.equals(Json.str(t, "sleutel"))) task = t; }
+        if (task == null || Json.num(task, "taak") == null) { cancel(c, key); return; }
+        String path = "/api/taken/" + Json.num(task, "taak").longValue();
         try {
             CloudApi api = CloudApi.fromApp(c);
             if (api == null) throw new CloudApi.NotLoggedIn();

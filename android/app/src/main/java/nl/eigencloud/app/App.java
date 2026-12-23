@@ -25,4 +25,10 @@ public final class App extends Application {
             try { r.run(); } catch (Throwable t) { Log.w(TAG, "kern DRAAD: " + t.getClass().getSimpleName()); Foutlogboek.draad(this, t); }
         });
     }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_BACKGROUND) Assistent.krap();
+    }
 }

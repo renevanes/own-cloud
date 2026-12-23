@@ -3,7 +3,7 @@ import { OWNER_ID, recipientUser } from "../users.js";
 import { db } from "../db.js";
 import { scanMail, placeMail } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
-import { notifyNewMail } from "../push.js";
+import { nieuweMail } from "../meldingen/mail.js";
 import { replyAway, genuine } from "./away.js";
 import { noteReply } from "../calendar/gasten.js";
 import { mailEvents } from "./events.js";
@@ -56,11 +56,11 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
   const firstLine = raw.indexOf("\n");
   const canonical = raw.subarray(0, Math.max(0, firstLine)).toString("utf8").startsWith("Received: from ") ? raw.subarray(firstLine + 1) : raw;
   const dedupKey = crypto.createHash("sha256").update(canonical).digest("hex");
-  const notify: number[] = [];
+  const notify: { userId: number; id: number }[] = [];
   for (const userId of mailboxesFor(recipients)) {
     const place = await placeMail(raw, userId, scan, sender), { folder } = place;
     const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
-    if (id && folder === "inbox" && !place.isRead) notify.push(userId);
+    if (id && folder === "inbox" && !place.isRead) notify.push({ userId, id });
     if (id) {
       if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
       out.push(id);
@@ -70,6 +70,6 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
       if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
     }
   }
-  if (notify.length) { notifyNewMail(notify); mailEvents.emit("new", notify); }
+  if (notify.length) { nieuweMail(notify); mailEvents.emit("new", notify.map((n) => n.userId)); }
   return out;
 }

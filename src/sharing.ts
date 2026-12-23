@@ -6,6 +6,7 @@ import { findLogin, getUser, listUsers } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
+import { meld } from "./meldingen/index.js";
 
 export type SharedKind = "calendar" | "album" | "file";
 const TABLE = { calendar: "calendars", album: "albums", file: "files" } as const;
@@ -40,6 +41,9 @@ export function withSharing<T extends { id: number; ownerId: number }>(kind: Sha
   return rows.map((r) => ({ ...r, shared: r.ownerId === userId && shared.has(r.id), ownerName: r.ownerId === userId ? null : getUser(r.ownerId)?.name ?? "Onbekend", shareId: r.ownerId === userId ? null : mine.get(r.id) ?? null }));
 }
 
+const WAT = { calendar: "een agenda", album: "een album", file: "een map of bestand" } as const;
+const naamVan = (kind: SharedKind, id: number) => (db.prepare(`SELECT name FROM ${TABLE[kind]} WHERE id=?`).pluck().get(id) as string | undefined) ?? "";
+
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Met wie je kunt delen: iedereen met een actief account in deze cloud, behalve jijzelf. */
@@ -60,6 +64,7 @@ export function sharingRoutes(app: FastifyInstance) {
     const id = previous?.id ?? crypto.randomUUID();
     db.prepare("INSERT INTO resource_shares VALUES (?,?,?,?,?,?,'invited',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET role=excluded.role,status='invited'")
       .run(id, b.kind, b.resourceId, owner, member.id, b.role, Date.now());
+    meld(member.id, "delen.uitnodiging", { titel: `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met je`, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
     return { ok: true, id };
   });
   app.post<{ Params: { id: string }; Body: { accept: boolean } }>("/api/sharing/:id/respond", { schema: { body: object({ accept: { type: "boolean" } }, ["accept"]) } }, async (req, reply) => {
@@ -69,6 +74,7 @@ export function sharingRoutes(app: FastifyInstance) {
       db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
       if (!req.body.accept) takeBackPhotos(row);
     })();
+    meld(row.owner_id, "delen.antwoord", { titel: `${getUser(row.member_id)?.name ?? "Iemand"} ${req.body.accept ? "doet mee" : "doet niet mee"}`, tekst: naamVan(row.kind, row.resource_id), link: "instellingen/delen" });
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {

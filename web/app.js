@@ -199,21 +199,29 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
-const TABS = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken"];
+const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken", "assistent"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
+  if (tab === "meldingen") sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) {
+    loaded[tab] = true;
+    // Alleen deze onderdelen laden iets de eerste keer dat je ze opent; de rest doet dat elke keer in show().
+    const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })).get(tab);
+    if (typeof eerste === "function") eerste();
+  }
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
+  $("#belKnop").classList.toggle("active", tab === "meldingen");
+  $("#assistentKnop").classList.toggle("active", tab === "assistent");
   if (tab === "zoeken") features.zoeken.show();
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
-  if (["vandaag", "bestanden", "taken", "notities"].includes(tab)) return features[tab].show(sub);
+  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent"].includes(tab)) return features[tab].show(sub);
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
@@ -964,7 +972,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -983,11 +991,12 @@ function renderMeer() {
     ${group(app ? "Op deze telefoon" : "Op je telefoon", app ? [
       row("Foto-back-up", { icon: "foto", href: "#instellingen/telefoon", part: "Foto's en video's", value: onOff(p.backup?.photos) }),
       row("Agenda en contacten in je telefoon", { icon: "agenda", href: "#instellingen/telefoon", part: "Agenda", value: onOff(p.calendar?.on || p.contacts?.on) }),
-      row("Meldingen en updates", { icon: "bel", href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.mail) }),
+      row("Meldingen en updates", { icon: "bel", href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.all ?? p.notify?.mail) }),
       typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { icon: "telefoon", act: "onphone" }) : "",
       typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
     ${group("Je cloud", [
+      row("Assistent", { icon: "assistent", href: "#assistent", sub: "Je eigen AI" }),
       row("Taken", { icon: "taken", href: "#taken" }),
       row("Notities", { icon: "notitie", href: "#notities" }),
       row("Contacten", { icon: "contacten", href: "#contacten" }),
@@ -999,7 +1008,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
@@ -1666,12 +1675,13 @@ function renderPhone() {
     </div>` : ""}
     <div class="phone-block">
       <h3>Meldingen</h3>
-      ${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
+      ${i.notify.all === undefined ? `${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
       ${i.notify.tasks === undefined ? "" : sw("notifyTasks", i.notify.tasks, "Herinneringen van taken")}
-      ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}
-      ${!i.notify.permitted && (i.notify.mail || i.notify.health || i.notify.tasks) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
-      ${i.push ? `${sw("push", i.push.on, "Direct melden", i.push.available ? `Via ${esc(i.push.distributor)}: nieuwe mail binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen afzender of onderwerp.` : "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.")}
-      ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt nieuwe mail direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
+      ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}` : `${sw("notify", i.notify.all, "Meldingen op deze telefoon")}
+      <div class="row-actions"><a class="btn ghost" href="#instellingen/meldingen">Kiezen waarvan en wanneer</a></div>`}
+      ${!i.notify.permitted && (i.notify.all || i.notify.mail || i.notify.health || i.notify.tasks) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
+      ${i.push ? `${sw("push", i.push.on, "Direct melden", i.push.available ? `Via ${esc(i.push.distributor)}: nieuwe mail en andere meldingen binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen inhoud.` : "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.")}
+      ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt alles direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
       <p class="muted"><small>${i.push?.on && i.push.connected ? "Daarnaast kijkt de app elk kwartier zelf, voor het geval een seintje niet aankomt." : "Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen."}</small></p>
     </div>
     <div class="phone-block">
@@ -1683,7 +1693,6 @@ function renderPhone() {
       <h3>App</h3>
       <p>Versie van de app: <b>${esc(i.version)}</b>${versieNu ? `<br>Versie van je cloud: <b>${esc(versieNu)}</b>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
-      ${i.updates.status.available && i.updates.status.notes?.length ? `<ul class="phone-notes">${i.updates.status.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       ${sw("updates", i.updates.on, "Automatisch bijwerken", "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.")}
       ${i.updates.on ? `<div class="phone-sub">
         ${sw("autoInstall", i.updates.status.auto, "Zelf installeren via wifi", "Zonder tik vanaf Android 12, na de eerste keer.")}
@@ -1696,7 +1705,7 @@ function renderPhone() {
     </div>`;
   if (phoneScreen()) {
     // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
-    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.mail || i.notify.health };
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.all ?? (i.notify.mail || i.notify.health) };
     box.querySelectorAll(".phone-block").forEach((bl) => {
       const h = bl.querySelector("h3");
       if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";

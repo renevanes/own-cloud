@@ -3,7 +3,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
-import { notifyNewMail } from "../push.js";
+import { nieuweMail } from "../meldingen/mail.js";
 import { mailEvents } from "./events.js";
 import { assertGemak, gemakBlocked } from "./gemak.js";
 
@@ -42,7 +42,7 @@ export function drainSnoozed(now = Date.now()): number {
     }
   })();
   const users = [...new Set(due.map((d) => d.user_id))];
-  notifyNewMail(users); mailEvents.emit("new", users);
+  nieuweMail(due.map((d) => ({ userId: d.user_id, id: d.id })), true, now); mailEvents.emit("new", users);
   return due.length;
 }
 

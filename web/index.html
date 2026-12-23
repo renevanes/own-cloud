@@ -44,13 +44,14 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-appversie hidden></button><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a></div>
+    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-appversie hidden></button><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i><span>Assistent</span></a><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
       <button type="button" class="versie versie-balk" data-appversie hidden></button>
       <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
+        <button data-tab="meldingen" class="wide-only"><i data-icoon="bel"></i><span>Meldingen</span><i class="bel-aantal" data-meldingen hidden></i></button>
         <button data-tab="vandaag" class="active"><i data-icoon="zon"></i><span>Vandaag</span></button>
         <button data-tab="mail"><i data-icoon="mail"></i><span>Mail</span></button>
         <button data-tab="agenda"><i data-icoon="agenda"></i><span>Agenda</span></button>
@@ -58,6 +59,7 @@
         <button data-tab="bestanden"><i data-icoon="map"></i><span>Bestanden</span></button>
         <button data-tab="taken" class="wide-only"><i data-icoon="taken"></i><span>Taken</span></button>
         <button data-tab="notities" class="wide-only"><i data-icoon="notitie"></i><span>Notities</span></button>
+        <button data-tab="assistent" class="wide-only"><i data-icoon="assistent"></i><span>Assistent</span></button>
         <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
         <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
@@ -82,6 +84,18 @@
       <p id="zoekUitleg" class="muted">Zoek in je mail, agenda, taken, notities, contacten, foto's en bestanden tegelijk. Ook in wat anderen met je delen.</p>
       <div id="zoekLijst"></div>
       <div class="files-pager" id="zoekPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
+    </main>
+
+    <!-- ASSISTENT -->
+    <main id="tab-assistent" class="tab" hidden>
+      <div class="files-head">
+        <h2>Assistent</h2>
+        <select id="aiPlek" aria-label="Waar de assistent nadenkt" hidden></select>
+        <button type="button" id="aiNieuw" class="ghost icoonknop" aria-label="Nieuw gesprek" hidden><i data-icoon="plus"></i></button>
+        <a href="#instellingen/assistent" class="btn ghost icoonknop" aria-label="Instellingen van de assistent"><i data-icoon="weergave"></i></a>
+      </div>
+      <div id="aiGesprek" class="ai-gesprek" role="log" aria-label="Gesprek"></div>
+      <form id="aiForm" class="ai-invoer" hidden><textarea name="vraag" rows="1" maxlength="4000" placeholder="Stel een vraag" aria-label="Je vraag" enterkeyhint="send"></textarea><button class="primary icoonknop" id="aiKnop" aria-label="Vraag stellen"><i data-icoon="verzonden"></i></button></form>
     </main>
 
     <!-- VANDAAG -->
@@ -187,6 +201,17 @@
         <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <ul id="taskList" class="file-list taken"></ul>
       <div class="files-pager" id="taskPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
+    </main>
+
+    <!-- MELDINGEN -->
+    <main id="tab-meldingen" class="tab" hidden>
+      <div class="files-head">
+        <h2>Meldingen</h2>
+        <button type="button" id="meldingGelezen" class="ghost" hidden><i data-icoon="vink"></i>Alles gelezen</button>
+        <a href="#instellingen/meldingen" class="btn ghost icoonknop" aria-label="Meldingen instellen"><i data-icoon="weergave"></i></a>
+      </div>
+      <ul id="meldingList" class="file-list meldingen"></ul>
+      <div class="files-pager" id="meldingPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>
 
     <!-- NOTITIES -->
