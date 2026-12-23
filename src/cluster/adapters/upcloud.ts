@@ -10,7 +10,7 @@ export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upclo
 export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());
 
 /** Rust na het uitzetten; tegen een nagebootste API is dat niet nodig. */
-const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 90_000);
+const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 15_000);
 
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
@@ -79,11 +79,12 @@ export class UpCloudProvider implements Provider {
     const url = `${this.base}/server/${uuid}`, clone = await this.template();
     const disk = await this.rootDisk(uuid);
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
-    await this.power(uuid, false);
+    // Hard uit: na netjes afsluiten weigert UpCloud het opnieuw inrichten, hoe lang je ook wacht (23-12-2026, 5 van 5 keer).
+    // Voor je gegevens maakt het niet uit: een wijziging is pas bevestigd als hij ook in de opslag staat.
+    await this.power(uuid, false, true);
     try {
-      // Net uitgezet meldt hij al "stopped", maar zolang de wachttijd van het nette afsluiten (60 s) loopt, mislukt opnieuw
-      // inrichten halverwege: de schijf raakt los en er komt geen nieuwe (gezien op 23-12-2026). Daarom langer wachten dan die
-      // tijd, en bij elke fout de oude schijf terug. Zonder login_user krijgt root een wachtwoord dat niemand ziet; SSH staat uit.
+      // Even rust, en bij elke fout de oude schijf terug: een mislukte poging maakt hem al los (gezien op 23-12-2026).
+      // Zonder login_user krijgt root een wachtwoord dat niemand ziet; SSH staat uit.
       await new Promise((res) => setTimeout(res, UPC_REST_MS()));
       await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
         clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData,
@@ -138,14 +139,14 @@ export class UpCloudProvider implements Provider {
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
   /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */
-  private async power(uuid: string, on: boolean) {
+  private async power(uuid: string, on: boolean, hard = false) {
     const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";
     for (let i = 0; i < 200; i++) {
       const state = (await api(url, { headers: this.h() })).json.server?.state;
       if (state === want) return;
       if (state === (on ? "stopped" : "started") && i % 10 === 0) await (on
         ? api(`${url}/start`, { method: "POST", headers: this.h(), body: "{}", okStatus: [409] })
-        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: i < 50 ? "soft" : "hard", timeout: "60" } }), okStatus: [409] }));
+        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: !hard && i < 50 ? "soft" : "hard", timeout: "60" } }), okStatus: [409] }));
       await new Promise((res) => setTimeout(res, 3000));
     }
     throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
