@@ -472,11 +472,18 @@ test("opmaak en vaste antwoorden: vet en links gaan mee, plakken en concepten bl
   await vak.press("ControlOrMeta+a"); await page.getByRole("button", { name: "Vet" }).click(); await expect(vak.locator("b")).toHaveText("Dag allemaal");
   if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/opmaak.png` }); }
   await vak.press("End"); await page.keyboard.press("Enter");
-  await vak.evaluate((el) => { const d = new DataTransfer(); d.setData("text/html", '<img src=x onerror="window.plakXss=1"><script>window.plakXss=1</script><a href="javascript:alert(1)" onclick="window.plakXss=1">fout</a> <a href="https://goed.test/" style="color:red">goed</a>'); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); });
-  await expect(vak.locator("a")).toHaveCount(1); await expect(vak.locator("img, script, [style], [onclick]")).toHaveCount(0);
+  // Plakken geeft gewone tekst, ook als er opmaak op het klembord staat.
+  await vak.evaluate((el) => { const d = new DataTransfer(); d.setData("text/html", '<img src=x onerror="window.plakXss=1"><b>fout</b>'); d.setData("text/plain", "<i>geplakt</i>"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); });
+  await expect(vak).toContainText("<i>geplakt</i>"); await expect(vak.locator("img, i")).toHaveCount(0);
+  // Een concept of vast antwoord met vreemde HTML: alleen de toegestane opmaak blijft over.
+  expect(await page.evaluate(async () => {
+    const { clean } = await import("/features/opmaak.js" as string), d = document.createElement("div");
+    d.append(clean('<img src=x onerror="window.plakXss=1"><script>window.plakXss=1</script><a href="javascript:alert(1)" onclick="window.plakXss=1">fout</a> <a href="https://goed.test/" style="color:red">goed</a>'));
+    return d.innerHTML;
+  })).toBe('fout <a href="https://goed.test/" target="_blank" rel="noopener noreferrer">goed</a>');
   await page.locator("#saveDraft").click(); await expect(page.locator("#composeError")).toHaveText("Concept bewaard.");
   const draft = (await (await page.request.get("/api/mail/drafts")).json())[0].mail;
-  expect(draft.text).toMatch(/^Dag allemaal\nfout goed \(https:\/\/goed\.test\/\)\s*$/); expect(draft.html).toContain("<b>Dag allemaal</b>"); expect(draft.html).not.toMatch(/javascript|onerror|style=/);
+  expect(draft.text).toMatch(/^Dag allemaal\n<i>geplakt<\/i>\s*$/); expect(draft.html).toContain("<b>Dag allemaal</b>"); expect(draft.html).not.toMatch(/javascript|onerror|style=/);
   await page.locator("#sendBtn").click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(vak.locator("b").first()).toHaveText("Dag allemaal");
   expect(await page.evaluate(() => (window as any).plakXss)).toBeUndefined();
 });
