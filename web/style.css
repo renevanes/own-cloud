@@ -111,7 +111,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .messages .date { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .messages .subj, .messages .snip { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.4; }
 .messages .snip { color: var(--muted); font-size: 13px; }
-.fab { display: none; }
+.fab, .map-strook, .side-achter { display: none; }
 .reader { overflow: auto; padding: 14px 28px 28px; }
 .reader.empty { display: grid; place-items: center; }
 .reader.empty p { display: grid; justify-items: center; gap: 12px; }
@@ -418,9 +418,16 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   .tab { flex: 1; border: 0; border-radius: 0; background: var(--bg); }
   #tab-mail { grid-template-columns: minmax(0, 1fr); position: relative; background: var(--panel); }
   .side { display: none; }
-  .side.open { display: block; position: fixed; inset: 0 22% 0 0; background: var(--panel); z-index: 6; border: 0; box-shadow: 0 0 0 100vmax rgb(8 16 13 / .45); }
+  .side.open { display: block; position: fixed; inset: 0 22% 0 0; background: var(--panel); z-index: 6; border: 0; }
+  .side.open + .side-achter { display: block; position: fixed; inset: 0; z-index: 5; background: rgb(8 16 13 / .45); }
   .list-pane { border: 0; }
   .search { padding: 10px 10px 8px; }
+  .map-strook { display: flex; justify-content: space-between; gap: 2px; padding: 0 10px 6px; }
+  .map-strook button { position: relative; flex: 0 1 40px; min-width: 32px; min-height: 40px; padding: 0; color: var(--muted); }
+  .map-strook button .ic { width: 18px; height: 18px; }
+  .map-strook [aria-current] { flex: none; gap: 6px; padding: 0 12px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+  .map-strook i { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .map-strook [aria-current] i { display: none; }
   .messages { padding: 0 6px 84px; }
   .fab { display: grid; place-items: center; position: absolute; right: 16px; bottom: 16px; z-index: 4; width: 56px; height: 56px; padding: 0; border-radius: 18px; box-shadow: 0 10px 24px -8px rgb(6 58 43 / .6); }
   .fab .ic { width: 24px; height: 24px; }
