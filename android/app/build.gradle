@@ -91,6 +91,9 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
     from("../../web-console")
     from("../../web/shared") { into "shared" }
     from("../../web/fonts") { into "fonts" }
+    // De kluis en de pdf-lezer die hij gebruikt: bewust uit de app en niet van de server (KluisActivity).
+    from("../../web/kluis") { into "kluis" }
+    from("../../web/pdf") { into "pdf" }
     from("../../changelog.json")
     // De lijst van aanbieders zoals bij deze versie (als de app de lijst op GitHub niet kan ophalen).
     from("../../aanbieders.json")

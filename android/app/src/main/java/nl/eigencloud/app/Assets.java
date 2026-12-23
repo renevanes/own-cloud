@@ -43,6 +43,10 @@ final class Assets {
         return u != null && "https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost());
     }
 
+    /** Zelfde regel als op de server (src/server.ts); hier mag de pagina ook zelf niets ophalen, dat doet KluisActivity. */
+    private static final String KLUIS_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; "
+            + "font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+
     private static final Map<String, String> TYPES = new HashMap<>();
     static {
         TYPES.put("html", "text/html");
@@ -66,7 +70,7 @@ final class Assets {
             WebResourceResponse r = new WebResourceResponse(type, type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml") ? "utf-8" : null, in);
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "no-cache");
-            h.put("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self'");
+            h.put("Content-Security-Policy", path.startsWith("/kluis/") ? KLUIS_CSP : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self'");
             r.setResponseHeaders(h);
             return r;
         } catch (IOException e) {

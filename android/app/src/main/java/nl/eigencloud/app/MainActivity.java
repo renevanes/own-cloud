@@ -241,6 +241,8 @@ public final class MainActivity extends Activity {
 
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
+            // De kluis komt uit de app zelf, nooit van de server (zie KluisActivity).
+            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this); return true; }
             if (isCloud(u) || Assets.ours(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { /* niets om mee te openen */ }
             return true;
@@ -619,7 +621,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            new Thread(() -> { CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); }).start();
+            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -638,8 +640,9 @@ public final class MainActivity extends Activity {
             main.post(() -> {
                 MainActivity c = MainActivity.this;
                 ConsoleBackend.get(c).vault.destroy();
-                Biometrics.forget(c);
+                Biometrics.forget(c, Biometrics.BEHEER);
                 if ("all".equals(scope)) {
+                    Biometrics.forget(c, Biometrics.KLUIS);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
@@ -662,6 +665,7 @@ public final class MainActivity extends Activity {
         public void forget() {
             if (!trusted()) return;
             main.post(() -> {
+                Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Herinneringen.forget(MainActivity.this);

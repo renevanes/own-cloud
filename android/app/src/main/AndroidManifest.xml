@@ -92,6 +92,14 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- De kluis: gevoelige bestanden en notities, versleuteld op deze telefoon -->
+        <activity
+            android:name=".KluisActivity"
+            android:exported="false"
+            android:label="Kluis"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".PayActivity"
             android:exported="false"

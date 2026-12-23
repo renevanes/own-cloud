@@ -240,6 +240,37 @@ await step("Delen vanuit de galerij", async () => {
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 
+await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
+  const wachtwoord = "paarse-olifant-fietst-42";
+  await page.evaluate(() => { location.hash = "#instellingen/meer"; });
+  const kluisOpenen = async () => {
+    await page.evaluate(() => (document.querySelector('a[href="/kluis/"]') as any).click());
+    return until("de kluis staat open", async () => {
+      for (const w of device.webViews()) { if (w.pkg() !== PKG) continue; const p = await within(w.page(), 5000, "webweergave").catch(() => null); if (p?.url().includes("/kluis/")) { p.setDefaultTimeout(20_000); return p; } }
+      return null;
+    }, 40_000);
+  };
+  const k = await kluisOpenen();
+  need(k.url().startsWith("https://appassets.androidplatform.net/kluis/"), "de kluis kwam van de server: " + k.url());
+  await k.locator("[name=w]").fill(wachtwoord); await k.locator("form button.primary").click();
+  const code = (await k.locator("#code").textContent())!;
+  await k.locator("[name=c]").fill(code.slice(-4)); await k.locator("form button.primary").click();
+  await k.locator("#nieuw").click(); await k.locator("#n").fill("Van de telefoon"); await k.locator("#t").fill("alleen voor mij");
+  await until("notitie bewaard", async () => (await k.locator("#stand").textContent()) === "Opgeslagen en versleuteld");
+  await k.locator("#terug").click();
+  const { pdf } = await import("../helpers/pdf.js");
+  await k.locator("#files").setInputFiles([{ name: "geheim.pdf", mimeType: "application/pdf", buffer: pdf() }, { name: "groot.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3_000_000, 5) }]);
+  await until("bestanden in de kluis", async () => /2 bestanden/.test((await k.locator("#bezig").textContent()) ?? ""), 90_000);
+  await k.locator(".regel", { hasText: "geheim.pdf" }).click(); await k.locator(".kijker canvas").waitFor(); await k.locator("#ks").click();
+  const { items } = await api("GET", "/api/kluis/items");
+  need(items.length === 3 && !JSON.stringify(items).includes("telefoon"), "de cloud kreeg niet het verwachte: " + JSON.stringify(items).slice(0, 300));
+  sh("input keyevent KEYCODE_BACK"); await sleep(1500);
+  const weer = await kluisOpenen(); // een nieuw scherm begint altijd op slot
+  await weer.locator("#kwijt").waitFor(); await weer.locator("[name=w]").fill(wachtwoord); await weer.locator("form button").click();
+  await weer.locator(".regel", { hasText: "Van de telefoon" }).waitFor();
+  sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+});
+
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");

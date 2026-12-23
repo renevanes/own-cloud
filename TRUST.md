@@ -1,7 +1,7 @@
 # Versleuteling en toegang
 
 Eigen Cloud heeft versleutelde back-ups en een versleutelde beheerkluis. De actieve
-cloud is geen end-to-end versleutelde mailbox of fotobibliotheek.
+cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de kluis is dat wel.
 
 | Gegevens | Bescherming en toegang |
 |---|---|
@@ -10,6 +10,7 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek.
 | Objectopslag/back-ups | Geauthenticeerde AES-GCM-versleuteling met afgeleide cloudsleutels. Alleen objectopslagcredentials geven geen leesbare cloudinhoud, maar objectnamen en groottes kunnen zichtbaar zijn. De master-/herstelsleutel geeft wel toegang. |
 | Node-naar-node | Berichten en bestandsoverdracht zijn versleuteld en geauthenticeerd met afgeleide clustersleutels. Data-nodes hebben de cloudsleutel; witnesses krijgen alleen de sleutel voor clusterberichten, geen database-/blobsleutel. |
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |
+| Kluis | Wat je in de kluis zet, wordt op je eigen apparaat versleuteld en is op de server niet te openen. Zie [Kluis](#kluis). |
 | Accountbeveiliging | Wachtwoordhashes, gehashte herstelcodes/app-wachtwoorden en versleutelde MFA-secrets. De actieve server kan MFA-secrets ontsleutelen om codes te controleren. |
 | Offline browsergegevens en ZIP-export | Leesbare lokale gegevens beschermd door het apparaat/browserprofiel. Gebruik een vertrouwd apparaat; een gedeelde of onbeveiligde computer geeft anderen mogelijk toegang. |
 | Internetmail | SMTP tussen mailservers gebruikt beschikbare STARTTLS; externe aflevering heeft geen gegarandeerde end-to-end versleuteling. Ontvangende servers kunnen de mail lezen. |
@@ -28,6 +29,24 @@ Een bestand of map delen met een link geeft iedereen die de link heeft toegang, 
 eigenaar het met zijn wachtwoord aanzet. De database bewaart alleen een hash van de link; een link verloopt altijd (hooguit
 90 dagen), kan een wachtwoord hebben en is in te trekken. Bestanden openen daar nooit als webpagina van je cloud.
 
+## Kluis
+
+De kluis (`web/kluis`, `src/kluis`) is het enige onderdeel met versleuteling van begin tot eind. Je apparaat maakt een
+willekeurige hoofdsleutel. Die gaat alleen versleuteld naar de server: één keer met je kluiswachtwoord (PBKDF2-SHA256,
+1.000.000 rondes; het apparaat weigert minder dan 600.000) en één keer met een herstelcode van 160 willekeurige bits. Namen,
+notities en inhoud zijn AES-256-GCM. De opzet staat bovenin `web/kluis/geheim.js`; met dat bestand en de export kun je de
+kluis ook zonder deze software openen.
+
+- **Wat de server wel ziet:** dat er een kluis is, hoeveel items erin zitten, hoe groot ze ongeveer zijn en wanneer ze zijn
+  bijgewerkt. Wie alle toegang heeft, kan ook items weggooien of een oudere stand terugzetten, maar niet lezen of ongemerkt aanpassen.
+- **In de Android-app** komt de pagina uit de app zelf. Ook een overgenomen server kan daar geen andere code sturen.
+- **In een browser** komt de pagina van je server. Tegen iemand die meeleest op de schijf, in het geheugen of in de back-up ben
+  je beschermd. Tegen iemand die de server heeft overgenomen én de pagina aanpast voordat jij de kluis opent, niet: gebruik
+  bij twijfel de app.
+- **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
+- Zoeken in alles, delen, offline bewaren en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in
+  Bestanden stond, blijft leesbaar in oude back-ups totdat die verlopen.
+
 Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails vereisen
 dat de actieve server de inhoud kan lezen. Een ander model met end-to-end versleuteling
-vereist een aparte productkeuze voor deze functies en is niet door deze release toegevoegd.
+vereist een aparte productkeuze voor deze functies; alleen de kluis werkt zo.
