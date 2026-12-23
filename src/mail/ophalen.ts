@@ -1,0 +1,193 @@
+import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
+import { db } from "../db.js";
+import { storeRawMessage, type StoreOptions } from "./store.js";
+import { isNotLeader } from "../cluster/fence.js";
+
+/**
+ * Mail uit een ander postvak kopiëren (eenrichtings, via IMAP). Gedeeld door de Gmail-koppeling (src/gmail/sync.ts) en
+ * de andere postvakken (src/mail/kopie.ts). De map gaat alleen-lezen open: in het andere postvak verandert er niets.
+ *
+ * Nieuwe mail gaat altijd voor; daarna het archief, van nieuw naar oud. Zo zie je meteen iets, ook als het hele archief
+ * dagen duurt. Wat hier al staat wordt herkend aan de Message-ID en niet nog eens binnengehaald.
+ */
+
+const BATCH = 100;
+/** Zoveel mail tegelijk in het geheugen: honderd berichten met grote bijlagen passen niet op een kleine server. */
+const BATCH_BYTES = 24 * 1024 * 1024;
+
+/** Voortgang van één map. Alles van `lowUid` tot en met `lastUid` is gedaan; `lowUid` 1 = het archief is klaar. */
+export interface BoxState {
+  uidValidity: string;
+  lastUid: number;
+  /** Ontbreekt bij de stand van vóór versie 1.75: toen ging het van oud naar nieuw, dus alles t/m lastUid was gedaan. */
+  lowUid?: number;
+  /** Vanaf welke dag (ms) er gekopieerd is; leeg = alles. */
+  since?: number | null;
+  total?: number;
+  modseq?: string;
+}
+
+export interface PullOptions {
+  path: string;
+  state: BoxState | null;
+  save: (s: BoxState) => void;
+  since: number | null;
+  counts: { imported: number; failed: number };
+  options: (labels: string[]) => StoreOptions;
+  /** Stoppen na deze portie? */
+  stop: () => boolean;
+  progress?: (done: number, total: number) => void;
+  /** Gmail: labels meelezen, en wat daar gearchiveerd is ook hier uit de inbox halen. */
+  gmailLabels?: boolean;
+  /** Gmail noemt het label van de map die je open hebt niet; dat zetten we er zelf bij. */
+  ownLabel?: string;
+  /** Een bericht dat hier al staat, dook als nieuw op in deze map (bijvoorbeeld verplaatst). */
+  known?: (id: number) => void;
+}
+
+export const bracket = (id: string | undefined | null) => (id ? (id.startsWith("<") ? id : `<${id}>`) : null);
+export const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
+const labelsOf = (o: PullOptions, m: FetchMessageObject) => [...new Set([...(m.labels ?? []), ...(o.ownLabel ? [o.ownLabel] : [])])];
+/** Het begin van de dag, zoveel dagen terug. */
+export const sinceDays = (days: number) => { const d = new Date(Date.now() - days * 864e5); d.setUTCHours(0, 0, 0, 0); return d.getTime(); };
+export const boxDone = (s: BoxState | null | undefined) => !!s && (s.lowUid ?? 1) <= 1;
+
+export interface ImapLogin { host: string; port: number; secure: boolean; servername?: string; user: string; password?: string; accessToken?: string }
+
+export async function connectImap(l: ImapLogin): Promise<ImapFlow> {
+  const client = new ImapFlow({
+    host: l.host, port: l.port, secure: l.secure, doSTARTTLS: l.secure ? undefined : false, servername: l.servername,
+    auth: l.accessToken ? { user: l.user, accessToken: l.accessToken } : { user: l.user, pass: l.password ?? "" },
+    logger: false, disableAutoIdle: true, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 120_000,
+    clientInfo: { name: "Eigen Cloud" },
+  } as ConstructorParameters<typeof ImapFlow>[0]);
+  client.on("error", () => { /* wordt via de lopende opdracht gemeld */ });
+  await client.connect();
+  return client;
+}
+
+export const selectable = (b: ListResponse) => ![...(b.flags ?? [])].some((f) => /^\\(noselect|nonexistent)$/i.test(f));
+
+/** Hoeveel berichten er in een map staan, desgewenst vanaf een dag. */
+export async function countMessages(client: ImapFlow, path: string, since: number | null): Promise<number> {
+  if (since === null) { const st = await client.status(path, { messages: true }); return st ? st.messages ?? 0 : 0; }
+  const lock = await client.getMailboxLock(path, { readOnly: true });
+  try { return ((await client.search({ since: new Date(since) }, { uid: true })) || []).length; } finally { lock.release(); }
+}
+
+/** Haalt één map op zolang `stop` dat toelaat. Bij de volgende ronde gaat het verder waar het bleef. */
+export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
+  const lock = await client.getMailboxLock(o.path, { readOnly: true });
+  try {
+    const box = client.mailbox;
+    if (!box) throw new Error(`Kon '${o.path}' niet openen`);
+    const uidValidity = String(box.uidValidity);
+    let state: BoxState;
+    if (o.state && o.state.uidValidity === uidValidity) {
+      state = { ...o.state, lowUid: o.state.lowUid ?? 1 };
+      // Een andere periode gekozen: het archief opnieuw langs. Wat er al staat, wordt overgeslagen.
+      if ((state.since ?? null) !== o.since) state = { ...state, since: o.since, lowUid: state.lastUid + 1 };
+    } else {
+      // Nieuw, of door de andere kant opnieuw genummerd: vanaf het begin (dubbele berichten worden overgeslagen).
+      const last = box.uidNext ? Number(box.uidNext) - 1 : Math.max(0, ...((await client.search({ all: true }, { uid: true })) || []));
+      state = { uidValidity, lastUid: last, lowUid: last + 1, since: o.since };
+    }
+    o.save(state);
+
+    await copyFlags(client, o, state, box.highestModseq ? String(box.highestModseq) : null, box.exists ?? 0);
+    const nowModseq = box.highestModseq ? String(box.highestModseq) : undefined;
+
+    const period = o.since === null ? {} : { since: new Date(o.since) };
+    const find = async (uid: string) => ((await client.search({ uid, ...period }, { uid: true })) || []);
+    const newer = (await find(`${state.lastUid + 1}:*`)).filter((u) => u > state.lastUid).sort((a, b) => a - b);
+    let older = boxDone(state) ? [] : (await find(`1:${state.lowUid! - 1}`)).filter((u) => u < state.lowUid!).sort((a, b) => b - a);
+    if (!boxDone(state)) state.total = o.since === null ? box.exists ?? 0 : (await find("1:*")).length;
+    const report = () => { const total = Math.max(state.total ?? 0, older.length); o.progress?.(total - older.length, total); };
+    report();
+
+    let stopped = false;
+    const settled = boxDone(state);
+    for (let rest = newer; rest.length && !stopped; stopped = o.stop()) {
+      const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled);
+      rest = rest.slice(n);
+    }
+    while (older.length && !stopped) {
+      const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false);
+      older = older.slice(n);
+      report();
+      stopped = o.stop();
+    }
+    if (!older.length) state.lowUid = 1;
+    if (nowModseq) state.modseq = nowModseq;
+    o.save(state);
+  } finally {
+    lock.release();
+  }
+}
+
+/** Eén portie; geeft terug hoeveel van `uids` er gedaan zijn. */
+async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean): Promise<number> {
+  const head = uids.slice(0, BATCH);
+  const info = new Map<number, { size: number; here?: number }>();
+  const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = 1");
+  for await (const m of client.fetch(head.join(","), { uid: true, size: true, envelope: true }, { uid: true })) {
+    const id = bracket(m.envelope?.messageId);
+    info.set(m.uid, { size: m.size ?? 0, here: id ? (find.get(id) as { id: number } | undefined)?.id : undefined });
+  }
+  let bytes = 0, n = 0;
+  const wanted: number[] = [];
+  for (; n < head.length; n++) {
+    const i = info.get(head[n]);
+    if (!i || i.here !== undefined) continue;
+    if (wanted.length && bytes + i.size > BATCH_BYTES) break;
+    bytes += i.size;
+    wanted.push(head[n]);
+  }
+  const msgs = new Map<number, FetchMessageObject>();
+  if (wanted.length) for await (const m of client.fetch(wanted.join(","), { uid: true, source: true, flags: true, labels: !!o.gmailLabels }, { uid: true })) msgs.set(m.uid, m);
+  try {
+    for (const uid of head.slice(0, n)) {
+      const m = msgs.get(uid), here = info.get(uid)?.here;
+      if (here !== undefined) { if (fresh) o.known?.(here); }
+      else if (m?.source) {
+        try {
+          if (await storeRawMessage(m.source, { ...o.options(labelsOf(o, m)), isRead: !!m.flags?.has("\\Seen"), isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") })) o.counts.imported++;
+        } catch (e) {
+          // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
+          if (isNotLeader(e) || storageFull(e)) throw e;
+          o.counts.failed++;
+          console.error(`mail kopiëren: bericht uid ${uid} overgeslagen:`, (e as Error).message);
+        }
+      }
+      advance(uid);
+    }
+  } finally {
+    save();
+  }
+  return n;
+}
+
+/** Gelezen en ster overnemen voor berichten die hier al staan. Alleen de mailbox van de eigenaar: de koppelingen zijn van hem. */
+async function copyFlags(client: ImapFlow, o: PullOptions, state: BoxState, modseq: string | null, exists: number) {
+  if (modseq) {
+    if (!state.modseq || state.modseq === modseq || state.lastUid <= 0) return;
+    const upd = db.prepare("UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = 1 AND (is_read != ? OR is_starred != ?)");
+    for await (const m of client.fetch(`1:${state.lastUid}`, { uid: true, flags: true, envelope: true, labels: !!o.gmailLabels }, { uid: true, changedSince: BigInt(state.modseq) })) {
+      const id = bracket(m.envelope?.messageId);
+      if (!id || !m.flags) continue;
+      // In Gmail gearchiveerd: dan ook hier uit de inbox. Andersom niet, want hier opruimen mag los van Gmail.
+      if (o.gmailLabels && m.labels && !labelsOf(o, m).some((l) => /^\\?inbox$/i.test(l))) db.prepare("UPDATE messages SET folder = 'archive' WHERE message_id = ? AND user_id = 1 AND folder = 'inbox'").run(id);
+      const read = m.flags.has("\\Seen") ? 1 : 0;
+      const star = m.flags.has("\\Flagged") ? 1 : 0;
+      upd.run(read, star, id, read, star);
+    }
+  } else if (exists) {
+    // De server vertelt niet wat er gewijzigd is (geen CONDSTORE). Dan nemen we van de nieuwste berichten alleen over dat ze
+    // gelezen zijn: ongelezen terugzetten zou ongedaan maken wat je hier al gelezen hebt.
+    const upd = db.prepare("UPDATE messages SET is_read = 1 WHERE message_id = ? AND user_id = 1 AND is_read = 0");
+    for await (const m of client.fetch(`${Math.max(1, exists - 199)}:*`, { uid: true, flags: true, envelope: true })) {
+      const id = bracket(m.envelope?.messageId);
+      if (id && m.flags?.has("\\Seen")) upd.run(id);
+    }
+  }
+}

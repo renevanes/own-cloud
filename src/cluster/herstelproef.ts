@@ -37,7 +37,7 @@ function maakStil(file: string) {
   try {
     removeReplicationTriggers(db); // schrijven mag anders alleen als leider van een cluster
     db.exec("DELETE FROM mail_delivery; DELETE FROM mail_outbox; DELETE FROM push_subscriptions; DELETE FROM import_jobs; DELETE FROM media_jobs;");
-    db.exec("DELETE FROM settings WHERE key LIKE 'gmail%' OR key IN ('mail_relay', 'mail_out', 'alert_email', 'dienst_report', 'admin_config')");
+    db.exec("DELETE FROM settings WHERE key LIKE 'gmail%' OR key LIKE 'mailkopie%' OR key IN ('mail_relay', 'mail_out', 'alert_email', 'dienst_report', 'admin_config')");
   } finally { db.close(); }
 }
 

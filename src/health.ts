@@ -6,6 +6,7 @@ import tls from "node:tls";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { mailSettings, ownAddress } from "./mail/send.js";
+import { bronnen, stand } from "./mail/kopie.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -272,6 +273,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   // Gmail-koppeling
   const gmail = gmailCheck();
   if (gmail) checks.push(gmail);
+  const kopie = kopieCheck();
+  if (kopie) checks.push(kopie);
 
   // Meldingen
   const alert = getSetting("alert_email");
@@ -341,6 +344,15 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   }
   checks.push(...(cluster.costs ?? []));
   return checks;
+}
+
+/** "Mail kopiëren" uit andere postvakken: let op als het bij een postvak al langer dan een uur niet lukt. */
+export function kopieCheck(now = Date.now()): Check | null {
+  const on = bronnen().filter((b) => b.on);
+  if (!on.length) return null;
+  const base = { id: "mailkopie", group: "Mail" as const, title: "Mail kopiëren uit andere postvakken" };
+  const stuck = on.map((b) => ({ b, s: stand(b.id) })).filter(({ s }) => s.error && (s.loginAgain || now - (s.lastOk ?? 0) > 3600_000));
+  return stuck.length ? { ...base, status: "warn", detail: stuck.map(({ b, s }) => `${b.address}: ${s.error}`).join(" · ") } : { ...base, status: "ok", detail: `${on.length === 1 ? "Eén postvak wordt" : `${on.length} postvakken worden`} gekopieerd` };
 }
 
 /** "Gmail-koppeling": in orde als de laatste ronde in het afgelopen kwartier slaagde. */
