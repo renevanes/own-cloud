@@ -1,0 +1,70 @@
+html, body { height: 100%; }
+body { display: grid; justify-items: center; }
+#kluis { width: min(760px, 100%); min-height: 100%; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
+[hidden] { display: none !important; }
+input, textarea { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+input[type=checkbox] { width: auto; min-height: 0; accent-color: var(--accent); }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+button, .btn { cursor: pointer; border: 0; border-radius: 10px; min-height: 44px; padding: 8px 14px; background: var(--sunk); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; }
+button:disabled { opacity: .5; cursor: default; }
+.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.kaal { background: none; }
+.kaal:hover { background: var(--sunk); }
+.icoonknop { width: 44px; padding: 0; flex: none; }
+.danger { color: var(--danger); }
+.link { background: none; color: var(--accent); min-height: 40px; }
+.muted { color: var(--muted); margin: 0; }
+.fout { color: var(--danger); margin: 0; min-height: 1.4em; }
+.grow { flex: 1; min-width: 0; }
+.rij { display: flex; gap: 8px; align-items: center; }
+
+/* Slot en opzetten: één kaart in het midden */
+.kaart { width: min(400px, 100%); margin: auto; display: grid; gap: 12px; }
+.kaart .tegel { width: 52px; height: 52px; border-radius: 16px; }
+.kaart .tegel .ic { width: 26px; height: 26px; }
+.kaart h1 { margin: 0; font-size: 26px; line-height: 1.15; }
+.kaart p { margin: 0; }
+.kaart > button, .kaart form > button { width: 100%; }
+.kaart form { display: grid; gap: 12px; }
+.geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: 10px; background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+input.geheim { font-size: 15px; background: var(--panel); }
+
+/* Lijst */
+.kop { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.kop h1 { flex: 1; min-width: 0; margin: 0; font-size: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lijst { list-style: none; margin: 6px 0 0; padding: 0; }
+.lijst li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.regel { flex: 1; min-width: 0; min-height: 57px; justify-content: flex-start; gap: 14px; padding: 6px 4px; text-align: left; font-weight: 400; background: none; }
+.regel:hover { background: var(--sunk); }
+.regel > span:last-child { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
+.regel b, .regel small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.regel b { font-weight: 500; }
+.regel small { color: var(--muted); font-size: 13px; }
+.lijst .leeg { display: grid; justify-items: center; gap: 12px; padding: 44px 12px; color: var(--muted); text-align: center; border: 0; }
+.leeg .ic { width: 36px; height: 36px; stroke-width: 1.25; }
+.bladen { display: flex; justify-content: center; align-items: center; gap: 14px; padding-top: 10px; }
+.bezig { padding: 9px 14px; margin-top: 8px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; overflow-wrap: anywhere; }
+.onder { margin-top: auto; padding-top: 12px; display: flex; gap: 8px; }
+.onder > button { flex: 1; }
+
+/* Notitie */
+.notitie { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.notitie input { font-size: 18px; font-weight: 600; }
+.notitie textarea { flex: 1; min-height: 200px; resize: none; line-height: 1.5; }
+
+dialog { border: 0; border-radius: 20px; padding: 20px; width: min(420px, 94vw); background: var(--panel); color: var(--text); box-shadow: var(--shadow-l); }
+dialog::backdrop { background: rgb(8 12 11 / .5); }
+dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; }
+dialog form { display: grid; gap: 12px; }
+dialog .keuze { width: 100%; justify-content: flex-start; background: none; gap: 14px; }
+dialog .keuze:hover { background: var(--sunk); }
+dialog.kijker { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: #0a0d0c; color: #fff; }
+.kijker[open] { display: flex; flex-direction: column; }
+.kijker .balk { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; font-size: 14px; }
+.kijker .balk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kijker button { background: #ffffff1c; color: #fff; }
+.kijker .beeld { flex: 1; min-height: 0; display: grid; place-items: safe center; overflow: auto; }
+.kijker img, .kijker video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.kijker pre { justify-self: stretch; align-self: start; min-height: 100%; margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; background: var(--panel); color: var(--text); }
+.kijker canvas { background: #fff; }

@@ -30,12 +30,27 @@ final class Biometrics {
         void fail(String message);
     }
 
-    private static final String ALIAS = "eigen-kluis";
+    /** Eén geheim achter je vingerafdruk, met een eigen sleutel in de telefoon en eigen teksten. */
+    static final class Slot {
+        private final String alias, prefs, setup, title;
+        /** Waarmee het zonder vingerafdruk opengaat. */
+        volatile String fallback;
 
-    /** Waarmee de kluis zonder vingerafdruk opengaat: "wachtwoordzin", of "herstelsleutel" bij een kluis zonder wachtwoordzin. */
-    static volatile String fallback = "wachtwoordzin";
+        private Slot(String alias, String prefs, String setup, String title, String fallback) {
+            this.alias = alias;
+            this.prefs = prefs;
+            this.setup = setup;
+            this.title = title;
+            this.fallback = fallback;
+        }
 
-    private static String useFallback() { return "Gebruik je " + fallback; }
+        private String useFallback() { return "Gebruik je " + fallback; }
+    }
+
+    /** De beheerkluis; fallback wordt "herstelsleutel" bij een kluis zonder wachtwoordzin. */
+    static final Slot BEHEER = new Slot("eigen-kluis", "bio", "Voortaan ontgrendel je de beheerkluis hiermee", "Beheerkluis ontgrendelen", "wachtwoordzin");
+    /** De kluis met gevoelige bestanden en notities ({@link KluisActivity}). */
+    static final Slot KLUIS = new Slot("eigen-kluis-bestanden", "kluis.bio", "Voortaan open je je kluis hiermee", "Kluis openen", "wachtwoord");
 
     static boolean available(Context c) {
         if (Build.VERSION.SDK_INT < 29) return false;
@@ -45,28 +60,28 @@ final class Biometrics {
         return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
     }
 
-    static boolean enrolled(Context c) { return Prefs.str(c, "bio.data") != null; }
+    static boolean enrolled(Context c, Slot s) { return Prefs.str(c, s.prefs + ".data") != null; }
 
-    static void forget(Context c) {
-        Prefs.setStr(c, "bio.data", null);
-        Prefs.setStr(c, "bio.iv", null);
-        Keystore.delete(ALIAS);
+    static void forget(Context c, Slot s) {
+        Prefs.setStr(c, s.prefs + ".data", null);
+        Prefs.setStr(c, s.prefs + ".iv", null);
+        Keystore.delete(s.alias);
     }
 
-    private static SecretKey key(boolean create) throws Exception { return Keystore.aes(ALIAS, create, true); }
+    private static SecretKey key(Slot s, boolean create) throws Exception { return Keystore.aes(s.alias, create, true); }
 
     /** Slaat {@code secret} op achter biometrie (vraagt één keer om je vingerafdruk). */
-    static void enroll(Activity a, byte[] secret, Done done) {
+    static void enroll(Activity a, Slot s, byte[] secret, Done done) {
         try {
-            forget(a);
+            forget(a, s);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, key(true));
-            prompt(a, "Vingerafdruk instellen", "Voortaan ontgrendel je de beheerkluis hiermee", cipher, new Done() {
+            cipher.init(Cipher.ENCRYPT_MODE, key(s, true));
+            prompt(a, s, "Vingerafdruk instellen", s.setup, cipher, new Done() {
                 @Override public void ok(byte[] unused) {
                     try {
                         byte[] ct = cipher.doFinal(secret);
-                        Prefs.setStr(a, "bio.iv", Bytes.base64(cipher.getIV()));
-                        Prefs.setStr(a, "bio.data", Bytes.base64(ct));
+                        Prefs.setStr(a, s.prefs + ".iv", Bytes.base64(cipher.getIV()));
+                        Prefs.setStr(a, s.prefs + ".data", Bytes.base64(ct));
                         done.ok(null);
                     } catch (Exception e) {
                         done.fail("Instellen mislukt: " + e.getMessage());
@@ -81,32 +96,32 @@ final class Biometrics {
     }
 
     /** Vraagt om je vingerafdruk en geeft het opgeslagen geheim terug. */
-    static void unlock(Activity a, Done done) {
+    static void unlock(Activity a, Slot s, Done done) {
         try {
-            SecretKey k = key(false);
-            String iv = Prefs.str(a, "bio.iv"), data = Prefs.str(a, "bio.data");
-            if (k == null || iv == null || data == null) { forget(a); done.fail(useFallback()); return; }
+            SecretKey k = key(s, false);
+            String iv = Prefs.str(a, s.prefs + ".iv"), data = Prefs.str(a, s.prefs + ".data");
+            if (k == null || iv == null || data == null) { forget(a, s); done.fail(s.useFallback()); return; }
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, k, new GCMParameterSpec(128, Bytes.fromBase64(iv)));
-            prompt(a, "Beheerkluis ontgrendelen", null, cipher, new Done() {
+            prompt(a, s, s.title, null, cipher, new Done() {
                 @Override public void ok(byte[] unused) {
-                    try { done.ok(cipher.doFinal(Bytes.fromBase64(data))); } catch (Exception e) { done.fail("Ontgrendelen mislukt; gebruik je " + fallback); }
+                    try { done.ok(cipher.doFinal(Bytes.fromBase64(data))); } catch (Exception e) { done.fail("Ontgrendelen mislukt; gebruik je " + s.fallback); }
                 }
 
                 @Override public void fail(String message) { done.fail(message); }
             });
         } catch (KeyPermanentlyInvalidatedException e) {
-            forget(a);
-            done.fail("Er is een vingerafdruk bijgekomen. Ontgrendel één keer met je " + fallback + ".");
+            forget(a, s);
+            done.fail("Er is een vingerafdruk bijgekomen. Ontgrendel één keer met je " + s.fallback + ".");
         } catch (Exception e) {
             done.fail("Ontgrendelen mislukt: " + e.getMessage());
         }
     }
 
-    private static void prompt(Activity a, String title, String subtitle, Cipher cipher, Done done) {
+    private static void prompt(Activity a, Slot s, String title, String subtitle, Cipher cipher, Done done) {
         a.runOnUiThread(() -> {
             BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title)
-                    .setNegativeButton(Character.toUpperCase(fallback.charAt(0)) + fallback.substring(1) + " gebruiken", a.getMainExecutor(), (d, w) -> done.fail(useFallback()));
+                    .setNegativeButton(Character.toUpperCase(s.fallback.charAt(0)) + s.fallback.substring(1) + " gebruiken", a.getMainExecutor(), (d, w) -> done.fail(s.useFallback()));
             if (subtitle != null) b.setSubtitle(subtitle);
             b.build().authenticate(new BiometricPrompt.CryptoObject(cipher), new CancellationSignal(), a.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) { done.ok(null); }
