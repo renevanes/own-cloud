@@ -104,6 +104,15 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   assert.equal(laatste().cfg.adminOverride?.settings.mail_from, "rene@mijn.vanes.nl");
   assert.equal((await mijnCloud("status", o)).domein, "mijn.vanes.nl", "blijft zo zonder de instelling");
 
+  // Noodknop voor de firewall van UpCloud.
+  const vuur = () => laatste().srv;
+  await mijnCloud("firewall-dicht", { ...o, domein: "mijn.vanes.nl" });
+  assert.equal(vuur().firewall, "on");
+  await mijnCloud("status", o);
+  assert.ok(regels.includes("✓ De firewall bij UpCloud staat dicht"));
+  await mijnCloud("firewall-open", { ...o, domein: "mijn.vanes.nl" });
+  assert.equal(vuur().firewall, "off");
+
   // Servers bij een andere aanbieder: hier geen tweede leider starten.
   zetManifest({ ...manifest, nodes: [{ ...manifest.nodes[0], provider: "hetzner" }] });
   upc.upc.clear();

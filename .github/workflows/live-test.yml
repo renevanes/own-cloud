@@ -19,6 +19,10 @@ on:
         description: "Ook een echte server maken en weer weghalen"
         type: boolean
         default: true
+      beveiliging:
+        description: "UpCloud: een echte server met al onze beveiliging maken, nakijken en weghalen"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -43,3 +47,6 @@ jobs:
       - name: Server maken, laten opstarten en weghalen
         if: ${{ inputs.server }}
         run: npm run live-server -- "$AANBIEDER" "$REGIO"
+      - name: Beveiliging van een echte server nakijken
+        if: ${{ inputs.beveiliging }}
+        run: npx tsx scripts/live-beveiliging.ts

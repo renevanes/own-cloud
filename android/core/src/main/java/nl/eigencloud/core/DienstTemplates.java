@@ -12,10 +12,11 @@ final class DienstTemplates {
             + "# Eigen Cloud Dienst — @@HOST@@\n"
             + "set -euo pipefail\n"
             + "export DEBIAN_FRONTEND=noninteractive\n"
-            + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3\n"
+            + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3 unattended-upgrades\n"
             + "systemctl enable --now chrony\n"
-            + "command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh\n"
-            + "ufw allow 22/tcp; ufw allow 80/tcp; ufw allow 443/tcp\n"
+            + HostLock.HOST
+            + "command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker\n"
+            + "ufw allow 80/tcp; ufw allow 443/tcp\n"
             + "ufw --force enable\n"
             + "umask 077\n"
             + "mkdir -p /srv/dienst/data /srv/dienst/caddy\n"
@@ -39,6 +40,7 @@ final class DienstTemplates {
             + "    image: @@APP_IMAGE@@  # eigen-app\n"
             + "    restart: unless-stopped\n"
             + "    network_mode: host\n"
+            + HostLock.CONTAINER
             + "    command: [\"node\", \"dist/broker/main.js\"]\n"
             + "    stop_grace_period: 2m\n"
             + "    environment:\n"
@@ -54,6 +56,7 @@ final class DienstTemplates {
             + "    image: @@CADDY_IMAGE@@  # eigen-caddy\n"
             + "    restart: unless-stopped\n"
             + "    network_mode: host\n"
+            + HostLock.CONTAINER
             + "    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile\n"
             + "    volumes:\n"
             + "      - /srv/dienst/Caddyfile:/etc/caddy/Caddyfile:ro\n"
@@ -204,5 +207,5 @@ final class DienstTemplates {
             + "WantedBy=timers.target\n"
             + "EOF\n"
             + "systemctl daemon-reload && systemctl enable --now dienst-update.path dienst-check.timer\n"
-            + "echo '{\"v\":1}' > /srv/dienst/data/updater.json";
+            + "echo '{\"v\":" + HostLock.LEVEL + "}' > /srv/dienst/data/updater.json";
 }

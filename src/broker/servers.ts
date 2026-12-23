@@ -340,7 +340,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
       server: {
         zone, plan, title: String(s.title), hostname: String(s.hostname), metadata: "yes", user_data: s.user_data,
         labels: { label: Object.entries(labels).map(([key, value]) => ({ key, value })) },
-        storage_devices: { storage_device: [{ action: "clone", storage: disks[0].storage, title: "root", size: Number(disks[0].size), tier: disks[0].tier === "standard" ? "standard" : "maxiops" }] },
+        storage_devices: { storage_device: [{ action: "clone", storage: disks[0].storage, title: "root", size: Number(disks[0].size), tier: disks[0].tier === "standard" ? "standard" : "maxiops", encrypted: "yes" }] },
         networking: { interfaces: { interface: ifaces.length ? ifaces : [{ type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } }] } },
         login_user: { username: "root", create_password: "no" },
       },

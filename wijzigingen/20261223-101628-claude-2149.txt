@@ -1,0 +1,3 @@
+Je cloud zet voortaan ook de firewall van UpCloud voor je server: alleen de deuren die je cloud nodig heeft, staan open.
+Nieuwe servers krijgen een versleutelde schijf, installeren hun beveiligingsupdates zelf en laten niemand op afstand inloggen.
+De app draait op nieuwe servers zonder beheerdersrechten, zodat een fout in de app niet de hele server opent.

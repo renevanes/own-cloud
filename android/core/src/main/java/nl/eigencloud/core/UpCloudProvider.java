@@ -71,7 +71,7 @@ public final class UpCloudProvider implements Provider {
         Map<String, Object> server = Json.obj(
                 "zone", s.region, "title", s.cluster + "-" + s.nodeId, "hostname", s.nodeId + "." + s.cluster, "plan", s.size, "metadata", "yes", "user_data", s.userData,
                 "labels", Json.obj("label", Json.list(Json.obj("key", "cluster", "value", s.cluster), Json.obj("key", "node", "value", s.nodeId), Json.obj("key", "kind", "value", s.kind))),
-                "storage_devices", Json.obj("storage_device", Json.list(Json.obj("action", "clone", "storage", tpl, "title", "root", "size", 25L, "tier", "maxiops"))),
+                "storage_devices", Json.obj("storage_device", Json.list(Json.obj("action", "clone", "storage", tpl, "title", "root", "size", 25L, "tier", "maxiops", "encrypted", "yes"))),
                 "networking", Json.obj("interfaces", Json.obj("interface", Json.list(
                         Json.obj("type", "public", "ip_addresses", Json.obj("ip_address", Json.list(Json.obj("family", "IPv4")))),
                         Json.obj("type", "public", "ip_addresses", Json.obj("ip_address", Json.list(Json.obj("family", "IPv6")))),
@@ -94,9 +94,13 @@ public final class UpCloudProvider implements Provider {
         ProviderApi.Result r = ProviderApi.call("POST", base + "/server/" + uuid + "/stop", h(),
                 Json.stringify(Json.obj("stop_server", Json.obj("stop_type", "hard", "timeout", "60"))), 400, 404, 409);
         if (r.status == 404) return;
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 100; i++) {
             ProviderApi.Result st = ProviderApi.call("GET", base + "/server/" + uuid, h(), null, 404);
             if (st.status == 404 || "stopped".equals(Json.str(st.json, "server", "state"))) break;
+            // A server that was just made is busy first (maintenance) and refuses to stop: ask again once it runs.
+            if (i % 5 == 4 && "started".equals(Json.str(st.json, "server", "state"))) {
+                ProviderApi.call("POST", base + "/server/" + uuid + "/stop", h(), Json.stringify(Json.obj("stop_server", Json.obj("stop_type", "hard", "timeout", "60"))), 400, 404, 409);
+            }
             ProviderApi.sleep(pollDelayMs);
         }
         ProviderApi.call("DELETE", base + "/server/" + uuid + "?storages=1&backups=delete", h(), null, 404);
