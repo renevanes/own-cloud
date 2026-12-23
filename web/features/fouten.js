@@ -72,3 +72,6 @@ export function createFouten({ api, esc, section }) {
     },
   };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createFouten, instellingen: (d, naam) => d.show(naam) };

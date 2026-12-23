@@ -183,3 +183,6 @@ export function createTaken({ api, esc, changed }) {
     },
   };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c) => createTaken({ ...c, changed: c.tasksChanged }) };

@@ -271,3 +271,6 @@ export function createBestanden({ api, esc, me, offline }) {
   }
   return { show, view };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files }) };

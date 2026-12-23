@@ -164,3 +164,6 @@ export function createMailTools({ api, esc, reload, signature, labels }) {
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind) render(kind); };
   return { open };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, labels: delen.labels }) };

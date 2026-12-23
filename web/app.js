@@ -210,7 +210,7 @@ function switchTab(target) {
   if (!loaded[tab]) {
     loaded[tab] = true;
     // Alleen deze onderdelen laden iets de eerste keer dat je ze opent; de rest doet dat elke keer in show().
-    const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })).get(tab);
+    const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts.load, nodes: initNodes, instellingen: initSettings })).get(tab);
     if (typeof eerste === "function") eerste();
   }
   if (tab === "instellingen") showSettings(sub || "meer");
@@ -241,7 +241,7 @@ function metTerugknop(dlg) {
   dlg.addEventListener("close", () => { window.removeEventListener("popstate", pop); if (!terug) history.back(); }, { once: true });
 }
 async function zoekMail(r) { vanZoeken("mail"); mail.vanZoeken = true; await openMessage(r.id); }
-async function zoekContact(r) { loaded.contacten = true; vanZoeken("contacten"); await features.contact(r.id); }
+async function zoekContact(r) { loaded.contacten = true; vanZoeken("contacten"); await features.contacts.open(r.id); }
 async function zoekAfspraak(r) {
   const full = await api("/api/events/" + r.id), d = new Date(r.datum);
   cal.calendars = await api("/api/calendars");
@@ -425,7 +425,7 @@ async function openMessage(id) {
   };
 }
 
-function openCompose(pre = {}) { return features.composer(pre); }
+function openCompose(pre = {}) { return features.mail.open(pre); }
 
 function initMail() {
   const menu = document.createElement("button");
@@ -986,7 +986,7 @@ function renderMeer() {
 // Hoeveel nieuwe fouten er in het foutlogboek staan; de regel onder Geavanceerd laat het zien, en Geavanceerd gaat dan open.
 let foutenNieuw = 0;
 async function telFouten() {
-  const n = await features.fouten().catch(() => foutenNieuw);
+  const n = await features.fouten.count().catch(() => foutenNieuw);
   if (n === foutenNieuw) return;
   if (n > foutenNieuw) meerFold.open = "Geavanceerd";
   foutenNieuw = n;
@@ -1220,7 +1220,7 @@ function initUsers() {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: true } });
       } else if (b.dataset.act === "enable") {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });
-      } else if (b.dataset.act === "quota") return features.quota(u, usersData.defaultLimit, loadUsers);
+      } else if (b.dataset.act === "quota") return features.resources.quota(u, usersData.defaultLimit, loadUsers);
       else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
     } catch (err) { alert(err.message); }

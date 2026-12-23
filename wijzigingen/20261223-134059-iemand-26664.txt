@@ -1,0 +1,1 @@
+De app werkt zichzelf betrouwbaarder bij: elke wijziging komt vanzelf ook in de versie die zonder verbinding werkt

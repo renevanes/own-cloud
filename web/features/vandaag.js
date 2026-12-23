@@ -131,3 +131,6 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop }) {
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
   return { refresh, voegToe, aanpassen, show() { teken(); return refresh(); } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, taken: delen.taken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };

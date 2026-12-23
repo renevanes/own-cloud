@@ -40,3 +40,6 @@ export function createPhotoTools({ api, esc, show }) {
   document.querySelector("#photoDlg").addEventListener("close", () => { current = null; clearTimeout(polling); });
   return { annotate, tags, search: () => search.value, tag: () => tagFilter.value, person: () => faces.person(), onSearch: (load) => { loader = load; let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); }; tagFilter.onchange = load; } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createPhotoTools };

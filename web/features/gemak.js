@@ -115,3 +115,6 @@ export function createGemak({ api, esc, section }) {
 
   return { signature, snooze, comesBack, card, answer, start: () => load().catch(() => {}), show: (name) => (name === "mailgemak" ? render() : undefined) };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createGemak, instellingen: (d, naam) => d.show(naam) };

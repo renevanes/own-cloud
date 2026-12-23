@@ -153,3 +153,6 @@ export function createKopie({ api, esc, section }) {
     try { data = await api("/api/mail-kopie"); render(); } catch (e) { root.textContent = e.message; }
   } };
 }
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createKopie, instellingen: (d, naam) => d.show(naam) };
