@@ -1695,6 +1695,11 @@ function renderPhone() {
       ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.")}
       ${i.contacts.on ? `<p class="phone-state${i.contacts.error ? " warn" : ""}">${i.contacts.error ? esc(i.contacts.error) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>` : ""}
     </div>` : ""}
+    ${typeof phone.widget === "function" ? `<div class="phone-block">
+      <h3>Widgets</h3>
+      <p>Je agenda en taken op het beginscherm van je telefoon. Taken vink je daar meteen af.</p>
+      <div class="row-actions"><button class="ghost" data-widget="agenda">Agenda erbij</button><button class="ghost" data-widget="taken">Taken erbij</button></div>
+    </div>` : ""}
     <div class="phone-block">
       <h3>Meldingen</h3>
       ${i.notify.all === undefined ? `${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
@@ -1741,6 +1746,7 @@ function renderPhone() {
   });
   box.querySelectorAll("[data-scope]").forEach((el) => el.onclick = () => { phoneAskScope = false; phone.backupFrom(el.dataset.scope); phone.set("backupPhotos", true); });
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
+  box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
   $("#phoneConsole").onclick = () => phone.openConsole();
   $("#phoneCheck").onclick = (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); };
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });

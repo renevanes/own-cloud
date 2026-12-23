@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widgets op het beginscherm: dezelfde kleuren als web/shared/tokens.css. -->
+    <color name="widget_vlak">#ffffff</color>
+    <color name="widget_tekst">#101916</color>
+    <color name="widget_zacht">#5a6763</color>
+    <color name="widget_accent">#0c6b4e</color>
+    <dimen name="widget_hoek">18dp</dimen>
+    <!-- Waar een widget mag staan: 1 = beginscherm. Vanaf Android 16 zie values-v36. -->
+    <integer name="widget_plek">1</integer>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_uitleg">Je afspraken van de komende week</string>
+    <string name="widget_taken">Taken</string>
+    <string name="widget_taken_uitleg">Wat je nog moet doen; afvinken kan meteen</string>
+    <string name="widget_toevoegen">Toevoegen</string>
+</resources>
