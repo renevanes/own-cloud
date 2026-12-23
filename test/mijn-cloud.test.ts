@@ -19,7 +19,8 @@ const BUCKET = "mijn-cloud-gegevens";
 test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_000 }, async (t) => {
   const s3 = fakeS3();
   const S3 = `http://127.0.0.1:${await s3.listening}`;
-  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }) });
+  let faalt = false;
+  const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }), vernieuwFaalt: () => faalt });
   const domeinen = ["vanes.nl"];
   const desec = http.createServer((req, res) => {
     const goed = req.headers.authorization === "Token de-tok";
@@ -116,6 +117,11 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   // Vernieuwen: dezelfde server en hetzelfde adres, een nieuwe versleutelde schijf, en de oude blijft tot je hem weghaalt.
   const mijn = { ...o, domein: "mijn.vanes.nl" }, oud = laatste(), oudeSchijf = oud.srv.storage_devices.storage_device[0].storage, adres = oud.srv.ip_addresses.ip_address[0].address;
   zetManifest({ ...manifest, nodes: [{ ...manifest.nodes[0], ipv4: adres }], topology: [{ kind: "data", provider: "upcloud", region: "nl-ams1", size: "2xCPU-4GB" }] });
+  faalt = true;
+  await assert.rejects(mijnCloud("vernieuwen", mijn), /de oude schijf zit er weer in/);
+  assert.equal(laatste().srv.storage_devices.storage_device[0].storage, oudeSchijf);
+  assert.equal(laatste().srv.state, "started");
+  faalt = false;
   await mijnCloud("vernieuwen", mijn);
   assert.equal(upc.upc.size, 1);
   const nieuw = laatste();

@@ -9,6 +9,9 @@ export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upclo
 /** Basisadres voor deze velden: `api` (de serverproxy van een Eigen Cloud Dienst) of de echte API. */
 export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());
 
+/** Rust na het uitzetten; tegen een nagebootste API is dat niet nodig. */
+const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 20_000);
+
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
   private base: string;
@@ -77,22 +80,21 @@ export class UpCloudProvider implements Provider {
     const disk = await this.rootDisk(uuid);
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
     await this.power(uuid, false);
-    const rebuild = () => api(`${url}/rebuild`, { method: "POST", headers: this.h(), okStatus: [409], body: JSON.stringify({ server_rebuild: {
-      clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
-      login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
-    } }) });
-    // Net uitgezet weigert UpCloud soms nog even (409), ook al meldt hij al "stopped".
-    for (let i = 0; ; i++) {
-      const r = await rebuild();
-      if (process.env.EIGEN_LIVE_LOG) {
-        const { json } = await api(url, { headers: this.h() });
-        console.log(`    opnieuw inrichten: ${r.status} ${r.json?.error?.error_code ?? ""}; server ${json.server?.state}, ${json.server?.storage_devices?.storage_device?.length} schijf`);
-      }
-      if (r.status !== 409) break;
-      if (i >= 12) throw new Error(`UpCloud wil de server niet opnieuw inrichten (${r.json?.error?.error_code ?? 409})`);
-      await new Promise((res) => setTimeout(res, 5000));
+    try {
+      // Net uitgezet meldt hij al "stopped", maar opnieuw inrichten mislukt dan halverwege: de schijf raakt los en er komt geen
+      // nieuwe (gezien op 23-12-2026). Daarom even wachten, en bij elke fout de oude schijf terug.
+      await new Promise((res) => setTimeout(res, UPC_REST_MS()));
+      await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
+        clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
+        login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
+      } }) });
+      await this.waitState(uuid, "stopped");
+      if ((await this.rootDisk(uuid)) === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
+      await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
+    } catch (e) {
+      await this.restoreDisk(uuid, disk).catch((t) => { throw new Error(`${(e as Error).message}. Ook de oude schijf terugzetten lukte niet: ${(t as Error).message}`); });
+      throw new Error(`Vervangen lukte niet, de oude schijf zit er weer in: ${(e as Error).message}`);
     }
-    await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     await this.power(uuid, true);
     return disk;
   }
@@ -126,6 +128,13 @@ export class UpCloudProvider implements Provider {
     const d = ((json.server?.storage_devices?.storage_device ?? []) as { address: string; storage: string; type: string }[]).filter((x) => x.type === "disk");
     if (d.length !== 1) throw new Error("De schijf van de server is niet eenduidig te vinden");
     return d[0];
+  }
+  private async waitState(uuid: string, want: string) {
+    for (let i = 0; i < 200; i++) {
+      if ((await api(`${this.base}/server/${uuid}`, { headers: this.h() })).json.server?.state === want) return;
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+    throw new Error(`De server bleef te lang bezig (verwacht: ${want})`);
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
   /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */

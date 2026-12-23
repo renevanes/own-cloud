@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean } = {}) {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -150,6 +150,9 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       if (m[2] === "rebuild") {
         const r = c.body.server_rebuild;
         if (!devs.some((d: any) => d.storage === r.detach_disk)) return [404, { error: { error_code: "STORAGE_NOT_FOUND", error_message: "disk" } }];
+        s.storage_devices.storage_device = [];
+        // Zoals de echte API op 23-12-2026: bij een fout is de oude schijf al los.
+        if (extra.vernieuwFaalt?.()) return [409, { error: { error_code: "SERVER_STATE_ILLEGAL", error_message: "state" } }];
         s.storage_devices.storage_device = [{ type: "disk", address: "virtio:0", storage: schijf(r.encrypted) }];
         s.user_data = r.user_data;
       }

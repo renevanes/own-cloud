@@ -50,9 +50,6 @@ try {
   const eerst = await wie("oud");
   check(eerst === "oud", `Server draait (${eerst || "geen antwoord"})`);
   oud = await schijfVan(info.serverId);
-  // Welke stand wil UpCloud? De uitleg zegt "stopped", maar op 23-12-2026 weigerde hij juist dan.
-  const proef = await fetch(`${upcApi()}/server/${info.serverId}/rebuild`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ server_rebuild: { clone_source: "bestaat-niet", detach_disk: oud } }) });
-  log(`○ Aan het draaien geeft hij: ${proef.status} ${(await proef.text()).replace(/\s+/g, " ").slice(0, 300)}`);
   check(await p.rebuild(info.serverId, "tweede", script("nieuw")) === oud, "Schijf vervangen");
   const daarna = await wie("nieuw");
   check(daarna === "nieuw", `Zelfde adres, schone schijf, nieuw opstartscript (${daarna || "geen antwoord"})`);

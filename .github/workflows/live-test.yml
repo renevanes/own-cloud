@@ -57,5 +57,4 @@ jobs:
         run: npx tsx scripts/live-beveiliging.ts
       - name: Vernieuwen van een server proberen
         if: ${{ inputs.vernieuwen }}
-        env: { EIGEN_LIVE_LOG: "1" }
         run: npx tsx scripts/live-vernieuwen.ts
