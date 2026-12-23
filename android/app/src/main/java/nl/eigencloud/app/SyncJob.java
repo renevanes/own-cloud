@@ -60,10 +60,11 @@ public final class SyncJob extends JobService {
                 .build());
     }
 
-    /** Gedeelde foto's uploaden; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
-    static void share(Context c, ClipData clip) {
+    /** Gedeelde foto's of bestanden uploaden; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
+    static void share(Context c, ClipData clip, boolean files) {
         PersistableBundle extras = new PersistableBundle();
         extras.putBoolean("share", true);
+        extras.putBoolean("files", files);
         int id = SHARE_BASE + (int) (System.currentTimeMillis() % 100_000);
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(id, new ComponentName(c, SyncJob.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -79,7 +80,7 @@ public final class SyncJob extends JobService {
         POOL.execute(() -> {
             boolean again = false;
             try {
-                if (params.getExtras().getBoolean("share")) again = shareUpload(c, params.getClipData());
+                if (params.getExtras().getBoolean("share")) again = shareUpload(c, params.getClipData(), params.getExtras().getBoolean("files"));
                 else again = runAll(c, params.getJobId() != PERIODIC);
             } finally {
                 if (params.getJobId() == MEDIA) scheduleMediaTrigger(c);
@@ -127,7 +128,7 @@ public final class SyncJob extends JobService {
         return "later verder".equals(r.stopped) || "verbinding weg".equals(r.stopped);
     }
 
-    private boolean shareUpload(Context c, ClipData clip) {
+    private boolean shareUpload(Context c, ClipData clip, boolean files) {
         CloudApi api = CloudApi.fromApp(c);
         if (api == null || clip == null) return false;
         int ok = 0, total = clip.getItemCount();
@@ -140,15 +141,18 @@ public final class SyncJob extends JobService {
                     .setContentText((i + 1) + " van " + total).setProgress(total, i, false).setOngoing(true).build());
             try (java.io.InputStream in = c.getContentResolver().openInputStream(u)) {
                 if (in == null) continue;
-                java.util.Map<String, Object> res = api.upload(PhotoBackup.fileName(name, mime, i), mime, System.currentTimeMillis(), in, -1);
-                if (res.get("error") == null) ok++;
+                java.util.Map<String, Object> res = files
+                        ? api.uploadFile(name, mime, System.currentTimeMillis(), in)
+                        : api.upload(PhotoBackup.fileName(name, mime, i), mime, System.currentTimeMillis(), in, -1);
+                if (res.get("error") == null && res.get("fout") == null) ok++;
             } catch (IOException | SecurityException e) {
                 // volgende
             }
         }
         Notify.show(c, Notify.ID_SHARE, Notify.builder(c, Notify.BACKUP).setContentTitle(ok == total ? "Gedeeld met je eigen cloud" : ok + " van " + total + " gedeeld")
-                .setContentText(ok == total ? total + (total == 1 ? " foto of video" : " foto's en video's") + " staan in Foto's" : "Probeer de rest later opnieuw")
-                .setContentIntent(Notify.openApp(c, "#fotos", 4)).setAutoCancel(true).build());
+                .setContentText(ok == total ? files ? (total == 1 ? "Het bestand staat" : total + " bestanden staan") + " in Bestanden"
+                        : (total == 1 ? "De foto of video staat" : total + " foto's en video's staan") + " in Foto's" : "Probeer de rest later opnieuw")
+                .setContentIntent(Notify.openApp(c, files ? "#bestanden" : "#fotos", files ? 5 : 4)).setAutoCancel(true).build());
         return false;
     }
 }

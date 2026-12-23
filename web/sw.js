@@ -1,6 +1,8 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.60", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2", "/features/gemak.js"];
+const PUBLIC = "eigen-shell-1.61", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+// Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
+const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/delen.js", "/features/computer.js", "/features/gemak.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -15,8 +17,67 @@ async function table(store, method, value, key) {
 const config = () => table("meta", "get", "config");
 const identity = (user) => `${user.cloudInstance ?? "legacy"}:${user.id}:${user.sessionGeneration ?? 0}`;
 async function clear() {
-  await table("meta", "put", null, "config"); await table("queue", "clear"); await cacheWork.catch(() => {});
+  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("queue", "clear"); await cacheWork.catch(() => {});
   for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
+}
+const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
+const kept = async () => (await table("meta", "get", "files")) ?? [];
+async function online(c) {
+  const me = await (await caches.open(PRIVATE + c.identity)).match("/api/me");
+  return Date.now() - Number(me?.headers.get("X-Eigen-Cached-At") ?? 0) < KEEP_AGE;
+}
+/** Eerste stap van bewaren: hoort de app bij deze gebruiker en past het nog? De pagina haalt het bestand daarna zelf op. */
+async function keepStart(file) {
+  const user = await session(); let c = await config();
+  if (c?.identity !== identity(user)) {
+    await clear(); c = { identity: identity(user), enabled: true };
+    await table("meta", "put", c, "config");
+  }
+  await rememberUser(user);
+  const files = await kept(), used = files.filter((f) => f.id !== file.id).reduce((n, f) => n + f.grootte, 0);
+  if (used + file.grootte > KEEP_BYTES) throw new Error("Samen kunnen je offline bestanden 1 GB zijn. Haal er eerst een weg.");
+  if (file.soort === "application/pdf") await (await caches.open(PUBLIC)).addAll(PDF);
+  return { cache: keepName(c), key: keepKey(file.id), identity: c.identity };
+}
+async function keepDone(file, who) {
+  const c = await config();
+  if (!c || c.identity !== who) { await caches.delete(`${PRIVATE}${who}:bestanden`); throw new Error("De sessie is veranderd. Lokale gegevens zijn gewist."); }
+  await table("meta", "put", [...(await kept()).filter((f) => f.id !== file.id), file], "files");
+}
+async function drop(id) {
+  const c = await config(); await table("meta", "put", (await kept()).filter((f) => f.id !== id), "files");
+  if (c) await (await caches.open(keepName(c))).delete(keepKey(id));
+}
+/** Weer verbinding: wat weg is of niet meer van jou, gaat ook hier weg; wat gewijzigd is geeft hij terug om opnieuw op te halen. */
+async function keepCheck() {
+  const c = await config(), files = await kept(), stale = []; if (!c || !files.length) return stale;
+  await session(c);
+  if (files.some((f) => f.soort === "application/pdf")) await (await caches.open(PUBLIC)).addAll(PDF);
+  for (const f of files) {
+    const r = await fetch(`/api/bestanden/${f.id}`, { cache: "no-store", credentials: "same-origin" });
+    if ([403, 404].includes(r.status)) await drop(f.id);
+    else if (r.ok) { const now = await r.json(); if (now.gewijzigd !== f.gewijzigd || now.grootte !== f.grootte || now.naam !== f.naam) stale.push(now); }
+  }
+  return stale;
+}
+/** Zonder verbinding: de lijst met bewaarde bestanden, of een bewaard bestand zelf (ook een stuk ervan, voor video en geluid). */
+async function keptResponse(request, c) {
+  const url = new URL(request.url), id = Number(/^\/api\/bestanden\/(\d+)\/inhoud\//.exec(url.pathname)?.[1]);
+  if (!c || !(id || url.pathname === "/api/bestanden") || !(await online(c))) return null;
+  const files = await kept();
+  if (!id) {
+    const p = url.searchParams, q = (p.get("q") ?? "").toLowerCase();
+    if (!files.length || p.has("prullenbak") || p.has("mappen")) return null;
+    const hits = files.filter((f) => f.naam.toLowerCase().includes(q)).sort((a, b) => a.naam.localeCompare(b.naam, "nl")), from = Number(p.get("vanaf") ?? 0);
+    return json({ offline: true, pad: [], totaal: hits.length, bewaarDagen: 30, items: hits.slice(from, from + Number(p.get("aantal") ?? 100)) });
+  }
+  if (!files.some((f) => f.id === id)) return null;
+  const saved = await (await caches.open(keepName(c))).match(keepKey(id)); if (!saved) return null;
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range") ?? ""); if (!range) return saved;
+  const blob = await saved.blob(), start = Number(range[1]), end = Math.min(blob.size - 1, range[2] ? Number(range[2]) : Infinity), headers = new Headers(saved.headers);
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${blob.size}` } });
+  headers.set("Content-Range", `bytes ${start}-${end}/${blob.size}`); headers.set("Content-Length", String(end - start + 1));
+  return new Response(blob.slice(start, end + 1), { status: 206, headers });
 }
 async function notify() { for (const client of await self.clients.matchAll()) client.postMessage({ type: "offline-status" }); }
 async function session(c) {
@@ -51,12 +112,14 @@ async function remember(request, response, c) {
     const cache = await caches.open(PRIVATE + c.identity), headers = new Headers(response.headers);
     headers.set("X-Eigen-Cached-At", String(Date.now())); headers.set("Content-Length", String(bytes.length));
     await cache.delete(request); await cache.put(request, new Response(bytes, { headers, status: response.status }));
-    const keys = await cache.keys(); let total = 0;
+    const keys = (await cache.keys()).filter((key) => new URL(key.url).pathname !== "/api/me"); let total = 0;
     for (const key of keys) total += Number((await cache.match(key)).headers.get("content-length") ?? 0);
     while (keys.length > MAX_ENTRIES || total > MAX_BYTES) { const oldest = keys.shift(); const r = await cache.match(oldest); total -= Number(r.headers.get("content-length") ?? 0); await cache.delete(oldest); }
   });
   await cacheWork;
 }
+// Wie je bent: nodig om de app zonder verbinding te kunnen openen.
+const rememberUser = async (user) => remember(new Request(new URL("/api/me", self.location.origin)), json({ ok: true, user, mailFrom: user.address }), await config());
 async function read(request, event) {
   const path = new URL(request.url).pathname, c = await config();
   if (await table("meta", "get", "signedOut") && !["/api/login/info"].includes(path)) {
@@ -73,9 +136,10 @@ async function read(request, event) {
     }
     return response;
   } catch {
+    const file = await keptResponse(request, c); if (file) return file;
     if (allowed(path, c)) {
       const cached = await (await caches.open(PRIVATE + c.identity)).match(request);
-      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < MAX_AGE) {
+      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && (await kept()).length ? KEEP_AGE : MAX_AGE)) {
         const headers = new Headers(cached.headers); headers.set("X-Eigen-Offline", "true"); return new Response(cached.body, { headers, status: cached.status });
       }
     }
@@ -142,7 +206,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
-  else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/"))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request) ?? Response.error()));
+  else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/") || PDF.includes(url.pathname))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request) ?? Response.error()));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });
 self.addEventListener("message", (event) => {
@@ -157,9 +221,14 @@ self.addEventListener("message", (event) => {
         const choices = message.choices ?? {};
         await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, photos: !!choices.photos, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
-        const request = new Request(new URL("/api/me", self.location.origin)); await remember(request, json({ ok: true, user, mailFrom: user.address }), await config());
+        await rememberUser(user);
         value = { ok: true };
       } else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
+      else if (message.type === "keep-start") value = await keepStart(message.file);
+      else if (message.type === "keep-done") { await keepDone(message.file, message.identity); value = { ok: true }; }
+      else if (message.type === "keep-drop") { await drop(message.id); value = { ok: true }; }
+      else if (message.type === "keep-check") value = await keepCheck();
+      else if (message.type === "kept") value = await kept();
       else if (message.type === "discard") { await table("queue", "delete", message.id); value = { ok: true }; }
       else if (message.type === "status") value = { config: await config(), queue: await table("queue", "getAll") };
       else throw new Error("Onbekende handeling");

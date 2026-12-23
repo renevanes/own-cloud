@@ -9,6 +9,7 @@ import { seal, open } from "../cluster/crypto.js";
 import { base32Encode, otpauthUri, verifyTotp } from "./totp.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
+import { linksOn, setLinks } from "../bestanden/delen.js";
 import { mailOutOpen, setMailOut } from "../mail/slot.js";
 import QRCode from "qrcode";
 import { appleProfileRoutes, profileTicket } from "./appleProfile.js";
@@ -83,6 +84,16 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     setMailOut(req.body.open);
     return { ok: true, open: mailOutOpen() };
   });
+  /** Bestanden delen met een link, ook voor mensen zonder account. Uitzetten sluit meteen alle links. */
+  app.post<{ Body: { open: boolean; password?: string; code?: string } }>("/api/security/file-links", {
+    schema: { body: object({ open: { type: "boolean" }, password: string(1024), code: string(100) }, ["open"]) },
+  }, async (req, reply) => {
+    const id = uid(req);
+    if (id !== OWNER_ID) return reply.code(403).send({ error: "Dit kan alleen de eigenaar van de cloud." });
+    if (req.body.open && !confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
+    setLinks(req.body.open);
+    return { ok: true, open: linksOn() };
+  });
   app.post("/api/security/sessions/revoke-others", async (req, reply) => {
     revokeAll(uid(req)); return { ok: true, token: fresh(uid(req), reply) };
   });
@@ -115,7 +126,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     return { ok: true, token: fresh(id, reply) };
   });
   app.post<{ Body: { password: string; code?: string; label: string; scopes: string[] } }>("/api/security/credentials", {
-    schema: { body: object({ password: string(1024), code: string(100), label: string(80), scopes: { type: "array", minItems: 1, maxItems: 3, uniqueItems: true, items: { enum: ["caldav", "carddav", "mail"] } } }, ["password", "label", "scopes"]) },
+    schema: { body: object({ password: string(1024), code: string(100), label: string(80), scopes: { type: "array", minItems: 1, maxItems: 4, uniqueItems: true, items: { enum: ["caldav", "carddav", "mail", "bestanden"] } } }, ["password", "label", "scopes"]) },
   }, async (req, reply) => {
     const id = uid(req);
     if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });

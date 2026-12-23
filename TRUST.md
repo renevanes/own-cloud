@@ -20,9 +20,13 @@ sleutel zijn onderdeel van het vertrouwensmodel. De aanbiederinterface toont
 gezondheids-, herstel- en kostengegevens volgens medewerkersrollen; deze beperking
 van de interface verandert de mogelijkheden van een beheerder met serverrechten niet.
 
-Delen geeft geaccepteerde lokale gebruikers de gekozen rechten op een agenda of
-album. Intrekken stopt volgende serververzoeken; het verwijdert geen kopie die iemand
+Delen geeft geaccepteerde lokale gebruikers de gekozen rechten op een agenda,
+album, map of bestand. Intrekken stopt volgende serververzoeken; het verwijdert geen kopie die iemand
 eerder heeft gedownload. Hetzelfde geldt voor een eerder gemaakte export.
+
+Een bestand of map delen met een link geeft iedereen die de link heeft toegang, ook zonder account. Dat staat uit tot de
+eigenaar het met zijn wachtwoord aanzet. De database bewaart alleen een hash van de link; een link verloopt altijd (hooguit
+90 dagen), kan een wachtwoord hebben en is in te trekken. Bestanden openen daar nooit als webpagina van je cloud.
 
 Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails vereisen
 dat de actieve server de inhoud kan lezen. Een ander model met end-to-end versleuteling

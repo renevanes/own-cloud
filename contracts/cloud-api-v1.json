@@ -18,6 +18,7 @@
     "discovery": ["/.well-known/caldav", "/.well-known/carddav"],
     "calendarHome": "/dav/calendars/{userId}/",
     "addressbook": "/dav/addressbooks/{userId}/contacts/",
+    "files": "/dav/files/",
     "supportedReports": ["calendar-query", "calendar-multiget", "addressbook-query", "addressbook-multiget"],
     "unsupportedReports": ["sync-collection"]
   },

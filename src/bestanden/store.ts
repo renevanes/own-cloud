@@ -132,6 +132,26 @@ export function change(file: FileRow, to: { name?: string; parent?: number | nul
   return getFile(file.id)!;
 }
 
+/** Nieuwe inhoud in een bestaand bestand: het nummer blijft, en daarmee delen, links en offline kopieën. */
+export function overwrite(file: FileRow, from: FileRow) {
+  db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(from.size, from.sha256, from.path, from.updated, file.id);
+  if (file.path && file.path !== from.path) removeUnreferencedFiles([file.path]);
+}
+
+/** Kopie met alles erin (depth 0 = alleen de map zelf). De inhoud op schijf wordt gedeeld, die staat er al. */
+export function copyTree(file: FileRow, owner: number, parent: number | null, name: string, depth = Infinity) {
+  if (pathOf(db, parent).length + height(file.id) > MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
+  const now = Date.now(), children = db.prepare("SELECT * FROM files WHERE parent_id=? AND deleted_at IS NULL");
+  const add = db.prepare("INSERT INTO files (user_id, parent_id, is_folder, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?,?)");
+  const copy = (f: FileRow, to: number | null, as: string, left: number) => {
+    const inside = f.is_folder && left > 0 ? children.all(f.id) as FileRow[] : [];
+    const id = Number(add.run(owner, to, f.is_folder, as, f.size, f.sha256, f.path, now, f.updated).lastInsertRowid);
+    for (const c of inside) copy(c, id, c.name, left - 1);
+  };
+  copy(file, parent, cleanName(name), depth);
+}
+export const treeSize = (id: number) => db.prepare(`${TREE} SELECT COALESCE(SUM(size), 0) FROM files WHERE deleted_at IS NULL AND id IN (SELECT id FROM tree)`).pluck().get(id) as number;
+
 export function trash(file: FileRow) {
   db.prepare(`${TREE} UPDATE files SET deleted_at=?, trash_root=? WHERE deleted_at IS NULL AND id IN (SELECT id FROM tree)`).run(file.id, Date.now(), file.id);
 }
@@ -154,8 +174,8 @@ export function destroy(roots: number[]) {
   db.transaction(() => {
     for (const root of roots) {
       const ids = treeIds(root);
-      const drop = db.prepare("DELETE FROM files WHERE id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
-      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); drop.run(id); }
+      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); links.run(id); shares.run(id); drop.run(id); }
     }
   })();
   removeUnreferencedFiles(gone);
