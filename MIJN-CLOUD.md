@@ -26,6 +26,9 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
   ook zelf, elke 6 uur. **firewall-open** is de noodknop: alles weer open, tot je *firewall-dicht* kiest.
+- **vernieuwen**: geeft je server een nieuwe, versleutelde schijf met de nieuwste beveiliging, op hetzelfde adres. Je cloud is
+  dan tien tot twintig minuten weg en haalt alles terug uit de opslag. De oude schijf blijft bewaard (en kost geld) tot je
+  **oude-schijf-weg** kiest. Lukt het vervangen niet, dan gaat de oude schijf er vanzelf weer in.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.

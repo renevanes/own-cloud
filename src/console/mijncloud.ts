@@ -350,9 +350,10 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const los = await beheerder.looseDisks(OUDE_SCHIJF);
       if (los.length) throw new Error("Er staat nog een oude schijf van de vorige keer. Kies eerst 'oude-schijf-weg'.");
       const plan = (manifest.topology[0] as { size?: string } | undefined)?.size ?? "";
-      o.log("  Je cloud gaat nu uit; over ongeveer tien minuten is hij terug");
+      o.log("  Je cloud gaat nu uit; over tien tot twintig minuten is hij terug");
+      // Ruim boven de oude termijn: weigert UpCloud een poging, dan start de oude server tussendoor en telt die ook door.
       await provisionFirstNode(c, {
-        provider: "upcloud", region: regio, size: plan, country: servers.country(regio), term: manifest.term + 1,
+        provider: "upcloud", region: regio, size: plan, country: servers.country(regio), term: manifest.term + 20,
         vernieuw: async (nodeId, script) => {
           await beheerder.renameDisk(await beheerder.rebuild(serverId, nodeId, script), OUDE_SCHIJF);
           return { serverId, ipv4: ip, country: servers.country(regio) };
