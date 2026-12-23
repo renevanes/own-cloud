@@ -30,6 +30,8 @@ jobs:
           build-mode: none
           config: |
             paths-ignore: [test, kern, web/pdf]
+            # CodeQL herkent onze eigen rem (src/security/rateLimit.ts en blokkade.ts) niet en meldt daarom elke route.
+            query-filters: [{ exclude: { id: js/missing-rate-limiting } }]
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
   bouwstenen:
     runs-on: ubuntu-24.04

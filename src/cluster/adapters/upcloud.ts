@@ -72,14 +72,16 @@ export class UpCloudProvider implements Provider {
    * (developers.upcloud.com/1.3/8-servers, "Rebuild server"). De oude schijf blijft los in het account staan, zodat
    * `restoreDisk` hem terug kan zetten. Geeft de id van die oude schijf terug.
    */
-  async rebuild(uuid: string, userData: string): Promise<string> {
+  async rebuild(uuid: string, nodeId: string, userData: string): Promise<string> {
     const url = `${this.base}/server/${uuid}`, clone = await this.template();
     const disk = await this.rootDisk(uuid);
+    const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
     await this.power(uuid, false);
     await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
       clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
       login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
     } }) });
+    await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     await this.power(uuid, true);
     return disk;
   }
@@ -93,6 +95,19 @@ export class UpCloudProvider implements Provider {
       if (now) await this.deleteDisk(now);
     }
     await this.power(uuid, true);
+  }
+  /** De losse schijf een herkenbare naam geven, zodat hij in UpCloud Hub en door `looseDisks` te vinden is. */
+  renameDisk(disk: string, title: string) { return api(`${this.base}/storage/${disk}`, { method: "PUT", headers: this.h(), body: JSON.stringify({ storage: { title } }) }); }
+  /** Schijven met precies deze naam die aan geen enkele server hangen. */
+  async looseDisks(title: string): Promise<string[]> {
+    const { json } = await api(`${this.base}/storage/private`, { headers: this.h() });
+    const uit: string[] = [];
+    for (const s of (json.storages?.storage ?? []) as { uuid: string; title: string; type: string }[]) {
+      if (s.title !== title || s.type !== "normal") continue;
+      const { json: d } = await api(`${this.base}/storage/${s.uuid}`, { headers: this.h() });
+      if (!(d.storage?.servers?.server ?? []).length) uit.push(s.uuid);
+    }
+    return uit;
   }
   deleteDisk(disk: string) { return api(`${this.base}/storage/${disk}?backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] }); }
   private async device(uuid: string) {

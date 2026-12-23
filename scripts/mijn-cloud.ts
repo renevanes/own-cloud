@@ -40,7 +40,7 @@ async function dnsGegevens(ip: string, domein: string) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;

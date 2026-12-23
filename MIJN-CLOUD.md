@@ -26,6 +26,8 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
   ook zelf, elke 6 uur. **firewall-open** is de noodknop: alles weer open, tot je *firewall-dicht* kiest.
+- **vernieuwen**: richt je server opnieuw in met de nieuwste beveiliging, op hetzelfde adres. Je cloud is dan ongeveer tien
+  minuten weg en haalt alles uit de back-up terug. De oude schijf blijft bewaard tot je **oude-schijf-weg** kiest.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
@@ -92,7 +94,7 @@ in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onde
   aanbieder en is dan ook weg, tenzij je de extra back-up hebt.
 - **Beveiliging van de server** (`hostLock` in `src/cluster/cloudinit.ts`): versleutelde schijf, SSH uit, updates van Ubuntu en
   Docker vanzelf (met zo nodig een herstart tussen 0 en 4 uur UTC), en de app draait zonder beheerdersrechten. Dit wordt bij het
-  maken van een server gezet; een server van vóór die tijd krijgt het pas als hij vervangen wordt. Tijdens een proefaccount
+  maken van een server gezet; een server van vóór die tijd krijgt het met *vernieuwen*. Tijdens een proefaccount
   bepaalt UpCloud zelf de firewall. Nakijken op een echte wegwerpserver: *Actions → Live-test bij een aanbieder*, met
   *beveiliging* aan.
 - **Openbare logboeken**: de workflow toont geen IP-adressen of sleutels. Het domein is wel openbaar: het staat in de

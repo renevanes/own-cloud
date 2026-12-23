@@ -43,7 +43,8 @@ export function strafpunt(ip: string, punten = 1, poging?: string, now = Date.no
     b = { punten: 0, sinds: now, keer: 0, tot: 0, gezien: new Set(), ip }; bezoekers.set(key, b);
   }
   if (poging !== undefined) {
-    const h = crypto.createHmac("sha256", zout).update(poging).digest("base64url").slice(0, 16);
+    // Er zit een geprobeerd wachtwoord in, misschien een echt met een typefout: nooit leesbaar of snel te raden bewaren.
+    const h = crypto.scryptSync(poging, zout, 12, { N: 1024, r: 8, p: 1 }).toString("base64url");
     if (b.gezien.has(h)) return;
     if (b.gezien.size < 100) b.gezien.add(h);
   }

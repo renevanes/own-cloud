@@ -29,7 +29,7 @@ import { eigenSleutel, sleutelWerkt } from "./extraopslag.js";
 import { scwKeys } from "./extras.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -58,6 +58,8 @@ const SLEUTEL = "beheer/sleutel.json";
 /** De extra back-up: Scaleway in Amsterdam, een ander bedrijf dan UpCloud. De naam begint met de aanbieder, voor de kosten in de app. */
 const EXTRA = "scaleway-nl-ams-backup", EXTRA_BUCKET = "eigen-cloud-backup-", EXTRA_REGIO = "nl-ams";
 const PROEF = "herstelproef";
+/** Zo heet de schijf van vóór 'vernieuwen' bij UpCloud, tot 'oude-schijf-weg' hem weghaalt. */
+const OUDE_SCHIJF = "mijn-cloud oude schijf";
 const tijd = (ts: number) => new Date(ts).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" });
 const SCRYPT = { N: 1 << 17, r: 8, p: 1 };
 const afleiden = (ww: string, salt: Buffer, k: { N: number; r: number; p: number }) =>
@@ -206,6 +208,14 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
         : "De firewall bij UpCloud staat dicht: alleen web, mail en verkeer tussen je servers komt erdoor");
       return { domein, draait: await leeft(ipVan(manifest)) };
     }
+    if (actie === "vernieuwen") { await vernieuw(); return { domein, draait: true }; }
+    if (actie === "oude-schijf-weg") {
+      if (!(await leeft(ipVan(manifest)))) throw new Error("Je cloud antwoordt niet. Dan blijft de oude schijf voor de zekerheid staan.");
+      const beheerder = new UpCloudProvider(velden), schijven = await beheerder.looseDisks(OUDE_SCHIJF);
+      for (const s of schijven) await beheerder.deleteDisk(s);
+      stap(schijven.length ? "De oude schijf is weg" : "Er is geen oude schijf meer");
+      return { domein, draait: true };
+    }
     if (actie === "back-up") { await koppelBackup(); return { domein, draait: true }; }
     if (actie === "hersteltest") { await testHerstel(); return { domein, draait: true }; }
     if (actie === "herstarten") {
@@ -325,6 +335,38 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       stap("Inloggen met je wachtwoord werkt");
     }
     return { domein, draait: true };
+
+    /**
+     * De server opnieuw inrichten met de nieuwste beveiliging, op hetzelfde adres. Elke wijziging in je cloud is pas
+     * bevestigd als hij ook in de opslag staat, dus de nieuwe schijf haalt alles daaruit terug. De oude blijft bewaard.
+     */
+    async function vernieuw() {
+      if (!c || !manifest) throw new Error("Er is nog geen back-up om je cloud uit terug te halen. Kies 'status'.");
+      const nodes = manifest.nodes.filter((n) => n.status !== "removed");
+      if (bestaand.length !== 1 || nodes.length !== 1 || nodes[0].provider !== "upcloud") throw new Error("Vernieuwen kan alleen als je cloud op één server bij UpCloud draait");
+      const ip = nodes[0].ipv4, serverId = bestaand[0].serverId, beheerder = new UpCloudProvider(velden);
+      if (!ip) throw new Error("Het adres van je server is niet bekend");
+      if (await leeft(ip) && Date.now() - manifest.updated > 10 * 60_000) throw new Error("De back-up is ouder dan tien minuten. Kies eerst 'status' en kijk wat er is; er is niets veranderd.");
+      const los = await beheerder.looseDisks(OUDE_SCHIJF);
+      if (los.length) throw new Error("Er staat nog een oude schijf van de vorige keer. Kies eerst 'oude-schijf-weg'.");
+      const plan = (manifest.topology[0] as { size?: string } | undefined)?.size ?? "";
+      o.log("  Je cloud gaat nu uit; over ongeveer tien minuten is hij terug");
+      await provisionFirstNode(c, {
+        provider: "upcloud", region: regio, size: plan, country: servers.country(regio), term: manifest.term + 1,
+        vernieuw: async (nodeId, script) => {
+          await beheerder.renameDisk(await beheerder.rebuild(serverId, nodeId, script), OUDE_SCHIJF);
+          return { serverId, ipv4: ip, country: servers.country(regio) };
+        },
+      });
+      stap("Nieuwe, versleutelde schijf; de oude is bewaard");
+      const eind = Date.now() + (o.maxWachtMs ?? 30 * 60_000);
+      while (!(await leeft(ip))) {
+        if (Date.now() > eind) throw new Error("Je server is vernieuwd, maar je cloud antwoordt nog niet. Kies over een kwartier 'status'. Al je gegevens staan in de opslag en op de oude schijf.");
+        await sleep(wacht);
+      }
+      stap("Je cloud antwoordt, op hetzelfde adres en met een geldig certificaat");
+      o.log("○ Kijk of alles er is. Kies daarna 'oude-schijf-weg', anders blijf je voor de oude schijf betalen.");
+    }
 
     async function koppelBackup() {
       if (!o.backup) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");

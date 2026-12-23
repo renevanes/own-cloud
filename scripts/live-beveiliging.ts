@@ -125,7 +125,7 @@ try {
     check(await p.protect!(info.serverId, [25, 80]) === "open", "Daarna zet de cloud hem niet vanzelf dicht");
   }
   if (process.argv.includes("--vernieuwen")) {
-    const oud = await p.rebuild(info.serverId, `#!/bin/bash
+    const oud = await p.rebuild(info.serverId, "vernieuwd", `#!/bin/bash
 mkdir -p /srv/w; hostname > /dev/null; test -e /opt/proef && echo oud > /srv/w/nieuw.txt || echo nieuw > /srv/w/nieuw.txt
 ufw disable; cd /srv/w && nohup python3 -m http.server 80 >/dev/null 2>&1 &
 `);

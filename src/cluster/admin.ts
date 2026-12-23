@@ -9,6 +9,7 @@ import { makeProvider } from "./providers.js";
 import { makeStore, S3Store, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rpc } from "./transport.js";
+import type { ServerInfo } from "./adapters/types.js";
 import { parseBudget, serverPrices } from "./costs.js";
 
 /** Extra back-up koppelen via het gewone webadres (zie routes.ts); buiten /api/cluster, want daar moet je ingelogd zijn. */
@@ -97,16 +98,15 @@ export async function sendJob(c: ClusterConfig, leaderUrl: string, type: string,
 }
 
 /** Start de eerste node van een (nieuw of slapend) cluster. */
-export async function provisionFirstNode(c: ClusterConfig, opts: { provider: string; region: string; size: string; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: { settings: Record<string, string> } }) {
+export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: { settings: Record<string, string> } }) {
   const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
   const token = crypto.randomBytes(32).toString("hex");
   const store = c.stores.map(makeStore).find((s) => s.purpose === "replica") ?? makeStore(c.stores[0]);
   const key = `bootstrap/${nodeId}.enc`;
   const prov = makeProvider(opts.provider, c.providers[opts.provider]);
-  const info = await prov.create({
-    cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size,
-    userData: userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...(await imageUrls(store)) }),
-  });
+  const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...(await imageUrls(store)) });
+  // `vernieuw`: geen nieuwe server, maar een bestaande opnieuw inrichten (die houdt dan zijn IP-adres).
+  const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, userData: script });
   const nodeCfg: ClusterConfig = {
     ...c, nodeId, kind: "data", bootstrapLeader: true, bootstrapTerm: opts.term ?? 0, joinToken: undefined, seeds: [],
     advertise: { clusterUrl: info.clusterUrl ?? `http://${info.ipv4}:${c.clusterPort}`, apiUrl: info.apiUrl ?? `https://${info.ipv4}`, ipv4: info.ipv4, ipv6: info.ipv6 },
