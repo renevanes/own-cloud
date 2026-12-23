@@ -243,11 +243,16 @@ await step("Delen vanuit de galerij", async () => {
 await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
   const wachtwoord = "paarse-olifant-fietst-42";
   await page.evaluate(() => { location.hash = "#instellingen/meer"; });
+  let vorige: Page | null = null;
   const kluisOpenen = async () => {
     await page.evaluate(() => (document.querySelector('a[href="/kluis/"]') as any).click());
-    return until("de kluis staat open", async () => {
-      for (const w of device.webViews()) { if (w.pkg() !== PKG) continue; const p = await within(w.page(), 5000, "webweergave").catch(() => null); if (p?.url().includes("/kluis/")) { p.setDefaultTimeout(20_000); return p; } }
-      return null;
+    // Alle webweergaven van de app zitten in één verbinding; w.page() geeft altijd de eerste (het hoofdscherm).
+    return until("de kluis staat open", () => {
+      const pages = page.context().pages();
+      const p = pages.find((x) => x !== vorige && !x.isClosed() && x.url().includes("/kluis/"));
+      if (!p) throw new Error(`${pages.map((x) => x.url()).join(", ")}; in beeld: ${/ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0]}`);
+      p.setDefaultTimeout(20_000); vorige = p;
+      return p;
     }, 40_000);
   };
   const k = await kluisOpenen();
