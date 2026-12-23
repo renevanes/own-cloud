@@ -40,7 +40,7 @@ async function start(model: Model): Promise<Motor> {
   if (vrij < model.geheugen) throw fail(503, "Je server heeft nu te weinig vrij geheugen voor de assistent. Probeer het straks opnieuw, kies een kleiner model of gebruik de assistent op je telefoon.");
   // Eén kern vrijhouden voor de rest van je cloud, als er meer dan één is.
   const kernen = Math.max(1, Math.min(8, os.availableParallelism() - 1));
-  const proc = spawn(programma(), ["-m", modelPad(model), "-c", String(CTX), "-t", String(kernen), "--nothink", ...(vrij < model.geheugen * 2 ? ["--zuinig"] : [])],
+  const proc = spawn(programma(), ["-m", modelPad(model), "-c", String(CTX), "-t", String(kernen), "--nothink", ...(vrij < model.geheugen * 1.6 ? ["--zuinig"] : [])],
     { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" } });
   const m: Motor = { proc, model: model.id, luister: null, dood: false };
   const uit = () => { if (m.dood) return; m.dood = true; if (motor === m) motor = null; m.luister?.({ error: "De assistent stopte onverwacht. Probeer het opnieuw." }); };

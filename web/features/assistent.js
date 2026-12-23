@@ -38,7 +38,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
 
   function begin() {
     const t = telefoon(), c = st.cloud;
-    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
     const m = t?.kan && t.modellen.find((x) => x.id === t.aanrader), s = c?.eigenaar && c.modellen.find((x) => x.id === c.aanrader), loopt = [
       ...(t?.modellen ?? []).filter((x) => ["ophalen", "controle", "wacht"].includes(x.stand)).map((x) => voortgang(NAAM.telefoon, x.deel, telTekst(x))),
       ...(c?.cloud.stand === "ophalen" ? [voortgang(NAAM.cloud, c.cloud.deel, cloudTekst(c.cloud))] : [])];

@@ -71,6 +71,8 @@ en `kern/OVERSTAPPEN.md`.
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API
   in `test/helpers/`. Nooit tegen echte accounts in tests.
+- **Assistent** (`src/assistent`, `web/features/assistent.js`, `Assistent.java`, `motor/`): alleen eigen modellen, nooit een AI-dienst van
+  buiten. Het model leest en schrijft tekst, het voert niets uit. Gesprekken worden niet opgeslagen of gelogd. Lees `motor/LEESMIJ.md`.
 - **Geheimen** nooit in code, logs of commits.
 
 ## Testen

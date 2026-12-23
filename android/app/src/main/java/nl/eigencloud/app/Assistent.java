@@ -116,8 +116,8 @@ final class Assistent {
         for (Object m : modellen) {
             String id = Json.str(m, "id");
             boolean past = past(m);
-            // Het grootste model is op een telefoon traag: dat kies je zelf.
-            if (past && !"groot".equals(id)) aanrader = id;
+            // Het grootste model is op een telefoon traag: dat kies je zelf. En een telefoon met 4 GB heeft er zelden genoeg van vrij voor het middelste.
+            if (past && !"groot".equals(id) && (aanrader == null || geheugen().totalMem / MB >= 5000)) aanrader = id;
             Map<String, Object> r = Json.obj("id", id, "naam", Json.str(m, "naam"), "versie", Json.str(m, "versie"), "uitleg", Json.str(m, "uitleg"), "grootte", getal(m, "grootte"), "past", past);
             stand(m, id, r);
             lijst.add(r);
@@ -260,7 +260,7 @@ final class Assistent {
         // achtergrondwerk: dan krijgt hij alleen de trage kernen.
         Process.setThreadPriority(5);
         motorModel = id;
-        return motor = AiMotor.start(programma(), c.getFilesDir(), bestand(m), Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), vrij < 2 * nodig);
+        return motor = AiMotor.start(programma(), c.getFilesDir(), bestand(m), Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), vrij * 10 < nodig * 16);
     }
 
     /** Eén antwoord; stukjes tekst komen als melding met hetzelfde nummer terug. */

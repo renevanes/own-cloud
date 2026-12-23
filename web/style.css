@@ -789,6 +789,7 @@ button.small { padding: 4px 8px; font-size: 13px; }
   .zoek-knop { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-left: auto; padding: 0 10px; color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; }
   .zoek-knop + .zoek-knop { margin-left: 0; }
   .bovenbalk { gap: 8px; }
+  @media (max-width: 480px) { #assistentKnop span { display: none; } }
   .zoek-knop .ic { width: 18px; height: 18px; }
   .zoek-knop.active { visibility: hidden; }
   .tabs { flex-direction: row; justify-content: space-around; gap: 0; }
