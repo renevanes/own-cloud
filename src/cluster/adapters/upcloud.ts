@@ -84,6 +84,10 @@ export class UpCloudProvider implements Provider {
     // Net uitgezet weigert UpCloud soms nog even (409), ook al meldt hij al "stopped".
     for (let i = 0; ; i++) {
       const r = await rebuild();
+      if (process.env.EIGEN_LIVE_LOG) {
+        const { json } = await api(url, { headers: this.h() });
+        console.log(`    opnieuw inrichten: ${r.status} ${r.json?.error?.error_code ?? ""}; server ${json.server?.state}, ${json.server?.storage_devices?.storage_device?.length} schijf`);
+      }
       if (r.status !== 409) break;
       if (i >= 12) throw new Error(`UpCloud wil de server niet opnieuw inrichten (${r.json?.error?.error_code ?? 409})`);
       await new Promise((res) => setTimeout(res, 5000));
