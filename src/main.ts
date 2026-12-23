@@ -108,8 +108,8 @@ async function main() {
       } catch (e) { console.error("health:", e); }
     }, 15 * 60_000).unref();
     // Gmail-koppeling (als die aan staat): elke minuut een ronde.
-    const { kickGmail } = await import("./gmail/sync.js");
-    const gmailTick = () => { if ((getSetting("gmail_mode") ?? "uit") !== "uit") void kickGmail(); };
+    const { tickGmail } = await import("./gmail/sync.js");
+    const gmailTick = () => { if ((getSetting("gmail_mode") ?? "uit") !== "uit") tickGmail(); };
     setInterval(gmailTick, 60_000).unref();
     setTimeout(gmailTick, 5_000).unref();
     return;

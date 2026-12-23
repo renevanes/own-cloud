@@ -1079,7 +1079,7 @@ async function loadUsers() {
 // ═════════════ GMAIL ═════════════
 const GMAIL_HINTS = {
   uit: "Eigen Cloud werkt los van Gmail.",
-  naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, de eerste keer met je hele archief. Wat je in Gmail leest of een ster geeft, zie je hier ook.",
+  naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, de eerste keer met je hele archief. Wat je in Gmail leest, archiveert of een ster geeft, zie je hier ook.",
   vangnet: "Je mail komt bij Eigen Cloud binnen. Elke nieuwe mail gaat ook naar Gmail, zodat je daar altijd terug kunt.",
 };
 let gmail = null, gmailTimer = null, gmailInit = false;
@@ -1133,7 +1133,7 @@ function renderGmailStatus() {
   el.innerHTML = `<div class="phase">${esc(state)}</div>
     <div class="counters">
       ${gmail.mode === "naast"
-        ? `<div><b>${nf(s.counts.imported)}</b>mails opgehaald</div><div><b>${nf(s.counts.calendars)}</b>agenda${s.counts.calendars === 1 ? "" : "'s"} gevolgd${s.counts.events ? ` · ${nf(s.counts.events)} afspraken` : ""}</div>`
+        ? `<div><b>${nf(s.counts.imported)}</b>mails opgehaald${s.counts.failed ? ` · ${nf(s.counts.failed)} niet leesbaar` : ""}</div><div><b>${nf(s.counts.calendars)}</b>agenda${s.counts.calendars === 1 ? "" : "'s"} gevolgd${s.counts.events ? ` · ${nf(s.counts.events)} afspraken` : ""}</div>`
         : `<div><b>${nf(s.counts.copied)}</b>mails naar Gmail gekopieerd</div>`}
       <div><b>${esc(when(s.lastOk))}</b>laatst gelukt</div>
     </div>
@@ -1238,7 +1238,7 @@ function initImport() {
   const dz = $("#dropzone");
   const take = async (files) => {
     const list = [...files].filter((f) => /\.(zip|mbox|ics)$/i.test(f.name));
-    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox / .ics).");
+    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .ics of .vcf).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
     for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }
@@ -1273,7 +1273,8 @@ function renderImport(st) {
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
     <div class="counters"><div><b>${p.mail.added}</b>mails${p.mail.skipped ? ` · ${p.mail.skipped} al aanwezig` : ""}</div>
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>
-    <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div></div>
+    <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div>${p.contacts ? `
+    <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}</div>
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });

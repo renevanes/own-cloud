@@ -41,8 +41,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          # avdmanager en de emulator zoeken anders op verschillende plekken (~/.config/.android en ~/.android).
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" toestel-uitvoer
+          for i in $(seq 20); do [ -w /dev/kvm ] && break; sleep 0.5; done; ls -l /dev/kvm; df -h "$HOME" | tail -1
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n proef -k "system-images;android-34;default;x86_64" -d pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > toestel-uitvoer/emulator.log 2>&1 &
+          EMU=$!; sleep 15
+          kill -0 "$EMU" || { echo "::error::De emulator stopte meteen"; tail -40 toestel-uitvoer/emulator.log; exit 1; }
       - name: App bouwen
         working-directory: android
         run: gradle --no-daemon -q :app:assembleDebug
@@ -54,7 +59,8 @@ jobs:
       - name: Proberen
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { echo "::error::Het toestel startte niet op"; tail -60 toestel-uitvoer/emulator.log; exit 1; }
           adb root && adb wait-for-device
           adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
           npx tsx test/toestel/telefoon.ts android/app/build/outputs/apk/debug/app-debug.apk $( [ -f ntfy.apk ] && echo ntfy.apk )

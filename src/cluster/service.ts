@@ -24,7 +24,7 @@ import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
 import * as health from "../health.js";
 import { place, role } from "./places.js";
-import { gmailHooks, kickGmail } from "../gmail/sync.js";
+import { gmailHooks, tickGmail } from "../gmail/sync.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
@@ -327,8 +327,8 @@ export class ClusterService {
       this.healthRunning = true;
       void this.healthRound().catch((e) => console.error("health:", e)).finally(() => { this.healthRunning = false; });
     }
-    // Gmail-koppeling: elke minuut een ronde, zonder de lus op te houden (kickGmail wacht nergens op).
-    if (this.due("gmail", 60_000) && this.getSetting("gmail_mode") && this.getSetting("gmail_mode") !== "uit") void kickGmail();
+    // Gmail-koppeling: elke minuut een ronde, zonder de lus op te houden (tickGmail wacht nergens op).
+    if (this.due("gmail", 60_000) && this.getSetting("gmail_mode") && this.getSetting("gmail_mode") !== "uit") tickGmail();
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
     if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));

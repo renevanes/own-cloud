@@ -12,7 +12,7 @@ interface TakeoutJson {
 }
 
 /** Mappen die Google zelf aanmaakt per jaar — geen echt album. */
-const YEAR_FOLDER = /^(photos from|foto's van|fotos van|photos de|fotos von) \d{4}$/i;
+const YEAR_FOLDER = /^(photos from|foto['’_]?s (?:van|uit)|photos de|fotos von|fotos aus) \d{4}$/i;
 const SKIP_FOLDER = /^(trash|prullenbak|archive|archief|bin)$/i;
 
 function* walk(dir: string): Generator<string> {
@@ -59,16 +59,23 @@ export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoIm
   const stats: PhotoImportStats = { done: 0, added: 0, duplicates: 0, failed: 0, withMetadata: 0 };
   const jsonCache = new Map<string, string[]>();
 
+  // Eerst de foto's met een metadatabestand: van dezelfde foto in een album zonder zo'n bestand telt dan alleen het album.
+  const files: { file: string; sidecar?: string }[] = [];
   for (const file of walk(root)) {
-    if (cancelled()) throw new Error("IMPORT_CANCELLED");
     if (!isMediaFile(file)) continue;
     const dir = path.dirname(file);
-    const folder = path.basename(dir);
-    if (SKIP_FOLDER.test(folder)) continue;
+    if (SKIP_FOLDER.test(path.basename(dir))) continue;
     if (!jsonCache.has(dir)) jsonCache.set(dir, fs.readdirSync(dir).filter((f) => f.endsWith(".json")));
+    files.push({ file, sidecar: findSidecar(file, jsonCache.get(dir)!) });
+  }
+  files.sort((a, b) => Number(!a.sidecar) - Number(!b.sidecar));
+
+  for (const { file, sidecar } of files) {
+    if (cancelled()) throw new Error("IMPORT_CANCELLED");
+    const dir = path.dirname(file);
+    const folder = path.basename(dir);
 
     const meta: PhotoMeta = { filename: path.basename(file) };
-    const sidecar = findSidecar(file, jsonCache.get(dir)!);
     if (sidecar) {
       try {
         const j = JSON.parse(fs.readFileSync(path.join(dir, sidecar), "utf8")) as TakeoutJson;
@@ -81,7 +88,7 @@ export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoIm
         stats.withMetadata++;
       } catch { /* kapotte JSON negeren */ }
     }
-    if (!YEAR_FOLDER.test(folder) && folder !== path.basename(root) && !/^(google (photos|foto's)|takeout)$/i.test(folder)) meta.albums = [folder];
+    if (!YEAR_FOLDER.test(folder) && folder !== path.basename(root) && !/^(google (photos|foto['’_]?s)|takeout)$/i.test(folder)) meta.albums = [folder];
 
     try {
       const r = await addPhotoFromFile(file, meta, { userId });
