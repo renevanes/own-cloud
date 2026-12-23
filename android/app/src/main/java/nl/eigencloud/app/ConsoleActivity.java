@@ -132,8 +132,8 @@ public final class ConsoleActivity extends Activity {
     }
 
     private void updateBiometricState(boolean auto) {
-        backend.biometric = Json.obj("available", Biometrics.available(this), "enrolled", Biometrics.enrolled(this), "auto", auto);
-        Biometrics.fallback = backend.vault.lockedWithKey() ? "herstelsleutel" : "wachtwoordzin";
+        backend.biometric = Json.obj("available", Biometrics.available(this), "enrolled", Biometrics.enrolled(this, Biometrics.BEHEER), "auto", auto);
+        Biometrics.BEHEER.fallback = backend.vault.lockedWithKey() ? "herstelsleutel" : "wachtwoordzin";
     }
 
     private void openExternal(Uri u) {
@@ -306,7 +306,7 @@ public final class ConsoleActivity extends Activity {
     private boolean onOurPage() { return currentUrl.startsWith(Assets.ORIGIN + "/"); }
 
     private void biometricUnlock(int id) {
-        Biometrics.unlock(this, new Biometrics.Done() {
+        Biometrics.unlock(this, Biometrics.BEHEER, new Biometrics.Done() {
             @Override public void ok(byte[] key) {
                 pool.execute(() -> {
                     try {
@@ -314,9 +314,9 @@ public final class ConsoleActivity extends Activity {
                         backend.touch();
                         reply(id, 200, "{\"ok\":true}");
                     } catch (Exception e) {
-                        Biometrics.forget(ConsoleActivity.this);
+                        Biometrics.forget(ConsoleActivity.this, Biometrics.BEHEER);
                         updateBiometricState(false);
-                        reply(id, 401, Json.stringify(Json.obj("error", "Dat lukte niet; ontgrendel met je " + Biometrics.fallback)));
+                        reply(id, 401, Json.stringify(Json.obj("error", "Dat lukte niet; ontgrendel met je " + Biometrics.BEHEER.fallback)));
                     }
                 });
             }
@@ -330,7 +330,7 @@ public final class ConsoleActivity extends Activity {
 
     private void biometricEnroll(int id) {
         if (!backend.unlocked() || !Biometrics.available(this)) { reply(id, 400, Json.stringify(Json.obj("error", "Niet beschikbaar"))); return; }
-        Biometrics.enroll(this, backend.vault.exportKey(), new Biometrics.Done() {
+        Biometrics.enroll(this, Biometrics.BEHEER, backend.vault.exportKey(), new Biometrics.Done() {
             @Override public void ok(byte[] unused) { updateBiometricState(false); reply(id, 200, "{\"ok\":true}"); }
 
             @Override public void fail(String message) { reply(id, 400, Json.stringify(Json.obj("error", message))); }
