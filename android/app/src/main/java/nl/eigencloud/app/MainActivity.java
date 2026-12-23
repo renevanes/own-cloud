@@ -710,6 +710,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
+            CloudApi.meldAf(Prefs.cloudUrl(MainActivity.this));
             new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
         }
 

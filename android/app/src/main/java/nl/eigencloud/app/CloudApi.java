@@ -64,8 +64,26 @@ final class CloudApi {
         String base = Prefs.cloudUrl(c);
         if (base == null) return null;
         String token = sessionToken(base);
-        return token == null ? null : new CloudApi(base, token, Taal.nu(c));
+        return token == null || afgemeld(token) ? null : new CloudApi(base, token, Taal.nu(c));
     }
+
+    private static volatile String afgemeld;
+    private static volatile long afgemeldOm;
+
+    /**
+     * Je logt uit. De sessie blijft nog even geldig, tot de cloud het afmelden heeft verwerkt; wat op de achtergrond loopt mag
+     * er dan al niets meer mee ophalen, anders staat je agenda na het uitloggen weer op het beginscherm. Lukt het afmelden
+     * niet (geen verbinding), dan ben je nog ingelogd en gaat alles na een minuut weer gewoon verder.
+     */
+    static void meldAf(String base) {
+        if (base == null) return;
+        afgemeldOm = System.currentTimeMillis();
+        afgemeld = sessionToken(base);
+    }
+
+    boolean afgemeld() { return afgemeld(token); }
+
+    private static boolean afgemeld(String token) { return token != null && token.equals(afgemeld) && System.currentTimeMillis() - afgemeldOm < 60_000; }
 
     static String sessionToken(String base) {
         String cookies;
