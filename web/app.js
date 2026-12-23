@@ -52,7 +52,7 @@ const fmtTime = (ms) => tijd(ms);
 /** Wie is er ingelogd: { id, name, address, owner }. Alleen de eigenaar beheert servers, domein en gebruikers. */
 let me = null;
 const isOwner = () => !!me?.owner;
-const features = createFeatures({ api, esc, me: () => me, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
+const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); loadCalendar(); }
   if (loaded.fotos) { const rows = await api("/api/albums"); fillAlbums(rows); }
 } });
@@ -171,20 +171,53 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
+const TABS = ["mail", "agenda", "fotos", "bestanden", "contacten", "nodes", "instellingen", "zoeken"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!["mail", "agenda", "fotos", "bestanden", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
+  if (!TABS.includes(tab)) tab = "mail";
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
-  if (tab === "bestanden") features.bestanden.show(sub);
+  $("#zoekKnop").classList.toggle("active", tab === "zoeken");
+  if (tab === "zoeken") features.zoeken.show();
+  if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
+  if (tab === "bestanden") return features.bestanden.show(sub);
 }
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes|bestanden)/.test(h)) switchTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
 window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
+
+// ───────────── Zoeken in alles: een resultaat openen ─────────────
+// Elk resultaat opent in zijn eigen onderdeel, als een nieuwe stap: de terugknop brengt je terug bij je zoekresultaten.
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && !$("#app").hidden && !$("dialog[open]")) { e.preventDefault(); if ($("#tab-zoeken").hidden) location.hash = "zoeken"; $("#zoekQ").select(); }
+});
+const vanZoeken = (hash) => { history.pushState(null, "", "#" + hash); return switchTab(hash); };
+/** Een venster dat vanuit zoeken opent: de terugknop van de telefoon sluit eerst alleen dat venster. */
+function metTerugknop(dlg) {
+  history.pushState({ venster: dlg.id }, "");
+  let terug = false;
+  const pop = () => { terug = true; dlg.close(); };
+  window.addEventListener("popstate", pop, { once: true });
+  dlg.addEventListener("close", () => { window.removeEventListener("popstate", pop); if (!terug) history.back(); }, { once: true });
+}
+async function zoekMail(r) { vanZoeken("mail"); mail.vanZoeken = true; await openMessage(r.id); }
+async function zoekContact(r) { loaded.contacten = true; vanZoeken("contacten"); await features.contact(r.id); }
+async function zoekAfspraak(r) {
+  const full = await api("/api/events/" + r.id), d = new Date(r.datum);
+  cal.calendars = await api("/api/calendars");
+  cal.selected = d; cal.month = new Date(d.getFullYear(), d.getMonth(), 1);
+  const stond = loaded.agenda; vanZoeken("agenda"); if (stond) loadCalendar();
+  openEvent({ ...full, occurrence_start: full.rrule ? r.datum : undefined }); metTerugknop($("#eventDlg"));
+}
+async function zoekBestand(r) {
+  await vanZoeken("bestanden" + (r.isMap ? "/" + r.id : r.map ? "/" + r.map : r.los ? "/gedeeld" : ""));
+  if (!r.isMap) features.bestanden.view(r);
+}
+function zoekFoto(r, items) { ph.lijst = items; showPhoto(items.indexOf(r)); metTerugknop($("#photoDlg")); }
 
 // ═════════════ MAIL ═════════════
 const FOLDERS = { inbox: ["inbox", "Inbox"], sent: ["verzonden", "Verzonden"], archive: ["archief", "Archief"], drafts: ["schrijf", "Concepten"], spam: ["spam", "Spam"], trash: ["prullenbak", "Prullenbak"] };
@@ -277,6 +310,7 @@ async function openMessage(id) {
   r.onclick = async (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (!act) return;
+    if (act === "back" && mail.vanZoeken) { $("#tab-mail").classList.remove("reading"); return history.back(); }
     if (act === "back") { $("#tab-mail").classList.remove("reading"); return; }
     if (act === "reply") return openCompose({ to: m.from_addr, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}` });
@@ -443,7 +477,8 @@ async function initAgenda() {
 }
 
 // ═════════════ FOTO'S ═════════════
-const ph = { items: [], done: false, loading: false, filter: "", album: "", index: -1 };
+// lijst = waar je doorheen bladert: het raster zelf (items) of de zoekresultaten.
+const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: "", index: -1 };
 
 async function loadPhotos(reset = false) {
   if (ph.loading || (ph.done && !reset)) return;
@@ -474,16 +509,16 @@ async function loadPhotos(reset = false) {
 }
 
 function showPhoto(i) {
-  if (i < 0 || i >= ph.items.length) return;
+  if (i < 0 || i >= ph.lijst.length) return;
   ph.index = i;
-  const p = ph.items[i], src = `/api/photos/${p.id}/original`;
+  const p = ph.lijst[i], src = `/api/photos/${p.id}/original`;
   $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
   features.photos.annotate(p);
   $("#pvInfo").textContent = `${fmtFull(p.taken_at)}${p.camera ? " · " + p.camera : ""}${p.description ? " · " + p.description : ""}`;
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
   $("#pvDownload").href = src + "?download=1";
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
-  if (i > ph.items.length - 10) loadPhotos();
+  if (ph.lijst === ph.items && i > ph.items.length - 10) loadPhotos();
 }
 
 function fillAlbums(rows) {
@@ -506,6 +541,28 @@ async function uploadFiles(files) {
   loadPhotos(true);
 }
 
+// De knoppen van het fotovenster: ook nodig als je een foto opent vanuit zoeken.
+$("#pvPrev").onclick = () => showPhoto(ph.index - 1);
+$("#pvNext").onclick = () => showPhoto(ph.index + 1);
+$("#pvClose").onclick = () => { $("#pvMedia").innerHTML = ""; $("#photoDlg").close(); };
+$("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
+$("#pvDelete").onclick = async () => {
+  if (!confirm("Deze foto definitief verwijderen?")) return;
+  const p = ph.lijst[ph.index];
+  await api("/api/photos/" + p.id, { method: "DELETE" });
+  $("#photoDlg").close();
+  if (loaded.fotos) loadPhotos(true);
+  if (!$("#tab-zoeken").hidden) features.zoeken.show();
+};
+document.addEventListener("keydown", (e) => {
+  if (!$("#photoDlg").open || e.target.closest?.("input, textarea, select, video")) return; // pijltjes in een tekstveld horen bij de tekst
+  if (e.key === "ArrowLeft") showPhoto(ph.index - 1);
+  if (e.key === "ArrowRight") showPhoto(ph.index + 1);
+});
+let touchX = 0;
+$("#pvMedia").addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+$("#pvMedia").addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 60) showPhoto(ph.index + (dx < 0 ? 1 : -1)); });
+
 async function initPhotos() {
   features.photos.tags(); features.photos.onSearch(() => loadPhotos(true));
   const albums = await api("/api/albums");
@@ -513,27 +570,7 @@ async function initPhotos() {
   $("#photoFilter").onchange = (e) => { ph.filter = e.target.value; loadPhotos(true); };
   $("#albumFilter").onchange = (e) => { ph.album = e.target.value; loadPhotos(true); };
   $("#uploadInput").onchange = (e) => uploadFiles(e.target.files);
-  $("#photoGrid").onclick = (e) => { const t = e.target.closest(".ph"); if (t) showPhoto(Number(t.dataset.i)); };
-  $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
-  $("#pvNext").onclick = () => showPhoto(ph.index + 1);
-  $("#pvClose").onclick = () => { $("#pvMedia").innerHTML = ""; $("#photoDlg").close(); };
-  $("#pvFav").onclick = async () => { const p = ph.items[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
-  $("#pvDelete").onclick = async () => {
-    if (!confirm("Deze foto definitief verwijderen?")) return;
-    const p = ph.items[ph.index];
-    await api("/api/photos/" + p.id, { method: "DELETE" });
-    $(`.ph[data-i="${ph.index}"]`)?.remove();
-    ph.items.splice(ph.index, 1);
-    $("#photoDlg").close(); loadPhotos(true);
-  };
-  document.addEventListener("keydown", (e) => {
-    if (!$("#photoDlg").open || e.target.closest?.("input, textarea, select, video")) return; // pijltjes in een tekstveld horen bij de tekst
-    if (e.key === "ArrowLeft") showPhoto(ph.index - 1);
-    if (e.key === "ArrowRight") showPhoto(ph.index + 1);
-  });
-  let touchX = 0;
-  $("#pvMedia").addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
-  $("#pvMedia").addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 60) showPhoto(ph.index + (dx < 0 ? 1 : -1)); });
+  $("#photoGrid").onclick = (e) => { const t = e.target.closest(".ph"); if (t) { ph.lijst = ph.items; showPhoto(Number(t.dataset.i)); } };
   new IntersectionObserver((en) => { if (en[0].isIntersecting) loadPhotos(); }, { root: $("#tab-fotos"), rootMargin: "800px" }).observe($("#photoSentinel"));
   // Slepen & neerzetten
   $("#tab-fotos").addEventListener("dragover", (e) => e.preventDefault());

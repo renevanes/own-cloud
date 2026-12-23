@@ -13,9 +13,9 @@ const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const
 
 const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id) AS attachment_count, ${SNOOZE_COLS}`;
 
-function ftsQuery(q: string) {
+export function ftsQuery(q: string) {
   // Elk woord als prefix-term; quotes verwijderen om FTS-syntaxfouten te voorkomen.
-  return q.split(/\s+/).filter(Boolean).map((w) => `"${w.replace(/"/g, "")}"*`).join(" ");
+  return q.split(/\s+/).filter(Boolean).map((w) => `"${w.replace(/["\0]/g, "")}"*`).join(" ");
 }
 
 export function mailRoutes(app: FastifyInstance) {
