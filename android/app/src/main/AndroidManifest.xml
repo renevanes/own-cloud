@@ -212,6 +212,43 @@
             android:name=".Herinneringen"
             android:exported="false" />
 
+        <!-- Widgets: agenda en taken op het beginscherm. Alleen Android en de app zelf mogen ze aanspreken. -->
+        <receiver
+            android:name=".AgendaWidget"
+            android:exported="false"
+            android:label="@string/widget_agenda">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agenda" />
+        </receiver>
+        <receiver
+            android:name=".TakenWidget"
+            android:exported="false"
+            android:label="@string/widget_taken">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_taken" />
+        </receiver>
+        <!-- Wat er op de widget mag staan. Het beginscherm opent dit; het werkt alleen voor onze eigen widgets. -->
+        <activity
+            android:name=".WidgetKeuze"
+            android:exported="true"
+            android:label="Widget van Eigen Cloud"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".BootReceiver"
             android:exported="false">

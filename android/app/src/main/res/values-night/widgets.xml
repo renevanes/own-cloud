@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_vlak">#141b19</color>
+    <color name="widget_tekst">#e8efec</color>
+    <color name="widget_zacht">#97a7a1</color>
+    <color name="widget_accent">#52c9a0</color>
+</resources>

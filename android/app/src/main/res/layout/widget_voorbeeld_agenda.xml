@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Voorbeeld in de lijst met widgets van Android (vanaf 12). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_vlak">
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+        android:text="@string/widget_agenda" android:textColor="@color/widget_accent" android:textSize="15sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp">
+        <ImageView android:layout_width="4dp" android:layout_height="30dp" android:layout_marginEnd="12dp"
+            android:src="@drawable/widget_streep" android:tint="@color/widget_accent" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:text="Tandarts" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_tekst" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:text="15:00 tot 15:30" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_zacht" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp">
+        <ImageView android:layout_width="4dp" android:layout_height="30dp" android:layout_marginEnd="12dp"
+            android:src="@drawable/widget_streep" android:tint="@color/widget_accent" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:text="Eten bij Anna" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_tekst" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:text="Morgen, 18:30 tot 21:00" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_zacht" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
