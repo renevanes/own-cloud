@@ -1,0 +1,23 @@
+{
+ "Kies de accentkleur als #rrggbb, bijvoorbeeld #0c6b4e": "Choose the accent colour as #rrggbb, for example #0c6b4e",
+ "Een link begint met https://": "A link starts with https://",
+ "Het e-mailadres voor contact klopt niet": "The contact email address is not correct",
+ "Het telefoonnummer klopt niet": "The phone number is not correct",
+ "De website begint met https://": "The website starts with https://",
+ "Het bestand is leeg": "The file is empty",
+ "Het logo is te groot (hooguit 200 KB)": "The logo is too large (at most 200 KB)",
+ "Dit is geen PNG-bestand": "This is not a PNG file",
+ "Dit is geen SVG-bestand": "This is not an SVG file",
+ "Dit SVG-bestand bevat scripts of verwijzingen naar buiten; sla het op als eenvoudige SVG of PNG": "This SVG file contains scripts or external references; save it as a plain SVG or PNG",
+ "Kies een PNG- of SVG-bestand": "Choose a PNG or SVG file",
+ "aanbod in de database": "plans in the database",
+ "Deze bundel bestaat niet": "This plan does not exist",
+ "Er moet minstens één bundel overblijven": "At least one plan must remain",
+ "Geen kosten opgegeven": "No costs given",
+ "{0}: vul een bedrag in zoals 4.50": "{0}: enter an amount such as 4.50",
+ "Ongeldig serverformaat: {0}": "Invalid server size: {0}",
+ "Opslag per GB": "Storage per GB",
+ "1 klant": "1 customer",
+ "Deze bundel wordt nog door {0} gebruikt": "This plan is still used by {0}",
+ "{0} klanten": "{0} customers"
+}

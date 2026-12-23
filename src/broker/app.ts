@@ -21,6 +21,9 @@ import { handleWebhook, ensureSubscription } from "./payments.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
 import { UserError, billingView, changeBundle, startMandateChange, startSettle, resumeSubscription, domainAuthCode, setExtraUsers } from "./billing.js";
+import { taalBerichten, vertaalOm, vertaalPagina } from "../taal/berichten.js";
+import { taalSchermen, taalVan } from "../taal/index.js";
+import { EIGEN_ROUTES, onthoudTaal, taalKlant } from "./taal.js";
 import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "./invoice.js";
 import { RateLimit, EMAIL, issueCode, checkCode } from "./codes.js";
 import { getBrand, loadOfferingFromDb, publicBundle } from "./brand.js";
@@ -102,6 +105,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (status >= 500) console.error("[dienst]", err);
     reply.code(status).send({ error: status < 500 ? "Dit verzoek klopt niet" : "Er ging iets mis aan onze kant. Probeer het later opnieuw." });
   });
+  taalBerichten(app, EIGEN_ROUTES);
   app.setNotFoundHandler((_req, reply) => httpError(reply, 404, "Niet gevonden"));
 
   // ── Status en overdragen (voor de console van de aanbieder die deze Dienst opzette) ──
@@ -227,7 +231,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   const needAuth = (req: FastifyRequest, reply: FastifyReply) => {
     const c = auth(req);
     if (!c) { httpError(reply, 401, "Log eerst in"); return null; }
-    return c;
+    return onthoudTaal(db, c, req);
   };
   const ownOrder = (c: CustomerRow, id: string) => {
     const o = getOrder(db, id);
@@ -254,7 +258,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (!limits.startIp.ok(req.ip) || !limits.startEmail.ok(email)) return httpError(reply, 429, "Je hebt al een paar codes aangevraagd. Wacht even en probeer het dan opnieuw.");
     const code = issueCode(db, ctx.secrets, email);
     try {
-      await ctx.mail.send(email, `Je inlogcode: ${code}`, `Hallo,\n\nJe inlogcode voor Eigen Cloud Dienst is:\n\n    ${code}\n\nDe code is 15 minuten geldig. Heb je niets aangevraagd? Dan kun je deze mail negeren.\n\nGroet,\nEigen Cloud Dienst`);
+      const taal = taalKlant(req);
+      await ctx.mail.send(email, vertaalOm(taal, () => `Je inlogcode: ${code}`), vertaalOm(taal, () => `Hallo,\n\nJe inlogcode voor Eigen Cloud Dienst is:\n\n    ${code}\n\nDe code is 15 minuten geldig. Heb je niets aangevraagd? Dan kun je deze mail negeren.\n\nGroet,\nEigen Cloud Dienst`));
     } catch (e) {
       console.error(`[dienst] inlogcode versturen mislukt: ${(e as Error).message}`);
       return httpError(reply, 502, "We konden je de code nu niet mailen. Probeer het zo opnieuw.");
@@ -274,6 +279,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       c = getCustomer(db, id)!;
       event(db, null, "customer-created", { id });
     }
+    onthoudTaal(db, c, req);
     const token = crypto.randomBytes(32).toString("hex");
     db.prepare("INSERT INTO sessions (token_hash, customer_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(sha256(token), c.id, Date.now() + 90 * 86400_000, Date.now());
     db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(Date.now());
@@ -489,7 +495,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const c = needAuth(req, reply); if (!c) return;
     const row = /^[0-9a-f]{16}$/.test(req.params.id) ? (db.prepare("SELECT * FROM invoices WHERE id = ?").get(req.params.id) as InvoiceRow | undefined) : undefined;
     if (!row || row.customer_id !== c.id) return httpError(reply, 404, "Deze factuur bestaat niet");
-    return reply.type("text/html; charset=utf-8").header("cache-control", "private, no-store").send(renderInvoiceHtml(readInvoice(ctx, row)));
+    return reply.type("text/html; charset=utf-8").header("cache-control", "private, no-store").send(renderInvoiceHtml(readInvoice(ctx, row), taalKlant(req)));
   });
 
   // ── Mollie ──
@@ -499,7 +505,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     return reply.code(200).send("");
   });
 
-  app.get("/betaald", async (_req, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(PAID_PAGE));
+  app.get("/betaald", async (req, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(vertaalPagina(taalVan(req), PAID_PAGE)));
 
   // ── DNS-proxy: het cluster praat "deSEC" met zijn eigen token, wij met het echte (of dat van het gratis adres) ──
   const proxy = async (req: FastifyRequest<{ Params: { zone: string; "*"?: string } }>, reply: FastifyReply) => {
@@ -563,8 +569,10 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       }
       return payload;
     });
+    taalSchermen(app, WEB_DIENST, "web-dienst", [["/beheer/", WEB_DIENST, "web-dienst"]]);
     app.get("/beheer", async (_req, reply) => reply.redirect("/beheer/"));
     await app.register(fastifyStatic, { root: WEB_DIENST, prefix: "/beheer/", decorateReply: false });
+    app.get("/beheer/shared/talen.js", async (_req, reply) => reply.type("text/javascript; charset=utf-8").send(fs.readFileSync(path.resolve(WEB_FONTS, "../shared/talen.js"), "utf8")));
     if (fs.existsSync(WEB_FONTS)) await app.register(fastifyStatic, { root: WEB_FONTS, prefix: "/beheer/fonts/", decorateReply: false });
   }
 

@@ -137,7 +137,7 @@ export function putBundle(ctx: Ctx, raw: any): Bundle {
 
 export function deleteBundle(ctx: Ctx, id: string) {
   const used = ctx.db.prepare("SELECT COUNT(*) AS n FROM orders WHERE bundle = ? AND status NOT IN ('cancelled','failed','awaiting_payment')").get(id) as { n: number };
-  if (used.n) throw new Error(`Deze bundel wordt nog door ${used.n} klant${used.n === 1 ? "" : "en"} gebruikt`);
+  if (used.n) throw new Error(`Deze bundel wordt nog door ${used.n === 1 ? "1 klant" : `${used.n} klanten`} gebruikt`);
   const list = ctx.cfg.bundles.filter((x) => x.id !== id);
   if (list.length === ctx.cfg.bundles.length) throw new Error("Deze bundel bestaat niet");
   if (!list.length) throw new Error("Er moet minstens één bundel overblijven");

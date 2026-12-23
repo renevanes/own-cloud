@@ -163,9 +163,12 @@ public final class Extras {
         return dienst(base, method, path, body, token);
     }
 
+    /** De taal van de telefoon ("nl", "en"): de Dienst mailt in die taal. De app vult hem in. */
+    public static volatile String taal = "nl";
+
     private static Object dienst(String base, String method, String path, Object body, String token) throws IOException {
         if (base == null || base.isEmpty()) throw new IOException("Kies eerst een aanbieder");
-        Map<String, String> h = Http.headers("accept", "application/json");
+        Map<String, String> h = Http.headers("accept", "application/json", "x-taal", taal);
         if (body != null) h.put("content-type", "application/json");
         if (token != null) h.put("authorization", "Bearer " + token);
         Http.Response r;
@@ -351,7 +354,7 @@ public final class Extras {
     public static Map<String, Object> dienstInvoice(String base, Map<String, Object> c, String id) throws IOException {
         String[] o = order(c);
         if (id == null || !id.matches("[A-Za-z0-9_-]+")) throw new IllegalArgumentException("Onbekende factuur");
-        Http.Response r = Http.request("GET", base.replaceAll("/+$", "") + "/v1/invoices/" + id, Http.headers("authorization", "Bearer " + o[0]), null, 20_000);
+        Http.Response r = Http.request("GET", base.replaceAll("/+$", "") + "/v1/invoices/" + id, Http.headers("authorization", "Bearer " + o[0], "x-taal", taal), null, 20_000);
         if (!r.ok()) throw new IOException(r.status == 404 ? "Factuur niet gevonden" : "De dienst antwoordt " + r.status);
         return Json.obj("html", r.text());
     }

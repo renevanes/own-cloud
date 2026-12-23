@@ -89,7 +89,7 @@ export async function documentTekst(file: string, naam: string, max = MAX_TEKST)
 
 // ───────── Op de achtergrond ─────────
 
-const EIND = SOORTEN.map((s) => `f.name LIKE '%.${s}'`).join(" OR ");
+const EIND = SOORTEN.map(() => "f.name LIKE ?").join(" OR "), EINDEN = SOORTEN.map((s) => `%.${s}`);
 let bezig = false, zonderPdf = false;
 
 async function lees(pad: string | null, naam: string, max: number): Promise<string | null> {
@@ -113,7 +113,7 @@ export async function drainDocumenten(budget = 3000): Promise<number> {
   const later = (sleutel: string) => { if (uitgesteld.size > 5000) uitgesteld.clear(); uitgesteld.set(sleutel, Date.now() + 30 * 60_000); };
   try {
     if (!runtime.featureMissing(SCAN_FEATURE)) {
-      const rijen = db.prepare(`SELECT f.id, f.user_id, f.name, f.path, f.sha256 FROM files f LEFT JOIN file_text t ON t.file_id = f.id WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND t.file_id IS NULL AND (${EIND}) ORDER BY f.id DESC LIMIT 200`).all() as { id: number; user_id: number; name: string; path: string; sha256: string }[];
+      const rijen = db.prepare(`SELECT f.id, f.user_id, f.name, f.path, f.sha256 FROM files f LEFT JOIN file_text t ON t.file_id = f.id WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND t.file_id IS NULL AND (${EIND}) ORDER BY f.id DESC LIMIT 200`).all(...EINDEN) as { id: number; user_id: number; name: string; path: string; sha256: string }[];
       for (const f of rijen) {
         if (Date.now() > eindtijd) break;
         const sleutel = `f${f.id}:${f.sha256}`; if (wacht(sleutel)) continue;

@@ -48,6 +48,17 @@ maakt ze bij het bouwen (`assets/www-en`), en `Taal.java` kiest. Daarom heeft he
 antwoord met `error`) gaat vanzelf goed. Zet om de rest `Taal.t(context, "…")`: een Toast, een venster, een melding, een widget.
 Nooit om iets van de gebruiker zelf, zoals een onderwerp. Namen van schermen en widgets staan in `res/values`; `values-en` wordt gemaakt.
 
+## De Dienst voor aanbieders
+
+Het beheerscherm (`web-dienst`) en de antwoorden (`src/broker`) werken hetzelfde; `EIGEN_ROUTES` in `src/broker/taal.ts` zegt welke
+antwoorden helemaal vertaald mogen worden. Verder:
+
+- **Mail aan een klant**: `mailKlant(ctx.mail, klant, onderwerp, tekst)`. Die kent de taal van de klant. Komt een stuk van een mens
+  (een naam, een antwoord), schrijf dan `(vast) => `… ${vast(naam)} …``; dat stuk blijft zoals het is. Voor andere teksten doet
+  `vertaalOm` hetzelfde.
+- De app en de console geven hun taal mee in `X-Taal`. Ze krijgen Nederlandse antwoorden terug en vertalen die zelf.
+- De voorwaarden en privacyverklaring (`juridisch.ts`) en de opdrachtregel blijven Nederlands.
+
 ## Een taal erbij
 
 1. Maak `taal/<code>/taal.json` met `{ "naam": "Deutsch", "streek": "de-DE" }` en zet de taal in `web/shared/talen.js`.

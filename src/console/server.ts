@@ -462,6 +462,7 @@ export async function buildConsole() {
   await app.register(cookie);
   taalSchermen(app, path.resolve(here, "../../web-console"), "web-console", [["/shared/", path.resolve(here, "../../web/shared"), "web/shared"]]);
   taalBerichten(app, /^\/api\//);
+  app.addHook("onRequest", async (req) => { if (req.url.startsWith("/api/")) extras.zetTaalDienst(taalVan(req)); });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web-console"), prefix: "/" });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/shared"), prefix: "/shared/", decorateReply: false });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/fonts"), prefix: "/fonts/", decorateReply: false });

@@ -53,7 +53,7 @@ public final class Vertaler {
             TAG = Pattern.compile("<(/?)([a-z]+)\\b([^>]*)>", Pattern.CASE_INSENSITIVE);
 
     /** Velden met tekst van de app zelf, in elk antwoord. */
-    private static final Set<String> ALTIJD = Set.of("error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat");
+    private static final Set<String> ALTIJD = Set.of("error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel");
     /** Hier staat een code ("uit") of een hele zin; alleen de zin vertalen. */
     private static final Set<String> ZIN = Set.of("blocker", "waiting", "fatal", "stopped");
     /** Titels en namen; alleen waar geen gegevens van mensen staan. */
@@ -166,7 +166,7 @@ public final class Vertaler {
         }
         if (v instanceof Map) {
             Map<String, Object> uit = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) uit.put((String) e.getKey(), antwoord(e.getValue(), eigen, "onderdelen".equals(veld) ? veld : (String) e.getKey()));
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) uit.put((String) e.getKey(), antwoord(e.getValue(), eigen, "onderdelen".equals(veld) || "statusLabels".equals(veld) ? veld : (String) e.getKey()));
             return uit;
         }
         return v;

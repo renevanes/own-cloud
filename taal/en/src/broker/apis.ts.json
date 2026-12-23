@@ -1,0 +1,5 @@
+{
+ "{0} niet bereikbaar: {1}": "{0} cannot be reached: {1}",
+ "Openprovider: inloggen gaf geen token": "Openprovider: signing in returned no token",
+ "Openprovider gaf geen verhuiscode terug": "Openprovider returned no transfer code"
+}

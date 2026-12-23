@@ -114,12 +114,16 @@ export async function dienstCall(path: string, opts: { method?: string; body?: u
   return dienst(path, opts);
 }
 
+/** De taal van wie de console gebruikt: de Dienst mailt in die taal. */
+let taal = "nl";
+export const zetTaalDienst = (t: string) => { taal = t; };
+
 async function dienst(path: string, opts: { method?: string; body?: unknown; token?: string; base?: string } = {}) {
   const base = (opts.base || defaultDienst()).replace(/\/$/, "");
   if (!base) throw new Error("Kies eerst een aanbieder");
   const r = await fetch(base + path, {
     method: opts.method ?? (opts.body ? "POST" : "GET"),
-    headers: { ...(opts.body ? { "content-type": "application/json" } : {}), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
+    headers: { "x-taal": taal, ...(opts.body ? { "content-type": "application/json" } : {}), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
     signal: AbortSignal.timeout(30_000),
   }).catch(() => { throw new Error("De Eigen Cloud Dienst is niet bereikbaar"); });
@@ -248,7 +252,7 @@ export async function dienstAuthcode(c: AdminConfig) {
 export async function dienstInvoice(c: AdminConfig, id: string) {
   const o = order(c);
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Onbekende factuur");
-  const r = await fetch(`${o.base}/v1/invoices/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${o.token}` }, signal: AbortSignal.timeout(20_000) });
+  const r = await fetch(`${o.base}/v1/invoices/${encodeURIComponent(id)}`, { headers: { "x-taal": taal, authorization: `Bearer ${o.token}` }, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(r.status === 404 ? "Factuur niet gevonden" : `De dienst antwoordt ${r.status}`);
   return { html: await r.text() };
 }

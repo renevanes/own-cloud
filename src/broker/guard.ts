@@ -5,7 +5,7 @@
  */
 import { type OrderRow, orderState, event, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl } from "./context.js";
-import { trySend } from "./mail.js";
+import { mailKlant, trySend } from "./mail.js";
 import { projectServers, powerOffServer } from "./ops.js";
 
 export interface GuardFinding { orderId: string; domain: string; running: number; allowed: number; poweredOff: string[] }
@@ -40,7 +40,7 @@ export async function runGuard(ctx: Ctx): Promise<GuardFinding[]> {
         const what = f.poweredOff.length ? `We hebben ${f.poweredOff.length} van de nieuwste servers uitgezet.` : "Er is niets uitgezet.";
         await trySend(ctx.mail, ctx.cfg.adminEmail, `Te veel servers: ${o.domain}`,
           `Bestelling ${o.id} (${o.domain}) heeft ${f.running} draaiende servers; de bundel staat ${allowed} toe (inclusief 1 reserve).\n${what}`);
-        await trySend(ctx.mail, cust.email, "Je cloud gebruikt meer servers dan je bundel",
+        await mailKlant(ctx.mail, cust, "Je cloud gebruikt meer servers dan je bundel",
           `Hallo,\n\nVoor ${o.domain} draaien nu ${f.running} servers, terwijl je bundel er ${allowed} toestaat (inclusief 1 reserve voor herstel en verhuizen). ${what}\n\nKijk in je beheerconsole of er een server is blijven hangen, of neem contact met ons op als je meer nodig hebt.\n\nGroet,\nEigen Cloud Dienst`);
       }
     } catch (e) {

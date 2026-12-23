@@ -1,0 +1,22 @@
+{
+ "De Dienst heeft geen {0}-sleutel": "The Service has no {0} key",
+ "De Dienst heeft geen Scaleway-sleutel": "The Service has no Scaleway key",
+ "Vul eerst het {0}-token van de Dienst in": "First enter the {0} token of the Service",
+ "Kies minstens drie servers: twee met gegevens en een witness": "Choose at least three servers: two with data and a witness",
+ "Hooguit {0} servers per bundel": "At most {0} servers per plan",
+ "Server {0}": "Server {0}",
+ "{0}: kies \"gegevens\" of \"witness\"": "{0}: choose \"gegevens\" (data) or \"witness\"",
+ "{0}: kies Scaleway, UpCloud of Hetzner": "{0}: choose Scaleway, UpCloud or Hetzner",
+ "{0}: vul eerst het {1}-token van de Dienst in": "{0}: first enter the {1} token of the Service",
+ "{0}: kies een regio van {1}": "{0}: choose a region of {1}",
+ "{0}: kies een formaat": "{0}: choose a size",
+ "{0}: formaat {1} bestaat niet in {2}": "{0}: size {1} does not exist in {2}",
+ "{0}: een server met gegevens heeft minstens 2 GB geheugen nodig ({1} heeft {2} GB)": "{0}: a server with data needs at least 2 GB of memory ({1} has {2} GB)",
+ "Een bundel heeft minstens twee servers met gegevens nodig": "A plan needs at least two servers with data",
+ "Een bundel heeft een witness nodig: die beslist mee bij een storing": "A plan needs a witness: it has a vote during an outage",
+ "Kies waar de opslag komt": "Choose where the storage goes",
+ "Kies een plek voor de opslag": "Choose a place for the storage",
+ "Opslag is een werkkopie of een back-up": "Storage is a working copy or a backup",
+ "Kies één plek voor de werkkopie en één voor de back-up": "Choose one place for the working copy and one for the backup",
+ "Zet de back-up op een andere plek dan de werkkopie": "Put the backup in a different place than the working copy"
+}

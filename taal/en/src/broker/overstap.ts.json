@@ -1,0 +1,14 @@
+{
+ "Een gratis adres van de adressendienst neem je mee met je overdrachtscode; vrijgeven is niet nodig": "You take a free address from the address service with you using your transfer code; releasing it is not needed",
+ "Een gratis adres van deze aanbieder kan niet mee naar een andere aanbieder": "A free address of this provider cannot move to another provider",
+ "Je abonnement is nog niet klaar": "Your subscription is not ready yet",
+ "Je cloud gebruikt deze DNS nog. Geef hem alleen vrij als je overstapt naar een andere aanbieder.": "Your cloud still uses this DNS. Only release it if you are switching to another provider.",
+ "domein niet gevonden bij Openprovider": "domain not found at Openprovider",
+ "Dit abonnement loopt niet (meer)": "This subscription is not active (any more)",
+ "Vul de overdrachtscode van je adres in": "Enter the transfer code of your address",
+ "Deze aanbieder is niet (meer) gekoppeld aan de adressendienst": "This provider is not connected to the address service (any more)",
+ "Deze overdrachtscode klopt niet bij dit adres": "This transfer code does not match this address",
+ "{0} is niet (meer) in gebruik": "{0} is not in use (any more)",
+ "Dit adres is nooit vrijgegeven": "This address was never released",
+ "Je DNS staat nog bij de andere aanbieder. Die moet hem eerst vrijgeven.": "Your DNS is still with the other provider. They need to release it first."
+}

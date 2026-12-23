@@ -1,0 +1,4 @@
+{
+ "BROKER_BACKUP_ENDPOINT, _BUCKET, _ACCESS_KEY en _SECRET_KEY horen bij elkaar": "BROKER_BACKUP_ENDPOINT, _BUCKET, _ACCESS_KEY and _SECRET_KEY belong together",
+ "Back-up terugzetten kan alleen met BROKER_SECRET": "Restoring a backup only works with BROKER_SECRET"
+}
