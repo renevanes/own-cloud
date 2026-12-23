@@ -1,0 +1,3 @@
+Mailregels kunnen meer: meerdere voorwaarden tegelijk, een label geven, als gelezen markeren of een ster geven. Ze werken ook op nieuwe mail uit Gmail en je andere postvakken.
+Mail: zelf labels maken, geven, hernoemen en weghalen.
+Mail: meerdere berichten tegelijk kiezen en archiveren, verwijderen of een label geven, met een weg terug.
