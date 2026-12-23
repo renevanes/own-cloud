@@ -400,6 +400,15 @@ input[type=search]:focus { background-color: var(--panel); }
 .dlg .row:has(> h2) { align-items: center; margin-bottom: 14px; }
 .dlg .error { margin: 0; }
 #composeForm textarea { height: min(280px, 36vh); }
+.labels-kop { display: flex; align-items: center; justify-content: space-between; }
+.labels-kop button { padding: 4px 8px; font-size: 13px; }
+.chips.labels { margin: 0 0 12px; }
+.chips.labels button { padding: 3px 10px; font-size: 13px; }
+.selectie-balk { display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
+.selectie-balk b { margin-right: auto; padding: 0 6px; white-space: nowrap; }
+.selectie-balk button { padding: 8px; }
+.messages li.gekozen { background: var(--accent-soft); }
+.messages li.gekozen .ava { background: var(--accent); color: var(--accent-ink); }
 .aan-rij { display: flex; gap: 6px; align-items: center; }
 .aan-rij input { flex: 1; min-width: 0; }
 .aan-rij button { white-space: nowrap; }
@@ -519,6 +528,15 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 
 .form { display: grid; gap: 16px; max-width: 620px; }
 .narrow-form { max-width: 380px; }
+[data-sec="kosten"] :is(.error, .form-msg):empty { display: none; }
+.kosten-kop { max-width: 480px; margin-bottom: 12px; }
+.kosten-kop p { margin: 4px 0; }
+.kosten-kop > p:first-child b { font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.kosten-meter { height: 10px; margin: 10px 0 8px; border-radius: 5px; background: var(--sunk); overflow: hidden; }
+.kosten-meter i { display: block; height: 100%; min-width: 4px; border-radius: 5px; background: var(--accent); }
+.kosten-meter.bijna i { background: var(--warn); }
+.kosten-meter.over i { background: var(--danger); }
+.kosten-bedrag { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .form label { color: var(--text); font-size: 14px; display: grid; gap: 6px; }
 .form small { color: var(--muted); font-size: var(--fs-small); }
 .form fieldset { border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px 18px; display: grid; gap: 14px; }
@@ -842,3 +860,5 @@ details.fold[open] { padding-bottom: 14px; }
   .nodes-fold .tech { display: none; }
   .nodes-fold .log { max-height: 280px; }
 }
+.regel-veld { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; }
+.label-keuze, .label-lijst { max-height: 40vh; overflow-y: auto; }

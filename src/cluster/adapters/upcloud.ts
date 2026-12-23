@@ -1,4 +1,4 @@
-import type { CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
+import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 
@@ -225,12 +225,39 @@ const sameRules = (a: UpcRule[], b: UpcRule[]) => {
   return text(a) === text(b);
 };
 
+/**
+ * Maandprijs in euro per formaat in een zone. GET /price geeft centen per uur (developers.upcloud.com/1.3/4-pricing); een
+ * server kost per maand hooguit 672 uur (upcloud.com/docs/products/cloud-servers/pricing). Lukt het niet (de serverproxy van
+ * een Dienst geeft geen prijzen): leeg, dan is de prijs onbekend.
+ */
+async function upcloudPrices(f: Record<string, string>, zone: string): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  const j = await getJson(`${upcBase(f)}/price`, { authorization: upcAuth(f) }).catch(() => null);
+  const z = ((j?.prices?.zone ?? []) as Record<string, any>[]).find((x) => x.name === zone) ?? {};
+  for (const [k, v] of Object.entries(z)) {
+    if (k.startsWith("server_plan_") && typeof v?.price === "number") out[k.slice("server_plan_".length)] = Math.round(v.price * 672) / 100;
+  }
+  return out;
+}
+
+/** GET /account: `credits` in centen. GET /account/billing/summary/<maand>: het verbruik in de munt van het account. */
+async function upcloudAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
+  if (f.api) return { spent: null, balance: null }; // het account van een Dienst is niet van deze cloud
+  const h = { authorization: upcAuth(f) };
+  const [a, b] = await Promise.all([look(`${upcBase(f)}/account`, h), look(`${upcBase(f)}/account/billing/summary/${month}`, h)]);
+  const credits = a.json?.account?.credits, bill = b.json?.billing ?? b.json;
+  return {
+    balance: good(a.status) && typeof credits === "number" ? Math.round(credits) / 100 : null,
+    spent: good(b.status) && bill?.currency === "EUR" && typeof bill.total_amount === "number" ? Math.round(bill.total_amount * 100) / 100 : null,
+  };
+}
+
 /** Token (Bearer) of gebruikersnaam en wachtwoord (Basic), zoals UpCloudProvider. */
 export const upcAuth = (f: Record<string, string>) => f.token ? `Bearer ${f.token}` : "Basic " + Buffer.from(`${f.username}:${f.password}`).toString("base64");
 
 
 /**
- * GET /account (inloggen), /server (servers bekijken) en /plan (formaten; prijzen geeft deze koppeling niet).
+ * GET /account (inloggen), /server (servers bekijken) en /plan (formaten; de prijzen staan in /price, zie upcloudPrices).
  * UpCloud laat niet zien wat een token mag (developers.upcloud.com/1.3/3-accounts: API-tokens hebben altijd
  * API-toegang); dat blijkt bij het starten.
  */
@@ -247,7 +274,7 @@ async function upcloudCheck(f: Record<string, string>): Promise<KeyCheck[]> {
   return [
     row("login", L.login, true),
     good(s.status) ? row("servers", L.servers, true) : s.status === 403 ? row("servers", L.servers, false, "Dit account mag geen servers bekijken. Geef het toegang: UpCloud Hub → People → Permissions.") : row("servers", L.servers, false, failText(s)),
-    good(p.status) ? row("sizes", L.sizes, true, `${(p.json?.plans?.plan ?? []).length} formaten; prijzen geeft UpCloud niet door`) : row("sizes", L.sizes, false, failText(p)),
+    good(p.status) ? row("sizes", L.sizes, true, `${(p.json?.plans?.plan ?? []).length} formaten`) : row("sizes", L.sizes, false, failText(p)),
     row("rights", L.rights, null, RIGHTS_HIDDEN),
   ];
 }
@@ -268,23 +295,25 @@ export const upcloud: ProviderAdapter = {
       { id: "se-sto1", label: "Stockholm", country: "SE", city: "Stockholm" },
     ],
     create: (f) => new UpCloudProvider(f as never),
-    async fetchSizes(cfg) {
-      const j = await getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) });
+    async fetchSizes(cfg, region) {
+      const [j, prices] = await Promise.all([getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) }), upcloudPrices(cfg, region)]);
       return (j.plans.plan as any[])
         .filter((p) => /^\d+xCPU-\d+GB$/.test(p.name))
-        .map((p) => ({ size: p.name, label: `${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: null }))
+        .map((p) => ({ size: p.name, label: `${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: prices[p.name] ?? null }))
         .sort((a, b) => a.ramGb - b.ramGb || a.cpus - b.cpus);
     },
     check: upcloudCheck,
+    account: upcloudAccount,
   },
   storage: {
     name: "UpCloud Object Storage",
     regions: [{ id: "europe-1", label: "Eigen endpoint (zie UpCloud-console)", country: "FI", endpoint: "" }],
     customEndpoint: true,
     keyHelp: "Maak een Object Storage-instantie; kopieer de endpoint-URL en een toegangssleutel.",
-    // Afgerekend per instantie in stappen van 250 GB; de prijslijst was op 12-10-2026 niet op te halen: onbekend.
+    // Afgerekend per instantie in stappen van 250 GB. We tellen alle opslag bij UpCloud als één instantie.
     pricePerGbMonth: null,
-    priceInfo: { stepGb: 250, vat: "onbekend", checked: "2026-10-12", source: "https://upcloud.com/pricing/", note: "Per 250 GB; prijs niet nagekeken" },
+    priceStep: { gb: 250, price: 5 },
+    priceInfo: { stepGb: 250, vat: "onbekend", checked: "2026-12-23", source: "https://upcloud.com/pricing/", note: "€ 5 per aangebroken 250 GB" },
   },
   // UpCloud heeft geen DNS-dienst.
 };

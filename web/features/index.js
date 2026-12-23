@@ -5,6 +5,8 @@ import { createPhotoTools } from "./photos.js";
 import { createOffline } from "./offline.js";
 import { createResourceTools } from "./resources.js";
 import { createGemak } from "./gemak.js";
+import { createLabels } from "./labels.js";
+import { createSelectie } from "./selectie.js";
 import { createKopie } from "./kopie.js";
 import { createFouten } from "./fouten.js";
 import { createBestanden } from "./bestanden.js";
@@ -13,6 +15,7 @@ import { createTaken } from "./taken.js";
 import { createNotities } from "./notities.js";
 import { createVandaag } from "./vandaag.js";
 import { createVeiligheid } from "./veiligheid.js";
+import { createKosten } from "./kosten.js";
 import { createZoeken } from "./zoeken.js";
 export function createFeatures(context) {
   function section(id, label) {
@@ -21,15 +24,16 @@ export function createFeatures(context) {
   }
   const kopie = createKopie({ ...context, section });
   const gemak = createGemak({ ...context, section });
-  const mail = createMailTools({ ...context, reload: context.reloadMail, signature: gemak.signature });
+  const labels = createLabels({ ...context, reload: context.reloadMail }), selectie = createSelectie({ ...context, labels });
+  const mail = createMailTools({ ...context, reload: context.reloadMail, signature: gemak.signature, labels });
   const account = createAccountTools({ ...context, section }), resources = createResourceTools({ ...context, section });
   const contacts = createContacts(context), photos = createPhotoTools(context), offline = createOffline({ ...context, section });
   const veiligheid = createVeiligheid({ ...context, section });
-  const fouten = createFouten({ ...context, section });
+  const fouten = createFouten({ ...context, section }), kosten = createKosten({ ...context, section });
   const gezin = createGezin(context), taken = createTaken({ ...context, changed: context.tasksChanged });
   const vandaag = createVandaag({ ...context, taken, agenda: { ...context.agenda, verborgen: gezin.hidden } });
-  return { composer: mail.open, vandaag, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
+  return { composer: mail.open, labels, selectie, vandaag, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
     boot: () => offline.start().catch(() => {}), clearOffline: offline.clear,
-    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); kopie.show(name); veiligheid.show(name); },
+    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); kopie.show(name); veiligheid.show(name); kosten.show(name); },
   };
 }

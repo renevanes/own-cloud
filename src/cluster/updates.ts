@@ -24,7 +24,7 @@ export interface NodeInfo { version: string; updater: boolean; result: UpdateRes
  * "overstap" = kent adminOverride bij het wekken (overstappen naar een andere aanbieder).
  * Oudere servers melden geen features.
  */
-export const FEATURES = ["users", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1"];
+export const FEATURES = ["users", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2"];
 export interface UpdateResult { id: string; version: string; ok: boolean; rolledBack: boolean; saved?: boolean; error: string | null; at: number }
 export type UpdateMode = "auto" | "melden" | "uit";
 

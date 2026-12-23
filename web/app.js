@@ -62,7 +62,7 @@ const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekM
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
 }, openAlbum: (id) => showAlbum(id), photosChanged: () => loadPhotos(true), tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
-  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
+  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -290,11 +290,12 @@ async function loadMessages(append = false) {
 function drawMessages() {
   const who = (m) => (mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr);
   $("#messages").innerHTML = mail.items.map((m) => `
-    <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""}">
-      ${avatar(who(m))}<span class="from">${esc(who(m))}</span>
+    <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
+      ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
+  features.selectie.bar();
 }
 
 // ───────── Verplaatsen, met een weg terug ─────────
@@ -359,6 +360,7 @@ async function openMessage(id) {
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
     <h2>${esc(m.subject)}</h2>
+    <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}</div>`).join("")}</div>` : ""}
     ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
@@ -389,8 +391,11 @@ async function openMessage(id) {
     } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
   };
   r.onclick = async (e) => {
+    const weg = e.target.closest("[data-weg]")?.dataset.weg;
+    if (weg !== undefined) { await api("/api/mail/bulk", { method: "POST", body: { ids: [m.id], removeLabel: weg } }); loadFolders(); return openMessage(m.id); }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (!act) return;
+    if (act === "label") { if (await features.labels.pick([m.id])) openMessage(m.id); return; }
     if (act === "back" && mail.vanZoeken) { $("#tab-mail").classList.remove("reading"); return history.back(); }
     if (act === "back") { $("#tab-mail").classList.remove("reading"); return; }
     if (act === "reply" || act === "replyAll") {
@@ -428,7 +433,10 @@ function initMail() {
     $(".side").classList.remove("open");
     loadFolders(); loadMessages();
   };
-  $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (li) openMessage(Number(li.dataset.id)); };
+  // Tik op het rondje om te kiezen; is er iets gekozen, dan kiest een tik op de rest van de regel ook.
+  $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (!li) return; const id = Number(li.dataset.id); if (features.selectie.on() || e.target.closest(".ava")) features.selectie.toggle(id); else openMessage(id); };
+  $("#kiesMail").onclick = () => features.selectie.start();
+  $("#labelsBeheer").onclick = () => features.labels.manage();
   veegbaar($("#messages"), "li[data-id]", (li) => { const m = mail.items.find((x) => x.id === Number(li.dataset.id)); return m && veegMail(m); });
   $("#mailSearch").onsubmit = (e) => { e.preventDefault(); mail.q = $("#mailQ").value.trim(); loadFolders(); loadMessages(); };
   $("#moreMail").onclick = () => loadMessages(true);
@@ -907,7 +915,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -937,6 +945,7 @@ function renderMeer() {
       has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
+      me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
       owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",

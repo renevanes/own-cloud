@@ -1,0 +1,128 @@
+/** Kosten en budgetten in de app (src/kosten.ts): verdelen, rechten, waarschuwingen en de maanden. */
+import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-kosten-"));
+process.env.DATA_DIR = path.join(tmp, "data");
+process.env.MAIL_DOMAINS = "kosten.test";
+process.env.MAIL_FROM = "owner@kosten.test";
+const { buildApp } = await import("../src/server.js");
+const { setPassword, createToken } = await import("../src/auth.js");
+const { db, getSetting } = await import("../src/db.js");
+const k = await import("../src/kosten.js");
+const { isMailNoticeDue } = await import("../src/health.js");
+let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, sanneId: number;
+const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });
+const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
+const stand = (o: Partial<ReturnType<typeof basis>> = {}) => ({ ...basis(), ...o });
+const basis = () => ({ providers: [{ id: "upcloud", name: "UpCloud", servers: 13 as number | null, storage: 5, bytes: 3e9, total: 18, source: "geschat" as const, spent: 4.5 as number | null, balance: 30 as number | null }], total: 18, complete: true, sleeping: false, at: 1 });
+const berichten = (userId: number) => (db.prepare("SELECT subject FROM messages WHERE user_id = ? ORDER BY id").pluck().all(userId) as string[]);
+const DEC = Date.UTC(2026, 11, 23, 12), JAN = Date.UTC(2027, 0, 1, 0, 5);
+
+before(async () => {
+  app = await buildApp(); setPassword("long-test-password"); owner = createToken();
+  sanneId = ok(await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password" })).user.id;
+  sanne = ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-password" })).token;
+});
+beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM messages;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; });
+after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("verdelen: servers gelijk, opslag naar wat ieder bewaart, samen het totaal", () => {
+  assert.deepEqual([...k.verdeel(14, 5, [{ id: 1, bytes: 90 }, { id: 2, bytes: 10 }])], [[1, { vast: 7, opslag: 4.5, totaal: 11.5 }], [2, { vast: 7, opslag: 0.5, totaal: 7.5 }]]);
+  assert.deepEqual([...k.verdeel(0, 5, [{ id: 1, bytes: 0 }, { id: 2, bytes: 0 }])].map(([, d]) => d.totaal), [2.5, 2.5], "nog niets bewaard: gelijk");
+});
+
+test("niveau en tegoed", () => {
+  assert.deepEqual([[5, null], [19.99, 25], [20, 25], [25, 25], [25.01, 25]].map(([b, x]) => k.niveau(b as number, x)), ["geen", "ok", "bijna", "bijna", "over"]);
+  assert.deepEqual([{ balance: 30, total: 18 }, { balance: -2, total: 18 }, { balance: null, total: 18 }, { balance: 30, total: 0 }].map(k.dagenTegoed), [50, 0, null, null]);
+});
+
+test("de eigenaar ziet alles, met vaste kosten en budget; verkeerde invoer wordt geweigerd", async () => {
+  ok(await call("PUT", "/api/kosten", { budget: 25.5, posten: [{ naam: " Domein ", bedrag: 12, per: "jaar" }, { naam: "Extra", bedrag: 1.5, per: "maand" }] }));
+  const o = ok(await call("GET", "/api/kosten"));
+  assert.deepEqual([o.bedrag, o.vast, o.verbruikt, o.budget, o.niveau, o.compleet], [20.5, 2.5, 4.5, 25.5, "bijna", true]);
+  assert.deepEqual(o.posten.map((p: any) => p.naam), ["Domein", "Extra"]);
+  assert.deepEqual([o.aanbieders[0].tegoed, o.aanbieders[0].dagen], [30, 50]);
+  assert.equal(Math.round(o.gebruikers.reduce((a: number, u: any) => a + u.totaal, 0) * 100) / 100, 20.5);
+  for (const body of [{ budget: -1 }, { budget: "veel" }, { posten: [{ naam: "x", bedrag: 0, per: "jaar" }] }, { posten: [{ naam: "x", bedrag: 1, per: "week" }] }]) ok(await call("PUT", "/api/kosten", body), 400);
+  ok(await call("PUT", "/api/kosten", { budget: null }));
+  assert.equal(ok(await call("GET", "/api/kosten")).budget, null);
+  // Al meer verbruikt dan een hele maand hoort te kosten: dat telt.
+  k.kostenBron.stand = async () => stand({ providers: [{ ...basis().providers[0], spent: 40 }] });
+  assert.equal(ok(await call("GET", "/api/kosten")).bedrag, 42.5);
+});
+
+test("het budget van de beheerconsole geldt tot je er in de app een kiest", () => {
+  const zet = (key: string, v: string) => db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)").run(key, v);
+  zet("budget_month", "20"); assert.equal(k.totaalBudget(), 20);
+  zet("cost_budget", "30"); assert.equal(k.totaalBudget(), 30);
+  zet("cost_budget", ""); assert.equal(k.totaalBudget(), null, "in de app weggehaald");
+});
+
+test("een gebruiker ziet alleen zijn eigen deel, en alleen als de eigenaar dat wil", async () => {
+  assert.deepEqual(ok(await call("GET", "/api/kosten", undefined, sanne)), { eigenaar: false, zichtbaar: false });
+  assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).user.costs, false);
+  ok(await call("PUT", "/api/kosten", { budget: 99 }, sanne), 403);
+  ok(await call("PUT", `/api/kosten/gebruikers/${sanneId}`, { budget: 99 }, sanne), 403);
+  ok(await call("PUT", "/api/kosten", { gebruikersZien: true })); ok(await call("PUT", `/api/kosten/gebruikers/${sanneId}`, { budget: 10 }));
+  ok(await call("PUT", "/api/kosten/gebruikers/999", { budget: 10 }), 404);
+  const o = ok(await call("GET", "/api/kosten", undefined, sanne));
+  assert.deepEqual(Object.keys(o).sort(), ["bedrag", "budget", "bytes", "compleet", "eigenaar", "maand", "maanden", "niveau", "opslag", "vast", "zichtbaar"]);
+  assert.deepEqual([o.bedrag, o.budget, o.niveau], [9, 10, "bijna"]);
+  assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).user.costs, true);
+  ok(await app.inject({ method: "GET", url: "/api/kosten" }), 401);
+});
+
+test("waarschuwen: bij 80%, daarna één keer erboven, en de volgende maand opnieuw", async () => {
+  ok(await call("PUT", "/api/kosten", { budget: 20 }));
+  await k.kostenRonde(stand(), DEC); await k.kostenRonde(stand(), DEC);
+  assert.deepEqual(berichten(1), ["Je budget is bijna op"]);
+  ok(await call("PUT", "/api/kosten", { budget: 15 }));
+  await k.kostenRonde(stand(), DEC); await k.kostenRonde(stand(), DEC);
+  assert.deepEqual(berichten(1), ["Je budget is bijna op", "Je cloud komt boven je budget"]);
+  await k.kostenRonde(stand(), JAN);
+  assert.equal(berichten(1).length, 3);
+  assert.deepEqual(berichten(sanneId), []);
+});
+
+test("waarschuwen over een gebruiker: de eigenaar altijd, de gebruiker alleen als die het mag zien", async () => {
+  ok(await call("PUT", `/api/kosten/gebruikers/${sanneId}`, { budget: 5 }));
+  await k.kostenRonde(stand(), DEC);
+  assert.deepEqual([berichten(1), berichten(sanneId)], [["Sanne komt boven het budget"], []]);
+  ok(await call("PUT", "/api/kosten", { gebruikersZien: true }));
+  await k.kostenRonde(stand(), DEC);
+  assert.deepEqual([berichten(1).length, berichten(sanneId)], [1, ["Je komt boven je budget"]]);
+});
+
+test("tegoed bijna op: twee keer waarschuwen, en in Gezondheid", async () => {
+  const met = (balance: number) => stand({ providers: [{ ...basis().providers[0], balance }] });
+  await k.kostenRonde(met(9), DEC); // genoeg voor 15 dagen
+  assert.deepEqual(berichten(1), []);
+  await k.kostenRonde(met(6), DEC); await k.kostenRonde(met(5.5), DEC); await k.kostenRonde(met(1), DEC);
+  assert.deepEqual(berichten(1), ["Vul je tegoed bij UpCloud aan", "Vul je tegoed bij UpCloud aan"]);
+  const c = (b: number) => k.kostenControles(k.overzicht(met(b))).map((x) => [x.id, x.status]);
+  assert.deepEqual([c(30), c(6), c(1)], [[["credit.upcloud", "ok"]], [["credit.upcloud", "warn"]], [["credit.upcloud", "fail"]]]);
+});
+
+test("Gezondheid: bijna en boven het budget geven elk een eigen melding", () => {
+  const zet = (v: string) => { db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('cost_budget',?)").run(v); return k.kostenControles(k.overzicht(stand())).filter((c) => c.id.startsWith("costs")); };
+  assert.deepEqual(zet(""), []);
+  const bijna = zet("20"), over = zet("15");
+  assert.deepEqual(isMailNoticeDue({ costs: "ok" }, bijna).worse.map((c) => c.id), ["costs.near"]);
+  assert.deepEqual(isMailNoticeDue({ costs: "ok", "costs.near": "warn" }, over).worse.map((c) => c.id), ["costs"]);
+  assert.match(over[0].detail, /€ 18,00 per maand; je budget is € 15,00/);
+});
+
+test("de maanden: na afloop komt het echte verbruik erin, en verwijderen neemt het budget mee", async () => {
+  await k.kostenRonde(stand(), DEC);
+  k.kostenBron.verbruik = async (m) => (m === "2026-12" ? 7.89 : null);
+  k.vergeetBewaard(); await k.kostenRonde(stand(), JAN);
+  const m = ok(await call("GET", "/api/kosten")).maanden;
+  assert.deepEqual(m, [{ maand: "2027-01", bedrag: 18, verbruikt: 4.5 }, { maand: "2026-12", bedrag: 18, verbruikt: 7.89 }]);
+  ok(await call("PUT", `/api/kosten/gebruikers/${sanneId}`, { budget: 5 }));
+  ok(await call("DELETE", `/api/users/${sanneId}`, { confirm: "sanne" }));
+  assert.equal(getSetting(`cost_budget:${sanneId}`), undefined);
+});

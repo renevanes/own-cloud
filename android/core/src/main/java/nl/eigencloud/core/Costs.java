@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Kosten en budget, like src/cluster/costs.ts (the rules) and src/console/costs.ts (GET /api/costs, POST
  * /api/costs/budget). Estimated monthly cost per provider and in total: servers (price the provider gave at create
  * time, else the catalog price of that size; nothing while asleep) plus storage (bytes in each bucket × the provider's
- * list price per GB per month from catalog.json, null = unknown). Egress is not counted. Same JSON as TS (golden test).
+ * list price per GB per month, or per started step, from catalog.json, null = unknown). Egress is not counted. Same JSON as TS (golden test).
  */
 public final class Costs {
     private Costs() {}
@@ -104,6 +104,7 @@ public final class Costs {
 
     private static final class Acc {
         Double servers = 0d, storage = 0d, bytes = 0d;
+        double stepBytes = 0, stepGb = 0, stepPrice = 0;
     }
 
     /** compute() from src/console/costs.ts: the costs for the config, the cluster status and measured bytes per store. */
@@ -123,9 +124,11 @@ public final class Costs {
             String name = Json.str(o, "name");
             String provider = storeOfferId(name, ids);
             Double price = null;
+            Object step = null;
             for (Map<String, Object> so : storeOffers) {
                 if (provider != null && provider.equals(Json.str(so, "id"))) {
                     Object pp = so.get("pricePerGbMonth");
+                    step = so.get("priceStep");
                     price = pp instanceof Number ? ((Number) pp).doubleValue() : null;
                     break;
                 }
@@ -134,6 +137,12 @@ public final class Costs {
             Double b = bv instanceof Number ? ((Number) bv).doubleValue() : null;
             Acc p = map.computeIfAbsent(provider != null ? provider : name, k -> new Acc());
             p.bytes = b == null || p.bytes == null ? null : p.bytes + b;
+            if (step != null && b != null) {
+                p.stepGb = Json.num(step, "gb").doubleValue();
+                p.stepPrice = Json.num(step, "price").doubleValue();
+                p.stepBytes += b;
+                continue;
+            }
             p.storage = b == null || price == null || p.storage == null ? null : p.storage + (b / 1e9) * price;
         }
         double total = 0;
@@ -141,6 +150,7 @@ public final class Costs {
         List<Object> providers = new ArrayList<>();
         for (Map.Entry<String, Acc> e : map.entrySet()) {
             Acc p = e.getValue();
+            if (p.stepGb > 0 && p.storage != null) p.storage += Math.max(1, Math.ceil(p.stepBytes / (p.stepGb * 1e9))) * p.stepPrice;
             Double sv = p.servers == null ? null : r2(p.servers);
             Double st = p.storage == null ? null : r2(p.storage);
             if (sv == null || st == null) complete = false;

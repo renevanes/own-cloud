@@ -75,7 +75,11 @@
       "customEndpoint": true,
       "help": "Maak een Object Storage-instantie; kopieer de endpoint-URL en een toegangssleutel.",
       "signupUrl": "https://hub.upcloud.com",
-      "pricePerGbMonth": null
+      "pricePerGbMonth": null,
+      "priceStep": {
+        "gb": 250,
+        "price": 5
+      }
     },
     {
       "id": "exoscale",

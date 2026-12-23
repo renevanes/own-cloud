@@ -5,14 +5,13 @@
  *              van dat formaat uit de catalogus van de console (instelling cost_servers, "aanbieder/regio/formaat").
  *              Slaapt de cloud, dan zijn er geen servers en kosten die niets.
  *   opslag   = bytes in de bucket (10^9 bytes = 1 GB) × de lijstprijs per GB per maand van die aanbieder
- *              (StorageCapability.pricePerGbMonth). Onbekende prijs: null ("onbekend"); telt dan niet mee.
+ *              (StorageCapability.pricePerGbMonth), of een prijs per aangebroken stap (priceStep; alle opslag van die
+ *              aanbieder samen). Onbekende prijs: null ("onbekend"); telt dan niet mee.
  *   uitgaand verkeer telt niet mee (bij gewoon gebruik klein en vaak inbegrepen).
  *
  * Pure functies: de console (src/console/costs.ts, en Costs.java in de Android-app) en het cluster
- * (gezondheidscontrole "Kosten", src/cluster/service.ts) rekenen hiermee op dezelfde manier.
+ * (src/cluster/service.ts, src/kosten.ts) rekenen hiermee op dezelfde manier.
  */
-import type { Check } from "../health.js";
-
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** "€ 12,30" */
@@ -78,13 +77,13 @@ export interface Estimate { providers: ProviderCost[]; total: number; complete: 
  */
 export function estimate(
   servers: { provider: string; monthly: number | null }[],
-  stores: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null }[],
+  stores: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step?: { gb: number; price: number } | null }[],
   nameOf: (id: string) => string,
 ): Estimate {
-  const map = new Map<string, { servers: number | null; storage: number | null; bytes: number | null }>();
+  const map = new Map<string, { servers: number | null; storage: number | null; bytes: number | null; step?: { gb: number; price: number }; stepBytes: number }>();
   const get = (id: string) => {
     let p = map.get(id);
-    if (!p) { p = { servers: 0, storage: 0, bytes: 0 }; map.set(id, p); }
+    if (!p) { p = { servers: 0, storage: 0, bytes: 0, stepBytes: 0 }; map.set(id, p); }
     return p;
   };
   for (const s of servers) {
@@ -94,12 +93,14 @@ export function estimate(
   for (const s of stores) {
     const p = get(s.provider ?? s.name);
     p.bytes = s.bytes === null || p.bytes === null ? null : p.bytes + s.bytes;
+    if (s.step && s.bytes !== null) { p.step = s.step; p.stepBytes += s.bytes; continue; }
     p.storage = s.bytes === null || s.pricePerGbMonth === null || p.storage === null ? null : p.storage + (s.bytes / 1e9) * s.pricePerGbMonth;
   }
   let total = 0;
   let complete = true;
   const providers: ProviderCost[] = [];
   for (const [id, p] of map) {
+    if (p.step && p.storage !== null) p.storage += Math.max(1, Math.ceil(p.stepBytes / (p.step.gb * 1e9))) * p.step.price;
     const sv = p.servers === null ? null : r2(p.servers);
     const st = p.storage === null ? null : r2(p.storage);
     if (sv === null || st === null) complete = false;
@@ -115,16 +116,4 @@ export function parseBudget(v: unknown): number | null {
   const t = typeof v === "string" ? v.trim() : "";
   const n = typeof v === "number" ? v : /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(",", ".")) : NaN;
   return Number.isFinite(n) && n > 0 ? r2(n) : null;
-}
-
-/** De gezondheidscontrole "Kosten" (alleen met een budget). Boven het budget: aandachtspunt (één melding per mail). */
-export function costCheck(c: { total: number; complete: boolean; budget: number }): Check {
-  const over = c.total > c.budget;
-  const unknown = c.complete ? "" : " Van een deel is de prijs onbekend; dat telt niet mee.";
-  return {
-    id: "costs", group: "Kosten", title: "Kosten binnen je budget", status: over ? "warn" : "ok",
-    detail: over
-      ? `Geschat ${euro(c.total)} per maand; je budget is ${euro(c.budget)}. In de beheerconsole zie je bij Kosten wat elke aanbieder kost.${unknown}`
-      : `Geschat ${euro(c.total)} per maand, binnen je budget van ${euro(c.budget)}.${unknown}`,
-  };
 }

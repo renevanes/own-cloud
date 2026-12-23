@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.78",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw bij Meer: Kosten. Je ziet wat je cloud per maand kost, wat er deze maand al verbruikt is en hoe lang je tegoed bij UpCloud nog genoeg is.",
+      "Stel een budget in voor je cloud of per persoon. Je krijgt een bericht bij 80%, als het erboven komt en als je tegoed bijna op is.",
+      "Je ziet per persoon welk deel van de kosten van wie is. Vaste kosten zoals je domeinnaam zet je er zelf bij."
+    ]
+  },
+  {
+    "version": "1.77",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw bij Meer: de Veiligheidscheck. Je ziet wat goed staat, wat beter kan en wie er inlogde, en je logt met één knop overal uit.",
+      "Logt er een nieuw apparaat of een nieuwe plek in, dan krijg je daar bericht van in je mail.",
+      "Wie steeds verkeerde wachtwoorden probeert of naar zwakke plekken zoekt, wordt vanzelf een tijd buitengesloten.",
+      "Een nieuw wachtwoord dat makkelijk te raden is, wordt geweigerd.",
+      "Eén computer kan je cloud niet meer bezet houden: er is nu een maximum aan verbindingen en verzoeken per bezoeker."
+    ]
+  },
+  {
     "version": "1.76",
     "date": "2026-12-23",
     "changes": [
