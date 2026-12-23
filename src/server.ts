@@ -34,6 +34,8 @@ import { veiligheidRoutes } from "./security/veiligheid.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
 import { adressenRoutes } from "./mail/adressen.js";
+import { regelRoutes } from "./mail/regels.js";
+import { labelRoutes } from "./mail/labels.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
@@ -150,6 +152,8 @@ export async function buildApp() {
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => adressenRoutes(s));
+  await app.register(async (s) => regelRoutes(s));
+  await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
