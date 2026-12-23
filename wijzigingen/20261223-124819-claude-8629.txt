@@ -1,0 +1,3 @@
+Je kunt nu extra postvakken maken, zoals een familie-adres of info-adres, en ze samen met anderen lezen en beantwoorden (Meer, Postvakken)
+In Mail kies je bovenaan het menu of je alle postvakken samen ziet of één apart, en bij een nieuw bericht kies je vanaf welk adres je verstuurt
+Mail die je uit Gmail, Outlook of een ander postvak kopieert, kan nu in een eigen postvak naast je andere mail staan

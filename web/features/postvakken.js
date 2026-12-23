@@ -1,0 +1,139 @@
+import { icoon } from "/shared/iconen.js";
+
+const KEUZE = "eigen-postvak";
+/** Alleen deze verzoeken gaan over het gekozen postvak; concepten, voorkeuren en versturen regelen het zelf. */
+const PER_POSTVAK = /^\/api\/mail\/(messages|folders|labels|bulk|rules|outbox)(?=\/|\?|$)/, SAMEN = /^\/api\/mail\/(messages\?|folders(\?|$))/, EEN_BERICHT = /^\/api\/mail\/messages\/\d/;
+
+/**
+ * Extra postvakken naast je eigen: een tweede adres, een gekopieerd postvak (Outlook, Gmail) of een adres dat je met
+ * anderen deelt. Hier staat welk postvak je bekijkt, en het scherm om ze te beheren. Zonder extra postvakken ziet Mail
+ * er precies zo uit als altijd.
+ */
+export function createPostvakken({ api, esc, me, section, reloadMail, gekozen }) {
+  const root = section("postvakken", "Postvakken"), dialog = document.createElement("dialog");
+  dialog.className = "dlg"; dialog.id = "postvakDlg"; document.body.append(dialog);
+  let data = null, keuze = "alle";
+  const plaats = new Map(); // bericht → postvak
+  const mijn = () => (data?.boxes ?? []).filter((b) => b.member), meer = () => mijn().length > 0;
+  const eigen = () => data?.own.id ?? me()?.id, vind = (id) => mijn().find((b) => b.id === id);
+  const huidig = () => (!meer() ? eigen() : keuze === "alle" ? "alle" : keuze);
+  /** Het ene postvak waar labels, regels en nieuwe mail over gaan; bij alles samen is dat je eigen postvak. */
+  const doel = () => (huidig() === "alle" ? eigen() : huidig());
+  const metPostvak = (path, id) => `${path}${path.includes("?") ? "&" : "?"}postvak=${id}`;
+  const naam = (id) => (id === eigen() ? "Mijn postvak" : vind(id)?.name ?? "");
+  const adres = () => data?.own.address ?? me()?.address ?? "";
+  const kanVersturen = () => mijn().filter((b) => b.kind === "adres");
+
+  /** Zet het gekozen postvak achter een verzoek van Mail. */
+  function pad(path) {
+    if (!meer() || !PER_POSTVAK.test(path) || EEN_BERICHT.test(path) || /[?&]postvak=/.test(path)) return path;
+    const id = huidig();
+    if (id === "alle") return SAMEN.test(path) ? metPostvak(path, "alle") : path;
+    return id === eigen() ? path : metPostvak(path, id);
+  }
+
+  async function load() {
+    try { data = await api("/api/postvakken"); } catch { return; } // een oudere server of geen verbinding: alleen je eigen postvak
+    const bewaard = localStorage.getItem(KEUZE); keuze = bewaard && bewaard !== "alle" && (Number(bewaard) === eigen() || vind(Number(bewaard))) ? Number(bewaard) : "alle";
+    teken();
+  }
+  function teken() {
+    const kies = document.querySelector("#postvakKeuze"), nu = String(huidig());
+    const alles = [data.own, ...mijn()].reduce((n, b) => n + (b.unread ?? 0), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
+    kies.hidden = !meer();
+    kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + optie(eigen(), "Mijn postvak", data.own.unread) + mijn().map((b) => optie(b.id, b.name, b.unread)).join("") : "";
+    document.querySelector("#mailQ").placeholder = meer() && nu !== "alle" ? `Zoeken in ${naam(Number(nu)) === "Mijn postvak" ? "mijn postvak" : naam(Number(nu))}` : "Zoeken in mail";
+  }
+  function kies(waarde) {
+    keuze = waarde === "alle" ? "alle" : Number(waarde);
+    try { localStorage.setItem(KEUZE, String(keuze)); } catch { /* dan onthoudt dit apparaat het niet */ }
+    teken();
+  }
+  let bezig = null;
+  /** De aantallen in de keuzelijst bijwerken, zonder dat elk scherm dat apart hoeft te vragen. */
+  const ververs = () => { if (meer()) bezig ??= api("/api/postvakken").then((d) => { data = d; if (document.activeElement?.id !== "postvakKeuze") teken(); }).catch(() => {}).finally(() => { bezig = null; }); };
+
+  /** Onthoudt van deze berichten in welk postvak ze zitten, voor wat je er daarna mee doet. */
+  const onthoud = (rows) => { for (const m of rows) if (m.postvak) plaats.set(m.id, m.postvak); };
+  /** Veel berichten tegelijk aanpassen: per postvak apart, en de server neemt er 200 tegelijk. */
+  async function bulk(ids, body) {
+    const groepen = new Map(), before = [];
+    for (const id of ids) { const p = plaats.get(id) ?? eigen(); groepen.set(p, [...(groepen.get(p) ?? []), id]); }
+    for (const [p, van] of groepen) for (let i = 0; i < van.length; i += 200) {
+      before.push(...(await api(p === eigen() ? "/api/mail/bulk" : metPostvak("/api/mail/bulk", p), { method: "POST", body: { ids: van.slice(i, i + 200), ...body } })).before);
+    }
+    return before;
+  }
+  /** Naast een bericht: in welk postvak het zit, alleen als dat niet vanzelf spreekt. */
+  const merk = (m) => (huidig() === "alle" && m.postvak && m.postvak !== eigen() && naam(m.postvak) ? `<span class="vak">${esc(naam(m.postvak))}</span> ` : "");
+
+  // ───────── Beheren ─────────
+  const kop = (titel) => `<div class="row"><h2 class="grow">${esc(titel)}</h2><button type="button" class="ghost" data-close>Sluiten</button></div>`;
+  const wie = (gekozen) => (data.people.length < 2 ? "" : `<fieldset class="postvak-leden"><legend>Wie erin mag</legend>${data.people.map((p) => `<label class="check"><input type="checkbox" name="lid" value="${p.id}" ${gekozen.includes(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("")}</fieldset>`);
+  const leden = (form) => { const vakjes = [...form.querySelectorAll("[name=lid]")]; return vakjes.length ? vakjes.filter((v) => v.checked).map((v) => Number(v.value)) : null; };
+  const uitleg = (b) => [b.address !== b.name && b.address, b.members.length > 1 ? `gedeeld met ${b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ")}` : b.kind === "kopie" ? "kopie" : ""].filter(Boolean).join(", ");
+  function render(tekst = "") {
+    if (!data) { root.innerHTML = `<h2>Postvakken</h2><p>Postvakken laden lukt nu niet. Probeer het zo nog eens.</p>`; return; }
+    root.innerHTML = `<h2>Postvakken</h2><p class="muted">Een tweede adres, of een adres dat je samen leest en beantwoordt.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
+      <ul class="meer-group">${data.boxes.map((b) => `<li><button type="button" class="meer-row" data-open="${b.id}">${icoon(b.members.length > 1 ? "personen" : "mail")}<span class="grow">${esc(b.name)}<small>${esc(uitleg(b))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || '<li class="muted postvak-leeg">Je hebt alleen je eigen postvak.</li>'}</ul>
+      ${data.manage ? `${data.reason ? `<p class="muted">${esc(data.reason)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reason ? "disabled" : ""}>Nieuw postvak</button><button type="button" class="ghost" data-elders>Mail van elders erbij</button></div>` : ""}`;
+    root.onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if ("nieuw" in b.dataset) nieuw(); else if ("elders" in b.dataset) location.hash = "instellingen/mailkopie"; else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
+    };
+  }
+  /** Bewaart, werkt Mail bij en laat het overzicht weer zien. */
+  async function bewaar(werk, tekst) {
+    const knoppen = [...dialog.querySelectorAll("button")]; knoppen.forEach((b) => (b.disabled = true));
+    try {
+      data = await werk(); if (keuze !== "alle" && keuze !== eigen() && !vind(keuze)) kies("alle");
+      teken(); render(tekst); dialog.close(); reloadMail();
+    } catch (err) { dialog.querySelector(".error").textContent = err.message; } finally { knoppen.forEach((b) => (b.disabled = false)); }
+  }
+  dialog.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) dialog.close(); });
+
+  function nieuw() {
+    dialog.innerHTML = `${kop("Nieuw postvak")}<form><label>Naam<input name="name" required maxlength="60" autocomplete="off" placeholder="Familie"></label>
+      <label>Adres<span class="postvak-adres"><input name="localpart" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="familie"><span>@${esc(data.domain)}</span></span></label>
+      ${wie([eigen()])}<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Maken</button></div></form>`;
+    const form = dialog.querySelector("form"), f = form.elements; let zelf = false;
+    f.localpart.oninput = () => { zelf = true; };
+    f.name.oninput = () => { if (!zelf) f.localpart.value = f.name.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
+    form.onsubmit = (e) => { e.preventDefault(); bewaar(() => api("/api/postvakken", { method: "POST", body: { name: f.name.value, localpart: f.localpart.value, members: leden(form) ?? [eigen()] } }), `${f.name.value.trim()} is klaar. Je vindt het bovenaan het mapmenu van Mail.`); };
+    dialog.showModal();
+  }
+
+  async function toon(b) {
+    const beheer = data.manage, verstuurt = b.member && b.kind === "adres", prefs = metPostvak("/api/mail/prefs", b.id);
+    const teken = verstuurt ? (await api(prefs).catch(() => null))?.signature ?? "" : "";
+    dialog.innerHTML = `${kop(b.name)}<p class="muted">${esc(b.address)}</p><form>
+      ${beheer ? `<label>Naam<input name="name" required maxlength="60" autocomplete="off" value="${esc(b.name)}"></label>${wie(b.members.map((m) => m.id))}` : `<p>Samen met ${esc(b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ") || "niemand anders")}.</p>`}
+      ${b.member ? `<label class="check"><input type="checkbox" name="notify" ${b.notify ? "checked" : ""}> Meldingen bij nieuwe mail</label>` : ""}
+      ${verstuurt ? `<label>Handtekening<textarea name="signature" rows="2" maxlength="2000">${esc(teken)}</textarea></label>
+        <details><summary>In een mailprogramma</summary><p class="muted">Voeg een account toe met ${esc(b.address)} en je eigen app-wachtwoord. Dat maak je bij Beveiliging.</p></details>` : ""}
+      ${b.kind === "kopie" ? '<p class="muted">Dit is een kopie. Antwoorden gaan vanuit je eigen adres.</p>' : ""}
+      <p class="error" role="alert"></p><div class="row">${beheer ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button class="primary">Opslaan</button></div></form>`;
+    const form = dialog.querySelector("form"), f = form.elements;
+    form.onsubmit = (e) => { e.preventDefault(); bewaar(async () => {
+      let d = data;
+      // Eerst wat alleen kan zolang je er zelf in zit, dan pas wie erin mag.
+      if (verstuurt && f.signature.value !== teken) await api(prefs, { method: "PUT", body: { signature: f.signature.value } });
+      if (b.member && f.notify.checked !== b.notify) d = await api(`/api/postvakken/${b.id}/melding`, { method: "PUT", body: { on: f.notify.checked } });
+      if (beheer) d = await api(`/api/postvakken/${b.id}`, { method: "PATCH", body: { name: f.name.value, ...(leden(form) ? { members: leden(form) } : {}) } });
+      return d;
+    }, "Opgeslagen."); };
+    const weg = dialog.querySelector("[data-weg]"); if (weg) weg.onclick = () => verwijder(b);
+    dialog.showModal();
+  }
+
+  function verwijder(b) {
+    dialog.innerHTML = `${kop(`${b.name} verwijderen`)}<form><p>Alle mail in dit postvak gaat weg, voor iedereen. Dit kun je niet terugdraaien.</p>
+      <label>Typ ter bevestiging ${esc(b.address)}<input name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="error" role="alert"></p>
+      <div class="row"><span class="grow"></span><button class="primary danger">Verwijderen</button></div></form>`;
+    dialog.querySelector("form").onsubmit = (e) => { e.preventDefault(); const confirm = e.target.elements.confirm.value; bewaar(() => api(`/api/postvakken/${b.id}`, { method: "DELETE", body: { confirm } }), `${b.name} is verwijderd.`); };
+  }
+
+  document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
+  return { load, ververs, pad, huidig, doel, eigen, meer, naam, merk, onthoud, bulk, metPostvak, kanVersturen, adres,
+    show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
+}

@@ -11,6 +11,7 @@ const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
 const { db } = await import("../../src/db.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
+const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const app = await buildApp();
 app.post("/__test/reset", async () => {
   db.pragma("foreign_keys=OFF");
@@ -28,7 +29,7 @@ app.post("/__test/invite", async () => {
   return { id: await storeRawMessage(Buffer.from(`From: Anna de Vries <anna@outside.test>\r\nTo: owner@browser.test\r\nSubject: Uitnodiging: Overleg\r\nMessage-ID: <invite@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nKom je ook?\r\n--b\r\nContent-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n${ics}\r\n--b--\r\n`)) };
 });
 // Een gewone mail met een gekozen onderwerp.
-app.post<{ Body: { subject: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: owner@browser.test\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`)) }));
+app.post<{ Body: { subject: string; to?: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: ${req.body.to ?? "owner@browser.test"}\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`), { userId: req.body.to ? postvakOpAdres(req.body.to.split("@")[0])?.id : undefined }) }));
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.

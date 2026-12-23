@@ -35,7 +35,7 @@ async function api(path, opts = {}) {
     headers.set("Idempotency-Key", pendingRequests.get(fingerprint) ?? headers.get("Idempotency-Key") ?? crypto.randomUUID());
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
-  const res = await fetch(path, { ...opts, headers, body });
+  const res = await fetch(features.postvakken.pad(path), { ...opts, headers, body });
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
@@ -57,7 +57,7 @@ const fmtTime = (ms) => tijd(ms);
 /** Wie is er ingelogd: { id, name, address, owner }. Alleen de eigenaar beheert servers, domein en gebruikers. */
 let me = null;
 const isOwner = () => !!me?.owner;
-const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
+const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   await features.gezin.refresh();
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
@@ -142,6 +142,7 @@ async function boot() {
   $("#logout").title = `Uitloggen (${me.address})`;
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true;
+  await features.postvakken.load();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : "vandaag"));
   if (isOwner()) {
@@ -266,7 +267,9 @@ const avatar = (name) => { const t = String(name || "?").replace(/^[^\p{L}\p{N}]
 const mail = { folder: "inbox", label: null, q: "", items: [], current: null };
 
 async function loadFolders() {
-  const { folders, labels, snoozed = 0 } = await api("/api/mail/folders");
+  const postvak = features.postvakken.huidig(), { folders, labels, snoozed = 0 } = await api("/api/mail/folders");
+  if (postvak !== features.postvakken.huidig()) return; // intussen een ander postvak gekozen
+  features.postvakken.ververs();
   $("#folders").innerHTML = folders.map((f) =>
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
     (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
@@ -281,7 +284,9 @@ async function loadMessages(append = false) {
   else if (mail.folder === "starred") p.set("starred", "1");
   else p.set("folder", mail.folder);
   if (append && mail.items.length) { p.set("before", mail.items.at(-1).date); p.set("beforeId", mail.items.at(-1).id); }
-  const rows = await api("/api/mail/messages?" + p);
+  const postvak = features.postvakken.huidig(), rows = await api("/api/mail/messages?" + p);
+  if (postvak !== features.postvakken.huidig()) return;
+  features.postvakken.onthoud(rows);
   mail.items = append ? mail.items.concat(rows) : rows;
   $("#moreMail").hidden = rows.length < 50;
   drawMessages();
@@ -293,7 +298,7 @@ function drawMessages() {
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
       ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
-      <span class="subj">${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
+      <span class="subj">${features.postvakken.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
   features.selectie.bar();
 }
@@ -338,6 +343,7 @@ function sluitBericht() {
 async function openMessage(id) {
   mail.current = id;
   const m = await api("/api/mail/messages/" + id);
+  features.postvakken.onthoud([m]);
   $$("#messages li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === id));
   $(`#messages li[data-id="${id}"]`)?.classList.remove("unread");
   $("#tab-mail").classList.add("reading");
@@ -361,8 +367,8 @@ async function openMessage(id) {
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
     <h2>${esc(m.subject)}</h2>
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
-    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div></div>
-    ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}</div>`).join("")}</div>` : ""}
+    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}</div></div>
+    ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
     ${m.body_html
@@ -392,7 +398,7 @@ async function openMessage(id) {
   };
   r.onclick = async (e) => {
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
-    if (weg !== undefined) { await api("/api/mail/bulk", { method: "POST", body: { ids: [m.id], removeLabel: weg } }); loadFolders(); return openMessage(m.id); }
+    if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (!act) return;
     if (act === "label") { if (await features.labels.pick([m.id])) openMessage(m.id); return; }
@@ -401,9 +407,9 @@ async function openMessage(id) {
     if (act === "reply" || act === "replyAll") {
       const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
       if (!wie) return;
-      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
+      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak });
     }
-    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments });
+    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments, postvak: m.postvak });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;
     if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
@@ -419,6 +425,7 @@ async function openMessage(id) {
 
 function openCompose(pre = {}) { return features.composer(pre); }
 
+const sluitMappen = () => $(".side").classList.remove("open");
 function initMail() {
   const menu = document.createElement("button");
   menu.className = "ghost back icoonknop"; menu.type = "button"; menu.innerHTML = icoon("meer"); menu.setAttribute("aria-label", "Mappen");
@@ -430,7 +437,7 @@ function initMail() {
     mail.q = ""; $("#mailQ").value = "";
     mail.label = li.dataset.label ?? null;
     mail.folder = li.dataset.starred ? "starred" : li.dataset.folder ?? mail.folder;
-    $(".side").classList.remove("open");
+    sluitMappen();
     loadFolders(); loadMessages();
   };
   // Tik op het rondje om te kiezen; is er iets gekozen, dan kiest een tik op de rest van de regel ook.
@@ -915,7 +922,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", kosten: "kosten", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -950,7 +957,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
@@ -1312,6 +1319,7 @@ function fillGmail() {
   f.elements.password.value = "";
   f.elements.password.placeholder = gmail.hasPassword ? "ongewijzigd" : "16 letters, bijv. abcd efgh ijkl mnop";
   f.elements.sendViaGmail.checked = gmail.sendViaGmail;
+  f.elements.apart.checked = gmail.apart;
   f.elements.copySent.checked = gmail.copySent;
   f.elements.copyToInbox.checked = gmail.copyToInbox;
   $("#gcalRows").innerHTML = "";
@@ -1379,9 +1387,10 @@ function initGmail() {
     try {
       gmail = await api("/api/gmail", { method: "PUT", body: {
         mode: f.elements.mode.value, address: f.elements.address.value, password: f.elements.password.value || undefined,
-        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars, scope: gmailScope(f),
+        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars, scope: gmailScope(f), apart: f.elements.apart.checked,
       } });
       fillGmail();
+      features.postvakken.load();
       msg($("#gmailMsg"), gmail.mode === "uit" ? "Opgeslagen. De koppeling staat uit." : "Opgeslagen. De eerste ronde begint meteen.", true);
       settings = await api("/api/settings").catch(() => settings);
       if (settings) $("#mailGmailNote").hidden = !settings.gmailSend;
