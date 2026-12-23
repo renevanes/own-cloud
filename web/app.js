@@ -11,6 +11,7 @@ import { melding } from "./features/melding.js";
 import { suggestAddresses } from "./features/mail.js";
 import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
+import { tekenRaster } from "./features/fotoraster.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { taalVanAccount } from "./features/taal.js";
 import { loginMetTelefoon, telefoonWeg } from "./features/telefoon.js";
@@ -67,7 +68,7 @@ const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekM
   await features.gezin.refresh();
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
-}, openAlbum: (id) => showAlbum(id), photosChanged: () => loadPhotos(true), tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
+}, openAlbum: (id) => showAlbum(id), photosChanged: () => verversFotos(), ververs: { mail: verversMail, agenda: verversAgenda, fotos: verversFotos }, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
   agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
@@ -238,6 +239,7 @@ function switchTab(target) {
     const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts.load, nodes: initNodes, instellingen: initSettings })).get(tab);
     if (typeof eerste === "function") eerste();
   }
+  features.verversen.open(tab);
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#belKnop").classList.toggle("active", tab === "meldingen");
@@ -316,18 +318,34 @@ async function loadFolders() {
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
 
-async function loadMessages(append = false) {
-  const p = new URLSearchParams({ limit: "50" });
+/** De filters van de lijst die je nu ziet, als adres. */
+function mailVraag(limit) {
+  const p = new URLSearchParams({ limit: String(limit) });
   if (mail.q) p.set("q", mail.q);
   else if (mail.label) p.set("label", mail.label);
   else if (mail.folder === "starred") p.set("starred", "1");
   else p.set("folder", mail.folder);
+  return p;
+}
+let mailBeurt = 0;
+async function loadMessages(append = false) {
+  const beurt = ++mailBeurt, p = mailVraag(50);
   if (append && mail.items.length) { p.set("before", mail.items.at(-1).date); p.set("beforeId", mail.items.at(-1).id); }
   const postvak = features.postvakken.huidig(), rows = await api("/api/mail/messages?" + p);
-  if (postvak !== features.postvakken.huidig()) return;
+  if (postvak !== features.postvakken.huidig() || beurt !== mailBeurt) return; // intussen een andere map gekozen
   features.postvakken.onthoud(rows);
   mail.items = append ? mail.items.concat(rows) : rows;
   $("#moreMail").hidden = rows.length < 50;
+  drawMessages();
+}
+/** Stil bijwerken: wat je al had geladen en je plek in de lijst blijven. false = er kwam iets tussen, straks nog eens. */
+async function verversMail() {
+  const beurt = mailBeurt, oud = mail.items, aantal = Math.min(200, Math.max(50, oud.length)), postvak = features.postvakken.huidig();
+  const [rows] = await Promise.all([api("/api/mail/messages?" + mailVraag(aantal)), loadFolders()]);
+  if (beurt !== mailBeurt || oud !== mail.items || postvak !== features.postvakken.huidig()) return false;
+  features.postvakken.onthoud(rows);
+  if (oud.length > aantal && rows.length) mail.items = rows.concat(oud.filter((m) => m.date < rows.at(-1).date)); // verder terug dan de cloud in één keer geeft
+  else { mail.items = rows; $("#moreMail").hidden = rows.length < aantal; }
   drawMessages();
 }
 
@@ -500,7 +518,6 @@ function initMail() {
   $("#compose").onclick = () => { klapIn(); openCompose(); };
   features.gemak.start();
   loadFolders(); loadMessages();
-  setInterval(() => { if (!$("#tab-mail").hidden && !mail.q) { loadFolders(); if (!mail.current) loadMessages(); } }, 60_000);
 }
 
 // ═════════════ AGENDA ═════════════
@@ -543,6 +560,8 @@ async function loadCalendar() {
   $("#calGrid").innerHTML = html;
   renderDayList();
 }
+
+async function verversAgenda() { await features.gezin.refresh(); cal.calendars = await api("/api/calendars"); await loadCalendar(); }
 
 function renderDayList() {
   const ds = new Date(cal.selected); ds.setHours(0, 0, 0, 0);
@@ -691,32 +710,53 @@ async function initAgenda() {
 // lijst = waar je doorheen bladert: het raster zelf (items) of de zoekresultaten.
 const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: null, index: -1 }; // album: het geopende album (rij uit /api/albums), of null
 
-async function loadPhotos(reset = false) {
-  if (ph.loading || (ph.done && !reset)) return;
-  ph.loading = true;
-  if (reset) { ph.items = []; ph.done = false; $("#photoGrid").innerHTML = ""; }
-  const p = new URLSearchParams({ limit: "150" });
+let fotoBeurt = 0;
+/** Een bladzijde foto's met de filters die nu gekozen zijn, na de foto `last`. */
+function haalFotos(last, limit = 150) {
+  const p = new URLSearchParams({ limit: String(limit) });
   if (features.photos.search()) p.set("q", features.photos.search());
   if (features.photos.tag()) p.set("tag", features.photos.tag());
   if (features.photos.person?.()) p.set("person", features.photos.person());
   if (ph.filter) p.set(ph.filter, "1");
   if (ph.album) p.set("album", ph.album.id);
-  const last = ph.items.at(-1);
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
-  const rows = await api("/api/photos?" + p);
-  ph.done = rows.length < 150;
-  let lastMonth = last ? new Date(last.taken_at).toLocaleDateString("nl-NL", { month: "long", year: "numeric" }) : "";
-  let html = "";
-  for (const r of rows) {
-    const m = new Date(r.taken_at).toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
-    if (m !== lastMonth) { html += `<h3>${m}</h3>`; lastMonth = m; }
-    html += `<div class="ph" data-i="${ph.items.length}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(r.filename)}</div>`}
-      <span class="badge">${r.is_video ? icoon("speel", "klein vol") : ""}${r.is_favorite ? icoon("ster", "klein vol") : ""}</span></div>`;
-    ph.items.push(r);
+  return api("/api/photos?" + p);
+}
+const tekenFotos = () => tekenRaster($("#photoGrid"), ph.items, { esc, leeg: ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." });
+
+async function loadPhotos(reset = false) {
+  if (!reset && (ph.loading || ph.done)) return;
+  const beurt = ++fotoBeurt;
+  ph.loading = true;
+  if (reset) { ph.items = []; ph.done = false; $("#photoGrid").innerHTML = ""; }
+  try {
+    const rows = await haalFotos(ph.items.at(-1));
+    if (beurt !== fotoBeurt) return; // intussen een ander filter gekozen
+    ph.done = rows.length < 150;
+    ph.items.push(...rows);
+    tekenFotos();
+  } catch (err) {
+    if (beurt === fotoBeurt && !ph.items.length) $("#photoGrid").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+  } finally { if (beurt === fotoBeurt) ph.loading = false; }
+}
+
+/** Stil bijwerken: nieuwe foto's komen erbij en je blijft staan waar je was. false = er kwam iets tussen, straks nog eens. */
+async function verversFotos() {
+  if (!loaded.fotos) return;
+  if (ph.loading) return false;
+  const beurt = fotoBeurt, aantal = Math.max(150, ph.items.length), rows = [];
+  await features.gezin.refresh();
+  if (ph.album) fillAlbums(await api("/api/albums"));
+  features.photos.tags();
+  let done = false;
+  while (!done && rows.length < aantal) {
+    if (beurt !== fotoBeurt) return false;
+    const vraag = Math.min(500, aantal - rows.length), deel = await haalFotos(rows.at(-1), vraag);
+    rows.push(...deel); done = deel.length < vraag;
   }
-  $("#photoGrid").insertAdjacentHTML("beforeend", html);
-  if (!ph.items.length) $("#photoGrid").innerHTML = ph.album && !ph.filter && !features.photos.search() ? `<p class="muted">Dit album is nog leeg.</p>` : `<p class="muted">Nog geen foto's. Upload er een paar of importeer je Google Foto's.</p>`;
-  ph.loading = false;
+  if (beurt !== fotoBeurt) return false;
+  ph.items = rows; ph.done = done;
+  tekenFotos();
 }
 
 function showPhoto(i) {
@@ -768,8 +808,8 @@ async function uploadFiles(files) {
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
   $("#uploadStatus").textContent = `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
-  if (album) await api("/api/albums").then(fillAlbums).catch(() => {});
-  loadPhotos(true);
+  // Is er net iets anders aan het laden, dan haalt dat de nieuwe foto's misschien nog niet op: alles opnieuw.
+  if (await verversFotos().catch(() => false) === false) loadPhotos(true);
 }
 
 // De knoppen van het fotovenster: ook nodig als je een foto opent vanuit zoeken.
@@ -783,7 +823,7 @@ $("#pvDelete").onclick = async () => {
   const p = ph.lijst[ph.index];
   await api("/api/photos/" + p.id, { method: "DELETE" });
   $("#photoDlg").close();
-  if (loaded.fotos) loadPhotos(true);
+  if (await verversFotos().catch(() => false) === false) loadPhotos(true);
   if (!$("#tab-zoeken").hidden) features.zoeken.show();
 };
 document.addEventListener("keydown", (e) => {

@@ -32,6 +32,7 @@ import { passkeyRoutes } from "./security/passkeys.js";
 import { telefoonRoutes } from "./security/telefoon.js";
 import { pushRoutes } from "./push.js";
 import { meldingRoutes } from "./meldingen/routes.js";
+import { standRoutes } from "./stand.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
@@ -178,6 +179,7 @@ export async function buildApp() {
   await app.register(async (s) => telefoonRoutes(s));
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
+  await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => veiligheidRoutes(s));
   await app.register(async (s) => outboxRoutes(s));

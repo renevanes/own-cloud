@@ -1,0 +1,82 @@
+import { melding } from "./melding.js";
+
+const ELKE = 10_000, EVEN = 2_000;
+/** Per scherm: van welke onderdelen het iets laat zien (src/stand.ts). Verandert daar iets, dan haalt het scherm het opnieuw op. */
+const SCHERMEN = {
+  vandaag: ["mail", "agenda", "taken"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
+  taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"],
+};
+const DEEL = { contacten: "contacts" }; // het onderdeel heet anders dan het scherm
+
+/**
+ * Houdt het scherm dat je ziet vanzelf bij: elke tien seconden één klein verzoek of er iets veranderd is, en alleen dan de
+ * gegevens zelf. Ook meteen als je de app weer opent, van scherm wisselt of weer verbinding hebt. De knop haalt alles direct op.
+ */
+export function createVerversen({ api, ververs }, delen) {
+  const knoppen = [...document.querySelectorAll("[data-ververs]")];
+  /** gezien = de stand waarbij elk scherm voor het laatst is opgehaald. */
+  const gezien = {};
+  let stand = null, tab = null, bezig = null, straks, aangeraakt = 0, vinger = false;
+
+  const doe = (naam) => (ververs[naam] ?? delen[DEEL[naam] ?? naam].ververs)();
+  const nu = (naam) => stand && SCHERMEN[naam].map((o) => stand[o]).join();
+  const zichtbaar = () => !document.hidden && !document.querySelector("#app").hidden;
+  /** Niet onder je handen vandaan verversen: een venster open, je vinger op het scherm, of net getikt of getypt. */
+  const druk = () => vinger || Date.now() - aangeraakt < EVEN - 500 || !!document.querySelector("dialog:modal");
+
+  addEventListener("pointerdown", (e) => { vinger = e.pointerType === "touch"; aangeraakt = Date.now(); }, { capture: true, passive: true });
+  for (const soort of ["pointerup", "pointercancel"]) addEventListener(soort, () => { vinger = false; aangeraakt = Date.now(); }, { capture: true, passive: true });
+  addEventListener("keydown", () => { aangeraakt = Date.now(); }, { capture: true, passive: true });
+
+  async function haalStand() {
+    const vorige = stand;
+    stand = await api("/api/stand");
+    if (vorige && vorige.meldingen !== stand.meldingen) delen.meldingen.aantal();
+  }
+  async function bij() {
+    clearTimeout(straks);
+    const naam = tab, wil = SCHERMEN[naam] && nu(naam);
+    if (!wil || wil === gezien[naam] || !zichtbaar()) return;
+    if (!druk() && await doe(naam) !== false) gezien[naam] = wil;
+    else straks = setTimeout(() => kijk(false), EVEN);
+  }
+  /** Eén tegelijk. Zonder verbinding gebeurt er niets; de volgende keer lukt het weer. */
+  function kijk(vraag = true) {
+    if (!zichtbaar()) return;
+    return bezig ??= (async () => { try { if (vraag) await haalStand(); await bij(); } catch { /* straks weer */ } })().finally(() => { bezig = null; });
+  }
+
+  async function zelf() {
+    if (knoppen[0].classList.contains("draait")) return;
+    knoppen.forEach((k) => k.classList.add("draait"));
+    const naam = tab, klaar = new Promise((r) => setTimeout(r, 600)); // zo zie je dat er iets gebeurt
+    try {
+      await bezig; await haalStand();
+      const wil = SCHERMEN[naam] && nu(naam);
+      if (naam === "zoeken") await delen.zoeken.show(); else if (await doe(naam) !== false || await doe(naam) !== false) gezien[naam] = wil;
+      await klaar; melding("Alles is bijgewerkt.", null, 2000);
+    } catch (err) { melding(err.status ? err.message : "Geen verbinding met je cloud. Probeer het zo opnieuw."); }
+    finally { knoppen.forEach((k) => k.classList.remove("draait")); }
+  }
+  knoppen.forEach((k) => (k.onclick = zelf));
+
+  setInterval(kijk, ELKE);
+  document.addEventListener("visibilitychange", () => kijk());
+  addEventListener("online", () => kijk());
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") kijk(); });
+
+  return {
+    /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is het bij zodra dat klaar is; anders kijken we meteen. */
+    open(naam) {
+      const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";
+      tab = naam;
+      if (SCHERMEN[naam] && zelfLaden) gezien[naam] = nu(naam);
+      knoppen.forEach((k) => k.classList.toggle("weg", !SCHERMEN[naam] && naam !== "zoeken"));
+      aangeraakt = 0; vinger = false; // de tik op de knop van dit scherm telt niet als bezig zijn
+      Promise.resolve(bezig).then(() => kijk());
+    },
+  };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createVerversen };

@@ -129,7 +129,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
-  return { refresh, voegToe, aanpassen, show() { teken(); return refresh(); } };
+  return { refresh, ververs: refresh, voegToe, aanpassen, show() { teken(); return refresh(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

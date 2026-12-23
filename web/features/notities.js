@@ -80,7 +80,7 @@ export function createNotities({ api, esc }) {
   titel.oninput = tekst.oninput = typed;
   titel.onblur = tekst.onblur = () => save();
   titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
-  document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); else if (cur?.id && !dirty()) open(cur.id, true); else load(); });
+  document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); });
 
   function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : `Gewijzigd: ${datumTijd(n.gewijzigd)}`); paint(); }
   async function open(id, again = false) {
@@ -91,6 +91,9 @@ export function createNotities({ api, esc }) {
       edit(n);
     } catch (err) { if (again) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
   }
+
+  /** De lijst, en de open notitie als je er niet net in schrijft. */
+  async function ververs() { await load(); if (cur?.id && !dirty()) await open(cur.id, true); }
 
   const act = (fn) => async () => { try { await save(); await fn(); load(); } catch (err) { say(err.message); } };
   $("#notePin").onclick = act(async () => { const r = await api(`/api/notities/${cur.id}`, { method: "PATCH", body: { vast: !cur.vast } }); cur.vast = r.vast; say(r.vast ? "Staat nu bovenaan" : ""); paint(); });
@@ -114,6 +117,7 @@ export function createNotities({ api, esc }) {
       await load();
     },
     leave: () => save(),
+    ververs,
   };
 }
 
