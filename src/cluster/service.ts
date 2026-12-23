@@ -30,7 +30,9 @@ import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
 import { firewallRound, firewalls, protectable } from "./firewall.js";
-import { estimate, parseBudget, serverPrice, storeOfferId } from "./costs.js";
+import { estimate, serverPrice, storeOfferId } from "./costs.js";
+import type { AccountCosts } from "./adapters/types.js";
+import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 
 export interface NodeRow {
@@ -72,8 +74,12 @@ export class ClusterService {
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
   private storeBytes = new Map<string, { at: number; bytes: number | null }>();
-  /** Laatste kostenschatting tegen het budget (null: geen budget ingesteld). */
-  private costs: { total: number; complete: boolean; budget: number } | null = null;
+  /** Prijzen per formaat van de aanbieder zelf ("aanbieder/regio"), en verbruik en tegoed ("aanbieder/maand"). */
+  private livePrices = new Map<string, { at: number; prices: Record<string, number> }>();
+  private accounts = new Map<string, { at: number; costs: AccountCosts }>();
+  /** Laatste stand van de kosten (null: nog niet berekend). */
+  private costs: Stand | null = null;
+  private costsBusy: Promise<Stand> | null = null;
 
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
     this.keys = keysFor(cfg);
@@ -833,6 +839,8 @@ export class ClusterService {
             cur.placement = u.placement;
             up.run("cluster_policy", JSON.stringify(cur));
           }
+          // Wie het laatst een budget koos, telt: een ander bedrag in de beheerconsole vervangt dat uit de app.
+          if (u.settings?.budget_month !== undefined && u.settings.budget_month !== (this.getSetting("budget_month") ?? "")) this.db!.prepare("DELETE FROM settings WHERE key = 'cost_budget'").run();
           for (const [k, v] of Object.entries(u.settings ?? {})) up.run(k, v);
         })();
         await this.applyAdminConfig();
@@ -973,22 +981,32 @@ export class ClusterService {
       autoHeal: pol.autoHeal,
       update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, failed: u.failed?.version ? u.failed : null, running: !!u.running, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
-      costs: this.costs,
+      costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
       firewall: (() => { const f = firewalls(this); return protectable(this).map((n) => f[n.id]?.state ?? null); })(),
     };
   }
 
   /**
-   * Kostenschatting tegen het budget (instellingen budget_month en cost_servers van de beheerconsole; oudere consoles
-   * sturen ze niet, dan geen controle). Opslag: bytes in elke bucket × de lijstprijs van die aanbieder (zie costs.ts).
+   * Kosten bijwerken: een schatting (servers × maandprijs, bytes in elke bucket × de lijstprijs, zie costs.ts), plus wat de
+   * aanbieder zelf als verbruik en tegoed opgeeft als hij dat laat zien. src/kosten.ts maakt er budgetten en meldingen van.
    */
-  async refreshCosts() {
-    const budget = parseBudget(this.getSetting("budget_month") ?? "");
-    if (budget === null) { this.costs = null; return; }
+  async refreshCosts(vers = false) {
     let prices: Record<string, number> = {};
     try { prices = JSON.parse(this.getSetting("cost_servers") || "{}"); } catch { /* geen prijzen */ }
-    const servers = this.nodes("status IN ('provisioning','syncing','ready')").filter((n) => n.provider !== "manual")
-      .map((n) => ({ provider: n.provider, monthly: serverPrice(prices, n) }));
+    const nodes = this.nodes("status IN ('provisioning','syncing','ready')").filter((n) => n.provider !== "manual");
+    // Prijzen die de console niet kende: bij de aanbieder zelf vragen, hooguit eens per dag.
+    for (const n of nodes) {
+      const key = `${n.provider}/${n.region ?? ""}`, fields = this.cfg.providers[n.provider], a = getAdapter(n.provider);
+      if (serverPrice(prices, n) !== null || !n.region || !fields || !a?.servers) continue;
+      let p = this.livePrices.get(key);
+      if (!p || Date.now() - p.at > 864e5) {
+        const sizes = await a.servers.fetchSizes(fields as Record<string, string>, n.region).catch(() => null);
+        p = { at: sizes ? Date.now() : Date.now() - 864e5 + 3600e3, prices: sizes ? Object.fromEntries(sizes.filter((s) => s.monthly !== null).map((s) => [`${key}/${s.size}`, s.monthly!])) : p?.prices ?? {} };
+        this.livePrices.set(key, p);
+      }
+      prices = { ...p.prices, ...prices };
+    }
+    const servers = nodes.map((n) => ({ provider: n.provider, monthly: serverPrice(prices, n) }));
     const ids = adapters().filter((a) => a.storage).map((a) => a.id);
     const stores = [];
     for (const s of this.stores) {
@@ -998,11 +1016,41 @@ export class ClusterService {
         m = { at: Date.now(), bytes };
         this.storeBytes.set(s.name, m);
       }
-      const provider = storeOfferId(s.name, ids);
-      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: provider ? getAdapter(provider)?.storage?.pricePerGbMonth ?? null : null });
+      const provider = storeOfferId(s.name, ids), offer = provider ? getAdapter(provider)?.storage : undefined;
+      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null });
     }
-    const e = estimate(servers, stores, (id) => id);
-    this.costs = { total: e.total, complete: e.complete, budget };
+    const e = estimate(servers, stores, (id) => getAdapter(id)?.name ?? id);
+    const now = Date.now(), maand = new Date(now).toISOString().slice(0, 7);
+    const providers = await Promise.all(e.providers.map(async (p) => ({ ...p, ...(await this.accountCosts(p.id, maand, vers ? 60e3 : 3600e3)) })));
+    this.costs = { providers, total: e.total, complete: e.complete, sleeping: this.getSetting("cluster_mode") === "sleeping", at: now };
+    return this.costs;
+  }
+
+  /** Verbruik en tegoed bij een aanbieder, uit de cache zolang dat jonger is dan `maxAge`. Lukt het even niet, dan de vorige. */
+  private async accountCosts(id: string, maand: string, maxAge: number): Promise<AccountCosts> {
+    const lees = getAdapter(id)?.servers?.account, fields = this.cfg.providers[id];
+    if (!lees || !fields) return { spent: null, balance: null };
+    const key = `${id}/${maand}`, oud = this.accounts.get(key);
+    if (oud && Date.now() - oud.at < maxAge) return oud.costs;
+    const nu = await lees(fields as Record<string, string>, maand).catch(() => null);
+    const costs = { spent: nu?.spent ?? oud?.costs.spent ?? null, balance: nu?.balance ?? oud?.costs.balance ?? null };
+    this.accounts.set(key, { at: Date.now(), costs });
+    return costs;
+  }
+
+  /** Voor het scherm Kosten: de laatste stand, of nu opnieuw (hooguit eens per minuut). */
+  async kostenStand(vers: boolean): Promise<Stand | null> {
+    if (!this.costs || (vers && Date.now() - this.costs.at > 60e3)) {
+      this.costsBusy ??= this.refreshCosts(vers).finally(() => { this.costsBusy = null; });
+      await this.costsBusy.catch((e) => console.error("kosten:", (e as Error).message));
+    }
+    return this.costs;
+  }
+
+  /** Wat er in een afgelopen maand echt verbruikt is, bij alle aanbieders die dat laten zien. */
+  async kostenVerbruik(maand: string): Promise<number | null> {
+    const spent = (await Promise.all(Object.keys(this.cfg.providers).map((id) => this.accountCosts(id, maand, 0)))).map((x) => x.spent).filter((x) => x !== null);
+    return spent.length ? spent.reduce((a, b) => a + b, 0) : null;
   }
 
   async healthFix(action: string) {
@@ -1039,7 +1087,7 @@ export class ClusterService {
 
   /** Elk kwartier op de leider: controleren, veilige dingen zelf repareren, melden bij veranderingen. */
   async healthRound() {
-    await this.refreshCosts().catch((e) => { this.costs = null; console.error("kosten:", (e as Error).message); });
+    await this.refreshCosts().then((stand) => kostenRonde(stand)).catch((e) => console.error("kosten:", (e as Error).message));
     let checks = await health.runChecks(this.healthInfo());
     const auto: string[] = [];
     const info = this.healthInfo();

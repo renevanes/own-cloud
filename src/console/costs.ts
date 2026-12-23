@@ -49,7 +49,7 @@ export function compute(c: AdminConfig, st: { manifest: Manifest | null; live: a
     nodes.map((n) => ({ provider: n.provider, monthly: serverPrice(prices, n) })),
     c.stores.map((s) => {
       const provider = storeOfferId(s.name, ids);
-      return { name: s.name, provider, bytes: bytes[s.name] ?? null, pricePerGbMonth: offers.stores.find((o) => o.id === provider)?.pricePerGbMonth ?? null };
+      return { name: s.name, provider, bytes: bytes[s.name] ?? null, pricePerGbMonth: offers.stores.find((o) => o.id === provider)?.pricePerGbMonth ?? null, step: offers.stores.find((o) => o.id === provider)?.priceStep ?? null };
     }),
     offers.nameOf,
   );

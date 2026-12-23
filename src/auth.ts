@@ -228,7 +228,7 @@ export function authRoutes(app: FastifyInstance) {
   app.get("/api/me", { preHandler: requireAuth }, async (req) => {
     const u = getUser(uid(req))!;
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: u.owner || getSetting("cost_show_users") === "1", sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

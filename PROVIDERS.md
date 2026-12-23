@@ -119,20 +119,28 @@ in de app `Costs.java`):
 
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
-  opgehaald. Geen prijs (UpCloud, Exoscale): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
+  opgehaald. Ontbreekt die, dan vraagt de leider hem zelf op, hooguit eens per dag. UpCloud geeft centen per uur (`/price`);
+  een maand is hooguit 672 uur. Geen prijs (Exoscale, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
-  `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). Oude versies bij
-  versiebeheer en het basisbedrag van een abonnement (Hetzner, UpCloud) tellen niet mee.
+  `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). UpCloud rekent per
+  aangebroken 250 GB (`storage.priceStep`); alle opslag daar telt als één instantie. Oude versies bij versiebeheer en het
+  basisbedrag van een abonnement (Hetzner) tellen niet mee.
 - **Niet meegeteld**: uitgaand verkeer (bij gewoon gebruik klein en vaak inbegrepen), btw-verschillen (Hetzner geeft
   serverprijzen inclusief btw, de rest exclusief), DNS en mail-relay.
-- **Bron**: altijd `"geschat"`. Een rekening-API van een aanbieder (`"aanbieder"`) gebruiken we pas als die
-  nagekeken en alleen-lezen is; dat is nu bij geen enkele aanbieder zo.
+- **Verbruik en tegoed**: `servers.account` leest wat het account deze maand echt verbruikte en welk tegoed er nog is
+  (alleen lezen, hooguit eens per uur). Nu alleen UpCloud: `/account` (`credits`, in centen) en
+  `/account/billing/summary/<jaar-maand>`. Het geldt voor het hele account.
 
-Het budget gaat met de andere instellingen naar het cluster (`budget_month`, en `cost_servers` met de maandprijs per
-`aanbieder/regio/formaat`). De leider rekent elk kwartier hetzelfde uit en zet de controle **Kosten** op "let op" als
-de schatting boven het budget komt; dan krijg je één melding per mail (zoals bij elke controle die slechter wordt).
-Oudere servers bewaren die instellingen alleen en doen er niets mee.
+**In de app** (Meer, *Kosten*; `src/kosten.ts`, `web/features/kosten.js`) komt daar een laag bovenop: vaste kosten die de
+eigenaar zelf invult, een budget voor de cloud en per gebruiker, de verdeling per gebruiker (servers en vaste kosten gelijk,
+opslag naar wat ieder bewaart) en de afgelopen maanden. De leider kijkt elk kwartier. Bij 80% van het budget, erboven, en bij
+een tegoed voor minder dan 14 en minder dan 4 dagen komt er één bericht per maand in het postvak, en een aandachtspunt in
+Gezondheid. Er wordt nooit iets geblokkeerd. Gebruikers zien hun deel alleen als de eigenaar dat aanzet.
+
+Het budget van de beheerconsole gaat met de andere instellingen naar het cluster (`budget_month`, en `cost_servers` met de
+maandprijs per `aanbieder/regio/formaat`). Een budget uit de app (`cost_budget`) gaat voor, tot je in de console een ander
+bedrag kiest. De console toont alleen zijn eigen budget.
 
 Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 
@@ -142,7 +150,7 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 | Hetzner | onbekend: vast basisbedrag per maand met 1 TB opslag en 1 TB verkeer, daarboven per TB-uur; het bedrag staat niet leesbaar op de pagina | [hetzner.com/storage/object-storage](https://www.hetzner.com/storage/object-storage/) |
 | Exoscale | onbekend: de prijs wordt op de pagina met JavaScript geladen (prijzen zijn excl. btw) | [exoscale.com/pricing](https://www.exoscale.com/pricing/) |
 | OVHcloud | onbekend: prijslijst niet op te halen | [ovhcloud.com/nl/public-cloud/prices](https://www.ovhcloud.com/nl/public-cloud/prices/) |
-| UpCloud | onbekend: per instantie in stappen van 250 GB; prijslijst niet op te halen | [upcloud.com/pricing](https://upcloud.com/pricing/) |
+| UpCloud | € 5 per aangebroken 250 GB (`priceStep`, nagekeken op 23-12-2026) | [upcloud.com/pricing](https://upcloud.com/pricing/) |
 | Eigen opslag | onbekend (geen aanbieder) | |
 
 Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceInfo` met datum en bron).
@@ -206,7 +214,7 @@ Wat elke controle gebruikt (allemaal GET):
 |---|---|---|
 | Hetzner | `/v1/servers`, `/v1/server_types`, `/v1/zones?name=` | rechten: een token is "lezen" of "lezen en schrijven", dat laat de API niet zien |
 | Scaleway | `instance/v1/zones/nl-ams-1/servers` en `/products/servers`, `domain/v2beta1/dns-zones`; met toegangssleutel IAM: `api-keys/{sleutel}` → `users/{id}` (eigenaar = alles) of `applications/{id}` → `groups` → `policies` → `rules` (permission sets `InstancesFullAccess` / `DomainsDNSFullAccess` / `AllProductsFullAccess`) | rechten zonder toegangssleutel (de console zoekt hem bij Scaleway-opslag met dezelfde geheime sleutel), of als de sleutel IAM niet mag lezen |
-| UpCloud | `/1.3/account`, `/1.3/server`, `/1.3/plan` | rechten (API-tokens hebben altijd API-toegang; wat ze mogen laat de API niet zien) |
+| UpCloud | `/1.3/account`, `/1.3/server`, `/1.3/plan`, `/1.3/price`, `/1.3/account/billing/summary/<maand>` | rechten (API-tokens hebben altijd API-toegang; wat ze mogen laat de API niet zien) |
 | Exoscale | `/v2/instance`, `/v2/instance-type`, `/v2/dns-domain`, `/v2/api-key/{sleutel}` → `/v2/iam-role/{id}` (policy per dienst `compute`/`dns`: allow, deny of rules) | rechten bij een rol met eigen regels (CEL), of als de sleutel IAM niet mag lezen; een nog niet aangemaakte zone |
 | OVHcloud | `/auth/time`, `/auth/currentCredential` (status en rechtenregels van de sleutel), `/cloud/project/{id}`, `…/instance`, `…/flavor?region=GRA11`, `/domain/zone/{zone}` | niets: de rechten staan in de sleutel zelf |
 | deSEC | `/domains/`, `/domains/{zone}/` | rechten: wat een token mag schrijven ziet alleen een token met beheerrechten; een nog niet toegevoegd domein |
