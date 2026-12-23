@@ -120,10 +120,6 @@ export function tokenUser(token: string | undefined): number | null {
   return id;
 }
 
-export function verifyToken(token: string | undefined): boolean {
-  return tokenUser(token) !== null;
-}
-
 export function tokenFrom(req: FastifyRequest): string | undefined {
   const h = req.headers.authorization;
   if (h?.startsWith("Bearer ")) return h.slice(7);

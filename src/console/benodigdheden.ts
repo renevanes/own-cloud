@@ -379,7 +379,6 @@ export const SCW_RULES = (org: string) => [
   { permission_set_names: ["ProjectManager", "IAMManager"], organization_id: org },
   { permission_set_names: ["InstancesFullAccess", "ObjectStorageFullAccess", "TransactionalEmailFullAccess"], organization_id: org },
 ];
-export const SCW_IAM_URL = "https://console.scaleway.com/iam/api-keys";
 
 /** Hebben de regels van de policy (GET /iam/v1alpha1/rules) alle rechten, voor de hele organisatie? */
 function rulesOk(rules: any[], org: string) {
