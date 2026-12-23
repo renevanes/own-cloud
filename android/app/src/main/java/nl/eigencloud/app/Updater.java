@@ -244,7 +244,7 @@ final class Updater {
         UpdateStand zien = s != null ? s : rust(c);
         if (zien == null) Notify.cancel(c, Notify.ID_UPDATE);
         else {
-            Notification.Builder b = Notify.builder(c, Notify.UPDATE).setContentTitle(zien.titel()).setContentText(zien.tekst())
+            Notification.Builder b = Notify.builder(c, Notify.UPDATE).setContentTitle(Taal.t(c, zien.titel())).setContentText(Taal.t(c, zien.tekst()))
                     .setContentIntent(Notify.openApp(c, "#instellingen/telefoon", 3)).setOnlyAlertOnce(true)
                     .setProgress(100, zien.procent, zien.fase.equals(UpdateStand.INSTALLEREN)).setOngoing(zien.bezig()).setAutoCancel(!zien.bezig());
             // Valt de app onderweg weg, dan blijft er geen melding staan die nooit verder gaat.
