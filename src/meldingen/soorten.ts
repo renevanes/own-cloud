@@ -55,6 +55,7 @@ registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand dee
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });
 registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt." });
+registreerSoort({ id: "veilig.nieuw", onderdeel: "cloud", naam: "Bericht over je beveiliging", uitleg: "Er is ingelogd op een nieuw apparaat of een nieuwe plek, of je beveiliging is gewijzigd. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true } });
 registreerSoort({ id: "cloud.opslag", onderdeel: "cloud", naam: "Je opslag raakt vol", uitleg: "Als je meer dan 90 procent van je ruimte gebruikt." });
 registreerSoort({ id: "cloud.import", onderdeel: "cloud", naam: "Overstappen is klaar", uitleg: "Je gegevens van Google staan erin, of er ging iets mis." });
 registreerSoort({ id: "cloud.samenvatting", onderdeel: "cloud", naam: "Samenvatting na stille uren", uitleg: "Wat er binnenkwam terwijl het stil was, in één bericht.", standaard: { lijst: false } });

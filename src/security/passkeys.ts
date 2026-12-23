@@ -5,6 +5,8 @@ import { config } from "../config.js";
 import { createToken, passwordHashOf, requireAuth, setSessionCookie, uid, verifyPassword } from "../auth.js";
 import { getUser } from "../users.js";
 import { secondFactor } from "./account.js";
+import { strafpunt } from "./blokkade.js";
+import { ingelogd, noteer } from "./logboek.js";
 import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
@@ -101,7 +103,7 @@ export function passkeyRoutes(app: FastifyInstance) {
     checkClient(clientData, "webauthn.get", b.challenge, rp);
     const count = checkAuthData(authData, rp);
     const row = db.prepare("SELECT id,user_id,public_key,alg,sign_count FROM passkeys WHERE id = ?").get(b.id) as { id: string; user_id: number; public_key: string; alg: number; sign_count: number } | undefined;
-    const fail = () => reply.code(401).send({ error: "Deze passkey is niet (meer) bekend bij je cloud. Log in met je wachtwoord." });
+    const fail = () => (strafpunt(req.ip, 1, `passkey|${b.id}`), reply).code(401).send({ error: "Deze passkey is niet (meer) bekend bij je cloud. Log in met je wachtwoord." });
     if (!row) return fail();
     if (b.userHandle && b.userHandle !== b64u(Buffer.from(String(row.user_id)))) return fail();
     const signed = Buffer.concat([authData, crypto.createHash("sha256").update(clientData).digest()]);
@@ -112,6 +114,7 @@ export function passkeyRoutes(app: FastifyInstance) {
     if (!runtime.featuresBlocked()) db.prepare("UPDATE passkeys SET sign_count = ?, last_used = ? WHERE id = ?").run(count, Date.now(), row.id);
     const token = createToken(user, `Passkey · ${String(req.headers["user-agent"] ?? "Browser of app")}`);
     setSessionCookie(reply, token);
+    ingelogd(user.id, { ip: req.ip, ua: req.headers["user-agent"], sessie: token.split(".")[2], hoe: "Met een passkey" });
     return { token };
   });
 
@@ -166,12 +169,14 @@ export function passkeyRoutes(app: FastifyInstance) {
       const r = db.prepare("INSERT OR IGNORE INTO passkeys (id,user_id,public_key,alg,sign_count,label,created) VALUES (?,?,?,?,?,?,?)")
         .run(b64u(credId), id, spki.toString("base64"), b.alg, count, label, Date.now());
       if (!r.changes) return reply.code(409).send({ error: "Deze passkey is al toegevoegd" });
+      noteer(id, "passkey-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: label });
       return { ok: true, passkeys: list(id) };
     });
 
     s.delete<{ Params: { id: string } }>("/api/security/passkeys/:id", async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const r = db.prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
       if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
+      noteer(uid(req), "passkey-weg", { ip: req.ip, ua: req.headers["user-agent"] });
       return { ok: true, passkeys: list(uid(req)) };
     });
   });

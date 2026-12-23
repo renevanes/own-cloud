@@ -5,7 +5,7 @@ import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import "./db.js";
-import { authRoutes, requireAuth, requireOwner } from "./auth.js";
+import { authRoutes, requireAuth, requireOwner, tokenFrom, tokenUser } from "./auth.js";
 import { mailRoutes } from "./mail/routes.js";
 import { calendarRoutes } from "./calendar/routes.js";
 import { photoRoutes } from "./photos/routes.js";
@@ -30,8 +30,11 @@ import { pushRoutes } from "./push.js";
 import { meldingRoutes } from "./meldingen/routes.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { foutenRoutes } from "./fouten.js";
+import { installBlokkade } from "./security/blokkade.js";
+import { veiligheidRoutes } from "./security/veiligheid.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
+import { adressenRoutes } from "./mail/adressen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
@@ -67,6 +70,8 @@ export async function buildApp() {
     return png ? reply.type("image/png").header("Cache-Control", "public, max-age=86400").send(png) : reply.code(404).send();
   });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
+
+  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
   app.addHook("onRequest", async (req, reply) => {
@@ -111,6 +116,9 @@ export async function buildApp() {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("X-Frame-Options", "SAMEORIGIN");
+    // Andere sites kunnen het venster van je cloud niet besturen, en je cloud vraagt nooit om camera, microfoon of locatie.
+    reply.header("Cross-Origin-Opener-Policy", "same-origin");
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()");
     // Een privécloud hoort niet in zoekmachines; en eenmaal via HTTPS bezocht, altijd via HTTPS.
     reply.header("X-Robots-Tag", "noindex, nofollow");
     if (process.env.NODE_ENV === "production") reply.header("Strict-Transport-Security", "max-age=31536000");
@@ -139,8 +147,10 @@ export async function buildApp() {
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
+  await app.register(async (s) => veiligheidRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
+  await app.register(async (s) => adressenRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));

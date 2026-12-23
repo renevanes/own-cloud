@@ -1,0 +1,89 @@
+import crypto from "node:crypto";
+import net from "node:net";
+import { config } from "../config.js";
+import { db } from "../db.js";
+import { runtime } from "../cluster/runtime.js";
+import { visitorKey } from "../net.js";
+
+/**
+ * Beveiligingslogboek: wie er inlogde, wat er aan de beveiliging veranderde en welke pogingen mislukten. Iedereen ziet zijn
+ * eigen regels. Een nieuw apparaat of een nieuw netwerk geeft ook een bericht in je eigen postvak en een melding ("veilig.nieuw",
+ * src/meldingen). Dit logboek mag inloggen nooit tegenhouden: gaat het schrijven mis, dan gaat de rest gewoon door.
+ */
+export const VEILIG_FEATURE = "veilig-v1";
+export const KEEP_MS = 180 * 864e5;
+/** Mislukte pogingen hebben hun eigen maximum: wie blijft proberen, duwt de belangrijke regels er niet uit. */
+export const MAX_ROWS = 300, MAX_FAILED = 100;
+
+export type Soort = "login" | "nieuw" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg"
+  | "app-bij" | "app-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht";
+export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
+
+/** "Chrome op Windows" in plaats van de lange naam die een browser over zichzelf opgeeft. */
+export function apparaat(ua: string | undefined): string {
+  const s = String(ua ?? "").replace(/^Passkey · /, "").trim();
+  const os = /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Android/.test(s) ? "Android" : /Windows/.test(s) ? "Windows" : /Mac OS X|Macintosh/.test(s) ? "Mac" : /CrOS/.test(s) ? "Chromebook" : /Linux/.test(s) ? "Linux" : "";
+  const app = /Edg(e|A|iOS)?\//.test(s) ? "Edge" : /OPR\//.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet" : /Firefox|FxiOS/.test(s) ? "Firefox" : /Chrome|CriOS/.test(s) ? "Chrome" : /Safari/.test(s) && os ? "Safari" : "";
+  if (app) return os ? `${app} op ${os}` : app;
+  // Geen browser: de naam zelf, bijvoorbeeld van onze eigen app.
+  return s.replace(/[^\p{L}\p{N} .,()_/+-]/gu, "").slice(0, 60) || "Onbekend apparaat";
+}
+
+/** Het netwerk waar een adres bij hoort; een telefoon krijgt binnen hetzelfde netwerk vaak een ander adres. */
+export function netwerk(ip: string): string {
+  const v4 = ip.replace(/^::ffff:(?=\d+\.)/i, "");
+  return net.isIPv4(v4) ? v4.split(".").slice(0, 2).join(".") : visitorKey(ip).split(":").slice(0, 3).join(":");
+}
+
+const uit = () => runtime.enabled && (!runtime.isLeader() || !!runtime.featuresBlocked() || runtime.featureMissing(VEILIG_FEATURE));
+
+export function noteer(userId: number, soort: Soort, o: { ip?: string; ua?: string; detail?: string } = {}, now = Date.now()) {
+  if (uit()) return;
+  try {
+    const ip = o.ip ?? "", naam = o.ua === undefined ? "" : apparaat(o.ua);
+    // Mislukte pogingen vanaf één adres zijn per uur één regel.
+    const id = soort === "mislukt" ? crypto.createHash("sha256").update(`${userId}|${visitorKey(ip)}|${Math.floor(now / 3600e3)}`).digest("hex").slice(0, 32) : crypto.randomBytes(16).toString("hex");
+    db.transaction(() => {
+      db.prepare(`INSERT INTO security_events (id,user_id,at,soort,ip,apparaat,detail,aantal) VALUES (?,?,?,?,?,?,?,1)
+        ON CONFLICT(id) DO UPDATE SET at=excluded.at, aantal=aantal+1`).run(id, userId, now, soort, ip.slice(0, 64), naam, (o.detail ?? "").slice(0, 200));
+      const mislukt = soort === "mislukt" ? "=" : "!=";
+      db.prepare(`DELETE FROM security_events WHERE user_id=? AND soort${mislukt}'mislukt' AND (at<? OR id IN (SELECT id FROM security_events WHERE user_id=? AND soort${mislukt}'mislukt' ORDER BY at DESC, id LIMIT -1 OFFSET ?))`)
+        .run(userId, now - KEEP_MS, userId, soort === "mislukt" ? MAX_FAILED : MAX_ROWS);
+    })();
+  } catch (e) { console.error("beveiligingslogboek:", (e as Error).message); }
+}
+
+export const regels = (userId: number, limit = 100) =>
+  db.prepare("SELECT id,at,soort,ip,apparaat,detail,aantal FROM security_events WHERE user_id=? ORDER BY at DESC, id LIMIT ?").all(userId, limit) as Regel[];
+
+/**
+ * Er is ingelogd. Nieuw = dit soort apparaat of dit netwerk is nog nooit gezien bij deze gebruiker. Is er nog niets om mee
+ * te vergelijken (het eerste apparaat), dan is er ook niets om voor te waarschuwen. `sessie` is de sessie die net gemaakt is.
+ */
+export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: string; hoe?: string }, now = Date.now()) {
+  if (uit()) return;
+  try {
+    const naam = apparaat(o.ua), hier = netwerk(o.ip);
+    const eerder = db.prepare("SELECT ip,apparaat FROM security_events WHERE user_id=? AND soort IN ('login','nieuw')").all(userId) as { ip: string; apparaat: string }[];
+    const sessies = db.prepare("SELECT label FROM auth_sessions WHERE user_id=? AND id!=?").pluck().all(userId, o.sessie ?? "") as string[];
+    const bekend = eerder.some((r) => r.apparaat === naam) || sessies.some((l) => apparaat(l) === naam);
+    const anders = eerder.length > 0 && !eerder.some((r) => netwerk(r.ip) === hier);
+    const nieuw = (eerder.length > 0 || sessies.length > 0) && (!bekend || anders);
+    noteer(userId, nieuw ? "nieuw" : "login", { ip: o.ip, ua: o.ua, detail: o.hoe }, now);
+    if (nieuw) waarschuw(userId, `${bekend ? "Ingelogd vanaf een nieuwe plek" : "Nieuw apparaat ingelogd"}: ${naam}`, `Er is ingelogd op je cloud met ${naam}, vanaf het adres ${o.ip}.`, now);
+  } catch (e) { console.error("beveiligingslogboek:", (e as Error).message); }
+}
+
+/** Bericht in je eigen postvak. Gaat nooit naar buiten, ook niet als mail naar buiten open staat. */
+export function waarschuw(userId: number, onderwerp: string, wat: string, now = Date.now()) {
+  if (uit()) return;
+  void (async () => {
+    const { getUser } = await import("../users.js"), { compose } = await import("../mail/send.js"), { storeRawMessage } = await import("../mail/store.js");
+    const { meld } = await import("../meldingen/index.js"), { mailEvents } = await import("../mail/events.js");
+    const user = getUser(userId);
+    if (!user?.address) return;
+    const tijd = new Date(now).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
+    const raw = await compose({ to: [user.address], subject: onderwerp, text: `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.\n` } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
+    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now); mailEvents.emit("new", [userId]); }
+  })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
+}

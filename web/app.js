@@ -349,6 +349,7 @@ async function openMessage(id) {
     <div class="actions">
       <button class="ghost back" data-act="back">${icoon("links")}Terug</button>
       <button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>
+      ${m.has_others ? `<button class="ghost" data-act="replyAll" title="Allen beantwoorden" aria-label="Allen beantwoorden">${icoon("allen")}Allen</button>` : ""}
       <button class="ghost" data-act="forward">${icoon("doorsturen")}Doorsturen</button>
       <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
       ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
@@ -394,8 +395,12 @@ async function openMessage(id) {
     if (!act) return;
     if (act === "back" && mail.vanZoeken) { $("#tab-mail").classList.remove("reading"); return history.back(); }
     if (act === "back") { $("#tab-mail").classList.remove("reading"); return; }
-    if (act === "reply") return openCompose({ to: m.from_addr, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
-    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}` });
+    if (act === "reply" || act === "replyAll") {
+      const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
+      if (!wie) return;
+      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
+    }
+    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;
     if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
@@ -904,7 +909,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -938,7 +943,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}

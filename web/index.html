@@ -532,8 +532,9 @@
   <dialog id="composeDlg" class="dlg">
     <form id="composeForm" method="dialog">
       <h3>Nieuw bericht</h3>
-      <input name="to" placeholder="Aan (komma's tussen adressen)" required>
-      <input name="cc" placeholder="Cc">
+      <div class="aan-rij"><input name="to" placeholder="Aan" aria-label="Aan, met komma's tussen adressen" autocomplete="off" required><button type="button" class="ghost" id="ccOpen">Cc en Bcc</button></div>
+      <input name="cc" placeholder="Cc" aria-label="Cc" autocomplete="off" hidden>
+      <input name="bcc" placeholder="Bcc: de anderen zien dit adres niet" aria-label="Bcc" autocomplete="off" hidden>
       <input name="subject" placeholder="Onderwerp">
       <textarea name="text" rows="12" placeholder="Bericht"></textarea>
       <input type="file" name="files" multiple>

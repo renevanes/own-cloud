@@ -8,6 +8,7 @@ import { ensureLocal } from "../blobs.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
+import { hasOthers } from "./adressen.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
@@ -69,6 +70,7 @@ export function mailRoutes(app: FastifyInstance) {
     try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
     const attachments = db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id);
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me);
+    msg.has_others = hasOthers(msg as unknown as Parameters<typeof hasOthers>[0], me);
     delete msg.raw_path;
     delete msg.user_id;
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;

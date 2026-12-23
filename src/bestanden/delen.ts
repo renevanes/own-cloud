@@ -13,6 +13,7 @@ import { hashPassword, requireAuth, uid, verifyPassword } from "../auth.js";
 import { getUser } from "../users.js";
 import { integer, object, string } from "../apiContract.js";
 import { visitorKey } from "../net.js";
+import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
 import { meld } from "../meldingen/index.js";
@@ -167,7 +168,7 @@ export async function linkRoutes(app: FastifyInstance) {
     const { link } = find(req);
     if (link.password_hash) {
       checkRateLimit(`deelslot:${visitorKey(req.ip)}`, 10); checkRateLimit(`deelslot:${link.id}`, 50, 3600_000);
-      if (!verifyPassword(String(req.body?.wachtwoord ?? "").slice(0, 200), link.password_hash)) return ask(reply, true);
+      if (!verifyPassword(String(req.body?.wachtwoord ?? "").slice(0, 200), link.password_hash)) { strafpunt(req.ip, 1, `link|${link.id}|${req.body?.wachtwoord ?? ""}`); return ask(reply, true); }
       const until = Math.min(link.expires, Date.now() + 864e5);
       reply.setCookie(cookieName(link), proof(link, until), { path: `/d/${req.params.token}`, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(until) });
     }
