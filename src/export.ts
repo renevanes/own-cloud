@@ -31,6 +31,7 @@ const selections = {
   rules: "SELECT * FROM mail_rules WHERE user_id=?",
   ruleDetails: "SELECT * FROM mail_rule_extra WHERE user_id=?",
   labels: "SELECT * FROM mail_labels WHERE user_id=?",
+  mailTemplates: "SELECT value FROM settings WHERE key='mail_templates:' || CAST(? AS INTEGER)",
   mailPreferences: "SELECT * FROM mail_prefs WHERE user_id=?",
   snoozed: "SELECT * FROM mail_snooze WHERE user_id=?",
   invitations: "SELECT * FROM mail_invites WHERE user_id=?",

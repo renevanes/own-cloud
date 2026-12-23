@@ -1,4 +1,6 @@
 import { renderRules } from "./regels.js";
+import { createEditor } from "./opmaak.js";
+import { createSjablonen } from "./sjablonen.js";
 import { icoon } from "/shared/iconen.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -50,6 +52,8 @@ function suggestAddresses(input, { api, esc }) {
 export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
+  const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
+  const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.textContent = "Vaste antwoorden"; fixed.onclick = sjablonen.show; $("#composeTools").prepend(fixed);
   let fetching = Promise.resolve(), opened = 0;
   let draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
@@ -61,7 +65,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     const files = [...form.elements.files.files];
     if (files.reduce((n, f) => n + f.size, 0) + savedAttachments.reduce((n, a) => n + sizeOf(a), 0) > MAX) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
     const attachments = [...savedAttachments, ...await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })))];
-    return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, text: form.elements.text.value,
+    return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, ...editor.content(),
       replyToId: Number(form.elements.replyToId.value) || undefined, attachments };
   }
   function showCopies(on) { for (const name of ["cc", "bcc"]) form.elements[name].hidden = !on; $("#ccOpen").hidden = on; }
@@ -145,8 +149,8 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   });
   // Enter in Aan, Cc of Onderwerp gaat naar het volgende veld; versturen doe je bewust met de knop.
   form.addEventListener("keydown", (e) => {
-    const order = ["to", "cc", "bcc", "subject", "text"].filter((name) => !form.elements[name].hidden), i = order.indexOf(e.target.name);
-    if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented && i >= 0 && i < order.length - 1) { e.preventDefault(); form.elements[order[i + 1]].focus(); }
+    const order = ["to", "cc", "bcc", "subject", "text"].filter((name) => name === "text" || !form.elements[name].hidden), i = order.indexOf(e.target.name);
+    if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented && i >= 0 && i < order.length - 1) { e.preventDefault(); if (order[i + 1] === "text") editor.focus(); else form.elements[order[i + 1]].focus(); }
   });
   async function render(kind) {
     panel.innerHTML = `<div class="row"><h2 class="grow">${({ drafts: "Concepten", outbox: "Postvak uit", rules: "Mailregels" })[kind]}</h2><button class="ghost" data-close>Sluiten</button></div><div id="mailToolBody">Laden…</div><p class="error" id="mailToolError" role="status"></p>`;
@@ -181,11 +185,12 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     // Een bewaard concept heeft zijn handtekening al.
     const sign = pre.draftId ? "" : await signature();
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
-    for (const key of ["to", "cc", "bcc", "subject", "text", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
-    if (sign) form.elements.text.value = sign + form.elements.text.value;
+    for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
+    editor.set(sign + (pre.text ?? ""), pre.html);
     showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
-    summary(); say(""); dialog.showModal(); if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
-    (split(form.elements.to.value).length ? form.elements.text : form.elements.to).focus();
+    summary(); say(""); dialog.showModal();
+    if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
+    if (split(form.elements.to.value).length) editor.focus(!pre.draftId); else form.elements.to.focus();
     const mine = ++opened; fetching = pre.forward?.length ? fetchAttachments(pre.forward, () => mine === opened && dialog.open) : Promise.resolve();
     fetching.catch((err) => { if (mine === opened) say(err.message); });
   }

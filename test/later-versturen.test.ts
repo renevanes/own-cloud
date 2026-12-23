@@ -61,3 +61,11 @@ test("niet naar buiten als dat dicht is, niet verder dan een jaar en niet onbepe
   for (let i = 0; i < 50; i++) await ok("POST", "/api/mail/later", { to: ["lid@huis.test"], subject: `${i}`, text: "x", sendAt });
   assert.equal((await call("POST", "/api/mail/later", { to: ["lid@huis.test"], subject: "x", text: "x", sendAt })).statusCode, 429);
 });
+
+test("vaste antwoorden: bewaren, zelfde naam vervangt, per gebruiker", async () => {
+  await ok("POST", "/api/mail/templates", { name: "Groet", text: "Dag" }); await ok("POST", "/api/mail/templates", { name: " groet ", text: "Hoi", html: "<b>Hoi</b>" });
+  const [t, ...rest] = await ok("GET", "/api/mail/templates"); assert.deepEqual([t.name, t.text, t.html, rest.length], ["groet", "Hoi", "<b>Hoi</b>", 0]);
+  assert.deepEqual(await ok("GET", "/api/mail/templates", undefined, lid), []);
+  await ok("DELETE", `/api/mail/templates/${t.id}`, undefined, lid); assert.equal((await ok("GET", "/api/mail/templates")).length, 1);
+  await ok("DELETE", `/api/mail/templates/${t.id}`); assert.deepEqual(await ok("GET", "/api/mail/templates"), []);
+});

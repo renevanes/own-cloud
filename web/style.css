@@ -409,6 +409,13 @@ input[type=search]:focus { background-color: var(--panel); }
 .selectie-balk button { padding: 8px; }
 .messages li.gekozen { background: var(--accent-soft); }
 .messages li.gekozen .ava { background: var(--accent); color: var(--accent-ink); }
+.opmaak-balk { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; margin: -4px 0; }
+.opmaak-balk button { padding: 6px 9px; font-size: 14px; }
+.opmaak-balk button[aria-pressed="true"] { background: var(--accent-soft); }
+.opmaak-knoppen { display: inline-flex; }
+.opmaak-vak { height: min(280px, 36vh); overflow-y: auto; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }
+.opmaak-vak ul, .opmaak-vak ol { margin: 4px 0; padding-left: 22px; }
+.opmaak-vak a { color: var(--accent); }
 .aan-rij { display: flex; gap: 6px; align-items: center; }
 .aan-rij input { flex: 1; min-width: 0; }
 .aan-rij button { white-space: nowrap; }

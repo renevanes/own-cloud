@@ -443,3 +443,22 @@ test("versturen ongedaan maken, en een bericht later versturen en weer aanpassen
   await page.locator("[data-concept]").click(); await expect(f.locator("[name=subject]")).toHaveValue("Te snel");
   expect((await (await page.request.get("/api/mail/outbox")).json()).length).toBe(0);
 });
+
+test("opmaak en vaste antwoorden: vet en links gaan mee, plakken en concepten blijven veilig", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const f = page.locator("#composeForm"), vak = page.locator(".opmaak-vak");
+  await page.locator("#composeFab").click(); await f.locator("[name=to]").fill("owner@browser.test"); await f.locator("[name=subject]").fill("Opgemaakt"); await f.locator("textarea").fill("Dag allemaal");
+  await page.getByRole("button", { name: "Vaste antwoorden" }).click(); await page.locator("#sjabloonDlg [name=name]").fill("Groet"); await page.locator("#sjabloonDlg button.primary").click(); await expect(page.locator("#sjabloonDlg")).toBeHidden();
+  await f.locator("textarea").fill(""); await page.getByRole("button", { name: "Vaste antwoorden" }).click(); await page.locator("#sjabloonDlg [data-use]").click(); await expect(f.locator("textarea")).toHaveValue("Dag allemaal");
+  await page.getByRole("button", { name: "Opmaak", exact: true }).click(); await expect(vak).toHaveText("Dag allemaal");
+  await vak.press("ControlOrMeta+a"); await page.getByRole("button", { name: "Vet" }).click(); await expect(vak.locator("b")).toHaveText("Dag allemaal");
+  if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/opmaak.png` }); }
+  await vak.press("End"); await page.keyboard.press("Enter");
+  await vak.evaluate((el) => { const d = new DataTransfer(); d.setData("text/html", '<img src=x onerror="window.plakXss=1"><script>window.plakXss=1</script><a href="javascript:alert(1)" onclick="window.plakXss=1">fout</a> <a href="https://goed.test/" style="color:red">goed</a>'); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); });
+  await expect(vak.locator("a")).toHaveCount(1); await expect(vak.locator("img, script, [style], [onclick]")).toHaveCount(0);
+  await page.locator("#saveDraft").click(); await expect(page.locator("#composeError")).toHaveText("Concept bewaard.");
+  const draft = (await (await page.request.get("/api/mail/drafts")).json())[0].mail;
+  expect(draft.text).toMatch(/^Dag allemaal\nfout goed \(https:\/\/goed\.test\/\)\s*$/); expect(draft.html).toContain("<b>Dag allemaal</b>"); expect(draft.html).not.toMatch(/javascript|onerror|style=/);
+  await page.locator("#sendBtn").click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(vak.locator("b").first()).toHaveText("Dag allemaal");
+  expect(await page.evaluate(() => (window as any).plakXss)).toBeUndefined();
+});
