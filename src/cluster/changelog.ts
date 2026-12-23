@@ -244,6 +244,7 @@ export const BLOB_COLUMNS: Record<string, string[]> = {
   mail_outbox: ["raw_path"],
   files: ["path"],
   import_chunks: ["path"],
+  kluis_delen: ["path"],
 };
 
 export function blobRefs(e: Entry): string[] {

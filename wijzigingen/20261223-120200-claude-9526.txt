@@ -1,0 +1,2 @@
+Nieuw: een kluis voor gevoelige bestanden en notities. Alles wordt op je eigen apparaat versleuteld, zodat je server het niet kan lezen. Je vindt hem bij Meer.
+Op de telefoon open je de kluis met je vingerafdruk. Bewaar je wachtwoord en herstelcode goed: zonder een van die twee kan niemand de inhoud terughalen.

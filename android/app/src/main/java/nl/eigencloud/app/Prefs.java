@@ -34,6 +34,8 @@ final class Prefs {
     static final String DIENST_OWN_NAME = "dienst.own.name";
     /** De kluis op deze telefoon is alleen voor die Dienst (nog geen eigen cloud): "1" of leeg. */
     static final String DIENST_OWN_ONLY = "dienst.own.only";
+    /** Het nummer van de kluis waarvan de sleutel achter de vingerafdruk staat. */
+    static final String KLUIS_ID = "kluis.id";
     /** Uitnodiging van een aanbieder (via een eigencloud://uitnodiging-link), tot de console hem heeft verwerkt. */
     static final String INVITE_DIENST = "invite.dienst";
     static final String INVITE_CODE = "invite.code";
