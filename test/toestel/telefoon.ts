@@ -283,7 +283,7 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await tap(/^klaar$/i); await tap(/add (automatically|to home)/i); await thuis();
   await until("de taak op het beginscherm", () => ziet(/^Planten water geven$/), 40_000); shot("widget-taken");
   await TIJDELIJK("taken");
-  await tap(/^Klaar: Planten/); await TIJDELIJK("klaar"); await tap(/^Terugzetten: Planten/, 4_000); await sleep(6000);
+  await tap(/^Klaar: Planten/); await tap(/^Terugzetten: Planten/, 5_000); await sleep(8000);
   need(!(await api("GET", `/api/taken/${id}`)).klaar, "teruggezet, en toch afgevinkt in de cloud");
   await tap(/^Klaar: Planten/);
   await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar, 30_000);
@@ -372,7 +372,7 @@ await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de 
 });
 
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
-  await page.evaluate(() => (window as any).EigenPhone.loggedOut()); await thuis();
+  await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
   await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");
 });
 

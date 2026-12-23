@@ -44,7 +44,7 @@ final class Widgets {
     private Widgets() {}
 
     static final String VINK = "nl.eigencloud.app.WIDGET_VINK", KLOK = "nl.eigencloud.app.WIDGET_KLOK", GEZET = "nl.eigencloud.app.WIDGET_GEZET", BESLOTEN = "besloten";
-    static final long BEDENKTIJD = 4_000;
+    static final long BEDENKTIJD = 6_000;
     private static final String AGENDA = "widget.agenda", TAKEN = "widget.taken", VAN = "widget.van", KLAAR = "widget.klaar", UIT = "widget.uit";
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
     private static final Object NET = new Object(), STAND = new Object();
@@ -193,8 +193,16 @@ final class Widgets {
         for (Object k : klaar) {
             if (System.currentTimeMillis() - Json.num(k, "om").longValue() < BEDENKTIJD - 100) continue;
             synchronized (STAND) { if (mijn != beurt || !vinken(c).contains(sleutel(k))) continue; } // intussen teruggezet
+            String taak = "/api/taken/" + Json.num(k, "id").longValue();
             try {
-                api.sendJson("POST", "/api/taken/" + Json.num(k, "id").longValue() + "/klaar", Json.obj("klaar", true, "datum", Json.str(k, "datum")));
+                api.sendJson("POST", taak + "/klaar", Json.obj("klaar", true, "datum", Json.str(k, "datum")));
+                boolean terug;
+                synchronized (STAND) { terug = mijn == beurt && !vinken(c).contains(sleutel(k)); }
+                if (terug) { // teruggezet terwijl hij net onderweg was; een herhalende taak staat dan al op de volgende keer
+                    api.sendJson("POST", taak + "/klaar", Json.obj("klaar", false));
+                    api.sendJson("PATCH", taak, Json.obj("datum", Json.str(k, "datum")));
+                    continue;
+                }
             } catch (CloudApi.Refused e) {
                 if (!e.definitief()) throw e; // anders: de taak bestaat niet meer
             }
