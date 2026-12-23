@@ -1,5 +1,5 @@
 /* ---------- Interface-patronen (AGENTS.md, "Interface-patronen"; tests/ui/ui-patronen.test.js) ----------
- * Kleine hulpjes voor de gedeelde onderdelen. De vormgeving staat in ontwerp.css.
+ * Kleine hulpjes voor de gedeelde onderdelen. De werking van de vormgeving staat in werking.css (kleuren uit rollen.css); de look zet de app zelf.
  *  - Hoe werkt dit?   <details class="help"><summary data-icon="info">Hoe werkt dit?</summary><div class="help-body">…</div></details>
  *                     (in een kaart: class="help in"); vanuit JavaScript: uiHelp(t('…'), html).
  *  - Instellingen     <button class="icon-btn hset" data-to="carset" aria-label="Instellingen van …"></button> in de kop.

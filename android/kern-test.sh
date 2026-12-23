@@ -20,10 +20,11 @@ if [ ! -f "$JAR" ]; then
   mv "$JAR.tmp" "$JAR"
 fi
 # Klassen van de app die zonder toestel te testen zijn (tests in android/app/src/jvmtest); ze gebruiken de kern.
-APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java android/app/src/main/java/nl/eigencloud/app/Storing.java android/app/src/main/java/nl/eigencloud/app/WidgetTekst.java"
+APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java android/app/src/main/java/nl/eigencloud/app/Storing.java android/app/src/main/java/nl/eigencloud/app/WidgetTekst.java android/app/src/main/java/nl/eigencloud/app/AppDownload.java"
+# kern/tests/jvm/org is een kleine org.json voor apps zonder android-all; hier geldt de echte.
 rm -rf "$OUT/classes" && mkdir -p "$OUT/classes"
 if ! javac -nowarn -encoding UTF-8 --release 11 -cp "$JAR" -sourcepath android/core/src/main/java -d "$OUT/classes" \
-    $(find kern/java kern/tests/jvm android/app/src/jvmtest -name '*.java') $APP_ZUIVER > "$OUT/javac.log" 2>&1; then
+    $(find kern/java kern/tests/jvm/nl android/app/src/jvmtest -name '*.java') $APP_ZUIVER > "$OUT/javac.log" 2>&1; then
   grep -v "UnsupportedAppUsage\|^Picked up" "$OUT/javac.log"; echo "FAIL kern-test (compileren)"; exit 1
 fi
 fail=0

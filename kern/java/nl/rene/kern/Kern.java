@@ -9,7 +9,21 @@ import android.content.Context;
  */
 public final class Kern {
     /** Versie van de kern: hoofd.minor.patch. Hoofd omhoog = een app moet iets aanpassen. */
-    public static final String VERSIE = "2.2.0";
+    public static final String VERSIE = "2.9.0";
+
+    private static volatile String naam;
+
+    /** De naam van de app voor wat de kern zelf laat zien (een slotscherm, een logcat-label). Zonder: die van de omgeving. */
+    public static void naam(String n) { naam = n == null || n.trim().isEmpty() ? null : n.trim(); }
+
+    /** De naam van de app: die de app gaf, anders die van de omgeving ({@link Omgeving#naam}), anders "App". */
+    public static String naam() {
+        String n = naam;
+        if (n != null) return n;
+        Omgeving o = omgeving;
+        if (o != null) try { String on = o.naam(); if (on != null && !on.trim().isEmpty()) return on.trim(); } catch (Throwable ignored) { }
+        return "App";
+    }
 
     /** Het logboek van de app (Tools: App.log). Zonder: de kern logt niets. Alleen vaste woorden, nooit gegevens. */
     public interface Logboek { void log(android.content.Context c, String soort, String tekst); }
@@ -92,13 +106,6 @@ public final class Kern {
         Omgeving o = omgeving; String p = null;
         try { p = o == null ? null : o.pakket(); } catch (Throwable ignored) { }
         return p == null || p.isEmpty() ? "nl.rene.kern." : p;
-    }
-
-    /** De naam van de app ("App" zonder omgeving). */
-    public static String naam() {
-        Omgeving o = omgeving;
-        try { if (o != null) return o.naam(); } catch (Throwable ignored) { }
-        return "App";
     }
 
     /** De sleutel van deze installatie; zonder omgeving een fout. */
