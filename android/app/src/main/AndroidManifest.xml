@@ -24,6 +24,9 @@
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Herinneringen van taken op de minuut af. Android 12 kent alleen de eerste, vanaf 13 is het de tweede. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Automatische updates: de app installeert nieuwe versies van zichzelf (vanaf Android 12 zonder tik) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -188,6 +191,11 @@
                 <action android:name="org.unifiedpush.android.connector.RAISE_TO_FOREGROUND" />
             </intent-filter>
         </service>
+
+        <!-- Herinneringen van taken: de wekker en de knoppen op de melding -->
+        <receiver
+            android:name=".Herinneringen"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"

@@ -18,6 +18,8 @@ final class Prefs {
     static final String CONTACTS = "contacts";
     static final String NOTIFY_MAIL = "notifyMail";
     static final String NOTIFY_HEALTH = "notifyHealth";
+    /** Herinneringen van taken als melding ({@link Herinneringen}). */
+    static final String NOTIFY_TASKS = "notifyTasks";
     static final String PUSH = "push";
     /** Fouten van de app naar je eigen cloud sturen (Foutlogboek). */
     static final String ERRORS = "fouten";
@@ -42,7 +44,7 @@ final class Prefs {
     static String presetCloud() { return BuildConfig.CLOUD_URL.isEmpty() ? null : BuildConfig.CLOUD_URL; }
 
     static boolean flag(Context c, String key) {
-        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(ERRORS) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
+        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(NOTIFY_TASKS) || key.equals(ERRORS) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
         return get(c).getBoolean(key, def);
     }
 

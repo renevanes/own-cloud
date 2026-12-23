@@ -37,6 +37,9 @@ jobs:
       - run: npm run typecheck && npm run build && npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      # Wat er op het scherm stond toen een browsertest misging.
+      - run: find test-results -name '*.md' -exec cat {} +
+        if: failure()
   android:
     runs-on: ubuntu-24.04
     steps:

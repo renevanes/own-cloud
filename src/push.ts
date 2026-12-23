@@ -123,6 +123,13 @@ export function notifyNewMail(userIds: number[]) {
   }
 }
 
+/** Een herinnering van een taak gaat nu af. Hooguit één seintje per gebruiker; welke taak het is haalt de telefoon zelf op. */
+export function notifyReminders(userIds: number[]) {
+  if (!runtime.isLeader() || blocked()) return;
+  for (const id of userIds)
+    for (const s of db.prepare("SELECT id,user_id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id = ? AND failures < 50").all(id) as Sub[]) void send(s, { type: "taken" });
+}
+
 const list = (userId: number) => db.prepare("SELECT id,label,created,last_ok AS lastOk,failures FROM push_subscriptions WHERE user_id = ? ORDER BY created").all(userId);
 
 export function pushRoutes(app: FastifyInstance) {

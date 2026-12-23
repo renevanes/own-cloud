@@ -24,7 +24,8 @@ wereld=globe bon=receipt ververs=refresh-cw verhuis=truck extern=arrow-up-right 
 vraag=message-circle bericht=megaphone euro=euro kaartje=ticket palet=palette recht=scale logboek=scroll-text
 lijst=clipboard-check bedrijf=building-2 goed=circle-check mis=circle-alert maan=moon wolk=cloud kosten=wallet
 puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
-map-erbij=folder-plus map-in=folder-input link=link computer=laptop""".split()
+map-erbij=folder-plus map-in=folder-input link=link computer=laptop
+taken=list-checks notitie=sticky-note vast=pin""".split()
 regels = []
 for paar in NAMEN:
     naam, lucide = paar.split("=")

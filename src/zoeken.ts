@@ -2,7 +2,7 @@
  * Zoeken in alles: één vraag aan alle onderdelen tegelijk.
  *
  * Elk onderdeel is een zoekbron met een eigen SQL-vraag. Een bron geeft alleen terug wat deze gebruiker ook zelf kan openen:
- * eigen spullen, plus wat een ander deelt en wat is aangenomen. Een nieuw onderdeel (bijvoorbeeld notities) meldt zich aan met
+ * eigen spullen, plus wat een ander deelt en wat is aangenomen. Een nieuw onderdeel meldt zich aan met
  * zoekbron(); geeft het bij een resultaat `naar` mee (een schermadres als "#notities/12"), dan opent het zoekscherm dat vanzelf.
  */
 import type { FastifyInstance } from "fastify";
@@ -14,6 +14,7 @@ import { calendarAccessSql, photoAccessSql } from "./sharing.js";
 import { sharedWith } from "./bestanden/delen.js";
 import { pathOf, type FileRow } from "./bestanden/store.js";
 import { view } from "./bestanden/routes.js";
+import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
 
@@ -73,6 +74,20 @@ zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, 
   // Eerst wat nog komt (dichtstbij bovenaan), dan wat geweest is (laatste bovenaan).
   wanneer.sort((a, b) => Number(b.komt) - Number(a.komt) || (a.komt ? a.datum - b.datum : b.datum - a.datum));
   return { totaal: rijen.length, items: wanneer.slice(vanaf, vanaf + aantal).map(({ e, datum }) => ({ id: e.id, titel: e.title, sub: [e.location, e.van === me ? "" : e.agenda].filter(Boolean).join(" · "), datum, heleDag: !!e.all_day, herhaalt: !!e.rrule })) };
+} });
+
+zoekbron({ soort: "taken", titel: "Taken", icoon: "taken", zoek(me, woorden, aantal, vanaf) {
+  const w = perWoord("instr(plat(t.title || ' ' || t.note || ' ' || COALESCE(l.name,'')), ?)", woorden);
+  // Eerst wat nog open staat, op datum; daarna wat klaar is, het laatste bovenaan.
+  const r = bladzijde("t.id, t.title, t.due, t.done_at, l.name AS lijst", `FROM tasks t LEFT JOIN task_lists l ON l.id = t.list_id AND l.user_id = t.user_id WHERE t.user_id = ? AND t.deleted_at IS NULL AND ${w.sql}`,
+    [me, ...w.params], "t.done_at IS NOT NULL, t.done_at DESC, t.due IS NULL, t.due, t.id DESC", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((t) => ({ id: t.id, titel: t.title, sub: [t.done_at ? "klaar" : "", t.lijst].filter(Boolean).join(" · "), datum: t.due ? parseDay(t.due) + 12 * 36e5 : null, naar: `#taken/${t.id}` })) };
+} });
+
+zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woorden, aantal, vanaf) {
+  const w = perWoord("instr(plat(title || ' ' || body), ?)", woorden);
+  const r = bladzijde("id, title, updated, substr(body, 1, 300) AS begin", `FROM user_notes WHERE user_id = ? AND deleted_at IS NULL AND ${w.sql}`, [me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
 } });
 
 /** Alles in mappen en bestanden die een ander met deze gebruiker deelt; de prullenbak van de eigenaar telt niet mee. */

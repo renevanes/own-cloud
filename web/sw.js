@@ -1,8 +1,8 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.67-delen", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const PUBLIC = "eigen-shell-1.68-taken", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/zoeken.js", "/features/delen.js", "/features/gezin.js", "/features/computer.js", "/features/gemak.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/taken.js", "/features/notities.js", "/features/zoeken.js", "/features/delen.js", "/features/gezin.js", "/features/computer.js", "/features/gemak.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -94,6 +94,7 @@ function allowed(path, c) {
   if (c.mail && /^\/api\/mail\/(folders|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && path === "/api/contacts") return true;
+  if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
   return c.photos && /^\/api\/photos(?:\/(?:summary|tags|map|\d+\/(?:thumb|annotations)))?$/.test(path);
 }
 async function limitedBody(stream, maximum) {
@@ -219,7 +220,7 @@ self.addEventListener("message", (event) => {
         const user = await session(), current = await config();
         if (current?.identity !== identity(user)) await clear();
         const choices = message.choices ?? {};
-        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, photos: !!choices.photos, queue: !!choices.queue }, "config");
+        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
         await rememberUser(user);
         value = { ok: true };

@@ -14,13 +14,14 @@ import android.os.Build;
 final class Notify {
     private Notify() {}
 
-    static final String MAIL = "mail", STATUS = "status", BACKUP = "backup", UPDATE = "update";
-    static final int ID_MAIL = 10, ID_STATUS = 11, ID_BACKUP = 12, ID_UPDATE = 13, ID_SHARE = 14, ID_ERRORS = 15;
+    static final String MAIL = "mail", STATUS = "status", BACKUP = "backup", UPDATE = "update", TASKS = "taken";
+    static final int ID_MAIL = 10, ID_STATUS = 11, ID_BACKUP = 12, ID_UPDATE = 13, ID_SHARE = 14, ID_ERRORS = 15, ID_TASK = 16;
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(MAIL, "Nieuwe mail", NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel(STATUS, "Gezondheid van je cloud", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(TASKS, "Herinneringen van taken", NotificationManager.IMPORTANCE_HIGH));
         NotificationChannel b = new NotificationChannel(BACKUP, "Foto-back-up", NotificationManager.IMPORTANCE_LOW);
         b.setShowBadge(false);
         nm.createNotificationChannel(b);

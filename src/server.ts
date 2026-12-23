@@ -44,6 +44,8 @@ import { purgeTrash } from "./bestanden/store.js";
 import { zoekRoutes } from "./zoeken.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
+import { notitieRoutes, takenRoutes } from "./taken/routes.js";
+import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -148,19 +150,23 @@ export async function buildApp() {
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(linkRoutes);
+  await app.register(async (s) => takenRoutes(s));
+  await app.register(async (s) => notitieRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
   const snoozeTimer = setInterval(() => { try { drainSnoozed(); } catch (e) { console.error("later terugzien:", (e as Error).message); } }, 10_000);
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
+  const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
+  reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); } catch (e) { console.error("prullenbak bestanden:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;
