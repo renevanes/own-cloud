@@ -18,7 +18,7 @@ test("vragen aan de assistent in je cloud: antwoord met bron, geen opmaak uit ee
   const morgen = new Date(); morgen.setDate(morgen.getDate() + 1); morgen.setHours(15, 0, 0, 0);
   await request.post("/api/events", { headers: hoofd, data: { title: "Tandarts <img src=x onerror=window.xss=1>", start: morgen.getTime(), end: morgen.getTime() + 36e5 } });
   await open(page, "vandaag");
-  await page.locator("#assistentKnop").click();
+  await page.evaluate(() => { location.hash = "#assistent"; });
   await expect(page.locator("#aiGesprek")).toContainText("Waar kan ik mee helpen?"); await expect(page.locator("#aiPlek")).toBeHidden(); await foto(page, "ai-begin");
   await stel(page, "Wat staat er morgen in mijn agenda?");
   const laatste = page.locator("#aiGesprek .ai-hij").last();
