@@ -21,7 +21,7 @@ export interface Wijzer {
   soort: Ruw["soort"] | "hulp"; naar: string; titel: string;
   /** De weg erheen: "Meer", "Instellingen", "Meldingen", "Stille uren". */
   pad: string[];
-  /** Wat het scherm moet openklappen en aanwijzen, van buiten naar binnen. */
+  /** Wat het scherm moet openklappen en aanwijzen, van buiten naar binnen (web/features/wijzen.js). Andere namen staan elk op een nieuwe regel. */
   plek: string[];
   uitleg: string; als: Als[];
 }
@@ -70,6 +70,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   const MEER = "instellingen/meer", rij = new Map<string, number>(), eigen = (naar?: string) => /^#instellingen\/(\w+)$/.exec(naar ?? "")?.[1];
   nl.rauw.forEach((r, i) => { const sec = eigen(r.naar); if (r.scherm === MEER && sec && heel(r.titel) && !rij.has(sec) && !(sec === "telefoon" && r.als.includes("app"))) rij.set(sec, i); });
   const groep = (v: Taalversie, i: number) => (heel(v.rauw[i].kop) ? [v.rauw[i].kop] : []);
+  const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
   const schermPad = (v: Taalversie, scherm: string, als: Als[] = []): string[] => {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], meer = v.tabs.get("instellingen") ?? "Meer";
     if (!sec) return [v.tabs.get(scherm) ?? scherm];
@@ -124,7 +125,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
     gezien.set(sleutel, woorden.length);
     zet((_t, v) => {
       const x = v.rauw[i], kop = heel(x.kop) ? [x.kop] : [];
-      return { titel: x.titel, anders: x.anders, pad: [...(inMeer ? [v.tabs.get("instellingen") ?? "Meer"] : schermPad(v, r.scherm, r.als)), ...kop], plek: [...kop, x.titel], uitleg: x.uitleg };
+      return { titel: x.titel, anders: x.anders, pad: [...(inMeer ? [v.tabs.get("instellingen") ?? "Meer"] : schermPad(v, r.scherm, r.als)), ...kop], plek: [...kop.map((k) => alsKop(v, x.scherm, k)), [x.titel, ...(x.anders ?? [])].join("\n")], uitleg: x.uitleg };
     }, { soort: r.soort, naar: inMeer ? (sec ? r.naar! : "#instellingen/meer") : `#${r.scherm}`, als: [...schermAls(r.scherm), ...r.als] });
   });
 
@@ -164,6 +165,8 @@ const punten = (x: Woorden, w: string) => Math.max(4 * raak(x.titel, w), 2 * raa
 export function zoekWijzer(vraag: string, k: Kijker, streng: boolean): { w: Wijzer; punten: number }[] {
   const alle = [...new Set(splits(vraag))], nuttig = alle.filter((w) => !STOP.has(w)), zoek = (nuttig.length ? nuttig : streng ? alle : []).slice(0, 10).map(stam);
   if (!zoek.length) return [];
+  // "Waar zet ik ... uit?" gaat over een instelling, niet over het scherm dat net zo heet.
+  const instellen = !streng && alle.some((w) => /^(zet|zetten|stel|instell\w*|uit|uitzetten|aanzetten|verander\w*|wijzig\w*|turn|change|set|settings?)$/.test(w));
   const { woorden } = alles(), lijst = alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!, uit: { w: Wijzer; punten: number }[] = [];
   lijst.forEach((w, i) => {
     if (!mag(w, k)) return;
@@ -178,7 +181,7 @@ export function zoekWijzer(vraag: string, k: Kijker, streng: boolean): { w: Wijz
     }
     if (!som || (!streng && !sterk)) return;
     // Bij gelijke woorden eerst het scherm, dan het blok, dan de losse keuze; en niet eerst wat alleen in de app op je telefoon kan.
-    som = som / zoek.length + (streng ? 0 : 0.4 * (n - 1)) + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[w.soort] - (w.als.includes("app") && !k.app ? 0.6 : 0);
+    som = som / zoek.length + (streng ? 0 : 0.4 * (n - 1)) + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[w.soort] - (w.als.includes("app") && !k.app ? 0.6 : 0) + (instellen && w.naar.startsWith("#instellingen/") ? 0.1 : 0);
     uit.push({ w, punten: som });
   });
   uit.sort((a, b) => b.punten - a.punten);

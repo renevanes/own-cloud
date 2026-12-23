@@ -426,6 +426,9 @@ input[type=search]:focus { background-color: var(--panel); }
 .zoek-soorten { display: flex; gap: 6px; margin-bottom: 6px; overflow-x: auto; scrollbar-width: none; }
 .zoek-soorten button { flex: none; min-height: 38px; padding: 6px 12px; border-radius: 999px; background: var(--sunk); }
 .zoek-soorten [aria-pressed=true], .zoek-soorten [aria-pressed=true] .muted { background: var(--accent-soft); color: var(--accent); }
+/* Wat je zocht, even oplichten nadat zoeken of de assistent je erheen bracht (features/wijzen.js). */
+.aangewezen { border-radius: 10px; animation: aangewezen 2.6s ease-out; }
+@keyframes aangewezen { 0%, 60% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } }
 .zoek-kop { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 .zoek-kop h3 { margin: 0; font-size: 15px; }
 .zoek-kop .link { min-height: 40px; }

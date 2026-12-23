@@ -1,22 +1,26 @@
 /**
- * Wat de assistent bij een vraag te lezen krijgt: een handvol regels uit je eigen agenda, taken, mail, notities, contacten en
- * bestandsnamen die bij de vraag passen. Het zoeken gaat via dezelfde bronnen als de zoekbalk (src/zoeken.ts), dus hij ziet
+ * Wat de assistent bij een vraag te lezen krijgt: een handvol regels uit je eigen agenda, taken, mail (met bijlagen), notities,
+ * contacten, bestanden en foto's die bij de vraag passen, en waar je iets in de app vindt (src/wegwijzer). Het zoeken gaat via dezelfde bronnen als de zoekbalk (src/zoeken.ts), dus hij ziet
  * nooit iets wat je zelf niet kunt openen. Het model leest alleen; het kan niets wijzigen of versturen.
  */
 import { db } from "../db.js";
-import { calendarAccessSql } from "../sharing.js";
+import { calendarAccessSql, photoAccessSql } from "../sharing.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
-import { plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
+import { herkendeTekst } from "../bestanden/scannen.js";
+import { kijker, zoekWijzer, type Kijker } from "../wegwijzer/index.js";
+import { bijlageBij, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 
-export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden"] as const;
+export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos"] as const;
 export type Soort = (typeof SOORTEN)[number];
-export interface Bron extends Zoekresultaat { soort: Soort }
-interface Regel { soort: Soort; tekst: string; gewicht: number; volgorde: number; bron: Bron }
+/** "app" is de weg naar een scherm of instelling: geen gegevens van jou, dus daar is geen schakelaar voor. */
+type Plek = Soort | "app";
+export interface Bron extends Zoekresultaat { soort: Plek }
+interface Regel { soort: Plek; tekst: string; gewicht: number; volgorde: number; bron: Bron }
 
 const DAG = 864e5;
-const KOP: Record<Soort, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden (alleen de naam)" };
+const KOP: Record<Plek, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden", fotos: "Foto's", app: "Waar je dit in de app vindt" };
 const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 // Woorden die in bijna elke vraag staan en dus niets zeggen over waar het antwoord te vinden is.
 const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier daar is was zijn waren ben bent wordt worden werd heb hebt heeft had hebben ik je jij jouw u uw mij mijn me we wij ons onze ze zij hun hem haar hij
@@ -24,7 +28,7 @@ const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier da
   in op aan van voor met naar bij uit om over tot door onder tussen na te als dan ook nog al wel niet geen iets niets alles alle veel meer meest eerste laatste volgende nieuwe nieuw
   geef zoek vind vertel zeg laat zien toon maak schrijf lees weet kijk help graag even eens misschien alsjeblieft
   vandaag morgen gisteren overmorgen week weekend maand jaar dag dagen uur tijd datum ochtend middag avond maandag dinsdag woensdag donderdag vrijdag zaterdag zondag
-  agenda afspraak afspraken taak taken mail mails mailtje mailtjes bericht berichten notitie notities contact contacten bestand bestanden the and what when where who how my is are to of for`.split(/\s+/));
+  agenda afspraak afspraken taak taken mail mails mailtje mailtjes bericht berichten notitie notities contact contacten bestand bestanden document documenten foto fotos album instelling instellingen app the and what when where who how my is are to of for`.split(/\s+/));
 
 export function zoekwoorden(vraag: string): string[] {
   const uit = plat(vraag).split(/[^\p{L}\p{N}@.-]+/u).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w.length >= 3 && !LEEG.has(w));
@@ -57,10 +61,13 @@ export function stuk(tekst: string, woorden: string[], lengte: number): string {
   return `${begin ? "… " : ""}${t.slice(begin, begin + lengte).trim()}${begin + lengte < t.length ? " …" : ""}`;
 }
 
-export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number }): { tekst: string; bronnen: Bron[] } {
+/** Vraagt iemand hoe of waar iets in de app moet? "Hoe laat" en "waar is de tandarts" gaan over je gegevens. */
+const OVER_APP = /\b(hoe (kan|kun|zet|stel|maak|deel|pas|verander|wijzig|werkt|krijg|haal|verwijder|voeg|stuur|verstuur|koppel|scan|zoek|log|moet)|waar (zet|stel|vind|kan|kun|zit|pas|verander|wijzig|staat|staan|regel)|kan ik|kun je|instell\w*|(aan|uit) ?(te )?zetten|zet ik|in de app|welke? (scherm|knop)|how (do|can|to)|where (do|can|is|are)|can i|settings?|turn (on|off))\b/;
+
+export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; kijker?: Kijker }): { tekst: string; bronnen: Bron[] } {
   const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
   const v = plat(vraag), woorden = zoekwoorden(vraag), vak = periode(vraag, weekdag), mag = new Set(o.soorten), regels: Regel[] = [], gezien = new Set<string>();
-  const erbij = (soort: Soort, id: number | string, regel: () => Omit<Regel, "soort"> | null) => {
+  const erbij = (soort: Plek, id: number | string, regel: () => Omit<Regel, "soort"> | null) => {
     const sleutel = `${soort}:${id}`; if (gezien.has(sleutel)) return;
     const r = regel(); if (!r) return;
     gezien.add(sleutel); regels.push({ soort, ...r });
@@ -110,14 +117,29 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   type Post = { id: number; subject: string | null; from_name: string | null; from_addr: string | null; to_addrs: string | null; folder: string; body_text: string | null; snippet: string | null; date: number; is_read: number };
   const POST = "id,subject,from_name,from_addr,to_addrs,folder,substr(body_text,1,20000) AS body_text,snippet,date,is_read";
   const post = (m: Post, gewicht: number, lengte: number) => {
+    const b = woorden.map((w) => bijlageBij(m.id, [w])).find(Boolean);
     let aan = ""; try { aan = (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((x) => x.name || x.address).slice(0, 3).join(", "); } catch { /* geen adressen */ }
     const wie = m.folder === "sent" ? `door jou gestuurd aan ${aan}` : `van ${m.from_name || m.from_addr || "onbekend"}`;
-    return { tekst: `${datum(m.date)} ${klok(m.date)}, ${wie}${m.is_read ? "" : " (ongelezen)"}, onderwerp "${m.subject || "geen onderwerp"}": ${stuk(m.body_text || m.snippet || "", woorden, lengte)}`, gewicht, volgorde: -m.date,
+    return { tekst: `${datum(m.date)} ${klok(m.date)}, ${wie}${m.is_read ? "" : " (ongelezen)"}, onderwerp "${m.subject || "geen onderwerp"}": ${stuk(m.body_text || m.snippet || "", woorden, b ? Math.round(lengte / 2) : lengte)}${b ? `; bijlage ${b.naam}: ${stuk(b.tekst, woorden, lengte)}` : ""}`, gewicht, volgorde: -m.date,
       bron: { soort: "mail" as const, id: m.id, titel: m.subject || "(geen onderwerp)", datum: m.date } };
   };
   if (mag.has("mail") && /\b(e?-?mails?|mailtjes?|berichten|bericht|inbox|postvak|ongelezen|gemaild|gestuurd|geschreven)\b/.test(v) && (!woorden.length || /\b(ongelezen|nieuwe|laatste|vandaag)\b/.test(v))) {
     const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id = ? AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all(me) as Post[];
     rijen.forEach((m, i) => erbij("mail", m.id, () => post(m, 4 - i / 10, 140)));
+  }
+
+  // ───────── Foto's ─────────
+  const foto = (p: Zoekresultaat, gewicht: number) => {
+    const id = Number(p.id), rij = (sql: string, ...x: unknown[]) => db.prepare(sql).pluck().all(id, ...x) as string[];
+    const wie = rij("SELECT DISTINCT pe.name FROM faces f JOIN face_people pe ON pe.id = f.person_id WHERE f.photo_id = ? AND f.user_id = ? AND pe.user_id = ? AND pe.name <> ''", me, me);
+    const tags = rij("SELECT tag FROM photo_tags WHERE photo_id = ?").slice(0, 10), tekst = rij("SELECT text FROM photo_text WHERE photo_id = ?")[0] ?? "";
+    const extra = [wie.length ? `met ${wie.join(", ")}` : "", tags.length ? `tags ${tags.join(", ")}` : "", tekst.trim() ? `tekst op de foto: ${stuk(tekst, woorden, 200)}` : ""].filter(Boolean).join("; ");
+    return { tekst: `${p.is_video ? "video" : "foto"} ${p.titel}, gemaakt ${datum(p.datum ?? nu)}${extra ? `: ${extra}` : ""}`, gewicht, volgorde: -(p.datum ?? 0), bron: { ...p, soort: "fotos" as const } };
+  };
+  if (mag.has("fotos") && vak && /\b(foto\w*|video\w*|plaatjes?|photos?)\b/.test(v)) {
+    const rijen = db.prepare(`SELECT p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND p.taken_at >= ? AND p.taken_at < ? ORDER BY p.taken_at DESC LIMIT 5`)
+      .all(me, me, me, wallToUtc(dag0 + vak[0] * DAG, o.tz), wallToUtc(dag0 + vak[1] * DAG, o.tz)) as (Zoekresultaat & { filename: string; description: string | null; taken_at: number })[];
+    rijen.forEach((p, i) => erbij("fotos", p.id, () => foto({ ...p, titel: p.description || p.filename, datum: p.taken_at }, 4 - i / 10)));
   }
 
   // ───────── Op woorden, in alles wat aan staat ─────────
@@ -142,12 +164,24 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
       return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...item, soort } } : null; });
     if (soort === "taken") erbij(soort, id, () => { const t = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
     if (soort === "agenda") erbij(soort, `${id}@${item.datum}`, () => { const e = db.prepare(`SELECT e.*, '' AS agenda FROM events e WHERE e.id = ? AND ${calendarAccessSql("e")}`).get(id, me, me) as (EventRow & { agenda: string }) | undefined; return e ? afspraak(e, item.datum ?? e.start, gewicht) : null; });
-    if (soort === "contacten" || soort === "bestanden") erbij(soort, id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht: soort === "bestanden" ? gewicht - 1 : gewicht, volgorde: 0, bron: { ...item, soort } }));
+    if (soort === "contacten") erbij(soort, item.id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht, volgorde: 0, bron: { ...item, soort } }));
+    if (soort === "bestanden") erbij(soort, id, () => {
+      const inhoud = item.isMap ? "" : stuk(herkendeTekst(id), woorden, lengte), raakInhoud = woorden.some((w) => plat(inhoud).includes(w.length > 6 ? w.replace(/(en|s)$/, "") : w));
+      return { tekst: `${[item.isMap ? `map ${item.titel}` : item.titel, item.sub].filter(Boolean).join(", ")}${raakInhoud ? `: ${inhoud}` : ""}`, gewicht: raakInhoud ? gewicht : gewicht - 1, volgorde: 0, bron: { ...item, soort } };
+    });
+    if (soort === "fotos") erbij(soort, id, () => foto(item, gewicht - 0.5));
   }
+
+  // ───────── De weg in de app ─────────
+  const k = o.kijker ?? kijker(me), wegen = OVER_APP.test(v) || !regels.length ? zoekWijzer(vraag, k, false) : [];
+  wegen.filter((x) => x.punten >= 2 && x.punten >= wegen[0].punten * 0.8).slice(0, 3).forEach(({ w, punten }, i) => erbij("app", `${w.naar}|${w.plek.join("|")}|${w.titel}`, () => ({
+    tekst: `${w.titel}: ga naar ${[...w.pad, w.titel].filter((x, n, alle) => alle.indexOf(x) === n).slice(0, w.soort === "hulp" ? -1 : undefined).join(", dan ")}${w.als.includes("app") && !k.app ? " (alleen in de app op je telefoon)" : ""}.${w.uitleg ? ` ${stuk(w.uitleg, [], 200)}` : ""}`,
+    gewicht: punten + 1 - i / 10, volgorde: i, bron: { soort: "app", id: i, titel: w.titel, sub: w.pad.join(" › "), naar: w.naar, plek: w.plek, ...(w.als.includes("app") && !k.app ? { alleen: "app" } : {}) },
+  })));
 
   // Het belangrijkste eerst, tot de ruimte op is; daarna per onderdeel in een gewone volgorde.
   const mee: Regel[] = []; let over = o.ruimte;
   for (const r of regels.sort((a, b) => b.gewicht - a.gewicht)) { if (r.tekst.length + 4 > over) continue; over -= r.tekst.length + 4; mee.push(r); }
-  const tekst = SOORTEN.filter((s) => mee.some((r) => r.soort === s)).map((s) => `[${KOP[s]}]\n${mee.filter((r) => r.soort === s).sort((a, b) => a.volgorde - b.volgorde).map((r) => `- ${r.tekst}`).join("\n")}`).join("\n");
+  const tekst = (["app", ...SOORTEN] as const).filter((s) => mee.some((r) => r.soort === s)).map((s) => `[${KOP[s]}]\n${mee.filter((r) => r.soort === s).sort((a, b) => a.volgorde - b.volgorde).map((r) => `- ${r.tekst}`).join("\n")}`).join("\n");
   return { tekst: `Nu: ${datum(nu).replace(/^vandaag, /, "")} ${new Date(wand).getUTCFullYear()}, ${klok(nu)}.\n${tekst || "Er is niets gevonden dat bij de vraag past."}`, bronnen: mee.slice(0, 4).map((r) => r.bron) };
 }

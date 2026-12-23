@@ -18,7 +18,6 @@
  "Exporteren": "Export",
  "Zoeken in alles": "Search everything",
  "Waarin zoeken": "Where to search",
- "Zoek in je mail, agenda, taken, notities, contacten, foto's en bestanden tegelijk. Ook in wat anderen met je delen.": "Search your mail, calendar, tasks, notes, contacts, photos and files at once. Also in what others share with you.",
  "Waar de assistent nadenkt": "Where the assistant thinks",
  "Nieuw gesprek": "New conversation",
  "Instellingen van de assistent": "Assistant settings",
@@ -197,5 +196,6 @@
  "De taal, licht of donker, de tekstgrootte, de klok en de eerste dag van de week. Geldt voor dit toestel.": "Language, light or dark, text size, the clock and the first day of the week. Applies to this device.",
  "Niet": "Doesn't repeat",
  "Alles": "All",
- "Inloggen met je telefoon": "Sign in with your phone"
+ "Inloggen met je telefoon": "Sign in with your phone",
+ "Zoek in je mail, agenda, taken, notities, contacten, foto's en bestanden tegelijk, en in alle instellingen. Ook in wat anderen met je delen.": "Search your mail, calendar, tasks, notes, contacts, photos and files at once, and all settings. Also what others share with you."
 }

@@ -29,6 +29,10 @@ test("vragen aan de assistent in je cloud: antwoord met bron, geen opmaak uit ee
   // Stoppen halverwege; de tekst tot dan toe blijft staan.
   await stel(page, "Een traag antwoord"); await expect(laatste).toContainText("woord woord"); await page.getByRole("button", { name: "Stoppen" }).click();
   await expect(laatste).toContainText("Gestopt."); await expect(page.getByRole("button", { name: "Vraag stellen" })).toBeVisible();
+  // Hoe de app werkt: de weg erheen staat eronder en brengt je er.
+  await stel(page, "Waar zet ik meldingen uit?"); await laatste.locator("[data-bron]", { hasText: "Meldingen" }).first().click();
+  await expect(page.locator("#tab-instellingen .settings-sec:not([hidden])")).toHaveAttribute("data-sec", "meldingen");
+  await page.goBack(); await expect(page.locator("#tab-assistent")).toBeVisible();
   // Een opdracht: pas na een tik gebeurt er iets.
   await stel(page, "Zet morgen 11 uur kapper in mijn agenda");
   await expect(page.locator(".ai-kaart")).toContainText("Afspraak: morgen, 11:00 tot 12:00"); await foto(page, "ai-opdracht");
@@ -50,7 +54,7 @@ test("aanzetten en instellen: model kiezen, wat hij mag lezen en hoe hij antwoor
   await blok("Wat hij mag lezen").click(); await page.locator("[data-soort=mail]").uncheck();
   await blok("Hoe hij antwoordt").click(); await page.locator("#aiMijn textarea").fill("Ik woon in Utrecht."); await page.locator("#aiMijn .seg label", { hasText: "Kort" }).click(); await page.locator("#aiMijn button.primary").click();
   await expect(page.locator("#melding")).toContainText("Opgeslagen");
-  expect((await page.evaluate(() => fetch("/api/assistent").then((r) => r.json()))).mijn).toEqual({ soorten: ["agenda", "taken", "notities", "contacten", "bestanden"], over: "Ik woon in Utrecht.", lengte: "kort" });
+  expect((await page.evaluate(() => fetch("/api/assistent").then((r) => r.json()))).mijn).toEqual({ soorten: ["agenda", "taken", "notities", "contacten", "bestanden", "fotos"], over: "Ik woon in Utrecht.", lengte: "kort" });
 });
 
 test("op de telefoon: het model van de app antwoordt, ook zonder verbinding", async ({ page, context }) => {
