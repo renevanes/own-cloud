@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.69",
+    "date": "2026-12-23",
+    "changes": [
+      "Deel een agenda met iemand in je cloud: in Agenda bij Agenda's. Je kiest of de ander alleen kijkt of mee mag wijzigen.",
+      "Maak bij Foto's zelf albums, zet er foto's in en deel ze. De ander kan alleen kijken, of ook eigen foto's toevoegen.",
+      "Een uitnodiging om iets te delen staat nu meteen boven je agenda of je foto's.",
+      "Je kunt een agenda op één toestel even verbergen, en hem een andere naam of kleur geven.",
+      "Bij Gebruikers stel je per persoon in hoeveel opslag die krijgt.",
+      "Opgelost: een nieuwe afspraak met herinnering Geen gaf op je telefoon toch een melding bij het begin. Heb je al zo'n afspraak, open hem dan en sla hem opnieuw op."
+    ]
+  },
+  {
     "version": "1.68",
     "date": "2026-12-23",
     "changes": [
