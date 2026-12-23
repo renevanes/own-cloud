@@ -143,7 +143,7 @@
       $("#agMain").hidden = !s.permitted;
       $("#agPermMsg").textContent = permMsg;
       if (!s.permitted) return;
-      showTab("agenda", tabNow.agenda || (s.accounts.length || s.others.length ? "afspraken" : "agendas"));
+      showTab("agenda", tabNow.agenda || (s.accounts.length || s.others.length ? "lijst" : "agendas"));
       renderGoogle(s);
       renderFilter();
       loadEvents();

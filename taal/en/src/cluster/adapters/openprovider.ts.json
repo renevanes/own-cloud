@@ -1,0 +1,13 @@
+{
+ "Vul je Openprovider-gebruikersnaam en wachtwoord in": "Fill in your Openprovider user name and password",
+ "Openprovider is niet bereikbaar": "Openprovider cannot be reached",
+ "Openprovider laat deze gebruiker niet inloggen. Klopt het wachtwoord, staat API-toegang aan, en mag dit IP-adres erbij?": "Openprovider does not let this user sign in. Is the password right, is API access on, and is this IP address allowed?",
+ "Openprovider: {0}": "Openprovider: {0}",
+ "{0} heeft nog geen DNS bij Openprovider; de console maakt de zone aan bij het koppelen.": "{0} has no DNS at Openprovider yet; the console creates the zone when you connect.",
+ "Openprovider laat de rechten niet zien; blijkt bij het eerste record": "Openprovider does not show the permissions; this becomes clear with the first record",
+ "Openprovider (Hosting Concepts B.V., Nederland)": "Openprovider (Hosting Concepts B.V., Netherlands)",
+ "Openprovider → Account → Contactpersonen → je naam → API: zet API-toegang aan. Vul hier je gebruikersnaam en wachtwoord in. Staat er een lijst met IP-adressen? Zet dan ook het adres van dit apparaat erop.": "Openprovider → Account → Contacts → your name → API: turn on API access. Fill in your user name and password here. Is there a list of IP addresses? Then add this device's address to it too.",
+ "Gebruikersnaam": "Username",
+ "DNS-zone aanmaken bij Openprovider mislukt: {0}": "Creating the DNS zone at Openprovider failed: {0}",
+ "Openprovider DNS": "Openprovider DNS"
+}

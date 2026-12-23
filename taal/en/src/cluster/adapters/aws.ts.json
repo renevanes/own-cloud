@@ -1,0 +1,22 @@
+{
+ "AWS herkent deze sleutel niet. Controleer toegangssleutel en geheime sleutel (AWS-console → IAM → Gebruikers → je gebruiker → Beveiligingsreferenties).": "AWS does not recognise this key. Check access key and secret key (AWS console → IAM → Users → your user → Security credentials).",
+ "Deze sleutel mag dit niet. Geef de gebruiker in IAM het beleid AmazonEC2FullAccess (of de kortere lijst uit PROVIDERS.md).": "This key is not allowed to do this. Give the user in IAM the policy AmazonEC2FullAccess (or the shorter list in PROVIDERS.md).",
+ "De klok van dit apparaat loopt niet gelijk; AWS weigert het verzoek.": "This device's clock is off; AWS refuses the request.",
+ "AWS ({0}): {1}{2}": "AWS ({0}): {1}{2}",
+ "Eigen Cloud: mail, web en verkeer tussen de servers": "Eigen Cloud: mail, web and traffic between the servers",
+ "Name": "Name",
+ "AWS stopte de server meteen weer{0}": "AWS stopped the server again right away{0}",
+ "{0} vCPU, {1} GB": "{0} vCPU, {1} GB",
+ "AWS geeft hier geen geschikte formaten": "AWS has no suitable sizes here",
+ "AWS antwoordde met {0}: {1}": "AWS answered with {0}: {1}",
+ "{0} formaten; prijzen in euro geeft AWS niet door": "{0} sizes; AWS does not give prices in euros",
+ "Amazon (Verenigde Staten)": "Amazon (United States)",
+ "AWS-console → IAM → Gebruikers → gebruiker maken met het beleid AmazonEC2FullAccess (en AmazonS3FullAccess voor opslag). Daarna bij die gebruiker: Beveiligingsreferenties → Toegangssleutel maken. Gebruik nooit de sleutel van het hoofdaccount.": "AWS console → IAM → Users → create a user with the policy AmazonEC2FullAccess (and AmazonS3FullAccess for storage). Then at that user: Security credentials → Create access key. Never use the root account's key.",
+ "Toegangssleutel (begint met AKIA)": "Access key (starts with AKIA)",
+ "Geheime sleutel": "Secret key",
+ "AWS-console → IAM → Gebruikers → je gebruiker (met het beleid AmazonS3FullAccess) → Beveiligingsreferenties → Toegangssleutel maken. Dezelfde sleutel als voor de servers mag ook.": "AWS console → IAM → Users → your user (with the policy AmazonS3FullAccess) → Security credentials → Create access key. The same key as for the servers is fine too.",
+ "De prijslijst is in dollars; niet omgerekend": "The price list is in dollars; not converted",
+ "fout {0}": "error {0}",
+ "Amazon Web Services": "Amazon Web Services",
+ "Amazon S3": "Amazon S3"
+}

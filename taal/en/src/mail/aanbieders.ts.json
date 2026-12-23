@@ -13,5 +13,12 @@
  "Gebruik een app-wachtwoord van Fastmail, niet je gewone wachtwoord.": "Use a Fastmail app password, not your normal password.",
  "Gebruik het wachtwoord van dit e-mailadres, of een app-wachtwoord als je bij GMX een tweede inlogstap hebt.": "Use the password of this email address, or an app password if you have a second sign-in step at GMX.",
  "Zoek bij je aanbieder naar 'IMAP-server' of 'inkomende mail'. Werkt met elke aanbieder die IMAP over poort 993 aanbiedt.": "Look for 'IMAP server' or 'incoming mail' at your provider. Works with every provider that offers IMAP on port 993.",
- "App-wachtwoord maken": "Create app password"
+ "App-wachtwoord maken": "Create app password",
+ "Gmail (ook Google Workspace)": "Gmail (also Google Workspace)",
+ "Microsoft (Outlook, Hotmail, Live, Microsoft 365)": "Microsoft (Outlook, Hotmail, Live, Microsoft 365)",
+ "Apple iCloud": "Apple iCloud",
+ "Yahoo Mail": "Yahoo Mail",
+ "KPN Mail": "KPN Mail",
+ "KPN Mail en Cloud": "KPN Mail and Cloud",
+ "Andere aanbieder": "Other provider"
 }

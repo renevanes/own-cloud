@@ -1,0 +1,18 @@
+{
+ "Hetzner herkent dit token niet. Maak een nieuw token: Hetzner Console → je project → Beveiliging → API-tokens.": "Hetzner does not recognise this token. Create a new token: Hetzner Console → your project → Security → API tokens.",
+ "Kan de aanbieder niet laten zien; blijkt bij het starten. Kies bij het maken van het token 'Lezen en schrijven'.": "The provider cannot show this; it becomes clear when you start. Choose 'Read & Write' when creating the token.",
+ "{0}. Staat je DNS nog in de oude DNS-console? Verhuis de zone naar de Hetzner Console.": "{0}. Is your DNS still in the old DNS console? Move the zone to the Hetzner Console.",
+ "Maak eerst de zone {0} aan in de Hetzner Console → DNS": "First create the zone {0} in the Hetzner Console → DNS",
+ "Hetzner Online GmbH (Duitsland)": "Hetzner Online GmbH (Germany)",
+ "Hetzner Console → je project → Beveiliging → API-tokens → token met lezen en schrijven.": "Hetzner Console → your project → Security → API tokens → token with read and write.",
+ "API-token (lezen en schrijven)": "API token (read and write)",
+ "{0} vCPU, {1} GB": "{0} vCPU, {1} GB",
+ "Cloud Console → je project → Object Storage → S3-sleutels aanmaken.": "Cloud Console → your project → Object Storage → create S3 keys.",
+ "Vast basisbedrag per maand met 1 TB opslag en 1 TB verkeer, daarboven per TB-uur; bedrag niet nagekeken": "Fixed base amount a month with 1 TB storage and 1 TB traffic, above that per TB-hour; amount not checked",
+ "Hetzner Console → je project → Beveiliging → API-tokens. Maak de DNS-zone eerst aan (Console → DNS).": "Hetzner Console → your project → Security → API tokens. Create the DNS zone first (Console → DNS).",
+ "Hetzner accepteert dit token niet (of DNS staat nog in de oude DNS-console)": "Hetzner does not accept this token (or DNS is still in the old DNS console)",
+ "dns hetzner {0}": "dns hetzner {0}",
+ "Hetzner Cloud": "Hetzner Cloud",
+ "Hetzner Object Storage": "Hetzner Object Storage",
+ "Hetzner DNS": "Hetzner DNS"
+}
