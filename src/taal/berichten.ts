@@ -4,9 +4,12 @@
  * links"), dan past hij op het patroon "Je hebt al {0} links".
  */
 import type { FastifyInstance } from "fastify";
+import { vertaalHtml } from "./bron.js";
 import { BASIS, boek, streek, TALEN, taalVan } from "./index.js";
 
-interface Patroon { re: RegExp; naar: string; woorden: number; lengte: number }
+interface Patroon { re: RegExp; naar: string; woorden: number; lengte: number;
+  /** Begint met een waarde ("{0} op {1}"): past dan op bijna elke lange zin. */
+  open: boolean }
 interface Woordenboek { heel: Map<string, string>; patronen: Patroon[]; datum: Map<string, string> }
 
 const boeken = new Map<string, Woordenboek>();
@@ -29,7 +32,7 @@ function woordenboek(taal: string): Woordenboek {
     if (!woorden) continue;
     // Bij gelijke woorden zijn hoofdletters en leestekens van de vaste tekst doorslaggevend; de waarden mogen alles zijn.
     const re = new RegExp(`^${k.split(/(\{\d+\})/).map((s, i) => (i % 2 ? "([\\s\\S]*?)" : s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s"))).join("")}$`, "u");
-    w.patronen.push({ re, naar: v, woorden, lengte: vast.length });
+    w.patronen.push({ re, naar: v, woorden, lengte: vast.length, open: /^\{\d+\}/.test(k) });
   }
   w.patronen.sort((a, b) => b.lengte - a.lengte); // de langste zin past het precieste
   boeken.set(taal, w);
@@ -56,10 +59,12 @@ function zoek(taal: string, s: string, los: boolean, diep: number): string {
   if (heel !== undefined && (los || /\S\s\S/.test(s))) return heel;
   if (diep > 4 || s.length > 4000 || !/\p{L}{2}/u.test(s)) return s;
   for (const p of w.patronen) {
-    if (p.lengte > s.length + 20 || (!los && p.woorden < 3)) continue;
+    if (p.lengte > s.length + 20 || (p.woorden < 3 && (!los || (p.open && s.length > 60)))) continue;
     const m = p.re.exec(s);
     if (m) return p.naar.replace(/\{(\d+)\}/g, (_h, n) => waarde(taal, m[Number(n) + 1] ?? "", diep));
   }
+  // Een opsomming in een ingevulde waarde: "voornaam, achternaam".
+  if (diep && !/[.!?]/.test(s) && s.includes(", ")) { const d = s.split(", ").map((x) => w.heel.get(x)); if (d.every((x) => x !== undefined)) return d.join(", "); }
   // Twee zinnen achter elkaar: elk apart.
   const delen = s.split(/((?<=[.;:!?])\s+|\n+| · )/);
   return delen.length > 1 ? delen.map((d, i) => (i % 2 ? d : zoek(taal, d, los, diep + 1))).join("") : s;
@@ -75,19 +80,27 @@ export function vertaalBericht(taal: string, tekst: string, { los = false } = {}
 const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat"]);
 /** Antwoorden zonder post, namen of notities van mensen; daar zijn ook de titels van de server. */
 const EIGEN = /^\/api\/(?:health|bewaking|kosten|security(?:\/check|\/log)?$|meldingen\/instellingen|assistent(?:\/model)?$|cluster|mail-kopie|gmail|import|aanbieders|timemachine$|push|capabilities)/;
-const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "onderdelen"]);
+const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "onderdelen", "text", "wat", "kosten", "vat", "where", "title", "waarom", "owner", "keyHelp", "hint", "country", "blockers", "steps", "missing"]);
 
 function vertaald(taal: string, v: unknown, eigen: boolean, veld = ""): unknown {
-  if (typeof v === "string") return ALTIJD.has(veld) || (eigen && NAMEN.has(veld)) ? vertaalBericht(taal, v, { los: true }) : v;
+  // Een ander veld van een eigen route: alleen hele zinnen, want er kan ook een sleutel of adres in staan.
+  if (typeof v === "string") { const los = ALTIJD.has(veld) || (eigen && NAMEN.has(veld)); return los || eigen ? vertaalBericht(taal, v, { los }) : v; }
   if (Array.isArray(v)) return v.map((x) => vertaald(taal, x, eigen, veld));
   if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, vertaald(taal, x, eigen, veld === "onderdelen" ? veld : k)]));
   return v;
 }
 
-/** Alle antwoorden van de cloud in de taal van het verzoek. Voor de routes aanroepen. */
-export function taalBerichten(app: FastifyInstance) {
+/**
+ * Alle antwoorden van de cloud in de taal van het verzoek. Voor de routes aanroepen. `eigen`: de routes zonder gegevens van
+ * mensen (de console heeft die nergens; daar is het elke route).
+ */
+export function taalBerichten(app: FastifyInstance, eigen = EIGEN) {
   app.addHook("preSerialization", async (req, _reply, payload) => {
     const taal = taalVan(req);
-    return taal === BASIS ? payload : vertaald(taal, payload, EIGEN.test(req.url.split("?")[0]));
+    return taal === BASIS ? payload : vertaald(taal, payload, eigen.test(req.url.split("?")[0]));
   });
 }
+
+/** Een pagina die de server zelf maakt (het herstelblad), nadat alles is ingevuld. */
+export const vertaalPagina = (taal: string, html: string) => taal === BASIS ? html
+  : vertaalHtml(html, (s) => { const t = vertaalBericht(taal, s, { los: true }); return t === s ? undefined : t; }, taal);

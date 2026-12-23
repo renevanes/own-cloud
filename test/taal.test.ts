@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { parse } from "acorn";
@@ -106,4 +108,29 @@ test("Engelse knoppen krijgen ook een icoon", () => {
   g.document = { documentElement: { lang: "en" } };
   try { for (const [knop, icoon] of [["Reply all", "allen"], ["Reply", "antwoord"], ["Delete", "prullenbak"], ["Move to inbox", "inbox"], ["Sign out", "uit"], ["Turn on notifications", "aanuit"], ["Save", "bewaar"], ["New appointment", "plus"]]) assert.equal(icoonBij(knop), icoon, knop); }
   finally { g.document = was; }
+});
+
+test("de console: schermen, antwoorden en het herstelblad in de taal van de browser", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-taalconsole-")); process.env.EIGEN_VAULT = path.join(tmp, "kluis.json"); process.env.DATA_DIR ??= path.join(tmp, "data");
+  const { buildConsole } = await import("../src/console/server.js"), app = await buildConsole();
+  const haal = (url: string, taal = "en", method: "GET" | "POST" = "GET", payload?: object) => app.inject({ url, method, payload, headers: { "accept-language": taal, ...(koek ? { cookie: koek } : {}) } });
+  let koek = "";
+  assert.match((await haal("/")).body, /<html lang="en"[\s\S]*Become a provider/); assert.match((await haal("/", "nl")).body, /Aanbieder worden/);
+  assert.match((await haal("/shared/weergave.js")).body, /Display/);
+  const fout = await haal("/api/setup/create", "en", "POST", { passphrase: "vier losse woorden hier", domain: "vanes.nl", mailbox: "rene", appPassword: "kort" });
+  assert.deepEqual(fout.json(), { error: "Choose a sign-in password of at least 10 characters" });
+  const r = await haal("/api/setup/create", "en", "POST", { passphrase: "vier losse woorden hier", domain: "vanes.nl", mailbox: "rene", appPassword: "inlogwachtwoord123" });
+  assert.equal(r.statusCode, 200, r.body); koek = String(r.headers["set-cookie"]).split(";")[0];
+  const blad = (await haal("/api/recovery-sheet")).body;
+  assert.match(blad, /<h1>Recovery sheet<\/h1>/); assert.match(blad, /Eigen Cloud of vanes\.nl · created on \d+ \w+ 20\d\d/); assert.match(blad, /<b>Keep this sheet in two places<\/b>/); assert.doesNotMatch(blad, /\b(het|een|van|sleutel)\b/);
+  assert.match((await haal("/api/recovery-sheet", "nl")).body, /Bewaar dit blad op twee plekken/);
+  await app.close(); fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test("de app krijgt de schermen in elke taal mee, als geldige code", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-taalapp-"));
+  execFileSync(process.execPath, ["--import", "tsx", "scripts/taal-app.ts", tmp]);
+  assert.match(fs.readFileSync(path.join(tmp, "www-en/start.html"), "utf8"), /Welcome to Eigen Cloud/);
+  for (const f of ["index.html", "console.js", "nodig.js", "telefoon.js", "gmail.js", "shared/weergave.js", "kluis/kluis.js"]) assert.ok(fs.existsSync(path.join(tmp, "www-en", f)), f);
+  fs.rmSync(tmp, { recursive: true, force: true });
 });

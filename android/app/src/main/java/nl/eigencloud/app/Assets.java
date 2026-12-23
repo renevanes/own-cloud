@@ -63,10 +63,11 @@ final class Assets {
     static WebResourceResponse serve(Context c, Uri u) {
         String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
         if (path.contains("..")) return notFound();
+        if (path.startsWith("/taal/kies/")) return Taal.kies(c, path.substring("/taal/kies/".length())) ? antwoord("{\"ok\":true}") : notFound();
         String ext = path.substring(path.lastIndexOf('.') + 1);
         String type = TYPES.containsKey(ext) ? TYPES.get(ext) : "application/octet-stream";
         try {
-            InputStream in = c.getAssets().open("www" + path);
+            InputStream in = open(c, path);
             WebResourceResponse r = new WebResourceResponse(type, type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml") ? "utf-8" : null, in);
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "no-cache");
@@ -76,6 +77,19 @@ final class Assets {
         } catch (IOException e) {
             return notFound();
         }
+    }
+
+    /** Het scherm in de taal van de app; wat daar niet bij staat (opmaak, lettertypen) is voor elke taal hetzelfde. */
+    private static InputStream open(Context c, String path) throws IOException {
+        String taal = Taal.nu(c);
+        if (!taal.equals("nl")) {
+            try { return c.getAssets().open("www-" + taal + path); } catch (IOException e) { /* geen eigen versie */ }
+        }
+        return c.getAssets().open("www" + path);
+    }
+
+    private static WebResourceResponse antwoord(String json) {
+        return new WebResourceResponse("application/json", "utf-8", new java.io.ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     private static WebResourceResponse notFound() {

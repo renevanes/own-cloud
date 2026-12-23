@@ -76,7 +76,7 @@ public final class Doorwerken {
             if (c != null) try {
                 if (wl == null) {
                     PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
-                    wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "renestools:doorwerken");
+                    wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, c.getPackageName() + ":doorwerken");
                     wl.setReferenceCounted(false);
                 }
                 wl.acquire(MAX_MS);

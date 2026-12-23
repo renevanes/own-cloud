@@ -21,23 +21,31 @@ repository; Tools zelf verandert er niet door.
    Kies een eigen `merk` (bijv. `renes-spelletjes`): de interface bevat dan `<MERK>-UI`, het startscherm `<MERK>-START`.
 4. **Manifest.** Neem de onderdelen over die de kern nodig heeft (dienst van Doorwerken, ontvanger van de installatie,
    FileProvider voor de APK) zoals in het manifest van Tools, met de rechten erbij.
-5. **Interface.** `python3 kern/hulp/web.py --contract <script van de app>` geeft de opmaak en scripts van de kern als
-   één blok; het contract-script vult `kernApp`, `kernHaak` en `kernWsSkip` in (voorbeeld: `web/src/script/02-kern.js`
+5. **Interface.** `python3 kern/hulp/web.py --contract <script van de app> --deel kop` geeft de opmaak
+   (in de `<head>`, vóór je eigen opmaak), `--deel vooraf` het thema vóór de eerste weergave (vooraan in de `<body>`, ná
+   alle opmaak) en `--deel scripts` de scripts (onderaan de `<body>`, na de vensters); het contract-script vult `kernApp`, `kernHaak` en `kernWsSkip` in (voorbeeld: `web/src/script/02-kern.js`
    van Tools). De vaste vensters (`#modal`, `#sheet`, `#undo`, `#toast`, `#vg`, `#lockscr`) geeft
-   `python3 kern/hulp/web.py --vensters --naam <naam van de app>`, voor in de `<body>`.
+   `python3 kern/hulp/web.py --vensters --naam <naam van de app>`, voor in de `<body>`. Heeft de app geen
+   `Kern.Omgeving`, geef dan haar naam met `Kern.naam("…")` (slotscherm, logcat-label `<naam>Start`).
+   **Eigen look** (sinds 2.3.0): de opmaak van de kern is alleen de werking, met de standaardkleuren uit `rollen.css`.
+   Zet daarna in de `<head>` je eigen opmaak: je eigen waarden voor
+   de rollen (`:root{--primary:…}` en een `@media (prefers-color-scheme: dark)`-blok) en je eigen look. Je hoeft niets
+   van Tools op te heffen. Welke rollen er zijn: `LEESMIJ.md`, "Weergave".
 6. **Publiceren.** Maak de updatelijst met `kern/hulp/updatelijst.py` (zoals `build.sh` van Tools: `<merk>-web2`, met
    de sleutel waarmee de APK ondertekend is; de app controleert met haar eigen certificaat). Bestaande gebruikers stappen één keer hard over: de laatste versie
    in het oude formaat zet de nieuwe APK klaar, daarna alleen het nieuwe formaat (Rene is de enige gebruiker).
 7. **Wat de app zelf maakt** (zit in 2.0.0 nog niet in de kern; voorbeeld in Tools, namen vrij te kiezen):
-   - Bijwerken: een klein stuk Java dat `Updater` aanroept (Tools: `UpdateController`, brug `checkUpdates`,
-     `installUpdate`, `updVanzelf`/`updVanzelfZet`) en de knoppen en Wat is er nieuw in de interface (Tools:
-     `web/src/script/27-…`, `28-versie-updates.js`; de kern geeft `seenVersion`).
+   - Bijwerken (sinds 2.7.0 in de kern): geef bij het starten `Bijwerken.melder(json -> …)` (naar `window.onUpdateStatus`
+     van de pagina) en eventueel `Bijwerken.rechtVragen(…)`; de brug roept `Bijwerken.controleer`, `installeer` en bij
+     openen `kijkVanzelf` aan (Tools: brug `checkUpdates`, `installUpdate`). In de interface tekent de app de balk via
+     `kernApp.updBalk`, `updControle`, `updInterface` en `versie` (`script/bijwerken.js`); Wat is er nieuw: `kernNieuw`
+     geeft de versies sinds de vorige keer, het venster maakt de app (Tools: `web/src/script/27-…`, `28-versie-updates.js`).
    - App-slot: alleen als de app een slot wil. Het slotscherm `#lockscr` uit de vensters roept `Android.lockUnlock()`
      aan; het script dat het toont en het cijferblok vult (Tools: `26-app-slot.js`) en de brug rond `Lock` (Tools:
      `lockState`, `lockUnlock`, `lockBio`, `lockTryCode` in `MainActivity`) maakt de app zelf. Spelletjes heeft geen slot
      nodig: laat dan `#lockscr` gewoon verborgen.
    Komt dit later in de kern, dan als toevoeging binnen 2.x: wat de app zelf maakte blijft werken.
-8. **Testen.** De tests in `kern/tests/jvm` draaien mee in de app, plus een rooktest dat de app start en bijwerkt.
+8. **Testen.** De tests in `kern/tests/jvm` draaien mee in de app (met het meegeleverde `org.json` voor de JVM), plus een rooktest dat de app start en bijwerkt.
 9. **Melden.** Een kort bericht aan Rene: welke kernversie, wat er anders is, en dat een nieuwe APK nodig is.
 
 ## Per app (keuze van Rene, 20-12-2026)

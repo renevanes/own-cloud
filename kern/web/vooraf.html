@@ -1,0 +1,44 @@
+<script>
+/* Thema (Weergave → Thema): alle opmaak voor donker staat in @media (prefers-color-scheme: dark). Bij Licht of Donker
+ * zet thCss die regels in de stylesheets vast op "all" of "not all" (en "light"-regels andersom); bij Systeem weer zoals
+ * ze waren. Hier al vóór de eerste weergave, met de laatst berekende stand; kern/web/script/thema.js rekent het daarna precies uit.
+ * Kern: een app zet dit vooraan in de <body>, ná alle opmaak (kern/hulp/web.py --deel vooraf). */
+const TH_RE = /\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/;
+const thOrig = new Map(); // regel → oorspronkelijke mediaText (null = geen themaregel); houdt de regels vast
+function thMedia(o, dark){
+  const m = /^\s*\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)\s*$/.exec(o);
+  if (m) return (m[1] === 'dark') === dark ? 'all' : 'not all';
+  // samengesteld, bijv. "(prefers-color-scheme: dark) and (max-width: 400px)": het themadeel altijd waar of onwaar
+  return o.replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/g, (x, k) => (k === 'dark') === dark ? '(min-width: 0px)' : '(max-width: -1px)');
+}
+function thCss(forced){
+  const seen = new Set();
+  const walk = rs => { for (const r of rs) {
+    if (r.media && r.cssRules) {
+      let o = thOrig.get(r);
+      if (o === undefined) { o = TH_RE.test(r.media.mediaText) ? r.media.mediaText : null; thOrig.set(r, o); }
+      seen.add(r);
+      if (o != null) { const t = forced == null ? o : thMedia(o, forced); if (r.media.mediaText !== t) r.media.mediaText = t; }
+    }
+    if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+  } };
+  for (const s of document.styleSheets) { let rs = null; try { rs = s.cssRules; } catch (e) { } if (rs) walk(rs); }
+  for (const r of [...thOrig.keys()]) if (!seen.has(r)) thOrig.delete(r); // stylesheets die weg zijn
+}
+(function(){
+  let d = null;
+  try {
+    const n = JSON.parse(localStorage.getItem('rt.themeNow') || 'null');
+    if (n && typeof n.dark === 'boolean') {
+      // Tijdelijk andersom bij Systeem (sys): alleen als de telefoon intussen niet zelf wisselde, anders de telefoon volgen
+      let sysOk = true; if (typeof n.sys === 'boolean') { try { sysOk = matchMedia('(prefers-color-scheme: dark)').matches === n.sys; } catch (e) { } }
+      if (!sysOk) d = null;
+      else if (!n.until || Date.now() < n.until) d = n.dark;
+      // Automatisch en intussen gewisseld (bijv. de eerste keer 's avonds): de app weet hoe het nu moet
+      else if (typeof Android !== 'undefined' && typeof Android.themeDark === 'function') d = !!Android.themeDark();
+    }
+  } catch (e) { d = null; }
+  window.thPre = d; // voor de tests: wat er vóór de eerste weergave gebeurde
+  if (d != null) thCss(d);
+})();
+</script>

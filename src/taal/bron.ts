@@ -19,7 +19,7 @@ const LETTERS = /\p{L}{2}/u;
 const COMPUTER = /^(?:[/#.?&](?!\s)\S*|[A-Z][a-z]+(?:-[A-Z][a-z]+)+|[a-z]+\/[\w.+*-]+(?:;.*)?|https?:\S*|[A-Z_=;,]+|data:.*|(?:required|disabled|hidden)\b.*|var\(.*|\[?data-.*)$/;
 /** Tags die midden in een zin horen: die blijven bij de zin. De attributen staan niet in de sleutel. */
 const IN_ZIN = /^<(\/?)(b|strong|em|i|a|code|u)\b/i;
-const ATTRIBUUT = /(\s(?:title|placeholder|aria-label|alt|data-leeg|data-tip|data-label|label)=)(?:"([^"]*)"|'([^']*)')/g;
+const ATTRIBUUT = /(\s(?:title|placeholder|aria-label|alt|data-leeg|data-tip|data-label|data-titel|label)=)(?:"([^"]*)"|'([^']*)')/g;
 
 /** Opmaak (CSS) en patronen (reguliere uitdrukkingen). */
 const CODE = /\{[^}<]*[\w-]+:[^}]*\}|\(\?[:=!<]|\\[dswb]/;
@@ -121,7 +121,7 @@ function technisch(n: Knoop, ouder: Knoop | null, veld: string): boolean {
     case "ImportDeclaration": case "ExportNamedDeclaration": case "ExportAllDeclaration": case "ImportExpression": case "TaggedTemplateExpression": case "ExpressionStatement": case "SwitchCase": case "ImportAttribute": return ouder.type !== "SwitchCase" || veld === "test";
     case "BinaryExpression": return VERGELIJK.has(ouder.operator);
     case "MemberExpression": return veld === "property" || /^(includes|indexOf)$/.test(naamVan(ouder));
-    case "Property": case "PropertyDefinition": return veld === "key" || EIGENSCHAP.test(ouder.key.name ?? "");
+    case "Property": case "PropertyDefinition": return veld === "key" || (EIGENSCHAP.test(ouder.key.name ?? "") && !(ouder.key.name === "name" && /\S\s+\S/.test(n.value ?? ""))); // { name: "deSEC (gratis)" }
     case "AssignmentExpression": return veld === "right" && ouder.left.type === "MemberExpression" && (EIGENSCHAP.test(naamVan(ouder.left)) || /^(style|dataset)$/.test(naamVan(ouder.left.object ?? {})));
     case "CallExpression": case "NewExpression": {
       if (veld !== "arguments") return false;

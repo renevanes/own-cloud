@@ -63,10 +63,12 @@ export function taalVan(req: Kop): string {
 
 const VARY = "Accept-Language, Cookie";
 /**
- * De schermen in `root` in de taal van wie kijkt; `map` is dezelfde map vanaf de hoofdmap van de repository. Nederlands gaat
- * gewoon naar de statische bestanden. Aanroepen vóór fastifyStatic. /taal/kies/<taal> bewaart de keuze op dit toestel.
+ * De schermen in `root` in de taal van wie kijkt; `map` is dezelfde map vanaf de hoofdmap van de repository. Staan sommige
+ * adressen ergens anders ("/shared/" in de console), dan staan die in `ook`: [begin van het adres, map op schijf, map in de
+ * repository]. Nederlands gaat gewoon naar de statische bestanden. Aanroepen vóór fastifyStatic. /taal/kies/<taal> bewaart de
+ * keuze op dit toestel.
  */
-export function taalSchermen(app: FastifyInstance, root: string, map: string) {
+export function taalSchermen(app: FastifyInstance, root: string, map: string, ook: [string, string, string][] = []) {
   const klaar = new Map<string, { mtime: number; tekst: string; etag: string }>();
   app.addHook("onRequest", async (req, reply) => {
     if (req.method !== "GET" && req.method !== "HEAD") return;
@@ -74,7 +76,8 @@ export function taalSchermen(app: FastifyInstance, root: string, map: string) {
     try { pad = decodeURIComponent(req.url.split("?")[0]); } catch { return; }
     if (pad.endsWith("/")) pad += "index.html";
     if (!/\.(js|html)$/.test(pad) || pad.includes("..") || pad.includes("\0") || pad === "/sw.js") return;
-    const taal = taalVan(req), bestand = path.join(root, pad), stand = fs.statSync(bestand, { throwIfNoEntry: false });
+    const elders = ook.find(([begin]) => pad.startsWith(begin)), rest = elders ? pad.slice(elders[0].length - 1) : pad;
+    const taal = taalVan(req), bestand = path.join(elders?.[1] ?? root, rest), stand = fs.statSync(bestand, { throwIfNoEntry: false });
     if (!stand?.isFile()) return;
     reply.header("Vary", VARY);
     if (taal === BASIS) return;
@@ -83,7 +86,7 @@ export function taalSchermen(app: FastifyInstance, root: string, map: string) {
     if (!k || k.mtime !== stand.mtimeMs) {
       let tekst = fs.readFileSync(bestand, "utf8");
       // Liever een scherm in het Nederlands dan geen scherm.
-      try { tekst = vertaalBestand(taal, `${map}${pad}`, tekst); } catch (e) { console.error(`taal ${taal} ${pad}:`, (e as Error).message); }
+      try { tekst = vertaalBestand(taal, `${elders?.[2] ?? map}${rest}`, tekst); } catch (e) { console.error(`taal ${taal} ${pad}:`, (e as Error).message); }
       k = { mtime: stand.mtimeMs, tekst, etag: `"${taal}-${crypto.createHash("sha256").update(tekst).digest("base64url").slice(0, 22)}"` };
       klaar.set(sleutel, k);
     }

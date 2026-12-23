@@ -19,6 +19,7 @@ public final class App extends Application {
         Foutlogboek.start(this); // als eerste: ook een fout hieronder komt in het foutlogboek
         // Alleen in een testversie (assembleDebug): de proef op een toestel (test/toestel) kan dan de schermen bedienen.
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        Kern.naam("Eigen Cloud");
         // Alleen vaste woorden van de kern, nooit gegevens: naar het Android-logboek.
         Kern.logboek((c, soort, tekst) -> Log.i(TAG, "kern " + soort + ": " + tekst));
         Kern.draden(r -> () -> {

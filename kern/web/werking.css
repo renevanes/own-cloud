@@ -1,0 +1,193 @@
+/* Werking van de kern-onderdelen (zie kern/LEESMIJ.md, "Weergave: de werking in de kern, de look in de app").
+ * Hier staat hoe de onderdelen van de kern werken en waar ze staan: de vaste vensters (menu, vraag, melding, ongedaan
+ * maken, voortgang, slotscherm), tabbladen, pagina's, schakelaars, knoppen, wachten, zoomen en de interface-patronen.
+ * Kleuren alleen via de rollen uit rollen.css (var(--…)); een paar maten met een eigen rol en een standaard
+ * (--scrim, --kop-hoogte). De look van de app (lettertypen, afronding, dichtheid, eigen schermen) zet de app in
+ * haar eigen opmaak ná dit bestand: die wint dan. tests/kern/controle.py bewaakt dat hier niets van een app staat. */
+/* ---------- Vensters, knoppen en tabbladen ---------- */
+@media (prefers-reduced-motion: no-preference){html.th-anim,html.th-anim *,html.th-anim *::before,html.th-anim *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease}}
+.tg{width:52px;height:32px;border-radius:16px;background:var(--hi);border:2px solid var(--outline);position:relative;flex:none;transition:background-color .15s,border-color .15s}
+.tg::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:all .15s cubic-bezier(.2,.8,.2,1)}
+.tg.on{background:var(--primary);border-color:var(--primary)}.tg.on::after{top:2px;left:22px;width:24px;height:24px;background:var(--on-primary)}
+.tg:disabled{opacity:.38}
+@media (prefers-reduced-motion: reduce){.tg::after{transition:none}}
+.big{width:100%;min-height:56px;padding:14px 24px;border-radius:28px;background:var(--primary);color:var(--on-primary);font-weight:600;font-size:16.5px;letter-spacing:.1px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .1s,filter .15s}
+.big:active{filter:brightness(.94);transform:scale(.985)}
+.big:disabled{opacity:.38;transform:none}
+.big.stop{background:var(--bad);color:var(--on-bad)}
+.big.ghost{background:var(--chip);color:var(--on-chip)}
+.upd-prog{height:6px;border-radius:3px;background:color-mix(in srgb,var(--on-tonal) 18%,transparent);margin-top:10px;overflow:hidden;position:relative}
+.upd-prog[hidden]{display:none}
+.upd-prog i{display:block;height:100%;width:0;background:var(--primary);border-radius:3px;transition:width .2s}
+.upd-prog.busy i{width:30%;position:absolute;left:0;animation:updBusy 1.2s ease-in-out infinite}
+@keyframes updBusy{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media (prefers-reduced-motion:reduce){.upd-prog.busy i{animation:none;left:0;width:100%;opacity:.5}}
+.search{width:100%;box-sizing:border-box;font-size:16px;height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--hi);color:var(--ink);margin-bottom:12px;-webkit-appearance:none;appearance:none}
+.search::placeholder{color:var(--muted)}
+.search:focus{outline:2px solid var(--primary);outline-offset:0}
+.sheet{position:fixed;inset:0;background:var(--scrim,rgba(0,0,0,.36));display:none;align-items:flex-end;z-index:1900}
+.sheet.boven{z-index:2100}
+.sheet.on{display:flex}
+.sheet-box{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:28px 28px 0 0;padding:10px 12px 18px;max-height:88vh;overflow:auto;animation:shup .22s cubic-bezier(.2,.8,.2,1)}
+.sheet-box::before{content:"";display:block;width:32px;height:4px;border-radius:2px;background:var(--outline);opacity:.6;margin:2px auto 16px}
+@keyframes shup{from{transform:translateY(40px);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.sheet-box{animation:none}}
+.sheet-box h3{margin:0 12px;font-size:20px;font-weight:500}.sheet-box p{margin:4px 12px 10px;color:var(--muted);font-size:14px}
+.sheet-box button{display:block;width:100%;text-align:left;padding:15px 12px;border-radius:16px;font-size:16px;color:var(--ink);font-weight:500}
+.sheet-box button:active{background:var(--hi)}
+.sheet-box button.cancel{color:var(--muted);margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 16px 16px}
+.sheet-box .sheet-kop{margin:12px 12px 2px;font-size:13px;font-weight:600;color:var(--muted)}
+#sheet-acts>[role=group]:first-child .sheet-kop{margin-top:2px}
+#sheet-acts>[role=group]+[role=group]{border-top:1px solid var(--line);margin-top:6px}
+/* Menu met pictogrammen: een stand rechts (data-stand) en een rij tegels bovenaan (aan = gevuld, zoals de snelle instellingen) */
+#sheet-acts button[data-stand]::after{content:attr(data-stand);margin-left:auto;padding-left:12px;font-size:14px;font-weight:400;color:var(--muted);text-align:right}
+#sheet-acts button[data-icon]::before{width:22px;height:22px;margin-right:6px;color:var(--muted)}
+.sheet-tegels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 4px 10px}
+.sheet-tegels[data-n="1"]{grid-template-columns:1fr}.sheet-tegels[data-n="2"]{grid-template-columns:repeat(2,1fr)}.sheet-tegels[data-n="4"]{grid-template-columns:repeat(2,1fr)}
+#sheet-acts .sheet-tegel{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:92px;padding:12px 6px;border-radius:20px;background:var(--hi);font-size:14px;line-height:1.25;font-weight:500}
+#sheet-acts .sheet-tegel[data-icon]::before{margin:0;width:26px;height:26px;color:inherit}
+#sheet-acts .sheet-tegel[data-stand]::after{margin:0;padding:0;font-size:12px;text-align:center;color:inherit;opacity:.8}
+#sheet-acts .sheet-tegel[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+#sheet-acts .sheet-tegels+[role=group] .sheet-kop{margin-top:6px}
+#sheet-acts .sheet-tegels+[role=group]{border-top:1px solid var(--line);padding-top:4px}
+.gs-pager{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;margin:10px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+.gs-pg{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:22px;font-size:15px;font-weight:600;color:var(--ink)}
+button.gs-pg{background:var(--hi)}button.gs-pg[aria-current=page]{background:var(--primary);color:var(--on-primary)}.gs-pv{font-size:22px}.gs-puit{color:var(--muted)}
+#modal-text b{color:var(--ink)}
+#modal-text{max-height:58vh;overflow:auto}
+.lockscr{position:fixed;inset:0;z-index:3000;background:var(--bg);color:var(--ink);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.lockscr.on{display:flex}.lockscr>svg{color:var(--primary)}.lockscr h2{margin:6px 0 0;font-size:24px;font-weight:400;color:var(--ink)}
+.lockscr button{margin-top:10px;padding:14px 28px;border-radius:28px;background:var(--primary);color:var(--on-primary);font-weight:600;font-size:17px}
+.lockscr p{margin:0;opacity:.85;min-height:20px}
+.modal{position:fixed;inset:0;background:var(--scrim,rgba(0,0,0,.36));display:none;align-items:center;justify-content:center;z-index:2000;padding:24px}
+.modal.on{display:flex}
+.modal-box{background:var(--hi);border-radius:28px;padding:24px;max-width:400px;width:100%;animation:mdin .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes mdin{from{transform:scale(.94);opacity:0}}
+@media (prefers-reduced-motion: reduce){.modal-box{animation:none}}
+.modal-box h3{margin:0 0 12px;font-size:23px;font-weight:400;line-height:1.25}
+.modal-box p{margin:0 0 14px;color:var(--muted);font-size:15px;white-space:pre-line}
+.modal-btns{display:flex;gap:8px;margin-top:18px;justify-content:flex-end}
+.modal-btns .big{flex:0 1 auto;width:auto;min-height:44px;padding:10px 22px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--inv);color:var(--inv-ink);padding:14px 18px;border-radius:12px;font-size:14.5px;box-shadow:0 4px 12px rgba(0,0,0,.2);opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+.undo{position:fixed;left:50%;bottom:24px;transform:translate(-50%,calc(100% + 48px));visibility:hidden;transition:transform .2s,visibility .2s;background:var(--inv);color:var(--inv-ink);padding:6px 6px 6px 18px;border-radius:12px;font-size:14px;display:flex;align-items:center;gap:10px;max-width:92%;z-index:60;box-shadow:0 4px 16px #0004}
+.undo.on{transform:translate(-50%,0);visibility:visible}
+.undo button{background:none;border:0;color:color-mix(in srgb,var(--primary) 40%,var(--inv-ink));font-weight:700;font-size:14px;min-height:44px;padding:0 12px}
+.pctabs-wrap{position:sticky;top:var(--kop-hoogte,64px);z-index:12;background:var(--bg);padding:2px 0 14px;margin-top:-2px}[role=tabpanel] .pctabs-wrap{position:static;z-index:auto}
+.pctabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:24px;background:var(--hi)}
+.pctabs button{min-height:44px;min-width:0;padding:8px 2px;border-radius:20px;color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:background-color .15s,color .15s}
+.pctabs button[hidden]{display:none}
+.pctabs button[aria-selected=true]{background:var(--primary);color:var(--on-primary)}
+.pctabn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary);color:var(--on-primary);font-size:11px;font-weight:700;line-height:18px}.pctabn:empty{display:none}
+.pctabs button[aria-selected=true] .pctabn{background:var(--on-primary);color:var(--primary)}
+@media (max-width:359px){.pctabs button{font-size:12.5px;gap:3px}}
+.pctabs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.toast{z-index:2600}.undo{z-index:2600}
+/* Voortgang van een bestand toevoegen (uiVoortgang): balk onderin, zoals een melding, met een voortgangsbalk. */
+.vgbar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(360px,calc(100vw - 32px));box-sizing:border-box;background:var(--inv);color:var(--inv-ink);padding:12px 16px 14px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.16);z-index:2500;font-size:14px;pointer-events:none;transition:transform .2s}
+.vgbar[hidden]{display:none}
+.vg-r{display:flex;align-items:baseline;gap:12px}.vg-r b{flex:1;min-width:0;font-weight:600}.vg-r span{font-variant-numeric:tabular-nums;opacity:.85;white-space:nowrap}
+.vgbar .vg-prog{background:color-mix(in srgb,var(--inv-ink) 12%,transparent)}.vgbar .vg-prog i{background:color-mix(in srgb,var(--primary) 40%,var(--inv-ink))}
+/* App-code op het slotscherm */
+.lockpad{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:300px}
+.lockdots{font-size:22px;letter-spacing:8px;min-height:32px}
+.lockdots.shake{animation:lkshake .35s}
+@keyframes lkshake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (prefers-reduced-motion: reduce){.lockdots.shake{animation:none}}
+.lockkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
+.lockscr .lockkeys button{margin:0;padding:0;height:68px;border-radius:34px;background:var(--hi);color:var(--ink);font-size:26px;font-weight:500}
+.lockscr .lockkeys button:active{background:var(--chip)}
+.lockscr .lockkeys button[data-k="✓"]{background:var(--primary);color:var(--on-primary)}
+.lockscr .lockbio{background:transparent;color:var(--primary);border:1px solid var(--outline);padding:10px 18px;font-size:15px}
+.pctabs[id$="-kt-tabs"] button{flex:1 1 0}
+/* ---------- Interface-patronen (zie AGENTS.md, "Interface-patronen"; getest in tests/ui/ui-patronen.test.js) ---------- */
+/* 1. Hoe werkt dit?: lange uitleg ingeklapt. <details class="help"><summary data-icon="info">Hoe werkt dit?</summary><div class="help-body">…</div></details>
+      In een kaart: class="help in" (zonder eigen rand). */
+details.help{margin:4px 0 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card)}
+details.help.in{margin:12px -2px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+details.help>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;cursor:pointer;color:var(--primary);font-weight:600;font-size:14px;border-radius:inherit}
+details.help.in>summary{padding:10px 2px}
+details.help>summary::-webkit-details-marker{display:none}
+details.help>summary[data-icon]::before{margin:0;width:20px;height:20px}
+details.help>summary::after{content:"";margin-left:auto;width:20px;height:20px;flex:none;background:currentColor;transition:transform .15s;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%209%207%207%207-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%209%207%207%207-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+details.help[open]>summary::after{transform:rotate(180deg)}
+details.help>summary:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.help-body{padding:0 16px 14px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+details.help.in .help-body{padding:0 2px 6px}
+.help-body p,.help-body ul{margin:0 0 8px}.help-body p:last-child,.help-body ul:last-child{margin-bottom:0}.help-body ul{padding-left:20px}
+.help-body b{color:var(--ink);font-weight:600}
+/* Eén regel uitleg die zichtbaar blijft (bij een instelling of bovenaan een kaart) */
+.hint{font-size:13px;line-height:1.45;color:var(--muted);margin:4px 0 10px}
+/* 3. Instellingen van een tool: schuifjes rechts in de kop, opent het scherm <tool>set. <button class="icon-btn hset" data-to="carset" aria-label="…"></button> */
+.hdr .hset{color:var(--ink)}
+/* 4. Lege lijst: pictogram, één regel, één actie. uiEmpty(icon, tekst, knop, actie) of <div class="empty">…</div> */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 16px}
+.empty>.ui-icon{width:36px;height:36px;color:var(--primary);opacity:.85}
+.empty>p{margin:0;font-size:14px;color:var(--muted);max-width:32em}
+.empty>.big{width:auto;min-width:60%;margin-top:6px}
+/* 5. Eenmalig instellen: kaart die weg gaat (div) of inklapt (details) als alles klaar is. uiSetup(el, klaar) */
+.card.setup{border-left:3px solid var(--warn)}
+.card.setup.done{border-left-color:var(--ok)}
+details.card.setup>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;margin:-4px 0}
+details.card.setup>summary::-webkit-details-marker{display:none}
+details.card.setup>summary h2{margin:0;flex:1;min-width:0}
+details.card.setup>summary small{color:var(--muted);font-size:13px;font-weight:500}
+details.card.setup.done>summary small{color:var(--ok)}
+details.card.setup[open]>summary{margin-bottom:10px}
+/* 8. Knoppen: één gevulde hoofdknop (.big) per scherm; de rest tonaal (.big.tonal) of omlijnd (.big.ghost) */
+.big.tonal{background:var(--tonal);color:var(--on-tonal);border-color:transparent}
+.mini.tonal{background:var(--tonal);color:var(--on-tonal)}
+/* Compacte balk bovenaan een lijst (bijv. "Bewaren staat uit" met een schakelaar) */
+.bar1{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card)}
+.bar1.warn{background:color-mix(in srgb,var(--warn) 9%,var(--card));border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+.bar1>span:not(.ui-icon){flex:1;min-width:0;font-size:14px}.bar1>span small{display:block;color:var(--muted);font-size:12.5px}
+.bar1 .chk{padding:0}
+/* Schakelaar als echt selectievakje (role="switch"), voor als het een <input> moet blijven */
+input.switch{-webkit-appearance:none;appearance:none;width:48px;height:28px;margin:0;flex:none;cursor:pointer;border-radius:14px;border:1px solid var(--outline);
+  background:var(--hi) radial-gradient(circle at 13px 50%,var(--outline) 8px,transparent 9px) no-repeat;transition:background-color .15s}
+input.switch:checked{border-color:var(--primary);background:var(--primary) radial-gradient(circle at 33px 50%,var(--on-primary) 9px,transparent 10px) no-repeat}
+details.card.setup h3{font-size:15px;font-weight:650;margin:16px 0 6px}
+.card.setup[hidden]{display:none}
+details.card.setup>summary .setup-h{flex:1;min-width:0;font-size:15px;font-weight:650;color:var(--ink)}
+/* Wachten op de plek waar je iets startte (uiWacht in kern/web/script/patronen.js): één regel waarom, met een balk. */
+.ui-wacht{margin:10px 0}.ui-wacht[hidden]{display:none}.ui-wacht-t{display:block;font-size:14px;color:var(--muted)}.ui-wacht .upd-prog{margin-top:6px}
+/* Een statusregel waarop je wacht (uiWachtTekst): een balk eronder die heen en weer loopt (transform: loopt ook als de app even rekent). */
+.wacht:not(button){position:relative;overflow:hidden;padding-bottom:12px}span.wacht,small.wacht,b.wacht{display:block}:is(span,small,b,em,i,strong)[data-wachtauto]{display:inline-block;vertical-align:bottom}
+.wacht:not(button)::before,.wacht:not(button)::after{content:"";position:absolute;left:0;bottom:2px;height:4px;border-radius:2px}
+.wacht:not(button)::before{right:0;background:color-mix(in srgb,var(--primary) 16%,transparent)}
+.wacht:not(button)::after{width:30%;background:var(--primary);animation:wachtLoop 1.2s ease-in-out infinite}
+@keyframes wachtLoop{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+/* Een knop die zegt dat hij bezig is ("Bezig met zoeken…", uitgeschakeld): een draaiend rondje voor de tekst, in de kleur van de tekst. */
+button.wacht::before{content:"";background:none;-webkit-mask:none;mask:none;display:inline-block;flex:none;width:1em;height:1em;margin-right:.5em;vertical-align:-.15em;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:wachtDraai .8s linear infinite}
+@keyframes wachtDraai{to{transform:rotate(360deg)}}
+button.wacht[data-icon]::before,#sheet-acts button.wacht::before,.big.wacht[data-icon]::before{width:1em;height:1em;margin:0 .5em 0 0}
+@media (prefers-reduced-motion:reduce){.wacht:not(button)::after{animation:none;width:100%;opacity:.5}button.wacht::before{animation:none;border-right-color:currentColor;opacity:.5}}
+/* Beeld vergroten (kern/web/script/beeldzoom.js): het kader, de inhoud en de balk met − / 1× / + */
+.bz-kijk{max-width:100%;scrollbar-width:none;touch-action:pan-y}.bz-kijk::-webkit-scrollbar{display:none}
+.bz-kijk.zoom{overflow:auto;touch-action:none;border-radius:6px;background:var(--hi)}
+.bz-kijk.zoom .bz-inhoud{max-width:none;flex:none}
+.bz-kijk.zoom img.bz-inhoud,.bz-kijk.zoom canvas.bz-inhoud,.bz-kijk.zoom .bz-inhoud>img,.bz-kijk.zoom .bz-inhoud>canvas{width:100%;max-width:none;max-height:none;height:auto}
+.bz-balk{display:flex;justify-content:center;align-items:center;gap:6px;margin:4px 0 0;flex-wrap:wrap}
+.bz-balk .icon-btn{min-width:44px;min-height:44px;font-size:22px;line-height:1}.bz-balk .mini{min-width:52px;min-height:44px;margin:0}
+/* Lange lijst in groepen (uiToolGroepen; ook Tijdzone): een ingeklapte groep per kop met een telling */
+details.tg-groep{border-top:1px solid var(--line)}
+details.tg-groep:first-child{border-top:0}
+details.tg-groep>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 0;cursor:pointer}
+details.tg-groep>summary::-webkit-details-marker{display:none}
+details.tg-groep>summary>b{flex:1;min-width:0}
+details.tg-groep>summary>small{color:var(--muted)}
+details.tg-groep>summary::after{content:"";width:20px;height:20px;flex:none;background:currentColor;transition:transform .15s;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%209%207%207%207-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%209%207%207%207-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+details.tg-groep[open]>summary::after{transform:rotate(180deg)}
+details.tg-groep>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:8px}
+/* Documentpagina met de vaste zoomset (docZoom in kern/web/script/beeldzoom.js) */
+.doc-kijk{margin:12px 0}.doc-kijk>.bz-inhoud{margin:0}
+.doc-kijk.zoom{border:1px solid var(--outline)}
+.doc-kijk.zoom .bz-inhoud>canvas{height:100%}
+.doc-kijk:has(>[hidden]),.doc-kijk:has(>[hidden])+.bz-balk{display:none}
+/* Pagina's onder een lijst (uiPagDeel, kern/web/script/patronen.js) */
+.ui-pager .ui-pag-tel{flex-basis:100%;text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
+.ui-pager[hidden]{display:none}
+/* De paginabalk ziet er overal hetzelfde uit, ook als hij in een lijst staat waarvan de knoppen rijen zijn (.clist e.d.) */
+nav.ui-pager button.gs-pg{display:inline-flex;width:auto;min-width:44px;min-height:44px;height:auto;margin:0;padding:0 6px;border:0;box-shadow:none;text-align:center}

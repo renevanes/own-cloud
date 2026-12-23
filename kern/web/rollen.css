@@ -1,0 +1,35 @@
+/* Rollen van de kern: de kleuren (en twee maten) waarmee de kern-onderdelen getekend worden (kern/LEESMIJ.md,
+ * "Weergave"). Dit zijn standaardwaarden, zodat een app zonder eigen palet er meteen goed uitziet. Een app zet haar
+ * eigen waarden in haar eigen opmaak ná dit bestand (:root{…} en @media (prefers-color-scheme: dark){:root{…}}); de
+ * kern gebruikt alleen deze namen. Donker gaat via @media (prefers-color-scheme: dark): thema.js zet die regels vast
+ * op donker of licht als de gebruiker dat kiest. Zwart (AMOLED) = html.th-zwart, alleen bij donker.
+ *   --bg --card --hi            achtergrond, kaart, verhoogd vlak (velden, vensters, schakelaars)
+ *   --ink --muted               tekst, minder belangrijke tekst
+ *   --line --outline            scheidingslijn, rand van invoer
+ *   --primary --on-primary      accent en de tekst erop
+ *   --tonal --on-tonal          zacht accent (tonale knop, gekozen chip) en de tekst erop
+ *   --chip --on-chip            neutrale knop of label
+ *   --inv --inv-ink             omgekeerd vlak (melding, ongedaan maken, voortgang) en de tekst erop
+ *   --ok --warn --bad --on-bad  goed, let op, fout (en tekst op fout)
+ *   --r-card --r-ctl            afronding van een kaart, van een bedieningselement
+ * Optioneel (werking.css heeft een standaard): --scrim (laag achter een venster of menu), --kop-hoogte (waar
+ * vaste tabbladen onder de kop blijven staan). */
+:root{
+  --bg:#F4F5F6; --card:#FFFFFF; --hi:#EAEEF0; --ink:#1C2428; --muted:#576169; --line:#DDE2E5; --outline:#7B858C;
+  --primary:#185D52; --on-primary:#FFFFFF; --tonal:#E8F1EE; --on-tonal:#184D43; --chip:#EFF1F2; --on-chip:#26383F;
+  --inv:#2E3036; --inv-ink:#F0F0F7;
+  --ok:#1B7F45; --warn:#9A5B00; --bad:#BA1A1A; --on-bad:#FFFFFF;
+  --r-card:12px; --r-ctl:8px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111619; --card:#192024; --hi:#242D32; --ink:#E7ECEF; --muted:#B1BCC3; --line:#303B42; --outline:#74828C;
+    --primary:#8CD6C3; --on-primary:#073C31; --tonal:#213D37; --on-tonal:#BCEDDF; --chip:#2B353B; --on-chip:#D9E3E8;
+    --inv:#E3E2E9; --inv-ink:#2E3036;
+    --ok:#6DD58C; --warn:#F2BC62; --bad:#FFB4AB; --on-bad:#690005;
+  }
+}
+/* Zwart (AMOLED, Weergave → Thema): de achtergrondrollen zwart; --hi lichter dan --card, en die lichter dan --bg.
+ * :root.th-zwart wint van :root (ook van een eigen palet of kleuren uit de achtergrond); een app met een eigen look
+ * zet desgewenst eigen waarden met :root:root.th-zwart. */
+:root.th-zwart{--bg:#000000;--card:#101315;--hi:#1E2529;--line:#2C3439;--chip:#232B30}

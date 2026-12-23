@@ -12,9 +12,9 @@ import { spoolUpload } from "../work.js";
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
 /** Bestand serveren met Range-ondersteuning (nodig om video's te kunnen spoelen). */
-export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: string, mime: string) {
+export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: string, mime: string, cache = "private, max-age=31536000, immutable") {
   const size = fs.statSync(file).size;
-  reply.header("Accept-Ranges", "bytes").header("Content-Type", mime).header("Cache-Control", "private, max-age=31536000, immutable");
+  reply.header("Accept-Ranges", "bytes").header("Content-Type", mime).header("Cache-Control", cache);
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
   if (req.headers.range && !m) return reply.code(416).header("Content-Range", `bytes */${size}`).send();
   if (m) {

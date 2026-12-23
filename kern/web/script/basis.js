@@ -11,6 +11,11 @@ const kernApp = {
   terug: () => { },          // een stap terug
   ouder: naam => '',         // het scherm één stap terug vanaf naam (BACK)
   balken: () => { },         // de systeembalken opnieuw kleuren
+  // Bijwerken (bijwerken.js): de app tekent de updatebalk en beslist wanneer een nieuwe interface geladen wordt
+  versie: () => '',          // de versie die nu draait (voor "je hebt de nieuwste versie")
+  updBalk: (tekst, procent, knop) => { }, // tekst null = balk weg; procent -1 = bezig, null = geen balk; knop [label, uit] of null
+  updControle: tekst => { }, // tekst van de knop Controleren op updates (null = de gewone tekst)
+  updInterface: handmatig => { }, // een nieuwe interface staat klaar: herladen als het veilig kan
 };
 const _kernHaken = {};
 /* Haakjes: de kern (of een app) meldt iets, wie zich aanmeldde hoort het. Een fout in één haakje stopt de rest niet. */

@@ -14,14 +14,12 @@ import android.provider.Settings;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Http;
@@ -30,8 +28,8 @@ import nl.eigencloud.core.Json;
 /**
  * Automatische updates, zonder Play Store. Elke build op main wordt door GitHub Actions als pakket op ghcr.io
  * gezet (openbaar te lezen, ook als de code privé is): een klein update.json en de APK. De app kijkt elke paar
- * uur, downloadt een nieuwere versie via wifi, controleert de SHA-256 en de ondertekening, en installeert hem
- * zelf. Vanaf Android 12 gebeurt dat stil (na de eerste keer); daarvoor vraagt Android één tik.
+ * uur, downloadt een nieuwere versie via wifi (na een onderbreking verder waar hij was, {@link AppDownload}),
+ * controleert de SHA-256 en de ondertekening, en installeert hem zelf. Vanaf Android 12 gebeurt dat stil (na de eerste keer); daarvoor vraagt Android één tik.
  */
 final class Updater {
     private Updater() {}
@@ -101,15 +99,10 @@ final class Updater {
 
     /** Klein bestand ophalen en omleidingen volgen (alleen https). */
     private static byte[] getFollowing(String url, int max) throws IOException {
-        File tmp = File.createTempFile("info", null);
         try {
-            fetch(url, null, null, null, tmp, max);
-            try (FileInputStream in = new FileInputStream(tmp)) { return Bytes.readAll(in); }
-        } catch (NotFound e) {
+            return AppDownload.klein(url, null, null, null, max);
+        } catch (AppDownload.NotFound e) {
             throw new IOException("Geen release gevonden op GitHub (is de repository openbaar?)");
-        } finally {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
         }
     }
 
@@ -165,78 +158,20 @@ final class Updater {
         return r;
     }
 
-    /** Haalt een blob op (volgt de omleiding naar de opslag van GitHub, zonder het token mee te sturen). */
+    private static String blobUrl(String digest) { return REGISTRY + "/v2/" + BuildConfig.UPDATE_IMAGE + "/blobs/" + digest; }
+
+    /** Haalt een kleine blob op (volgt de omleiding naar de opslag van GitHub, zonder het token mee te sturen). */
     private static byte[] blob(String tok, String digest, int max) throws IOException {
-        File tmp = File.createTempFile("blob", null);
-        try {
-            download(tok, digest, tmp, max);
-            try (FileInputStream in = new FileInputStream(tmp)) { return Bytes.readAll(in); }
-        } finally {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
-        }
+        return AppDownload.klein(blobUrl(digest), "Bearer " + tok, REGISTRY, sha(digest), max);
     }
 
-    private static void download(String tok, String digest, File out, long max) throws IOException {
-        downloadUrl(REGISTRY + "/v2/" + BuildConfig.UPDATE_IMAGE + "/blobs/" + digest, tok, digest, out, max);
-    }
+    /** De verwachte SHA-256 komt uit update.json of (bij ghcr.io) uit de naam van de blob ("sha256:…"). */
+    private static String sha(String digest) { return digest.startsWith("sha256:") ? digest.substring(7) : digest; }
 
-    private static void downloadUrl(String url, String tok, String digest, File out, long max) throws IOException {
-        fetch(url, tok == null ? null : "Bearer " + tok, REGISTRY, digest, out, max);
-    }
-
-    private static void downloadFromCloud(Release r, File out) throws IOException {
-        String base = r.viaCloud.base;
-        fetch(base + "/app/eigen-cloud.apk", "Bearer " + r.viaCloud.token(), base, r.apkDigest, out, 200L * 1024 * 1024);
-    }
-
-    private static final class NotFound extends IOException {
-        NotFound() { super("Niet gevonden (404)"); }
-    }
-
-    /**
-     * Downloaden naar {@code out}, met omleidingen (alleen https) en hooguit {@code max} bytes. {@code auth} gaat alleen
-     * mee naar adressen die met {@code authFor} beginnen (dus niet naar de opslag waar ghcr.io naar doorstuurt). Met
-     * {@code digest} ("sha256:…") wordt de download gecontroleerd.
-     */
-    private static void fetch(String url, String auth, String authFor, String digest, File out, long max) throws IOException {
-        for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            try {
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(20_000);
-                c.setReadTimeout(60_000);
-                if (auth != null && url.startsWith(authFor)) c.setRequestProperty("authorization", auth);
-                int st = c.getResponseCode();
-                if (st >= 300 && st < 400) {
-                    String loc = c.getHeaderField("location");
-                    if (loc == null || !loc.startsWith("https://")) throw new IOException("Ongeldige omleiding");
-                    url = loc;
-                    continue;
-                }
-                if (st == 404) throw new NotFound();
-                if (st != 200) throw new IOException("Downloaden mislukt (" + st + ")");
-                MessageDigest sha;
-                try { sha = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e); }
-                long n = 0;
-                try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
-                    byte[] buf = new byte[256 * 1024];
-                    int k;
-                    while ((k = in.read(buf)) > 0) {
-                        n += k;
-                        if (n > max) throw new IOException("Bestand groter dan verwacht");
-                        sha.update(buf, 0, k);
-                        os.write(buf, 0, k);
-                    }
-                }
-                // De verwachte SHA-256 komt uit update.json of (bij ghcr.io) uit de naam van de blob.
-                if (digest != null && !("sha256:" + Bytes.hex(sha.digest())).equals(digest)) throw new IOException("Controle van de download mislukt (SHA-256 klopt niet)");
-                return;
-            } finally {
-                c.disconnect();
-            }
-        }
-        throw new IOException("Te veel omleidingen");
+    private static AppDownload.Bron bron(Release r) throws IOException {
+        if (r.viaCloud != null) return AppDownload.metToegang(r.viaCloud.base + "/app/eigen-cloud.apk", "Bearer " + r.viaCloud.token(), r.viaCloud.base);
+        if (r.apkUrl != null) return AppDownload.openbaar(r.apkUrl);
+        return AppDownload.metToegang(blobUrl(r.apkDigest), "Bearer " + token(), REGISTRY);
     }
 
     // ───────── Installeren ─────────
@@ -248,16 +183,65 @@ final class Updater {
         return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
-    /** Downloadt, controleert en installeert {@code r}. Gooit een IOException met een Nederlandse uitleg. */
-    static void install(Context c, Release r) throws IOException {
-        File dir = new File(c.getCacheDir(), "update");
-        //noinspection ResultOfMethodCallIgnored
-        dir.mkdirs();
-        File apk = new File(dir, "eigen-cloud.apk");
-        long max = r.size > 0 ? r.size : 200L * 1024 * 1024;
-        if (r.viaCloud != null) downloadFromCloud(r, apk);
-        else if (r.apkUrl != null) downloadUrl(r.apkUrl, null, r.apkDigest, apk, max);
-        else download(token(), r.apkDigest, apk, max);
+    private static final long MAX_APK = 200L * 1024 * 1024;
+    /** Na een onderbroken download mag vanzelf bijwerken al eerder opnieuw dan bij de gewone controle. */
+    private static final long VERDER_NA = 20 * 60_000L;
+    private static final AtomicBoolean BEZIG = new AtomicBoolean();
+
+    /**
+     * Downloadt, controleert en installeert {@code r}. Gooit een IOException met een Nederlandse uitleg. Een onderbroken
+     * download blijft staan en gaat de volgende keer verder ({@link AppDownload}). Eén tegelijk: twee downloads zouden
+     * in hetzelfde bestand schrijven.
+     */
+    static void install(Context c, Release r, BooleanSupplier stop) throws IOException {
+        if (!BEZIG.compareAndSet(false, true)) throw new AppDownload.NietNu("De nieuwe versie wordt al opgehaald");
+        try {
+            File dir = new File(c.getCacheDir(), "update");
+            File apk;
+            try {
+                apk = AppDownload.haal(bron(r), dir, sha(r.apkDigest), r.viaCloud == null && r.size > 0 ? r.size : MAX_APK, stop);
+            } catch (IOException e) {
+                boolean half = AppDownload.deel(dir, sha(r.apkDigest)).length() > 0;
+                Prefs.setNum(c, "update.verder", half ? System.currentTimeMillis() + VERDER_NA : 0);
+                throw e;
+            }
+            Prefs.setNum(c, "update.verder", 0);
+            try {
+                installeer(c, r, apk);
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                apk.delete();
+            }
+        } finally {
+            BEZIG.set(false);
+        }
+    }
+
+    /** Staat er een halve download klaar om weer verder te gaan? */
+    static boolean magVerder(Context c) {
+        long t = Prefs.num(c, "update.verder"), nu = System.currentTimeMillis();
+        return t != 0 && (nu >= t || t - nu > VERDER_NA); // of de klok is teruggezet
+    }
+
+    /** Stopt vanzelf downloaden als de telefoon onderweg op mobiele data overgaat; zonder netwerk wacht de download zelf even. */
+    static BooleanSupplier alleenWifi(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        return new BooleanSupplier() {
+            private long keek;
+            private boolean stop, net;
+            @Override public boolean getAsBoolean() {
+                long nu = android.os.SystemClock.elapsedRealtime();
+                if (!stop && (!net || nu - keek >= 2_000)) {
+                    keek = nu;
+                    net = cm.getActiveNetwork() != null;
+                    stop = net && cm.isActiveNetworkMetered();
+                }
+                return stop;
+            }
+        };
+    }
+
+    private static void installeer(Context c, Release r, File apk) throws IOException {
         PackageManager pm = c.getPackageManager();
         PackageInfo mine, theirs;
         try { mine = pm.getPackageInfo(c.getPackageName(), Ondertekening.vlag()); } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
@@ -286,9 +270,6 @@ final class Updater {
         } catch (IOException | RuntimeException e) {
             pi.abandonSession(id);
             throw e instanceof IOException ? (IOException) e : new IOException(e.getMessage(), e);
-        } finally {
-            //noinspection ResultOfMethodCallIgnored
-            apk.delete();
         }
         Prefs.setStr(c, "update.installing", r.version);
     }
@@ -299,21 +280,26 @@ final class Updater {
     static Release check(Context c) throws IOException {
         Release r = newest(c);
         Prefs.setNum(c, "update.checked", System.currentTimeMillis());
+        if (Prefs.num(c, "update.verder") != 0) Prefs.setNum(c, "update.verder", System.currentTimeMillis() + VERDER_NA); // niet elke ronde
         if (r.code <= BuildConfig.VERSION_CODE) { Prefs.setStr(c, "update.version", null); return null; }
         Prefs.setStr(c, "update.version", r.version);
         Prefs.setStr(c, "update.error", null);
         return r;
     }
 
-    /** Vanuit de achtergrondtaak: hooguit elke 3 uur kijken, en via wifi meteen installeren. */
-    static void periodic(Context c) {
+    /** Vanuit de achtergrondtaak: hooguit elke 3 uur kijken (eerder als een download onderbroken is), en via wifi meteen installeren. */
+    static void periodic(Context c, BooleanSupplier gestopt) {
         if (!Prefs.flag(c, Prefs.UPDATES)) return;
-        if (System.currentTimeMillis() - Prefs.num(c, "update.checked") < 3 * 3_600_000L) return;
+        if (System.currentTimeMillis() - Prefs.num(c, "update.checked") < 3 * 3_600_000L && !magVerder(c)) return;
         try {
             Release r = check(c);
             if (r == null) return;
             boolean metered = c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
-            if (Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c) && !metered) { install(c, r); return; }
+            if (Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c) && !metered) {
+                BooleanSupplier wifi = alleenWifi(c);
+                install(c, r, () -> gestopt.getAsBoolean() || wifi.getAsBoolean());
+                return;
+            }
             if (r.version.equals(Prefs.str(c, "update.notified"))) return;
             Prefs.setStr(c, "update.notified", r.version);
             String how = canInstall(c) ? "Wordt via wifi geïnstalleerd, of tik om nu bij te werken" : "Tik om bij te werken";
@@ -325,6 +311,8 @@ final class Updater {
                     .setAutoCancel(true)
                     .build();
             Notify.show(c, Notify.ID_UPDATE, n);
+        } catch (AppDownload.NietNu e) {
+            // geen fout: later verder
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "update.error", e.getMessage());
         }

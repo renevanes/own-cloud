@@ -1,5 +1,59 @@
 # Wijzigingen van de kern
 
+## 2.9.0 (23-12-2026)
+- Downloads gaan verder waar ze gebleven waren (keuze van Rene: één gedeelde downloader voor updates en AI-modellen).
+  Nieuw: `Download.haal(url, deel, grootte, max, stap, stop)` (Range, een paar keer opnieuw bij een haperende verbinding,
+  grenzen, doorverwijzingen alleen naar https) en `Download.sha256`; het kwam uit Tools. `Updater` gebruikt hem: een
+  onderbroken download van de nieuwe app blijft staan en gaat de volgende keer verder. Het halve bestand heet naar het
+  controlegetal uit de ondertekende lijst en de bron, en het controlegetal van het hele bestand beslist. Vanzelf
+  downloaden stopt als het netwerk onderweg niet meer mag, en mag het na een weggevallen verbinding bij een
+  volgende controle al na 20 minuten weer proberen. De interface kent de stap `wacht` (even geen verbinding). Weg: `UpdateDownload` en `Updater.download`, die alleen
+  de `Updater` zelf gebruikte; het contract met de app (`LEESMIJ.md`) blijft gelijk.
+
+## 2.8.0 (23-12-2026)
+- `WeergaveBewaking.zet(web, a, plek)`: de regel over een vastgelopen weergave noemt nu ook het scherm (`plek.nu()`, een vaste
+  naam uit de app) en of de pagina op de brug wachtte, met de plek in de eigen code. `zet(web, a)` blijft werken. Alleen
+  toevoegingen: het contract blijft.
+
+## 2.7.0 (21-12-2026)
+- Bijwerken en Wat is er nieuw in de kern (wens van Rene: de eerste stap van de apps naar de kern). Java
+  `Bijwerken`: controleren (`controleer`), vanzelf kijken bij openen (`kijkVanzelf`, keuze `kijken` altijd/wifi/met de hand
+  in `Updater.KEUZE`), vanzelf downloaden (`vanzelf`, `vanzelfHier`) en installeren (`installeer`), elk op een eigen draad;
+  de app geeft `Bijwerken.melder(…)` (de uitkomst als JSON naar `onUpdateStatus`) en eventueel `rechtVragen(…)`.
+  Interface `script/bijwerken.js`: de updatebalk (`onUpdateStatus`, `checkUpdates`, `installUpdate`, stappen, teksten,
+  waakhond) en `kernNieuw(lijst, gezien, max)` (Wat is er nieuw, beide lijstvormen). Tekenen doet de app via `kernApp`:
+  `versie`, `updBalk`, `updControle`, `updInterface`. Tools gebruikt het zelf (`UpdateController` is weg). Alleen
+  toevoegingen: het contract blijft.
+
+## 2.6.0 (21-12-2026)
+- Thema aan de kant van Java: `ThemaKeuze` (wat `thema.js` met `Android.themeSet` doorgeeft gecontroleerd bewaren, en
+  daaruit donker of licht, ook vóórdat de interface draait) en `Nachtstand` (het opstartscherm van Android, Android 12+,
+  in de kleur van het thema van de app, ook bij een automatische wissel; de app geeft de ontvanger van de wekker). Kwamen
+  uit Tools; de kleuren blijven in de app. Alleen toevoegingen; Tools gebruikt ze en werkt hetzelfde.
+
+## 2.5.0 (21-12-2026)
+- Weergave, de WebView: `Weergave` (de veilige instellingen voor de eigen interface, `eigenPagina`, en `gestopt` voor
+  onRenderProcessGone), `WeergaveBewaking` (vastgelopen weergave, Android 10+) en `BeeldControle` (leeg scherm herkennen,
+  Android 8+) komen uit Tools naar de kern. Alleen toevoegingen; Tools gebruikt ze en werkt hetzelfde.
+
+## 2.4.0 (21-12-2026)
+- Geen vaste naam "Tools" meer in de Java van de kern (gevonden bij de overstap van een andere app): `Kern.naam(String)`
+  (de app geeft haar naam als ze geen `Kern.Omgeving` heeft; anders die van de omgeving, anders "App") voor het
+  slotscherm en het logcat-label van `Opstart` (`Opstart.tag()`: naam + "Start", bij Tools nog steeds `ToolsStart`;
+  `Opstart.TAG` blijft, verouderd). De wakelock van `Doorwerken` heet naar het pakket, `Lock.CHALLENGE` en de opmerking
+  in de opslag van `WebUpdateStore` zijn neutraal. `org.json` voor de JVM-tests staat nu in `kern/tests/jvm`, zodat een
+  andere app het niet uit Tools hoeft te kopiëren. Alleen toevoegingen: het contract blijft.
+
+## 2.3.0 (21-12-2026)
+- Weergave: de kern levert de werking, de app de look (wens van Rene: "de techniek eronder delen, elke app zijn eigen
+  look en feel"). Nieuw: `rollen.css` (de kleurrollen en twee vormrollen met standaardwaarden, licht en donker, en
+  Zwart via `html.th-zwart`), `werking.css` (de opmaak van wat de kern levert: de vaste vensters, knoppen, tabbladen,
+  pagina's, schakelaars, wachten, zoomen en de interface-patronen; alleen kleuren uit de rollen) en `vooraf.html` (het
+  thema vóór de eerste weergave, `thCss`; stond nog in de app). `ontwerp.css` is weg uit de kern: dat was de look van
+  Tools en staat nu in Tools zelf. Een app met de kern ziet er dus niet meer uit als Tools en hoeft niets op te
+  heffen; ze zet haar eigen rollen en look in haar eigen opmaak na het blok. `tests/kern/controle.py` bewaakt dat de
+  opmaak van de kern alleen rollen gebruikt en geen schermen van een app kent. Tools ziet er precies hetzelfde uit.
+
 ## 2.2.0 (20-12-2026)
 - `Embedden` en `EmbedAanbieder`: teksten omzetten naar getallen met één model voor al je apps. Eén app heeft het
   model en biedt het aan (`Embedden.aanbieden`, `Embedden.toestaan` met pakket en SHA-256 van het certificaat); andere

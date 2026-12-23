@@ -1,8 +1,10 @@
 # Volgorde van de kern-interface voor een andere app (kern/hulp/web.py). Tools zet dezelfde bestanden in deze volgorde in
 # web/src/volgorde.txt; tests/kern/controle.py bewaakt dat beide gelijk blijven. 'contract' = het script van de app
 # met kernApp, kernHaak en kernWsSkip (bij Tools script/02-kern.js).
+rollen.css
 iconen.css
-ontwerp.css
+werking.css
+vooraf.html
 script/iconen.js
 script/basis.js
 contract
@@ -13,3 +15,4 @@ script/taal.js
 script/thema.js
 script/patronen.js
 script/beeldzoom.js
+script/bijwerken.js

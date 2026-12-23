@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.95",
+    "date": "2026-12-23",
+    "changes": [
+      "Valt je verbinding weg terwijl de app zichzelf bijwerkt, dan gaat het downloaden later verder waar het gebleven was, in plaats van opnieuw te beginnen."
+    ]
+  },
+  {
     "version": "1.94",
     "date": "2026-12-23",
     "changes": [

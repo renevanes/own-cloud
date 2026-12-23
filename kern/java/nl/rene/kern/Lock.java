@@ -218,7 +218,7 @@ public final class Lock {
         } catch (Throwable e) { r.done(false, "Vingerafdruk lukt niet; gebruik je app-code"); return; }
         setBusy();
         try {
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle("Tools ontgrendelen").setSubtitle("Vingerafdruk")
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(Kern.naam() + " ontgrendelen").setSubtitle("Vingerafdruk")
                     .setNegativeButton("App-code", a.getMainExecutor(), (d, w) -> { authBusy = false; r.done(false, null); });
             if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG);
             b.build().authenticate(new BiometricPrompt.CryptoObject(ci), new CancellationSignal(), a.getMainExecutor(), new BioCallback(r));
@@ -290,7 +290,7 @@ public final class Lock {
     }
 
     /** Vaste uitdaging die na ontgrendelen versleuteld moet kunnen worden. */
-    public static final byte[] CHALLENGE = "Tools app-slot: ontgrendeld".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    public static final byte[] CHALLENGE = "app-slot: ontgrendeld".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     private static boolean proves(BiometricPrompt.CryptoObject co) { return co != null && proves(co.getCipher()); }
 
@@ -436,7 +436,7 @@ public final class Lock {
         } catch (Throwable e) { return false; }
         setBusy();
         try {
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title).setSubtitle("Tools").setAllowedAuthenticators(how);
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title).setSubtitle(Kern.naam()).setAllowedAuthenticators(how);
             if (note != null) b.setDescription(note);
             b.build().authenticate(new BiometricPrompt.CryptoObject(ci), new CancellationSignal(), a.getMainExecutor(), new Callback(a, r));
             return true;
@@ -457,7 +457,7 @@ public final class Lock {
     /** Het bevestigingsscherm van de telefoon (Android 7–10, of als de systeemvraag niet werkt); daarna de sleutel controleren. */
     private static void promptConfirm(Activity a, String title, Result r) {
         KeyguardManager km = (KeyguardManager) a.getSystemService(Context.KEYGUARD_SERVICE);
-        Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent(title, "Tools");
+        Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent(title, Kern.naam());
         if (i == null) { r.done(false, "Geen schermvergrendeling ingesteld"); return; }
         boolean withKey;
         try { makeKey(CONFIRM_ALIAS); withKey = true; } // elke keer een verse sleutel
