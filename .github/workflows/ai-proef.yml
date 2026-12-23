@@ -1,0 +1,33 @@
+# Probeert de AI-motor (motor/) met de echte modellen: antwoorden in het Nederlands, snelheid en geheugen, op een server met
+# 1 kern en 2 GB (zoals de kleinste cloudserver) en op een arm64-machine (dezelfde soort processor als een telefoon).
+# Draait bij voorstellen die de motor of de modellen wijzigen, en met de hand.
+name: AI-proef
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths: [motor/**, .github/workflows/ai-proef.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ai-proef-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gegevens:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          for R in bartowski/Qwen_Qwen3.5-0.8B-GGUF unsloth/Qwen3.5-0.8B-GGUF lmstudio-community/Qwen3.5-0.8B-GGUF bartowski/Qwen_Qwen3.5-2B-GGUF bartowski/Qwen_Qwen3.5-4B-GGUF; do
+            echo "== $R"
+            curl -fsS "https://huggingface.co/api/models/$R?blobs=true" | python3 -I -c 'import json,sys
+          d=json.load(sys.stdin); print(d["sha"], d.get("cardData",{}).get("license"), d.get("cardData",{}).get("base_model"))
+          for s in d["siblings"]:
+              if "Q4_K_M" in s["rfilename"] or "Q4_0" in s["rfilename"] or "Q8_0" in s["rfilename"]: print(s["rfilename"], s.get("size"), s.get("lfs",{}).get("sha256"))' || true
+          done
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl -fsSL -o m.gguf https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/7d26695454df6de5fbcce2e58681e62dae06ce43/Qwen_Qwen3.5-2B-Q4_K_M.gguf
+          echo "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8  m.gguf" | sha256sum -c -
+          chmod +x motor/jni/arm64-v8a/libllm.so && node motor/proef.mjs motor/jni/arm64-v8a/libllm.so m.gguf 4
