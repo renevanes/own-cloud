@@ -3,13 +3,15 @@ import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { renderNodig, regelVenster, verhuisVenster, NODIG_CSS } from "./nodig.js";
 import { telefoon, vouw, vouwKaders } from "./kort.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
+import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
 vulIconen();
-document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}</style>`);
+document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}${SOEV_CSS}</style>`);
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const root = $("#root");
+koppelSoev(root);
 
 // Weergave en regio (licht of donker, zwart, tekstgrootte, klok …), zelfde als in de cloud: web/shared/weergave.js.
 import("/shared/weergave.js").then((w) => {
@@ -1142,7 +1144,7 @@ function stepStores() {
   vouwKaders($(".pane"), { open: v.good ? -1 : 0 });
   const f = $("#f");
   wireStoreFields(f, offers);
-  const help = () => { const o = offers.find((x) => x.id === f.offer.value); $("#help").innerHTML = `${esc(o.help)} ${o.signupUrl ? `<a href="${o.signupUrl}" target="_blank" rel="noopener">Naar ${esc(o.name.split(" ")[0])}</a>` : ""}`; };
+  const help = () => { const o = offers.find((x) => x.id === f.offer.value); $("#help").innerHTML = `${merkKnop(o.id)} ${esc(o.help)} ${o.signupUrl ? `<a href="${o.signupUrl}" target="_blank" rel="noopener">Naar ${esc(o.name.split(" ")[0])}</a>` : ""}`; };
   f.offer.addEventListener("change", help);
   help();
   f.onsubmit = async (e) => {
@@ -1170,7 +1172,7 @@ async function stepServers() {
     <p class="lead">Koppel één of meer aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
     <h2 class="alleen-tel">Aanbieders koppelen</h2>
     <ul class="items">${offers.map((o) => `<li><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
-      <b>${esc(o.name)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
+      <b>${esc(o.name)} ${merkKnop(o.id)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
       <span class="end">${config.providers[o.id] ? `<span class="muted">${icoon("vink", "klein")} gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
     <div id="linkForm"></div>
     <h2>Hoe wil je je cloud verspreiden?</h2>
@@ -1243,7 +1245,7 @@ async function stepDns() {
       : `Je cloud zet zelf de juiste DNS-records voor ${esc(d)}: waar de site en je mail te vinden zijn, en de beveiliging van je mail. Daarvoor heeft hij toegang nodig tot je DNS.`}</p>
     ${free ? "" : `<form class="fields" id="f">
       <fieldset class="radios">
-        ${offers.map((o, i) => `<label class="check"><input type="radio" name="mode" value="${esc(o.id)}" ${cur === o.id ? "checked" : ""}> ${FLAGS[o.home] ?? ""} ${esc(o.name)}${i === 0 && o.id === "desec" ? " — aanbevolen" : ""}${o.sharesKeyWith && config.providers[o.sharesKeyWith] ? ` <span class="muted">(sleutel al gekoppeld)</span>` : ""}</label>`).join("")}
+        ${offers.map((o, i) => `<label class="check"><input type="radio" name="mode" value="${esc(o.id)}" ${cur === o.id ? "checked" : ""}> ${FLAGS[o.home] ?? ""} ${esc(o.name)}${i === 0 && o.id === "desec" ? " — aanbevolen" : ""}${o.sharesKeyWith && config.providers[o.sharesKeyWith] ? ` <span class="muted">(sleutel al gekoppeld)</span>` : ""} ${merkKnop(o.id)}</label>`).join("")}
         <label class="check"><input type="radio" name="mode" value="manual" ${cur === "manual" ? "checked" : ""}> Ik regel DNS zelf</label>
       </fieldset>
       <p class="desecNew" style="margin:0"><button type="button" class="btn" id="newDesec">Nog geen deSEC-account? Laat de console er een maken</button></p>
@@ -2863,18 +2865,21 @@ async function renderWachtwoorden() {
 
 async function renderDash() {
   const tel = telefoon();
-  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
+  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}<div id="soev"></div>${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
   foldPhone($("#keys"));
   foldPhone($("#kaart"));
   if (config?.dienst?.orderId) renderAbo(); else renderKosten();
   renderAanbiederTeaser();
   renderTodo();
-  let sawLaunching = false;
+  let sawLaunching = false, soevNu = "";
   const draw = async () => {
     let s;
     try { s = await api("/api/status"); } catch { return; }
     const nodes = s.live?.nodes ?? s.manifest?.nodes?.map((n) => ({ ...n, status: s.state === "asleep" ? "asleep" : n.status })) ?? [];
     const countries = [...new Set(nodes.map((n) => n.country).filter(Boolean))];
+    // Wie er macht heeft over deze cloud (web/shared/soevereiniteit.js); alleen opnieuw tekenen als er iets verandert.
+    const soev = nodes.length || config?.stores?.length ? nuHtml(inGebruik({ nodes, stores: config?.stores ?? [], dns: config?.dnsMode && !["manual", "dienst"].includes(config.dnsMode) ? [config.dnsMode] : [] })) : "";
+    if (soev !== soevNu && $("#soev")) { soevNu = soev; $("#soev").innerHTML = soev ? `<h2>Soevereiniteit</h2>${soev}` : ""; foldPhone($("#soev")); }
     $("#map").className = "mapwrap" + (s.state === "asleep" ? " asleep" : "");
     $("#map").innerHTML = europeMap(nodes.map((n) => ({ ...n, status: s.state === "asleep" ? "ready" : n.status })));
     const h = s.live?.health ?? {};

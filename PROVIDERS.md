@@ -189,9 +189,11 @@ Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceI
    verwachte lijstjes in `test/fixtures/key-checks.json`: die gegevens gebruiken de TS-test
    (`test/key-check.test.ts`) én de Java-test (`KeyCheckTest`), zodat console en app precies hetzelfde laten zien.
    Probeer het daarna met een echt account (zie "Testen met een echt account").
-6. **Hier documenteren.** Voeg je aanbieder toe aan de tabel bovenaan en schrijf een stukje zoals hieronder: welke
+6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
+   datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md.
+7. **Hier documenteren.** Voeg je aanbieder toe aan de tabel bovenaan en schrijf een stukje zoals hieronder: welke
    sleutel en rechten, beperkingen, en wat je níet tegen een echt account hebt kunnen testen.
-7. **Pull request** zoals in CONTRIBUTING.md: `npm run typecheck`, `npm test`.
+8. **Pull request** zoals in CONTRIBUTING.md: `npm run typecheck`, `npm test`.
 
 ## Testen met een echt account
 
