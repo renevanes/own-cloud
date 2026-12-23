@@ -97,7 +97,7 @@ test("migratie: alles van de bestaande cloud is van de eigenaar; oude sessie, wa
   const r = await login(undefined, OWNER_PW);
   assert.equal(r.statusCode, 200);
   assert.equal(r.json().token.split(".").length, 4, "nieuwe eigenaarsessies zijn afzonderlijk intrekbaar");
-  assert.deepEqual((await app.inject({ url: "/api/login/info" })).json(), { multiUser: false, version: VERSION() });
+  assert.deepEqual((await app.inject({ url: "/api/login/info" })).json(), { multiUser: false, telefoon: false, version: VERSION() });
   // Zoeken (FTS) werkt na de migratie
   assert.equal((await call(owner, "GET", "/api/mail/messages?q=kokosnoot")).json().length, 1);
   // Migratie is idempotent
@@ -152,7 +152,7 @@ test("eigenaar voegt gebruikers toe binnen max_users; daarboven geweigerd met ui
 });
 
 test("inloggen per gebruiker: met naam, adres of deel vóór de @", async () => {
-  assert.deepEqual((await app.inject({ url: "/api/login/info" })).json(), { multiUser: true, version: VERSION() });
+  assert.deepEqual((await app.inject({ url: "/api/login/info" })).json(), { multiUser: true, telefoon: false, version: VERSION() });
   for (const who of ["anna", "Anna", "anna@vanes.test"]) {
     const r = await login(who, "anna-wachtwoord-1");
     assert.equal(r.statusCode, 200, who);
