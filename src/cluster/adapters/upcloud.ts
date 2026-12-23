@@ -10,7 +10,7 @@ export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upclo
 export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());
 
 /** Rust na het uitzetten; tegen een nagebootste API is dat niet nodig. */
-const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 20_000);
+const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 90_000);
 
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
@@ -81,9 +81,9 @@ export class UpCloudProvider implements Provider {
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
     await this.power(uuid, false);
     try {
-      // Net uitgezet meldt hij al "stopped", maar opnieuw inrichten mislukt dan halverwege: de schijf raakt los en er komt geen
-      // nieuwe (gezien op 23-12-2026, ook als login_user samen met user_data meegaat). Zonder login_user krijgt root een wachtwoord dat
-      // niemand ziet; SSH staat uit. Daarom even wachten, en bij elke fout de oude schijf terug.
+      // Net uitgezet meldt hij al "stopped", maar zolang de wachttijd van het nette afsluiten (60 s) loopt, mislukt opnieuw
+      // inrichten halverwege: de schijf raakt los en er komt geen nieuwe (gezien op 23-12-2026). Daarom langer wachten dan die
+      // tijd, en bij elke fout de oude schijf terug. Zonder login_user krijgt root een wachtwoord dat niemand ziet; SSH staat uit.
       await new Promise((res) => setTimeout(res, UPC_REST_MS()));
       await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
         clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", password_delivery: "none", user_data: userData,
@@ -145,7 +145,7 @@ export class UpCloudProvider implements Provider {
       if (state === want) return;
       if (state === (on ? "stopped" : "started") && i % 10 === 0) await (on
         ? api(`${url}/start`, { method: "POST", headers: this.h(), body: "{}", okStatus: [409] })
-        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: i < 50 ? "soft" : "hard", timeout: "120" } }), okStatus: [409] }));
+        : api(`${url}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: i < 50 ? "soft" : "hard", timeout: "60" } }), okStatus: [409] }));
       await new Promise((res) => setTimeout(res, 3000));
     }
     throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
