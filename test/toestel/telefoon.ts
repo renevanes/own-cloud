@@ -172,10 +172,8 @@ await step("Contacten: van de cloud naar de telefoon", async () => {
 });
 
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
-  sh("for t in ExternalAccountType AccountTypeProvider BaseAccountType AccountTypeManager; do setprop log.tag.$t DEBUG; done; am force-stop com.android.contacts; logcat -c");
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
-  console.log("  contacten-app:", sh("logcat -d | grep -iE 'AccountType|eigencloud|DataKind' | tail -40"), "\n", sh("dumpsys account | grep -iE 'eigen|visib' | head -20"));
   // Bij het eerste contact vraagt de app waar hij het moet bewaren; daar moet Eigen Cloud tussen staan.
   if (!screen().some((n) => /Eigen Cloud/.test(n.text))) await tap(/^Saving to/);
   if (!screen().some((n) => /^save$/i.test(n.text))) await tap(/Eigen Cloud/);
