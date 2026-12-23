@@ -9,8 +9,10 @@ import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurre
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
-import { kijker, zoekWijzer, type Kijker } from "../wegwijzer/index.js";
+import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { bijlageBij, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { streek } from "../taal/index.js";
 
 export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos"] as const;
 export type Soort = (typeof SOORTEN)[number];
@@ -28,7 +30,19 @@ const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier da
   in op aan van voor met naar bij uit om over tot door onder tussen na te als dan ook nog al wel niet geen iets niets alles alle veel meer meest eerste laatste volgende nieuwe nieuw
   geef zoek vind vertel zeg laat zien toon maak schrijf lees weet kijk help graag even eens misschien alsjeblieft
   vandaag morgen gisteren overmorgen week weekend maand jaar dag dagen uur tijd datum ochtend middag avond maandag dinsdag woensdag donderdag vrijdag zaterdag zondag
-  agenda afspraak afspraken taak taken mail mails mailtje mailtjes bericht berichten notitie notities contact contacten bestand bestanden document documenten foto fotos album instelling instellingen app the and what when where who how my is are to of for`.split(/\s+/));
+  agenda afspraak afspraken taak taken mail mails mailtje mailtjes bericht berichten notitie notities contact contacten bestand bestanden document documenten foto fotos album instelling instellingen app the and what when where who how my is are to of for
+  have has had did does can could will would should you your this that with from about there any all find show tell give look know need was were at on in it do me an`.split(/\s+/));
+
+/** Een vraag in het Engels: dezelfde woorden voor tijd en onderdelen er in het Nederlands bij, zodat de rest van dit bestand ze herkent. */
+const IN_HET_NEDERLANDS: [RegExp, string][] = [
+  [/\bday after tomorrow\b/, "overmorgen"], [/\btomorrow\b/, "morgen"], [/\byesterday\b/, "gisteren"], [/\b(today|tonight|this (morning|afternoon|evening))\b/, "vandaag"],
+  [/\bnext week\b/, "volgende week"], [/\blast week\b/, "vorige week"], [/\b(this|coming) week\b/, "deze week"], [/\bweekend\b/, "weekend"], [/\b(this|next|coming) month\b/, "deze maand"],
+  ...["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((d, i): [RegExp, string] => [new RegExp(`\\b${d}\\b`), DAGEN[i]]),
+  [/\b(calendar|appointments?|schedule|planned|busy|free|when|what time|birthdays?|holidays?|meetings?)\b/, "agenda"], [/\b(tasks?|to-?dos?|to do|must i|i have to)\b/, "taken"],
+  [/\b(e?-?mails?|messages?|inbox)\b/, "mail"], [/\bunread\b/, "ongelezen"], [/\b(new|latest|recent)\b/, "nieuwe"],
+];
+const ENGELSE_WOORDEN = /\b(day after tomorrow|tomorrow|yesterday|today|tonight|morning|afternoon|evening|next|last|coming|week|weekend|month|(?:sun|mon|tues|wednes|thurs|fri|satur)day|calendar|appointments?|schedule|planned|busy|free|time|meetings?|tasks?|to-?dos?|must|e?-?mails?|messages?|inbox|unread|new|latest|recent|notes?|files?|contacts?)\b/gi;
+const metNederlands = (vraag: string) => `${vraag.replace(ENGELSE_WOORDEN, " ")} ${IN_HET_NEDERLANDS.filter(([r]) => r.test(vraag.toLowerCase())).map(([, w]) => w).join(" ")}`;
 
 export function zoekwoorden(vraag: string): string[] {
   const uit = plat(vraag).split(/[^\p{L}\p{N}@.-]+/u).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w.length >= 3 && !LEEG.has(w));
@@ -64,7 +78,9 @@ export function stuk(tekst: string, woorden: string[], lengte: number): string {
 /** Vraagt iemand hoe of waar iets in de app moet? "Hoe laat" en "waar is de tandarts" gaan over je gegevens. */
 const OVER_APP = /\b(hoe (kan|kun|zet|stel|maak|deel|pas|verander|wijzig|werkt|krijg|haal|verwijder|voeg|stuur|verstuur|koppel|scan|zoek|log|moet)|waar (zet|stel|vind|kan|kun|zit|pas|verander|wijzig|staat|staan|regel)|kan ik|kun je|instell\w*|(aan|uit) ?(te )?zetten|zet ik|in de app|welke? (scherm|knop)|how (do|can|to)|where (do|can|is|are)|can i|settings?|turn (on|off))\b/;
 
-export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; kijker?: Kijker }): { tekst: string; bronnen: Bron[] } {
+export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean }): { tekst: string; bronnen: Bron[] } {
+  const gevraagd = vraag, taal = o.taal ?? "nl", zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+  if (taal === "en") vraag = metNederlands(vraag);
   const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
   const v = plat(vraag), woorden = zoekwoorden(vraag), vak = periode(vraag, weekdag), mag = new Set(o.soorten), regels: Regel[] = [], gezien = new Set<string>();
   const erbij = (soort: Plek, id: number | string, regel: () => Omit<Regel, "soort"> | null) => {
@@ -75,7 +91,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   const datum = (ms: number, tz = o.tz) => {
     const w = utcToWall(ms, tz), n = Math.floor(w / DAG) - dag0 / DAG, d = new Date(w);
     const naam = n === 0 ? "vandaag, " : n === 1 ? "morgen, " : n === -1 ? "gisteren, " : "";
-    return `${naam}${d.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", ...(d.getUTCFullYear() === new Date(wand).getUTCFullYear() ? {} : { year: "numeric" }) })}`;
+    return `${taal === "nl" ? naam : naam && `${zeg(naam.slice(0, -2))}, `}${d.toLocaleDateString(streek(taal), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", ...(d.getUTCFullYear() === new Date(wand).getUTCFullYear() ? {} : { year: "numeric" }) })}`;
   };
   const klok = (ms: number) => new Date(utcToWall(ms, o.tz)).toISOString().slice(11, 16);
   const kalender = (dag: string) => datum(parseDay(dag), "UTC");
@@ -83,7 +99,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   // ───────── Agenda ─────────
   const afspraak = (e: EventRow & { agenda: string }, start: number, gewicht: number) => {
     const eind = start + (e.end - e.start), hele = !!e.all_day;
-    const wanneer = hele ? `${datum(start, "UTC")}${eind - start > DAG ? ` tot en met ${datum(eind - DAG, "UTC")}` : ""}, hele dag` : `${datum(start)} ${klok(start)} tot ${eind - start > DAG ? `${datum(eind)} ` : ""}${klok(eind)}`;
+    const wanneer = hele ? `${datum(start, "UTC")}${eind - start > DAG ? ` ${zeg("tot en met")} ${datum(eind - DAG, "UTC")}` : ""}, ${zeg("hele dag")}` : `${datum(start)} ${klok(start)} ${zeg("tot")} ${eind - start > DAG ? `${datum(eind)} ` : ""}${klok(eind)}`;
     const extra = [e.location, e.description && stuk(e.description, woorden, 160)].filter(Boolean).join(", ");
     return { tekst: `${wanneer}: ${e.title}${extra ? ` (${extra})` : ""}`, gewicht, volgorde: start, bron: { soort: "agenda" as const, id: e.id, titel: e.title, datum: start, heleDag: hele } };
   };
@@ -104,7 +120,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   type Taak = { id: number; title: string; note: string; due: string | null; done_at: number | null };
   const taak = (t: Taak, gewicht: number) => {
     const laat = !t.done_at && t.due && parseDay(t.due) < dag0;
-    const wanneer = t.done_at ? `klaar sinds ${datum(t.done_at)}` : t.due ? `${laat ? "te laat, " : ""}${kalender(t.due)}` : "zonder datum";
+    const wanneer = t.done_at ? `${zeg("klaar sinds")} ${datum(t.done_at)}` : t.due ? `${laat ? `${zeg("te laat")}, ` : ""}${kalender(t.due)}` : zeg("zonder datum");
     return { tekst: `${t.title} (${wanneer})${t.note ? `: ${stuk(t.note, woorden, 200)}` : ""}`, gewicht, volgorde: t.due ? parseDay(t.due) : Infinity, bron: { soort: "taken" as const, id: t.id, titel: t.title, naar: `#taken/${t.id}` } };
   };
   if (mag.has("taken") && (vak || /\b(taak|taken|takenlijst|todo|te doen|doen|moet ik|moeten we|vergeten|programma|planning)\b/.test(v))) {
@@ -119,9 +135,9 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   const post = (m: Post, gewicht: number, lengte: number) => {
     const b = woorden.map((w) => bijlageBij(m.id, [w])).find(Boolean);
     let aan = ""; try { aan = (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((x) => x.name || x.address).slice(0, 3).join(", "); } catch { /* geen adressen */ }
-    const wie = m.folder === "sent" ? `door jou gestuurd aan ${aan}` : `van ${m.from_name || m.from_addr || "onbekend"}`;
-    return { tekst: `${datum(m.date)} ${klok(m.date)}, ${wie}${m.is_read ? "" : " (ongelezen)"}, onderwerp "${m.subject || "geen onderwerp"}": ${stuk(m.body_text || m.snippet || "", woorden, b ? Math.round(lengte / 2) : lengte)}${b ? `; bijlage ${b.naam}: ${stuk(b.tekst, woorden, lengte)}` : ""}`, gewicht, volgorde: -m.date,
-      bron: { soort: "mail" as const, id: m.id, titel: m.subject || "(geen onderwerp)", datum: m.date } };
+    const wie = m.folder === "sent" ? `${zeg("door jou gestuurd aan")} ${aan}` : `${zeg("van")} ${m.from_name || m.from_addr || zeg("onbekend")}`;
+    return { tekst: `${datum(m.date)} ${klok(m.date)}, ${wie}${m.is_read ? "" : ` (${zeg("ongelezen")})`}, ${zeg("onderwerp")} "${m.subject || zeg("geen onderwerp")}": ${stuk(m.body_text || m.snippet || "", woorden, b ? Math.round(lengte / 2) : lengte)}${b ? `; ${zeg("bijlage")} ${b.naam}: ${stuk(b.tekst, woorden, lengte)}` : ""}`, gewicht, volgorde: -m.date,
+      bron: { soort: "mail" as const, id: m.id, titel: m.subject || zeg("(geen onderwerp)"), datum: m.date } };
   };
   if (mag.has("mail") && /\b(e?-?mails?|mailtjes?|berichten|bericht|inbox|postvak|ongelezen|gemaild|gestuurd|geschreven)\b/.test(v) && (!woorden.length || /\b(ongelezen|nieuwe|laatste|vandaag)\b/.test(v))) {
     const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id = ? AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all(me) as Post[];
@@ -133,8 +149,8 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     const id = Number(p.id), rij = (sql: string, ...x: unknown[]) => db.prepare(sql).pluck().all(id, ...x) as string[];
     const wie = rij("SELECT DISTINCT pe.name FROM faces f JOIN face_people pe ON pe.id = f.person_id WHERE f.photo_id = ? AND f.user_id = ? AND pe.user_id = ? AND pe.name <> ''", me, me);
     const tags = rij("SELECT tag FROM photo_tags WHERE photo_id = ?").slice(0, 10), tekst = rij("SELECT text FROM photo_text WHERE photo_id = ?")[0] ?? "";
-    const extra = [wie.length ? `met ${wie.join(", ")}` : "", tags.length ? `tags ${tags.join(", ")}` : "", tekst.trim() ? `tekst op de foto: ${stuk(tekst, woorden, 200)}` : ""].filter(Boolean).join("; ");
-    return { tekst: `${p.is_video ? "video" : "foto"} ${p.titel}, gemaakt ${datum(p.datum ?? nu)}${extra ? `: ${extra}` : ""}`, gewicht, volgorde: -(p.datum ?? 0), bron: { ...p, soort: "fotos" as const } };
+    const extra = [wie.length ? `${zeg("met")} ${wie.join(", ")}` : "", tags.length ? `${zeg("tags")} ${tags.join(", ")}` : "", tekst.trim() ? `${zeg("tekst op de foto")}: ${stuk(tekst, woorden, 200)}` : ""].filter(Boolean).join("; ");
+    return { tekst: `${zeg(p.is_video ? "video" : "foto")} ${p.titel}, ${zeg("gemaakt")} ${datum(p.datum ?? nu)}${extra ? `: ${extra}` : ""}`, gewicht, volgorde: -(p.datum ?? 0), bron: { ...p, soort: "fotos" as const } };
   };
   if (mag.has("fotos") && vak && /\b(foto\w*|video\w*|plaatjes?|photos?)\b/.test(v)) {
     const rijen = db.prepare(`SELECT p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND p.taken_at >= ? AND p.taken_at < ? ORDER BY p.taken_at DESC LIMIT 5`)
@@ -167,21 +183,21 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     if (soort === "contacten") erbij(soort, item.id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht, volgorde: 0, bron: { ...item, soort } }));
     if (soort === "bestanden") erbij(soort, id, () => {
       const inhoud = item.isMap ? "" : stuk(herkendeTekst(id), woorden, lengte), raakInhoud = woorden.some((w) => plat(inhoud).includes(w.length > 6 ? w.replace(/(en|s)$/, "") : w));
-      return { tekst: `${[item.isMap ? `map ${item.titel}` : item.titel, item.sub].filter(Boolean).join(", ")}${raakInhoud ? `: ${inhoud}` : ""}`, gewicht: raakInhoud ? gewicht : gewicht - 1, volgorde: 0, bron: { ...item, soort } };
+      return { tekst: `${[item.isMap ? `${zeg("map")} ${item.titel}` : item.titel, item.sub].filter(Boolean).join(", ")}${raakInhoud ? `: ${inhoud}` : ""}`, gewicht: raakInhoud ? gewicht : gewicht - 1, volgorde: 0, bron: { ...item, soort } };
     });
     if (soort === "fotos") erbij(soort, id, () => foto(item, gewicht - 0.5));
   }
 
   // ───────── De weg in de app ─────────
-  const k = o.kijker ?? kijker(me), wegen = OVER_APP.test(v) || !regels.length ? zoekWijzer(vraag, k, false) : [];
+  const k = kijker(me, o), wegen = OVER_APP.test(v) || !regels.length ? zoekWijzer(gevraagd, k, false) : [];
   wegen.filter((x) => x.punten >= 2 && x.punten >= wegen[0].punten * 0.8).slice(0, 3).forEach(({ w, punten }, i) => erbij("app", `${w.naar}|${w.plek.join("|")}|${w.titel}`, () => ({
-    tekst: `${w.titel}: ga naar ${[...w.pad, w.titel].filter((x, n, alle) => alle.indexOf(x) === n).slice(0, w.soort === "hulp" ? -1 : undefined).join(", dan ")}${w.als.includes("app") && !k.app ? " (alleen in de app op je telefoon)" : ""}.${w.uitleg ? ` ${stuk(w.uitleg, [], 200)}` : ""}`,
+    tekst: `${w.titel}: ${zeg("ga naar")} ${[...w.pad, w.titel].filter((x, n, alle) => alle.indexOf(x) === n).slice(0, w.soort === "hulp" ? -1 : undefined).join(`, ${zeg("dan")} `)}${w.als.includes("app") && !k.app ? ` (${zeg("alleen in de app op je telefoon")})` : ""}.${w.uitleg ? ` ${stuk(w.uitleg, [], 200)}` : ""}`,
     gewicht: punten + 1 - i / 10, volgorde: i, bron: { soort: "app", id: i, titel: w.titel, sub: w.pad.join(" › "), naar: w.naar, plek: w.plek, ...(w.als.includes("app") && !k.app ? { alleen: "app" } : {}) },
   })));
 
   // Het belangrijkste eerst, tot de ruimte op is; daarna per onderdeel in een gewone volgorde.
   const mee: Regel[] = []; let over = o.ruimte;
   for (const r of regels.sort((a, b) => b.gewicht - a.gewicht)) { if (r.tekst.length + 4 > over) continue; over -= r.tekst.length + 4; mee.push(r); }
-  const tekst = (["app", ...SOORTEN] as const).filter((s) => mee.some((r) => r.soort === s)).map((s) => `[${KOP[s]}]\n${mee.filter((r) => r.soort === s).sort((a, b) => a.volgorde - b.volgorde).map((r) => `- ${r.tekst}`).join("\n")}`).join("\n");
-  return { tekst: `Nu: ${datum(nu).replace(/^vandaag, /, "")} ${new Date(wand).getUTCFullYear()}, ${klok(nu)}.\n${tekst || "Er is niets gevonden dat bij de vraag past."}`, bronnen: mee.slice(0, 4).map((r) => r.bron) };
+  const tekst = (["app", ...SOORTEN] as const).filter((s) => mee.some((r) => r.soort === s)).map((s) => `[${zeg(KOP[s])}]\n${mee.filter((r) => r.soort === s).sort((a, b) => a.volgorde - b.volgorde).map((r) => `- ${r.tekst}`).join("\n")}`).join("\n");
+  return { tekst: `${zeg("Nu")}: ${datum(nu).replace(/^(vandaag|today), /, "")} ${new Date(wand).getUTCFullYear()}, ${klok(nu)}.\n${tekst || zeg("Er is niets gevonden dat bij de vraag past.")}`, bronnen: mee.slice(0, 4).map((r) => r.bron) };
 }

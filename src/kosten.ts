@@ -157,7 +157,7 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
   }
   if (!nieuw.length || blocked()) return; // kan het nu niet, dan de volgende ronde
   for (const [key, id, onderwerp, tekst] of nieuw) {
-    meld(id, key.startsWith("tegoed:") ? "kosten.tegoed" : "kosten.budget", { titel: onderwerp, tekst, link: "instellingen/kosten", sleutel: `kosten:${maand}:${key}` }, now);
+    meld(id, key.startsWith("tegoed:") ? "kosten.tegoed" : "kosten.budget", { eigen: true, titel: onderwerp, tekst, link: "instellingen/kosten", sleutel: `kosten:${maand}:${key}` }, now);
     al.add(key);
   }
   setSetting("cost_notified", JSON.stringify({ maand, al: [...al] }));

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Fastify from "fastify";
 import { parse } from "acorn";
+import { taalBerichten, vertaalBericht } from "../src/taal/berichten.js";
 import { vertaalJs, vertaalTekst } from "../src/taal/bron.js";
 import { taalSchermen, taalVan, TALEN, vertaalBestand } from "../src/taal/index.js";
 import { kapot, ontbreekt, teksten } from "../src/taal/nakijken.js";
@@ -23,7 +24,7 @@ test("vertalingen houden de ingevulde waarden en de opmaak", () => assert.deepEq
 test("de keuzelijst kent dezelfde talen als de map taal", () => assert.deepEqual(KEUZE.map(([code]) => code).sort(), [...TALEN].sort()));
 
 test("elk scherm is ook vertaald geldige code", () => {
-  for (const bestand of teksten().keys()) for (const taal of TALEN) {
+  for (const bestand of [...teksten().keys()].filter((b) => /\.(js|html)$/.test(b))) for (const taal of TALEN) {
     const uit = vertaalBestand(taal, bestand, fs.readFileSync(bestand, "utf8"));
     if (bestand.endsWith(".js")) assert.doesNotThrow(() => parse(uit, { ecmaVersion: "latest", sourceType: "module" }), `${taal} ${bestand}`);
   }
@@ -72,6 +73,31 @@ test("schermen gaan in de taal van de kijker de deur uit", async () => {
   assert.match(String((await haal("/taal/kies/en")).headers["set-cookie"]), /^taal=en; Path=\/; Max-Age=31536000/);
   assert.match(String((await haal("/taal/kies/auto")).headers["set-cookie"]), /Max-Age=0/);
   assert.equal((await haal("/taal/kies/xx")).statusCode, 404);
+  await app.close();
+});
+
+test("berichten van de server: hele zinnen, ingevulde waarden, en nooit de tekst van iemand zelf", () => {
+  const en = (s: string, los = false) => vertaalBericht("en", s, { los });
+  assert.equal(en("Je hebt al 20 links. Trek er eerst een in."), "You already have 20 links. Revoke one first.");
+  assert.equal(en("Van ongeveer 09:10 tot 09:31, 21 minuten. Nu werkt alles weer."), "From about 09:10 to 09:31, 21 minutes. Everything works again now.");
+  assert.equal(en("Deze link werkt tot 3 mei 2026."), "This link works until 3 May 2026.");
+  assert.equal(en("€ 1.234,50 per maand; je budget is € 20,00.", true), "€ 1,234.50 per month; your budget is € 20.00.");
+  assert.equal(en("Als het zo doorgaat is de schijf over ongeveer 12 dagen vol"), "At this rate the disk is full in about 12 days");
+  assert.equal(en("Mail is niet ingesteld. Onjuist wachtwoord"), "Mail is niet ingesteld. Wrong password", "per zin, en wat we niet kennen blijft");
+  for (const eigen of ["Naar Parijs", "Agenda", "Kapper", "Oma bellen om 15:00"]) assert.equal(en(eigen), eigen);
+  assert.equal(en("Naar x@y.test", true), "To x@y.test");
+  assert.equal(vertaalBericht("nl", "Onjuist wachtwoord"), "Onjuist wachtwoord"); assert.equal(vertaalBericht("xx", "Onjuist wachtwoord"), "Onjuist wachtwoord");
+});
+
+test("antwoorden van de cloud: alleen de velden van de server zelf", async () => {
+  const app = Fastify(); taalBerichten(app);
+  app.get("/api/health", async () => ({ checks: [{ title: "Eigen domein", detail: "Bestaat nog niet", id: "Domein" }] }));
+  app.get("/api/mail/messages", async () => [{ title: "Eigen domein", subject: "Onjuist wachtwoord" }]);
+  app.get("/api/fout", async (_r, reply) => reply.code(400).send({ error: "Onjuist wachtwoord" }));
+  const haal = async (url: string, taal = "en") => (await app.inject({ url, headers: { "accept-language": taal } })).json();
+  assert.deepEqual(await haal("/api/health"), { checks: [{ title: "Own domain", detail: "Does not exist yet", id: "Domein" }] });
+  assert.deepEqual(await haal("/api/mail/messages"), [{ title: "Eigen domein", subject: "Onjuist wachtwoord" }]);
+  assert.deepEqual(await haal("/api/fout"), { error: "Wrong password" }); assert.deepEqual(await haal("/api/fout", "nl"), { error: "Onjuist wachtwoord" });
   await app.close();
 });
 

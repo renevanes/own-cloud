@@ -8,6 +8,8 @@ import { getSetting } from "../db.js";
 import { OWNER_ID, getUser, listUsers } from "../users.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
 
 export interface OutgoingMail {
   to: string[];
@@ -194,6 +196,9 @@ export async function deliverPrepared(raw: Buffer, recipient: string, from: stri
 /** Systeemmelding (bijv. gezondheidsalarm) naar een extern adres. Wordt niet in 'Verzonden' bewaard. */
 export async function sendNotice(to: string, subject: string, text: string) {
   assertMailOut();
+  const taal = taalVoor(OWNER_ID); // deze berichten gaan alleen naar de eigenaar
+  subject = vertaalBericht(taal, subject);
+  text = text.split("\n").map((r) => r.replace(/[^\s✕✓!].*$/, (zin) => vertaalBericht(taal, zin, { los: true }))).join("\n");
   const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
   const info = await builder.sendMail({ from: `Eigen Cloud <${mailSettings().from}>`, to, subject, text, messageId: `<${crypto.randomUUID()}@${config.hostname}>`, dkim: dkimOptions() });
   const raw = info.message as Buffer;

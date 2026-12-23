@@ -1,0 +1,8 @@
+{
+ "Microsoft is nu niet bereikbaar. Probeer het later opnieuw.": "Microsoft cannot be reached right now. Try again later.",
+ "Microsoft wil dat je opnieuw inlogt. Kies 'Opnieuw inloggen'.": "Microsoft wants you to sign in again. Choose 'Sign in again'.",
+ "Microsoft herkent het app-ID niet, of de app mag nog niet zonder geheim inloggen ('Allow public client flows'). Kijk de registratie na.": "Microsoft does not recognise the app ID, or the app is not yet allowed to sign in without a secret ('Allow public client flows'). Check the registration.",
+ "Je hebt bij Microsoft geen toestemming gegeven. Probeer het opnieuw.": "You did not give permission at Microsoft. Try again.",
+ "De code is verlopen. Vraag een nieuwe aan.": "The code has expired. Request a new one.",
+ "Microsoft gaf een fout ({0}).": "Microsoft gave an error ({0})."
+}

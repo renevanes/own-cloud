@@ -1,0 +1,18 @@
+{
+ "Je servers worden nog bijgewerkt. Gasten uitnodigen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Inviting guests works as soon as all data servers run the newest version.",
+ "Gewijzigd": "Changed",
+ "Afgezegd": "Cancelled",
+ "zegt een afspraak af": "cancels an appointment",
+ "heeft een afspraak gewijzigd": "changed an appointment",
+ "nodigt je uit": "invites you",
+ "Gasten uitnodigen kan alleen bij afspraken in je eigen agenda": "You can only invite guests to appointments in your own calendar",
+ "Nodig gasten uit voor de hele reeks, niet voor één keer": "Invite guests to the whole series, not to a single occurrence",
+ "Voor deze afspraak ben je zelf uitgenodigd. Alleen de organisator kan gasten toevoegen.": "You were invited to this appointment yourself. Only the organiser can add guests.",
+ "Nodig hooguit {0} gasten uit": "Invite at most {0} guests",
+ "Uitnodiging": "Invitation",
+ "{0} tot en met {1}": "{0} to {1}",
+ "{0}, hele dag": "{0}, all day",
+ "{0}, {1} tot {2}": "{0}, {1} to {2}",
+ "{0} {1} tot {2} {3}": "{0} {1} to {2} {3}",
+ "Dit is geen e-mailadres: {0}": "This is not an email address: {0}"
+}

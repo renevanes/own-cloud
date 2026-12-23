@@ -1,0 +1,23 @@
+{
+ "Er ontbreekt een uploadblok; upload opnieuw vanaf de aangegeven positie": "An upload block is missing; upload again from the given position",
+ "Wachten op een uploadblok uit de opslag": "Waiting for an upload block from the storage",
+ "Een uploadblok is beschadigd": "An upload block is damaged",
+ "Upload is nog niet compleet": "The upload is not complete yet",
+ "Wachten op een veilige kopie; probeer de import opnieuw": "Waiting for a safe copy; try the import again",
+ "Je gegevens staan in je cloud": "Your data is in your cloud",
+ "De import is klaar.": "The import is done.",
+ "Import gestopt; wat al binnen is blijft bewaard": "Import stopped; what is already in is kept",
+ "De import is gestopt": "The import has stopped",
+ "Alleen zip, mbox, eml, ics of vcf": "Only zip, mbox, eml, ics or vcf",
+ "Verwerk of verwijder eerst je bestaande uploads": "Process or delete your existing uploads first",
+ "Onbekende upload": "Unknown upload",
+ "Leeg blok": "Empty block",
+ "Verkeerde positie": "Wrong position",
+ "Meer data dan aangekondigd": "More data than announced",
+ "Stop eerst de import": "Stop the import first",
+ "Er loopt al een import": "An import is already running",
+ "Upload eerst je bestanden helemaal": "Finish uploading your files first",
+ "Niet gevonden": "Not found",
+ "Deze import kan niet worden hervat": "This import cannot be resumed",
+ "Upload de ontbrekende bestanden en begin een nieuwe import": "Upload the missing files and start a new import"
+}

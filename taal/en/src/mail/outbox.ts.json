@@ -1,0 +1,15 @@
+{
+ "Controleer het e-mailadres van de ontvanger": "Check the recipient's email address",
+ "Kies tussen 1 en 100 ontvangers": "Choose between 1 and 100 recipients",
+ "Bericht is te groot": "The message is too big",
+ "Dit account is niet meer actief": "This account is no longer active",
+ "Er staan al 50 berichten klaar om later te versturen": "There are already 50 messages waiting to be sent later",
+ "Niet gevonden": "Not found",
+ "Dit bericht staat klaar voor later": "This message is waiting to be sent later",
+ "Controleer eerst welke ontvangers het bericht hebben gekregen": "First check which recipients got the message",
+ "Deze ontvanger wacht niet op controle": "This recipient is not waiting for a check",
+ "Dit bericht is al verstuurd": "This message was already sent",
+ "Bericht (nog) niet beschikbaar": "Message not available (yet)",
+ "Dit bericht wordt net verstuurd. Probeer het zo nog eens.": "This message is being sent right now. Try again in a moment.",
+ "Ongeldig conceptnummer": "Invalid draft number"
+}

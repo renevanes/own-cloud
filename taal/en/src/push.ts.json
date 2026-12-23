@@ -1,0 +1,13 @@
+{
+ "Adres in een eigen netwerk": "Address in a private network",
+ "Ongeldig pushadres": "Invalid push address",
+ "Het pushadres moet met https beginnen": "The push address must start with https",
+ "Je servers worden nog bijgewerkt. Directe meldingen kunnen zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Instant notifications work as soon as all data servers run the newest version.",
+ "Ongeldige sleutels van de telefoon": "Invalid keys from the phone",
+ "Je servers worden nog bijgewerkt. Meldingen op je computer kunnen daarna.": "Your servers are still being updated. Notifications on your computer work after that.",
+ "Maximaal 20 apparaten met directe meldingen": "At most 20 devices with instant notifications",
+ "Niet gevonden": "Not found",
+ "Nog geen apparaat met directe meldingen": "No device with instant notifications yet",
+ "Browser": "Browser",
+ "Telefoon": "Phone"
+}

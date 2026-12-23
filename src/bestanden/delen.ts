@@ -18,6 +18,9 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
 import { meld } from "../meldingen/index.js";
 import { publicBase } from "../settingsRoutes.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
+import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
 
@@ -107,15 +110,17 @@ export function delenRoutes(app: FastifyInstance) {
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const size = (n: number) => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} kB` : n < 1e9 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : `${(n / 1e9).toFixed(1).replace(".", ",")} GB`);
 const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const zegIn = (reply: FastifyReply) => { const taal = taalVan(reply.request); return (s: string) => vertaalBericht(taal, s, { los: true }); };
 /** Zonder scripts: gewone html met een eigen, strenge regel. */
-const html = (reply: FastifyReply, title: string, body: string) => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).send(`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css"></head><body><main><img src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
+const html = (reply: FastifyReply, title: string, body: string) => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css"></head><body><main><img src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
 
 export async function linkRoutes(app: FastifyInstance) {
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_r, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
   app.setErrorHandler((err, _req, reply) => {
     const code = (err as { statusCode?: number }).statusCode ?? 500;
     if (code >= 500) console.error(err);
-    return html(reply.code(code), "Niet beschikbaar", `<h1>Niet beschikbaar</h1><p>${esc(code >= 500 ? "Er ging iets mis. Probeer het later opnieuw." : (err as Error).message)}</p>`);
+    const z = zegIn(reply);
+    return html(reply.code(code), z("Niet beschikbaar"), `<h1>${z("Niet beschikbaar")}</h1><p>${esc(z(code >= 500 ? "Er ging iets mis. Probeer het later opnieuw." : (err as Error).message))}</p>`);
   });
   app.addHook("onSend", async (_req, reply, payload) => { reply.header("Cache-Control", "private, no-store"); return payload; });
 
@@ -142,23 +147,23 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!f || f.deleted_at || f.user_id !== root.user_id || !pathOf(db, f.id).some((p) => p.id === root.id)) throw fail(404, "Dit bestand is er niet meer.");
     return f;
   };
-  const ask = (reply: FastifyReply, wrong = false) => html(reply.code(wrong ? 403 : 200), "Wachtwoord nodig", `<h1>Wachtwoord nodig</h1><p>Vraag het wachtwoord aan degene die je deze link stuurde.</p><form method="post"><label>Wachtwoord<input type="password" name="wachtwoord" required autofocus autocomplete="off"></label>${wrong ? '<p class="fout" role="alert">Dat wachtwoord klopt niet.</p>' : ""}<button>Openen</button></form>`);
+  const ask = (reply: FastifyReply, wrong = false, z = zegIn(reply)) => html(reply.code(wrong ? 403 : 200), z("Wachtwoord nodig"), `<h1>${z("Wachtwoord nodig")}</h1><p>${z("Vraag het wachtwoord aan degene die je deze link stuurde.")}</p><form method="post"><label>${z("Wachtwoord")}<input type="password" name="wachtwoord" required autofocus autocomplete="off"></label>${wrong ? `<p class="fout" role="alert">${z("Dat wachtwoord klopt niet.")}</p>` : ""}<button>${z("Openen")}</button></form>`);
 
   const page = async (req: FastifyRequest<{ Params: { token: string; id?: string } }>, reply: FastifyReply) => {
-    const { link, root } = find(req);
+    const { link, root } = find(req), z = zegIn(reply);
     if (!unlocked(req, link)) return ask(reply);
     const at = req.params.id ? inside(root, req.params.id) : root, base = `/d/${req.params.token}`;
     if (!req.params.id && runtime.isLeader() && !sharingBlocked()) {
       db.prepare("UPDATE file_links SET opened=opened+1, last_opened=? WHERE id=?").run(Date.now(), link.id);
-      meld(link.user_id, "delen.link", { titel: "Je deellink is geopend", tekst: root.name, link: root.parent_id ? `bestanden/${root.parent_id}` : "bestanden", sleutel: `link:${link.id}:${new Date().toISOString().slice(0, 10)}` });
+      meld(link.user_id, "delen.link", { vertaald: true, titel: vertaalBericht(taalVoor(link.user_id), "Je deellink is geopend"), tekst: root.name, link: root.parent_id ? `bestanden/${root.parent_id}` : "bestanden", sleutel: `link:${link.id}:${new Date().toISOString().slice(0, 10)}` });
     }
-    const until = `<p class="klein">Deze link werkt tot ${new Date(link.expires).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.</p>`;
+    const until = `<p class="klein">${z(`Deze link werkt tot ${new Date(link.expires).toLocaleDateString(streek(taalVan(req)), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.`)}</p>`;
     const href = (f: FileRow) => `${base}/${f.id}/inhoud/${encodeURIComponent(f.name)}`;
-    if (!at.is_folder) return html(reply, at.name, `<h1>${esc(at.name)}</h1><p>${size(at.size)}</p><p class="knoppen"><a class="knop" href="${esc(href(at))}?download=1">Downloaden</a>${viewType(at.name) ? `<a class="knop licht" href="${esc(href(at))}">Bekijken</a>` : ""}</p>${until}`);
+    if (!at.is_folder) return html(reply, at.name, `<h1>${esc(at.name)}</h1><p>${size(at.size)}</p><p class="knoppen"><a class="knop" href="${esc(href(at))}?download=1">${z("Downloaden")}</a>${viewType(at.name) ? `<a class="knop licht" href="${esc(href(at))}">${z("Bekijken")}</a>` : ""}</p>${until}`);
     const items = db.prepare("SELECT * FROM files WHERE parent_id=? AND deleted_at IS NULL ORDER BY is_folder DESC, name COLLATE NOCASE LIMIT 1000").all(at.id) as FileRow[];
-    const up = at.id === root.id ? "" : `<p><a href="${base}${at.parent_id === root.id ? "" : `/${at.parent_id}`}">Terug</a></p>`;
-    return html(reply, at.name, `<h1>${esc(at.name)}</h1>${up}<ul>${items.map((f) => (f.is_folder ? `<li><a href="${base}/${f.id}"><b>${esc(f.name)}</b><small>Map</small></a></li>`
-      : `<li><a href="${esc(href(f))}${viewType(f.name) ? "" : "?download=1"}"><b>${esc(f.name)}</b><small>${size(f.size)}</small></a><a class="licht" href="${esc(href(f))}?download=1">Downloaden</a></li>`)).join("") || "<li>Deze map is leeg.</li>"}</ul>${until}`);
+    const up = at.id === root.id ? "" : `<p><a href="${base}${at.parent_id === root.id ? "" : `/${at.parent_id}`}">${z("Terug")}</a></p>`;
+    return html(reply, at.name, `<h1>${esc(at.name)}</h1>${up}<ul>${items.map((f) => (f.is_folder ? `<li><a href="${base}/${f.id}"><b>${esc(f.name)}</b><small>${z("Map")}</small></a></li>`
+      : `<li><a href="${esc(href(f))}${viewType(f.name) ? "" : "?download=1"}"><b>${esc(f.name)}</b><small>${size(f.size)}</small></a><a class="licht" href="${esc(href(f))}?download=1">${z("Downloaden")}</a></li>`)).join("") || `<li>${z("Deze map is leeg.")}</li>`}</ul>${until}`);
   };
   // De link zelf is de sleutel en hoort dus niet in het logboek van de server.
   const quiet = { logLevel: "silent" as const };

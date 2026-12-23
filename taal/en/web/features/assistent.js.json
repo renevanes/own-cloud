@@ -56,5 +56,6 @@
  "Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.": "Opens the assistant over the screen you are on. Applies to this device.",
  "Aan": "On",
  "Waar zet ik meldingen uit?": "Where do I turn off notifications?",
- "Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.": "Ask about your mail, calendar, files and photos, or about how the app works. The language model runs on your own server or phone. Your questions never go to an AI service."
+ "Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.": "Ask about your mail, calendar, files and photos, or about how the app works. The language model runs on your own server or phone. Your questions never go to an AI service.",
+ "{0} van {1}": "{0} of {1}"
 }

@@ -1,0 +1,20 @@
+{
+ "Wachtwoord moet minimaal 10 tekens zijn.": "The password must be at least 10 characters.",
+ "Wachtwoord is te lang.": "The password is too long.",
+ "Dit wachtwoord is te makkelijk te raden. Neem bijvoorbeeld vier losse woorden achter elkaar.": "This password is too easy to guess. Use four unrelated words in a row, for example.",
+ "Browser of app": "Browser or app",
+ "Dit postvak bestaat niet meer, of je hebt er geen toegang meer toe": "This mailbox no longer exists, or you no longer have access to it",
+ "Dit kan alleen de eigenaar van de cloud.": "Only the owner of the cloud can do this.",
+ "Te veel pogingen, probeer het later opnieuw.": "Too many attempts, try again later.",
+ "Nog geen wachtwoord ingesteld. Draai: npm run set-password": "No password set yet. Run: npm run set-password",
+ "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey.": "A wrong password was tried too often. Try again in an hour, or sign in with a passkey.",
+ "Wachtwoord goed, tweede code fout": "Password correct, second code wrong",
+ "Onbekende naam": "Unknown name",
+ "Onjuist adres of wachtwoord": "Wrong address or password",
+ "Onjuist wachtwoord": "Wrong password",
+ "Je account is uitgeschakeld. Vraag de eigenaar van de cloud om hulp.": "Your account is turned off. Ask the owner of the cloud for help.",
+ "Vul de code uit je authenticator-app of een herstelcode in.": "Enter the code from your authenticator app or a recovery code.",
+ "Deze uitnodiging is verlopen of al gebruikt. Vraag de eigenaar om een nieuwe.": "This invitation has expired or was already used. Ask the owner for a new one.",
+ "Gekozen via de uitnodiging": "Chosen through the invitation",
+ "Niet ingelogd": "Not signed in"
+}

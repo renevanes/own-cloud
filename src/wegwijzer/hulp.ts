@@ -1,3 +1,4 @@
+// taal: niet vertalen (elke regel staat hier al in beide talen, met zoekwoorden)
 /**
  * Wat je in de app kunt doen zonder dat er een eigen instelling voor is: een knop in een bericht of een venster. Instellingen en
  * schermen staan hier niet: die leest lezen.ts uit de schermen zelf. Zet hier een regel bij als iets een eigen naam heeft en

@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSetting } from "../db.js";
 import { ONDERDELEN, soorten } from "../meldingen/soorten.js";
+import { vertaalBericht } from "../taal/berichten.js";
 import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
@@ -129,7 +130,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
     }, { soort: r.soort, naar: inMeer ? (sec ? r.naar! : "#instellingen/meer") : `#${r.scherm}`, als: [...schermAls(r.scherm), ...r.als] });
   });
 
-  for (const s of soorten()) zet((_t, v) => ({ titel: s.naam, uitleg: s.uitleg, pad: [...schermPad(v, "instellingen/meldingen"), ONDERDELEN[s.onderdeel]], plek: [ONDERDELEN[s.onderdeel], s.naam] }), { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [] }, "melding notification");
+  for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [] }, "notification");
   for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""); return { titel, uitleg, pad: tab ? [tab] : [v.tabs.get("instellingen") ?? "Meer"], plek: [] }; }, { soort: "hulp", naar: h.naar, als: [] }, h.woorden);
   return { lijst, woorden };
 }

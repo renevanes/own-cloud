@@ -12,6 +12,9 @@ import type { EventRow } from "./recurrence.js";
 import { enqueueMail, processOutbox } from "../mail/outbox.js";
 import { isLocalRecipient, senderFor } from "../mail/send.js";
 import { mailOutOpen } from "../mail/slot.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
+import { streek } from "../taal/index.js";
 
 /**
  * Gasten bij je eigen afspraken (iTIP: REQUEST, CANCEL en het antwoord REPLY). Er gaat alleen iets weg als jij in het scherm
@@ -51,23 +54,25 @@ function ics(e: EventRow, guests: Guest[], method: "REQUEST" | "CANCEL", sequenc
   return root.toString() + "\r\n";
 }
 
-function when(e: EventRow): string {
-  const day = (ms: number, timeZone: string) => new Date(ms).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone });
+function when(e: EventRow, taal: string): string {
+  const day = (ms: number, timeZone: string) => new Date(ms).toLocaleDateString(streek(taal), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone });
   if (e.all_day) return e.end - e.start > 864e5 ? `${day(e.start, "UTC")} tot en met ${day(e.end - 864e5, "UTC")}` : `${day(e.start, "UTC")}, hele dag`;
-  const tz = e.tz ?? "Europe/Amsterdam", time = (ms: number) => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  const tz = e.tz ?? "Europe/Amsterdam", time = (ms: number) => new Date(ms).toLocaleTimeString(streek(taal), { hour: "2-digit", minute: "2-digit", timeZone: tz });
   return day(e.start, tz) === day(e.end, tz) ? `${day(e.start, tz)}, ${time(e.start)} tot ${time(e.end)}` : `${day(e.start, tz)} ${time(e.start)} tot ${day(e.end, tz)} ${time(e.end)}`;
 }
 
 async function mailTo(userId: number, e: EventRow, to: Guest[], all: Guest[], kind: "new" | "changed" | "cancel", sequence: number): Promise<Result> {
   const out: Result = { sent: [], closed: [], failed: [] }, me = getUser(userId)!, method = kind === "cancel" ? "CANCEL" : "REQUEST";
   const from = { name: me.name, address: bare(senderFor(userId).from) };
+  // Welke taal een gast spreekt weten we niet; wie uitnodigt schrijft in zijn eigen taal.
+  const taal = taalVoor(userId), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   const word = { new: "Uitnodiging", changed: "Gewijzigd", cancel: "Afgezegd" }[kind];
   for (const g of to) {
     if (!mailOutOpen() && !(await isLocalRecipient(g.address))) { out.closed.push(g.address); continue; }
     try {
       const queued = await enqueueMail({
-        to: [g.address], subject: `${word}: ${e.title.slice(0, 200)}`, auto: true,
-        text: [`${me.name} ${kind === "cancel" ? "zegt een afspraak af" : kind === "changed" ? "heeft een afspraak gewijzigd" : "nodigt je uit"}: ${e.title}`, "", when(e), ...(e.location ? [e.location] : []), ...(e.description ? ["", e.description] : [])].join("\n"),
+        to: [g.address], subject: `${zeg(word)}: ${e.title.slice(0, 200)}`, auto: true,
+        text: [`${me.name} ${zeg(kind === "cancel" ? "zegt een afspraak af" : kind === "changed" ? "heeft een afspraak gewijzigd" : "nodigt je uit")}: ${e.title}`, "", zeg(when(e, taal)), ...(e.location ? [e.location] : []), ...(e.description ? ["", e.description] : [])].join("\n"),
         calendar: { method, content: ics(e, kind === "cancel" ? [g] : all, method, sequence, from) },
       }, userId);
       await processOutbox(queued.id);

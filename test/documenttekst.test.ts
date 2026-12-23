@@ -74,6 +74,7 @@ test("wat in een bestand of bijlage staat is te vinden, ook door de assistent, m
 test("de assistent wijst de weg in de app en kent je foto's", () => {
   const weg = vraag("Waar zet ik meldingen uit?", 1, []); assert.match(weg, /Waar je dit in de app vindt[\s\S]*ga naar .*Meldingen/);
   assert.doesNotMatch(vraag("Wat eten we morgen?"), /in de app vindt/);
+  assert.match(verzamel(1, "Where do I turn off notifications?", { tz: "Europe/Amsterdam", ruimte: 3600, soorten: [], taal: "en" }).tekst, /Where to find this in the app\]\n- Notifications: go to More, then Settings, then Notifications/);
   const nu = Date.now(), foto = Number(db.prepare("INSERT INTO photos (sha256, path, filename, mime, taken_at, added, size, user_id, description) VALUES ('x','x','IMG_7.jpg','image/jpeg',?,1,1,1,'Strand Zandvoort')").run(nu).lastInsertRowid);
   db.prepare("INSERT INTO photo_tags (photo_id, tag) VALUES (?,'vlieger')").run(foto);
   assert.match(vraag("Heb ik foto's van Zandvoort?"), /Foto's[\s\S]*foto Strand Zandvoort, gemaakt .*vlieger/);

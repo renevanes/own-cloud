@@ -22,6 +22,7 @@ import { expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
 import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
+import { vertaalBericht } from "./taal/berichten.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
@@ -42,7 +43,7 @@ export function bijlageBij(bericht: number, woorden: string[]): { naam: string; 
 /** De regel waar een van de woorden in staat. */
 const regelMet = (tekst: string, woorden: string[]) => tekst.split("\n").find((r) => woorden.some((w) => plat(r).includes(w)))?.trim();
 
-const bronnen: Zoekbron[] = [];
+const bronnen: Zoekbron[] = [], EIGEN_TITEL = new Set(["(geen onderwerp)", "Notitie zonder titel"]);
 export function zoekbron(bron: Zoekbron) {
   const at = bronnen.findIndex((b) => b.soort === bron.soort);
   if (at >= 0) bronnen[at] = bron; else bronnen.push(bron);
@@ -68,12 +69,12 @@ zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, 
   return { totaal: r.totaal, items: r.rijen.map((c) => ({ id: c.id, titel: c.name, sub: [c.email, c.phone].filter(Boolean).join(" · ") })) };
 } });
 
-zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf, k) {
   const fts = ftsQuery(woorden.join(" "));
   if (!fts) return { totaal: 0, items: [] };
   const r = bladzijde("id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
     `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
-  const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `Bijlage ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
+  const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `${vertaalBericht(k.taal, "Bijlage", { los: true })} ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
   return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: inBijlage(m.id) ?? m.snippet ?? "", datum: m.date })) };
 } });
@@ -157,15 +158,17 @@ export function zoekRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number } }>("/api/zoeken", {
     schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000) }, ["q"]) },
   }, async (req, reply) => {
-    const me = uid(req), k = kijker(me, { taal: taalVan(req), app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), { soort, aantal = 6, vanaf = 0 } = req.query;
-    if (soort && !bronnen.some((b) => b.soort === soort)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
+    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), k = kijker(me, { taal, app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+    if (alleen && !bronnen.some((b) => b.soort === alleen)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
+    // Alleen wat de cloud er zelf bij zette; een titel of naam van jou blijft wat hij is.
+    const inTaal = (r: ReturnType<Zoekbron["zoek"]>) => ({ ...r, items: r.items.map((i) => ({ ...i, titel: EIGEN_TITEL.has(i.titel) ? zeg(i.titel) : i.titel, ...(i.sub ? { sub: i.sub.replace(/^klaar(?= ·|$)|^Aan (?=\S)/, (x) => zeg(x)) } : {}) })) });
     // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
     const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
     if (woorden.join("").length < 2) return { groepen: [] };
-    const groepen = bronnen.filter((b) => !soort || b.soort === soort).map(({ soort, titel, icoon, zoek }) => {
-      try { return { soort, titel, icoon, ...zoek(me, woorden, aantal, soort ? vanaf : 0, k) }; }
+    const groepen = bronnen.filter((b) => !alleen || b.soort === alleen).map(({ soort, titel, icoon, zoek }) => {
+      try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0, k)) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
-      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel, icoon, totaal: 0, items: [], fout: true }; }
+      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }
     });
     return { groepen: groepen.sort((a, b) => Number(!!(b as { voorop?: boolean }).voorop) - Number(!!(a as { voorop?: boolean }).voorop)).map((g) => ({ ...g, voorop: undefined })) };
   });

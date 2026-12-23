@@ -243,6 +243,7 @@ export function regels(html: string, scherm: string, ids?: (id: string, scherm: 
     if (tag === "section" && ids && dicht) { scherm = tab; laatste = null; continue; }
     if (tag === "small") { klein += dicht ? -1 : 1; continue; }
     if (nu && !dicht && /^(select|textarea|input)$/.test(tag) && nu.titel.trim()) { nu.klaar = true; continue; }
+    if (tag === "option" && dicht && nu?.klaar) { nu.uitleg = `${nu.uitleg.trimEnd()}. `; continue; } // elke mogelijkheid is een eigen zin
     if (!VANG.has(tag)) { if (nu && /^(span|br|b)$/.test(tag)) (nu.klaar || klein) ? (nu.uitleg += " ") : (nu.titel += " "); continue; }
     if (dicht) { if (nu?.tag === tag) sluit(); continue; }
     // Een link midden in een zin is geen knop.

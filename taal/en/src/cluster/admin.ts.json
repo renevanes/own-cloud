@@ -1,0 +1,20 @@
+{
+ "In deze opslag staat geen Eigen Cloud-configuratie": "This storage has no Eigen Cloud configuration",
+ "Deze sleutel past niet bij deze opslag": "This key does not fit this storage",
+ "Met deze sleutel zijn geen buckets te zien": "No buckets can be seen with this key",
+ "Deze herstelsleutel past niet bij de opslag": "This recovery key does not fit the storage",
+ "In geen van de buckets staat een Eigen Cloud-configuratie": "None of the buckets has an Eigen Cloud configuration",
+ "Verbinding met {0}": "Connection to {0}",
+ "Verbinding en inloggen": "Connection and sign-in",
+ "(met object-lock)": "(with object lock)",
+ "Bucket '{0}' aangemaakt{1}": "Bucket '{0}' created{1}",
+ "Bucket '{0}' aanmaken": "Create bucket '{0}'",
+ "Bucket '{0}' bestaat al": "Bucket '{0}' already exists",
+ "Enabled": "Enabled",
+ "Versiebeheer aan (overschrijven bewaart de oude versie)": "Versioning on (overwriting keeps the old version)",
+ "Niet ondersteund — zet het zo mogelijk zelf aan in de console van de aanbieder": "Not supported — if possible, turn it on yourself in the provider's console",
+ "Onveranderbaar: 30 dagen niet te wissen (object-lock)": "Immutable: cannot be erased for 30 days (object lock)",
+ "Niet ondersteund door deze opslag; back-ups worden alsnog nooit door Eigen Cloud verwijderd": "Not supported by this storage; even so, Eigen Cloud never deletes backups",
+ "teruglezen gaf iets anders": "reading it back gave something else",
+ "Schrijven en teruglezen": "Write and read back"
+}
