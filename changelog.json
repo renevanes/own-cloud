@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.87",
+    "date": "2026-12-23",
+    "changes": [
+      "Is je inbox nog leeg, dan zie je meteen wat je kunt doen: een nieuw adres, naast je oude mail, helemaal overstappen, één keer ophalen, uit een bestand of samen een postvak",
+      "Vul je oude e-mailadres in en je cloud zoekt zelf op bij welke aanbieder het staat",
+      "Bij overstappen krijg je een verhuisplan dat je stap voor stap afvinkt",
+      "Eén keer ophalen: daarna stopt het en wordt je wachtwoord gewist. Ook een tweede Gmail kan nu mee",
+      "Mail inlezen uit Apple Mail, Thunderbird, Proton en losse berichten",
+      "Dit alles vind je ook bij Meer, Mail starten of verhuizen"
+    ]
+  },
+  {
     "version": "1.86",
     "date": "2026-12-23",
     "changes": [
