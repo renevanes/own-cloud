@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.60",
+    "date": "2026-12-23",
+    "changes": [
+      "De onderdelen die je mail verwerken zijn bijgewerkt naar de nieuwste veilige versies."
+    ]
+  },
+  {
     "version": "1.59",
     "date": "2026-12-22",
     "changes": [
