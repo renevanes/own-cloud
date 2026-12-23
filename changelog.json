@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.65",
+    "date": "2026-12-23",
+    "changes": [
+      "De app heeft nu zijn eigen handtekening: je telefoon neemt alleen nog versies aan die echt van jou komen"
+    ]
+  },
+  {
     "version": "1.64",
     "date": "2026-12-23",
     "changes": [
