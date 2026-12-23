@@ -624,6 +624,10 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .health-banner { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 16px; background: var(--warn-soft); color: var(--text); font-size: 14px; border-radius: 12px; }
 .health-banner.fail { background: var(--danger-soft); }
 .health-banner a { color: inherit; font-weight: 600; }
+.bijwerk-balk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--accent-soft); }
+.bijwerk-balk[hidden] { display: none; }
+.bijwerk-balk > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.bijwerk-balk progress { width: 100%; height: 6px; accent-color: var(--accent); }
 
 /* ───────── Instellingen ───────── */
 .settings { display: grid; grid-template-columns: 220px minmax(0, 760px); gap: 32px; padding: 32px 28px; overflow: auto; align-content: start; }

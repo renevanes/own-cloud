@@ -24,6 +24,7 @@ import java.util.function.BooleanSupplier;
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Http;
 import nl.eigencloud.core.Json;
+import nl.rene.kern.Download;
 
 /**
  * Automatische updates, zonder Play Store. Elke build op main wordt door GitHub Actions als pakket op ghcr.io
@@ -198,16 +199,28 @@ final class Updater {
         try {
             File dir = new File(c.getCacheDir(), "update");
             File apk;
+            File deel = AppDownload.deel(dir, sha(r.apkDigest));
+            toon(c, new UpdateStand(r.version, UpdateStand.OPHALEN, UpdateStand.procent(deel.length(), r.size)));
             try {
-                apk = AppDownload.haal(bron(r), dir, sha(r.apkDigest), r.viaCloud == null && r.size > 0 ? r.size : MAX_APK, stop);
+                apk = AppDownload.haal(bron(r), dir, sha(r.apkDigest), r.viaCloud == null && r.size > 0 ? r.size : MAX_APK, new Download.Stap() {
+                    @Override public void stap(long klaar, long totaal) { toon(c, new UpdateStand(r.version, UpdateStand.OPHALEN, UpdateStand.procent(klaar, totaal > 0 ? totaal : r.size))); }
+                    @Override public void wacht(long klaar, long totaal) { toon(c, new UpdateStand(r.version, UpdateStand.WACHT, UpdateStand.procent(klaar, totaal > 0 ? totaal : r.size))); }
+                }, stop);
             } catch (IOException e) {
-                boolean half = AppDownload.deel(dir, sha(r.apkDigest)).length() > 0;
+                boolean half = deel.length() > 0;
                 Prefs.setNum(c, "update.verder", half ? System.currentTimeMillis() + VERDER_NA : 0);
+                Prefs.setStr(c, "update.half", half ? r.version + "|" + UpdateStand.procent(deel.length(), r.size) : null);
+                toon(c, null);
                 throw e;
             }
             Prefs.setNum(c, "update.verder", 0);
+            Prefs.setStr(c, "update.half", null);
+            toon(c, new UpdateStand(r.version, UpdateStand.INSTALLEREN, 100));
             try {
                 installeer(c, r, apk);
+            } catch (IOException | RuntimeException e) {
+                toon(c, null);
+                throw e;
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 apk.delete();
@@ -216,6 +229,49 @@ final class Updater {
             BEZIG.set(false);
         }
     }
+
+    // ───────── Voortgang ─────────
+
+    private static UpdateStand stand;
+    private static long getoond;
+
+    /** Nieuwe stand (null: niet meer bezig): in de melding en, als de app open staat, in de balk bovenaan. */
+    private static synchronized void toon(Context c, UpdateStand s) {
+        long nu = android.os.SystemClock.elapsedRealtime();
+        if (s != null && !s.tonen(stand, nu - getoond)) return;
+        stand = s;
+        getoond = nu;
+        UpdateStand zien = s != null ? s : rust(c);
+        if (zien == null) Notify.cancel(c, Notify.ID_UPDATE);
+        else {
+            Notification.Builder b = Notify.builder(c, Notify.UPDATE).setContentTitle(zien.titel()).setContentText(zien.tekst())
+                    .setContentIntent(Notify.openApp(c, "#instellingen/telefoon", 3)).setOnlyAlertOnce(true)
+                    .setProgress(100, zien.procent, zien.fase.equals(UpdateStand.INSTALLEREN)).setOngoing(zien.bezig()).setAutoCancel(!zien.bezig());
+            // Valt de app onderweg weg, dan blijft er geen melding staan die nooit verder gaat.
+            if (zien.bezig()) b.setTimeoutAfter(10 * 60_000L);
+            Notify.show(c, Notify.ID_UPDATE, b.build());
+        }
+        android.app.Activity a = UpdateCheck.visible.get();
+        if (a instanceof MainActivity) ((MainActivity) a).updateStand(json(zien));
+    }
+
+    /** De installatie is klaar, mislukt of wacht op een tik: de voortgang mag weg. */
+    static void uitkomst(Context c) { toon(c, null); }
+
+    /** Niet bezig, maar er is al een deel van de nieuwe versie binnen: waar wacht hij op? Anders null. */
+    private static UpdateStand rust(Context c) {
+        String half = Prefs.str(c, "update.half");
+        int streep = half == null ? -1 : half.lastIndexOf('|');
+        if (streep < 0 || !half.substring(0, streep).equals(Prefs.str(c, "update.version"))) return null;
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        boolean vanzelf = Prefs.flag(c, Prefs.UPDATES) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c);
+        String fase = !vanzelf ? UpdateStand.HALF : cm.getActiveNetwork() != null && cm.isActiveNetworkMetered() ? UpdateStand.WIFI : UpdateStand.LATER;
+        return new UpdateStand(half.substring(0, streep), fase, Integer.parseInt(half.substring(streep + 1)));
+    }
+
+    private static Map<String, Object> json(UpdateStand s) { return s == null ? null : Json.obj("versie", s.versie, "fase", s.fase, "procent", s.procent); }
+
+    private static synchronized Map<String, Object> voortgang(Context c) { return json(stand != null ? stand : rust(c)); }
 
     /** Staat er een halve download klaar om weer verder te gaan? */
     static boolean magVerder(Context c) {
@@ -281,7 +337,7 @@ final class Updater {
         Release r = newest(c);
         Prefs.setNum(c, "update.checked", System.currentTimeMillis());
         if (Prefs.num(c, "update.verder") != 0) Prefs.setNum(c, "update.verder", System.currentTimeMillis() + VERDER_NA); // niet elke ronde
-        if (r.code <= BuildConfig.VERSION_CODE) { Prefs.setStr(c, "update.version", null); return null; }
+        if (r.code <= BuildConfig.VERSION_CODE) { Prefs.setStr(c, "update.version", null); Prefs.setStr(c, "update.half", null); return null; }
         Prefs.setStr(c, "update.version", r.version);
         Prefs.setStr(c, "update.error", null);
         return r;
@@ -323,6 +379,6 @@ final class Updater {
                 "currentNotes", new java.util.ArrayList<Object>(WhatsNew.changesOf(WhatsNew.log(c), BuildConfig.VERSION_NAME)),
                 "checked", Prefs.num(c, "update.checked"),
                 "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "canInstall", canInstall(c), "error", Prefs.str(c, "update.error"),
-                "installing", Prefs.str(c, "update.installing"));
+                "installing", Prefs.str(c, "update.installing"), "voortgang", voortgang(c));
     }
 }

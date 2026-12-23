@@ -112,7 +112,14 @@ $$("button[data-appversie]").forEach((b) => (b.onclick = () => {
   phoneFold.open = "App";
   if (location.hash === "#instellingen/telefoon") renderPhone(); else location.hash = "instellingen/telefoon";
 }));
-const kijkVersie = () => { if (!document.hidden) fetch("/api/login/info").then((r) => r.json()).then((i) => toonVersie(i.version)).catch(() => toonAppVersie()); };
+let snelKijken;
+const kijkVersie = async () => {
+  if (document.hidden) return;
+  const i = await fetch("/api/login/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (i) toonVersie(i.version); else toonAppVersie();
+  clearTimeout(snelKijken);
+  if (features.bijwerken.cloud(i)) snelKijken = setTimeout(kijkVersie, 5000);
+};
 setInterval(kijkVersie, 60_000);
 document.addEventListener("visibilitychange", kijkVersie);
 $$("button[data-versie]").forEach((b) => (b.onclick = () => {
@@ -142,7 +149,7 @@ window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" &
 let booted = false;
 async function boot() {
   let r;
-  try { r = await api("/api/me"); me = r.user; toonVersie(r.version); } catch { return showLogin(); }
+  try { r = await api("/api/me"); me = r.user; toonVersie(r.version); kijkVersie(); } catch { return showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   features.boot();
@@ -1630,7 +1637,8 @@ if (phone && typeof phone.openOnPhone === "function") {
 if (phone) {
   document.documentElement.classList.add("in-app");
   window.addEventListener("eigenphone", (e) => {
-    if (e.detail?.type === "update") phoneUpdateMsg = e.detail.error ?? (e.detail.installing ? `Versie ${e.detail.installing} wordt geïnstalleerd…` : e.detail.available ? "" : "Je hebt de nieuwste versie.");
+    if (e.detail?.type === "updateStand") return; // de balk bovenaan (features/bijwerken.js)
+    if (e.detail?.type === "update") phoneUpdateMsg = e.detail.error ?? (e.detail.installing ? `Versie ${e.detail.installing} wordt opgehaald en geïnstalleerd…` : e.detail.available ? "" : "Je hebt de nieuwste versie.");
     if (!$("#phoneApp").closest(".settings-sec").hidden) renderPhone();
   });
 }

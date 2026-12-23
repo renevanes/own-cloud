@@ -252,6 +252,9 @@ public final class MainActivity extends Activity {
         return isCloud(u) || (Assets.ours(u) && "/start.html".equals(u.getPath()));
     }
 
+    /** Hoe ver het bijwerken van de app is, voor de balk bovenaan (web/features/bijwerken.js). */
+    void updateStand(Object voortgang) { event(Json.obj("type", "updateStand", "voortgang", voortgang)); }
+
     private void event(Object detail) {
         String js = "window.dispatchEvent(new CustomEvent('eigenphone',{detail:" + Json.stringify(detail) + "}))";
         main.post(() -> web.evaluateJavascript(js, null));

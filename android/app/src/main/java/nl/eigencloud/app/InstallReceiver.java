@@ -17,6 +17,7 @@ public final class InstallReceiver extends BroadcastReceiver {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         String version = intent.getStringExtra(EXTRA_VERSION);
         Prefs.setStr(c, "update.installing", null);
+        Updater.uitkomst(c);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // Eerste keer (of Android ouder dan 12): Android vraagt toestemming. Vanuit de achtergrond mag de app geen
             // scherm openen, dus een melding waarop je tikt.

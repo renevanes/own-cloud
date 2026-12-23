@@ -187,9 +187,12 @@ export function vertrouw(userId: number, visitor: string) {
   trusted.add(`${userId}:${visitor}`);
 }
 
+/** Wordt de cloud nu bijgewerkt? Alleen dan staat het in het antwoord: de webapp laat het zien omdat een scherm even weg kan zijn. */
+const wordtBijgewerkt = () => (db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() ? true : undefined);
+
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), version: VERSION() }));
+  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);
