@@ -36,6 +36,7 @@ import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
+import { postvakRoutes } from "./postvakken/routes.js";
 import { adressenRoutes } from "./mail/adressen.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
@@ -168,6 +169,7 @@ export async function buildApp() {
   await app.register(async (s) => veiligheidRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
+  await app.register(async (s) => postvakRoutes(s));
   await app.register(async (s) => adressenRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));

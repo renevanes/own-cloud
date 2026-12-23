@@ -49,13 +49,13 @@ export function suggestAddresses(input, { api, esc }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
   const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.textContent = "Vaste antwoorden"; fixed.onclick = sjablonen.show; $("#composeTools").prepend(fixed);
   let fetching = Promise.resolve(), opened = 0;
-  let draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
+  let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
   const attachmentsLine = document.createElement("p"); attachmentsLine.className = "muted"; form.elements.files.after(attachmentsLine);
   const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${esc(a.filename)} <button type="button" class="ghost" data-remove="${i}">Verwijderen</button></span>`).join(" "); };
@@ -66,7 +66,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     if (files.reduce((n, f) => n + f.size, 0) + savedAttachments.reduce((n, a) => n + sizeOf(a), 0) > MAX) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
     const attachments = [...savedAttachments, ...await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })))];
     return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, ...editor.content(),
-      replyToId: Number(form.elements.replyToId.value) || undefined, attachments };
+      replyToId: Number(form.elements.replyToId.value) || undefined, postvak: from === postvakken.eigen() ? undefined : from, attachments };
   }
   function showCopies(on) { for (const name of ["cc", "bcc"]) form.elements[name].hidden = !on; $("#ccOpen").hidden = on; }
   $("#ccOpen").onclick = () => { showCopies(true); form.elements.cc.focus(); };
@@ -100,19 +100,21 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   function requestSave() { saving = saving.catch(() => {}).then(saveDraft); return saving; }
   form.addEventListener("input", () => { unsaved = true; clearTimeout(timer); if (navigator.onLine) timer = setTimeout(() => requestSave().catch((e) => say(e.message)), 1500); });
   $("#saveDraft").onclick = () => { clearTimeout(timer); requestSave().catch((e) => say(e.message)); };
+  /** Over een ander postvak dan het eigen: dat staat dan in het adres van het verzoek. */
+  const inFrom = (path, box) => (box ? postvakken.metPostvak(path, box) : path);
   /** Zet het bericht klaar voor het gekozen moment en sluit het venster. */
   async function dispatch(body, sendAt) {
-    const r = await api("/api/mail/later", { method: "POST", body: { ...body, sendAt }, headers: { "Idempotency-Key": sendKey } });
+    const r = await api(inFrom("/api/mail/later", body.postvak), { method: "POST", body: { ...body, sendAt }, headers: { "Idempotency-Key": sendKey } });
     await api(`/api/mail/drafts/${draftId}`, { method: "DELETE" }).catch(() => {});
     unsaved = false; dialog.close(); return r;
   }
-  async function backToDraft(id) {
-    const d = await api(`/api/mail/outbox/${id}/concept`, { method: "POST", body: {} });
+  async function backToDraft(id, box) {
+    const d = await api(inFrom(`/api/mail/outbox/${id}/concept`, box), { method: "POST", body: {} });
     panel.close(); await open({ ...d.mail, draftId: d.id, updated: d.updated });
   }
   /** Even na het versturen: staat het er nu, of is er iets mis? */
-  async function check(id) {
-    const row = (await api("/api/mail/outbox").catch(() => [])).find((o) => o.id === id); if (!row) return;
+  async function check(id, box) {
+    const row = (await api(postvakken.metPostvak("/api/mail/outbox", box ?? postvakken.eigen())).catch(() => [])).find((o) => o.id === id); if (!row) return;
     reload(); $("#mailToolStatus").textContent = `Bericht: ${states[row.status] ?? row.status}. Bekijk Postvak uit voor de status per ontvanger.`;
     if (["failed", "uncertain"].includes(row.status)) melding(`“${row.mail.subject || "Zonder onderwerp"}” is niet goed verstuurd. Kijk bij Postvak uit.`);
   }
@@ -137,8 +139,8 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     try {
       const body = await ready();
       const r = await dispatch(body, Date.now() + UNDO);
-      melding("Bericht verstuurd.", () => backToDraft(r.outboxId), UNDO - 500);
-      setTimeout(() => check(r.outboxId), UNDO + 1500);
+      melding("Bericht verstuurd.", () => backToDraft(r.outboxId, body.postvak), UNDO - 500);
+      setTimeout(() => check(r.outboxId, body.postvak), UNDO + 1500);
     } catch (error) { say(error.message); }
     finally { button.disabled = false; button.textContent = "Versturen"; }
   });
@@ -152,8 +154,15 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     const order = ["to", "cc", "bcc", "subject", "text"].filter((name) => name === "text" || !form.elements[name].hidden), i = order.indexOf(e.target.name);
     if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented && i >= 0 && i < order.length - 1) { e.preventDefault(); if (order[i + 1] === "text") editor.focus(); else form.elements[order[i + 1]].focus(); }
   });
+  /** Wat er wacht of onderweg is; bij alle postvakken samen ook van de adressen die je deelt. */
+  async function outbox() {
+    if (postvakken.huidig() !== "alle") return api("/api/mail/outbox");
+    const ids = [postvakken.eigen(), ...postvakken.kanVersturen().map((b) => b.id)];
+    return (await Promise.all(ids.map(async (id) => (await api(postvakken.metPostvak("/api/mail/outbox", id))).map((o) => ({ ...o, postvak: id }))))).flat();
+  }
+  const inBox = (rows, id, action) => { const box = rows.find((o) => String(o.id) === id)?.postvak; return box ? postvakken.metPostvak(`/api/mail/outbox/${id}${action}`, box) : `/api/mail/outbox/${id}${action}`; };
   async function render(kind) {
-    panel.innerHTML = `<div class="row"><h2 class="grow">${({ drafts: "Concepten", outbox: "Postvak uit", rules: "Mailregels" })[kind]}</h2><button class="ghost" data-close>Sluiten</button></div><div id="mailToolBody">Laden…</div><p class="error" id="mailToolError" role="status"></p>`;
+    panel.innerHTML = `<div class="row"><h2 class="grow">${({ drafts: "Concepten", outbox: "Postvak uit", rules: postvakken.meer() ? `Mailregels van ${esc(postvakken.naam(postvakken.doel()))}` : "Mailregels" })[kind]}</h2><button class="ghost" data-close>Sluiten</button></div><div id="mailToolBody">Laden…</div><p class="error" id="mailToolError" role="status"></p>`;
     if (!panel.open) panel.showModal(); panel.querySelector("[data-close]").onclick = () => panel.close();
     const root = panel.querySelector("#mailToolBody");
     try {
@@ -166,13 +175,13 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
           catch (err) { panel.querySelector("#mailToolError").textContent = err.message; }
         };
       } else if (kind === "outbox") {
-        const rows = await api("/api/mail/outbox");
+        const rows = await outbox();
         root.innerHTML = `<p>De status geeft aan of de mailserver het bericht heeft aangenomen. Bij een onderbroken verbinding controleer je zelf of een ontvanger het heeft gekregen.</p><ul class="feature-list">${rows.map((o) => `<li class="stack"><b>${esc(o.mail.subject || "Zonder onderwerp")}</b><span>${o.sendAt > Date.now() ? `Wordt verstuurd op ${esc(comesBack(o.sendAt))}` : esc(states[o.status] ?? o.status)}</span>${o.deliveries.map((d) => `<div>${esc(d.address)} · ${esc(states[d.status] ?? d.status)} ${d.error ? `<small>${esc(d.error)}</small>` : ""}${d.status === "uncertain" ? `<button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="true">Ontvangst bevestigd</button><button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="false">Ontvanger heeft niets: opnieuw proberen</button>` : ""}</div>`).join("")}${["retry", "failed"].includes(o.status) ? `<button class="ghost" data-retry="${esc(o.id)}">Niet-bezorgde ontvangers opnieuw proberen</button>` : ""}${o.sendAt > Date.now() ? `<button class="ghost" data-concept="${esc(o.id)}">Aanpassen of niet versturen</button>` : ""}${["queued", "processing"].includes(o.status) ? "" : `<button class="ghost danger" data-cancel="${esc(o.id)}">${o.status === "retry" ? "Niet meer versturen" : "Uit de lijst halen"}</button>`}</li>`).join("") || "<li>Geen uitgaande berichten.</li>"}</ul><button class="ghost" data-refresh>Vernieuwen</button>`;
         root.onclick = async (e) => { const b = e.target.closest("button"); if (!b) return;
-          try { if (b.dataset.concept) return await backToDraft(b.dataset.concept);
-            if (b.dataset.cancel) await api(`/api/mail/outbox/${b.dataset.cancel}`, { method: "DELETE" });
-            if (b.dataset.retry) await api(`/api/mail/outbox/${b.dataset.retry}/retry`, { method: "POST", body: {} });
-            if (b.dataset.address) { if (b.dataset.delivered === "false" && !confirm("Opnieuw proberen kan een tweede kopie opleveren als het bericht toch ontvangen is. Verdergaan?")) return; await api(`/api/mail/outbox/${b.dataset.id}/resolve`, { method: "POST", body: { address: b.dataset.address, delivered: b.dataset.delivered === "true" } }); }
+          try { if (b.dataset.concept) return await backToDraft(b.dataset.concept, rows.find((o) => o.id === b.dataset.concept)?.postvak);
+            if (b.dataset.cancel) await api(inBox(rows, b.dataset.cancel, ""), { method: "DELETE" });
+            if (b.dataset.retry) await api(inBox(rows, b.dataset.retry, "/retry"), { method: "POST", body: {} });
+            if (b.dataset.address) { if (b.dataset.delivered === "false" && !confirm("Opnieuw proberen kan een tweede kopie opleveren als het bericht toch ontvangen is. Verdergaan?")) return; await api(inBox(rows, b.dataset.id, "/resolve"), { method: "POST", body: { address: b.dataset.address, delivered: b.dataset.delivered === "true" } }); }
             render(kind);
           } catch (err) { panel.querySelector("#mailToolError").textContent = err.message; }
         };
@@ -181,12 +190,27 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
       }
     } catch (err) { root.textContent = err.message; }
   }
+  /** Van welk adres dit bericht gaat; alleen te kiezen als je er meer dan één hebt. */
+  function fromChoices(wanted) {
+    const own = postvakken.eigen(), boxes = postvakken.kanVersturen(), select = form.elements.from;
+    from = boxes.some((b) => b.id === wanted) ? wanted : own;
+    select.innerHTML = [{ id: own, address: postvakken.adres() }, ...boxes].map((b) => `<option value="${b.id}" ${b.id === from ? "selected" : ""}>${esc(b.address)}</option>`).join("");
+    $("#vanRij").hidden = !boxes.length;
+  }
+  form.elements.from.onchange = async (e) => {
+    const chosen = from = Number(e.target.value), next = await signature(chosen);
+    if (chosen !== from) return;
+    // De handtekening gaat mee met het adres, tenzij je hem zelf hebt aangepast.
+    if (editor.swap(signed, next)) signed = next;
+  };
   async function open(pre = {}) {
+    fromChoices(pre.postvak ?? (pre.draftId ? postvakken.eigen() : postvakken.doel()));
     // Een bewaard concept heeft zijn handtekening al.
-    const sign = pre.draftId ? "" : await signature();
+    const sign = pre.draftId ? "" : await signature(from);
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     editor.set(sign + (pre.text ?? ""), pre.html);
+    signed = sign; form.elements.from.value = String(from);
     showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
     summary(); say(""); dialog.showModal();
     if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
