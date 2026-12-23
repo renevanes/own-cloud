@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
-import { findLogin } from "../users.js";
+import { findLogin, getUser, mailDomain } from "../users.js";
+import { postvakOpAdres } from "../postvakken/toegang.js";
 
 export type AppScope = "caldav" | "carddav" | "mail" | "bestanden";
 
@@ -18,4 +19,20 @@ export function appCredential(login: string, secret: string): { id: number; scop
 export function appCredentialFor(login: string, secret: string, scope: AppScope): number | null {
   const c = appCredential(login, secret);
   return c && c.scopes.includes(scope) ? c.id : null;
+}
+
+/**
+ * Voor mailprogramma's: in een gedeeld postvak kom je met het adres van dat postvak en je eigen app-wachtwoord.
+ * Geeft het postvak en de mens die inlogt.
+ */
+export function mailLogin(login: string, secret: string): { id: number; person: number } | null {
+  const own = appCredentialFor(login, secret, "mail");
+  if (own !== null) return { id: own, person: own };
+  const [local, domain] = login.trim().toLowerCase().split("@"), box = domain === mailDomain() ? postvakOpAdres(local) : undefined;
+  if (!box) return null;
+  // Van elk lid gelden dezelfde controles als bij inloggen met het eigen adres.
+  for (const person of db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ?").pluck().all(box.id) as number[]) {
+    if (appCredentialFor(getUser(person)?.address ?? "", secret, "mail") === person) return { id: box.id, person };
+  }
+  return null;
 }

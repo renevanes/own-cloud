@@ -26,6 +26,8 @@ export interface BoxState {
   lowUid?: number;
   /** Vanaf welke dag (ms) er gekopieerd is; leeg = alles. */
   since?: number | null;
+  /** In welk postvak de mail kwam (ontbreekt = 1). Na een andere keuze gaat alles nog eens langs, zodat het mee verhuist. */
+  into?: number;
   total?: number;
   modseq?: string;
 }
@@ -46,6 +48,10 @@ export interface PullOptions {
   ownLabel?: string;
   /** Een bericht dat hier al staat, dook als nieuw op in deze map (bijvoorbeeld verplaatst). */
   known?: (id: number) => void;
+  /** In welk postvak de mail komt; standaard bij de gewone mail van de eigenaar. */
+  into?: number;
+  /** Stond de kopie eerst in een ander postvak, dan verhuist wat daar al staat mee. */
+  from?: number;
 }
 
 export const bracket = (id: string | undefined | null) => (id ? (id.startsWith("<") ? id : `<${id}>`) : null);
@@ -86,14 +92,14 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     if (!box) throw new Error(`Kon '${o.path}' niet openen`);
     const uidValidity = String(box.uidValidity);
     let state: BoxState;
-    if (o.state && o.state.uidValidity === uidValidity) {
+    if (o.state && o.state.uidValidity === uidValidity && (o.state.into ?? 1) === (o.into ?? 1)) {
       state = { ...o.state, lowUid: o.state.lowUid ?? 1 };
       // Een andere periode gekozen: het archief opnieuw langs. Wat er al staat, wordt overgeslagen.
       if ((state.since ?? null) !== o.since) state = { ...state, since: o.since, lowUid: state.lastUid + 1 };
     } else {
       // Nieuw, of door de andere kant opnieuw genummerd: vanaf het begin (dubbele berichten worden overgeslagen).
       const last = box.uidNext ? Number(box.uidNext) - 1 : Math.max(0, ...((await client.search({ all: true }, { uid: true })) || []));
-      state = { uidValidity, lastUid: last, lowUid: last + 1, since: o.since };
+      state = { uidValidity, lastUid: last, lowUid: last + 1, since: o.since, into: o.into };
     }
     o.save(state);
 
@@ -111,11 +117,11 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     let stopped = false;
     const settled = boxDone(state);
     for (let rest = newer; rest.length && !stopped; stopped = o.stop()) {
-      const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled, true);
+      const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled);
       rest = rest.slice(n);
     }
     while (older.length && !stopped) {
-      const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false, false);
+      const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false, true);
       older = older.slice(n);
       report();
       stopped = o.stop();
@@ -129,13 +135,25 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
 }
 
 /** Eén portie; geeft terug hoeveel van `uids` er gedaan zijn. Mailregels gelden alleen voor nieuwe mail, niet voor het archief. */
-async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean, rules: boolean): Promise<number> {
+async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean, archive = false): Promise<number> {
   const head = uids.slice(0, BATCH);
   const info = new Map<number, { size: number; here?: number }>();
-  const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = 1");
+  const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = ?").pluck();
+  const into = o.into ?? 1;
+  const here = (id: string) => {
+    const known = find.get(id, into) as number | undefined;
+    // Alleen bij het archief: nieuwe mail die je ook op je eigen adres kreeg, blijft daar gewoon staan.
+    if (known !== undefined || !archive || o.from === undefined || o.from === into) return known;
+    const old = find.get(id, o.from) as number | undefined;
+    if (old !== undefined) db.transaction(() => {
+      db.prepare("UPDATE messages SET user_id = ? WHERE id = ?").run(into, old);
+      db.prepare("UPDATE mail_snooze SET user_id = ? WHERE message_id = ?").run(into, old);
+    })();
+    return old;
+  };
   for await (const m of client.fetch(head.join(","), { uid: true, size: true, envelope: true }, { uid: true })) {
     const id = bracket(m.envelope?.messageId);
-    info.set(m.uid, { size: m.size ?? 0, here: id ? (find.get(id) as { id: number } | undefined)?.id : undefined });
+    info.set(m.uid, { size: m.size ?? 0, here: id ? here(id) : undefined });
   }
   let bytes = 0, n = 0;
   const wanted: number[] = [];
@@ -156,15 +174,15 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
         try {
           const place = o.options(labelsOf(o, m));
           // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
-          const rule = rules && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, 1) : null;
+          const rule = !archive && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, into) : null;
           const folder = rule?.folder ?? place.folder ?? "inbox";
-          const id = await storeRawMessage(m.source, { ...place, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
+          const id = await storeRawMessage(m.source, { ...place, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
             isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
           if (id) o.counts.imported++;
           // Het andere postvak heeft de afzender al gecontroleerd voordat dit in de inbox kwam.
           if (id && rule) await noteReply(m.source, 1, () => true);
           // Alleen wat er na de eerste keer bij komt: het ophalen van je bestaande mail is geen nieuws.
-          if (id && fresh && folder === "inbox") nieuweMail([{ userId: 1, id }]);
+          if (id && fresh && folder === "inbox") nieuweMail([{ userId: into, id }]);
         } catch (e) {
           // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
           if (isNotLeader(e) || storageFull(e)) throw e;
@@ -180,16 +198,17 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
   return n;
 }
 
-/** Gelezen en ster overnemen voor berichten die hier al staan. Alleen de mailbox van de eigenaar: de koppelingen zijn van hem. */
+/** Gelezen en ster overnemen voor berichten die hier al staan. Alleen in het postvak waar deze kopie in komt. */
 async function copyFlags(client: ImapFlow, o: PullOptions, state: BoxState, modseq: string | null, exists: number) {
+  const box = Number(o.into ?? 1);
   if (modseq) {
     if (!state.modseq || state.modseq === modseq || state.lastUid <= 0) return;
-    const upd = db.prepare("UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = 1 AND (is_read != ? OR is_starred != ?)");
+    const upd = db.prepare(`UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = ${box} AND (is_read != ? OR is_starred != ?)`);
     for await (const m of client.fetch(`1:${state.lastUid}`, { uid: true, flags: true, envelope: true, labels: !!o.gmailLabels }, { uid: true, changedSince: BigInt(state.modseq) })) {
       const id = bracket(m.envelope?.messageId);
       if (!id || !m.flags) continue;
       // In Gmail gearchiveerd: dan ook hier uit de inbox. Andersom niet, want hier opruimen mag los van Gmail.
-      if (o.gmailLabels && m.labels && !labelsOf(o, m).some((l) => /^\\?inbox$/i.test(l))) db.prepare("UPDATE messages SET folder = 'archive' WHERE message_id = ? AND user_id = 1 AND folder = 'inbox'").run(id);
+      if (o.gmailLabels && m.labels && !labelsOf(o, m).some((l) => /^\\?inbox$/i.test(l))) db.prepare(`UPDATE messages SET folder = 'archive' WHERE message_id = ? AND user_id = ${box} AND folder = 'inbox'`).run(id);
       const read = m.flags.has("\\Seen") ? 1 : 0;
       const star = m.flags.has("\\Flagged") ? 1 : 0;
       upd.run(read, star, id, read, star);
@@ -197,7 +216,7 @@ async function copyFlags(client: ImapFlow, o: PullOptions, state: BoxState, mods
   } else if (exists) {
     // De server vertelt niet wat er gewijzigd is (geen CONDSTORE). Dan nemen we van de nieuwste berichten alleen over dat ze
     // gelezen zijn: ongelezen terugzetten zou ongedaan maken wat je hier al gelezen hebt.
-    const upd = db.prepare("UPDATE messages SET is_read = 1 WHERE message_id = ? AND user_id = 1 AND is_read = 0");
+    const upd = db.prepare(`UPDATE messages SET is_read = 1 WHERE message_id = ? AND user_id = ${box} AND is_read = 0`);
     for await (const m of client.fetch(`${Math.max(1, exists - 199)}:*`, { uid: true, flags: true, envelope: true })) {
       const id = bracket(m.envelope?.messageId);
       if (id && m.flags?.has("\\Seen")) upd.run(id);

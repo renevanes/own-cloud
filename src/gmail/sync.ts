@@ -56,6 +56,8 @@ export function gmailConfig() {
     password: getSetting("gmail_password") ?? "",
     sendViaGmail: getSetting("gmail_send") === "1",
     calendars: json<FollowedCalendar[]>("gmail_calendars", []),
+    /** Eigen postvak voor de gekopieerde mail; undefined = bij de gewone mail. */
+    postvak: Number(getSetting("gmail_postvak")) || undefined,
     copySent: getSetting("gmail_copy_sent") === "1",
     copyToInbox: getSetting("gmail_copy_inbox") === "1",
   };
@@ -180,6 +182,8 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
   const saved = json<ImapState | null>("gmail_imap_state", null);
   await pullBox(client, {
     path: scope.label || all.path,
+    into: gmailConfig().postvak ?? 1,
+    from: Number(getSetting("gmail_postvak_was")) || undefined,
     state: saved && (saved.label ?? "") === scope.label ? saved : null,
     save: (s) => setSetting("gmail_imap_state", JSON.stringify({ ...s, label: scope.label })),
     since: scope.since,
