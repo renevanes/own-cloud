@@ -208,7 +208,7 @@ export function migrateFeatures(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS tasks_user ON tasks(user_id, done_at, due);
     CREATE INDEX IF NOT EXISTS tasks_list ON tasks(list_id);
     CREATE INDEX IF NOT EXISTS tasks_remind ON tasks(remind_at) WHERE reminded_at IS NULL;
-  ` }, { id: 14, name: "Kluis", sql: `
+  ` }, { id: 16, name: "Kluis", sql: `
     -- Alles hierin is op het apparaat van de gebruiker versleuteld (src/kluis, web/kluis/geheim.js).
     CREATE TABLE IF NOT EXISTS kluizen (
       user_id INTEGER PRIMARY KEY, id TEXT NOT NULL,
