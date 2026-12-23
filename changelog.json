@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.97",
+    "date": "2026-12-23",
+    "changes": [
+      "De app op je telefoon spreekt nu ook zelf Engels: vragen, meldingen, foutmeldingen, de widgets en de antwoorden van de beheerconsole."
+    ]
+  },
+  {
     "version": "1.96",
     "date": "2026-12-23",
     "changes": [
