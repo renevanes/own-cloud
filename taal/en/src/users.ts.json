@@ -1,0 +1,11 @@
+{
+ "Eigenaar": "Owner",
+ "Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje": "Choose an address with only lowercase letters, digits, dots, hyphens or underscores",
+ "{0}@{1} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.": "{0}@{1} is reserved for messages to the owner. Choose another address.",
+ "{0}@{1} is al in gebruik": "{0}@{1} is already in use",
+ "Je abonnement heeft ruimte voor {0} {1}. Extra gebruikers regel je bij je abonnement.": "Your subscription has room for {0} {1}. You arrange extra users with your subscription.",
+ "De eigenaar kan niet worden verwijderd": "The owner cannot be deleted",
+ "Persoonlijk": "Personal",
+ "gebruiker": "user",
+ "gebruikers": "users"
+}

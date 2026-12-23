@@ -1,0 +1,15 @@
+{
+ "Schrijf eerst op wat je wilt doen": "First write down what you want to do",
+ "Deze taak bestaat niet meer": "This task no longer exists",
+ "Deze lijst bestaat niet meer": "This list no longer exists",
+ "Kies een datum als de taak moet herhalen": "Choose a date if the task should repeat",
+ "Mijn taken": "My tasks",
+ "Je kunt hooguit {0} lijsten maken": "You can make at most {0} lists",
+ "Je hebt te veel taken. Verwijder eerst wat oude taken.": "You have too many tasks. Delete some old tasks first.",
+ "Deze notitie bestaat niet meer": "This note no longer exists",
+ "De notitie is nog leeg": "The note is still empty",
+ "Je hebt te veel notities. Verwijder eerst wat oude notities.": "You have too many notes. Delete some old notes first.",
+ "Haal eerst de nieuwste versie op": "Fetch the newest version first",
+ "Deze notitie is intussen ergens anders gewijzigd": "This note was changed somewhere else in the meantime",
+ "Deze notitie ligt in de prullenbak": "This note is in the bin"
+}

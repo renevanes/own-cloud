@@ -1,0 +1,6 @@
+{
+ "Ongeldig verzoeknummer": "Invalid request number",
+ "Dit verzoeknummer hoort bij een andere wijziging": "This request number belongs to another change",
+ "Deze wijziging loopt nog of is onderbroken. Controleer de uitkomst voordat je opnieuw begint.": "This change is still running or was interrupted. Check the result before you start again.",
+ "Niet gevonden": "Not found"
+}

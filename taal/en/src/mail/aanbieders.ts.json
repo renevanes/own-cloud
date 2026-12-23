@@ -1,0 +1,17 @@
+{
+ "Gebruik een app-wachtwoord van Google (16 letters), niet je gewone wachtwoord. Daarvoor moet verificatie in twee stappen aan staan.": "Use a Google app password (16 letters), not your normal password. Two-step verification must be on for that.",
+ "Je logt in bij Microsoft zelf; je wachtwoord komt nooit in je cloud. Zet eerst in Outlook op het web bij Instellingen → E-mail → Doorsturen en IMAP de toegang via IMAP aan.": "You sign in at Microsoft itself; your password never enters your cloud. First turn on IMAP access in Outlook on the web, under Settings → Mail → Forwarding and IMAP.",
+ "Outlook openen": "Open Outlook",
+ "Gebruik een appspecifiek wachtwoord van Apple, niet je gewone wachtwoord.": "Use an app-specific password from Apple, not your normal password.",
+ "Appspecifiek wachtwoord maken": "Create app-specific password",
+ "Gebruik een app-wachtwoord van Yahoo, niet je gewone wachtwoord.": "Use a Yahoo app password, not your normal password.",
+ "Zo maak je een app-wachtwoord": "How to create an app password",
+ "Gebruik het wachtwoord van dit e-mailadres.": "Use the password of this email address.",
+ "Gebruik het wachtwoord van dit e-mailadres. Is je mail al verhuisd naar KPN Mail en Cloud? Kies dan die.": "Use the password of this email address. Has your mail already moved to KPN Mail en Cloud? Then choose that one.",
+ "Stel bij KPN eerst een IMAP/SMTP-wachtwoord in, bij Beheer mailbox → Geavanceerde instellingen. Dat vul je hier in.": "First set an IMAP/SMTP password at KPN, under Beheer mailbox → Geavanceerde instellingen. Enter that here.",
+ "Instellingen van KPN openen": "Open KPN settings",
+ "Gebruik een app-wachtwoord van Fastmail, niet je gewone wachtwoord.": "Use a Fastmail app password, not your normal password.",
+ "Gebruik het wachtwoord van dit e-mailadres, of een app-wachtwoord als je bij GMX een tweede inlogstap hebt.": "Use the password of this email address, or an app password if you have a second sign-in step at GMX.",
+ "Zoek bij je aanbieder naar 'IMAP-server' of 'inkomende mail'. Werkt met elke aanbieder die IMAP over poort 993 aanbiedt.": "Look for 'IMAP server' or 'incoming mail' at your provider. Works with every provider that offers IMAP on port 993.",
+ "App-wachtwoord maken": "Create app password"
+}

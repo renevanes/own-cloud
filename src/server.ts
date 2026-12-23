@@ -57,6 +57,7 @@ import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { taalSchermen } from "./taal/index.js";
+import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
@@ -84,6 +85,7 @@ export async function buildApp() {
   installOperations(app);
   installBewaking(app);
   taalSchermen(app, path.resolve(here, "../web"), "web");
+  taalBerichten(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
   webSchilRoutes(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).

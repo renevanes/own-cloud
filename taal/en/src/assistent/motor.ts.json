@@ -1,0 +1,8 @@
+{
+ "De assistent werkt niet op dit soort server": "The assistant does not work on this kind of server",
+ "Je server heeft nu te weinig vrij geheugen voor de assistent. Probeer het straks opnieuw, kies een kleiner model of gebruik de assistent op je telefoon.": "Your server has too little free memory for the assistant right now. Try again later, choose a smaller model or use the assistant on your phone.",
+ "De assistent stopte onverwacht. Probeer het opnieuw.": "The assistant stopped unexpectedly. Try again.",
+ "Het laden van het model duurde te lang": "Loading the model took too long",
+ "De assistent startte niet": "The assistant did not start",
+ "De assistent is druk met andere vragen. Probeer het zo opnieuw.": "The assistant is busy with other questions. Try again in a moment."
+}

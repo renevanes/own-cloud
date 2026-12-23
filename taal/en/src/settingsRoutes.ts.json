@@ -1,0 +1,16 @@
+{
+ "Dat is geen geldig e-mailadres": "That is not a valid email address",
+ "Dat adres is van een andere gebruiker in je cloud": "That address belongs to another user in your cloud",
+ "Je huidige wachtwoord klopt niet": "Your current password is not right",
+ "Vul een geldige tweede inlogcode of herstelcode in": "Enter a valid second sign-in code or recovery code",
+ "Browser of app": "Browser or app",
+ "Je wachtwoord is gewijzigd": "Your password was changed",
+ "Het wachtwoord van je cloud is gewijzigd met {0}. Andere apparaten moeten opnieuw inloggen.": "Your cloud password was changed with {0}. Other devices have to sign in again.",
+ "Vul eerst een adres in": "Enter an address first",
+ "Testbericht van Eigen Cloud": "Test message from Eigen Cloud",
+ "Dit is een testbericht. Komt het aan, dan werkt het versturen van mail.": "This is a test message. If it arrives, sending mail works.",
+ "Versturen mislukt: {0}": "Sending failed: {0}",
+ "DKIM-sleutel gemaakt. Zet het record hieronder in je DNS.": "DKIM key created. Put the record below in your DNS.",
+ "Dit kan alleen automatisch als je cloud via de beheerconsole draait": "This can only be done automatically if your cloud runs through the management console",
+ "Deze taal is er nog niet.": "This language is not available yet."
+}

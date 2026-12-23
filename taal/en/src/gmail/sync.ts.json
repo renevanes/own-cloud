@@ -1,0 +1,14 @@
+{
+ "Gmail geeft per dag een beperkte hoeveelheid mail door, en die is nu op. Het gaat vanzelf verder; bij een groot archief duurt de eerste keer een paar dagen.": "Gmail lets through a limited amount of mail per day, and that is used up now. It continues by itself; with a large archive the first time takes a few days.",
+ "Gmail accepteert dit app-wachtwoord niet. Maak een nieuw app-wachtwoord aan op myaccount.google.com/apppasswords en vul het hier in (spaties mogen).": "Gmail does not accept this app password. Create a new app password at myaccount.google.com/apppasswords and enter it here (spaces are fine).",
+ "Gmail is niet bereikbaar ({0}). Controleer de internetverbinding van je server en probeer het later opnieuw.": "Gmail cannot be reached ({0}). Check your server's internet connection and try again later.",
+ "De map 'Alle e-mail' is niet zichtbaar via IMAP. Zet in Gmail bij Instellingen → Labels 'Alle e-mail' op 'Weergeven in IMAP'.": "The folder 'All Mail' is not visible through IMAP. In Gmail, go to Settings → Labels and set 'All Mail' to 'Show in IMAP'.",
+ "Het label '{0}' staat niet (meer) in Gmail. Kies een ander label.": "The label '{0}' is not in Gmail (any more). Choose another label.",
+ "Origineel van bericht {0} is (nog) niet beschikbaar": "Original of message {0} is not available (yet)",
+ "ongeldig adres": "invalid address",
+ "Google kent dit adres niet (meer). Is het geheime adres opnieuw ingesteld?": "Google does not know this address (any more). Was the secret address reset?",
+ "Google antwoordde {0}": "Google answered {0}",
+ "dit is geen agenda (iCal)": "this is not a calendar (iCal)",
+ "Vul je Gmail-adres en een app-wachtwoord in.": "Enter your Gmail address and an app password.",
+ "Agenda: {0}": "Calendar: {0}"
+}

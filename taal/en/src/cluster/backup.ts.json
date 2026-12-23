@@ -1,0 +1,8 @@
+{
+ "Segment {0} ontbreekt of is te groot": "Segment {0} is missing or too big",
+ "Ongeldig segment: {0}": "Invalid segment: {0}",
+ "Snapshotnaam en inhoud komen niet overeen": "Snapshot name and contents do not match",
+ "Herstel: wijzigingen sluiten niet aan op snapshot": "Restore: changes do not follow on from the snapshot",
+ "Integriteitscontrole mislukt: {0}": "Integrity check failed: {0}",
+ "Verwijzingen in de database zijn beschadigd": "References in the database are damaged"
+}

@@ -126,6 +126,7 @@ function technisch(n: Knoop, ouder: Knoop | null, veld: string): boolean {
     case "CallExpression": case "NewExpression": {
       if (veld !== "arguments") return false;
       const naam = naamVan(ouder.callee);
+      if (naamVan(ouder.callee.object) === "console") return true; // voor het logboek van de server
       if (ouder.arguments.length > 1 && ouder.arguments[0] === n && n.type === "Literal" && !isZeker(n.value)) return true; // knop("weg", "Weggooien")
       if (naam === "setAttribute") return ouder.arguments[0] === n || !/^(title|aria-label|placeholder|alt)$/.test(ouder.arguments[0]?.value ?? "");
       if (naam === "insertAdjacentHTML") return ouder.arguments[0] === n;

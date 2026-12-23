@@ -8,6 +8,8 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
 import { meld } from "../meldingen/index.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
 
 export const TAKEN_FEATURE = "taken-v1";
 /** Weggegooide taken en notities blijven zo lang terug te halen. */
@@ -83,7 +85,7 @@ export function drainReminders(now = Date.now()): number {
     ORDER BY remind_at LIMIT 500`).all(now) as { id: number; user_id: number; remind_at: number; title: string }[];
   if (!due.length) return 0;
   db.transaction(() => { for (const t of due) db.prepare("UPDATE tasks SET reminded_at = ? WHERE id = ?").run(now, t.id); })();
-  for (const t of due) meld(t.user_id, "taken.herinnering", { titel: t.title, tekst: "Herinnering", link: `taken/${t.id}`, sleutel: `taak:${t.id}:${t.remind_at}`, wekker: true }, now);
+  for (const t of due) meld(t.user_id, "taken.herinnering", { titel: t.title, tekst: vertaalBericht(taalVoor(t.user_id), "Herinnering", { los: true }), vertaald: true, link: `taken/${t.id}`, sleutel: `taak:${t.id}:${t.remind_at}`, wekker: true }, now);
   return due.length;
 }
 

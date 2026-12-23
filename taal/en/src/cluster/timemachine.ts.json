@@ -1,0 +1,9 @@
+{
+ "De tijdmachine werkt zodra je cloud back-ups naar opslag maakt (via de beheerconsole).": "The time machine works as soon as your cloud makes backups to storage (through the management console).",
+ "Er is nog geen back-up gevonden. De eerste wordt binnen enkele minuten gemaakt.": "No backup found yet. The first one is made within a few minutes.",
+ "Niet beschikbaar": "Not available",
+ "Kies een moment in het verleden": "Choose a moment in the past",
+ "Van dat moment is geen back-up. Kies een later tijdstip.": "There is no backup of that moment. Choose a later time.",
+ "Dit voorbeeld is verlopen. Kies het tijdstip opnieuw.": "This preview has expired. Choose the time again.",
+ "Teruggezet uit {0}: {1} mails, {2} afspraken, {3} foto's, {4} bestanden": "Restored from {0}: {1} mails, {2} appointments, {3} photos, {4} files"
+}

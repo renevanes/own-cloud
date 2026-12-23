@@ -1,0 +1,11 @@
+{
+ "Eigen Cloud agenda": "Eigen Cloud calendar",
+ "Eigen Cloud contacten": "Eigen Cloud contacts",
+ "Zet je mail, agenda en contacten van Eigen Cloud in de apps van je iPhone of iPad. Het profiel bevat een eigen app-wachtwoord dat je in Eigen Cloud bij Beveiliging kunt intrekken.": "Puts your mail, calendar and contacts from Eigen Cloud in the apps of your iPhone or iPad. The profile contains its own app password, which you can revoke in Eigen Cloud under Security.",
+ "Dit profiel gebruikt het app-wachtwoord \"{0}\". Verwijder je het profiel, trek dan ook dat wachtwoord in bij Beveiliging.": "This profile uses the app password \"{0}\". If you remove the profile, also revoke that password under Security.",
+ "Deze downloadlink is verlopen. Maak in Eigen Cloud bij Beveiliging een nieuw iPhone-profiel.": "This download link has expired. Create a new iPhone profile in Eigen Cloud under Security.",
+ "Het app-wachtwoord van dit profiel is ingetrokken. Maak een nieuw iPhone-profiel.": "The app password of this profile was revoked. Create a new iPhone profile.",
+ "Mail": "Mail",
+ "Contacten": "Contacts",
+ "Eigen Cloud op het beginscherm": "Eigen Cloud on the home screen"
+}

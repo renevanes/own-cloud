@@ -1,0 +1,21 @@
+{
+ "Je cloud was even weg": "Your cloud was away for a moment",
+ "Van ongeveer {0} tot {1}, {2}. Nu werkt alles weer.": "From about {0} to {1}, {2}. Everything works again now.",
+ ". Je cloud kan traag worden of zichzelf herstarten. Blijft dit zo, neem dan een grotere server.": ". Your cloud may become slow or restart itself. If this continues, get a bigger server.",
+ "{0}% in gebruik{1}": "{0}% in use{1}",
+ ". Dat hoort bij overstappen, foto's verwerken of een back-uptest. Houdt het dagen aan, neem dan een grotere server.": ". That is normal while switching, processing photos or testing a backup. If it lasts for days, get a bigger server.",
+ "{0}% bezig in het laatste uur{1}": "{0}% busy in the last hour{1}",
+ "Ruimte voor de komende weken": "Space for the coming weeks",
+ "Als het zo doorgaat is de schijf over ongeveer {0} {1} vol": "At this rate the disk is full in about {0} {1}",
+ "Genoeg voor de komende twee weken": "Enough for the next two weeks",
+ "Deze cloud kan zichzelf niet herstarten. Doe het op de computer waar hij draait.": "This cloud cannot restart itself. Do it on the computer it runs on.",
+ "Je cloud is nog ergens mee bezig, bijvoorbeeld een back-up of een update. Probeer het zo nog eens.": "Your cloud is still busy with something, such as a backup or an update. Try again in a moment.",
+ "Je cloud is net herstart. Wacht een paar minuten.": "Your cloud has just restarted. Wait a few minutes.",
+ "dag": "day",
+ "dagen": "days",
+ "minuut": "minute",
+ "minuten": "minutes",
+ "Servers": "Servers",
+ "Werkgeheugen": "Memory",
+ "Processor": "Processor"
+}

@@ -7,6 +7,8 @@ import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
 import { meld } from "./meldingen/index.js";
+import { vertaalBericht } from "./taal/berichten.js";
+import { taalVoor } from "./taal/gebruiker.js";
 
 export type SharedKind = "calendar" | "album" | "file";
 const TABLE = { calendar: "calendars", album: "albums", file: "files" } as const;
@@ -64,7 +66,7 @@ export function sharingRoutes(app: FastifyInstance) {
     const id = previous?.id ?? crypto.randomUUID();
     db.prepare("INSERT INTO resource_shares VALUES (?,?,?,?,?,?,'invited',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET role=excluded.role,status='invited'")
       .run(id, b.kind, b.resourceId, owner, member.id, b.role, Date.now());
-    meld(member.id, "delen.uitnodiging", { titel: `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met je`, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
+    meld(member.id, "delen.uitnodiging", { titel: vertaalBericht(taalVoor(member.id), `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met je`), vertaald: true, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
     return { ok: true, id };
   });
   app.post<{ Params: { id: string }; Body: { accept: boolean } }>("/api/sharing/:id/respond", { schema: { body: object({ accept: { type: "boolean" } }, ["accept"]) } }, async (req, reply) => {
@@ -74,7 +76,7 @@ export function sharingRoutes(app: FastifyInstance) {
       db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
       if (!req.body.accept) takeBackPhotos(row);
     })();
-    meld(row.owner_id, "delen.antwoord", { titel: `${getUser(row.member_id)?.name ?? "Iemand"} ${req.body.accept ? "doet mee" : "doet niet mee"}`, tekst: naamVan(row.kind, row.resource_id), link: "instellingen/delen" });
+    meld(row.owner_id, "delen.antwoord", { vertaald: true, titel: vertaalBericht(taalVoor(row.owner_id), req.body.accept ? `${getUser(row.member_id)?.name ?? "Iemand"} doet mee` : `${getUser(row.member_id)?.name ?? "Iemand"} doet niet mee`, { los: true }), tekst: naamVan(row.kind, row.resource_id), link: "instellingen/delen" });
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {

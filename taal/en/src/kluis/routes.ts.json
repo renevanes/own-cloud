@@ -1,0 +1,18 @@
+{
+ "Je servers worden nog bijgewerkt. De kluis kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. The vault works as soon as all data servers run the newest version.",
+ "Je hebt nog geen kluis": "You do not have a vault yet",
+ "Dit staat niet meer in je kluis": "This is no longer in your vault",
+ "Je hebt al een kluis": "You already have a vault",
+ "Open eerst je kluis": "Open your vault first",
+ "Het wachtwoord van je kluis is intussen ergens anders gewijzigd. Open de kluis opnieuw.": "Your vault's password was changed somewhere else in the meantime. Open the vault again.",
+ "Het wachtwoord van je cloud klopt niet": "Your cloud password is not right",
+ "Vul een geldige tweede inlogcode in": "Enter a valid second sign-in code",
+ "Dit nummer is al in gebruik": "This number is already in use",
+ "Dit is intussen ergens anders gewijzigd": "This was changed somewhere else in the meantime",
+ "Je kluis is vol. Verwijder eerst iets.": "Your vault is full. Delete something first.",
+ "Dit deel is leeg of beschadigd": "This part is empty or damaged",
+ "Dit deel hoort niet bij het bestand": "This part does not belong to the file",
+ "Dit bestand is al klaar": "This file is already complete",
+ "Dit account is niet meer actief": "This account is no longer active",
+ "De inhoud van dit bestand is nu niet beschikbaar": "The contents of this file are not available right now"
+}
