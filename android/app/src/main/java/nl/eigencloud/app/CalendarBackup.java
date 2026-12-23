@@ -8,10 +8,12 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
@@ -114,7 +116,7 @@ final class CalendarBackup {
         for (Restore.Change ch : p.changed) {
             if (changed.size() >= 50) break;
             Map<String, Object> m = brief(ch.backup);
-            m.put("what", Restore.difference(ch));
+            m.put("what", Arrays.stream(Restore.difference(ch).split(", ")).map(x -> Taal.t(c, x)).collect(Collectors.joining(", ")));
             changed.add(m);
         }
         return Json.obj("missing", p.missing.size(), "changed", p.changed.size(), "same", p.same.size(), "only", p.onlyCurrent.size(),

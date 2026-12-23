@@ -29,7 +29,7 @@ public final class InstallReceiver extends BroadcastReceiver {
                 try { open.startActivity(confirm); return; } catch (RuntimeException ignored) { /* dan via een melding */ }
             }
             PendingIntent pi = PendingIntent.getActivity(c, 5, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification n = Notify.builder(c, Notify.UPDATE).setContentTitle("Versie " + version + " is klaar").setContentText("Tik om bij te werken")
+            Notification n = Notify.builder(c, Notify.UPDATE).setContentTitle(Taal.t(c, "Versie " + version + " is klaar")).setContentText(Taal.t(c, "Tik om bij te werken"))
                     .setContentIntent(pi).setAutoCancel(true).build();
             Notify.show(c, Notify.ID_UPDATE, n);
         } else if (status == PackageInstaller.STATUS_SUCCESS) {

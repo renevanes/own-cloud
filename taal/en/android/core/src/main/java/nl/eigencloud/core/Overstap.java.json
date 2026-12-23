@@ -1,0 +1,8 @@
+{
+ "Onderbroken": "Interrupted",
+ "bestand ontbreekt": "file is missing",
+ "bestanden ontbreken": "files are missing",
+ "{0} {1} in {2} na het kopiëren (bijv. {3})": "{0} {1} in {2} after copying (e.g. {3})",
+ "Leeg pakket van {0}": "Empty package from {0}",
+ "Er ging iets mis: {0}": "Something went wrong: {0}"
+}

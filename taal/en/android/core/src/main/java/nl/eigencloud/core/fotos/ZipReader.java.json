@@ -1,0 +1,19 @@
+{
+ "Zip is korter dan verwacht": "Zip is shorter than expected",
+ "Dit is geen zip-bestand": "This is not a zip file",
+ "Dit is geen (volledig) zip-bestand. Is het downloaden klaar?": "This is not a (complete) zip file. Has the download finished?",
+ "ZIP64-gegevens kloppen niet": "ZIP64 data is not correct",
+ "Inhoudsopgave van de zip klopt niet": "The zip's table of contents is not correct",
+ "Inhoudsopgave van de zip is te groot": "The zip's table of contents is too large",
+ "Inhoudsopgave van de zip is beschadigd": "The zip's table of contents is damaged",
+ "{0} is versleuteld": "{0} is encrypted",
+ "Bestand in de zip is beschadigd: {0}": "File in the zip is damaged: {0}",
+ "Zip is korter dan verwacht ({0})": "Zip is shorter than expected ({0})",
+ "{0}: inpakmethode {1} wordt niet ondersteund": "{0}: compression method {1} is not supported",
+ "Ongeldige ingepakte gegevens": "Invalid compressed data",
+ "Ingepakte gegevens houden te vroeg op": "Compressed data ends too early",
+ "Ongeldige ingepakte gegevens: {0}": "Invalid compressed data: {0}",
+ "{0}: grootte klopt niet": "{0}: size is not correct",
+ "{0} is beschadigd (CRC)": "{0} is damaged (CRC)",
+ "{0} is groter dan de zip zegt": "{0} is larger than the zip says"
+}

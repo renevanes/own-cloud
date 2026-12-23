@@ -5,8 +5,12 @@ import android.os.LocaleList;
 import android.webkit.CookieManager;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
+
+import nl.eigencloud.core.Bytes;
+import nl.eigencloud.core.Vertaler;
 
 /**
  * De taal van de app. Nederlands staat in de code; bij het bouwen maakt scripts/taal-app.ts voor elke andere taal uit taal/
@@ -17,6 +21,8 @@ final class Taal {
 
     private static final String KEUZE = "taal";
     private static List<String> talen;
+    private static String geladen = "nl";
+    private static Vertaler vertaler = Vertaler.GEEN;
 
     /** De talen naast Nederlands waarvoor deze app schermen heeft. */
     private static synchronized List<String> talen(Context c) {
@@ -42,6 +48,21 @@ final class Taal {
         }
         return "nl";
     }
+
+    /** Wat de app zelf zegt, in de taal van nu. De teksten komen uit assets/taal-&lt;taal&gt;.json (scripts/taal-app.ts). */
+    static synchronized Vertaler van(Context c) {
+        String taal = nu(c);
+        if (!taal.equals(geladen)) {
+            Vertaler v = Vertaler.GEEN;
+            if (!taal.equals("nl")) try (InputStream in = c.getAssets().open("taal-" + taal + ".json")) { v = Vertaler.van(Bytes.utf8(Bytes.readAll(in))); } catch (IOException e) { /* dan Nederlands */ }
+            vertaler = v;
+            geladen = taal;
+        }
+        return vertaler;
+    }
+
+    /** Eén tekst van de app zelf, vlak voordat hij in beeld komt. Nooit voor iets van de gebruiker (een onderwerp, een titel). */
+    static String t(Context c, String s) { return van(c).tekst(s); }
 
     /** Bewaart de keuze ("auto" = de taal van de telefoon), ook voor de schermen van je cloud in deze app. */
     static boolean kies(Context c, String taal) {

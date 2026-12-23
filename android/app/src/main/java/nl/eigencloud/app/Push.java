@@ -67,7 +67,7 @@ final class Push {
             catch (PackageManager.NameNotFoundException e) { label = d; }
         }
         return Json.obj("on", Prefs.flag(c, Prefs.PUSH), "distributor", label, "available", d != null,
-                "connected", Prefs.str(c, ENDPOINT_ID) != null, "state", Prefs.str(c, STATE));
+                "connected", Prefs.str(c, ENDPOINT_ID) != null, "state", Taal.t(c, Prefs.str(c, STATE)));
     }
 
     /** Aanmelden bij de distributor. Het adres komt later binnen via {@link PushReceiver}. Niet op de UI-thread (haalt de VAPID-sleutel op). */

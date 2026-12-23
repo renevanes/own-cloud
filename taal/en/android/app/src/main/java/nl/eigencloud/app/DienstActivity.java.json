@@ -1,0 +1,18 @@
+{
+ "Vul het adres van je dienst in": "Enter the address of your Service",
+ "De dienst moet via https bereikbaar zijn": "The Service must be reachable over https",
+ "De dienst is niet bereikbaar": "The Service is not reachable",
+ "Kon {0} niet bereiken. Heb je internet, en klopt het adres?": "Could not reach {0}. Do you have internet, and is the address right?",
+ "Inloggen met je vingerafdruk kan pas vanaf Android 9. Gebruik een authenticator-app.": "Signing in with your fingerprint requires Android 9 or later. Use an authenticator app.",
+ "Ongeldige inlogvraag": "Invalid sign-in request",
+ "Deze telefoon is nog niet gekoppeld aan deze dienst": "This phone is not linked to this Service yet",
+ "De vingerafdrukken op deze telefoon zijn gewijzigd, dus de koppeling werkt niet meer. Log in met je authenticator-app of vraag een eigenaar om je tweede stap te wissen.": "The fingerprints on this phone have changed, so the link no longer works. Sign in with your authenticator app or ask an owner to clear your second step.",
+ "Ondertekenen lukte niet: {0}": "Signing failed: {0}",
+ "Gebruik een authenticator-app op deze Android-versie.": "Use an authenticator app on this Android version.",
+ "Afgebroken": "Cancelled",
+ "Inloggen bij {0}": "Sign in to {0}",
+ "Bevestig met je vingerafdruk": "Confirm with your fingerprint",
+ "Geannuleerd": "Cancelled",
+ "Stel eerst een vingerafdruk in op deze telefoon (Instellingen van Android)": "Set up a fingerprint on this phone first (Android settings)",
+ "Kon geen sleutel maken: {0}": "Could not create a key: {0}"
+}

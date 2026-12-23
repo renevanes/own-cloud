@@ -28,6 +28,9 @@ import { parseMx, unquoteTxt } from "../src/cluster/adapters/http.js";
 import { exoSign } from "../src/cluster/adapters/exoscale.js";
 import { azureTemplate } from "../src/cluster/adapters/azure.js";
 import { ovhSign } from "../src/cluster/adapters/ovh.js";
+import { datums, vertaalBericht, vertaalPagina } from "../src/taal/berichten.js";
+import { boek, streek } from "../src/taal/index.js";
+import { appWoorden } from "../src/taal/java.js";
 import { ScalewayDns } from "../src/cluster/adapters/scaleway.js";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -487,6 +490,16 @@ const dienstBackup = {
   enc: (await encryptBuffer(deriveKey(Buffer.from(dienstSecret, "hex"), "dienst-backup"), zlib.gzipSync(Buffer.from(JSON.stringify({ v: 1, at: 1760000000000, files: { "dienst.sqlite": sqlite.toString("base64"), "aanbieder.key": Buffer.from("sleutel").toString("base64") } }))))).toString("base64"),
 };
 
+// De vertaler: met dezelfde woorden geeft Java dezelfde zin als de server. Elke tekst, met steeds andere ingevulde waarden.
+const woorden: Record<string, string> = {}, invul = ["3", "1.234,56", "cloud.voorbeeld.nl", "23 december 2026", "Geen verbinding.", "zaterdag 5 maart om 09:30", "21 minuten"];
+for (const [bestand, m] of boek("en").perBestand) if (/^(src|motor)\//.test(bestand)) for (const [k, v] of m) woorden[k] ??= v;
+const zinnen = [...Object.keys(woorden).map((k, i) => k.replace(/\{(\d+)\}/g, (_h, n) => invul[(i + Number(n)) % invul.length])), "Tante Truus belt", "taken", "  Niet gevonden. ", "Niet gevonden\nNiet gevonden", ""];
+const vertaler = {
+  boek: { streek: streek("en"), datum: Object.fromEntries(datums("en")), tekst: woorden }, app: appWoorden("en", root),
+  zinnen: zinnen.flatMap((s, i) => (i % 4 ? [true] : [true, false]).map((los) => ({ in: s, los, out: vertaalBericht("en", s, { los }) }))),
+  pagina: sheets.map((s) => ({ in: s.html, out: vertaalPagina("en", s.html) })),
+};
+
 const out = {
   contractVersion: 1,
   transferPreviews: [
@@ -495,6 +508,7 @@ const out = {
     { naarNaam: "Doel", stap: "klaar", gedaan: ["wekken"], kopie: { objects: 3, done: 3, verified: 3 } },
     { naarNaam: "Doel", stap: "terug", gedaan: ["wekken"] },
   ].map((state) => ({ state, ready: true, minutes: 17, out: transferPreview(state as never, true, 17) })),
+  vertaler,
   generated: new RealDate().toISOString(),
   streamKey: streamKey.toString("hex"), streams, dienstBackup,
   masterKey, derived, derived16, derived64, seals, sealJson: sealJsonOut, rpc, bootstrap,

@@ -21,7 +21,7 @@ import nl.eigencloud.core.Json;
  */
 final class CloudApi {
     final String base;
-    private final String token;
+    private final String token, taal;
 
     static final class NotLoggedIn extends IOException {
         private static final long serialVersionUID = 1L;
@@ -53,9 +53,10 @@ final class CloudApi {
         Unreadable(IOException cause) { super(cause.getMessage(), cause); }
     }
 
-    private CloudApi(String base, String token) {
+    private CloudApi(String base, String token, String taal) {
         this.base = base;
         this.token = token;
+        this.taal = taal;
     }
 
     /** null als er nog geen cloud gekoppeld is of je niet bent ingelogd. */
@@ -63,7 +64,7 @@ final class CloudApi {
         String base = Prefs.cloudUrl(c);
         if (base == null) return null;
         String token = sessionToken(base);
-        return token == null ? null : new CloudApi(base, token);
+        return token == null ? null : new CloudApi(base, token, Taal.nu(c));
     }
 
     static String sessionToken(String base) {
@@ -117,7 +118,7 @@ final class CloudApi {
 
     String token() { return token; }
 
-    private Map<String, String> auth() { return Http.headers("authorization", "Bearer " + token, "accept", "application/json"); }
+    private Map<String, String> auth() { return Http.headers("authorization", "Bearer " + token, "accept", "application/json", "accept-language", taal); }
 
     Object getJson(String path) throws IOException {
         Http.Response r = Http.request("GET", base + path, auth(), null, 30_000);
@@ -181,6 +182,7 @@ final class CloudApi {
             c.setReadTimeout(300_000);
             c.setDoOutput(true);
             c.setRequestProperty("authorization", "Bearer " + token);
+            c.setRequestProperty("accept-language", taal);
             c.setRequestProperty("content-type", "multipart/form-data; boundary=" + boundary);
             if (size >= 0) c.setFixedLengthStreamingMode(head.length + size + tail.length);
             else c.setChunkedStreamingMode(256 * 1024);

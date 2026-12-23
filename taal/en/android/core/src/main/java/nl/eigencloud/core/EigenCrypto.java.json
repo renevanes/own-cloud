@@ -1,0 +1,12 @@
+{
+ "Sleutel moet 32 bytes (64 hex-tekens) zijn": "Key must be 32 bytes (64 hex characters)",
+ "Versleutelen mislukt: {0}": "Encryption failed: {0}",
+ "Ongeldig versleuteld bericht": "Invalid encrypted message",
+ "Ontsleutelen mislukt (verkeerde sleutel of beschadigd bericht)": "Decryption failed (wrong key or damaged message)",
+ "Ontsleutelen mislukt: {0}": "Decryption failed: {0}",
+ "Geen versleuteld Eigen Cloud-bestand": "Not an encrypted Eigen Cloud file",
+ "Extra data na laatste blok": "Extra data after the last block",
+ "Versleuteld bestand is afgekapt of beschadigd": "Encrypted file is truncated or damaged",
+ "Ongeldige bloklengte": "Invalid block length",
+ "Kan niet ontsleutelen (verkeerde sleutel of beschadigd bestand)": "Cannot decrypt (wrong key or damaged file)"
+}

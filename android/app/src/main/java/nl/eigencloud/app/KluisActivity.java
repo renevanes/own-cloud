@@ -192,7 +192,7 @@ public final class KluisActivity extends Activity {
             return new Biometrics.Done() {
                 @Override public void ok(byte[] value) { reply(id, 200, "", value); }
 
-                @Override public void fail(String message) { reply(id, 400, message); }
+                @Override public void fail(String message) { reply(id, 400, Taal.t(KluisActivity.this, message)); }
             };
         }
 

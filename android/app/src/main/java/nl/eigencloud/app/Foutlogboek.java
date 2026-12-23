@@ -134,8 +134,8 @@ final class Foutlogboek {
     private static void meld(Context c, int aantal) {
         if (!Prefs.flag(c, Prefs.NOTIFY) || !Prefs.flag(c, Prefs.NOTIFY_HEALTH)) return;
         Notification n = Notify.builder(c, Notify.STATUS)
-                .setContentTitle(aantal == 1 ? "De app liep vast" : "De app liep " + aantal + " keer vast")
-                .setContentText("Wat er misging staat in je foutlogboek")
+                .setContentTitle(Taal.t(c, aantal == 1 ? "De app liep vast" : "De app liep " + aantal + " keer vast"))
+                .setContentText(Taal.t(c, "Wat er misging staat in je foutlogboek"))
                 .setContentIntent(Notify.openApp(c, "#instellingen/fouten", 5))
                 .setAutoCancel(true)
                 .build();
@@ -151,10 +151,10 @@ final class Foutlogboek {
         for (int i = m.size() - 1; i >= 0 && i >= m.size() - 10; i--) b.append(m.get(i)).append("\n\n");
         String tekst = b.toString().trim();
         AlertDialog.Builder d = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle("Foutlogboek")
-                .setMessage(tekst.isEmpty() ? "Er ging nog niets mis op deze telefoon." : tekst)
-                .setPositiveButton("Sluiten", null);
-        if (!tekst.isEmpty()) d.setNeutralButton("Kopiëren", (x, w) -> a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Foutlogboek", tekst)));
+                .setTitle(Taal.t(a, "Foutlogboek"))
+                .setMessage(tekst.isEmpty() ? Taal.t(a, "Er ging nog niets mis op deze telefoon.") : tekst)
+                .setPositiveButton(Taal.t(a, "Sluiten"), null);
+        if (!tekst.isEmpty()) d.setNeutralButton(Taal.t(a, "Kopiëren"), (x, w) -> a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Foutlogboek", tekst)));
         if (!a.isFinishing()) d.show();
     }
 }

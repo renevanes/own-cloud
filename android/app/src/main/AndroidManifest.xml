@@ -81,14 +81,14 @@
         <activity
             android:name=".DienstActivity"
             android:exported="false"
-            android:label="Beheer dienst"
+            android:label="@string/naam_dienst"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ConsoleActivity"
             android:exported="false"
-            android:label="Beheer"
+            android:label="@string/naam_beheer"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
 
@@ -96,7 +96,7 @@
         <activity
             android:name=".KluisActivity"
             android:exported="false"
-            android:label="Kluis"
+            android:label="@string/naam_kluis"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
 
@@ -104,14 +104,14 @@
         <activity
             android:name=".GoedkeurActivity"
             android:exported="false"
-            android:label="Inloggen goedkeuren"
+            android:label="@string/naam_goedkeuren"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
 
         <activity
             android:name=".PayActivity"
             android:exported="false"
-            android:label="Betalen"
+            android:label="@string/naam_betalen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
 
         <!-- "Delen met Eigen Cloud" vanuit de galerij of een andere app -->
@@ -140,7 +140,7 @@
             android:name=".ShareFiles"
             android:targetActivity=".ShareActivity"
             android:exported="true"
-            android:label="Bestanden in Eigen Cloud">
+            android:label="@string/naam_delen">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -158,7 +158,7 @@
         <activity
             android:name=".OnPhoneActivity"
             android:exported="false"
-            android:label="Op deze telefoon"
+            android:label="@string/naam_telefoon"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
         <service
@@ -170,7 +170,7 @@
         <activity
             android:name=".GmailActivity"
             android:exported="false"
-            android:label="Gmail op deze telefoon"
+            android:label="@string/naam_gmail"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
@@ -249,7 +249,7 @@
         <activity
             android:name=".WidgetKeuze"
             android:exported="true"
-            android:label="Widget van Eigen Cloud"
+            android:label="@string/naam_widget"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true">
             <intent-filter>
