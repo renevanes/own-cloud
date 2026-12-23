@@ -28,6 +28,7 @@ import { gmailHooks, tickGmail } from "../gmail/sync.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
+import { firewallRound, firewalls, protectable } from "./firewall.js";
 import { estimate, parseBudget, serverPrice, storeOfferId } from "./costs.js";
 import { adapters, getAdapter } from "./adapters.js";
 
@@ -59,6 +60,7 @@ export class ClusterService {
   private providerCache = new Map<string, Provider>();
   lastSnapshotAt = 0;
   private healthRunning = false;
+  private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
   private storeBytes = new Map<string, { at: number; bytes: number | null }>();
   /** Laatste kostenschatting tegen het budget (null: geen budget ingesteld). */
@@ -368,6 +370,11 @@ export class ClusterService {
     if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
     // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
     if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
+    // De firewall van de aanbieder: elke minuut kijken of er een nieuwe server is (zie firewall.ts).
+    if (!this.firewallRunning && this.due("firewall", 60_000)) {
+      this.firewallRunning = true;
+      void firewallRound(this).catch((e) => console.error("firewall:", (e as Error).message)).finally(() => { this.firewallRunning = false; });
+    }
     if (!this.timers.release) this.timers.release = Date.now() - updates.RELEASE_CHECK_MS + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await updates.maybeStartUpdate(this).catch(() => {});
@@ -956,6 +963,7 @@ export class ClusterService {
       update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, failed: u.failed?.version ? u.failed : null, running: !!u.running, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
       costs: this.costs,
+      firewall: (() => { const f = firewalls(this); return protectable(this).map((n) => f[n.id]?.state ?? null); })(),
     };
   }
 

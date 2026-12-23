@@ -59,6 +59,7 @@ public final class CloudInit {
                 + "    image: " + appImage + "  # eigen-app\n"
                 + "    restart: unless-stopped\n"
                 + "    network_mode: host\n"
+                + HostLock.CONTAINER
                 + "    env_file: /opt/eigen/bootstrap.env\n"
                 + "    environment:\n"
                 + "      - DATA_DIR=/data\n"
@@ -77,6 +78,7 @@ public final class CloudInit {
                 + "    image: " + caddyImage + "  # eigen-caddy\n"
                 + "    restart: unless-stopped\n"
                 + "    network_mode: host\n"
+                + HostLock.CONTAINER
                 + "    command: caddy run --config /etc/eigen/Caddyfile --adapter caddyfile --watch\n"
                 + "    volumes:\n"
                 + "      - /opt/eigen/data:/etc/eigen:ro\n"
@@ -89,10 +91,11 @@ public final class CloudInit {
                 + "# Eigen Cloud — " + o.kind + "-node " + o.nodeId + " (cluster " + Json.jsString(c.get("cluster")) + ")\n"
                 + "set -euo pipefail\n"
                 + "export DEBIAN_FRONTEND=noninteractive\n"
-                + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony\n"
+                + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades\n"
                 + "systemctl enable --now chrony\n"
+                + HostLock.HOST
                 + "command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh\n"
-                + "ufw allow 22/tcp; ufw allow " + port + "/tcp\n"
+                + "ufw allow " + port + "/tcp\n"
                 + (data ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : "") + "\n"
                 + "ufw --force enable\n"
                 + "mkdir -p /opt/eigen/data /opt/eigen/caddy\n"
@@ -230,6 +233,7 @@ public final class CloudInit {
                 + "    image: " + appImage + "  # eigen-app\n"
                 + "    restart: unless-stopped\n"
                 + "    network_mode: host\n"
+                + HostLock.CONTAINER
                 + "    command: [\"node\", \"dist/adressen/main.js\"]\n"
                 + "    env_file: /srv/dienst/adressen.env\n"
                 + "    environment:\n"

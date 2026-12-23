@@ -12,8 +12,12 @@ export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "
 export class UpCloudProvider implements Provider {
   readonly name = "upcloud";
   private base: string;
+  protect?: Provider["protect"];
   /** `api`: anders dan de echte API, bijv. de serverproxy van een Eigen Cloud Dienst (dan geen eigen SSH-sleutel). `disk`: schijf in GB (standaard 25). */
-  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string; api?: string; disk?: string }) { this.base = upcBase(cfg); }
+  constructor(private cfg: { username?: string; password?: string; token?: string; template?: string; sshKey?: string; api?: string; disk?: string }) { this.base = upcBase(cfg);
+    // De serverproxy van een Dienst kent de firewall niet.
+    if (!cfg.api) this.protect = (id, tcp) => this.setFirewall(id, cfg.sshKey ? [22, ...tcp] : tcp);
+  }
   private h() {
     const auth = this.cfg.token ? `Bearer ${this.cfg.token}` : "Basic " + Buffer.from(`${this.cfg.username}:${this.cfg.password}`).toString("base64");
     return { authorization: auth, "content-type": "application/json" };
@@ -33,7 +37,7 @@ export class UpCloudProvider implements Provider {
       server: {
         zone: s.region, title: `${s.cluster}-${s.nodeId}`, hostname: `${s.nodeId}.${s.cluster}`, plan: s.size, metadata: "yes", user_data: s.userData,
         labels: { label: [{ key: "cluster", value: s.cluster }, { key: "node", value: s.nodeId }, { key: "kind", value: s.kind }] },
-        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: Number(this.cfg.disk) || 25, tier: "maxiops" }] },
+        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: Number(this.cfg.disk) || 25, tier: "maxiops", encrypted: "yes" }] },
         networking: { interfaces: { interface: [
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } },
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv6" }] } },
@@ -65,6 +69,35 @@ export class UpCloudProvider implements Provider {
   async restart(uuid: string) {
     await api(`${this.base}/server/${uuid}/restart`, { method: "POST", headers: this.h(), body: JSON.stringify({ restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }) });
   }
+  /** developers.upcloud.com/1.3/11-firewall: PUT vervangt alle regels in één keer, dus er is geen moment met halve regels. */
+  private async setFirewall(uuid: string, tcp: number[]): Promise<"dicht" | "open"> {
+    const url = `${this.base}/server/${uuid}`;
+    const { json } = await api(url, { headers: this.h() });
+    const labels = (json.server?.labels?.label ?? []) as { key: string; value: string }[];
+    if (labels.some((l) => l.key === FIREWALL_LABEL && l.value === "open")) return "open";
+    const want = upcFirewallRules(tcp);
+    const have = async () => ((await api(`${url}/firewall_rule`, { headers: this.h() })).json.firewall_rules?.firewall_rule ?? []) as UpcRule[];
+    if (!sameRules(await have(), want)) {
+      await api(`${url}/firewall_rule`, { method: "PUT", headers: this.h(), body: JSON.stringify({ firewall_rules: { firewall_rule: want } }) });
+      if (!sameRules(await have(), want)) throw new Error("UpCloud nam de firewallregels niet over");
+    }
+    if (json.server?.firewall !== "on") await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { firewall: "on" } }) });
+    return "dicht";
+  }
+  /** Noodknop: alle regels weg en de firewall uit, met een label zodat de cloud hem niet vanzelf weer dichtzet. `false` = weer dicht laten zetten. */
+  async openFirewall(uuid: string, open: boolean) {
+    const url = `${this.base}/server/${uuid}`;
+    const { json } = await api(url, { headers: this.h() });
+    const label = ((json.server?.labels?.label ?? []) as { key: string; value: string }[]).filter((l) => l.key !== FIREWALL_LABEL);
+    if (open) label.push({ key: FIREWALL_LABEL, value: "open" });
+    await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { ...(open ? { firewall: "off" } : {}), labels: { label } } }) });
+  }
+  async firewallState(uuid: string) {
+    const url = `${this.base}/server/${uuid}`;
+    const { json } = await api(url, { headers: this.h() });
+    const rules = ((await api(`${url}/firewall_rule`, { headers: this.h() })).json.firewall_rules?.firewall_rule ?? []) as UpcRule[];
+    return { on: json.server?.firewall === "on", rules: rules.length, blocks: rules.some((r) => r.direction === "in" && r.action === "drop" && !r.protocol) };
+  }
   async list(cluster: string) {
     const { json } = await api(`${this.base}/server?label=${encodeURIComponent(`cluster=${cluster}`)}`, { headers: this.h() });
     return ((json.servers?.server ?? []) as { uuid: string; labels?: { label: { key: string; value: string }[] } }[]).map((s) => ({
@@ -72,6 +105,31 @@ export class UpCloudProvider implements Provider {
     }));
   }
 }
+
+const FIREWALL_LABEL = "eigen-firewall";
+type UpcRule = Record<string, string | undefined>;
+const RULE_KEYS = ["direction", "action", "family", "protocol", "source_port_start", "source_port_end", "destination_port_start", "destination_port_end"];
+
+/**
+ * Wat er van buiten binnen mag. Deze firewall onthoudt geen verbindingen: antwoorden op eigen TCP-verbindingen komen er
+ * vanzelf door, maar antwoorden op UDP (DNS, tijd, het eigen IP-adres via DHCP) hebben een regel nodig. ufw op de server,
+ * die verbindingen wél onthoudt, laat daarvan alleen door waar de server zelf om vroeg.
+ */
+export function upcFirewallRules(tcp: number[]): UpcRule[] {
+  const accept = (family: string, protocol: string, r: UpcRule = {}): UpcRule => ({ direction: "in", action: "accept", family, protocol, ...r });
+  const from = (a: number, b?: number): UpcRule => ({ source_port_start: String(a), source_port_end: String(a), ...(b ? { destination_port_start: String(b), destination_port_end: String(b) } : {}) });
+  const rules: UpcRule[] = [];
+  for (const family of ["IPv4", "IPv6"]) {
+    for (const p of [...new Set(tcp)].sort((a, b) => a - b)) rules.push(accept(family, "tcp", { destination_port_start: String(p), destination_port_end: String(p) }));
+    rules.push(accept(family, "icmp"), accept(family, "udp", from(53)), accept(family, "udp", from(123)), accept(family, "udp", family === "IPv4" ? from(67, 68) : from(547, 546)));
+  }
+  rules.push({ direction: "in", action: "drop" });
+  return rules.map((r, i) => ({ ...r, position: String(i + 1) }));
+}
+const sameRules = (a: UpcRule[], b: UpcRule[]) => {
+  const text = (l: UpcRule[]) => [...l].sort((x, y) => Number(x.position) - Number(y.position)).map((r) => RULE_KEYS.map((k) => r[k] ?? "").join("|")).join("\n");
+  return text(a) === text(b);
+};
 
 /** Token (Bearer) of gebruikersnaam en wachtwoord (Basic), zoals UpCloudProvider. */
 export const upcAuth = (f: Record<string, string>) => f.token ? `Bearer ${f.token}` : "Basic " + Buffer.from(`${f.username}:${f.password}`).toString("base64");

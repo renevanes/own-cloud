@@ -71,7 +71,7 @@ public final class UpCloudProvider implements Provider {
         Map<String, Object> server = Json.obj(
                 "zone", s.region, "title", s.cluster + "-" + s.nodeId, "hostname", s.nodeId + "." + s.cluster, "plan", s.size, "metadata", "yes", "user_data", s.userData,
                 "labels", Json.obj("label", Json.list(Json.obj("key", "cluster", "value", s.cluster), Json.obj("key", "node", "value", s.nodeId), Json.obj("key", "kind", "value", s.kind))),
-                "storage_devices", Json.obj("storage_device", Json.list(Json.obj("action", "clone", "storage", tpl, "title", "root", "size", 25L, "tier", "maxiops"))),
+                "storage_devices", Json.obj("storage_device", Json.list(Json.obj("action", "clone", "storage", tpl, "title", "root", "size", 25L, "tier", "maxiops", "encrypted", "yes"))),
                 "networking", Json.obj("interfaces", Json.obj("interface", Json.list(
                         Json.obj("type", "public", "ip_addresses", Json.obj("ip_address", Json.list(Json.obj("family", "IPv4")))),
                         Json.obj("type", "public", "ip_addresses", Json.obj("ip_address", Json.list(Json.obj("family", "IPv6")))),

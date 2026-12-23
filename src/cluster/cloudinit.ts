@@ -21,6 +21,7 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
     image: ${appImage}  # eigen-app
     restart: unless-stopped
     network_mode: host
+${CONTAINER_LOCK}
     env_file: /opt/eigen/bootstrap.env
     environment:
       - DATA_DIR=/data
@@ -40,6 +41,7 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
     image: ${caddyImage}  # eigen-caddy
     restart: unless-stopped
     network_mode: host
+${CONTAINER_LOCK}
     command: caddy run --config /etc/eigen/Caddyfile --adapter caddyfile --watch
     volumes:
       - /opt/eigen/data:/etc/eigen:ro
@@ -49,10 +51,11 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
 # Eigen Cloud — ${opts.kind}-node ${opts.nodeId} (cluster ${c.cluster})
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y && apt-get install -y ca-certificates curl ufw chrony
+apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades
 systemctl enable --now chrony
+${hostLock()}
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
-ufw allow 22/tcp; ufw allow ${c.clusterPort}/tcp
+ufw allow ${c.clusterPort}/tcp
 ${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
 ufw --force enable
 mkdir -p /opt/eigen/data /opt/eigen/caddy
@@ -73,6 +76,67 @@ EOF
 cd /opt/eigen && docker compose up -d
 ${allowedPrefix ? updaterInstall(allowedPrefix, c.clusterPort) : "# geen updates op afstand: image zonder registry-pad"}
 `;
+}
+
+/**
+ * Beveiligingsniveau van de server zelf (in updater.json). 1 = van vóór hostLock(); die servers krijgen de strengere
+ * instellingen pas als ze opnieuw worden ingericht, want de app kan niets aan de server buiten zijn container wijzigen.
+ */
+export const HOST_LEVEL = 2;
+
+/**
+ * Een container krijgt van alle beheerdersrechten alleen "luisteren op een lage poort" en kan er geen bij krijgen.
+ * Wie door een fout in de app binnenkomt, kan daardoor niet bij de rest van de server.
+ */
+export const CONTAINER_LOCK = `    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]`;
+
+/**
+ * De server zelf dichtzetten, vóór Docker erop komt:
+ *  - SSH uit. Er is geen wachtwoord en meestal geen sleutel, dus niemand gebruikt het. Staat er wel een sleutel van jou
+ *    op, dan blijft SSH aan, alleen met die sleutel en met een rem op het aantal pogingen;
+ *  - beveiligingsupdates van Ubuntu en Docker vanzelf, met zo nodig 's nachts een herstart (per server een ander
+ *    tijdstip, zodat twee servers niet tegelijk weg zijn);
+ *  - strengere kernelinstellingen, en logboeken van containers die de schijf niet kunnen vullen.
+ */
+export function hostLock() {
+  return `cat > /etc/sysctl.d/90-eigen.conf <<'EOF'
+kernel.dmesg_restrict=1
+kernel.kptr_restrict=2
+kernel.kexec_load_disabled=1
+kernel.unprivileged_bpf_disabled=1
+kernel.yama.ptrace_scope=2
+net.core.bpf_jit_harden=2
+net.ipv4.tcp_syncookies=1
+net.ipv4.conf.all.accept_redirects=0
+net.ipv4.conf.default.accept_redirects=0
+net.ipv4.conf.all.send_redirects=0
+net.ipv4.conf.all.accept_source_route=0
+net.ipv6.conf.all.accept_redirects=0
+net.ipv6.conf.default.accept_redirects=0
+EOF
+sysctl --system >/dev/null || true
+cat > /etc/apt/apt.conf.d/52eigen <<EOF
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "0$((RANDOM % 4)):$((RANDOM % 50 + 10))";
+EOF
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<'EOF'
+{ "log-driver": "local", "log-opts": { "max-size": "10m", "max-file": "3" }, "live-restore": true, "no-new-privileges": true }
+EOF
+if [ -s /root/.ssh/authorized_keys ]; then
+  printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/00-eigen.conf
+  systemctl try-restart ssh || true
+  ufw limit 22/tcp
+else
+  systemctl disable --now ssh.socket ssh.service || true
+fi`;
 }
 
 /** Alleen images uit dezelfde registry-map mogen via een update binnenkomen (bijv. "ghcr.io/renevanes/"). */
@@ -108,7 +172,7 @@ EnvironmentFile=/opt/eigen/update.env
 ExecStart=/opt/eigen/eigen-update.sh
 EOF
 systemctl daemon-reload && systemctl enable --now eigen-update.path
-echo '{"v":1}' > /opt/eigen/data/updater.json`;
+echo '{"v":${HOST_LEVEL}}' > /opt/eigen/data/updater.json`;
 }
 
 /** Het updatescript op de server (bash + python3, dat bij cloud-init altijd aanwezig is). Te testen met EIGEN_ROOT. */
@@ -218,10 +282,11 @@ export function dienstUserData(o: DienstInit) {
 # Eigen Cloud Dienst — ${o.host}
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3
+apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3 unattended-upgrades
 systemctl enable --now chrony
+${hostLock()}
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
-ufw allow 22/tcp; ufw allow 80/tcp; ufw allow 443/tcp
+ufw allow 80/tcp; ufw allow 443/tcp
 ufw --force enable
 umask 077
 mkdir -p /srv/dienst/data /srv/dienst/caddy${ad ? " /srv/dienst/adressen" : ""}
@@ -253,6 +318,7 @@ services:
     image: ${o.appImage}  # eigen-app
     restart: unless-stopped
     network_mode: host
+${CONTAINER_LOCK}
     command: ["node", "dist/broker/main.js"]
     stop_grace_period: 2m
     environment:
@@ -269,6 +335,7 @@ ${ad ? `      - /srv/dienst/adressen:/adressen
     image: ${o.appImage}  # eigen-app
     restart: unless-stopped
     network_mode: host
+${CONTAINER_LOCK}
     command: ["node", "dist/adressen/main.js"]
     env_file: /srv/dienst/adressen.env
     environment:
@@ -285,6 +352,7 @@ ${ad ? `      - /srv/dienst/adressen:/adressen
     image: ${o.caddyImage}  # eigen-caddy
     restart: unless-stopped
     network_mode: host
+${CONTAINER_LOCK}
     command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     volumes:
       - /srv/dienst/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -343,7 +411,7 @@ Persistent=true
 WantedBy=timers.target
 EOF
 systemctl daemon-reload && systemctl enable --now dienst-update.path dienst-check.timer
-echo '{"v":1}' > /srv/dienst/data/updater.json`;
+echo '{"v":${HOST_LEVEL}}' > /srv/dienst/data/updater.json`;
 }
 
 /**

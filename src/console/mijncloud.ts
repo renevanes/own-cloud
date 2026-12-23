@@ -19,6 +19,7 @@ import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
 import { DEFAULT_POLICY, keysFor } from "../cluster/config.js";
+import { portsFor } from "../cluster/firewall.js";
 import { open, randomKeyHex, seal } from "../cluster/crypto.js";
 import { openUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
 import { makeProvider } from "../cluster/providers.js";
@@ -28,7 +29,7 @@ import { eigenSleutel, sleutelWerkt } from "./extraopslag.js";
 import { scwKeys } from "./extras.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -194,6 +195,17 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
 
     if (actie === "opzetten" && bestaand.length && anderAdres) throw new Error("Je cloud draait nog op zijn vorige adres. Kies 'opnieuw' om hem op het nieuwe adres te zetten; hij is dan ongeveer tien minuten weg.");
+    if (actie === "firewall-open" || actie === "firewall-dicht") {
+      const beheerder = new UpCloudProvider(velden), open = actie === "firewall-open";
+      if (!bestaand.length) throw new Error("Er is geen server. Kies 'opzetten'.");
+      for (const s of bestaand) {
+        await beheerder.openFirewall(s.serverId, open);
+        if (!open) await beheerder.protect!(s.serverId, portsFor("data", c?.clusterPort ?? 7946));
+      }
+      stap(open ? "De firewall bij UpCloud staat open. Kies 'firewall-dicht' om hem weer dicht te zetten; de server zelf houdt zijn eigen firewall"
+        : "De firewall bij UpCloud staat dicht: alleen web, mail en verkeer tussen je servers komt erdoor");
+      return { domein, draait: await leeft(ipVan(manifest)) };
+    }
     if (actie === "back-up") { await koppelBackup(); return { domein, draait: true }; }
     if (actie === "hersteltest") { await testHerstel(); return { domein, draait: true }; }
     if (actie === "herstarten") {
@@ -248,6 +260,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
         : bij ? `  Extra back-up bij Scaleway: ${tijd(bij.updated)}` : "✗ De extra back-up bij Scaleway is niet te lezen. Kies 'back-up' om hem opnieuw te koppelen.");
       const versie = ok ? (await vraag(ip!, host, "/api/login/info").catch(() => null))?.json?.version : null;
       if (versie) o.log(`  Versie ${versie}`);
+      const vuur = await Promise.all(bestaand.map((s) => new UpCloudProvider(velden).firewallState(s.serverId))).catch(() => null);
+      if (vuur?.length) o.log(vuur.every((f) => f.on && f.blocks) ? "✓ De firewall bij UpCloud staat dicht" : "○ De firewall bij UpCloud is nog niet ingesteld; dat doet je cloud vanzelf, binnen een uur");
       const wachtOpDns = !ok && !!ip && !c?.dns.length && await webserver(ip, host);
       if (wachtOpDns && await dnsKlopt(host, ip)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Je cloud probeert het vanzelf opnieuw; met 'herstarten' gaat dat meteen.");
       else if (wachtOpDns) dnsUitleg();

@@ -51,6 +51,12 @@ export interface Provider {
    * de API laat lezen en wissen (Scaleway). Bestaat de server niet meer: geen fout.
    */
   clearUserData?(serverId: string): Promise<void>;
+  /**
+   * De firewall van de aanbieder zelf, vóór de server: van buiten komt alleen `tcp` (poorten) binnen. Doet niets als alles
+   * al zo staat. "open" = iemand heeft hem met opzet opengezet (label eigen-firewall=open); dan blijft hij zo.
+   * Alleen bij aanbieders waar dit is ingebouwd; op elke server draait daarnaast ufw.
+   */
+  protect?(serverId: string, tcp: number[]): Promise<"dicht" | "open">;
   country(region: string): string;
 }
 
