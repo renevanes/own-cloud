@@ -1,3 +1,4 @@
+import { perBezoeker } from "../security/verbindingen.js";
 import fs from "node:fs";
 import path from "node:path";
 import { Transform } from "node:stream";
@@ -22,6 +23,7 @@ export function startSmtpServer() {
     ? { cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) }
     : null;
 
+  const past = perBezoeker(25);
   const server = new SMTPServer({
     name: config.hostname,
     banner: "eigen-cloud ESMTP",
@@ -33,6 +35,10 @@ export function startSmtpServer() {
     maxClients: 100,
     socketTimeout: 120_000,
 
+    // Alleen een maximum per afzender, geen blokkade: die zou ook de mailservers van anderen kunnen raken (security/blokkade.ts).
+    // 421 = kom later terug, dus er gaat geen mail verloren.
+    onConnect(session, cb) { cb(past.erbij(session, session.remoteAddress) ? undefined : Object.assign(new Error("Te veel verbindingen tegelijk, probeer het later"), { responseCode: 421 })); },
+    onClose(session) { past.dicht(session); },
     onRcptTo(address, _session, cb) {
       if (runtime.sleeping()) {
         const err = new Error("Tijdelijk niet beschikbaar, probeer later opnieuw") as Error & { responseCode: number };

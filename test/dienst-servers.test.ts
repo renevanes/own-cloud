@@ -130,7 +130,7 @@ test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afges
   const upc = upA.create(c.providers.upcloud);
   const u1 = await upc.create({ ...spec, nodeId: "n2", region: "nl-ams1", size: "2xCPU-4GB" });
   const um = fake.upc.get(u1.serverId)!;
-  assert.equal(um.storage_devices.storage_device[0].storage, fake.templates[0].uuid, "alleen de openbare template");
+  assert.equal(fake.calls.findLast((c) => c.method === "POST" && c.path === "/upc/server")!.body.server.storage_devices.storage_device[0].storage, fake.templates[0].uuid, "alleen de openbare template");
   assert.deepEqual(um.labels.label.find((l: any) => l.key === "eigen-order"), { key: "eigen-order", value: "aaaa000000000001" });
   assert.equal(um.login_user.create_password, "no");
   assert.deepEqual((await upc.list("vanes")).map((x) => x.nodeId), ["n2"]);

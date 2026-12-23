@@ -208,6 +208,12 @@ export function migrateFeatures(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS tasks_user ON tasks(user_id, done_at, due);
     CREATE INDEX IF NOT EXISTS tasks_list ON tasks(list_id);
     CREATE INDEX IF NOT EXISTS tasks_remind ON tasks(remind_at) WHERE reminded_at IS NULL;
+  ` }, { id: 13, name: "Beveiligingslogboek", sql: `
+    CREATE TABLE IF NOT EXISTS security_events (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, at INTEGER NOT NULL, soort TEXT NOT NULL,
+      ip TEXT NOT NULL DEFAULT '', apparaat TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '', aantal INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS security_events_user ON security_events(user_id, at);
   ` }, { id: 15, name: "Uitgebreide mailregels en eigen labels", sql: `
     CREATE TABLE IF NOT EXISTS mail_rule_extra (
       rule_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,

@@ -6,6 +6,8 @@ import { config } from "../../config.js";
 import { runtime } from "../../cluster/runtime.js";
 import { isNotLeader } from "../../cluster/fence.js";
 import { ensureLocal } from "../../blobs.js";
+import { geblokkeerd, strafpunt } from "../../security/blokkade.js";
+import { perBezoeker } from "../../security/verbindingen.js";
 import { checkRateLimit } from "../../security/rateLimit.js";
 import { visitorKey } from "../../net.js";
 import { appCredentialFor } from "../../security/appCredentials.js";
@@ -447,7 +449,7 @@ class Session {
     if (runtime.featureMissing(IMAP_FEATURE)) throw no("Mailprogramma's werken na de update van alle servers", "UNAVAILABLE");
     if (runtime.enabled && !runtime.isLeader()) throw no("Even niet beschikbaar, probeer het zo opnieuw", "UNAVAILABLE");
     const id = appCredentialFor(user, pass, "mail");
-    if (id === null) { await new Promise((r) => setTimeout(r, 500)); throw no("Gebruik je mailadres en een app-wachtwoord met recht op mail (Account → Beveiliging)", "AUTHENTICATIONFAILED"); }
+    if (id === null) { strafpunt(this.ip, 1, `mail|${user}|${pass}`); await new Promise((r) => setTimeout(r, 500)); throw no("Gebruik je mailadres en een app-wachtwoord met recht op mail (Account → Beveiliging)", "AUTHENTICATIONFAILED"); }
     this.user = id; this.touch();
   }
 
@@ -727,7 +729,8 @@ export function startImapServer(opts: { port?: number; host?: string; insecureFo
     server = s;
   }
   let open = 0;
-  server.on("connection", (sock: net.Socket) => { if (++open > 200) sock.destroy(); sock.on("close", () => open--); });
+  const past = perBezoeker(40);
+  server.on("connection", (sock: net.Socket) => { open++; sock.on("close", () => { open--; past.dicht(sock); }); const ip = sock.remoteAddress ?? ""; if (open > 200 || geblokkeerd(ip) || !past.erbij(sock, ip)) sock.destroy(); });
   server.on("error", (e) => console.error("IMAP-fout:", e.message));
   server.listen(port, opts.host ?? "0.0.0.0", () => console.log(`📬 IMAP luistert op poort ${port}`));
   return server;
