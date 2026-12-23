@@ -34,7 +34,7 @@ export function usersRoutes(app: FastifyInstance) {
         id: u.id, name: u.name, address: u.address, owner: u.owner, status: u.status,
         inviteExpires: u.status === "invited" ? rows.get(u.id)?.invite_expires ?? null : null,
         created: rows.get(u.id)?.created ?? null,
-        storage: usage.get(u.id) ?? { mail: 0, photos: 0, total: 0 },
+        storage: usage.get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 },
       })),
     };
   };
@@ -134,7 +134,7 @@ export function usersRoutes(app: FastifyInstance) {
 
   app.get("/api/account", async (req) => {
     const u = getUser(uid(req))!;
-    return { id: u.id, name: u.name, address: u.address, owner: u.owner, storage: storageUsage().get(u.id) ?? { mail: 0, photos: 0, total: 0 } };
+    return { id: u.id, name: u.name, address: u.address, owner: u.owner, storage: storageUsage().get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 } };
   });
 
   app.put<{ Body: { name?: string } }>("/api/account", async (req, reply) => {

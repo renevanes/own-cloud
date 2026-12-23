@@ -112,18 +112,20 @@ export function limitMessage(n: number) {
 
 // ───────── Opslag ─────────
 
-export interface Usage { mail: number; photos: number; total: number }
+export interface Usage { mail: number; photos: number; files: number; total: number }
 
 export function storageUsage(): Map<number, Usage> {
   const out = new Map<number, Usage>();
-  const get = (id: number) => { let u = out.get(id); if (!u) out.set(id, (u = { mail: 0, photos: 0, total: 0 })); return u; };
+  const get = (id: number) => { let u = out.get(id); if (!u) out.set(id, (u = { mail: 0, photos: 0, files: 0, total: 0 })); return u; };
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size), 0) AS n FROM messages GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT m.user_id, COALESCE(SUM(a.size), 0) AS n FROM attachments a JOIN messages m ON m.id = a.message_id GROUP BY m.user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size), 0) AS n FROM photos GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).photos += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(length(CAST(mail AS BLOB))),0) AS n FROM mail_drafts GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(received),0) AS n FROM import_uploads GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM mail_outbox GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
-  for (const u of out.values()) u.total = u.mail + u.photos;
+  // Dezelfde inhoud op twee plekken telt twee keer: zo is te zien wat elk bestand kost, net als bij Google Drive.
+  for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM files GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
+  for (const u of out.values()) u.total = u.mail + u.photos + u.files;
   return out;
 }
 
@@ -159,11 +161,12 @@ export function deleteUserData(userId: number) {
     ...(db.prepare("SELECT path AS p FROM photos WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT thumb_path AS p FROM photos WHERE user_id = ? AND thumb_path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT raw_path AS p FROM mail_outbox WHERE user_id = ?").all(userId) as { p: string }[]),
+    ...(db.prepare("SELECT path AS p FROM files WHERE user_id = ? AND path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT c.path AS p FROM import_chunks c JOIN import_uploads u ON u.id = c.upload_id WHERE u.user_id = ?").all(userId) as { p: string }[]),
   ].map((r) => r.p);
   const counts = db.transaction(() => {
     db.prepare("DELETE FROM resource_shares WHERE owner_id = ? OR member_id = ?").run(userId, userId);
-    for (const table of ["faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations"])
+    for (const table of ["file_links", "files", "faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "import_jobs", "import_uploads", "api_operations", "_resource_reservations"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     db.prepare("DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);
     const c = {
@@ -188,6 +191,7 @@ export function removeUnreferencedFiles(rels: string[]) {
     !!db.prepare("SELECT 1 FROM messages WHERE raw_path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM attachments WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM mail_outbox WHERE raw_path = ? LIMIT 1").get(p) ||
+    !!db.prepare("SELECT 1 FROM files WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM import_chunks WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);
   for (const p of new Set(rels)) {

@@ -173,14 +173,15 @@ async function showInvite(code) {
 const loaded = {};
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!["mail", "agenda", "fotos", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
+  if (!["mail", "agenda", "fotos", "bestanden", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
+  if (tab === "bestanden") features.bestanden.show(sub);
 }
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes)/.test(h)) switchTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes|bestanden)/.test(h)) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
 window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
@@ -736,7 +737,7 @@ function renderMeer() {
     const sm = healthData?.summary;
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
     const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
-    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
+    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, bestanden, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
   if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
@@ -1071,7 +1072,7 @@ async function loadUsers() {
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
-      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
+      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");
   if (phoneScreen()) oneOpen($$("#userList details"));
 }
@@ -1312,13 +1313,14 @@ async function loadTimeMachine() {
 
 function renderTm() {
   const { items, counts, at, id } = tmPreview;
-  const total = counts.messages + counts.events + counts.photos;
+  const total = counts.messages + counts.events + counts.photos + (counts.files ?? 0);
   const out = $("#tmResult");
   if (!total) { out.innerHTML = `<p class="empty-note">Op ${fmtFull(at)} was alles hetzelfde als nu. Er is niets terug te halen.</p>`; return; }
   out.innerHTML = `<p>Op <b>${fmtFull(at)}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.</p>
     ${items.messages.length ? `<div class="tm-group"><h3>Mails <button type="button" class="ghost" data-all="m">alles</button></h3><ul class="tm-items">${items.messages.map((m) => `<li><label><input type="checkbox" data-m="${m.id}"><span><b>${esc(m.subject)}</b><br><small class="muted">${esc(m.from_name || m.from_addr)} · ${fmtDate(m.date)}</small></span><span class="why">${m.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.events.length ? `<div class="tm-group"><h3>Afspraken <button type="button" class="ghost" data-all="e">alles</button></h3><ul class="tm-items">${items.events.map((e) => `<li><label><input type="checkbox" data-e="${esc(e.uid)}"><span><b>${esc(e.title)}</b><br><small class="muted">${e.all_day ? new Date(e.start).toLocaleDateString("nl-NL", { dateStyle: "medium" }) : fmtFull(e.start)}</small></span><span class="why">${e.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.photos.length ? `<div class="tm-group"><h3>Foto's <button type="button" class="ghost" data-all="p">alles</button></h3><div class="tm-photos">${items.photos.map((p) => `<label title="${esc(p.filename)} · ${p.reason}"><input type="checkbox" data-p="${p.id}">${p.has_thumb ? `<img loading="lazy" src="/api/timemachine/${id}/photos/${p.id}/thumb" alt="">` : `<small>${esc(p.filename)}</small>`}</label>`).join("")}</div></div>` : ""}
+    ${items.files?.length ? `<div class="tm-group"><h3>Bestanden <button type="button" class="ghost" data-all="b">alles</button></h3><ul class="tm-items">${items.files.map((b) => `<li><label><input type="checkbox" data-b="${b.id}"><span><b>${esc(b.name)}</b><br><small class="muted">${fmtSize(b.size)} · ${fmtDate(b.updated)}</small></span><span class="why">${b.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     <div class="tm-actions"><button class="primary" id="tmRestore" disabled>Terugzetten</button><span class="muted" id="tmCount"></span></div>`;
   const update = () => {
     const n = $$("input[type=checkbox]:checked", out).length;
@@ -1333,9 +1335,9 @@ function renderTm() {
       e.target.disabled = true; e.target.textContent = "Bezig…";
       const pick = (k) => $$(`input[data-${k}]:checked`, out).map((x) => x.dataset[k]);
       try {
-        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number) } });
-        const { messages, events, photos } = r.restored;
-        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} afspra${events === 1 ? "ak" : "ken"} en ${photos} foto${photos === 1 ? "" : "'s"}.</p>`;
+        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number) } });
+        const { messages, events, photos, files = 0 } = r.restored;
+        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} afspra${events === 1 ? "ak" : "ken"}, ${photos} foto${photos === 1 ? "" : "'s"} en ${files} bestand${files === 1 ? "" : "en"}.</p>`;
       } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; alert(err.message); }
     }
   };

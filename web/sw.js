@@ -1,6 +1,6 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
-const PUBLIC = "eigen-shell-1.51", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
+const PUBLIC = "eigen-shell-1.60", PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/features/index.js", "/features/mail.js", "/features/account.js", "/features/passkey.js", "/features/contacts.js", "/features/photos.js", "/features/bestanden.js", "/features/faces.js", "/features/offline.js", "/features/resources.js", "/features/fold.js", "/features/fouten.js", "/shared/europe.js", "/shared/tokens.css", "/shared/weergave.js", "/shared/iconen.js", "/icon.svg", "/fonts/geist-latin-wght-normal.woff2"];
 let syncing, cacheWork = Promise.resolve();
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -140,6 +140,7 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => { for 
 self.addEventListener("fetch", (event) => {
   const request = event.request, url = new URL(request.url); if (url.origin !== self.location.origin) return;
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
+  else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/"))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request) ?? Response.error()));
 });

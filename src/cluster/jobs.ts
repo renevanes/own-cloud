@@ -305,12 +305,12 @@ const STEPS: Record<JobType, Step> = {
         const expected = svc.storeProgress.get(st.name) ?? 0;
         if (r.seq < expected) throw new Error(`hersteld tot seq ${r.seq}, verwacht minstens ${expected}`);
         const rdb = new Database(file, { readonly: true });
-        const counts = Object.fromEntries(["messages", "events", "photos"].map((t) => [t, (rdb.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n]));
+        const counts = Object.fromEntries(["messages", "events", "photos", "files"].map((t) => [t, (rdb.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n]));
         let blobs: BlobProof;
         try { blobs = await verifyRestoredBlobs(rdb, st, svc.keys.blobs!); } finally { rdb.close(); }
         const ok = blobs.missing === 0 && blobs.damaged === 0;
         results.push({ store: st.name, ok, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs,
-          detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${blobs.checked}/${blobs.total} bestanden gecontroleerd; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
+          detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
       } catch (e) {
         results.push({ store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 });
       } finally {
