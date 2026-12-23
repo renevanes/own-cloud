@@ -1,1 +1,0 @@
-Valt je verbinding weg terwijl de app zichzelf bijwerkt, dan gaat het downloaden later verder waar het gebleven was, in plaats van opnieuw te beginnen.
