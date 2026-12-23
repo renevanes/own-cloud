@@ -20,10 +20,12 @@ export function resourceAccess(kind: SharedKind, id: unknown, userId: number, wr
   return !!row && (!write || row.role === "write");
 }
 export const calendarAccessSql = (alias: string) => `(${alias}.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares rs WHERE rs.kind='calendar' AND rs.resource_id=${alias}.calendar_id AND rs.member_id=? AND rs.status='accepted'))`;
+/** Drie keer dezelfde gebruiker: van jezelf, in een album van jezelf, of in een album dat met je gedeeld is. */
+export const photoAccessSql = (alias: string) => `(${alias}.user_id=? OR (${alias}.deleted_at IS NULL AND EXISTS (
+    SELECT 1 FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE ap.photo_id=${alias}.id AND (
+      a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted')))))`;
 export function accessiblePhoto(id: unknown, userId: number) {
-  return !!db.prepare(`SELECT 1 FROM photos p WHERE p.id=? AND (p.user_id=? OR (p.deleted_at IS NULL AND EXISTS (
-    SELECT 1 FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE ap.photo_id=p.id AND (
-      a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted')))))`).get(id, userId, userId, userId);
+  return !!db.prepare(`SELECT 1 FROM photos p WHERE p.id=? AND ${photoAccessSql("p")}`).get(id, userId, userId, userId);
 }
 
 export function sharingRoutes(app: FastifyInstance) {

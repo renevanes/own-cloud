@@ -1,0 +1,88 @@
+import { icoon } from "/shared/iconen.js";
+import { datumTijd } from "/shared/weergave.js";
+import { phoneScreen } from "./fold.js";
+
+/**
+ * Eén zoekbalk voor alles (src/zoeken.ts). Zonder keuze van elk onderdeel de beste paar; kies je een onderdeel, dan alles daarvan
+ * per bladzijde. `openers` weet per soort hoe je een resultaat opent; een resultaat met een eigen adres (naar) heeft dat niet nodig.
+ */
+export function createZoeken({ api, esc, openers }) {
+  const $ = (s, el = document) => el.querySelector(s), veld = $("#zoekQ"), lijst = $("#zoekLijst"), soorten = $("#zoekSoorten"), status = $("#zoekStatus"), pager = $("#zoekPager");
+  const st = { q: "", soort: "", blad: 0, groepen: [], tellers: [] };
+  let beurt = 0, timer;
+
+  // Telefoon: zoveel regels als er passen. Foto's staan in een raster en tellen dus anders.
+  const perBlad = () => (st.soort === "fotos" ? (phoneScreen() ? 4 * Math.max(3, Math.floor((innerHeight - 300) / (innerWidth / 4))) : 48) : phoneScreen() ? Math.max(4, Math.floor((innerHeight - 290) / 62)) : 25);
+  const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+
+  async function zoek() {
+    const mijn = ++beurt;
+    if (st.q.length < 2) { st.groepen = st.tellers = []; return teken(st.q ? "Typ nog een letter." : ""); }
+    const p = new URLSearchParams({ q: st.q, aantal: st.soort ? perBlad() : 6 });
+    if (st.soort) { p.set("soort", st.soort); p.set("vanaf", st.blad * perBlad()); }
+    try {
+      const { groepen } = await api("/api/zoeken?" + p);
+      if (mijn !== beurt) return;
+      st.groepen = groepen;
+      if (!st.soort) st.tellers = groepen.map(({ soort, titel, totaal }) => ({ soort, titel, totaal }));
+      const stuk = groepen.filter((g) => g.fout).map((g) => g.titel);
+      teken(stuk.length ? `Zoeken in ${stuk.join(" en ")} lukte nu niet.` : groepen.some((g) => g.totaal) ? "" : `Niets gevonden voor “${st.q}”.`);
+    } catch (err) {
+      if (mijn !== beurt) return;
+      st.groepen = st.tellers = [];
+      teken(err.status === 404 ? "Je servers worden nog bijgewerkt. Zoeken in alles kan daarna." : err.message);
+    }
+  }
+
+  const regel = (g, r, i) => {
+    const wanneer = !r.datum ? "" : g.soort === "agenda" && !r.heleDag ? datumTijd(r.datum) : dag(r.datum);
+    const icon = g.soort === "bestanden" ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
+    return `<li><button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}"><span class="tegel">${icoon(icon)}</span><span class="grow"><b>${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
+  };
+  const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
+
+  /** Hoeveel regels per onderdeel: samen ongeveer één scherm, eerlijk verdeeld. */
+  function verdeel(groepen) {
+    if (!phoneScreen()) return new Map(groepen.map((g) => [g.soort, g.soort === "fotos" ? 6 : 4]));
+    const uit = new Map(groepen.map((g) => [g.soort, g.soort === "fotos" ? 4 : 1]));
+    let over = Math.floor((innerHeight - 210 - groepen.reduce((n, g) => n + 44 + (g.soort === "fotos" ? 90 : 62), 0)) / 62);
+    for (let ronde = 2; ronde <= 4 && over > 0; ronde++) for (const g of groepen) if (over > 0 && g.soort !== "fotos" && g.items.length >= ronde) { uit.set(g.soort, ronde); over--; }
+    return uit;
+  }
+
+  function teken(tekst) {
+    status.textContent = tekst; status.hidden = !tekst;
+    const raak = st.groepen.filter((g) => g.items.length), aantal = verdeel(raak), knoppen = st.tellers.filter((t) => t.totaal);
+    $("#zoekUitleg").hidden = !!st.q;
+    soorten.hidden = !st.soort && knoppen.length < 2;
+    soorten.innerHTML = [{ soort: "", titel: "Alles" }, ...knoppen].map((t) => `<button type="button" class="ghost" data-kies="${esc(t.soort)}" aria-pressed="${t.soort === st.soort}">${esc(t.titel)}${t.totaal ? ` <span class="muted">${t.totaal}</span>` : ""}</button>`).join("");
+    lijst.innerHTML = raak.map((g) => {
+      const items = st.soort ? g.items : g.items.slice(0, aantal.get(g.soort));
+      const kop = st.soort ? "" : `<div class="zoek-kop"><h3>${esc(g.titel)}</h3>${g.totaal > items.length ? `<button type="button" class="link" data-kies="${esc(g.soort)}">Alle ${g.totaal}</button>` : ""}</div>`;
+      return kop + (g.soort === "fotos" ? `<div class="zoek-fotos">${items.map(foto).join("")}</div>` : `<ul class="file-list">${items.map((r, i) => regel(g, r, i)).join("")}</ul>`);
+    }).join("");
+    const bladen = st.soort ? Math.ceil((st.groepen[0]?.totaal ?? 0) / perBlad()) : 0;
+    pager.hidden = bladen < 2; $("span", pager).textContent = `${st.blad + 1} van ${bladen}`;
+    $('[data-blad="-1"]', pager).disabled = !st.blad; $('[data-blad="1"]', pager).disabled = st.blad >= bladen - 1;
+  }
+
+  const kies = (soort) => { st.soort = soort; st.blad = 0; zoek(); $("#tab-zoeken").scrollTop = 0; };
+  const nieuw = () => { clearTimeout(timer); const q = veld.value.trim(); if (q === st.q) return; Object.assign(st, { q, soort: "", blad: 0 }); zoek(); };
+  veld.oninput = () => { clearTimeout(timer); timer = setTimeout(nieuw, 250); };
+  $("#zoekForm").onsubmit = (e) => { e.preventDefault(); nieuw(); veld.blur(); }; // toetsenbord weg, resultaten in beeld
+  soorten.onclick = (e) => { const b = e.target.closest("[data-kies]"); if (b) kies(b.dataset.kies); };
+  pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.blad += Number(b.dataset.blad); zoek(); $("#tab-zoeken").scrollTop = 0; } };
+  lijst.onclick = async (e) => {
+    const meer = e.target.closest("[data-kies]"); if (meer) return kies(meer.dataset.kies);
+    const b = e.target.closest("[data-i]"); if (!b) return;
+    const g = st.groepen.find((x) => x.soort === b.dataset.soort), r = g?.items[Number(b.dataset.i)]; if (!r) return;
+    try { if (openers[g.soort]) await openers[g.soort](r, g.items); else if (r.naar) location.hash = r.naar; }
+    catch (err) { status.hidden = false; status.textContent = err.message; }
+  };
+  matchMedia("(max-width: 900px)").addEventListener("change", () => { if (st.q) { st.blad = 0; zoek(); } });
+
+  return {
+    /** Terug van een resultaat: je zoekwoord staat er nog; de lijst wordt stil ververst. */
+    show() { if (st.q) zoek(); else veld.focus(); },
+  };
+}

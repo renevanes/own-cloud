@@ -1,0 +1,125 @@
+/**
+ * Zoeken in alles: één vraag aan alle onderdelen tegelijk.
+ *
+ * Elk onderdeel is een zoekbron met een eigen SQL-vraag. Een bron geeft alleen terug wat deze gebruiker ook zelf kan openen:
+ * eigen spullen, plus wat een ander deelt en wat is aangenomen. Een nieuw onderdeel (bijvoorbeeld notities) meldt zich aan met
+ * zoekbron(); geeft het bij een resultaat `naar` mee (een schermadres als "#notities/12"), dan opent het zoekscherm dat vanzelf.
+ */
+import type { FastifyInstance } from "fastify";
+import { db } from "./db.js";
+import { requireAuth, uid } from "./auth.js";
+import { integer, object, string } from "./apiContract.js";
+import { getUser } from "./users.js";
+import { calendarAccessSql, photoAccessSql } from "./sharing.js";
+import { sharedWith } from "./bestanden/delen.js";
+import { pathOf, type FileRow } from "./bestanden/store.js";
+import { view } from "./bestanden/routes.js";
+import { ftsQuery } from "./mail/routes.js";
+import { expand, type EventRow } from "./calendar/recurrence.js";
+
+export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
+export interface Zoekbron {
+  soort: string; titel: string; icoon: string;
+  /** woorden = al door plat() gehaald; elk woord moet voorkomen. totaal telt alles, items is alleen de gevraagde bladzijde. */
+  zoek: (me: number, woorden: string[], aantal: number, vanaf: number) => { totaal: number; items: Zoekresultaat[] };
+}
+
+/** Kleine letters en zonder accenten: "cafe" vindt ook "Café". Zo zoekt de mail (FTS) ook. */
+export const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+db.function("plat", { deterministic: true }, (s) => plat(s));
+
+const bronnen: Zoekbron[] = [];
+export function zoekbron(bron: Zoekbron) {
+  const at = bronnen.findIndex((b) => b.soort === bron.soort);
+  if (at >= 0) bronnen[at] = bron; else bronnen.push(bron);
+}
+
+/** Zelfde voorwaarde voor elk woord. In `sql` staat per ? hetzelfde woord. */
+const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
+const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({
+  totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number,
+  rijen: db.prepare(`SELECT ${kolommen} ${van} ORDER BY ${volgorde} LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as any[],
+});
+
+zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf) {
+  // Een telefoonnummer vind je ook als er streepjes of spaties in staan.
+  const w = perWoord("instr(plat(name || ' ' || COALESCE(email,'') || ' ' || COALESCE(phone,'') || ' ' || replace(replace(COALESCE(phone,''),' ',''),'-','')), ?)", woorden);
+  const r = bladzijde("id, name, email, phone", `FROM contacts WHERE user_id = ? AND ${w.sql}`, [me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((c) => ({ id: c.id, titel: c.name, sub: [c.email, c.phone].filter(Boolean).join(" · ") })) };
+} });
+
+zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf) {
+  const fts = ftsQuery(woorden.join(" "));
+  if (!fts) return { totaal: 0, items: [] };
+  const r = bladzijde("id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
+    "FROM messages WHERE user_id = ? AND folder NOT IN ('trash','spam') AND id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", [me, fts], "date DESC, id DESC", aantal, vanaf);
+  const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
+  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", tekst: m.snippet ?? "", datum: m.date })) };
+} });
+
+// Een herhaling uitrekenen kost tijd: eerst een korte periode, en niet voor meer dan zoveel reeksen tegelijk.
+const MAX_REEKSEN = 100;
+zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, aantal, vanaf) {
+  const w = perWoord("instr(plat(e.title || ' ' || COALESCE(e.location,'') || ' ' || COALESCE(e.description,'')), ?)", woorden), nu = Date.now();
+  const rijen = db.prepare(`SELECT e.*, c.name AS agenda, c.user_id AS van FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND ${w.sql} ORDER BY e.start DESC, e.id`).all(me, me, ...w.params) as (EventRow & { agenda: string; van: number })[];
+  // Van een herhaling tonen we de eerstvolgende keer; is de reeks afgelopen, dan de eerste.
+  let reeksen = 0;
+  const wanneer = rijen.map((e) => {
+    let keer: number | undefined;
+    if (e.rrule && ++reeksen <= MAX_REEKSEN) try { keer = (expand(e, nu, nu + 32 * 864e5)[0] ?? expand(e, nu, nu + 400 * 864e5)[0])?.occurrence_start; } catch { /* een vreemde herhaling uit een import: dan de eerste keer */ }
+    const datum = keer ?? e.start;
+    return { e, datum, komt: datum + (e.end - e.start) > nu };
+  });
+  // Eerst wat nog komt (dichtstbij bovenaan), dan wat geweest is (laatste bovenaan).
+  wanneer.sort((a, b) => Number(b.komt) - Number(a.komt) || (a.komt ? a.datum - b.datum : b.datum - a.datum));
+  return { totaal: rijen.length, items: wanneer.slice(vanaf, vanaf + aantal).map(({ e, datum }) => ({ id: e.id, titel: e.title, sub: [e.location, e.van === me ? "" : e.agenda].filter(Boolean).join(" · "), datum, heleDag: !!e.all_day, herhaalt: !!e.rrule })) };
+} });
+
+/** Alles in mappen en bestanden die een ander met deze gebruiker deelt; de prullenbak van de eigenaar telt niet mee. */
+const BESTANDEN = `WITH RECURSIVE gedeeld(id) AS (SELECT value FROM json_each(?) UNION SELECT f.id FROM files f JOIN gedeeld g ON f.parent_id = g.id WHERE f.deleted_at IS NULL)`;
+zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorden, aantal, vanaf) {
+  const wortels = sharedWith(me, "accepted").map((f) => f.id), w = perWoord("instr(plat(name), ?)", woorden);
+  const van = `FROM files WHERE deleted_at IS NULL AND (user_id = ? OR id IN (SELECT id FROM gedeeld)) AND ${w.sql}`, params = [JSON.stringify(wortels), me, ...w.params];
+  const totaal = db.prepare(`${BESTANDEN} SELECT COUNT(*) ${van}`).pluck().get(...params) as number;
+  const rijen = db.prepare(`${BESTANDEN} SELECT * ${van} ORDER BY is_folder DESC, updated DESC, id DESC LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as FileRow[];
+  return { totaal, items: rijen.map((f) => {
+    const pad = pathOf(db, f.parent_id), eigen = f.user_id === me, wortel = eigen ? -1 : pad.findIndex((p) => wortels.includes(p.id));
+    // Wat boven de gedeelde map zit, gaat een ander niets aan.
+    const zichtbaar = eigen ? pad : wortel < 0 ? [] : pad.slice(wortel);
+    const plek = zichtbaar.map((p) => p.name).join(" / ");
+    const los = !eigen && !zichtbaar.length;
+    return { ...view(f), map: zichtbaar.at(-1)?.id ?? null, id: f.id, titel: f.name, gedeeld: !eigen, los, sub: [plek ? `in ${plek}` : "", eigen ? "" : `van ${getUser(f.user_id)?.name ?? ""}`].filter(Boolean).join(" · "), datum: f.is_folder ? null : f.updated };
+  }) };
+} });
+
+zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf) {
+  // Naam, beschrijving en camera; tags en herkende tekst; de naam van een persoon (alleen je eigen gezichten) of van een album.
+  const w = perWoord(`instr(plat(COALESCE(p.filename,'') || ' ' || COALESCE(p.description,'') || ' ' || COALESCE(p.camera,'')), ?)
+    OR p.id IN (SELECT photo_id FROM photo_tags WHERE instr(plat(tag), ?))
+    OR p.id IN (SELECT photo_id FROM photo_text WHERE instr(plat(text), ?))
+    OR p.id IN (SELECT f.photo_id FROM faces f JOIN face_people pe ON pe.id = f.person_id WHERE pe.user_id = :me AND f.user_id = :me AND instr(plat(pe.name), ?))
+    OR p.id IN (SELECT ap.photo_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE instr(plat(a.name), ?) AND (a.user_id = :me OR EXISTS (
+      SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = :me AND s.status='accepted')))`.replaceAll(":me", String(Number(me))), woorden);
+  const r = bladzijde("p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb",
+    `FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND ${w.sql}`, [me, me, me, ...w.params], "p.taken_at DESC, p.id DESC", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((p) => ({ ...p, titel: p.description || p.filename, datum: p.taken_at })) };
+} });
+
+export function zoekRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  /** Zonder soort: van elk onderdeel de eerste paar. Met soort: één bladzijde van dat onderdeel. */
+  app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number } }>("/api/zoeken", {
+    schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000) }, ["q"]) },
+  }, async (req, reply) => {
+    const me = uid(req), { soort, aantal = 6, vanaf = 0 } = req.query;
+    if (soort && !bronnen.some((b) => b.soort === soort)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
+    // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
+    const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
+    if (woorden.join("").length < 2) return { groepen: [] };
+    return { groepen: bronnen.filter((b) => !soort || b.soort === soort).map(({ soort, titel, icoon, zoek }) => {
+      try { return { soort, titel, icoon, ...zoek(me, woorden, aantal, soort ? vanaf : 0) }; }
+      // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
+      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel, icoon, totaal: 0, items: [], fout: true }; }
+    }) };
+  });
+}
