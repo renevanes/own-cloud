@@ -347,6 +347,7 @@ async function openMessage(id) {
     <div class="actions">
       <button class="ghost back" data-act="back">${icoon("links")}Terug</button>
       <button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>
+      ${m.has_others ? `<button class="ghost" data-act="replyAll" title="Allen beantwoorden" aria-label="Allen beantwoorden">${icoon("allen")}Allen</button>` : ""}
       <button class="ghost" data-act="forward">${icoon("doorsturen")}Doorsturen</button>
       <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
       ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
@@ -392,8 +393,12 @@ async function openMessage(id) {
     if (!act) return;
     if (act === "back" && mail.vanZoeken) { $("#tab-mail").classList.remove("reading"); return history.back(); }
     if (act === "back") { $("#tab-mail").classList.remove("reading"); return; }
-    if (act === "reply") return openCompose({ to: m.from_addr, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
-    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}` });
+    if (act === "reply" || act === "replyAll") {
+      const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
+      if (!wie) return;
+      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
+    }
+    if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;
     if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
