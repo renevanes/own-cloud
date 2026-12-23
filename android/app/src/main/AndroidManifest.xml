@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- Agenda op deze telefoon: zien of Android je Google-agenda synchroniseert (alleen lezen) -->
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <!-- Zonder deze weigert Android het account Eigen Cloud voor contacten (setIsSyncable). -->
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->

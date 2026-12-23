@@ -292,6 +292,18 @@ test("one-click export contains originals and all content extensions with a veri
   const preview = ok(await call("GET", "/api/export/preview")); assert.equal(preview.photos, 1);
 });
 
+test("a photo keeps the place and time the camera stored in it", async () => {
+  const file = path.join(tmp, "gps.jpg");
+  await sharp({ create: { width: 12, height: 10, channels: 3, background: "blue" } }).withExif({
+    IFD0: { Make: "Proef" }, IFD2: { DateTimeOriginal: "2026:05:04 10:20:30" },
+    IFD3: { GPSLatitudeRef: "N", GPSLatitude: "52/1 22/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "4/1 54/1 0/1" },
+  }).jpeg().toFile(file);
+  const { addPhotoFromFile } = await import("../src/photos/store.js"), { id } = await addPhotoFromFile(file);
+  const p = ok(await call("GET", "/api/photos/map")).find((x: { id: number }) => x.id === id);
+  assert.ok(Math.abs(p.lat - 52.3667) < 0.001 && Math.abs(p.lon + 4.9) < 0.001, `${p?.lat}, ${p?.lon}`);
+  assert.equal(new Date(p.taken_at).getFullYear(), 2026);
+});
+
 test("local OCR stores recognized text and makes it searchable without granting another account edit access", async () => {
   const { addPhotoFromFile } = await import("../src/photos/store.js");
   const { drainMedia } = await import("../src/photos/tools.js");

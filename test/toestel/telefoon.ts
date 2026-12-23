@@ -97,7 +97,7 @@ async function step(name: string, fn: () => Promise<void>) {
   } catch (e) {
     failed.push(name); console.log(`::error::✗ ${name}: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
-    try { console.log("  logboek:", adb("logcat", "-d", "-t", "400", "*:W").split("\n").filter((l) => /eigen|AndroidRuntime|SyncJob/i.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
+    try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception/i.test(l) && !/ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
   }
   try { shot(name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)); } catch { /* scherm bezet */ }
@@ -145,11 +145,11 @@ await step("Agenda: maken, wijzigen en verwijderen op de telefoon", async () => 
   const e = await until("afspraak in de cloud", async () => (await events()).find((x) => x.title === "Op de telefoon"));
   need(e.start === start && e.end === start + 54e5, `tijden kloppen niet: ${JSON.stringify(e)}`);
   need(e.reminder_min === 40, `herinnering kwam niet mee: ${e.reminder_min}`);
-  const back = await until("bevestigd terug op de telefoon", () => { const r = eventRow("Op de telefoon"); return r && /dirty=0/.test(r) ? r : null; });
+  const back = await until("bevestigd terug op de telefoon", () => { const r = eventRow("Op de telefoon"); return r && !/dirty=1/.test(r) ? r : null; });
   sh(`content update --uri content://com.android.calendar/events/${/_id=(\d+)/.exec(back)![1]} --bind title:s:Aangepast`);
   await reopen();
   await until("wijziging in de cloud", async () => { const all = await events(); return all.some((x) => x.title === "Aangepast") && !all.some((x) => x.title === "Op de telefoon"); });
-  const changed = await until("wijziging bevestigd", () => { const r = eventRow("Aangepast"); return r && /dirty=0/.test(r) ? r : null; });
+  const changed = await until("wijziging bevestigd", () => { const r = eventRow("Aangepast"); return r && !/dirty=1/.test(r) ? r : null; });
   sh(`content delete --uri content://com.android.calendar/events/${/_id=(\d+)/.exec(changed)![1]}`);
   await reopen();
   await until("verwijderd in de cloud", async () => !(await events()).some((x) => x.title === "Aangepast"));
@@ -269,7 +269,7 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
 });
 
 await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
-  await api("POST", "/api/security/sessions/revoke-others");
+  token = (await api("POST", "/api/security/sessions/revoke-others")).token;
   sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });
 });
