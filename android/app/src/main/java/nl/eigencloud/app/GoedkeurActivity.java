@@ -57,7 +57,7 @@ public final class GoedkeurActivity extends Activity {
 
     private TextView tekst(String s, int sp, int kleur) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(Taal.t(this, s));
         t.setTextSize(sp);
         t.setTextColor(kleur);
         t.setPadding(0, 0, 0, dp(12));
@@ -72,21 +72,21 @@ public final class GoedkeurActivity extends Activity {
         TextView kop = tekst("Wil jij nu inloggen?", 26, donker);
         kop.setAccessibilityHeading(true);
         l.addView(kop);
-        l.addView(tekst(getIntent().getStringExtra("apparaat") + ", vanaf adres " + getIntent().getStringExtra("ip") + ". "
-                + (getIntent().getBooleanExtra("zelfde", false) ? "Dat is hetzelfde netwerk als deze telefoon." : "Dat is een ander netwerk dan deze telefoon."), 16, donker));
+        l.addView(tekst(getIntent().getStringExtra("apparaat") + ", " + Taal.t(this, "vanaf adres " + getIntent().getStringExtra("ip")) + ". "
+                + Taal.t(this, getIntent().getBooleanExtra("zelfde", false) ? "Dat is hetzelfde netwerk als deze telefoon." : "Dat is een ander netwerk dan deze telefoon."), 16, donker));
         l.addView(tekst("Typ het getal dat op dat scherm staat. Heeft iemand anders je een getal gegeven? Kies dan nee.", 16, zacht));
         getal = new EditText(this);
         getal.setInputType(InputType.TYPE_CLASS_NUMBER);
         getal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
         getal.setTextSize(36);
         getal.setGravity(Gravity.CENTER);
-        getal.setContentDescription("Getal op het andere scherm");
+        getal.setContentDescription(Taal.t(this, "Getal op het andere scherm"));
         l.addView(getal);
         fout = tekst("", 15, 0xffb3261e);
         fout.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         l.addView(fout);
         goed = new Button(this, null, android.R.attr.buttonStyle);
-        goed.setText("Goedkeuren");
+        goed.setText(Taal.t(this, "Goedkeuren"));
         goed.setAllCaps(false);
         goed.setEnabled(false);
         // Ligt er een ander venster overheen, dan telt een tik niet.
@@ -94,7 +94,7 @@ public final class GoedkeurActivity extends Activity {
         goed.setOnClickListener(v -> bevestig());
         l.addView(goed);
         nee = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        nee.setText("Nee, dit ben ik niet");
+        nee.setText(Taal.t(this, "Nee, dit ben ik niet"));
         nee.setAllCaps(false);
         nee.setOnClickListener(v -> stuur("nee", Json.obj(), "Geweigerd. Er is niemand ingelogd."));
         l.addView(nee);
@@ -131,7 +131,7 @@ public final class GoedkeurActivity extends Activity {
     private void mis(String uitleg) {
         if (isFinishing()) return;
         bezig(false);
-        fout.setText(uitleg);
+        fout.setText(Taal.t(this, uitleg));
     }
 
     private void stuur(String wat, Object body, String gelukt) {
@@ -153,7 +153,7 @@ public final class GoedkeurActivity extends Activity {
 
     private void klaar(String tekst) {
         if (isFinishing()) return;
-        Toast.makeText(this, tekst, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, Taal.t(this, tekst), Toast.LENGTH_LONG).show();
         finish();
     }
 }

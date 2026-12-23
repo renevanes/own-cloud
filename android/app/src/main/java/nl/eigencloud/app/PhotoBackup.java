@@ -191,8 +191,8 @@ final class PhotoBackup {
 
     private static void progress(Context c, int done, int total, String name) {
         Notification n = Notify.builder(c, Notify.BACKUP)
-                .setContentTitle("Back-up naar je eigen cloud")
-                .setContentText((done + 1) + " van " + total + (name != null ? " · " + name : ""))
+                .setContentTitle(Taal.t(c, "Back-up naar je eigen cloud"))
+                .setContentText(Taal.t(c, (done + 1) + " van " + total) + (name != null ? " · " + name : ""))
                 .setProgress(total, done, false)
                 .setOngoing(true).setOnlyAlertOnce(true)
                 .build();

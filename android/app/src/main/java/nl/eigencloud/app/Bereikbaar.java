@@ -49,9 +49,9 @@ final class Bereikbaar {
         Prefs.setNum(c, VORIGE, nu);
         if (Prefs.num(c, AAN) != 1 || !Prefs.flag(c, Prefs.NOTIFY) || !Storing.melden(sinds, nu, Prefs.num(c, GEMELD) == 1)) return;
         String belang = Prefs.str(c, BELANG), naam = Prefs.str(c, NAAM);
-        String tekst = "Sinds ongeveer " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(sinds)) + " geeft hij geen antwoord. Kijk bij je aanbieder of de server aan staat en of er nog tegoed is.";
-        Notification n = Notify.builder(c, Meldingen.kanaal(c, "cloud.storing", belang == null ? "gewoon" : belang, naam == null ? "Je cloud is niet bereikbaar" : naam))
-                .setContentTitle("Je cloud is niet bereikbaar").setContentText(tekst)
+        String tekst = Taal.t(c, "Sinds ongeveer " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(sinds)) + " geeft hij geen antwoord. Kijk bij je aanbieder of de server aan staat en of er nog tegoed is.");
+        Notification n = Notify.builder(c, Meldingen.kanaal(c, "cloud.storing", belang == null ? "gewoon" : belang, naam == null ? Taal.t(c, "Je cloud is niet bereikbaar") : naam))
+                .setContentTitle(Taal.t(c, "Je cloud is niet bereikbaar")).setContentText(tekst)
                 .setStyle(new Notification.BigTextStyle().bigText(tekst))
                 .setContentIntent(Notify.openApp(c, "#instellingen/bewaking", 6)).setAutoCancel(true).build();
         Notify.show(c, Notify.ID_DOWN, n);

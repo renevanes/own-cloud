@@ -8,6 +8,8 @@ import android.content.pm.PackageManager;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -73,24 +75,22 @@ final class WhatsNew {
     private static void dialog(Activity a, String title, List<Object> entries, boolean headers, boolean moreButton) {
         StringBuilder sb = new StringBuilder();
         for (Object e : entries) {
-            if (headers) sb.append(sb.length() > 0 ? "\n" : "").append("Versie ").append(Json.str(e, "version")).append(dateOf(e)).append('\n');
+            if (headers) sb.append(sb.length() > 0 ? "\n" : "").append(Taal.t(a, "Versie " + Json.str(e, "version"))).append(dateOf(a, e)).append('\n');
             for (Object line : Json.listAt(e, "changes")) sb.append("• ").append(line).append('\n');
         }
-        if (sb.length() == 0) sb.append("Geen wijzigingen bekend.");
+        if (sb.length() == 0) sb.append(Taal.t(a, "Geen wijzigingen bekend."));
         AlertDialog.Builder b = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle(title)
+                .setTitle(Taal.t(a, title))
                 .setMessage(sb.toString().trim())
-                .setPositiveButton("Fijn", null);
-        if (moreButton) b.setNeutralButton("Alle versies", (d, w) -> showAll(a));
+                .setPositiveButton(Taal.t(a, "Fijn"), null);
+        if (moreButton) b.setNeutralButton(Taal.t(a, "Alle versies"), (d, w) -> showAll(a));
         if (!a.isFinishing()) b.show();
     }
 
-    private static String dateOf(Object e) {
+    private static String dateOf(Context c, Object e) {
         String d = Json.str(e, "date");
         if (d == null || !d.matches("\\d{4}-\\d{2}-\\d{2}")) return "";
-        String[] p = d.split("-");
-        String[] months = {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"};
-        return " (" + Integer.parseInt(p[2]) + " " + months[Integer.parseInt(p[1]) - 1] + " " + p[0] + ")";
+        return " (" + LocalDate.parse(d).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Taal.van(c).streek)) + ")";
     }
 
     private static boolean freshInstall(Context c) {

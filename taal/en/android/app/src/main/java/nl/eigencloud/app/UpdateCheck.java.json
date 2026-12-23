@@ -1,0 +1,8 @@
+{
+ "Eigen Cloud wordt bijgewerkt naar versie {0}": "Eigen Cloud is being updated to version {0}",
+ "Er is een nieuwe versie van Eigen Cloud.": "There is a new version of Eigen Cloud.",
+ "Android vraagt één keer of Eigen Cloud updates mag installeren. Zet dat aan en kom terug; daarna gaat bijwerken vanzelf.": "Android asks once whether Eigen Cloud may install updates. Turn that on and come back; after that, updating happens by itself.",
+ "Nieuwe versie: {0}": "New version: {0}",
+ "Nieuwe versie wordt gedownload…": "Downloading new version…",
+ "Bijwerken lukte niet: {0}": "Updating failed: {0}"
+}

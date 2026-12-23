@@ -102,7 +102,7 @@ public final class OnPhoneActivity extends Activity {
     }
 
     private void event(Object detail) {
-        String js = "window.dispatchEvent(new CustomEvent('eigendevice',{detail:" + Json.stringify(detail) + "}))";
+        String js = "window.dispatchEvent(new CustomEvent('eigendevice',{detail:" + Json.stringify(Taal.van(this).antwoord(detail, false)) + "}))";
         main.post(() -> web.evaluateJavascript(js, null));
     }
 

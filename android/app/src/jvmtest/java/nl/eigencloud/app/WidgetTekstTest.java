@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 import nl.eigencloud.core.Json;
+import nl.eigencloud.core.Vertaler;
 
 /** Test van de tekst op de widgets (draait in android/kern-test.sh). Het is woensdag 23 december 2026, 14:00 in Amsterdam. */
 public final class WidgetTekstTest {
@@ -50,6 +51,14 @@ public final class WidgetTekstTest {
         is(w.oud(NU - UUR), null);
         is(w.oud(NU - 4 * UUR), "Van 10:00");
         is(w.oud(NU - 24 * UUR), "Van gisteren");
+
+        Vertaler en = Vertaler.van("{\"streek\":\"en-GB\",\"datum\":{},\"tekst\":{\"Gisteren\":\"Yesterday\",\"Morgen\":\"Tomorrow\",\"Van {0}\":\"From {0}\",\"Te laat, {0}\":\"Overdue, {0}\",\"{0} taken voor vandaag\":\"{0} tasks for today\",\"{0} open in totaal\":\"{0} open in total\",\"{0} tot {1}\":\"{0} to {1}\"}}");
+        WidgetTekst e = new WidgetTekst(NU, TimeZone.getTimeZone("Europe/Amsterdam"), true, en);
+        is(e.oud(NU - 24 * UUR), "From yesterday");
+        is(e.taken(t, Set.of()).get(0).onder, "Overdue, Sun 20 Dec");
+        is(e.taken(t, Set.of()).get(2).onder, "Tomorrow");
+        is(e.aantallen(t, 12).get(0).titel + ", " + e.aantallen(t, 12).get(0).onder, "2 tasks for today, 12 open in total");
+        is(e.agenda(Collections.singletonList(af(3, "Tandarts", NU + 2 * UUR, NU + 3 * UUR, false, 1)), Set.of(), false).get(0).onder, "16:00 to 17:00");
         System.out.println("PASS WidgetTekstTest");
     }
 }

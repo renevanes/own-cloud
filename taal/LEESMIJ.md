@@ -43,6 +43,11 @@ vanzelf goed. Voor de rest:
 De console (`src/console`, `web-console`) werkt hetzelfde. In de Android-app zitten de schermen al vertaald: `scripts/taal-app.ts`
 maakt ze bij het bouwen (`assets/www-en`), en `Taal.java` kiest. Daarom heeft het bouwen van de app ook `npm ci` nodig.
 
+**Java** (`android/app`, `android/core`): schrijf ook daar gewoon Nederlands. Java zoekt de zin terug vlak voordat hij in beeld komt
+(`Vertaler.java`, dezelfde regels als `berichten.ts`; `scripts/golden.ts` vergelijkt ze). Wat naar een scherm gaat (`event(…)`, een
+antwoord met `error`) gaat vanzelf goed. Zet om de rest `Taal.t(context, "…")`: een Toast, een venster, een melding, een widget.
+Nooit om iets van de gebruiker zelf, zoals een onderwerp. Namen van schermen en widgets staan in `res/values`; `values-en` wordt gemaakt.
+
 ## Een taal erbij
 
 1. Maak `taal/<code>/taal.json` met `{ "naam": "Deutsch", "streek": "de-DE" }` en zet de taal in `web/shared/talen.js`.

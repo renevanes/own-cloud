@@ -71,10 +71,10 @@ final class Widgets {
     static void vraag(Activity a, boolean agenda, boolean nu, Consumer<Boolean> antwoord, Runnable dicht) {
         int[] keuze = {nu ? 1 : 0};
         new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Wat mag iedereen op je scherm zien?")
-                .setSingleChoiceItems(new String[]{agenda ? "Titels en tijden" : "Je taken", agenda ? "Alleen tijden" : "Alleen aantallen"}, keuze[0], (d, w) -> keuze[0] = w)
-                .setPositiveButton("Klaar", (d, w) -> antwoord.accept(keuze[0] == 1))
-                .setNegativeButton("Annuleren", null)
+                .setTitle(Taal.t(a, "Wat mag iedereen op je scherm zien?"))
+                .setSingleChoiceItems(new String[]{Taal.t(a, agenda ? "Titels en tijden" : "Je taken"), Taal.t(a, agenda ? "Alleen tijden" : "Alleen aantallen")}, keuze[0], (d, w) -> keuze[0] = w)
+                .setPositiveButton(Taal.t(a, "Klaar"), (d, w) -> antwoord.accept(keuze[0] == 1))
+                .setNegativeButton(Taal.t(a, "Annuleren"), null)
                 .setOnDismissListener(d -> dicht.run())
                 .show();
     }
@@ -83,7 +83,7 @@ final class Widgets {
     static void erbij(Activity a, boolean agenda) {
         AppWidgetManager m = AppWidgetManager.getInstance(a);
         if (m == null || !m.isRequestPinAppWidgetSupported()) {
-            Toast.makeText(a, "Houd een lege plek op je beginscherm ingedrukt en kies Widgets, Eigen Cloud.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, Taal.t(a, "Houd een lege plek op je beginscherm ingedrukt en kies Widgets, Eigen Cloud."), Toast.LENGTH_LONG).show();
             return;
         }
         Class<?> soort = agenda ? AgendaWidget.class : TakenWidget.class;
@@ -246,7 +246,7 @@ final class Widgets {
 
     // ───────── Tekenen ─────────
 
-    private static WidgetTekst tekst(Context c) { return new WidgetTekst(System.currentTimeMillis(), TimeZone.getDefault(), DateFormat.is24HourFormat(c)); }
+    private static WidgetTekst tekst(Context c) { return new WidgetTekst(System.currentTimeMillis(), TimeZone.getDefault(), DateFormat.is24HourFormat(c), Taal.van(c)); }
 
     /** Alle widgets opnieuw tekenen uit wat op de telefoon staat, en de klok zetten op het volgende moment dat er iets verandert. */
     static void teken(Context c) {
@@ -279,13 +279,13 @@ final class Widgets {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         WidgetTekst w = tekst(c);
         String deel = agenda ? "#agenda" : "#taken";
-        v.setTextViewText(R.id.naam, agenda ? "Agenda" : "Taken");
+        v.setTextViewText(R.id.naam, Taal.t(c, agenda ? "Agenda" : "Taken"));
         v.setOnClickPendingIntent(R.id.kop, open(c, deel));
         v.setOnClickPendingIntent(R.id.leeg, open(c, deel));
         v.setOnClickPendingIntent(R.id.plus, open(c, "#vandaag")); // daar staat "snel toevoegen"
         v.removeAllViews(R.id.regels);
         long van = Prefs.num(c, VAN);
-        if (van == 0) return leeg(v, "Open Eigen Cloud om dit te vullen.");
+        if (van == 0) return leeg(v, Taal.t(c, "Open Eigen Cloud om dit te vullen."));
 
         Object t = lees(c, TAKEN);
         List<Object> items = agenda ? lijst(c, AGENDA) : Json.listAt(t, "items");
@@ -295,9 +295,9 @@ final class Widgets {
         // Wat er past: de kop is 48 hoog, een regel ook, of meer als je grotere letters hebt gekozen.
         int regel = Math.max(48, Math.round(8 + 36 * c.getResources().getConfiguration().fontScale));
         int n = Math.min(regels.size(), Math.max(1, (hoogte - 56) / regel));
-        String oud = w.oud(van), nog = totaal > n && (agenda || !besloten) ? "Nog " + (totaal - n) : null;
+        String oud = w.oud(van), nog = totaal > n && (agenda || !besloten) ? Taal.t(c, "Nog " + (totaal - n)) : null;
         v.setTextViewText(R.id.stand, oud != null ? oud : nog != null ? nog : "");
-        if (regels.isEmpty()) return leeg(v, agenda ? "Geen afspraken, de komende week." : "Niets te doen.");
+        if (regels.isEmpty()) return leeg(v, Taal.t(c, agenda ? "Geen afspraken, de komende week." : "Niets te doen."));
         v.setViewVisibility(R.id.leeg, View.GONE);
         v.setViewVisibility(R.id.regels, View.VISIBLE);
         for (WidgetTekst.Regel x : regels.subList(0, n)) v.addView(R.id.regels, regel(c, x, agenda, besloten));
@@ -319,7 +319,7 @@ final class Widgets {
         r.setOnClickPendingIntent(R.id.regel, open(c, x.link));
         if (agenda || besloten) { r.setInt(R.id.kleur, "setColorFilter", kleur(c, x.kleur)); return r; }
         r.setImageViewResource(R.id.vink, x.klaar ? R.drawable.widget_klaar : R.drawable.widget_open);
-        r.setContentDescription(R.id.vink, (x.klaar ? "Terugzetten: " : "Klaar: ") + x.titel);
+        r.setContentDescription(R.id.vink, Taal.t(c, x.klaar ? "Terugzetten" : "Klaar") + ": " + x.titel);
         if (x.klaar) r.setInt(R.id.titel, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG | Paint.ANTI_ALIAS_FLAG);
         Intent i = new Intent(c, TakenWidget.class).setAction(VINK).setData(Uri.fromParts("taak", x.id + ":" + x.datum, null));
         r.setOnClickPendingIntent(R.id.vink, PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -1,0 +1,5 @@
+{
+ "Een wijziging op de telefoon kon niet naar je cloud: {0}": "A change on the phone could not be sent to your cloud: {0}",
+ "Onverwacht antwoord van /api/contacts": "Unexpected response from /api/contacts",
+ "Contacten bijwerken op de telefoon mislukt: {0}": "Updating the contacts on the phone failed: {0}"
+}

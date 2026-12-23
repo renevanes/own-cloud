@@ -1,0 +1,14 @@
+{
+ "De vraag om in te loggen is verlopen.": "The sign-in request has expired.",
+ "Dat is hetzelfde netwerk als deze telefoon.": "That is the same network as this phone.",
+ "Dat is een ander netwerk dan deze telefoon.": "That is a different network from this phone.",
+ "Typ het getal dat op dat scherm staat. Heeft iemand anders je een getal gegeven? Kies dan nee.": "Type the number shown on that screen. Did someone else give you a number? Then choose no.",
+ "Getal op het andere scherm": "Number on the other screen",
+ "Goedkeuren": "Approve",
+ "Nee, dit ben ik niet": "No, this isn't me",
+ "Geweigerd. Er is niemand ingelogd.": "Denied. Nobody was signed in.",
+ "Goedgekeurd. Het andere scherm logt nu in.": "Approved. The other screen is signing in now.",
+ "Log eerst in de app in": "Sign in to the app first",
+ "Geen verbinding met je cloud. Probeer het opnieuw.": "No connection to your cloud. Please try again.",
+ "vanaf adres {0}": "from address {0}"
+}

@@ -1,0 +1,12 @@
+{
+ "Kies je account hier niet; vul je adres in": "Don't pick your account here; enter your address",
+ "Geen browser gevonden om Google te openen": "No browser found to open Google",
+ "Gmail-instellingen": "Gmail settings",
+ "Geen bestandskiezer gevonden": "No file picker found",
+ "Geen app om dit te openen. Kies Bewaren.": "No app to open this. Choose Save.",
+ "Bewaren kan hier niet": "Saving is not possible here",
+ "Kon niet schrijven": "Could not write",
+ "Bewaren mislukt: {0}": "Saving failed: {0}",
+ "Kon het bestand niet lezen": "Could not read the file",
+ "{0} is groter dan 25 MB; dat neemt Gmail niet aan": "{0} is larger than 25 MB; Gmail does not accept that"
+}

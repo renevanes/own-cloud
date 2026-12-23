@@ -41,12 +41,12 @@ final class OnPhoneStorage {
             if (n.equals("telefoon")) continue;
             long bytes = size(f);
             if (bytes == 0) continue;
-            out.add(part(label(n), bytes));
+            out.add(part(Taal.t(c, label(n)), bytes));
         }
         File db = c.getDatabasePath("x").getParentFile();
-        if (db != null && size(db) > 0) out.add(part("Databases (bijvoorbeeld een kopie van je mail)", size(db)));
+        if (db != null && size(db) > 0) out.add(part(Taal.t(c, "Databases (bijvoorbeeld een kopie van je mail)"), size(db)));
         long cache = size(c.getCacheDir());
-        if (cache > 0) out.add(part("Tijdelijke bestanden (updates en dergelijke)", cache));
+        if (cache > 0) out.add(part(Taal.t(c, "Tijdelijke bestanden (updates en dergelijke)"), cache));
         return out;
     }
 

@@ -141,7 +141,7 @@ public final class ConsoleActivity extends Activity {
     }
 
     private void reply(int id, int status, String body) {
-        main.post(() -> web.evaluateJavascript("window.__eigenReply(" + id + "," + status + "," + Json.quote(body) + ")", null));
+        main.post(() -> web.evaluateJavascript("window.__eigenReply(" + id + "," + status + "," + Json.quote(Taal.van(this).json(body, true)) + ")", null));
     }
 
     /** Wat de schermen van de console kunnen aanroepen (alleen vanaf de eigen pagina's van de app). */
@@ -229,7 +229,7 @@ public final class ConsoleActivity extends Activity {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm == null) return;
-                    ClipData clip = ClipData.newPlainText("Wachtwoord", text);
+                    ClipData clip = ClipData.newPlainText(Taal.t(ConsoleActivity.this, "Wachtwoord"), text);
                     android.os.PersistableBundle extras = new android.os.PersistableBundle();
                     extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
                     clip.getDescription().setExtras(extras);
@@ -340,8 +340,8 @@ public final class ConsoleActivity extends Activity {
     /** Herstelblad via Android-afdrukken (daar kun je ook "Opslaan als pdf" kiezen). */
     private void print() {
         final String html;
-        try { html = backend.recoverySheet(); } catch (SecurityException e) { return; }
-        printDocument("Herstelblad Eigen Cloud", html);
+        try { html = Taal.van(this).pagina(backend.recoverySheet()); } catch (SecurityException e) { return; }
+        printDocument(Taal.t(this, "Herstelblad Eigen Cloud"), html);
     }
 
     private void printDocument(String title, String html) {

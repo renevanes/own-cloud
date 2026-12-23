@@ -1,0 +1,19 @@
+{
+ "Geen toegang meer tot {0}": "No longer have access to {0}",
+ "{0} is niet te openen": "{0} cannot be opened",
+ "{0} staat niet op de telefoon zelf. Download het bestand eerst (bijvoorbeeld naar Downloads) en kies het daar.": "{0} is not on the phone itself. Download the file first (for example to Downloads) and choose it there.",
+ "Map voor de import maken lukt niet": "Could not create a folder for the import",
+ "Voortgang bewaren lukt niet": "Could not save the progress",
+ "Dit bestand": "This file",
+ "{0} is geen zip. Kies de .zip-bestanden van Google Takeout.": "{0} is not a zip. Choose the .zip files from Google Takeout.",
+ "Geen bestanden gekozen": "No files chosen",
+ "Pauzeren lukt niet": "Pausing failed",
+ "Je Takeout-bestanden doorzoeken…": "Searching your Takeout files…",
+ "Log in in de app": "Sign in to the app",
+ "Je cloud is nog niet bijgewerkt: de datum gaat mee, plaats, album en favoriet nog niet. Werk je cloud bij en importeer gerust opnieuw.": "Your cloud has not been updated yet: the date is included, but place, album and favourite are not. Update your cloud and feel free to import again.",
+ "Foto's uit Google naar je cloud": "Photos from Google to your cloud",
+ "Import gestopt": "Import stopped",
+ "Klaar met je foto's uit Google": "Done with your photos from Google",
+ "{0} nieuw, {1} stonden er al{2}": "{0} new, {1} were already there{2}",
+ "Even geduld": "Just a moment"
+}

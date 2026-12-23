@@ -1,0 +1,10 @@
+{
+ "Deze afspraak bestaat niet meer": "This event no longer exists",
+ "In deze agenda kun je geen afspraken maken": "You can't create events in this calendar",
+ "Opslaan in de agenda lukte niet": "Saving to the calendar failed",
+ "Deze keer wijzigen lukte niet": "Changing this occurrence failed",
+ "De agenda weigerde dit: {0}": "The calendar refused this: {0}",
+ "Deze keer verwijderen lukte niet": "Deleting this occurrence failed",
+ "In deze agenda kun je geen afspraken terugzetten": "You can't restore events to this calendar",
+ "Terugzetten lukte niet helemaal ({0} toegevoegd): {1}": "Restoring did not fully work ({0} added): {1}"
+}

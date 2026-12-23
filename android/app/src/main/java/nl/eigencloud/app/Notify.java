@@ -21,14 +21,14 @@ final class Notify {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         // Meldingen van je cloud hebben elk hun eigen kanaal (Meldingen); deze blijven over voor de app zelf.
         boolean nieuw = Meldingen.nieuw(c);
-        nm.createNotificationChannel(new NotificationChannel(MAIL, nieuw ? "Mail uit Gmail op deze telefoon" : "Nieuwe mail", NotificationManager.IMPORTANCE_DEFAULT));
-        nm.createNotificationChannel(new NotificationChannel(STATUS, nieuw ? "Fouten in de app" : "Gezondheid van je cloud", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(MAIL, Taal.t(c, nieuw ? "Mail uit Gmail op deze telefoon" : "Nieuwe mail"), NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(STATUS, Taal.t(c, nieuw ? "Fouten in de app" : "Gezondheid van je cloud"), NotificationManager.IMPORTANCE_DEFAULT));
         if (nieuw) nm.deleteNotificationChannel(TASKS);
-        else nm.createNotificationChannel(new NotificationChannel(TASKS, "Herinneringen van taken", NotificationManager.IMPORTANCE_HIGH));
-        NotificationChannel b = new NotificationChannel(BACKUP, "Foto-back-up", NotificationManager.IMPORTANCE_LOW);
+        else nm.createNotificationChannel(new NotificationChannel(TASKS, Taal.t(c, "Herinneringen van taken"), NotificationManager.IMPORTANCE_HIGH));
+        NotificationChannel b = new NotificationChannel(BACKUP, Taal.t(c, "Foto-back-up"), NotificationManager.IMPORTANCE_LOW);
         b.setShowBadge(false);
         nm.createNotificationChannel(b);
-        nm.createNotificationChannel(new NotificationChannel(UPDATE, "Nieuwe versie van de app", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(UPDATE, Taal.t(c, "Nieuwe versie van de app"), NotificationManager.IMPORTANCE_LOW));
     }
 
     static boolean allowed(Context c) {

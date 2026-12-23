@@ -1,0 +1,14 @@
+{
+ "Gebruik je {0}": "Use your {0}",
+ "Vingerafdruk instellen": "Set up fingerprint",
+ "Instellen mislukt: {0}": "Setup failed: {0}",
+ "Ontgrendelen mislukt; gebruik je {0}": "Unlocking failed; use your {0}",
+ "Er is een vingerafdruk bijgekomen. Ontgrendel één keer met je {0}.": "A fingerprint was added. Unlock once with your {0}.",
+ "Ontgrendelen mislukt: {0}": "Unlocking failed: {0}",
+ "wachtwoordzin": "passphrase",
+ "wachtwoord": "password",
+ "Voortaan ontgrendel je de beheerkluis hiermee": "From now on you unlock the management vault with this",
+ "Beheerkluis ontgrendelen": "Unlock management vault",
+ "Voortaan open je je kluis hiermee": "From now on you open your vault with this",
+ "Kluis openen": "Open vault"
+}

@@ -14,7 +14,7 @@ interface Woordenboek { heel: Map<string, string>; patronen: Patroon[]; datum: M
 
 const boeken = new Map<string, Woordenboek>();
 /** Namen van dagen en maanden die in een zin kunnen zijn ingevuld, kort en lang. */
-function datums(taal: string): Map<string, string> {
+export function datums(taal: string): Map<string, string> {
   const uit = new Map<string, string>(), namen = (s: string, o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(s, { ...o, timeZone: "UTC" }).formatToParts(d).find((p) => p.type === "weekday" || p.type === "month")?.value ?? "";
   for (const wijze of ["long", "short"] as const) for (let i = 0; i < 12; i++) {
     for (const [o, d] of [[{ weekday: wijze }, new Date(Date.UTC(2026, 0, 4 + i))], [{ month: wijze, day: "numeric" }, new Date(Date.UTC(2026, i, 5))]] as [Intl.DateTimeFormatOptions, Date][]) uit.set(namen("nl-NL", o, d), namen(streek(taal), o, d));
@@ -53,6 +53,9 @@ function waarde(taal: string, s: string, diep: number): string {
   return s.replace(kern, () => zoek(taal, kern, true, diep + 1));
 }
 
+/** "opslag gekoppeld": staat in de vertalingen als "Opslag gekoppeld". */
+const klein = (s?: string) => s && s[0].toLowerCase() + s.slice(1);
+
 /** `los`: ook korte teksten en patronen ("Naar {0}"). Alleen waar zeker geen gegevens van iemand staan. */
 function zoek(taal: string, s: string, los: boolean, diep: number): string {
   const w = woordenboek(taal), heel = w.heel.get(s);
@@ -64,7 +67,7 @@ function zoek(taal: string, s: string, los: boolean, diep: number): string {
     if (m) return p.naar.replace(/\{(\d+)\}/g, (_h, n) => waarde(taal, m[Number(n) + 1] ?? "", diep));
   }
   // Een opsomming in een ingevulde waarde: "voornaam, achternaam".
-  if (diep && !/[.!?]/.test(s) && s.includes(", ")) { const d = s.split(", ").map((x) => w.heel.get(x)); if (d.every((x) => x !== undefined)) return d.join(", "); }
+  if (diep && !/[.!?]/.test(s) && s.includes(", ")) { const d = s.split(", ").map((x) => w.heel.get(x) ?? klein(w.heel.get(x[0]?.toUpperCase() + x.slice(1)))); if (d.every((x) => x !== undefined)) return d.join(", "); }
   // Twee zinnen achter elkaar: elk apart.
   const delen = s.split(/((?<=[.;:!?])\s+|\n+| · )/);
   return delen.length > 1 ? delen.map((d, i) => (i % 2 ? d : zoek(taal, d, los, diep + 1))).join("") : s;
