@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.104",
+    "date": "2026-12-23",
+    "changes": [
+      "De webserver van je cloud en het gereedschap waarmee de app gemaakt wordt zijn bijgewerkt"
+    ]
+  },
+  {
     "version": "1.103",
     "date": "2026-12-23",
     "changes": [
