@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
-import { db, setSetting } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
+import { sinceDays } from "../mail/ophalen.js";
 import { keepMailOut } from "../mail/slot.js";
 import {
   cleanPassword, enableSendViaGmail, friendlyError, gmailConfig, gmailHooks, isRunning, kickGmail, maskCalendarUrl,
-  pruneCalendars, readStatus, restoreSendSettings, testConnection, validCalendarUrl, type FollowedCalendar, type GmailMode,
+  pruneCalendars, readStatus, restoreSendSettings, testConnection, validCalendarUrl, START_DAYS, type FollowedCalendar, type GmailMode, type GmailScope,
 } from "./sync.js";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
@@ -17,11 +18,22 @@ interface PutBody {
   calendars?: FollowedCalendar[];
   copySent?: boolean;
   copyToInbox?: boolean;
+  scope?: { days: number; label: string };
+}
+
+/** De keuze uit het scherm; de begindag schuift niet mee zolang je dezelfde periode houdt. */
+function chosenScope(b: { days: number; label: string }, cur: GmailScope): GmailScope {
+  const label = b.label.trim();
+  if (cur.days === b.days) return { ...cur, label };
+  return { days: b.days, since: b.days ? sinceDays(b.days) : null, label };
 }
 
 function view() {
   const c = gmailConfig();
+  // Nog nooit gekozen en nog niets opgehaald: stel voor om klein te beginnen.
+  const fresh = getSetting("gmail_scope") === undefined && getSetting("gmail_imap_state") === undefined && c.mode !== "naast";
   return {
+    scope: fresh ? { days: START_DAYS, since: null, label: "" } : c.scope,
     mode: c.mode,
     address: c.address,
     hasPassword: !!c.password,
@@ -84,6 +96,9 @@ export function gmailRoutes(app: FastifyInstance) {
         setSetting("gmail_vangnet_start", String(max));
         setSetting("gmail_vangnet_last", String(max));
       }
+      // Een ander Gmail-adres: de voortgang van het vorige postvak telt niet.
+      if (cur.address && address !== cur.address) db.prepare("DELETE FROM settings WHERE key = 'gmail_imap_state'").run();
+      if (b.scope) setSetting("gmail_scope", JSON.stringify(chosenScope(b.scope, cur.scope)));
       setSetting("gmail_mode", mode);
       setSetting("gmail_address", address);
       if (password) setSetting("gmail_password", password);
@@ -104,14 +119,14 @@ export function gmailRoutes(app: FastifyInstance) {
     return view();
   });
 
-  app.post<{ Body: { address?: string; password?: string } }>("/api/gmail/test", async (req, reply) => {
+  app.post<{ Body: { address?: string; password?: string; scope?: { days: number; label: string } } }>("/api/gmail/test", async (req, reply) => {
     const cur = gmailConfig();
     const address = (req.body?.address || cur.address).trim().toLowerCase();
     const password = req.body?.password ? cleanPassword(req.body.password) : cur.password;
     if (!address || !EMAIL.test(address)) return reply.code(400).send({ error: "Vul eerst je Gmail-adres in" });
     if (!password) return reply.code(400).send({ error: "Vul eerst een app-wachtwoord in" });
     try {
-      return await testConnection(address, password);
+      return await testConnection(address, password, req.body?.scope ? chosenScope(req.body.scope, cur.scope) : cur.scope);
     } catch (e) {
       return reply.code(400).send({ ok: false, error: friendlyError(e) });
     }

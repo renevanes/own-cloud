@@ -25,6 +25,7 @@ import { isNotLeader } from "./fence.js";
 import * as health from "../health.js";
 import { place, role } from "./places.js";
 import { gmailHooks, tickGmail } from "../gmail/sync.js";
+import { tickKopie } from "../mail/kopie.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
@@ -373,6 +374,7 @@ export class ClusterService {
     }
     // Gmail-koppeling: elke minuut een ronde, zonder de lus op te houden (tickGmail wacht nergens op).
     if (this.due("gmail", 60_000) && this.getSetting("gmail_mode") && this.getSetting("gmail_mode") !== "uit") tickGmail();
+    if (this.due("mailkopie", 60_000)) tickKopie();
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
     if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));

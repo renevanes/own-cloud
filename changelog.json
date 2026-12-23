@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.75",
+    "date": "2026-12-23",
+    "changes": [
+      "Kopieer ook je mail van Microsoft, iCloud, Yahoo, KPN, Ziggo, Fastmail, GMX en andere aanbieders naar je cloud. In je andere postvak verandert er niets. Je vindt het bij Meer, Geavanceerd, Andere mail kopiëren",
+      "Gmail: kies hoe ver terug je mail meekomt en eventueel één label, zodat je klein kunt beginnen. De nieuwste mail komt eerst"
+    ]
+  },
+  {
+    "version": "1.74",
+    "date": "2026-12-23",
+    "changes": [
+      "Je cloud zet voortaan ook de firewall van UpCloud voor je server: alleen de deuren die je cloud nodig heeft, staan open.",
+      "Nieuwe servers krijgen een versleutelde schijf, installeren hun beveiligingsupdates zelf en laten niemand op afstand inloggen.",
+      "De app draait op nieuwe servers zonder beheerdersrechten, zodat een fout in de app niet de hele server opent."
+    ]
+  },
+  {
     "version": "1.73",
     "date": "2026-12-23",
     "changes": [
