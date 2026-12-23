@@ -176,6 +176,100 @@
       "pricePerGbMonth": null
     },
     {
+      "id": "aws",
+      "name": "Amazon S3",
+      "owner": "Amazon (Verenigde Staten)",
+      "home": "US",
+      "regions": [
+        {
+          "id": "eu-central-1",
+          "label": "Frankfurt",
+          "country": "DE",
+          "endpoint": "https://s3.eu-central-1.amazonaws.com"
+        },
+        {
+          "id": "eu-west-1",
+          "label": "Dublin",
+          "country": "IE",
+          "endpoint": "https://s3.eu-west-1.amazonaws.com"
+        },
+        {
+          "id": "eu-west-3",
+          "label": "Parijs",
+          "country": "FR",
+          "endpoint": "https://s3.eu-west-3.amazonaws.com"
+        },
+        {
+          "id": "eu-north-1",
+          "label": "Stockholm",
+          "country": "SE",
+          "endpoint": "https://s3.eu-north-1.amazonaws.com"
+        }
+      ],
+      "help": "AWS-console → IAM → Gebruikers → je gebruiker (met het beleid AmazonS3FullAccess) → Beveiligingsreferenties → Toegangssleutel maken. Dezelfde sleutel als voor de servers mag ook.",
+      "signupUrl": "https://aws.amazon.com/",
+      "pricePerGbMonth": null
+    },
+    {
+      "id": "google",
+      "name": "Google Cloud Storage",
+      "owner": "Google (Verenigde Staten)",
+      "home": "US",
+      "regions": [
+        {
+          "id": "europe-west4",
+          "label": "Eemshaven",
+          "country": "NL",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-west1",
+          "label": "Saint-Ghislain",
+          "country": "BE",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-west3",
+          "label": "Frankfurt",
+          "country": "DE",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-west9",
+          "label": "Parijs",
+          "country": "FR",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-north1",
+          "label": "Hamina",
+          "country": "FI",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-central2",
+          "label": "Warschau",
+          "country": "PL",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-west8",
+          "label": "Milaan",
+          "country": "IT",
+          "endpoint": "https://storage.googleapis.com"
+        },
+        {
+          "id": "europe-southwest1",
+          "label": "Madrid",
+          "country": "ES",
+          "endpoint": "https://storage.googleapis.com"
+        }
+      ],
+      "help": "Google Cloud-console → Cloud Storage → Instellingen → Interoperabiliteit → sleutel maken voor een serviceaccount met de rol Opslagbeheerder (Storage Admin). Je krijgt een toegangssleutel (begint met GOOG) en een geheim.",
+      "signupUrl": "https://cloud.google.com/",
+      "pricePerGbMonth": null
+    },
+    {
       "id": "custom",
       "name": "Eigen opslag (NAS, MinIO, Garage)",
       "owner": "Jijzelf",
@@ -444,6 +538,225 @@
       ],
       "signupUrl": "https://www.ovhcloud.com/nl/public-cloud/",
       "keyHelp": "Maak een Public Cloud-project (het project-ID staat bovenaan in het project). Maak daarna op https://eu.api.ovh.com/createToken/ een sleutel met de rechten GET/POST/DELETE op /cloud/project/* en, voor DNS, op /domain/zone/*. Je krijgt een application key, application secret en consumer key."
+    },
+    {
+      "id": "aws",
+      "name": "Amazon Web Services",
+      "owner": "Amazon (Verenigde Staten)",
+      "home": "US",
+      "regions": [
+        {
+          "id": "eu-central-1",
+          "label": "Frankfurt",
+          "country": "DE",
+          "city": "Frankfurt"
+        },
+        {
+          "id": "eu-west-1",
+          "label": "Dublin",
+          "country": "IE",
+          "city": "Dublin"
+        },
+        {
+          "id": "eu-west-3",
+          "label": "Parijs",
+          "country": "FR",
+          "city": "Parijs"
+        },
+        {
+          "id": "eu-north-1",
+          "label": "Stockholm",
+          "country": "SE",
+          "city": "Stockholm"
+        }
+      ],
+      "fields": [
+        {
+          "key": "accessKey",
+          "label": "Toegangssleutel (begint met AKIA)"
+        },
+        {
+          "key": "secretKey",
+          "label": "Geheime sleutel",
+          "secret": true
+        }
+      ],
+      "signupUrl": "https://aws.amazon.com/",
+      "keyHelp": "AWS-console → IAM → Gebruikers → gebruiker maken met het beleid AmazonEC2FullAccess (en AmazonS3FullAccess voor opslag). Daarna bij die gebruiker: Beveiligingsreferenties → Toegangssleutel maken. Gebruik nooit de sleutel van het hoofdaccount."
+    },
+    {
+      "id": "azure",
+      "name": "Microsoft Azure",
+      "owner": "Microsoft (Verenigde Staten)",
+      "home": "US",
+      "regions": [
+        {
+          "id": "westeurope",
+          "label": "Nederland (West Europe)",
+          "country": "NL",
+          "city": "Noord-Holland"
+        },
+        {
+          "id": "belgiumcentral",
+          "label": "Brussel",
+          "country": "BE",
+          "city": "Brussel"
+        },
+        {
+          "id": "germanywestcentral",
+          "label": "Frankfurt",
+          "country": "DE",
+          "city": "Frankfurt"
+        },
+        {
+          "id": "francecentral",
+          "label": "Parijs",
+          "country": "FR",
+          "city": "Parijs"
+        },
+        {
+          "id": "northeurope",
+          "label": "Ierland (North Europe)",
+          "country": "IE",
+          "city": "Dublin"
+        },
+        {
+          "id": "swedencentral",
+          "label": "Gävle",
+          "country": "SE",
+          "city": "Gävle"
+        },
+        {
+          "id": "denmarkeast",
+          "label": "Kopenhagen",
+          "country": "DK",
+          "city": "Kopenhagen"
+        },
+        {
+          "id": "polandcentral",
+          "label": "Warschau",
+          "country": "PL",
+          "city": "Warschau"
+        },
+        {
+          "id": "austriaeast",
+          "label": "Wenen",
+          "country": "AT",
+          "city": "Wenen"
+        },
+        {
+          "id": "italynorth",
+          "label": "Milaan",
+          "country": "IT",
+          "city": "Milaan"
+        },
+        {
+          "id": "spaincentral",
+          "label": "Madrid",
+          "country": "ES",
+          "city": "Madrid"
+        }
+      ],
+      "fields": [
+        {
+          "key": "tenantId",
+          "label": "Tenant-ID (map-ID)"
+        },
+        {
+          "key": "clientId",
+          "label": "Client-ID (toepassings-ID)"
+        },
+        {
+          "key": "clientSecret",
+          "label": "Clientgeheim (de waarde)",
+          "secret": true,
+          "help": "Verloopt na hooguit twee jaar. Zet de datum in je agenda: daarna kan je cloud geen servers meer maken tot je een nieuw geheim invult."
+        },
+        {
+          "key": "subscriptionId",
+          "label": "Abonnements-ID"
+        }
+      ],
+      "signupUrl": "https://azure.microsoft.com/",
+      "keyHelp": "Azure-portal → Microsoft Entra ID → App-registraties → nieuwe registratie. Daar staan de client-ID en tenant-ID; maak bij Certificaten en geheimen een clientgeheim. Geef de app daarna bij Abonnementen → je abonnement → Toegangsbeheer (IAM) de rol Inzender (Contributor). Opslag heeft Azure niet in een vorm die Eigen Cloud kan gebruiken; kies daarvoor een andere aanbieder."
+    },
+    {
+      "id": "google",
+      "name": "Google Cloud",
+      "owner": "Google (Verenigde Staten)",
+      "home": "US",
+      "regions": [
+        {
+          "id": "europe-west4-a",
+          "label": "Eemshaven a",
+          "country": "NL",
+          "city": "Eemshaven"
+        },
+        {
+          "id": "europe-west4-b",
+          "label": "Eemshaven b",
+          "country": "NL",
+          "city": "Eemshaven"
+        },
+        {
+          "id": "europe-west4-c",
+          "label": "Eemshaven c",
+          "country": "NL",
+          "city": "Eemshaven"
+        },
+        {
+          "id": "europe-west1-b",
+          "label": "Saint-Ghislain",
+          "country": "BE",
+          "city": "Saint-Ghislain"
+        },
+        {
+          "id": "europe-west3-a",
+          "label": "Frankfurt",
+          "country": "DE",
+          "city": "Frankfurt"
+        },
+        {
+          "id": "europe-west9-a",
+          "label": "Parijs",
+          "country": "FR",
+          "city": "Parijs"
+        },
+        {
+          "id": "europe-north1-a",
+          "label": "Hamina",
+          "country": "FI",
+          "city": "Hamina"
+        },
+        {
+          "id": "europe-central2-a",
+          "label": "Warschau",
+          "country": "PL",
+          "city": "Warschau"
+        },
+        {
+          "id": "europe-west8-a",
+          "label": "Milaan",
+          "country": "IT",
+          "city": "Milaan"
+        },
+        {
+          "id": "europe-southwest1-a",
+          "label": "Madrid",
+          "country": "ES",
+          "city": "Madrid"
+        }
+      ],
+      "fields": [
+        {
+          "key": "serviceAccount",
+          "label": "Inhoud van het sleutelbestand (JSON)",
+          "secret": true,
+          "placeholder": "{ \"type\": \"service_account\", … }"
+        }
+      ],
+      "signupUrl": "https://cloud.google.com/",
+      "keyHelp": "Google Cloud-console → zet bij API's en services de Compute Engine API aan. Daarna IAM en beheer → Serviceaccounts → account maken met de rol Compute-beheerder (Compute Admin) → Sleutels → Sleutel toevoegen → JSON. Open het gedownloade bestand en plak de hele inhoud hieronder."
     }
   ],
   "dns": [
@@ -709,6 +1022,87 @@
         "servers": true,
         "storage": true,
         "dns": true,
+        "quick": false
+      }
+    },
+    {
+      "id": "aws",
+      "name": "Amazon Web Services",
+      "owner": "Amazon (Verenigde Staten)",
+      "home": "US",
+      "signupUrl": "https://aws.amazon.com/",
+      "keyHelp": "AWS-console → IAM → Gebruikers → gebruiker maken met het beleid AmazonEC2FullAccess (en AmazonS3FullAccess voor opslag). Daarna bij die gebruiker: Beveiligingsreferenties → Toegangssleutel maken. Gebruik nooit de sleutel van het hoofdaccount.",
+      "fields": [
+        {
+          "key": "accessKey",
+          "label": "Toegangssleutel (begint met AKIA)"
+        },
+        {
+          "key": "secretKey",
+          "label": "Geheime sleutel",
+          "secret": true
+        }
+      ],
+      "capabilities": {
+        "servers": true,
+        "storage": true,
+        "dns": false,
+        "quick": false
+      }
+    },
+    {
+      "id": "azure",
+      "name": "Microsoft Azure",
+      "owner": "Microsoft (Verenigde Staten)",
+      "home": "US",
+      "signupUrl": "https://azure.microsoft.com/",
+      "keyHelp": "Azure-portal → Microsoft Entra ID → App-registraties → nieuwe registratie. Daar staan de client-ID en tenant-ID; maak bij Certificaten en geheimen een clientgeheim. Geef de app daarna bij Abonnementen → je abonnement → Toegangsbeheer (IAM) de rol Inzender (Contributor). Opslag heeft Azure niet in een vorm die Eigen Cloud kan gebruiken; kies daarvoor een andere aanbieder.",
+      "fields": [
+        {
+          "key": "tenantId",
+          "label": "Tenant-ID (map-ID)"
+        },
+        {
+          "key": "clientId",
+          "label": "Client-ID (toepassings-ID)"
+        },
+        {
+          "key": "clientSecret",
+          "label": "Clientgeheim (de waarde)",
+          "secret": true,
+          "help": "Verloopt na hooguit twee jaar. Zet de datum in je agenda: daarna kan je cloud geen servers meer maken tot je een nieuw geheim invult."
+        },
+        {
+          "key": "subscriptionId",
+          "label": "Abonnements-ID"
+        }
+      ],
+      "capabilities": {
+        "servers": true,
+        "storage": false,
+        "dns": false,
+        "quick": false
+      }
+    },
+    {
+      "id": "google",
+      "name": "Google Cloud",
+      "owner": "Google (Verenigde Staten)",
+      "home": "US",
+      "signupUrl": "https://cloud.google.com/",
+      "keyHelp": "Google Cloud-console → zet bij API's en services de Compute Engine API aan. Daarna IAM en beheer → Serviceaccounts → account maken met de rol Compute-beheerder (Compute Admin) → Sleutels → Sleutel toevoegen → JSON. Open het gedownloade bestand en plak de hele inhoud hieronder.",
+      "fields": [
+        {
+          "key": "serviceAccount",
+          "label": "Inhoud van het sleutelbestand (JSON)",
+          "secret": true,
+          "placeholder": "{ \"type\": \"service_account\", … }"
+        }
+      ],
+      "capabilities": {
+        "servers": true,
+        "storage": true,
+        "dns": false,
         "quick": false
       }
     },

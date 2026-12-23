@@ -622,9 +622,19 @@ public class AdaptersTest {
         for (Map<String, Object> o : cat.serverOffers()) servers.add(Json.str(o, "id"));
         for (Map<String, Object> o : cat.dnsOffers()) dns.add(Json.str(o, "id") + ":" + Json.str(o, "sharesKeyWith"));
         for (Map<String, Object> o : cat.storeOffers()) stores.add(Json.str(o, "id"));
-        T.eq("[scaleway, hetzner, upcloud, exoscale, ovh]", servers.toString(), "server offers");
+        T.eq("[scaleway, hetzner, upcloud, exoscale, ovh, aws, azure, google]", servers.toString(), "server offers");
         T.eq("[desec:null, scaleway:scaleway, hetzner:hetzner, exoscale:exoscale, ovh:ovh, openprovider:null]", dns.toString(), "DNS offers");
-        T.eq("[scaleway, hetzner, upcloud, exoscale, ovh, custom]", stores.toString(), "store offers");
+        T.eq("[scaleway, hetzner, upcloud, exoscale, ovh, aws, google, custom]", stores.toString(), "store offers");
+        // Region lists of the Java adapters: the same regions and countries as the console.
+        for (Object[] x : new Object[][] {{"azure", AzureProvider.REGIONS}, {"google", GoogleProvider.ZONES}}) {
+            Map<String, Object> want = Json.obj();
+            for (Object r : Json.listAt(cat.serverOffer((String) x[0]), "regions")) want.put(Json.str(r, "id"), Json.str(r, "country"));
+            T.eq(Json.stringify(want), Json.stringify(x[1]), x[0] + ": regions");
+        }
+        for (Object r : Json.listAt(cat.serverOffer("aws"), "regions")) {
+            T.check(AwsProvider.REGIONS.contains(Json.str(r, "id")), "aws: region " + Json.str(r, "id"));
+            T.eq(Json.str(r, "country"), new AwsProvider(Json.obj()).country(Json.str(r, "id")), "aws: country " + Json.str(r, "id"));
+        }
         T.eq("API-sleutel (begint met EXO)", Catalog.fields(cat.serverOffer("exoscale")).get(0).label, "field label");
         T.check(Catalog.fields(cat.serverOffer("ovh")).get(2).secret, "OVH consumer key is secret");
         T.check(!cat.isSecretField("ovh", "appKey") && cat.isSecretField("ovh", "consumerKey") && cat.isSecretField("exoscale", "apiSecret") && !cat.isSecretField("scaleway", "projectId"), "isSecretField from the field definitions");

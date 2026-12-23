@@ -1167,7 +1167,7 @@ async function stepServers() {
   const { presets, chosen } = await api("/api/presets");
   root.innerHTML = wizardShell("servers", `
     <h1>Servers</h1>
-    <p class="lead">Koppel één of meer Europese aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
+    <p class="lead">Koppel één of meer aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
     <h2 class="alleen-tel">Aanbieders koppelen</h2>
     <ul class="items">${offers.map((o) => `<li><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
       <b>${esc(o.name)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>

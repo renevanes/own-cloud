@@ -4,9 +4,11 @@
  *
  *   UPCLOUD_TOKEN=… npm run live-server -- upcloud [regio]
  *   HCLOUD_TOKEN=…  npm run live-server -- hetzner [regio]
+ *   (ook aws, azure en google; variabelen zoals in scripts/live-check.ts)
  *
  * Stappen: oude testservers (label cluster=live-test) opruimen → kleinste formaat kiezen → server maken met dezelfde
- * code als de console (adapter.create) → wachten tot hij opstart (poort 22 bereikbaar) → weghalen (adapter.destroy) →
+ * code als de console (adapter.create) → wachten tot hij opstart (poort 22; bij AWS, Azure en Google staat die dicht en start
+ * het opstartscript een lege webserver op poort 80) → weghalen (adapter.destroy) →
  * controleren dat hij weg is. Weghalen gebeurt altijd, ook als een stap misgaat. Geheimen worden nooit afgedrukt.
  * Draait ook als GitHub Action "Live-test bij een aanbieder" (.github/workflows/live-test.yml).
  */
@@ -18,6 +20,9 @@ const env = (k: string) => process.env[k]?.trim() || "";
 const fieldsFor: Record<string, () => Record<string, string> | null> = {
   upcloud: () => env("UPCLOUD_TOKEN") ? { token: env("UPCLOUD_TOKEN") } : null,
   hetzner: () => env("HCLOUD_TOKEN") ? { token: env("HCLOUD_TOKEN") } : null,
+  aws: () => env("AWS_ACCESS_KEY_ID") ? { accessKey: env("AWS_ACCESS_KEY_ID"), secretKey: env("AWS_SECRET_ACCESS_KEY") } : null,
+  azure: () => env("AZURE_CLIENT_ID") ? { tenantId: env("AZURE_TENANT_ID"), clientId: env("AZURE_CLIENT_ID"), clientSecret: env("AZURE_CLIENT_SECRET"), subscriptionId: env("AZURE_SUBSCRIPTION_ID") } : null,
+  google: () => env("GOOGLE_SERVICE_ACCOUNT") ? { serviceAccount: env("GOOGLE_SERVICE_ACCOUNT") } : null,
 };
 const CLUSTER = "live-test";
 const t0 = Date.now();
@@ -33,9 +38,13 @@ if (!adapter?.servers || !fields) {
 }
 const region = process.argv[3] || adapter.servers.regions[0].id;
 
-function port22(ip: string, ms = 4000): Promise<boolean> {
+/** Welke poort laat zien dat de server draait. */
+const PORT = ["aws", "azure", "google"].includes(id) ? 80 : 22;
+const SCRIPT = PORT === 80 ? "systemd-run --unit=live-test python3 -m http.server 80 --directory /var/empty" : "echo eigen-cloud-live-test";
+
+function reachable(ip: string, ms = 4000): Promise<boolean> {
   return new Promise((res) => {
-    const s = net.connect({ host: ip, port: 22, timeout: ms });
+    const s = net.connect({ host: ip, port: PORT, timeout: ms });
     s.once("connect", () => { s.destroy(); res(true); });
     s.once("timeout", () => { s.destroy(); res(false); });
     s.once("error", () => res(false));
@@ -58,7 +67,7 @@ try {
   const size = sizes[0].size;
   log(`${adapter.name}: server maken in ${region}, formaat ${size} (${sizes[0].label})`);
   const node = "n" + Date.now().toString(36);
-  const info = await p.create({ cluster: CLUSTER, nodeId: node, kind: "witness", region, size, userData: "#cloud-config\nruncmd:\n  - echo eigen-cloud-live-test\n" });
+  const info = await p.create({ cluster: CLUSTER, nodeId: node, kind: "witness", region, size, userData: `#cloud-config\nruncmd:\n  - mkdir -p /var/empty\n  - ${SCRIPT}\n` });
   serverId = info.serverId;
   log(`✓ Aangemaakt: IPv4 ${info.ipv4 ?? "nog geen"}, IPv6 ${info.ipv6 ? "ja" : "nee"}, land ${info.country ?? "?"}`);
   if (!info.ipv4) { ok = false; log("✗ Geen publiek IPv4-adres gekregen"); }
@@ -67,8 +76,8 @@ try {
   if (!listed) ok = false;
   if (info.ipv4) {
     let up = false;
-    for (let i = 0; i < 60 && !up; i++) { up = await port22(info.ipv4); if (!up) await sleep(5000); }
-    log(`${up ? "✓ Opgestart (SSH-poort bereikbaar)" : "✗ Na 5 minuten nog niet bereikbaar op poort 22"}`);
+    for (let i = 0; i < 60 && !up; i++) { up = await reachable(info.ipv4); if (!up) await sleep(5000); }
+    log(`${up ? "✓ Opgestart" : "✗ Na 5 minuten nog niet bereikbaar"} (poort ${PORT})`);
     if (!up) ok = false;
   }
 } catch (e) {

@@ -13,6 +13,9 @@
  *   UPCLOUD_TOKEN  of  UPCLOUD_USERNAME + UPCLOUD_PASSWORD   UpCloud
  *   EXOSCALE_KEY, EXOSCALE_SECRET                  Exoscale (servers en DNS)
  *   OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY [, OVH_PROJECT]   OVHcloud (servers met OVH_PROJECT, en DNS)
+ *   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY       Amazon Web Services (servers)
+ *   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_SUBSCRIPTION_ID   Microsoft Azure (servers)
+ *   GOOGLE_SERVICE_ACCOUNT                         Google Cloud: inhoud van het sleutelbestand (servers)
  *   DESEC_TOKEN                                    deSEC (DNS)
  *   DOMAIN                                         zone voor de DNS-controles (anders alleen "zones bekijken")
  *   S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY [, S3_REGION, S3_BUCKET]   een S3-opslag (elke aanbieder)
@@ -32,6 +35,9 @@ const accounts: Record<string, () => Record<string, string> | null> = {
   upcloud: () => env("UPCLOUD_TOKEN") ? { token: env("UPCLOUD_TOKEN") } : env("UPCLOUD_USERNAME") ? { username: env("UPCLOUD_USERNAME"), password: env("UPCLOUD_PASSWORD") } : null,
   exoscale: () => env("EXOSCALE_KEY") ? { apiKey: env("EXOSCALE_KEY"), apiSecret: env("EXOSCALE_SECRET") } : null,
   ovh: () => env("OVH_APP_KEY") ? { appKey: env("OVH_APP_KEY"), appSecret: env("OVH_APP_SECRET"), consumerKey: env("OVH_CONSUMER_KEY"), projectId: env("OVH_PROJECT") } : null,
+  aws: () => env("AWS_ACCESS_KEY_ID") ? { accessKey: env("AWS_ACCESS_KEY_ID"), secretKey: env("AWS_SECRET_ACCESS_KEY") } : null,
+  azure: () => env("AZURE_CLIENT_ID") ? { tenantId: env("AZURE_TENANT_ID"), clientId: env("AZURE_CLIENT_ID"), clientSecret: env("AZURE_CLIENT_SECRET"), subscriptionId: env("AZURE_SUBSCRIPTION_ID") } : null,
+  google: () => env("GOOGLE_SERVICE_ACCOUNT") ? { serviceAccount: env("GOOGLE_SERVICE_ACCOUNT") } : null,
   desec: () => env("DESEC_TOKEN") ? { token: env("DESEC_TOKEN") } : null,
 };
 

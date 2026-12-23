@@ -7,7 +7,7 @@ Dit bestand is voor iedereen die hier code wijzigt: Claude, OpenAI Codex, andere
 ## Wat dit is
 
 Eigen Cloud: mail, agenda en foto's in eigen beheer (vervanger van Gmail/Google Agenda/Google Foto's), verspreid over
-Europese aanbieders. Onderdelen: de cloud zelf (`src/`, Node 22 + TypeScript + Fastify, SQLite met replicatie), de
+aanbieders in Europa. Onderdelen: de cloud zelf (`src/`, Node 22 + TypeScript + Fastify, SQLite met replicatie), de
 beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbieders (`src/broker` + `web-dienst/`),
 de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de
 Java-kern `android/core` doet in de app hetzelfde als de console in TypeScript). Achtergrond: README.md, ROLLEN.md,
