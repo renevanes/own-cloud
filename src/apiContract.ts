@@ -62,7 +62,7 @@ export function installApiSchemas(app: FastifyInstance) {
       const denied = await requireOwner(req, reply);
       if (denied) return denied;
     }
-    if (/^\/api\/(mail\/messages|mail\/attachments|photos|albums|events|calendars|users)\/:id(?:\/|$)/.test(path)) {
+    if (/^\/api\/(mail\/messages|mail\/attachments|photos|albums|events|calendars|users|bestanden)\/:id(?:\/|$)/.test(path)) {
       const id = (req.params as { id?: unknown }).id;
       if (!/^\d+$/.test(String(id)) || !Number.isSafeInteger(Number(id)) || Number(id) < 1) return reply.code(400).send({ error: "Ongeldig nummer" });
     }

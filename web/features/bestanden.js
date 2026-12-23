@@ -1,0 +1,245 @@
+import { icoon } from "/shared/iconen.js";
+import { bytes, datumTijd } from "/shared/weergave.js";
+import { phoneScreen } from "./fold.js";
+
+/** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
+export function createBestanden({ api, esc }) {
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
+  const st = { map: null, trash: false, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
+  let turn = 0;
+
+  // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 340) / 58))) : 100);
+  const url = (f, download) => `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
+  const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
+  const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+  const size = (n) => (n < 1000 ? `${n} byte${n === 1 ? "" : "s"}` : bytes(n));
+  const go = (map) => { const to = "#bestanden" + (map ? "/" + map : ""); if (location.hash === to) show(map); else location.hash = to; };
+  const say = (text) => { note.hidden = !text; note.textContent = text ?? ""; };
+
+  async function load() {
+    const mine = ++turn, p = new URLSearchParams({ sorteer: $("#filesSort").value, aantal: perPage(), vanaf: st.page * perPage() });
+    if (st.trash) p.set("prullenbak", "1"); else if (st.q) p.set("q", st.q); else if (st.map) p.set("map", st.map);
+    let r;
+    try { r = await api("/api/bestanden?" + p); }
+    catch (err) {
+      if (mine !== turn) return;
+      if (err.status === 404 && st.map) return go(null); // map is intussen weg
+      list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; return;
+    }
+    if (mine !== turn) return;
+    if (!r.items.length && st.page) { st.page--; return load(); }
+    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen });
+    draw();
+  }
+
+  function draw() {
+    const here = st.path.at(-1);
+    $("#filesTitle").textContent = st.trash ? "Prullenbak" : here?.name ?? "Bestanden";
+    $("#filesUp").hidden = !st.trash && !here;
+    $("#filesTrash").hidden = st.trash || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
+    $("#filesNew").hidden = $("#filesUpload").hidden = st.trash; $(".files-tools", tab).hidden = st.trash;
+    // Kruimels: alleen nuttig als je dieper dan één map zit.
+    $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [{ id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
+    say(st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
+    list.innerHTML = st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${esc(f.naam)}</b><small>${
+      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", st.q ? "in " + esc(f.in || "Bestanden") : ""].filter(Boolean).join(" · ")}</small></span></button>
+      <button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button></li>`).join("")
+      || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.q ? "Niets gevonden." : st.map ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`;
+    const pages = Math.ceil(st.total / perPage());
+    pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
+    $('[data-blad="-1"]', pager).disabled = !st.page; $('[data-blad="1"]', pager).disabled = st.page >= pages - 1;
+  }
+
+  // ───────── Vensters ─────────
+
+  const dialog = document.createElement("dialog"); dialog.className = "dlg files-dlg"; document.body.append(dialog);
+  function open(html) {
+    dialog.innerHTML = html; if (!dialog.open) dialog.showModal();
+    dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
+  }
+  /** Een vraag met één tekstveld. `save` mag een fout geven; die komt onder het veld te staan. */
+  function ask(title, label, value, button, save) {
+    open(`<form><h3>${esc(title)}</h3><label>${esc(label)}<input name="v" required maxlength="200" autocomplete="off" value="${esc(value)}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">${esc(button)}</button></div></form>`);
+    const f = $("form", dialog), input = f.elements.v, dot = value.lastIndexOf(".");
+    input.focus(); input.setSelectionRange(0, dot > 0 ? dot : value.length);
+    f.onsubmit = async (e) => { e.preventDefault(); try { await save(input.value); dialog.close(); load(); } catch (err) { $(".error", f).textContent = err.message; } };
+  }
+
+  function actions(f) {
+    const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
+    open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
+      <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
+        f.isMap ? "" : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
+        act("rename", "schrijf", "Naam wijzigen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")].join("")}</ul><p class="error" role="alert"></p>`);
+    $("ul", dialog).onclick = async (e) => {
+      const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
+      try {
+        if (a === "rename") return ask("Naam wijzigen", "Nieuwe naam", f.naam, "Opslaan", (naam) => api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { naam } }));
+        if (a === "move") return move(f);
+        if (a === "destroy" && !confirm(`${f.naam} definitief verwijderen?`)) return;
+        if (a === "restore") await api(`/api/bestanden/${f.id}/terugzetten`, { method: "POST", body: {} });
+        else await api(`/api/bestanden/${f.id}`, { method: "DELETE" });
+        dialog.close(); closeViewer(); load();
+      } catch (err) { $(".error", dialog).textContent = err.message; }
+    };
+  }
+
+  /** Blader naar de map waar het heen moet. */
+  async function move(f, to = null) {
+    let r;
+    try { r = await api("/api/bestanden?" + new URLSearchParams({ mappen: 1, aantal: 200, ...(to ? { map: to } : {}) })); } catch (err) { $(".error", dialog).textContent = err.message; return; }
+    const here = r.pad.at(-1), up = r.pad.at(-2)?.id ?? null;
+    open(`<h3>${esc(f.naam)} verplaatsen</h3><p class="files-where">${here ? `<button type="button" class="ghost icoonknop" data-up aria-label="Terug">${icoon("links")}</button>` : ""}<b>${esc(here?.name ?? "Bestanden")}</b></p>
+      <ul class="files-acts kies">${r.items.filter((m) => m.id !== f.id).map((m) => `<li><button type="button" class="meer-row" data-map="${m.id}">${icoon("map")}<span class="grow">${esc(m.naam)}</span>${icoon("rechts", "chev")}</button></li>`).join("") || `<li class="files-empty">Hier zijn geen mappen.</li>`}</ul>
+      <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button type="button" class="primary" data-here ${(f.map ?? null) === to ? "disabled" : ""}>Hierheen</button></div>`);
+    $("ul", dialog).onclick = (e) => { const m = e.target.closest("[data-map]"); if (m) move(f, Number(m.dataset.map)); };
+    $("[data-up]", dialog)?.addEventListener("click", () => move(f, up));
+    $("[data-here]", dialog).onclick = async () => { try { await api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { map: to } }); dialog.close(); closeViewer(); load(); } catch (err) { $(".error", dialog).textContent = err.message; } };
+  }
+
+  // ───────── Bekijken ─────────
+
+  const viewer = document.createElement("dialog"); viewer.className = "viewer"; viewer.id = "fileViewer";
+  viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name"></span><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
+  document.body.append(viewer);
+  let shown = null, pdf = null;
+  // De terugknop van de telefoon sluit eerst het bestand, daarna pas de map.
+  function closeViewer() { if (viewer.open) history.back(); }
+  window.addEventListener("popstate", () => { if (viewer.open) viewer.close(); });
+  viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });
+  viewer.addEventListener("close", () => { shown = null; pdf?.loadingTask.destroy(); pdf = null; $(".viewer-media", viewer).innerHTML = ""; });
+  $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
+
+  async function view(f) {
+    const box = $(".viewer-media", viewer), src = url(f);
+    shown = f; $(".files-name", viewer).textContent = f.naam;
+    const dl = $("[data-download]", viewer); dl.href = url(f, true); dl.download = f.naam;
+    box.className = "viewer-media";
+    if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
+    const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
+    if (/^image/.test(f.soort)) { box.innerHTML = `<img src="${esc(src)}" alt="${esc(f.naam)}">`; $("img", box).onerror = () => failed("Deze afbeelding kan hier niet worden getoond."); }
+    else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
+    else if (f.soort === "application/pdf") {
+      if (navigator.pdfViewerEnabled) box.innerHTML = `<iframe src="${esc(src)}" title="${esc(f.naam)}"></iframe>`;
+      else await viewPdf(f, src, box).catch(() => failed("Deze pdf kan hier niet worden getoond."));
+    } else if (f.soort === "text/plain" && f.grootte < 1e6) {
+      try { const r = await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); }
+      catch { failed("Dit bestand kon niet worden opgehaald."); }
+    } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
+  }
+
+  /** Een WebView (de app) kan zelf geen pdf tonen: dan met PDF.js, één bladzijde tegelijk. */
+  async function viewPdf(f, src, box) {
+    box.textContent = "Laden…";
+    const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/pdf.worker.min.mjs";
+    const doc = await lib.getDocument({ url: src, useWasm: false, wasmUrl: "/pdf/" }).promise;
+    if (shown !== f) return doc.loadingTask.destroy();
+    pdf = doc; box.classList.add("pdf");
+    box.innerHTML = `<div class="pdf-blad"><canvas></canvas></div><div class="pdf-balk"><button type="button" class="ghost" data-blad="-1">Vorige</button><span></span><button type="button" class="ghost" data-zoom>Groter</button><button type="button" class="ghost" data-blad="1">Volgende</button></div>`;
+    let n = 1, zoom = 1, work = null;
+    const paint = async () => {
+      work?.cancel();
+      const page = await doc.getPage(n), sheet = $(".pdf-blad", box), base = page.getViewport({ scale: 1 });
+      const fit = Math.min(sheet.clientWidth / base.width, sheet.clientHeight / base.height) * zoom, dpr = Math.min(devicePixelRatio || 1, 3);
+      const canvas = document.createElement("canvas"), vp = page.getViewport({ scale: fit * dpr });
+      canvas.width = vp.width; canvas.height = vp.height; canvas.style.width = `${vp.width / dpr}px`;
+      work = page.render({ canvas, viewport: vp });
+      try { await work.promise; } catch (e) { if (e?.name === "RenderingCancelledException") return; throw e; }
+      sheet.replaceChildren(canvas);
+      $("span", box).textContent = `${n} van ${doc.numPages}`;
+      $('[data-blad="-1"]', box).disabled = n === 1; $('[data-blad="1"]', box).disabled = n === doc.numPages;
+      $("[data-zoom]", box).textContent = zoom === 1 ? "Groter" : "Passend";
+    };
+    $(".pdf-balk", box).onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.blad) n = Math.min(doc.numPages, Math.max(1, n + Number(b.dataset.blad))); else zoom = zoom === 1 ? 2.2 : 1;
+      paint().catch(() => {});
+    };
+    await paint();
+  }
+
+  // ───────── Uploaden ─────────
+
+  const queue = []; let running = null;
+  function send(file, map, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest(), fd = new FormData();
+      fd.append("lastModified", String(file.lastModified)); fd.append("file", file, file.name);
+      x.open("POST", "/api/bestanden/upload" + (map ? "?map=" + map : ""));
+      x.upload.onprogress = (e) => onProgress(e.loaded / Math.max(1, e.total));
+      x.onerror = () => reject(new Error("De verbinding viel weg. Kies het bestand opnieuw.")); x.onabort = () => reject(Object.assign(new Error("Gestopt"), { stopped: true }));
+      x.onload = () => {
+        let r; try { r = JSON.parse(x.responseText); } catch { r = {}; }
+        if (r.uncertain) resolve({ later: true }); // staat er, alleen loopt de tweede kopie van een groot bestand nog
+        else if (x.status !== 200) reject(new Error(r.error || "Uploaden lukte niet")); else r[0]?.fout ? reject(new Error(r[0].fout)) : resolve(r[0] ?? {});
+      };
+      running.xhr = x; x.send(fd);
+    });
+  }
+  async function upload(files, map = st.map) {
+    queue.push(...[...files].map((f) => ({ file: f.file ?? f, map: f.file ? f.map : map })));
+    if (running || !queue.length) return;
+    running = {}; let done = 0, double = 0; const errors = [];
+    const total = () => done + double + errors.length + queue.length;
+    busy.hidden = false; busy.innerHTML = `<span class="grow"></span><button type="button" class="ghost">Stoppen</button><i class="bar"><i></i></i>`;
+    $("button", busy).onclick = () => { queue.length = 0; running?.xhr?.abort(); };
+    while (queue.length) {
+      const { file, map: target } = queue[0], n = done + double + errors.length + 1;
+      $("span", busy).textContent = `${file.name}${total() > 1 ? ` (${n} van ${total()})` : ""}`;
+      try { const r = await send(file, target, (p) => { $(".bar i", busy).style.width = `${Math.round(p * 100)}%`; }); queue.shift(); r.dubbel ? double++ : done++; }
+      catch (err) { if (err.stopped) break; queue.shift(); errors.push(`${file.name}: ${err.message}`); }
+      if (target === st.map && !st.trash) load();
+    }
+    running = null;
+    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} stond${double === 1 ? "" : "en"} er al.` : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
+    $("button", busy).onclick = () => { busy.hidden = true; };
+    if (!errors.length) { const now = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === now) busy.hidden = true; }, 6000); }
+    load();
+  }
+
+  /** Gesleept vanaf de computer: ook hele mappen, met alles erin. */
+  async function dropped(entries, map) {
+    const out = [];
+    const walk = async (entry, target) => {
+      if (entry.isFile) { out.push({ file: await new Promise((ok, no) => entry.file(ok, no)), map: target }); return; }
+      const made = await api("/api/bestanden/map", { method: "POST", body: { naam: entry.name, map: target, hergebruik: true } }), reader = entry.createReader();
+      for (;;) { const some = await new Promise((ok, no) => reader.readEntries(ok, no)); if (!some.length) break; for (const e of some) await walk(e, made.id); }
+    };
+    for (const e of entries) await walk(e, map);
+    return out;
+  }
+  tab.addEventListener("dragover", (e) => { if (!st.trash) { e.preventDefault(); tab.classList.add("over"); } });
+  tab.addEventListener("dragleave", (e) => { if (!tab.contains(e.relatedTarget)) tab.classList.remove("over"); });
+  tab.addEventListener("drop", async (e) => {
+    e.preventDefault(); tab.classList.remove("over"); if (st.trash) return;
+    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    try { upload(await dropped(entries, st.map)); } catch (err) { say(err.message); }
+    load();
+  });
+
+  // ───────── Knoppen ─────────
+
+  $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
+  $("#filesNew").onclick = () => ask("Nieuwe map", "Naam", "", "Maken", (naam) => api("/api/bestanden/map", { method: "POST", body: { naam, map: st.map } }));
+  $("#filesTrash").onclick = () => go("prullenbak");
+  $("#filesUp").onclick = () => go(st.trash ? null : st.path.at(-2)?.id);
+  $("#filesEmpty").onclick = async () => { if (!confirm("Alles in de prullenbak definitief verwijderen?")) return; try { await api("/api/bestanden/prullenbak", { method: "DELETE" }); load(); } catch (err) { say(err.message); } };
+  $("#filesSort").onchange = () => { st.page = 0; load(); };
+  let timer; $("#filesSearch").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); st.page = 0; load(); }, 250); };
+  pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
+  list.onclick = (e) => {
+    const more = e.target.closest("[data-more]"), row = e.target.closest("[data-open]"), f = st.items[more?.dataset.more ?? row?.dataset.open];
+    if (!f) return;
+    if (more || st.trash) actions(f); else if (f.isMap) go(f.id); else view(f);
+  };
+
+  /** sub = map-nummer, "prullenbak" of leeg. */
+  function show(sub) {
+    const trash = sub === "prullenbak", map = trash ? null : Number(sub) || null;
+    if (trash !== st.trash || map !== st.map) { st.page = 0; st.path = []; list.innerHTML = ""; }
+    Object.assign(st, { trash, map, q: "" }); $("#filesSearch").value = "";
+    load();
+  }
+  return { show };
+}

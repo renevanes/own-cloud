@@ -242,6 +242,7 @@ export const BLOB_COLUMNS: Record<string, string[]> = {
   attachments: ["path"],
   photos: ["path", "thumb_path"],
   mail_outbox: ["raw_path"],
+  files: ["path"],
   import_chunks: ["path"],
 };
 

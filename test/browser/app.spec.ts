@@ -119,7 +119,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
 test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const lang: string[] = [];
-  for (const hash of ["nodes", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens"]) {
+  for (const hash of ["nodes", "bestanden", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak"]) {
     await page.goto(`/#${hash}`); await page.waitForTimeout(400);
     const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
     if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);
@@ -208,6 +208,15 @@ test("linking the app: a QR code on the computer, a button on an Android phone, 
   await tel.context.close();
 });
 
+test("een nieuwe afspraak laat op de avond komt op de gekozen dag", async ({ page }) => {
+  const laat = new Date(); laat.setHours(23, 30, 0, 0);
+  await page.clock.setFixedTime(laat); await page.reload();
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click();
+  await page.locator("#eventForm input[name=title]").fill("Late afspraak"); await page.keyboard.press("Enter");
+  await expect(page.locator("#eventDlg")).toBeHidden(); await expect(page.locator("#dayList .item")).toContainText("Late afspraak");
+  await page.locator("#dayList .item").click(); await page.locator("#deleteEvent").click(); await expect(page.locator("#dayList .item")).toHaveCount(0);
+});
+
 test("Enter slaat een afspraak op en verwijdert hem niet; Enter in een nieuw bericht sluit het venster niet", async ({ page }) => {
   await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click();
   await page.locator("#eventForm input[name=title]").fill("Tandarts"); await page.keyboard.press("Enter");
@@ -253,4 +262,57 @@ test("the cloud version is visible on login and on every screen; after an update
   await Promise.all([page.waitForEvent("load"), page.locator(".versie:visible").click()]);
   await expect(page.locator(".versie:visible")).toHaveText(`Cloudversie ${versie}`);
   await page.locator("#logout").click(); await expect(page.locator(".versie-login")).toContainText(versie);
+});
+
+test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, op een smalle telefoon past alles", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect((await request.post("/__test/invite")).ok()).toBeTruthy();
+  await page.reload(); await page.locator("#messages li", { hasText: "Uitnodiging" }).click();
+  const card = page.locator(".uitnodiging"); await expect(card).toContainText("Overleg <img src=x"); await expect(card).toContainText("Kantoor Utrecht"); await expect(card.locator("img")).toHaveCount(0);
+  expect(await page.evaluate(() => { const a = document.querySelector("#reader .actions")!; return [document.documentElement.scrollWidth - innerWidth, a.scrollWidth - a.clientWidth, (window as any).inviteXss]; })).toEqual([0, 0, undefined]);
+  await card.getByRole("button", { name: "Ja" }).click();
+  await expect(card).toContainText("Staat in je agenda. De organisator hoort niets, want mail naar buiten staat uit.");
+  await expect(card.getByRole("button", { name: "Ja" })).toHaveAttribute("aria-pressed", "true");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/uitnodiging.png` });
+  await page.locator('[data-tab="agenda"]').click(); await expect(page.locator("#calGrid .ev")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("een mail later terugzien: hij gaat uit de inbox, staat onder Later en kan meteen terug", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.locator("#messages li").first().click(); await page.locator('[data-act="later"]').click();
+  await expect(page.locator("#snoozeDlg")).toContainText("Morgen");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/later.png` });
+  await page.locator("#snoozeDlg button.primary").click(); await expect(page.locator("#snoozeDlg .error")).toContainText("Kies hierboven");
+  await page.locator("#snoozeDlg button", { hasText: "Morgen" }).click();
+  await expect(page.locator("#messages")).toContainText("Geen berichten");
+  await page.getByRole("button", { name: "Mappen" }).click(); await page.locator('#folders [data-folder="snoozed"]').click();
+  await page.locator("#messages li", { hasText: "Header safety" }).click(); await expect(page.locator("#reader .note")).toContainText("Komt terug");
+  await page.locator('[data-act="nu"]').click();
+  await page.getByRole("button", { name: "Mappen" }).click(); await page.locator('#folders [data-folder="inbox"]').click();
+  await expect(page.locator("#messages")).toContainText("Header safety");
+});
+
+test("handtekening onder een nieuw bericht en een antwoord, en een afwezigheidsbericht dat vanzelf stopt", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/#instellingen/mailgemak");
+  await page.locator("#signatureForm textarea").fill("Groeten,\nRene"); await page.locator("#signatureForm button").click();
+  await expect(page.locator('[data-sec="mailgemak"] [role=status]')).toHaveText("Handtekening opgeslagen.");
+  await page.locator('[data-sec="mailgemak"] summary', { hasText: "Afwezigheidsbericht" }).click();
+  await page.locator("#awayForm input[name=until]").fill("2099-01-01"); await page.locator("#awayForm button.primary").click();
+  await expect(page.locator("#awayForm .error")).toContainText("hooguit een jaar");
+  const until = await page.evaluate(() => { const d = new Date(Date.now() + 3 * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+  await page.locator("#awayForm input[name=until]").fill(until);
+  await expect(page.locator("#awayForm textarea")).toHaveValue(new RegExp(`tot en met .*${Number(until.slice(8))} .* niet`));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/afwezig.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.3);
+  await page.locator("#awayForm button.primary").click(); await expect(page.locator("#awayOff")).toBeVisible();
+  await page.locator('[data-tab="mail"]').click(); await expect(page.locator("#awayBanner")).toContainText("Je afwezigheidsbericht staat aan");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/banner.png` });
+  await page.locator("#composeFab").click(); await expect(page.locator("#composeForm textarea")).toHaveValue("\n\n-- \nGroeten,\nRene");
+  await page.locator("#composeForm button[value=cancel]").click(); await expect(page.locator("#composeDlg")).toBeHidden();
+  await page.locator("#messages li").first().click(); await page.locator('[data-act="reply"]').click();
+  await expect(page.locator("#composeForm textarea")).toHaveValue(/^\n\n-- \nGroeten,\nRene\n\nOp .* schreef/);
+  expect(await page.evaluate(() => (document.querySelector("#composeForm textarea") as HTMLTextAreaElement).selectionStart)).toBe(0);
 });

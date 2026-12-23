@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { defaultCalendar } from "../users.js";
+import { blocked as filesBlocked, childByName, createFolder, freeName, getFile, pathOf } from "../bestanden/store.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { listChain, restoreFromAny } from "./backup.js";
@@ -34,6 +35,8 @@ function withPast<T>(p: Preview, fn: (cur: Database.Database) => T): T {
   }
 }
 
+interface PastFile { id: number; name: string; size: number; updated: number; parent_id: number | null; reason: string }
+
 /** Alleen de gegevens van de gebruiker die het voorbeeld opvroeg (de back-up is bij herstel al naar het nieuwe schema gebracht). */
 function diff(p: Preview) {
   const u = p.userId;
@@ -59,6 +62,11 @@ function diff(p: Preview) {
       SELECT p.id, p.filename, p.taken_at, p.is_video, (p.thumb_path IS NOT NULL), 'in prullenbak' FROM past.photos p
         JOIN main.photos f ON f.sha256 = p.sha256 AND f.user_id = p.user_id WHERE p.user_id = ? AND f.deleted_at IS NOT NULL AND p.deleted_at IS NULL
       ORDER BY 3 DESC LIMIT 500`).all(u, u),
+    files: (cur.prepare(`
+      SELECT p.id, p.name, p.size, p.updated, p.parent_id, CASE WHEN f.id IS NULL THEN 'verwijderd' WHEN f.deleted_at IS NOT NULL THEN 'in prullenbak' ELSE 'gewijzigd' END AS reason
+        FROM past.files p LEFT JOIN main.files f ON f.id = p.id AND f.user_id = p.user_id
+       WHERE p.user_id = ? AND p.is_folder = 0 AND p.deleted_at IS NULL AND (f.id IS NULL OR f.deleted_at IS NOT NULL OR f.sha256 IS NOT p.sha256)
+      ORDER BY p.updated DESC LIMIT 500`).all(u) as PastFile[]),
   }));
 }
 
@@ -94,7 +102,7 @@ export function timeMachineRoutes(app: FastifyInstance) {
     const p: Preview = { id, file, at, created: Date.now(), restoredTo: r.lastTs, userId: uid(req) };
     previews.set(id, p);
     const items = diff(p);
-    return { id, at, restoredTo: r.lastTs, items, counts: { messages: items.messages.length, events: items.events.length, photos: items.photos.length } };
+    return { id, at, restoredTo: r.lastTs, items, counts: { messages: items.messages.length, events: items.events.length, photos: items.photos.length, files: items.files.length } };
   });
 
   app.get<{ Params: { id: string; photoId: string } }>("/api/timemachine/:id/photos/:photoId/thumb", async (req, reply) => {
@@ -107,12 +115,13 @@ export function timeMachineRoutes(app: FastifyInstance) {
     return reply.send(fs.createReadStream(path.join(config.dataDir, row.thumb_path)));
   });
 
-  app.post<{ Body: { id: string; messages?: number[]; events?: string[]; photos?: number[] } }>("/api/timemachine/restore", async (req, reply) => {
+  app.post<{ Body: { id: string; messages?: number[]; events?: string[]; photos?: number[]; files?: number[] } }>("/api/timemachine/restore", async (req, reply) => {
     const p = previews.get(req.body?.id);
     const svc = timeMachine.svc;
     if (!p || !svc || p.userId !== uid(req)) return reply.code(404).send({ error: "Dit voorbeeld is verlopen. Kies het tijdstip opnieuw." });
     const me = p.userId;
-    const { messages = [], events = [], photos = [] } = req.body;
+    const { messages = [], events = [], photos = [], files = [] } = req.body;
+    if (files.length && filesBlocked()) return reply.code(503).send({ error: filesBlocked() });
     const past = new Database(p.file, { readonly: true });
     try {
       // Eerst alle bestanden ophalen (buiten de transactie).
@@ -127,6 +136,8 @@ export function timeMachineRoutes(app: FastifyInstance) {
       }
       const photoRows = photos.map((id) => past.prepare("SELECT * FROM photos WHERE id = ? AND user_id = ?").get(id, me) as Record<string, unknown> | undefined).filter(Boolean) as Record<string, unknown>[];
       for (const ph of photoRows) { blobRefs.push(String(ph.path)); if (ph.thumb_path) blobRefs.push(String(ph.thumb_path)); }
+      const fileRows = files.map((id) => past.prepare("SELECT * FROM files WHERE id = ? AND user_id = ? AND is_folder = 0 AND deleted_at IS NULL").get(id, me) as Record<string, unknown> | undefined).filter(Boolean) as Record<string, unknown>[];
+      for (const f of fileRows) blobRefs.push(String(f.path));
       const missing: string[] = [];
       for (const rel of blobRefs) if (!rel.startsWith("/") && !(await svc.fetchBlob(rel))) missing.push(rel);
 
@@ -135,7 +146,7 @@ export function timeMachineRoutes(app: FastifyInstance) {
         return Number(db.prepare(`INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).run(...cols.map((c) => row[c] as never)).lastInsertRowid);
       };
       const result = db.transaction(() => {
-        let m = 0, e = 0, f = 0;
+        let m = 0, e = 0, f = 0, b = 0;
         for (const row of msgRows) {
           const cur = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = ?").get(row.message_id, me) as { id: number } | undefined;
           if (cur) { db.prepare("UPDATE messages SET folder = ? WHERE id = ?").run(row.folder, cur.id); m++; continue; }
@@ -162,9 +173,23 @@ export function timeMachineRoutes(app: FastifyInstance) {
           else insert("photos", { ...row, deleted_at: null }, ["id"]);
           f++;
         }
-        return { messages: m, events: e, photos: f };
+        for (const row of fileRows) {
+          const cur = getFile(Number(row.id));
+          // Terug in dezelfde mappen als toen; die worden zo nodig opnieuw gemaakt.
+          let parent: number | null = null;
+          for (const step of pathOf(past, row.parent_id as number | null)) {
+            const there = childByName(me, parent, step.name);
+            parent = there?.is_folder ? there.id : createFolder(me, parent, freeName(me, parent, step.name, true)).id;
+          }
+          const name = freeName(me, parent, String(row.name));
+          // Uit de prullenbak: hetzelfde item. Gewijzigd of helemaal weg: de oude inhoud komt ernaast, wat er nu staat blijft.
+          if (cur && cur.user_id === me && cur.deleted_at && cur.sha256 === row.sha256) db.prepare("UPDATE files SET parent_id = ?, name = ?, deleted_at = NULL, trash_root = NULL WHERE id = ?").run(parent, name, cur.id);
+          else insert("files", { ...row, parent_id: parent, name }, ["id"]);
+          b++;
+        }
+        return { messages: m, events: e, photos: f, files: b };
       })();
-      svc.event("timemachine", `Teruggezet uit ${new Date(p.at).toLocaleString("nl-NL")}: ${result.messages} mails, ${result.events} afspraken, ${result.photos} foto's`);
+      svc.event("timemachine", `Teruggezet uit ${new Date(p.at).toLocaleString("nl-NL")}: ${result.messages} mails, ${result.events} afspraken, ${result.photos} foto's, ${result.files} bestanden`);
       return { ok: true, restored: result, missingFiles: missing.length };
     } finally {
       past.close();

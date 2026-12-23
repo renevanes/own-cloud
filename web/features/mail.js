@@ -3,7 +3,7 @@ const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const base64 = (file) => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
 const states = { queued: "Wacht op verzending", retry: "Wordt opnieuw geprobeerd", processing: "Wordt verstuurd", sent: "Aangenomen door mailserver", failed: "Mislukt", uncertain: "Ontvangst controleren", pending: "Wacht", sending: "Wordt verstuurd" };
-export function createMailTools({ api, esc, reload }) {
+export function createMailTools({ api, esc, reload, signature }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   let draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
@@ -87,10 +87,14 @@ export function createMailTools({ api, esc, reload }) {
       }
     } catch (err) { root.textContent = err.message; }
   }
-  function open(pre = {}) {
+  async function open(pre = {}) {
+    // Een bewaard concept heeft zijn handtekening al.
+    const sign = pre.draftId ? "" : await signature();
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "subject", "text", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
-    summary(); say(""); dialog.showModal(); (pre.to ? form.elements.text : form.elements.to).focus();
+    if (sign) form.elements.text.value = sign + form.elements.text.value;
+    summary(); say(""); dialog.showModal(); if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
+    (pre.to ? form.elements.text : form.elements.to).focus();
   }
   const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind) render(kind); };

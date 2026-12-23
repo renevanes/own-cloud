@@ -6,7 +6,7 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek.
 | Gegevens | Bescherming en toegang |
 |---|---|
 | Browser/app naar cloud | HTTPS. De server ontsleutelt verzoeken en verwerkt hun inhoud. |
-| Actieve SQLite-database, mail, bijlagen, foto's en thumbnails | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Schijfversleuteling is afhankelijk van de serverconfiguratie/aanbieder. |
+| Actieve SQLite-database, mail, bijlagen, foto's, thumbnails en bestanden | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Schijfversleuteling is afhankelijk van de serverconfiguratie/aanbieder. |
 | Objectopslag/back-ups | Geauthenticeerde AES-GCM-versleuteling met afgeleide cloudsleutels. Alleen objectopslagcredentials geven geen leesbare cloudinhoud, maar objectnamen en groottes kunnen zichtbaar zijn. De master-/herstelsleutel geeft wel toegang. |
 | Node-naar-node | Berichten en bestandsoverdracht zijn versleuteld en geauthenticeerd met afgeleide clustersleutels. Data-nodes hebben de cloudsleutel; witnesses krijgen alleen de sleutel voor clusterberichten, geen database-/blobsleutel. |
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |

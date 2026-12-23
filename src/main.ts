@@ -53,7 +53,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     const Database = (await import("better-sqlite3")).default;
     const d = new Database(dbFile, { readonly: true });
     const replicated = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name = '_changelog'").get();
-    const hasData = (["messages", "events", "photos"] as const).some((t) => { try { return !!d.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get(); } catch { return false; } });
+    const hasData = (["messages", "events", "photos", "files"] as const).some((t) => { try { return !!d.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get(); } catch { return false; } });
     d.close();
     let backupExists = false;
     if (!replicated) for (const s of stores) { try { if ((await listChain(s)).snapshots.length) { backupExists = true; break; } } catch { /* */ } }

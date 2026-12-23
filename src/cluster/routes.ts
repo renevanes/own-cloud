@@ -5,6 +5,8 @@ import { choosePlacement, createJob, type JobType } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
+import { BACKUP_ROUTE, verifyAdminProof } from "./admin.js";
+import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
 
 let svc: ClusterService | null = null;
@@ -15,6 +17,18 @@ export function setClusterService(s: ClusterService) {
 const ALLOWED: JobType[] = ["spawn", "move", "remove", "sleep", "drill", "snapshot"];
 
 export function clusterRoutes(app: FastifyInstance) {
+  /**
+   * Extra back-up koppelen vanuit "Mijn cloud" (src/console/mijncloud.ts). Ondertekend met de hoofdsleutel, net als
+   * opdrachten over de clusterpoort; inloggen is niet nodig en alleen met een wachtwoord kom je er niet in.
+   */
+  app.post<{ Body: { store?: StoreConfig; proof?: { ts: number; mac: string } } }>(BACKUP_ROUTE, { bodyLimit: 16 * 1024 }, async (req, reply) => {
+    if (!svc?.db || !svc.cfg.masterKey) return reply.code(400).send({ error: "Geen cluster" });
+    const { store, proof } = req.body ?? {};
+    if (typeof proof?.ts !== "number" || typeof proof.mac !== "string" || !verifyAdminProof(svc.cfg.masterKey, store, proof)) return reply.code(403).send({ error: "Niet ondertekend" });
+    if (!store || store.purpose !== "backup" || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
+    return svc.linkBackup(store);
+  });
+
   app.addHook("preHandler", async (req, reply) => {
     // Servers en back-ups beheren: alleen de eigenaar.
     if (req.url.startsWith("/api/cluster")) return requireOwner(req, reply);

@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, bijwerken, herstarten, opnieuw]
+        options: [status, opzetten, bijwerken, herstarten, opnieuw, back-up, hersteltest]
         default: status
       lees_sleutel:
         description: "Bij status: openbare RSA-sleutel om het IP-adres versleuteld te tonen (mag leeg)"
@@ -36,6 +36,8 @@ jobs:
           UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
           DESEC_TOKEN: ${{ secrets.DESEC_TOKEN }}
           CLOUD_WACHTWOORD: ${{ secrets.CLOUD_WACHTWOORD }}
+          SCALEWAY_ACCESS_KEY: ${{ secrets.SCALEWAY_ACCESS_KEY }}
+          SCALEWAY_SECRET_KEY: ${{ secrets.SCALEWAY_SECRET_KEY }}
           CLOUD_DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN || (github.repository == 'renevanes/own-cloud' && 'mijn.esape.nl') || '' }}
           CLOUD_NAAM: ${{ vars.CLOUD_NAAM }}
           CLOUD_REGIO: ${{ vars.CLOUD_REGIO }}

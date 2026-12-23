@@ -2,6 +2,7 @@
  * Een heel kleine S3-nepserver (path-style, zonder handtekeningcontrole) voor tests van de beheerconsole:
  * buckets aanmaken/verwijderen, versiebeheer, object-lock in GOVERNANCE-modus en ListObjectVersions.
  */
+import crypto from "node:crypto";
 import http from "node:http";
 
 type Version = { id: string; body: Buffer | null; lockedUntil: number };
@@ -10,10 +11,13 @@ type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objec
 export function fakeS3() {
   const buckets = new Map<string, Bucket>();
   let n = 0;
+  /** `hangt`: geen antwoord geven, zoals bij een storing. */
+  const st = { hangt: false };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
     req.on("end", () => {
+      if (st.hangt) return void setTimeout(() => req.destroy(), 8000);
       const u = new URL(req.url!, "http://x");
       const [, bucketName, ...rest] = decodeURIComponent(u.pathname).split("/");
       const key = rest.join("/");
@@ -57,6 +61,9 @@ export function fakeS3() {
       if (!b) return err(404, "NoSuchBucket");
       const vs = b.objects.get(key) ?? [];
       if (req.method === "PUT") {
+        // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
+        const md5 = req.headers["content-md5"];
+        if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");
         const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: b.retentionDays ? Date.now() + b.retentionDays * 86400_000 : 0 };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200);
@@ -80,5 +87,5 @@ export function fakeS3() {
     });
   });
   const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { buckets, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { buckets, st, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
 }

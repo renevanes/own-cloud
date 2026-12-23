@@ -173,14 +173,15 @@ async function showInvite(code) {
 const loaded = {};
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!["mail", "agenda", "fotos", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
+  if (!["mail", "agenda", "fotos", "bestanden", "contacten", "nodes", "instellingen"].includes(tab)) tab = "mail";
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
+  if (tab === "bestanden") features.bestanden.show(sub);
 }
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes)/.test(h)) switchTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (/^(instellingen|contacten|nodes|bestanden)/.test(h)) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
 window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
 $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
@@ -193,9 +194,10 @@ const avatar = (name) => { const t = String(name || "?").replace(/^[^\p{L}\p{N}]
 const mail = { folder: "inbox", label: null, q: "", items: [], current: null };
 
 async function loadFolders() {
-  const { folders, labels } = await api("/api/mail/folders");
+  const { folders, labels, snoozed = 0 } = await api("/api/mail/folders");
   $("#folders").innerHTML = folders.map((f) =>
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
+    (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
     `<li data-starred="1" class="${mail.folder === "starred" ? "active" : ""}">${icoon("ster")}Met ster</li>`;
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
@@ -214,7 +216,7 @@ async function loadMessages(append = false) {
   $("#messages").innerHTML = mail.items.map((m) => `
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""}">
       ${avatar(who(m))}<span class="from">${esc(who(m))}</span>
-      <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${fmtDate(m.date)}</span>
+      <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
 }
@@ -234,16 +236,19 @@ async function openMessage(id) {
       <button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>
       <button class="ghost" data-act="forward">${icoon("doorsturen")}Doorsturen</button>
       <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
+      ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
       <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
       <button class="ghost" data-act="unread" title="Ongelezen" aria-label="Markeren als ongelezen">${icoon("ongelezen")}</button>
       <button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>
       ${m.folder === "spam" ? `<button class="ghost" data-act="notspam">Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox">Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
+    ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
     <h2>${esc(m.subject)}</h2>
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}</div>`).join("")}</div>` : ""}
     ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
+    <div id="inviteCard">${features.gemak.card(m.invite)}</div>
     ${m.body_html
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
@@ -260,6 +265,15 @@ async function openMessage(id) {
   }
 
   $$(".thread div", r).forEach((d) => (d.onclick = () => openMessage(Number(d.dataset.id))));
+  $("#inviteCard").onclick = async (e) => {
+    const b = e.target.closest("[data-invite]"); if (!b) return;
+    const box = $("#inviteCard"); $$("button", box).forEach((x) => (x.disabled = true));
+    try {
+      const note = await features.gemak.answer(m.id, b.dataset.invite), next = await api("/api/mail/messages/" + m.id);
+      if (loaded.agenda) loadCalendar().catch(() => {});
+      if (box.isConnected) box.innerHTML = features.gemak.card(next.invite, note);
+    } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
+  };
   r.onclick = async (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (!act) return;
@@ -267,6 +281,8 @@ async function openMessage(id) {
     if (act === "reply") return openCompose({ to: m.from_addr, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id });
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}` });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
+    if (act === "later" && !(await features.gemak.snooze(m.id))) return;
+    if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
     if (act === "unread") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_read: false } });
     if (act === "archive") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "archive" } });
     if (act === "inbox") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "inbox" } });
@@ -300,6 +316,7 @@ function initMail() {
   $("#moreMail").onclick = () => loadMessages(true);
   $("#composeFab").onclick = () => openCompose();
   $("#compose").onclick = () => openCompose();
+  features.gemak.start();
   loadFolders(); loadMessages();
   setInterval(() => { if (!$("#tab-mail").hidden && !mail.q) { loadFolders(); if (!mail.current) loadMessages(); } }, 60_000);
 }
@@ -357,7 +374,7 @@ function openEvent(ev) {
   f.querySelector('button[value="save"]').disabled = readOnly;
   $("#eventDlgTitle").textContent = ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
   $("#deleteEvent").hidden = !ev?.id || readOnly;
-  const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(new Date().getHours() + 1, 0, 0, 0); return d.getTime(); })();
+  const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
   const end = ev?.end ?? start + 3600e3;
   const allDay = !!ev?.all_day;
   f.elements.all_day.checked = allDay;
@@ -729,14 +746,14 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mail: "mail", gmail: "wissel", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { telefoon: "telefoon", delen: "delen", importeren: "ophalen", gebruikers: "personen", beveiliging: "slot", weergave: "weergave", mailgemak: "schrijf", mail: "mail", gmail: "wissel", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
     const sm = healthData?.summary;
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
     const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? `${sm.warn} ${sm.warn === 1 ? "punt vraagt" : "punten vragen"} aandacht` : "Alles werkt goed";
-    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
+    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, bestanden, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
   if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
@@ -761,7 +778,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("beveiliging", "Beveiliging", "Wachtwoord, passkeys, tweede stap"), sec("mailgemak", "Handtekening en afwezigheid"), sec("weergave", "Weergave en regio")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
@@ -1071,7 +1088,7 @@ async function loadUsers() {
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
-      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
+      <span class="meta"><span>In gebruik: ${fmtBytes(u.storage.total)}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");
   if (phoneScreen()) oneOpen($$("#userList details"));
 }
@@ -1313,13 +1330,14 @@ async function loadTimeMachine() {
 
 function renderTm() {
   const { items, counts, at, id } = tmPreview;
-  const total = counts.messages + counts.events + counts.photos;
+  const total = counts.messages + counts.events + counts.photos + (counts.files ?? 0);
   const out = $("#tmResult");
   if (!total) { out.innerHTML = `<p class="empty-note">Op ${fmtFull(at)} was alles hetzelfde als nu. Er is niets terug te halen.</p>`; return; }
   out.innerHTML = `<p>Op <b>${fmtFull(at)}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.</p>
     ${items.messages.length ? `<div class="tm-group"><h3>Mails <button type="button" class="ghost" data-all="m">alles</button></h3><ul class="tm-items">${items.messages.map((m) => `<li><label><input type="checkbox" data-m="${m.id}"><span><b>${esc(m.subject)}</b><br><small class="muted">${esc(m.from_name || m.from_addr)} · ${fmtDate(m.date)}</small></span><span class="why">${m.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.events.length ? `<div class="tm-group"><h3>Afspraken <button type="button" class="ghost" data-all="e">alles</button></h3><ul class="tm-items">${items.events.map((e) => `<li><label><input type="checkbox" data-e="${esc(e.uid)}"><span><b>${esc(e.title)}</b><br><small class="muted">${e.all_day ? new Date(e.start).toLocaleDateString("nl-NL", { dateStyle: "medium" }) : fmtFull(e.start)}</small></span><span class="why">${e.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.photos.length ? `<div class="tm-group"><h3>Foto's <button type="button" class="ghost" data-all="p">alles</button></h3><div class="tm-photos">${items.photos.map((p) => `<label title="${esc(p.filename)} · ${p.reason}"><input type="checkbox" data-p="${p.id}">${p.has_thumb ? `<img loading="lazy" src="/api/timemachine/${id}/photos/${p.id}/thumb" alt="">` : `<small>${esc(p.filename)}</small>`}</label>`).join("")}</div></div>` : ""}
+    ${items.files?.length ? `<div class="tm-group"><h3>Bestanden <button type="button" class="ghost" data-all="b">alles</button></h3><ul class="tm-items">${items.files.map((b) => `<li><label><input type="checkbox" data-b="${b.id}"><span><b>${esc(b.name)}</b><br><small class="muted">${fmtSize(b.size)} · ${fmtDate(b.updated)}</small></span><span class="why">${b.reason}</span></label></li>`).join("")}</ul></div>` : ""}
     <div class="tm-actions"><button class="primary" id="tmRestore" disabled>Terugzetten</button><span class="muted" id="tmCount"></span></div>`;
   const update = () => {
     const n = $$("input[type=checkbox]:checked", out).length;
@@ -1334,9 +1352,9 @@ function renderTm() {
       e.target.disabled = true; e.target.textContent = "Bezig…";
       const pick = (k) => $$(`input[data-${k}]:checked`, out).map((x) => x.dataset[k]);
       try {
-        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number) } });
-        const { messages, events, photos } = r.restored;
-        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} afspra${events === 1 ? "ak" : "ken"} en ${photos} foto${photos === 1 ? "" : "'s"}.</p>`;
+        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number) } });
+        const { messages, events, photos, files = 0 } = r.restored;
+        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} afspra${events === 1 ? "ak" : "ken"}, ${photos} foto${photos === 1 ? "" : "'s"} en ${files} bestand${files === 1 ? "" : "en"}.</p>`;
       } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; alert(err.message); }
     }
   };

@@ -1,20 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { pipeline } from "node:stream/promises";
-import { Transform } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile } from "./store.js";
 import { ensureLocal } from "../blobs.js";
 import { accessiblePhoto, resourceAccess } from "../sharing.js";
-import { boundedWork, reserveSpace } from "../work.js";
+import { spoolUpload } from "../work.js";
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
 /** Bestand serveren met Range-ondersteuning (nodig om video's te kunnen spoelen). */
-function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: string, mime: string) {
+export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: string, mime: string) {
   const size = fs.statSync(file).size;
   reply.header("Accept-Ranges", "bytes").header("Content-Type", mime).header("Cache-Control", "private, max-age=31536000, immutable");
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
@@ -88,23 +86,8 @@ export function photoRoutes(app: FastifyInstance) {
       for await (const part of req.files()) {
         if (!isMediaFile(part.filename)) { results.push({ filename: part.filename, error: "Geen foto of video" }); part.file.resume(); continue; }
         const tmp = path.join(tmpDir, `${Date.now()}-${path.basename(part.filename)}`);
-        const maximum = Number(process.env.EIGEN_MAX_UPLOAD_BYTES ?? 8 * 1024 ** 3);
-        const release = reserveSpace(userId, 0);
-        let received = 0, reserved = 0;
-        const budget = new Transform({ transform(chunk, _encoding, callback) {
-          try {
-            received += chunk.length;
-            if (received > maximum) throw Object.assign(new Error("Bestand is te groot"), { statusCode: 413 });
-            if (received > reserved) {
-              reserved = Math.min(maximum, received + 1024 ** 2);
-              try { release.resize(reserved); } catch { reserved = received; release.resize(reserved); }
-            }
-            callback(null, chunk);
-          } catch (e) { callback(e as Error); }
-        } });
+        const { release } = await spoolUpload(part.file, tmp, userId);
         try {
-        await boundedWork("uploads", 2, () => pipeline(part.file, budget, fs.createWriteStream(tmp)));
-        if (part.file.truncated) throw Object.assign(new Error("Bestand is te groot"), { statusCode: 413 });
         // Optioneel veld 'lastModified' (ms) vóór het bestand: gebruikt als datum als er geen EXIF is.
         const lmField = part.fields.lastModified as { value?: string } | { value?: string }[] | undefined;
         const lastModified = Number((Array.isArray(lmField) ? lmField.at(-1) : lmField)?.value);

@@ -1,15 +1,16 @@
-# Eigen Cloud — mail, agenda en foto's in eigen beheer
+# Eigen Cloud — mail, agenda, foto's en bestanden in eigen beheer
 
-Je eigen vervanger voor Gmail, Google Agenda en Google Foto's, op servers die jij kiest bij Europese aanbieders. Je cloud bewaakt, herstelt en verhuist zichzelf, en kan gaan slapen als je hem even niet nodig hebt. Alles is te regelen via een gewone webinterface; je hebt geen opdrachtregel nodig.
+Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op servers die jij kiest bij Europese aanbieders. Je cloud bewaakt, herstelt en verhuist zichzelf, en kan gaan slapen als je hem even niet nodig hebt. Alles is te regelen via een gewone webinterface; je hebt geen opdrachtregel nodig.
 
 | Onderdeel | Wat het doet |
 |---|---|
-| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Afzendercontrole (SPF, DKIM, DMARC) bij ontvangst met een map Spam en de knoppen Spam en Geen spam, optioneel Rspamd, en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. Mailprogramma's (Thunderbird, Apple Mail, Outlook, FairEmail) via IMAP (poort 993) en versturen via SMTP (poort 465), met een app-wachtwoord. |
+| **Mail** | Eigen SMTP-server, DKIM, mappen, Gmail-labels, gesprekken, zoeken en bijlagen; bewaarde concepten en Postvak uit met status per ontvanger. Afzendercontrole (SPF, DKIM, DMARC) bij ontvangst met een map Spam en de knoppen Spam en Geen spam, optioneel Rspamd, en mailregels. HTML-mail heeft geen scripts; externe afbeeldingen zijn standaard geblokkeerd. Mailprogramma's (Thunderbird, Apple Mail, Outlook, FairEmail) via IMAP (poort 993) en versturen via SMTP (poort 465), met een app-wachtwoord. Handtekening, een afwezigheidsbericht met einddatum (`src/mail/away.ts` beschrijft hoe het spam en maillussen voorkomt), mail later terugzien en uitnodigingen beantwoorden vanuit het bericht. |
 | **Agenda en contacten** | Meerdere agenda's, terugkerende afspraken, herinneringen, `.ics` import/export, privé iCal-feed, contacten en CalDAV/CardDAV voor andere apps. Agenda's kunnen gedeeld worden. |
 | **Foto's** | Upload, thumbnails, EXIF/GPS, tijdlijn, favorieten, gedeelde albums, video's, ontdubbeling, kaart, handmatige tags en lokale tekstherkenning. |
+| **Bestanden** | Mappen, uploaden (ook hele mappen vanaf je computer), zoeken, verplaatsen en een prullenbak die na 30 dagen leeg gaat. Foto's, video's, muziek, tekst en pdf's bekijk je in de app. |
 | **Overstappen** | Sleep je Google Takeout-zips in de browser: mail (met labels), agenda's en foto's (met Google's metadata en albums) komen er in één keer in. Hervat vanzelf na een verbroken verbinding. |
 | **Gezondheid** | Controleert elk kwartier je DNS, mailbeveiliging (SPF, DKIM, DMARC, reverse DNS), certificaat, back-ups en servers. Repareert wat kan zelf, en mailt je anders wat er moet gebeuren. |
-| **Tijdmachine** | Kies een moment in het verleden en zet per ongeluk verwijderde of veranderde mails, afspraken en foto's terug. |
+| **Tijdmachine** | Kies een moment in het verleden en zet per ongeluk verwijderde of veranderde mails, afspraken, foto's en bestanden terug. |
 | **Beheerconsole** | Installatie-assistent op je eigen computer of je telefoon: kluis met je sleutels, opslag en servers koppelen (met live prijzen), domein, mail, en daarna een overzicht met kaart, wekken, slapen en herstellen, en *Kosten*: een schatting per aanbieder en in totaal per maand (servers en opslag; slapend alleen opslag), met een budget waarboven je een melding per mail krijgt. |
 | **Naast Gmail** | Proefperiode *naast Gmail* (je mail komt nog bij Gmail binnen en wordt elke paar minuten opgehaald) of *Gmail als vangnet* na het overstappen. Instellingen → Gmail. |
 | **Bijwerken** | Servers werken zichzelf vanzelf bij naar de nieuwste versie, één voor één, en zetten zichzelf terug als de nieuwe versie niet goed opstart. Zie [CLUSTER.md](CLUSTER.md#bijwerken-naar-een-nieuwe-versie). |

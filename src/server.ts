@@ -12,6 +12,7 @@ import { photoRoutes } from "./photos/routes.js";
 import { runtime } from "./cluster/runtime.js";
 import { proxyTo } from "./cluster/proxy.js";
 import { isNotLeader } from "./cluster/fence.js";
+import { BACKUP_ROUTE } from "./cluster/admin.js";
 import { clusterRoutes } from "./cluster/routes.js";
 import { settingsRoutes } from "./settingsRoutes.js";
 import { importRoutes, drainImports } from "./import/routes.js";
@@ -27,6 +28,9 @@ import { passkeyRoutes } from "./security/passkeys.js";
 import { pushRoutes } from "./push.js";
 import { foutenRoutes } from "./fouten.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
+import { gemakRoutes } from "./mail/gemak.js";
+import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
+import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
@@ -35,6 +39,8 @@ import { photoToolRoutes, drainMedia } from "./photos/tools.js";
 import { faceRoutes, drainFaces } from "./photos/faces/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { capabilityRoutes } from "./capabilities.js";
+import { bestandenRoutes } from "./bestanden/routes.js";
+import { purgeTrash } from "./bestanden/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -69,7 +75,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -92,7 +98,8 @@ export async function buildApp() {
     // Een privécloud hoort niet in zoekmachines; en eenmaal via HTTPS bezocht, altijd via HTTPS.
     reply.header("X-Robots-Tag", "noindex, nofollow");
     if (process.env.NODE_ENV === "production") reply.header("Strict-Transport-Security", "max-age=31536000");
-    reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
+    // Een bestand van de gebruiker zelf krijgt een strengere regel mee (src/bestanden/routes.ts).
+    if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
     if (req.url.startsWith("/api/") || req.url.startsWith("/ical/")) reply.header("Cache-Control", "no-store");
     if (req.url.startsWith("/api/")) reply.header("X-Eigen-Api-Version", "1");
     return payload;
@@ -115,6 +122,9 @@ export async function buildApp() {
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
+  await app.register(async (s) => gemakRoutes(s));
+  await app.register(async (s) => snoozeRoutes(s));
+  await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
@@ -123,15 +133,20 @@ export async function buildApp() {
   await app.register(async (s) => photoToolRoutes(s));
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
+  await app.register(async (s) => bestandenRoutes(s));
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
+  const snoozeTimer = setInterval(() => { try { drainSnoozed(); } catch (e) { console.error("later terugzien:", (e as Error).message); } }, 10_000);
+  snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
+  const trashTimer = setInterval(() => { try { purgeTrash(); } catch (e) { console.error("prullenbak bestanden:", (e as Error).message); } }, 3600_000);
+  trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;
 }
