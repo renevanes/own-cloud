@@ -363,13 +363,16 @@ function initMail() {
 const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [], tasks: [] };
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
+let calBeurt = 0;
 async function loadCalendar() {
+  const beurt = ++calBeurt;
   const first = new Date(cal.month);
   const start = new Date(first); start.setDate(1 - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
   const end = new Date(start); end.setDate(start.getDate() + 42);
-  cal.events = (await api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`)).filter((e) => !features.gezin.hidden(e.calendar_id));
   // Open taken met een datum staan er ook bij (zonder verbinding of tijdens een update gewoon niet).
-  cal.tasks = (await api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null))?.items ?? [];
+  const [events, taken] = await Promise.all([api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`), api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null)]);
+  if (beurt !== calBeurt) return; // intussen opnieuw gevraagd: een ouder antwoord mag het nieuwere niet overschrijven
+  cal.events = events.filter((e) => !features.gezin.hidden(e.calendar_id)); cal.tasks = taken?.items ?? [];
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
 
   $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
