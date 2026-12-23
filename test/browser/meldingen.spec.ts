@@ -98,10 +98,11 @@ test("een seintje aan de computer toont wat er te melden is, en ruimt op wat je 
   await cdp.send("ServiceWorker.enable"); await expect.poll(() => registrationId).not.toBe("");
   const seintje = () => cdp.send("ServiceWorker.deliverPushMessage", { origin: "http://127.0.0.1:4137", registrationId, data: "" });
   const getoond = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ titel: n.title, tekst: n.body, stil: n.silent, blijft: n.requireInteraction, link: n.data.link.split("/")[0] })));
-  await melding(request, { soort: "delen.uitnodiging", titel: "Anna deelt een map met je", tekst: "Vakantie", link: "instellingen/delen" });
+  expect(await (await melding(request, { soort: "delen.uitnodiging", titel: "Anna deelt een map met je", tekst: "Vakantie", link: "instellingen/delen" })).json()).toEqual({ ok: true });
   await seintje();
+  // De bel telt mee zodra de melding getoond is. Pas daarna opvragen: eerder kan de browser een nieuwe melding daarmee kwijtraken.
+  await expect(page.locator("#belKnop .bel-aantal")).toHaveText("1"); await page.waitForTimeout(300);
   await expect.poll(getoond).toEqual([{ titel: "Anna deelt een map met je", tekst: "Vakantie", stil: false, blijft: false, link: "meldingen" }]);
-  await expect(page.locator("#belKnop .bel-aantal")).toHaveText("1");
   await request.post("/api/meldingen/gelezen", { headers: auth, data: {} });
   await seintje(); await expect.poll(getoond).toEqual([]);
 });

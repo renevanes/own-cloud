@@ -197,12 +197,13 @@ async function toonNieuwe() {
   if (!p || r?.status === 401) { await toon("Log opnieuw in bij je cloud", { tekst: "Daarna krijg je hier weer meldingen.", link: "vandaag", tag: "inloggen" }); return; }
   if (!r?.ok) { await toon("Er is iets nieuws in je cloud", { tekst: "", link: "meldingen", tag: "onbekend" }); return; }
   const { laatste, open, nieuw } = await r.json(), mail = nieuw.filter((m) => m.soort === "mail.nieuw");
+  // Wat je intussen ergens anders al zag of deed, hoeft hier niet te blijven staan. Vóór het tonen: vlak erna kent de browser een nieuwe
+  // melding soms nog niet, en dan gooit opvragen hem weg.
+  for (const n of await self.registration.getNotifications()) if (/^m\d+$/.test(n.tag) && !open.includes(Number(n.tag.slice(1)))) n.close();
   // Veel mail tegelijk: één melding in plaats van een rij.
   if (mail.length > 3) await toon(`${mail.length} nieuwe berichten`, { tekst: [...new Set(mail.map((m) => m.titel))].slice(0, 4).join(", "), link: "mail", tag: "mail", belang: mail[0].belang });
   for (const m of nieuw) if (mail.length <= 3 || m.soort !== "mail.nieuw") await toon(m.titel, { ...m, tag: `m${m.id}` });
   await table("meta", "put", { ...p, na: Math.max(p.na, laatste) }, "push");
-  // Wat je intussen ergens anders al zag of deed, hoeft hier niet te blijven staan.
-  for (const n of await self.registration.getNotifications()) if (/^m\d+$/.test(n.tag) && !open.includes(Number(n.tag.slice(1)))) n.close();
   for (const c of await self.clients.matchAll()) c.postMessage({ type: "melding" });
 }
 let toonBeurt = Promise.resolve();
