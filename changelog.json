@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.90",
+    "date": "2026-12-23",
+    "changes": [
+      "Bijna alle knoppen hebben nu een icoon: in je cloud, het beheer, de Dienst en de app op je telefoon.",
+      "Op de telefoon is een knop alleen een icoon waar weinig ruimte is en het icoon genoeg zegt, zoals het kruisje bij Sluiten."
+    ]
+  },
+  {
     "version": "1.89",
     "date": "2026-12-23",
     "changes": [
