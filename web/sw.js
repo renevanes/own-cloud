@@ -190,15 +190,14 @@ async function pushUit() {
   await fetch("/api/push/subscriptions/" + p.id, { method: "DELETE", credentials: "same-origin" }).catch(() => {});
   await (await self.registration.pushManager?.getSubscription())?.unsubscribe().catch(() => {});
 }
-const toon = (titel, { tekst, link, tag, belang }) => self.registration.showNotification(titel, { body: tekst, tag, silent: belang === "stil", requireInteraction: belang === "dringend", icon: "/icon.svg", data: { link } });
+const toon = (titel, { tekst, link, tag, belang }) => self.registration.showNotification(titel, { body: tekst, tag, silent: belang === "stil", requireInteraction: belang === "dringend", icon: "/icon.svg", data: { link } }).catch(() => {}); // toestemming ingetrokken: de lijst in de app klopt dan nog wel
 async function toonNieuwe() {
   const p = await table("meta", "get", "push"); let r;
   try { r = await fetch(`/api/meldingen/computer${p ? `?na=${p.na}` : ""}`, { cache: "no-store", credentials: "same-origin" }); } catch { /* geen verbinding */ }
   if (!p || r?.status === 401) { await toon("Log opnieuw in bij je cloud", { tekst: "Daarna krijg je hier weer meldingen.", link: "vandaag", tag: "inloggen" }); return; }
   if (!r?.ok) { await toon("Er is iets nieuws in je cloud", { tekst: "", link: "meldingen", tag: "onbekend" }); return; }
   const { laatste, open, nieuw } = await r.json(), mail = nieuw.filter((m) => m.soort === "mail.nieuw");
-  // Wat je intussen ergens anders al zag of deed, hoeft hier niet te blijven staan. Vóór het tonen: vlak erna kent de browser een nieuwe
-  // melding soms nog niet, en dan gooit opvragen hem weg.
+  // Wat je intussen ergens anders al zag of deed, hoeft hier niet te blijven staan.
   for (const n of await self.registration.getNotifications()) if (/^m\d+$/.test(n.tag) && !open.includes(Number(n.tag.slice(1)))) n.close();
   // Veel mail tegelijk: één melding in plaats van een rij.
   if (mail.length > 3) await toon(`${mail.length} nieuwe berichten`, { tekst: [...new Set(mail.map((m) => m.titel))].slice(0, 4).join(", "), link: "mail", tag: "mail", belang: mail[0].belang });

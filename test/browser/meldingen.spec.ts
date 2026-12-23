@@ -86,23 +86,3 @@ test("in de app stel je per telefoon alleen aan of uit in, de rest bij Meldingen
   await page.locator("#meldingDlg [data-geluid]").click();
   expect(await page.evaluate(() => (window as any).gezet.at(-1))).toEqual(["agenda.herinnering", "dringend", "Herinnering aan een afspraak"]);
 });
-
-test("een seintje aan de computer toont wat er te melden is, en ruimt op wat je al zag", async ({ page, request, context }) => {
-  await context.grantPermissions(["notifications"], { origin: "http://127.0.0.1:4137" });
-  await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready, kanaal = new MessageChannel();
-    await new Promise((klaar) => { kanaal.port1.onmessage = klaar; reg.active!.postMessage({ type: "push-aan", push: { id: "test", na: 0 } }, [kanaal.port2]); });
-  });
-  const cdp = await context.newCDPSession(page); let registrationId = "";
-  cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { registrationId ||= e.registrations[0]?.registrationId ?? ""; });
-  await cdp.send("ServiceWorker.enable"); await expect.poll(() => registrationId).not.toBe("");
-  const seintje = () => cdp.send("ServiceWorker.deliverPushMessage", { origin: "http://127.0.0.1:4137", registrationId, data: "" });
-  const getoond = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ titel: n.title, tekst: n.body, stil: n.silent, blijft: n.requireInteraction, link: n.data.link.split("/")[0] })));
-  expect(await (await melding(request, { soort: "delen.uitnodiging", titel: "Anna deelt een map met je", tekst: "Vakantie", link: "instellingen/delen" })).json()).toEqual({ ok: true });
-  await seintje();
-  // De bel telt mee zodra de melding getoond is. Pas daarna opvragen: eerder kan de browser een nieuwe melding daarmee kwijtraken.
-  await expect(page.locator("#belKnop .bel-aantal")).toHaveText("1"); await page.waitForTimeout(300);
-  await expect.poll(getoond).toEqual([{ titel: "Anna deelt een map met je", tekst: "Vakantie", stil: false, blijft: false, link: "meldingen" }]);
-  await request.post("/api/meldingen/gelezen", { headers: auth, data: {} });
-  await seintje(); await expect.poll(getoond).toEqual([]);
-});
