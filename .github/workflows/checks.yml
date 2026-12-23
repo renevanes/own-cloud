@@ -41,6 +41,18 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: browsertest, path: test-results, if-no-files-found: ignore }
+  diagnose: # TIJDELIJK, gaat weg voor het samenvoegen
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          for i in $(seq 1 60); do
+            DEBUG=pw:api,pw:webserver npx playwright test test/browser/app.spec.ts -g "laat op de avond|Enter slaat" --repeat-each 4 > uit.log 2>&1 || { echo "RONDE $i MIS"; grep -v "^$" uit.log | tail -150; for f in $(find test-results -name "*.md"); do cat "$f"; done; exit 1; }
+            [ $SECONDS -gt 500 ] && break
+          done; echo "rondes: $i"
   android:
     runs-on: ubuntu-24.04
     steps:
