@@ -379,7 +379,7 @@ async function bekijk(i) {
 }
 /** Altijd met PDF.js: zo gaat een pdf nooit naar een los programma. Eén bladzijde tegelijk. */
 async function pdf(blob, beeld, hier) {
-  const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/pdf.worker.min.mjs";
+  await import("/pdf/aanvulling.js"); const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/worker.js";
   const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), useWasm: false, wasmUrl: "/pdf/" }).promise;
   if (!hier()) return doc.loadingTask.destroy();
   opruimen = () => doc.loadingTask.destroy();

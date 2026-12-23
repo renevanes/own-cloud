@@ -44,7 +44,7 @@ test("bestanden: erin zetten, bekijken, bewaren, naam wijzigen, prullenbak", asy
   expect(dl.suggestedFilename()).toBe("groot.bin"); expect((await import("node:fs")).readFileSync((await dl.path())!).equals(groot)).toBeTruthy(); await page.locator("dialog [data-dicht]").click();
   await page.getByLabel("Meer voor leeg.txt").click(); await page.locator("[data-doe=naam]").click(); await page.locator("dialog [name=n]").fill("notulen.txt"); await page.getByRole("button", { name: "Opslaan" }).click(); await expect(page.locator(".regel", { hasText: "notulen.txt" })).toBeVisible();
   await page.getByLabel("Meer voor notulen.txt").click(); await page.locator("[data-doe=weg]").click(); await expect(page.locator(".regel")).toHaveCount(4);
-  await page.locator("#bak").click(); await page.locator(".regel").click(); await page.locator("[data-doe=terug]").click(); await page.locator("#terug").click(); await expect(page.locator(".regel")).toHaveCount(5);
+  await page.locator("#bak").click(); await expect(page.locator("h1")).toHaveText("Prullenbak"); await page.locator(".regel").click(); await page.locator("[data-doe=terug]").click(); await page.locator("#terug").click(); await expect(page.locator(".regel")).toHaveCount(5);
 });
 
 test("wachtwoord vergeten: met de herstelcode een nieuw wachtwoord; alles kwijt: opnieuw beginnen", async ({ page }) => {
