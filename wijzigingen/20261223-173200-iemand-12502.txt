@@ -1,2 +1,0 @@
-Je ziet nu hoe ver een update van de app is: in de app en in een melding op je telefoon. Ook of hij op wifi of op verbinding wacht, met een knop om meteen verder te gaan.
-Wordt je cloud zelf bijgewerkt, dan staat dat bovenaan in beeld, met een seintje als hij klaar is.
