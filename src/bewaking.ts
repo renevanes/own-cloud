@@ -220,7 +220,7 @@ export function bewakingRoutes(app: FastifyInstance) {
       dagen: Object.entries(dagen).sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([dag, d]) => ({ dag, cpu: r1(d.cpu), cpuMax: d.cpuMax, mem: r1(d.mem), memMax: d.memMax, schijf: d.schijf, n: d.n, f: d.f })),
       gebruikers: { totaal: listUsers().filter((u) => u.status === "active").length, actief: tel("SELECT COUNT(DISTINCT user_id) FROM auth_sessions WHERE revoked = 0 AND last_used > ?", now - DAG) },
       werk: {
-        mail: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('queued','processing','retry')"), mailFout: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('failed','uncertain') AND updated > ?", now - 7 * DAG),
+        mail: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('processing','retry') OR (status = 'queued' AND next_attempt <= ?)", now), mailFout: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('failed','uncertain') AND updated > ?", now - 7 * DAG),
         overstappen: tel("SELECT COUNT(*) FROM import_jobs WHERE status IN ('queued','running')"), overstappenFout: tel("SELECT COUNT(*) FROM import_jobs WHERE status = 'paused'"),
         opdrachten: db.prepare("SELECT type, status, updated FROM cluster_jobs WHERE status IN ('pending','running') OR (status = 'failed' AND updated > ?) ORDER BY created DESC LIMIT 10").all(now - 7 * DAG),
       },

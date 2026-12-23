@@ -50,6 +50,18 @@ public class VaultTest {
             T.throwsWith("Sleutel past niet", () -> new Vault(f).unlockWithKey(new byte[32]), "wrong key");
             T.writeOut("vault.json", Json.obj("file", f.getName(), "passphrase", pass, "expected", Json.stringify(v.config())));
 
+            // Two parts of the app saving at the same moment must not fail, and must never lose the vault file
+            java.util.concurrent.atomic.AtomicInteger failed = new java.util.concurrent.atomic.AtomicInteger();
+            Thread[] savers = new Thread[4];
+            for (int i = 0; i < savers.length; i++) {
+                savers[i] = new Thread(() -> { for (int n = 0; n < 100; n++) try { v.save(); } catch (Exception e) { failed.incrementAndGet(); } });
+                savers[i].start();
+            }
+            for (Thread t : savers) t.join();
+            T.eq(0, failed.get(), "saving at the same moment works");
+            T.check(f.isFile(), "vault file still there after saving at the same moment");
+            new Vault(f).unlockWithKey(key);
+
             // Vault without passphrase: the recovery key opens it (the app adds the fingerprint)
             File kf = new File(dir, "kluis-sleutel.json");
             kf.delete();

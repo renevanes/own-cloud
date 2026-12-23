@@ -19,6 +19,8 @@ const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["da
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/login": { body: object({ password: string(1024), user: string(320), email: string(320), code: string(100) }, ["password"]) },
   "POST /api/mail/send": { body: mailInput },
+  // Een eigen adres: een server van vóór deze versie zou een onbekend tijdstip negeren en meteen versturen.
+  "POST /api/mail/later": { body: { ...mailInput, properties: { ...mailInput.properties, sendAt: date }, required: ["sendAt"] } },
   "PATCH /api/mail/messages/:id": { body: object({ folder: { enum: ["inbox", "sent", "archive", "trash", "spam", "drafts"] }, is_read: boolean, is_starred: boolean }) },
   "POST /api/events": { body: object(event, ["title", "start", "end"]) },
   "GET /api/events": { querystring: object({ from: date, to: date, q: string(1000) }, ["from", "to"]) },
