@@ -21,9 +21,9 @@ test("taken op de telefoon: toevoegen, datum en herinnering, afvinken en ongedaa
   await page.locator("#taskDlg select[name=herhaal]").selectOption("week"); await page.locator("#taskDlg button.primary").click();
   const huur = page.locator("#taskList li", { hasText: "Huur betalen" }); await expect(huur).toContainText("elke week");
   expect(await page.evaluate(() => (window as any).wekker)).toEqual([false, true]);
-  await huur.locator("[data-check]").click(); await expect(page.locator("#taskToast")).toContainText("Volgende keer"); await expect(huur).toBeVisible();
+  await huur.locator("[data-check]").click(); await expect(page.locator("#melding")).toContainText("Volgende keer"); await expect(huur).toBeVisible();
   const melk = page.locator("#taskList li", { hasText: "Melk" }); await melk.locator("[data-check]").click(); await expect(melk).toHaveCount(0);
-  await page.locator("#taskToast button").click(); await expect(melk).toBeVisible();
+  await page.locator("#melding button").click(); await expect(melk).toBeVisible();
   // Een herinnering in het verleden kan niet.
   await melk.locator("[data-open]").click(); await page.locator("#taskDlg select[name=soort]").selectOption("zelf"); await page.locator("#taskDlg input[name=moment]").fill("2020-01-01T10:00"); await page.locator("#taskDlg button.primary").click();
   await expect(page.locator("#taskDlg .error")).toContainText("al voorbij"); await page.locator("#taskDlg [data-close]").click();

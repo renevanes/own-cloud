@@ -4,6 +4,9 @@ import { createFeatures } from "./features/index.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { vangSchermfouten } from "./features/fouten.js";
 import { dagVan } from "./features/taken.js";
+import { dagGrens } from "./features/vandaag.js";
+import { melding } from "./features/melding.js";
+import { veegbaar } from "./features/vegen.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { tijd, datumTijd, weekStart, dagNamen, bytes, formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
@@ -57,7 +60,8 @@ const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekM
   await features.gezin.refresh();
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
-}, openAlbum: (id) => showAlbum(id), photosChanged: () => loadPhotos(true), tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); } });
+}, openAlbum: (id) => showAlbum(id), photosChanged: () => loadPhotos(true), tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
+  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -138,7 +142,7 @@ async function boot() {
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true;
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
-  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : "mail"));
+  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : "vandaag"));
   if (isOwner()) {
     refreshHealthBanner();
     setInterval(refreshHealthBanner, 5 * 60_000);
@@ -192,21 +196,21 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
-const TABS = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken"];
+const TABS = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!TABS.includes(tab)) tab = "mail";
+  if (!TABS.includes(tab)) tab = "vandaag";
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
-  if (!loaded[tab]) { loaded[tab] = true; ({ mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
+  if (!loaded[tab]) { loaded[tab] = true; ({ vandaag: () => {}, mail: initMail, agenda: initAgenda, fotos: initPhotos, bestanden: () => {}, taken: () => {}, notities: () => {}, zoeken: () => {}, contacten: features.contacts, nodes: initNodes, instellingen: initSettings })[tab](); }
   if (tab === "instellingen") showSettings(sub || "meer");
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   if (tab === "zoeken") features.zoeken.show();
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
-  if (["bestanden", "taken", "notities"].includes(tab)) return features[tab].show(sub);
+  if (["vandaag", "bestanden", "taken", "notities"].includes(tab)) return features[tab].show(sub);
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
@@ -236,6 +240,17 @@ async function zoekAfspraak(r) {
   const stond = loaded.agenda; vanZoeken("agenda"); if (stond) loadCalendar();
   openEvent({ ...full, occurrence_start: full.rrule ? r.datum : undefined }); metTerugknop($("#eventDlg"));
 }
+/** Vanuit Vandaag: een afspraak openen of een nieuwe aanvullen, zonder dat scherm te verlaten. `bewaard` volgt na opslaan. */
+async function afspraakHier(e) {
+  const [full, agendas] = await Promise.all([api("/api/events/" + e.id), api("/api/calendars")]);
+  cal.calendars = agendas;
+  openEvent({ ...full, occurrence_start: e.recurring ? e.occurrence_start : undefined }); metTerugknop($("#eventDlg"));
+}
+async function nieuweAfspraak(pre, bewaard) {
+  cal.calendars = await api("/api/calendars");
+  openEvent(pre, bewaard); metTerugknop($("#eventDlg"));
+}
+const afspraakGewijzigd = () => { if (loaded.agenda) loadCalendar().catch(() => {}); features.vandaag.refresh(); };
 async function zoekBestand(r) {
   await vanZoeken("bestanden" + (r.isMap ? "/" + r.id : r.map ? "/" + r.map : r.los ? "/gedeeld" : ""));
   if (!r.isMap) features.bestanden.view(r);
@@ -268,6 +283,10 @@ async function loadMessages(append = false) {
   const rows = await api("/api/mail/messages?" + p);
   mail.items = append ? mail.items.concat(rows) : rows;
   $("#moreMail").hidden = rows.length < 50;
+  drawMessages();
+}
+
+function drawMessages() {
   const who = (m) => (mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr);
   $("#messages").innerHTML = mail.items.map((m) => `
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""}">
@@ -275,6 +294,43 @@ async function loadMessages(append = false) {
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
+}
+
+// ───────── Verplaatsen, met een weg terug ─────────
+const VERPLAATST = { archive: "Gearchiveerd.", trash: "Naar de prullenbak.", inbox: "Terug in je inbox." };
+/** Verplaatst een bericht en geeft terug hoe je dat ongedaan maakt (ook als het nog zou terugkomen op een later moment). */
+async function verplaats(m, naar) {
+  const van = m.folder, later = m.snoozed_until, zet = (folder) => api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder } });
+  await zet(naar);
+  return async () => { await zet(van); if (later > Date.now()) await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: later } }); };
+}
+/** De mappen en Vandaag bijwerken; met `lijst` ook de berichten. */
+const mailGewijzigd = (lijst) => { if (loaded.mail) { loadFolders().catch(() => {}); if (lijst) loadMessages().catch(() => {}); } return features.vandaag.refresh(); };
+/** Een bericht dat je opzij veegt: het gaat meteen uit de lijst, zonder dat je je plek kwijtraakt. */
+async function veeg(m, naar) {
+  const lijst = mail.items, plek = lijst.findIndex((x) => x.id === m.id), oud = lijst[plek];
+  const uitLijst = plek >= 0 && (naar === "trash" || (!mail.q && !mail.label && mail.folder !== "starred"));
+  const terug = () => { if (!oud) return; if (mail.items !== lijst) return loadMessages(); if (uitLijst) lijst.splice(plek, 0, oud); else oud.folder = m.folder; drawMessages(); };
+  m = { ...m };
+  if (uitLijst) lijst.splice(plek, 1); else if (oud) oud.folder = naar;
+  if (oud) drawMessages();
+  if (mail.current === m.id && uitLijst) sluitBericht();
+  try {
+    const undo = await verplaats(m, naar);
+    melding(VERPLAATST[naar], async () => { await undo(); await terug(); mailGewijzigd(); });
+    await mailGewijzigd(uitLijst && lijst.length < 12 && !$("#moreMail").hidden);
+  } catch (err) { melding(err.message); await terug(); await features.vandaag.refresh(); }
+}
+function veegMail(m) {
+  return {
+    rechts: m.folder === "inbox" ? { icoon: "archief", tekst: "Archiveren", kleur: "goed", doe: () => veeg(m, "archive") } : ["archive", "trash"].includes(m.folder) ? { icoon: "inbox", tekst: "Naar inbox", kleur: "goed", doe: () => veeg(m, "inbox") } : null,
+    links: ["trash", "drafts"].includes(m.folder) ? null : { icoon: "prullenbak", tekst: "Verwijderen", kleur: "weg", doe: () => veeg(m, "trash") },
+  };
+}
+function sluitBericht() {
+  mail.current = null;
+  const r = $("#reader"); r.className = "reader empty"; r.innerHTML = `<p class="muted">${icoon("mail")}Selecteer een bericht</p>`;
+  $("#tab-mail").classList.remove("reading");
 }
 
 async function openMessage(id) {
@@ -341,13 +397,11 @@ async function openMessage(id) {
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;
     if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
     if (act === "unread") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_read: false } });
-    if (act === "archive") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "archive" } });
-    if (act === "inbox") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { folder: "inbox" } });
+    const naar = act === "delete" && m.folder !== "trash" ? "trash" : { archive: "archive", inbox: "inbox" }[act];
+    if (naar && naar !== m.folder) { const undo = await verplaats(m, naar); melding(VERPLAATST[naar], async () => { await undo(); mailGewijzigd(true); }); }
     if (act === "spam" || act === "notspam") await api(`/api/mail/messages/${m.id}/spam`, { method: "POST", body: { spam: act === "spam" } });
-    if (act === "delete") { if (m.folder === "trash" && !confirm("Definitief verwijderen?")) return; await api("/api/mail/messages/" + m.id, { method: "DELETE" }); }
-    mail.current = null;
-    r.className = "reader empty"; r.innerHTML = `<p class="muted">${icoon("mail")}Selecteer een bericht</p>`;
-    $("#tab-mail").classList.remove("reading");
+    if (act === "delete" && m.folder === "trash") { if (!confirm("Definitief verwijderen?")) return; await api("/api/mail/messages/" + m.id, { method: "DELETE" }); }
+    sluitBericht();
     loadMessages(); loadFolders();
   };
 }
@@ -369,6 +423,7 @@ function initMail() {
     loadFolders(); loadMessages();
   };
   $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (li) openMessage(Number(li.dataset.id)); };
+  veegbaar($("#messages"), "li[data-id]", (li) => { const m = mail.items.find((x) => x.id === Number(li.dataset.id)); return m && veegMail(m); });
   $("#mailSearch").onsubmit = (e) => { e.preventDefault(); mail.q = $("#mailQ").value.trim(); loadFolders(); loadMessages(); };
   $("#moreMail").onclick = () => loadMessages(true);
   $("#composeFab").onclick = () => openCompose();
@@ -400,7 +455,7 @@ async function loadCalendar() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
-    const evs = cal.events.filter((e) => e.occurrence_start < de && e.occurrence_end > ds);
+    const evs = cal.events.filter((e) => dagGrens(e)[0] < de && dagGrens(e)[1] > ds);
     html += `<div class="day ${d.getMonth() !== first.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
       <span class="num">${d.getDate()}</span>
       ${evs.slice(0, 3).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : fmtTime(e.occurrence_start) + " "}${esc(e.title)}</div>`).join("")}
@@ -415,7 +470,7 @@ async function loadCalendar() {
 function renderDayList() {
   const ds = new Date(cal.selected); ds.setHours(0, 0, 0, 0);
   const de = new Date(ds); de.setDate(ds.getDate() + 1);
-  const evs = cal.events.filter((e) => e.occurrence_start < de.getTime() && e.occurrence_end > ds.getTime());
+  const evs = cal.events.filter((e) => dagGrens(e)[0] < de.getTime() && dagGrens(e)[1] > ds.getTime());
   const calendar = (id) => cal.calendars.find((c) => c.id === id), color = (id) => calendar(id)?.color || "#3f6f4a";
   const whose = (id) => { const c = calendar(id); return c?.ownerName ? ` · ${esc(c.name)} van ${esc(c.ownerName)}` : ""; };
   $("#dayList").innerHTML = `<div class="day-head"><h3>${ds.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</h3><button type="button" class="ghost" data-agendas>${icoon("agenda")}Agenda's</button></div>` +
@@ -430,7 +485,9 @@ const toLocalInput = (ms, dateOnly) => {
   return dateOnly ? d.slice(0, 10) : d.slice(0, 16);
 };
 
-function openEvent(ev) {
+let afspraakBewaard = null; // wie het venster opende wil weten dat er is opgeslagen (snel toevoegen)
+function openEvent(ev, bewaard = null) {
+  afspraakBewaard = bewaard;
   const f = $("#eventForm");
   f.reset(); f.dataset.revision = ev?.updated ?? ""; $("#eventError").textContent = "";
   const writable = cal.calendars.filter((c) => c.role !== "read");
@@ -486,7 +543,8 @@ async function eventAction(action) {
     await api(id ? "/api/events/" + id : "/api/events", { method: id ? "PATCH" : "POST", body, headers: id ? { "If-Match": `"event-${id}-${f.dataset.revision}"` } : {} });
   }
   $("#eventDlg").close();
-  loadCalendar();
+  if (action === "save") afspraakBewaard?.();
+  afspraakGewijzigd();
   } catch (err) { $("#eventError").textContent = err.message; }
 }
 

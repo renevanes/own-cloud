@@ -1,0 +1,4 @@
+Nieuw beginscherm Vandaag: je afspraken, taken en nieuwe mail samen op één kort scherm
+Snel toevoegen: typ bijvoorbeeld "morgen 15 uur tandarts" en het wordt een afspraak of taak
+Veeg een mail of taak opzij om hem te archiveren, af te vinken of weg te gooien, en haal hem met één tik terug
+Een afspraak voor een hele dag staat in de agenda niet meer ook op de dag erna
