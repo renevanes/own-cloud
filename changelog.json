@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.70",
+    "date": "2026-12-23",
+    "changes": [
+      "Nieuw: Taken. Maak takenlijsten met een datum, laat een taak herhalen en vink af wat klaar is. Taken met een datum zie je ook in je agenda.",
+      "Je telefoon herinnert je op tijd aan een taak, ook zonder verbinding. Op de melding kun je meteen kiezen voor klaar of over een uur.",
+      "Nieuw: Notities. Wat je typt wordt vanzelf bewaard, je kunt erin zoeken en wat je weggooit kun je dertig dagen terughalen.",
+      "Afspraak maken werkt nu ook als je er meteen op tikt terwijl de agenda nog laadt."
+    ]
+  },
+  {
     "version": "1.69",
     "date": "2026-12-23",
     "changes": [
