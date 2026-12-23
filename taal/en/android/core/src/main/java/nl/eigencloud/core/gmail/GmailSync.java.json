@@ -1,0 +1,16 @@
+{
+ "Gmail accepteert dit app-wachtwoord niet (meer). Maak een nieuw app-wachtwoord aan en plak het bij Instellingen.": "Gmail does not (or no longer) accept this app password. Create a new app password and paste it under Settings.",
+ "Dit is geen Gmail-server (X-GM-EXT-1 ontbreekt)": "This is not a Gmail server (X-GM-EXT-1 is missing)",
+ "Geen verbinding met Gmail. Heb je internet?": "No connection to Gmail. Do you have internet?",
+ "Gmail reageerde niet op tijd. Het wordt later opnieuw geprobeerd.": "Gmail did not respond in time. It will be tried again later.",
+ "Gmail vraagt om even te wachten (limiet bereikt). Het gaat later vanzelf verder.": "Gmail asks to wait a moment (limit reached). It continues by itself later.",
+ "Dit bericht staat niet (meer) op de telefoon": "This message is not (or no longer) on the phone",
+ "Dit bericht staat niet meer in Gmail": "This message is no longer in Gmail",
+ "Deze bijlage bestaat niet": "This attachment does not exist",
+ "Deze bijlage kon niet worden opgehaald": "This attachment could not be fetched",
+ "Deze map is niet zichtbaar in IMAP": "This folder is not visible in IMAP",
+ "Het bericht is niet meer op de telefoon": "The message is no longer on the phone",
+ "Gmail weigert dit bericht: {0}": "Gmail refuses this message: {0}",
+ "Niet zeker of het verstuurd is; de app kijkt het na": "Not sure whether it was sent; the app will check",
+ "Nog niet verstuurd: {0}": "Not sent yet: {0}"
+}

@@ -221,7 +221,7 @@ public class AgendaBackupTest {
         AgendaEvent a6 = a.copy(); a6.title = "(zonder titel)";
         AgendaEvent a7 = a.copy(); a7.title = "";
         T.eq("herinnering", Restore.difference(Restore.plan(List.of(a), List.of(a3)).changed.get(0)), "herinnering anders");
-        T.eq("plaats", Restore.difference(Restore.plan(List.of(a), List.of(a4)).changed.get(0)), "plaats anders");
+        T.eq("locatie", Restore.difference(Restore.plan(List.of(a), List.of(a4)).changed.get(0)), "plaats anders");
         T.eq("tijd", Restore.difference(Restore.plan(List.of(a), List.of(a5)).changed.get(0)), "tijd anders");
         T.eq(1, Restore.plan(List.of(a6), List.of(a7)).same.size(), "lege titel = (zonder titel)");
         T.eq(1, Restore.plan(List.of(), List.of(a)).onlyCurrent.size(), "lege kopie: niets terug");

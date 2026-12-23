@@ -304,9 +304,9 @@ final class Updater {
             Prefs.setStr(c, "update.notified", r.version);
             String how = canInstall(c) ? "Wordt via wifi geïnstalleerd, of tik om nu bij te werken" : "Tik om bij te werken";
             Notification n = Notify.builder(c, Notify.UPDATE)
-                    .setContentTitle("Nieuwe versie: " + r.version)
-                    .setContentText(how)
-                    .setStyle(new Notification.BigTextStyle().bigText(how))
+                    .setContentTitle(Taal.t(c, "Nieuwe versie: " + r.version))
+                    .setContentText(Taal.t(c, how))
+                    .setStyle(new Notification.BigTextStyle().bigText(Taal.t(c, how)))
                     .setContentIntent(Notify.openApp(c, "#instellingen/telefoon", 3))
                     .setAutoCancel(true)
                     .build();

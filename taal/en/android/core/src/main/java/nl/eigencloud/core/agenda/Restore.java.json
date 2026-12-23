@@ -1,0 +1,9 @@
+{
+ "titel": "title",
+ "tijd": "time",
+ "plaats": "location",
+ "locatie": "location",
+ "beschrijving": "description",
+ "herhaling": "repeat",
+ "herinnering": "reminder"
+}

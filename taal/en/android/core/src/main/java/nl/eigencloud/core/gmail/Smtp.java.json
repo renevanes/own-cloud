@@ -1,0 +1,7 @@
+{
+ "De mailserver biedt geen inlogmethode die de app kent": "The mail server offers no sign-in method the app knows",
+ "Gmail accepteert dit app-wachtwoord niet om te versturen": "Gmail does not accept this app password for sending",
+ "Dit adres wordt niet geaccepteerd: {0}": "This address is not accepted: {0}",
+ "Geen ontvangers": "No recipients",
+ "De verbinding met de mailserver is verbroken": "The connection to the mail server was lost"
+}

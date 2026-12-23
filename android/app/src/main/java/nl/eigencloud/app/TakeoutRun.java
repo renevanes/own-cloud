@@ -282,8 +282,8 @@ final class TakeoutRun {
 
     private static void progress(Context c, String title, int done, int total) {
         android.app.Notification n = Notify.builder(c, Notify.BACKUP)
-                .setContentTitle(title)
-                .setContentText(total > 0 ? done + " van " + total : "Even geduld")
+                .setContentTitle(Taal.t(c, title))
+                .setContentText(Taal.t(c, total > 0 ? done + " van " + total : "Even geduld"))
                 .setProgress(total, done, total == 0)
                 .setOngoing(true).setOnlyAlertOnce(true)
                 .setContentIntent(OnPhoneActivity.pending(c, "#fotos"))
@@ -292,7 +292,7 @@ final class TakeoutRun {
     }
 
     private static void finished(Context c, String title, String text) {
-        Notify.show(c, NOTIFY_ID, Notify.builder(c, Notify.BACKUP).setContentTitle(title).setContentText(text)
+        Notify.show(c, NOTIFY_ID, Notify.builder(c, Notify.BACKUP).setContentTitle(Taal.t(c, title)).setContentText(Taal.t(c, text))
                 .setContentIntent(OnPhoneActivity.pending(c, "#fotos")).setAutoCancel(true).build());
     }
 

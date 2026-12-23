@@ -116,7 +116,7 @@ public final class Restore {
         List<String> what = new ArrayList<>();
         if (!normTitle(a.title).equals(normTitle(b.title))) what.add("titel");
         if (a.start != b.start || a.end != b.end || a.allDay != b.allDay) what.add("tijd");
-        if (!norm(a.location).equals(norm(b.location))) what.add("plaats");
+        if (!norm(a.location).equals(norm(b.location))) what.add("locatie");
         if (!norm(a.description).equals(norm(b.description))) what.add("beschrijving");
         if (!normRule(a.rrule).equals(normRule(b.rrule)) || !new TreeSet<>(a.exdates).equals(new TreeSet<>(b.exdates))) what.add("herhaling");
         if (!new TreeSet<>(a.reminders).equals(new TreeSet<>(b.reminders))) what.add("herinnering");

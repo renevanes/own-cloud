@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { transformSync } from "esbuild"; // alleen voor deze controle; de server zelf gebruikt dit bestand niet
 import { vertaalJs, vertaalTekst } from "./bron.js";
 import { BASIS, TALEN } from "./index.js";
+import { JAVA, tekstenJava, tekstenXml } from "./java.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** De mappen die al in alle talen bestaan. Een nieuw bestand hierin hoort er vanzelf bij. */
@@ -16,8 +17,13 @@ const OVERSLAAN = /(^|\/)(pdf|fonts|node_modules)\/|^src\/(taal|migraties|broker
 const PROTOCOL = /\b(?:SELECT|FROM|WHERE|INSERT|UPDATE [a-z_]+ SET|DELETE FROM|CREATE TABLE|IS (?:NOT )?NULL|ORDER BY|DESC\b|LIKE \?|COLLATE)\b|= ?\?|\bIN \(|=['"0-9{]|^[\w.-]+(?:[:|/][\w.{}-]*)+$|^[\w ,.-]*:$|^[A-Z][A-Z=;-]+[:;]|^[A-Z][\w-]+-[A-Z][\w-]+: |^<(?!b>)|^#!|HTTP\/|\bobj\b|^[\w{}]+[._][\w{}.]+$|charset=|^(?:\{\d+\}[^\p{L}]*)+$|^v=|^[A-Za-z]+[A-Z]\w+$|Standard Time$/u;
 const DATABASE = /LIKE '%|\b(?:COALESCE|ESCAPE|excluded|json_object|CREATE|TRIGGER|DO NOTHING|julianday|substr)\b|\b(?:status|kind|is_\w+|trash_root|wekker) !?=|\bAS [a-z_]+$|-src '|^(?:id|t\.id), |^(?:Bearer|Token|WebPush:)|^%PDF|^xref|^q \{|^(?:export|self)\b|\{\d+\}\/\S|^smtps?:|^https:\S+ |mail\.\{0\}\.$|^de het een en |^(?:Gray|Make|Model|Configuration)$|^"?Eigen Cloud\W*(?:\{0\}\W*)?$|deleted_at|instr\(|DO UPDATE|→ \{|^scrypt|^endstream|^[\w{}-]+\.\w{3,6}$/;
 
+const RES = "android/app/src/main/res/values";
+const JAVA_OVERSLAAN = /\/(CloudInit|DienstTemplates|HostLock|GmailStore|MUtf7|HtmlSanitizer|MailBuilder|Taal)\.java$/;
+/** Tekst die een ander programma leest: adressen, namen in de API van een aanbieder, IMAP, kopregels, logboek. */
+const JAVA_CODE = /^\{\d+\}[\/.?-]\S*$|: (?:PUT|GET|HEAD|LIST|DELETE) ?|^RPC |^[A-Z][\w-]*:$|^(?:Content-|MIME-|BODY|CHARSET|HEADER|UID|RRULE|SHA|AWS4-|EXO2-|HMAC|PBKDF2)|^\(?(?:UID|UNCHANGEDSINCE|CHANGEDSINCE)|^\S+[A-Z.]\S*\.\S+$|^[A-Z][a-z]+(?:[A-Z]+[a-z]+)+$|^[\w.{}]+[/:][\w.{}:/@,\[\]-]*$|session=|^default-src|^[\s;"-]|^m\.box|^GET\\?\n|^window\.|^location\.|^AgendaEvent|^=\?|bytes=|Exception$|^(?:Message|Standard|Incremental|Items|Answer|Owner\.1|NaN|Infinity|TransIP|GoDaddy|FROM|Subject|Bearer \{0\}|Token \{0\}|Not Found|Line too long|Literal too large|UID range too large|bad \w+|Caused by|Connection: close|From:|To:|Date:|Re:|Fwd:)$| delete \{0\}|^SQLite |^\[resourceId|@eigen-cloud$|^application\/|EigenCloudApp|^v=|^(?:ai|box|m|x)\.|^\w+ \{0\}=|^image\/|^<body|^[a-z]+='|^content:|^market:|^android\.|^\(\(\)=>/;
+
 const lijst = (map: string): string[] => fs.readdirSync(path.join(TOP, map), { recursive: true, withFileTypes: true }).filter((d) => d.isFile())
-  .map((d) => path.relative(TOP, path.join(d.parentPath, d.name)).replaceAll(path.sep, "/")).filter((f) => /\.(js|html|ts)$/.test(f) && !OVERSLAAN.test(f)).sort();
+  .map((d) => path.relative(TOP, path.join(d.parentPath, d.name)).replaceAll(path.sep, "/")).filter((f) => /\.(js|html|ts|java)$/.test(f) && !OVERSLAAN.test(f) && !JAVA_OVERSLAAN.test(f)).sort();
 
 /** Per bestand elke tekst die erin staat, met of het zeker tekst is. */
 export function teksten(): Map<string, Map<string, boolean>> {
@@ -29,6 +35,15 @@ export function teksten(): Map<string, Map<string, boolean>> {
     if (/^\/\/ taal: niet vertalen/m.test(bron)) continue;
     if (f.endsWith(".html")) vertaalTekst(bron, noteer); else vertaalJs(f.endsWith(".ts") ? transformSync(bron, { loader: "ts", target: "esnext", charset: "utf8" }).code : bron, noteer);
     uit.set(f, gevonden);
+  }
+  for (const f of JAVA.flatMap(lijst)) {
+    const gevonden = new Map<string, boolean>();
+    tekstenJava(fs.readFileSync(path.join(TOP, f), "utf8"), (sleutel, zeker) => { if (!zeker || ![PROTOCOL, DATABASE, JAVA_CODE].some((r) => r.test(sleutel))) gevonden.set(sleutel, zeker || !!gevonden.get(sleutel)); return undefined; });
+    uit.set(f, gevonden);
+  }
+  for (const f of fs.readdirSync(path.join(TOP, RES)).filter((x) => x.endsWith(".xml")).sort()) {
+    const namen = Object.values(tekstenXml(fs.readFileSync(path.join(TOP, RES, f), "utf8")));
+    if (namen.length) uit.set(`${RES}/${f}`, new Map(namen.map((t) => [t, true])));
   }
   // De modellen van de assistent hebben hun uitleg in een eigen bestand.
   const modellen = JSON.parse(fs.readFileSync(path.join(TOP, MODELLEN), "utf8")) as { uitleg?: string }[] | Record<string, { uitleg?: string }[]>;

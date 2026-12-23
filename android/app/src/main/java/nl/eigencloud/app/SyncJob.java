@@ -180,8 +180,8 @@ public final class SyncJob extends JobService {
             if (u == null) continue;
             String mime = c.getContentResolver().getType(u);
             String name = ShareActivity.displayName(c, u);
-            Notify.show(c, Notify.ID_SHARE, Notify.builder(c, Notify.BACKUP).setContentTitle("Delen met je eigen cloud")
-                    .setContentText((i + 1) + " van " + total).setProgress(total, i, false).setOngoing(true).build());
+            Notify.show(c, Notify.ID_SHARE, Notify.builder(c, Notify.BACKUP).setContentTitle(Taal.t(c, "Delen met je eigen cloud"))
+                    .setContentText(Taal.t(c, (i + 1) + " van " + total)).setProgress(total, i, false).setOngoing(true).build());
             try (java.io.InputStream in = c.getContentResolver().openInputStream(u)) {
                 if (in == null) continue;
                 java.util.Map<String, Object> res = files
@@ -192,9 +192,9 @@ public final class SyncJob extends JobService {
                 // volgende
             }
         }
-        Notify.show(c, Notify.ID_SHARE, Notify.builder(c, Notify.BACKUP).setContentTitle(ok == total ? "Gedeeld met je eigen cloud" : ok + " van " + total + " gedeeld")
-                .setContentText(ok == total ? files ? (total == 1 ? "Het bestand staat" : total + " bestanden staan") + " in Bestanden"
-                        : (total == 1 ? "De foto of video staat" : total + " foto's en video's staan") + " in Foto's" : "Probeer de rest later opnieuw")
+        Notify.show(c, Notify.ID_SHARE, Notify.builder(c, Notify.BACKUP).setContentTitle(Taal.t(c, ok == total ? "Gedeeld met je eigen cloud" : ok + " van " + total + " gedeeld"))
+                .setContentText(Taal.t(c, ok == total ? files ? total == 1 ? "Het bestand staat in Bestanden" : total + " bestanden staan in Bestanden"
+                        : total == 1 ? "De foto of video staat in Foto's" : total + " foto's en video's staan in Foto's" : "Probeer de rest later opnieuw"))
                 .setContentIntent(Notify.openApp(c, files ? "#bestanden" : "#fotos", files ? 5 : 4)).setAutoCancel(true).build());
         return false;
     }

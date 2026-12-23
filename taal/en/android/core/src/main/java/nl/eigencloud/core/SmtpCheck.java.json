@@ -1,0 +1,8 @@
+{
+ "De server biedt geen STARTTLS aan": "The server does not offer STARTTLS",
+ "De server ondersteunt geen inlogmethode die we kennen (PLAIN of LOGIN)": "The server does not support a sign-in method we know (PLAIN or LOGIN)",
+ "Verbinding gesloten door de server": "Connection closed by the server",
+ "Onverwacht antwoord ({0}): {1}": "Unexpected response ({0}): {1}",
+ "Inloggen mislukt: {0}": "Signing in failed: {0}",
+ "Onverwacht antwoord op {0}: {1}": "Unexpected response to {0}: {1}"
+}

@@ -120,9 +120,9 @@ final class Biometrics {
 
     private static void prompt(Activity a, Slot s, String title, String subtitle, Cipher cipher, Done done) {
         a.runOnUiThread(() -> {
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title)
-                    .setNegativeButton(Character.toUpperCase(s.fallback.charAt(0)) + s.fallback.substring(1) + " gebruiken", a.getMainExecutor(), (d, w) -> done.fail(s.useFallback()));
-            if (subtitle != null) b.setSubtitle(subtitle);
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(Taal.t(a, title))
+                    .setNegativeButton(Taal.t(a, s.useFallback()), a.getMainExecutor(), (d, w) -> done.fail(s.useFallback()));
+            if (subtitle != null) b.setSubtitle(Taal.t(a, subtitle));
             b.build().authenticate(new BiometricPrompt.CryptoObject(cipher), new CancellationSignal(), a.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) { done.ok(null); }
 

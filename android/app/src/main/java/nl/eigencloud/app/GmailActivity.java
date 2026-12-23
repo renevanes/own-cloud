@@ -155,7 +155,7 @@ public final class GmailActivity extends Activity {
     }
 
     private void event(Object detail) {
-        String js = "window.dispatchEvent(new CustomEvent('gmail',{detail:" + Json.stringify(detail) + "}))";
+        String js = "window.dispatchEvent(new CustomEvent('gmail',{detail:" + Json.stringify(Taal.van(this).antwoord(detail, false)) + "}))";
         main.post(() -> web.evaluateJavascript(js, null));
     }
 
@@ -205,7 +205,7 @@ public final class GmailActivity extends Activity {
                     main.post(GmailActivity.this::startLoop);
                 }
                 if ("/api/forget".equals(path)) backend.stopLoop();
-                main.post(() -> web.evaluateJavascript("window.__gmailReply(" + id + "," + r.status + "," + Json.quote(r.body) + ")", null));
+                main.post(() -> web.evaluateJavascript("window.__gmailReply(" + id + "," + r.status + "," + Json.quote(Taal.van(GmailActivity.this).json(r.body, false)) + ")", null));
             });
         }
 

@@ -1,0 +1,18 @@
+{
+ "Onverwachte tekens na JSON-waarde": "Unexpected characters after JSON value",
+ "JSON-object verwacht": "JSON object expected",
+ "{0} (positie {1})": "{0} (position {1})",
+ "Onverwacht einde van JSON": "Unexpected end of JSON",
+ "Ongeldig teken in JSON": "Invalid character in JSON",
+ "Ongeldige JSON": "Invalid JSON",
+ "Sleutel verwacht": "Key expected",
+ "':' verwacht": "':' expected",
+ "',' of '}' verwacht": "',' or '}' expected",
+ "',' of ']' verwacht": "',' or ']' expected",
+ "Tekst niet afgesloten": "Text not terminated",
+ "Stuurteken in tekst": "Control character in text",
+ "Ongeldige \\u-code": "Invalid \\u code",
+ "Ongeldige escape": "Invalid escape",
+ "Ongeldig getal": "Invalid number",
+ "Kan {0} niet als JSON schrijven": "Cannot write {0} as JSON"
+}

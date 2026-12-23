@@ -46,7 +46,7 @@ final class Watch {
                     String from = name != null && !name.isEmpty() ? name : shortFrom(Json.str(m, "from_addr"));
                     String subject = Json.str(m, "subject");
                     if (firstFrom == null) { firstFrom = from; firstSubject = subject; }
-                    if (fresh <= 5) lines.append(from).append(": ").append(subject == null ? "(geen onderwerp)" : subject).append('\n');
+                    if (fresh <= 5) lines.append(from).append(": ").append(subject == null ? Taal.t(c, "(geen onderwerp)") : subject).append('\n');
                 }
             }
         }
@@ -58,8 +58,8 @@ final class Watch {
         if (unread == 0) { Notify.cancel(c, Notify.ID_MAIL); return; }
         if (fresh == 0 || firstRun) return; // bij de eerste keer niet je hele inbox melden
         Notification n = Notify.builder(c, Notify.MAIL)
-                .setContentTitle(fresh == 1 ? firstFrom : fresh + " nieuwe berichten")
-                .setContentText(fresh == 1 ? firstSubject : unread + " ongelezen")
+                .setContentTitle(fresh == 1 ? firstFrom : Taal.t(c, fresh + " nieuwe berichten"))
+                .setContentText(fresh == 1 ? firstSubject : Taal.t(c, unread + " ongelezen"))
                 .setStyle(new Notification.BigTextStyle().bigText(lines.toString().trim()))
                 .setNumber((int) unread)
                 .setContentIntent(Notify.openApp(c, "#mail", 1))
@@ -88,8 +88,8 @@ final class Watch {
         String first = null;
         for (Object ch : Json.listAt(h, "checks")) if ("fail".equals(Json.str(ch, "status"))) { first = Json.str(ch, "title"); break; }
         Notification n = Notify.builder(c, Notify.STATUS)
-                .setContentTitle("Er is iets mis met je cloud")
-                .setContentText(first != null ? first : "Bekijk de gezondheid in de app")
+                .setContentTitle(Taal.t(c, "Er is iets mis met je cloud"))
+                .setContentText(first != null ? first : Taal.t(c, "Bekijk de gezondheid in de app"))
                 .setContentIntent(Notify.openApp(c, "#instellingen/gezondheid", 2))
                 .setAutoCancel(true)
                 .build();

@@ -1,0 +1,13 @@
+{
+ "h:mm a": "h:mm a",
+ "EEE d MMM": "EEE d MMM",
+ "tot en met {0}": "until {0}",
+ "nu, tot {0}": "now, until {0}",
+ "Klaar. Tik nog eens om terug te zetten.": "Done. Tap again to put it back.",
+ "Te laat, {0}": "Overdue, {0}",
+ "Niets voor vandaag": "Nothing for today",
+ "{0} open in totaal": "{0} open in total",
+ "Van {0}": "From {0}",
+ "1 taak voor vandaag": "1 task for today",
+ "{0} taken voor vandaag": "{0} tasks for today"
+}

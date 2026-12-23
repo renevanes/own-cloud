@@ -1,0 +1,16 @@
+{
+ "niet ingelogd bij je cloud": "not signed in to your cloud",
+ "onvolledige update-informatie van je cloud": "incomplete update information from your cloud",
+ "onvolledige update-informatie op GitHub": "incomplete update information on GitHub",
+ "Geen release gevonden op GitHub (is de repository openbaar?)": "No release found on GitHub (is the repository public?)",
+ "{0} (ook je eigen cloud: {1})": "{0} (your own cloud too: {1})",
+ "Update-server weigert ({0}). Staat het pakket eigen-cloud-app op openbaar?": "The update server refuses ({0}). Is the eigen-cloud-app package set to public?",
+ "Geen update-informatie gevonden ({0})": "No update information found ({0})",
+ "Update-pakket is onvolledig": "Update package is incomplete",
+ "De nieuwe versie wordt al opgehaald": "The new version is already being downloaded",
+ "De download is geen Eigen Cloud-app": "The download is not an Eigen Cloud app",
+ "De nieuwe versie heeft een andere handtekening dan deze app en is daarom niet geïnstalleerd.": "The new version has a different signature from this app and was therefore not installed.",
+ "Wordt via wifi geïnstalleerd, of tik om nu bij te werken": "Will be installed over Wi-Fi, or tap to update now",
+ "Tik om bij te werken": "Tap to update",
+ "Nieuwe versie: {0}": "New version: {0}"
+}

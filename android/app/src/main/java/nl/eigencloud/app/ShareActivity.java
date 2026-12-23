@@ -32,12 +32,12 @@ public final class ShareActivity extends Activity {
         // Alleen wat een andere app echt aanbiedt; nooit een pad of iets uit deze app zelf.
         uris.removeIf(u -> u == null || !"content".equals(u.getScheme()) || String.valueOf(u.getAuthority()).startsWith(getPackageName()));
         if (uris.isEmpty()) {
-            Toast.makeText(this, "Dit kan niet in je cloud worden gezet. Deel een bestand.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, "Dit kan niet in je cloud worden gezet. Deel een bestand."), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
         if (CloudApi.fromApp(this) == null) {
-            Toast.makeText(this, "Open eerst Eigen Cloud en log in", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, "Open eerst Eigen Cloud en log in"), Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, MainActivity.class));
             finish();
             return;
@@ -48,11 +48,11 @@ public final class ShareActivity extends Activity {
         try {
             SyncJob.share(this, clip, in.getComponent() != null && in.getComponent().getClassName().endsWith(".ShareFiles"));
         } catch (SecurityException e) { // de andere app gaf het bestand niet echt vrij
-            Toast.makeText(this, "Deze app geeft het bestand niet door. Bewaar het eerst op je telefoon.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Taal.t(this, "Deze app geeft het bestand niet door. Bewaar het eerst op je telefoon."), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        Toast.makeText(this, uris.size() == 1 ? "Wordt in je cloud gezet" : uris.size() + " bestanden worden in je cloud gezet", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Taal.t(this, uris.size() == 1 ? "Wordt in je cloud gezet" : uris.size() + " bestanden worden in je cloud gezet"), Toast.LENGTH_SHORT).show();
         finish();
     }
 

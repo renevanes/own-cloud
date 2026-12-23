@@ -44,7 +44,7 @@ final class UpdateCheck {
                 if (r == null) return;
                 boolean metered = a.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
                 if (Prefs.flag(a, Prefs.AUTO_INSTALL) && Updater.canInstall(a) && !metered) {
-                    MAIN.post(() -> Toast.makeText(a, "Eigen Cloud wordt bijgewerkt naar versie " + r.version, Toast.LENGTH_LONG).show());
+                    MAIN.post(() -> Toast.makeText(a, Taal.t(a, "Eigen Cloud wordt bijgewerkt naar versie " + r.version), Toast.LENGTH_LONG).show());
                     Updater.install(a, r, Updater.alleenWifi(a));
                 } else {
                     MAIN.post(() -> offer(a, r.version));
@@ -71,10 +71,10 @@ final class UpdateCheck {
         String msg = "Er is een nieuwe versie van Eigen Cloud.";
         if (!Updater.canInstall(a)) msg += "\n\nAndroid vraagt één keer of Eigen Cloud updates mag installeren. Zet dat aan en kom terug; daarna gaat bijwerken vanzelf.";
         new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle("Nieuwe versie: " + version)
-                .setMessage(msg)
-                .setPositiveButton("Bijwerken", (d, w) -> installNow(a, true))
-                .setNegativeButton("Later", (d, w) -> Prefs.setStr(a, "update.later", version + "@" + System.currentTimeMillis()))
+                .setTitle(Taal.t(a, "Nieuwe versie: " + version))
+                .setMessage(Taal.t(a, msg))
+                .setPositiveButton(Taal.t(a, "Bijwerken"), (d, w) -> installNow(a, true))
+                .setNegativeButton(Taal.t(a, "Later"), (d, w) -> Prefs.setStr(a, "update.later", version + "@" + System.currentTimeMillis()))
                 .show();
     }
 
@@ -85,15 +85,15 @@ final class UpdateCheck {
             a.startActivity(Updater.installPermissionIntent(a));
             return;
         }
-        Toast.makeText(a, "Nieuwe versie wordt gedownload…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, Taal.t(a, "Nieuwe versie wordt gedownload…"), Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
                 Updater.Release r = Updater.check(a);
-                if (r == null) { MAIN.post(() -> Toast.makeText(a, "Je hebt de nieuwste versie.", Toast.LENGTH_SHORT).show()); return; }
+                if (r == null) { MAIN.post(() -> Toast.makeText(a, Taal.t(a, "Je hebt de nieuwste versie."), Toast.LENGTH_SHORT).show()); return; }
                 Updater.install(a, r, () -> false);
             } catch (IOException | RuntimeException e) {
                 Prefs.setStr(a, "update.error", e.getMessage());
-                MAIN.post(() -> Toast.makeText(a, "Bijwerken lukte niet: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                MAIN.post(() -> Toast.makeText(a, Taal.t(a, "Bijwerken lukte niet: " + e.getMessage()), Toast.LENGTH_LONG).show());
             }
         }, "update-install").start();
     }
