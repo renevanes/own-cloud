@@ -11,6 +11,7 @@ import { VERSION } from "./version.js";
 import { ingelogd, noteer } from "./security/logboek.js";
 import { strafpunt } from "./security/blokkade.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
+import { telefoonKan } from "./security/telefoon.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
 
 const SESSION_DAYS = 30;
@@ -178,10 +179,16 @@ const attempts = new Map<string, { n: number; until: number; expires: number }>(
 const ACCOUNT_FAILS = 50;
 const accountFails = new Map<number, { n: number; expires: number }>();
 const trusted = new Set<string>();
+/** Vanaf dit netwerk is al eens goed ingelogd bij deze gebruiker. */
+export const vertrouwd = (userId: number, visitor: string) => trusted.has(`${userId}:${visitor}`);
+export function vertrouw(userId: number, visitor: string) {
+  if (trusted.size >= 1000) trusted.delete(trusted.values().next().value!);
+  trusted.add(`${userId}:${visitor}`);
+}
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), version: VERSION() }));
+  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), version: VERSION() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);
@@ -194,7 +201,7 @@ export function authRoutes(app: FastifyInstance) {
     if (user?.id === OWNER_ID && !getSetting("password_hash")) return reply.code(503).send({ error: "Nog geen wachtwoord ingesteld. Draai: npm run set-password" });
     const failed = user && accountFails.get(user.id);
     const recent = failed && failed.expires > Date.now() ? failed : undefined;
-    if (recent && recent.n >= ACCOUNT_FAILS && !trusted.has(`${user!.id}:${visitor}`)) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
+    if (recent && recent.n >= ACCOUNT_FAILS && !vertrouwd(user!.id, visitor)) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
     const ua = String(req.headers["user-agent"] ?? "");
     const fail = (error: string, extra: Record<string, unknown> = {}) => {
       // Alleen de vraag om de tweede code is nog geen mislukte poging.
@@ -218,8 +225,7 @@ export function authRoutes(app: FastifyInstance) {
       return fail("Vul de code uit je authenticator-app of een herstelcode in.", { mfaRequired: true });
     }
     attempts.delete(visitor);
-    if (trusted.size >= 1000) trusted.delete(trusted.values().next().value!);
-    trusted.add(`${user.id}:${visitor}`);
+    vertrouw(user.id, visitor);
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
     ingelogd(user.id, { ip: req.ip, ua, sessie: token.split(".")[2] });

@@ -31,12 +31,13 @@ const unb64u = (s: unknown, max = 4096) => {
 const bad = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const sign = (s: string) => crypto.createHmac("sha256", config.sessionSecret).update(`passkey:${s}`).digest("base64url");
 
-function newChallenge(purpose: "create" | "get", userId = 0): string {
+type Doel = "create" | "get" | "telefoon";
+export function newChallenge(purpose: Doel, userId = 0): string {
   const body = `${purpose}.${userId}.${Date.now() + CHALLENGE_MS}.${b64u(crypto.randomBytes(24))}`;
   return b64u(Buffer.from(`${body}.${sign(body)}`));
 }
 
-function takeChallenge(challenge: string, purpose: "create" | "get", userId = 0) {
+export function takeChallenge(challenge: string, purpose: Doel, userId = 0) {
   const text = unb64u(challenge, 300).toString();
   const at = text.lastIndexOf(".");
   const body = text.slice(0, at), sig = text.slice(at + 1), good = sign(body);
@@ -76,7 +77,7 @@ function checkAuthData(authData: Buffer, rp: string): number {
   return authData.readUInt32BE(33);
 }
 
-function verifySignature(spki: Buffer, alg: number, data: Buffer, signature: Buffer): boolean {
+export function verifySignature(spki: Buffer, alg: number, data: Buffer, signature: Buffer): boolean {
   const key = crypto.createPublicKey({ key: spki, format: "der", type: "spki" });
   if (alg === -7) return crypto.verify("sha256", data, { key, dsaEncoding: "der" }, signature);
   if (alg === -257) return crypto.verify("sha256", data, { key, padding: crypto.constants.RSA_PKCS1_PADDING }, signature);

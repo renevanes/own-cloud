@@ -29,6 +29,7 @@ import { installOperations } from "./operations.js";
 import { accountSecurityRoutes } from "./security/account.js";
 import { touchIcon } from "./security/appleProfile.js";
 import { passkeyRoutes } from "./security/passkeys.js";
+import { telefoonRoutes } from "./security/telefoon.js";
 import { pushRoutes } from "./push.js";
 import { meldingRoutes } from "./meldingen/routes.js";
 import { meldRonde } from "./meldingen/rondes.js";
@@ -168,6 +169,7 @@ export async function buildApp() {
   await app.register(async (s) => bewakingRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
+  await app.register(async (s) => telefoonRoutes(s));
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => foutenRoutes(s));

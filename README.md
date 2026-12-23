@@ -217,7 +217,7 @@ doen zonder te botsen; zie [AGENTS.md](AGENTS.md).
 
 ## Gezin en extra gebruikers
 
-Account biedt passkeys (inloggen met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord), een authenticator, herstelcodes, apparaatbeheer en aparte sync-wachtwoorden.
+Account biedt passkeys (inloggen met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord), inloggen op de computer goedkeuren in de Eigen Cloud-app (getal overtypen en vingerafdruk), een authenticator, herstelcodes, apparaatbeheer en aparte sync-wachtwoorden.
 Offline opslag is optioneel en alleen geschikt voor een vertrouwd apparaat. Met Export
 download je je eigen gegevens en originelen, inclusief een controlelijst van alle bestanden.
 Zie [de overgang en functies van 1.17](RELEASE-1.17.md) en [het toegangs- en versleutelingsmodel](TRUST.md).

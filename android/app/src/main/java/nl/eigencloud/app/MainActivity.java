@@ -48,6 +48,13 @@ public final class MainActivity extends Activity {
     private Uri cameraFoto;
     private volatile String currentUrl = "";
     private String pendingFlag;
+    /** Zolang de app in beeld is: vraagt er iemand om inloggen goed te keuren? */
+    private final Runnable vragen = new Runnable() {
+        @Override public void run() {
+            if (Goedkeuren.sleutel(MainActivity.this) != null) new Thread(() -> Goedkeuren.kijk(MainActivity.this), "eigen-vragen").start();
+            main.postDelayed(this, 4_000);
+        }
+    };
     /** De voorgekozen cloud zolang je er nog niet bent ingelogd. Pas na het inloggen is het jouw cloud (Prefs.CLOUD_URL). */
     private volatile String preset;
     /** Al vanzelf naar de voorgekozen cloud gegaan: "terug" vanaf het inlogscherm toont dan de andere keuzes. */
@@ -76,6 +83,7 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
+        if (i.getStringExtra(EXTRA_HASH) != null) Goedkeuren.opnieuw();
         if (invite(i) || link(i)) return; // de huidige pagina blijft staan; de console gaat erboven open
         // Tik op het pictogram terwijl de app nog openstaat: niet opnieuw laden, anders ben je een half geschreven mail kwijt.
         String cloud = Prefs.cloudUrl(this), at = web.getUrl();
@@ -99,11 +107,14 @@ public final class MainActivity extends Activity {
         if (Prefs.cloudUrl(this) != null && CloudApi.sessionToken(Prefs.cloudUrl(this)) != null) SyncJob.runNow(this);
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
         UpdateCheck.resumed(this);
+        main.removeCallbacks(vragen);
+        main.postDelayed(vragen, 300);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        main.removeCallbacks(vragen);
         adoptPreset(false);
         widgets();
         UpdateCheck.paused(this);
@@ -418,7 +429,7 @@ public final class MainActivity extends Activity {
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
-                    "biometric", Biometrics.available(c), "console", ConsoleBackend.get(c).vault.exists(),
+                    "biometric", Biometrics.available(c), "goedkeuren", Json.obj("kan", Goedkeuren.kan(c), "sleutel", Goedkeuren.sleutel(c)), "console", ConsoleBackend.get(c).vault.exists(),
                     "dienst", Prefs.str(c, Prefs.DIENST_URL),
                     "dienstOwn", Prefs.str(c, Prefs.DIENST_OWN_URL), "dienstName", Prefs.str(c, Prefs.DIENST_OWN_NAME),
                     "dienstOnly", "1".equals(Prefs.str(c, Prefs.DIENST_OWN_ONLY))));
@@ -679,11 +690,18 @@ public final class MainActivity extends Activity {
             }).start();
         }
 
+        /** Deze telefoon instellen om inloggen goed te keuren. {@code vraag} komt van de cloud; het antwoord is een event {type:"koppelen"}. */
+        @JavascriptInterface
+        public void telefoonKoppelen(String vraag) {
+            if (!trusted() || vraag == null || !vraag.matches("[A-Za-z0-9_-]{20,400}")) return;
+            main.post(() -> Goedkeuren.koppel(MainActivity.this, vraag, MainActivity.this::event));
+        }
+
         /** Je logde zelf uit: niet meer vanzelf inloggen (tot je weer inlogt of je cloud opent vanuit Beheer). */
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
+            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -705,6 +723,7 @@ public final class MainActivity extends Activity {
                 Biometrics.forget(c, Biometrics.BEHEER);
                 if ("all".equals(scope)) {
                     Biometrics.forget(c, Biometrics.KLUIS);
+                    Goedkeuren.vergeet(c);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
                     new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
@@ -729,6 +748,7 @@ public final class MainActivity extends Activity {
             if (!trusted()) return;
             main.post(() -> {
                 Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
+                Goedkeuren.vergeet(MainActivity.this);
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Herinneringen.forget(MainActivity.this);

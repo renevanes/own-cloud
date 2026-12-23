@@ -25,8 +25,10 @@
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
       <label id="loginFactor" hidden>Tweede inlogcode of herstelcode<input id="loginCode" autocomplete="one-time-code" maxlength="100"></label>
       <button class="primary">Inloggen</button>
+      <button type="button" class="ghost" id="telefoonLogin" hidden><i data-icoon="telefoon"></i>Inloggen met je telefoon</button>
       <button type="button" class="ghost" id="passkeyLogin" hidden>Inloggen met een passkey</button>
       <p id="loginError" class="error"></p>
+      <div id="telefoonVraag" class="telefoon-vraag" hidden></div>
       <p id="loginKeuzes" hidden><a href="https://appassets.androidplatform.net/start.html#keuzes">Andere cloud, of een nieuwe maken</a></p>
     </form>
   </section>

@@ -15,7 +15,7 @@ export const KEEP_MS = 180 * 864e5;
 /** Mislukte pogingen hebben hun eigen maximum: wie blijft proberen, duwt de belangrijke regels er niet uit. */
 export const MAX_ROWS = 300, MAX_FAILED = 100;
 
-export type Soort = "login" | "nieuw" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg"
+export type Soort = "login" | "nieuw" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
   | "app-bij" | "app-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht";
 export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
 

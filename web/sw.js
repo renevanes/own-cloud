@@ -159,10 +159,10 @@ async function write(request) {
     await pushUit(); await clear(); await table("meta", "put", true, "signedOut");
     return fetch(request).catch(() => json({ ok: true, localSignOut: true }));
   }
-  if (path === "/api/login/passkey/options") return fetch(request);
-  if (path === "/api/login" || path === "/api/login/passkey") {
+  if (["/api/login/passkey/options", "/api/login/telefoon", "/api/login/telefoon/stop"].includes(path)) return fetch(request);
+  if (path === "/api/login" || path === "/api/login/passkey" || path === "/api/login/telefoon/klaar") {
     const response = await fetch(request);
-    if (response.ok) await table("meta", "put", false, "signedOut");
+    if (response.status === 200) await table("meta", "put", false, "signedOut"); // 202: nog niet goedgekeurd op de telefoon
     return response;
   }
   if (await table("meta", "get", "signedOut")) return json({ error: "Niet ingelogd" }, 401);

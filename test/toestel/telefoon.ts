@@ -318,6 +318,8 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   sh("cmd statusbar collapse");
 });
 
+/** Alleen wat de browser terugstuurt: de rest weigert de cloud. */
+const vraagVan = (v: { id: string; geheim: string }) => ({ id: v.id, geheim: v.geheim });
 const thuis = async () => { sh("input keyevent KEYCODE_HOME"); await sleep(1500); };
 const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
@@ -339,6 +341,28 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await tap(/^Afspraak$/);
   await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Kapper", 30_000);
   await page.locator('#eventDlg button[value="cancel"]').first().click();
+});
+
+voor(2);
+await step("Inloggen op een ander scherm: getal typen, schermslot, en dat scherm is binnen", async () => {
+  const PIN = "4826", post = async (url: string, body: unknown) => { const r = await fetch(BASE + url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) as any }; };
+  const schermslot = async (naam: string) => { await sleep(3000); shot(naam); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
+  sh(`locksettings set-pin ${PIN}`);
+  try {
+    await page.reload(); await page.evaluate(() => { location.hash = "#instellingen/beveiliging"; });
+    const deel = page.locator("#telefoonDeel"); await deel.waitFor({ state: "attached" });
+    const blok = page.locator("details.fold", { has: deel }); if (await blok.count() && !(await blok.evaluate((d: any) => d.open))) await blok.locator("summary").first().click();
+    await deel.locator("[name=password]").fill(PASSWORD); await deel.locator("form button").click();
+    await schermslot("goedkeuren-instellen");
+    await until("de telefoon staat in de cloud", async () => (await api("GET", "/api/security/telefoon")).telefoons.length === 1, 30_000);
+    const v = await post("/api/login/telefoon", {});
+    need(v.id && (await post("/api/login/telefoon/klaar", vraagVan(v))).status === 202, "geen vraag gemaakt");
+    await until("de vraag op de telefoon", () => ziet(/^Wil jij nu inloggen\?$/), 30_000); shot("goedkeuren-vraag");
+    sh(`input text ${v.getal}`); await tap(/^Goedkeuren$/);
+    await schermslot("goedkeuren-schermslot");
+    const r = await until("het andere scherm is ingelogd", async () => { const k = await post("/api/login/telefoon/klaar", vraagVan(v)); return k.status === 200 ? k : null; }, 30_000);
+    need((await fetch(`${BASE}/api/me`, { headers: { authorization: `Bearer ${r.token}` } })).ok, "de sessie werkt niet");
+  } finally { sh(`locksettings clear --old ${PIN}`); }
 });
 
 voor(3);
