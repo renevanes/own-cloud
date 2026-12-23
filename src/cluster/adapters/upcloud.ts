@@ -77,10 +77,17 @@ export class UpCloudProvider implements Provider {
     const disk = await this.rootDisk(uuid);
     const labels = ((await api(url, { headers: this.h() })).json.server?.labels?.label ?? []) as { key: string; value: string }[];
     await this.power(uuid, false);
-    await api(`${url}/rebuild`, { method: "POST", headers: this.h(), body: JSON.stringify({ server_rebuild: {
+    const rebuild = () => api(`${url}/rebuild`, { method: "POST", headers: this.h(), okStatus: [409], body: JSON.stringify({ server_rebuild: {
       clone_source: clone, detach_disk: disk, delete_detached_disk: "no", encrypted: "yes", storage_title: "root", password_delivery: "none", user_data: userData,
       login_user: { username: "root", create_password: "no", ...(this.cfg.sshKey ? { ssh_keys: { ssh_key: [this.cfg.sshKey] } } : {}) },
     } }) });
+    // Net uitgezet weigert UpCloud soms nog even (409), ook al meldt hij al "stopped".
+    for (let i = 0; ; i++) {
+      const r = await rebuild();
+      if (r.status !== 409) break;
+      if (i >= 12) throw new Error(`UpCloud wil de server niet opnieuw inrichten (${r.json?.error?.error_code ?? 409})`);
+      await new Promise((res) => setTimeout(res, 5000));
+    }
     await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     await this.power(uuid, true);
     return disk;
