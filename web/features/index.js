@@ -14,6 +14,7 @@ import { createNotities } from "./notities.js";
 import { createVandaag } from "./vandaag.js";
 import { createMeldingen } from "./meldingen.js";
 import { createVeiligheid } from "./veiligheid.js";
+import { createKosten } from "./kosten.js";
 import { createZoeken } from "./zoeken.js";
 export function createFeatures(context) {
   function section(id, label) {
@@ -26,12 +27,12 @@ export function createFeatures(context) {
   const account = createAccountTools({ ...context, section }), resources = createResourceTools({ ...context, section });
   const contacts = createContacts(context), photos = createPhotoTools(context), offline = createOffline({ ...context, section });
   const veiligheid = createVeiligheid({ ...context, section });
-  const fouten = createFouten({ ...context, section });
+  const fouten = createFouten({ ...context, section }), kosten = createKosten({ ...context, section });
   const gezin = createGezin(context), taken = createTaken({ ...context, changed: context.tasksChanged });
   const meldingen = createMeldingen({ ...context, section, message: offline.message });
   const vandaag = createVandaag({ ...context, taken, agenda: { ...context.agenda, verborgen: gezin.hidden } });
   return { composer: mail.open, vandaag, meldingen, gemak, gezin, quota: resources.quota, contacts: contacts.load, contact: contacts.open, zoeken: createZoeken(context), photos, bestanden: createBestanden({ ...context, offline: offline.files }), taken, notities: createNotities(context), fouten: fouten.count,
     boot: () => { meldingen.aantal(); return offline.start().catch(() => {}); }, clearOffline: offline.clear,
-    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); kopie.show(name); meldingen.settings(name); veiligheid.show(name); },
+    settings: (name) => { account.show(name); offline.show(name); resources.show(name); fouten.show(name); gemak.show(name); kopie.show(name); meldingen.settings(name); veiligheid.show(name); kosten.show(name); },
   };
 }

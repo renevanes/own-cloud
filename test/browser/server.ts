@@ -55,6 +55,11 @@ app.post("/__test/many-faces", async () => {
   return { ok: true };
 });
 app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
+// Kosten zoals het cluster ze aanlevert.
+app.post("/__test/kosten", async () => {
+  (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  return { ok: true };
+});
 await app.listen({ port: 4137, host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", () => void close()); process.on("SIGINT", () => void close());
