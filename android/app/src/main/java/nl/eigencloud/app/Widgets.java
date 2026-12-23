@@ -171,7 +171,7 @@ final class Widgets {
         teken(c);
     }
 
-    /** Na de bedenktijd versturen wat dan nog is afgevinkt. Geen verbinding: Android start {@link SyncJob} zodra die er is. */
+    /** Na de bedenktijd versturen wat dan nog is afgevinkt. Geen verbinding: dan doet {@link SyncJob#naVink} het zodra die er is. */
     static void naVink(Context c) {
         try {
             Thread.sleep(BEDENKTIJD);
@@ -183,7 +183,7 @@ final class Widgets {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException e) {
-            SyncJob.runNow(c);
+            teken(c); // blijft afgevinkt staan; SyncJob.naVink verstuurt hem als er verbinding is
         }
     }
 

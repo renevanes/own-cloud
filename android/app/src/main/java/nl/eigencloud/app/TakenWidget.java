@@ -11,9 +11,9 @@ public final class TakenWidget extends AgendaWidget {
         Context c = context.getApplicationContext();
         String[] taak = i.getData().getSchemeSpecificPart().split(":", 2);
         Widgets.vink(c, Long.parseLong(taak[0]), "null".equals(taak[1]) ? null : taak[1]);
-        PendingResult klaar = goAsync();
-        new Thread(() -> {
-            try { Widgets.naVink(c); } finally { klaar.finish(); }
-        }, "eigen-widget").start();
+        // Bewust geen goAsync: Android geeft de volgende tik (terugzetten) pas door als deze is afgehandeld. Stopt de app
+        // tijdens het wachten, dan verstuurt de taak van SyncJob hem alsnog.
+        SyncJob.naVink(c);
+        new Thread(() -> Widgets.naVink(c), "eigen-widget").start();
     }
 }

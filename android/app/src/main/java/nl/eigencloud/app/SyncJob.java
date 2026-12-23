@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  * en meteen als er een nieuwe foto bij komt).
  */
 public final class SyncJob extends JobService {
-    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, SHARE_BASE = 100;
+    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, VINK = 5, SHARE_BASE = 100;
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
     private volatile boolean stopped;
 
@@ -71,6 +71,14 @@ public final class SyncJob extends JobService {
         c.getSystemService(JobScheduler.class).schedule(b.build());
     }
 
+    /** Vangnet voor een taak die op de widget is afgevinkt: zodra er verbinding is, en na de bedenktijd. */
+    static void naVink(Context c) {
+        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(VINK, new ComponentName(c, SyncJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setMinimumLatency(3 * Widgets.BEDENKTIJD)
+                .build());
+    }
+
     /** Gedeelde foto's of bestanden uploaden; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
     static void share(Context c, ClipData clip, boolean files) {
         PersistableBundle extras = new PersistableBundle();
@@ -87,7 +95,7 @@ public final class SyncJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         Context c = getApplicationContext();
-        if (params.getJobId() == PUSH) { // niet achter een lange foto-back-up aansluiten
+        if (params.getJobId() == PUSH || params.getJobId() == VINK) { // niet achter een lange foto-back-up aansluiten
             new Thread(() -> {
                 try {
                     CloudApi api = CloudApi.fromApp(c);
@@ -116,7 +124,7 @@ public final class SyncJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
-        if (params.getJobId() == PUSH) return false;
+        if (params.getJobId() == PUSH || params.getJobId() == VINK) return false;
         stopped = true;
         return true; // later opnieuw
     }
