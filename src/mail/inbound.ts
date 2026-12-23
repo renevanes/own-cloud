@@ -4,7 +4,8 @@ import { db } from "../db.js";
 import { scanMail, placeMail } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
 import { notifyNewMail } from "../push.js";
-import { replyAway } from "./away.js";
+import { replyAway, genuine } from "./away.js";
+import { noteReply } from "../calendar/gasten.js";
 import { mailEvents } from "./events.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
@@ -63,6 +64,8 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
     if (id) {
       if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
       out.push(id);
+      // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
+      if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));
       // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.
       if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
     }

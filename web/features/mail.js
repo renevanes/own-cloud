@@ -11,7 +11,7 @@ const MAX = 25 * 1024 ** 2;
 const sizeOf = (a) => Math.floor(a.base64.length * 3 / 4);
 const states = { queued: "Wacht op verzending", retry: "Wordt opnieuw geprobeerd", processing: "Wordt verstuurd", sent: "Aangenomen door mailserver", failed: "Mislukt", uncertain: "Ontvangst controleren", pending: "Wacht", sending: "Wordt verstuurd" };
 /** Adressen aanvullen terwijl je typt, uit je contacten en de mensen met wie je mailt. */
-function suggestAddresses(input, { api, esc }) {
+export function suggestAddresses(input, { api, esc }) {
   const box = document.createElement("ul"); box.className = "aanvullen"; box.id = `aanvullen-${input.name}`; box.hidden = true; box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "Voorstellen");
   const place = input.closest(".aan-rij") ?? input; place.after(box);
   for (const [k, v] of [["role", "combobox"], ["aria-autocomplete", "list"], ["aria-controls", box.id], ["aria-expanded", "false"]]) input.setAttribute(k, v);

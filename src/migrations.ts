@@ -224,6 +224,15 @@ export function migrateFeatures(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS mail_labels (
       user_id INTEGER NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (user_id, name)
     );
+  ` }, { id: 17, name: "Gasten bij afspraken", sql: `
+    CREATE TABLE IF NOT EXISTS event_meetings (
+      event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL,
+      sequence INTEGER NOT NULL DEFAULT 0, hash TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS event_guests (
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, address TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, address)
+    );
   ` }];
   for (const m of migrations) {
     if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;

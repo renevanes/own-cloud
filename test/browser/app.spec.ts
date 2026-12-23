@@ -462,3 +462,22 @@ test("opmaak en vaste antwoorden: vet en links gaan mee, plakken en concepten bl
   await page.locator("#sendBtn").click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(vak.locator("b").first()).toHaveText("Dag allemaal");
   expect(await page.evaluate(() => (window as any).plakXss)).toBeUndefined();
 });
+
+test("weekweergave met uren, en een gast uitnodigen bij een afspraak", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#calMode").click();
+  await expect(page.locator("#calWeek .week-kolom")).toHaveCount(7); await expect(page.locator("#calGrid")).toBeHidden();
+  await page.locator("#calWeek .week-kolom").nth(2).click({ position: { x: 20, y: 10 * 44 + 5 } });
+  const f = page.locator("#eventForm"); await expect(f.locator("[name=start]")).toHaveValue(/T10:00$/);
+  await f.locator("[name=title]").fill("Overleg"); await f.locator("[name=guests]").fill("piet@outside.test");
+  if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/gast.png` }); }
+  await f.locator("button[value=save]").click(); await expect(page.locator("#eventDlg")).toBeHidden();
+  await expect(page.locator("#melding")).toContainText("Niet verstuurd naar piet@outside.test, want mail naar buiten staat uit.");
+  await expect(page.locator(".week-ev")).toHaveText("Overleg");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/week.png` });
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight / innerHeight])).toEqual([0, expect.any(Number)]);
+  expect(await page.evaluate(() => { const h = document.querySelector(".cal-head")!; return h.scrollWidth - h.clientWidth; })).toBeLessThanOrEqual(0);
+  await page.locator(".week-ev").click(); await expect(page.locator("#guestState")).toHaveText("piet@outside.test: niet uitgenodigd"); await f.locator("button[value=cancel]").click();
+  await page.locator("#calNext").click(); await expect(page.locator(".week-ev")).toHaveCount(0); await page.locator("#calPrev").click(); await expect(page.locator(".week-ev")).toHaveCount(1);
+  await page.locator("#calMode").click(); await expect(page.locator("#calGrid")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden();
+});

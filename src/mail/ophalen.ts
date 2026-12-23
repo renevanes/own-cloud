@@ -2,6 +2,7 @@ import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { db } from "../db.js";
 import { storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
+import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
 
 /**
@@ -156,7 +157,11 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
           const rule = rules && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, 1) : null;
           if (await storeRawMessage(m.source, { ...place, folder: rule?.folder ?? place.folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
-            isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred })) o.counts.imported++;
+            isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred })) {
+            o.counts.imported++;
+            // Het andere postvak heeft de afzender al gecontroleerd voordat dit in de inbox kwam.
+            if (rule) await noteReply(m.source, 1, () => true);
+          }
         } catch (e) {
           // Schijf vol of je limiet bereikt: stoppen en later hier verder, anders zouden berichten stil ontbreken.
           if (isNotLeader(e) || storageFull(e)) throw e;

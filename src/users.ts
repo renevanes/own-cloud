@@ -174,7 +174,7 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM settings WHERE key = ?").run(`storage_limit:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`cost_budget:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
-    for (const table of ["file_links", "files", "faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events"])
+    for (const table of ["file_links", "files", "faces", "face_scans", "face_people", "face_users", "auth_sessions", "user_mfa", "passkeys", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     db.prepare("DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)").run(userId);
     const c = {

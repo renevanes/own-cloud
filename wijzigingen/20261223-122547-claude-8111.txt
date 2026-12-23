@@ -1,0 +1,3 @@
+Je agenda heeft nu ook een weekweergave met uren: tik op Week, en op een leeg uur om daar een afspraak te maken
+Je kunt gasten uitnodigen bij een afspraak; ze krijgen bericht als je hem wijzigt of schrapt, en je ziet wie er komt
+Gasten buiten je eigen cloud krijgen pas een uitnodiging als mail naar buiten aan staat; tot die tijd zegt de app dat erbij

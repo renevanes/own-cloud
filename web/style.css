@@ -159,6 +159,22 @@ input[type=search]:focus { background-color: var(--panel); }
 .cal-grid .day.sel { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal-grid .num { display: inline-grid; place-items: center; width: 26px; height: 26px; font-size: 13px; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .cal-grid .ev { font-size: 12px; border-radius: 6px; padding: 2px 6px; margin-top: 3px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week { --tijd: 30px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 320px; }
+.week-kop, .week-dag { display: grid; grid-template-columns: var(--tijd) repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); flex: none; }
+.week-kop > div { text-align: center; padding: 6px 0; color: var(--muted); }
+.week-kop .num { display: grid; place-items: center; width: 28px; height: 28px; margin: 2px auto 0; border-radius: 50%; color: var(--text); font-variant-numeric: tabular-nums; }
+.week-kop .today .num { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.week-dag > div { padding: 2px; display: grid; gap: 2px; align-content: start; max-height: 76px; overflow-y: auto; }
+.week-taak { font-size: 11px; color: var(--muted); text-decoration: none; text-align: center; }
+.week-uren { flex: 1; overflow-y: auto; }
+.week-vlak { display: grid; grid-template-columns: var(--tijd) repeat(7, minmax(0, 1fr)); position: relative; }
+.week-tijd { position: relative; }
+.week-tijd small { position: absolute; right: 5px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+.week-kolom { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 43px, var(--line) 43px 44px); cursor: pointer; }
+.week-ev { border: 0; border-radius: 6px; color: #fff; font: inherit; font-size: 12px; line-height: 1.2; text-align: left; padding: 2px 4px; overflow: hidden; overflow-wrap: anywhere; min-width: 0; display: block; cursor: pointer; }
+.week-kolom .week-ev { position: absolute; border: 1px solid var(--panel); display: flex; align-items: flex-start; }
+.week-ev b { font-weight: 500; }
+.week-nu { position: absolute; left: 0; right: 0; border-top: 2px solid #d33; pointer-events: none; }
 .day-list { display: grid; gap: 6px; }
 .day-list h3::first-letter { text-transform: uppercase; }
 .day-list .item { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
@@ -450,9 +466,14 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   #tab-mail.reading .reader { display: block; }
   .back { display: inline-flex; }
   #tab-agenda { padding: 12px 14px; gap: 10px; }
-  .cal-head h2 { min-width: 0; margin: 0 auto 0 4px; font-size: 20px; white-space: nowrap; }
+  .cal-head { flex-wrap: wrap; }
+  .cal-head h2 { min-width: 0; flex: 1 0 100%; margin: 0; padding: 0 4px; font-size: 20px; line-height: 1.2; white-space: nowrap; }
+  #calMode { margin-left: auto; }
   .cal-head .grow, #newEvent span, .upload span { display: none; }
   .cal-head .icoonknop { width: 36px; }
+  .cal-head .ghost:not(.icoonknop) { padding: 8px; }
+  .week { height: calc(100dvh - 318px); }
+  .week-ev { font-size: 10px; padding: 1px 2px; }
   #calToday { font-size: 14px; padding: 8px 10px; margin: 0; }
   #newEvent, .upload { width: 42px; padding: 0; flex: none; justify-content: center; margin-left: 4px; }
   .cal-grid .day { min-height: 54px; padding: 3px; text-align: center; }

@@ -23,6 +23,8 @@ export interface OutgoingMail {
   sendAt?: number;
   /** Antwoord op een uitnodiging (iCalendar, METHOD:REPLY). */
   calendarReply?: string;
+  /** Uitnodiging of afzegging voor gasten. */
+  calendar?: { method: "REQUEST" | "CANCEL"; content: string };
   /** Automatisch bericht: geen kopie in Verzonden. */
   auto?: boolean;
 }
@@ -91,7 +93,7 @@ export async function compose(mail: OutgoingMail, from: string, messageId = `<${
     date: mail.sendAt ? new Date(mail.sendAt) : undefined,
     attachments: mail.attachments,
     headers: mail.headers,
-    icalEvent: mail.calendarReply ? { method: "REPLY", content: mail.calendarReply } : undefined,
+    icalEvent: mail.calendarReply ? { method: "REPLY", content: mail.calendarReply } : mail.calendar,
     messageId,
     dkim: dkimOptions(from),
   });

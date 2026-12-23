@@ -121,12 +121,14 @@
         <h2 id="calTitle"></h2>
         <button id="calNext" class="ghost icoonknop" aria-label="Volgende maand"><i data-icoon="rechts"></i></button>
         <button id="calToday" class="ghost">Vandaag</button>
+        <button type="button" id="calMode" class="ghost">Week</button>
         <span class="grow"></span>
         <button type="button" id="calList" class="ghost" data-agendas><i data-icoon="agenda"></i>Agenda's</button>
         <button id="newEvent" class="primary" aria-label="Afspraak maken"><i data-icoon="plus"></i><span>Afspraak</span></button>
       </div>
       <div id="calInvites"></div>
       <div class="cal-grid" id="calGrid"></div>
+      <div class="week" id="calWeek" hidden></div>
       <div id="dayList" class="day-list"></div>
     </main>
 
@@ -549,6 +551,8 @@
         </select></label>
         <label>Agenda<select name="calendar_id" id="calSelect"></select></label>
       </div>
+      <input name="guests" placeholder="Gasten uitnodigen (e-mailadres)" aria-label="Gasten, met komma's ertussen" autocomplete="off">
+      <p id="guestState" class="muted" hidden></p>
       <label>Herinnering<select name="reminder_min"><option value="">Geen</option><option value="10">10 min vooraf</option><option value="30">30 min vooraf</option><option value="60">1 uur vooraf</option><option value="1440">1 dag vooraf</option></select></label>
       <input type="hidden" name="id"><input type="hidden" name="occurrence">
       <p id="eventError" class="error" role="status"></p>
