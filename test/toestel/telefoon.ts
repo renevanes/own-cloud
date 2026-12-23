@@ -293,6 +293,23 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
   await page.locator("#app").waitFor({ timeout: 40_000 });
 });
 
+await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
+  const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");
+  const eerst = await ai(); need(eerst.kan, `kan niet: ${eerst.reden}`);
+  // Het kleinste model (580 MB); de emulator heeft niet altijd wifi.
+  await page.evaluate(() => { (window as any).EigenPhone.aiWifi(false); (window as any).EigenPhone.aiOphalen("mini"); });
+  await until("model klaar", async () => { const m = (await ai()).modellen.find((x: any) => x.id === "mini"); if (m.stand === "fout") throw new Error(m.fout); return m.stand === "klaar"; }, 200_000);
+  await api("POST", "/api/notities", { titel: "Wifi vakantiehuis", tekst: "Het netwerk heet Duinzicht en de code is zeester42." });
+  await page.evaluate(() => { location.hash = "#assistent"; });
+  await page.locator("#aiForm textarea").fill("Wat is de wifi-code van het vakantiehuis?"); await page.locator("#aiKnop").click();
+  const tekst = page.locator("#aiGesprek .ai-hij .tekst");
+  await until("antwoord klaar", async () => { const f = page.locator("#aiGesprek .error"); if (await f.count()) throw new Error((await f.first().textContent())!); return (await page.locator("#aiKnop").getAttribute("aria-label")) === "Vraag stellen" && (await tekst.textContent()); }, 90_000);
+  const antwoord = (await tekst.textContent())!; console.log(`  antwoord: ${antwoord.slice(0, 300)}`);
+  need(antwoord.includes("zeester42"), "het antwoord klopt niet: " + antwoord.slice(0, 300));
+  await page.evaluate(() => (window as any).EigenPhone.aiWeg("mini"));
+  need((await ai()).modellen.find((x: any) => x.id === "mini").stand === "uit", "model niet weggehaald");
+});
+
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
   await phoneSection("Agenda"); await flag("calendar").click({ force: true });

@@ -49,12 +49,16 @@ import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { zoekRoutes } from "./zoeken.js";
+import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** Een vraag aan de assistent wijzigt niets: er valt dus niets te bevestigen of op te slaan. */
+const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord)(?:\?|$)/;
 
 export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
@@ -109,7 +113,7 @@ export async function buildApp() {
   };
   app.addHook("onSend", async (req, reply, payload) => {
     // Bevestig alleen metadata én bestanden met een tweede duurzame kopie (node of objectopslag).
-    if (runtime.enabled && !req.url.startsWith("/d/") && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR", "MKCOL", "COPY", "MOVE", "LOCK", "PROPPATCH"].includes(req.method) && reply.statusCode < 400 && !(await confirmed(req.url))) {
+    if (runtime.enabled && !req.url.startsWith("/d/") && !ALLEEN_LEZEN.test(req.url) && ["POST", "PUT", "PATCH", "DELETE", "MKCALENDAR", "MKCOL", "COPY", "MOVE", "LOCK", "PROPPATCH"].includes(req.method) && reply.statusCode < 400 && !(await confirmed(req.url))) {
       reply.code(503).header("Retry-After", "3").header("Content-Type", "application/json");
       reply.removeHeader("Content-Length");
       payload = JSON.stringify({ error: "Je wijziging is nog niet veilig bevestigd. Probeer hetzelfde verzoek opnieuw.", uncertain: true, operationId: req.headers["idempotency-key"] ?? req.id });
@@ -165,6 +169,7 @@ export async function buildApp() {
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
   await app.register(async (s) => zoekRoutes(s));
+  await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(linkRoutes);
