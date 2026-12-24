@@ -268,7 +268,8 @@ export class ClusterService {
     return { ...this.cfg.policy, ...(override ? JSON.parse(override) : {}) };
   }
 
-  nodes(where = "status != 'removed'"): NodeRow[] {
+  /** Standaard zonder opgeheven servers en mislukte pogingen: die zijn bij de aanbieder al weg. */
+  nodes(where = "status NOT IN ('removed','failed')"): NodeRow[] {
     return this.db!.prepare(`SELECT * FROM nodes WHERE ${where} ORDER BY created`).all() as NodeRow[];
   }
 
@@ -843,7 +844,7 @@ export class ClusterService {
       case "clusterSummary": {
         if (!this.raft.isLeader() || !this.db) return { leader: false, leaderId: this.raft.leaderId };
         const pol = this.policy();
-        const nodes = this.nodes("status != 'removed'").map((n) => ({
+        const nodes = this.nodes().map((n) => ({
           id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, size: n.size, status: n.status, ipv4: n.ipv4,
           monthly_cost: n.monthly_cost, isLeader: n.id === this.self.id,
           lastContact: n.id === this.self.id ? Date.now() : this.raft.peers.get(n.id)?.lastContact ?? null,

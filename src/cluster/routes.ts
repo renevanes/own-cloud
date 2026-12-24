@@ -51,7 +51,7 @@ export function clusterRoutes(app: FastifyInstance) {
     const db = svc.db;
     const st = svc.raft.status();
     const ports = mailPorts(svc);
-    const nodes = svc.nodes("1=1").filter((n) => n.status !== "removed" || Date.now() - n.updated < 7 * 864e5).map((n) => {
+    const nodes = svc.nodes("status != 'failed'").filter((n) => n.status !== "removed" || Date.now() - n.updated < 7 * 864e5).map((n) => {
       const p = svc!.raft.peers.get(n.id);
       return {
         ...n, join_token_hash: undefined, place: place(n),
@@ -79,7 +79,7 @@ export function clusterRoutes(app: FastifyInstance) {
       dns: svc.cfg.dns.map((d) => d.type),
       blobQueue: svc.blobQueueLength(),
       recovery: svc.recoveryInfo(),
-      monthlyCost: nodes.filter((n) => n.status !== "removed" && n.status !== "failed").reduce((a, n) => a + (n.monthly_cost ?? 0), 0),
+      monthlyCost: nodes.filter((n) => n.status !== "removed").reduce((a, n) => a + (n.monthly_cost ?? 0), 0),
       nodes,
       jobs: db.prepare("SELECT id, type, params, status, error, created, updated FROM cluster_jobs ORDER BY created DESC LIMIT 20").all(),
       update: updates.updateSummary(svc),

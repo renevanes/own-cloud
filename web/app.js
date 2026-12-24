@@ -861,7 +861,7 @@ async function loadCluster() {
   cluster = await api("/api/cluster/status");
   if (!cluster.enabled) return;
   const c = cluster;
-  const active = c.nodes.filter((n) => n.status !== "removed");
+  const active = c.nodes.filter((n) => !["removed", "failed"].includes(n.status));
   foldNodes();
   const countries = [...new Set(active.map((n) => n.country).filter(Boolean))];
   const data = active.filter((n) => n.kind === "data").length, witness = active.filter((n) => n.kind === "witness").length;
