@@ -82,7 +82,7 @@ export function createNotities({ api, esc }) {
   titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
   document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); });
 
-  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : `Gewijzigd: ${datumTijd(n.gewijzigd)}`); paint(); }
+  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(); }
   async function open(id, again = false) {
     if (id === "nieuw") { edit({ id: null, titel: "", tekst: "" }); titel.focus(); return; }
     try {

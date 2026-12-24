@@ -1,0 +1,66 @@
+/* Meer ruimte voor wat je opent (features/ruimte.js). De mail heeft zijn eigen regels. */
+#photoDlg:not(.met-gegevens) .photo-annotations { display: none; }
+#pvGegevens[aria-expanded=true] { background: #ffffff2e; }
+#pvMedia { outline: 0; }
+.foto-over { margin: 0 0 10px; }
+.files-head #taskView { width: auto; }
+@media (max-width: 900px) {
+  /* Problemen met je cloud: de balk staat op Vandaag, de rode stip bij Meer blijft overal. */
+  #app:has(> #tab-vandaag[hidden]) > #healthBanner { display: none; }
+
+  /* Een open notitie krijgt het hele scherm; Terug staat erboven. */
+  #app:has(> #tab-notities.reading:not([hidden])) > :is(.bovenbalk, .topbar) { display: none; }
+  .ai-zweef #app:has(> #tab-notities.reading:not([hidden])) #aiZweef { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .ai-zweef #noteText { padding-bottom: 72px; }
+  #tab-notities.reading { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+
+  /* De foto vult het scherm, de knoppen liggen eroverheen. */
+  #photoDlg { height: 100dvh; }
+  #photoDlg .viewer-bar { position: absolute; inset: 0 0 auto; z-index: 1; padding: calc(6px + env(safe-area-inset-top)) 6px 18px; background: linear-gradient(rgb(0 0 0 / .65), transparent); }
+  #photoDlg #pvInfo { padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  #photoDlg :is(#pvPrev, #pvNext) { position: fixed; top: calc(50% - 22px); height: 44px; border-radius: 50%; background: #0006; }
+  #photoDlg #pvPrev { left: 6px; }
+  #photoDlg #pvNext { right: 6px; }
+  #photoDlg.met-gegevens :is(#pvPrev, #pvNext), #photoDlg.kaal :is(.viewer-bar, .photo-annotations) { display: none; }
+  #photoDlg .photo-annotations { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); max-height: 45dvh; }
+
+  /* Een afspraak of taak vult het scherm. Sluiten, titel, verwijderen en opslaan staan bovenin, dus ook boven het toetsenbord. */
+  .dlg.vol { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  .vol > form { grid-template-columns: auto minmax(0, 1fr) auto auto; align-content: start; column-gap: 0; height: 100%; overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .vol > form > :not(h3) { grid-column: 1 / -1; margin-left: 16px; margin-right: 16px; }
+  .vol > form > input:not([type=checkbox]), .vol > form > textarea { width: auto; }
+  .vol > form > .row:last-child { display: contents; }
+  .vol > form > .row:last-child > .grow { display: none; }
+  .vol > form > h3, .vol > form > .row:last-child > button { grid-row: 1; position: sticky; top: 0; z-index: 2; box-sizing: border-box; height: calc(56px + env(safe-area-inset-top)); margin: 0 0 4px; padding: env(safe-area-inset-top) 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--panel); }
+  .dlg.vol > form > .row:last-child > .ghost:hover { background: var(--panel); }
+  .vol > form > h3 { grid-column: 2; display: flex; align-items: center; font-size: 17px; outline: 0; }
+  .vol > form > .row:last-child > button { min-width: 48px; }
+  .vol > form > .row:last-child > .ghost { grid-column: 1; font-size: 0; gap: 0; }
+  .vol > form > .row:last-child > .danger { grid-column: 3; }
+  .vol > form > .row:last-child > .primary { grid-column: 4; padding-right: 16px; color: var(--accent); font-size: 15px; }
+  .vol > form > .row:last-child > .primary:disabled { display: none; }
+  .vol > form > .error { grid-row: 2; }
+  .vol > form > .error:empty { display: none; }
+  /* In een klein venster paste Opslaan er niet meer naast: Verwijderen is daar alleen het icoon. */
+  .dlg:not(.vol) .row:has(> .primary) > .ghost.danger { font-size: 0; gap: 0; }
+
+  /* Agenda: titel en knoppen op één regel, de week loopt door tot onderaan. */
+  .cal-head { gap: 2px; flex-wrap: nowrap; }
+  .cal-head h2 { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; padding: 0; }
+  .cal-head .icoonknop { width: 34px; }
+  .cal-head #calToday { width: 38px; padding: 0; font-size: 0; gap: 0; background: none; }
+  .cal-head #calMode { margin: 0; font-size: 14px; }
+  #calMode .ic { display: none; }
+  .week { flex: 1 0 320px; height: auto; }
+  .ai-zweef .week-uren { padding-bottom: 64px; }
+
+  /* Taken: de gekozen lijst is meteen de titel. */
+  #tab-taken .files-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .files-head #taskView { flex: 1; min-width: 0; }
+
+  /* Instellingen: minder lege ruimte boven het eerste veld. */
+  .settings { padding-top: 4px; gap: 4px; }
+  .settings .sec-back { margin-bottom: 0; }
+  .settings .sec-head { margin-bottom: 10px; }
+  .settings-sec[data-sec="meer"] { padding-top: 8px; }
+}

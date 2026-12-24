@@ -357,7 +357,6 @@ input[type=search]:focus { background-color: var(--panel); }
 #noteList .file-row.open { background: var(--accent-soft); }
 @media (max-width: 900px) {
   #tab-taken { padding: 10px 14px; }
-  .files-tools #taskView { flex: 1; }
   .cal-grid .ev.taak { display: inline-block; background: var(--muted); } .cal-grid .ev.taak .ic { display: none; }
   #tab-notities { grid-template-columns: minmax(0, 1fr); }
   .notes-pane { padding: 10px 14px; border: 0; }
