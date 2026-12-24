@@ -25,15 +25,18 @@ jobs:
         run: |
           pip install -q sentencepiece
           npx tsx scripts/fotozoek-woorden.ts proef/model/woorden.model > proef/onze.json
-          python3 -I - <<'P'
+          python3 - <<'P'
           import json, sentencepiece
           s = sentencepiece.SentencePieceProcessor(model_file="proef/model/woorden.model")
           rijen = json.load(open("proef/onze.json")); fout = [r for r in rijen if s.encode(r["zin"].lower()) != r["ids"]]
           print(len(rijen), "zinnen,", len(fout), "anders", fout); raise SystemExit(bool(fout))
           P
       - name: Kwaliteit
+        if: success() || failure()
         run: npx tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json
       - name: Kleine server, foto's bekijken
+        if: success() || failure()
         run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json beeld
       - name: Kleine server, zoeken
+        if: success() || failure()
         run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json tekst
