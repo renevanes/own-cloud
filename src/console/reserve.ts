@@ -1,6 +1,6 @@
 /**
- * 'reserve': naast je hoofdcloud in Amsterdam een tweede server in Parijs die alles bijhoudt en het vanzelf overneemt, en een
- * kleine getuige op een derde plek die meebeslist wie de hoofdcloud is. Je cloud maakt en vervangt ze zelf; hij krijgt daarvoor
+ * 'reserve' en 'reserve-upcloud': naast je hoofdcloud in Amsterdam een tweede server (bij Scaleway in Parijs, of bij UpCloud in
+ * Frankfurt) die alles bijhoudt en het vanzelf overneemt, en een kleine getuige op een derde plek die meebeslist wie de hoofdcloud is. Je cloud maakt en vervangt ze zelf; hij krijgt daarvoor
  * een eigen sleutel die alleen over servers en schijven gaat, niet over je back-ups. Elke stap kan opnieuw.
  */
 import { sleep } from "../cluster/adapters/http.js";
@@ -37,10 +37,12 @@ async function serverSleutel(geheim: string, project: string, wachtMs: number): 
   return nieuw;
 }
 
+interface Plek { provider: string; region: string; velden: Record<string, string> }
+
 export async function zetReserveAan(x: {
   c: AdminConfig; masterKey: string; geheim: string; project: string; hoofdRegio: string; size: string;
-  /** Waar de getuige komt. */
-  getuige: { provider: string; region: string; velden: Record<string, string> };
+  /** Waar de reserve en de getuige komen. Bij Scaleway maken we zelf een beperkte sleutel. */
+  reserve: Plek; getuige: Plek;
   vraag: (body: unknown) => Promise<Antwoord>; log: (s: string) => void; wachtMs: number; maxWachtMs: number;
 }) {
   const { c, log } = x, stap = (s: string) => log(`✓ ${s}`);
@@ -53,14 +55,14 @@ export async function zetReserveAan(x: {
   const eigenaar = { secretKey: x.geheim, projectId: x.project };
   const placement = [
     await plaats("scaleway", x.hoofdRegio, "data", eigenaar),
-    await plaats("scaleway", "fr-par-1", "data", eigenaar),
+    await plaats(x.reserve.provider, x.reserve.region, "data", x.reserve.provider === "scaleway" ? eigenaar : x.reserve.velden),
     await plaats(x.getuige.provider, x.getuige.region, "witness", x.getuige.provider === "scaleway" ? eigenaar : x.getuige.velden),
   ];
 
   const huidig = c.providers.scaleway as { secretKey?: string } | undefined;
   const secretKey = huidig?.secretKey && huidig.secretKey !== x.geheim && await werkt(huidig.secretKey) ? huidig.secretKey : await serverSleutel(x.geheim, x.project, x.wachtMs);
   const providers: AdminConfig["providers"] = { scaleway: { secretKey, projectId: x.project, disk: "25" } as never };
-  if (x.getuige.provider !== "scaleway") providers[x.getuige.provider] = x.getuige.velden as never;
+  for (const p of [x.reserve, x.getuige]) if (p.provider !== "scaleway") providers[p.provider] = p.velden as never;
   c.providers = { ...c.providers, ...providers };
   c.policy = { ...c.policy, autoHeal: true, minDataNodes: 2, witnesses: 1, placement, autoReplaceAfterMin: VERVANGEN_NA_MIN };
   if ((await saveAdminCopy(c)) < c.stores.length) throw new Error("De gegevens van je cloud konden niet in alle opslagplaatsen worden bewaard. Probeer het opnieuw.");

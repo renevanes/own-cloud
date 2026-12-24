@@ -8,6 +8,7 @@ import { adminProof, BACKUP_ROUTE } from "../src/cluster/admin.js";
 import { DEFAULT_POLICY, keysFor } from "../src/cluster/config.js";
 import type { ReserveOpdracht } from "../src/cluster/reserve.js";
 import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
+import { fakeServers } from "./helpers/fake-servers.js";
 import { api, killAll, startFirstNode, waitFor } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "reserve-"));
@@ -39,8 +40,8 @@ test("reserve: eigen sleutel voor servers, plaatsen met prijs, en dan de opdrach
   const { FsStore } = await import("../src/cluster/stores.js");
   const masterKey = "ab".repeat(32), dir = path.join(base, "opslag"), regels: string[] = [], gevraagd: any[] = [];
   const c = { cluster: "mijn-cloud", masterKey, stores: [{ name: "a", type: "fs", purpose: "backup", dir }], providers: {}, policy: { ...DEFAULT_POLICY, minDataNodes: 1, witnesses: 0 } } as any;
-  const doe = () => zetReserveAan({
-    c, masterKey, geheim: SCW.secretKey, project: "proj-1", hoofdRegio: "nl-ams-1", size: "DEV1-S", getuige: { provider: "scaleway", region: "pl-waw-1", velden: {} },
+  const doe = (reserve = { provider: "scaleway", region: "fr-par-1", velden: {} as Record<string, string> }) => zetReserveAan({
+    c, masterKey, geheim: SCW.secretKey, project: "proj-1", hoofdRegio: "nl-ams-1", size: "DEV1-S", reserve, getuige: { provider: "scaleway", region: "pl-waw-1", velden: {} },
     log: (s) => regels.push(s), wachtMs: 1, maxWachtMs: 5000,
     vraag: async (body: any) => { gevraagd.push(body); return { status: 200, json: { ok: true, klaar: gevraagd.length % 2 === 0 } }; },
   });
@@ -52,6 +53,14 @@ test("reserve: eigen sleutel voor servers, plaatsen met prijs, en dan de opdrach
   assert.deepEqual(scw.st.policies[0].rules, [{ permission_set_names: ["InstancesFullAccess", "BlockStorageFullAccess"], project_ids: ["proj-1"] }]);
   assert.ok(fs.existsSync(path.join(dir, "admin-config.enc")) && new FsStore(c.stores[0]) && keysFor(c).manifest);
   await doe();
+  // De reserve bij een ander bedrijf: die sleutel gaat mee, de rest blijft gelijk.
+  const upc = fakeServers("up-tok");
+  process.env.EIGEN_UPCLOUD_API = `http://127.0.0.1:${await upc.listening}/upc`;
+  t.after(async () => { await upc.close(); delete process.env.EIGEN_UPCLOUD_API; });
+  await doe({ provider: "upcloud", region: "de-fra1", velden: { token: "up-tok", disk: "50" } });
+  const bijUp = gevraagd.at(-1).reserve;
+  assert.deepEqual(bijUp.policy.placement.map((p: any) => [p.provider, p.region]), [["scaleway", "nl-ams-1"], ["upcloud", "de-fra1"], ["scaleway", "pl-waw-1"]]);
+  assert.deepEqual(bijUp.providers.upcloud, { token: "up-tok", disk: "50" });
   assert.equal(scw.st.keys.length, 1, "nog eens: dezelfde sleutel");
   assert.ok(!regels.join("\n").includes(SCW.secretKey));
 });
