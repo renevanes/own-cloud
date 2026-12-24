@@ -1,0 +1,1 @@
+Je kunt nu een reserve aanzetten: een tweede server die alles bijhoudt en het vanzelf overneemt als je hoofdcloud uitvalt
