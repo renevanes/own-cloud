@@ -1,0 +1,114 @@
+import { icoon } from "/shared/iconen.js";
+import { foldSections } from "./fold.js";
+import { melding } from "./melding.js";
+
+const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const TREDEN = ["uitval", "eigendom", "prijs", "rust", "backup"];
+const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Profiel: wat je belangrijk vindt aan de plek van je cloud, het advies dat daaruit volgt, en of je cloud dat zelf uitvoert. De
+ * afweging zelf maakt de server (src/cluster/afweging.ts); hier staat alleen het scherm.
+ */
+export function createProfiel({ api, esc, section, me }) {
+  const root = section("profiel", "Profiel"), fold = { open: "Advies" }, pad = "/api/cluster/profiel";
+  let p = null;
+
+  const gekozen = () => p.profielen.find((x) => x.id === p.voorkeur?.profiel);
+  const aangepast = () => TREDEN.some((t) => gekozen().v[t] !== p.voorkeur[t]);
+  const servernaam = (s) => (s.kind === "data" ? "Server met je gegevens" : "Kleine derde server");
+  const serverRij = (s, soort) => `<li><div><span class="sv-naam"><b>${esc(s.stad ? `${s.naam}, ${s.stad}` : s.naam)}</b><small>${servernaam(s)}${s.bedrag ? `, ${eur(s.bedrag)}` : ""}</small></span><span class="sv-merk ${soort === "erbij" ? "goed" : soort === "weg" ? "slecht" : "onbekend"}">${soort === "erbij" ? "Erbij" : soort === "weg" ? "Weg" : "Blijft"}</span></div></li>`;
+  const planHtml = (plan) => (plan ? `<ul class="sv-lijst">${plan.erbij.map((s) => serverRij(s, "erbij")).join("")}${plan.weg.map((s) => serverRij(s, "weg")).join("")}${plan.servers.filter((s) => s.nodeId).map((s) => serverRij(s, "blijft")).join("")}</ul>
+      <p>${plan.waarom.map(esc).join(" ")}</p>${plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("")}`
+    : `<p class="note">Met deze keuzes past er geen enkele server. Verhoog je grens, of kies ruimer.</p>`);
+
+  const FASE = { bij: "De nieuwe servers worden gemaakt.", kijk: "De nieuwe servers staan klaar. Je cloud controleert of alles over is.", weg: "De oude servers worden weggehaald." };
+  function advies() {
+    const w = p.werk;
+    if (w && FASE[w.fase]) return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${w.fase === "weg" ? "" : `<button type="button" class="ghost" data-stop>${icoon("stop")}Stoppen en terug</button>`}`;
+    const iets = p.plan && (p.plan.erbij.length || p.plan.weg.length);
+    return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${planHtml(p.plan)}
+      ${p.vooraf ? `<p class="note">Je cloud doet dit vanzelf na ${esc(moment(p.vooraf))}.</p>` : ""}
+      <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
+  }
+
+  function teken() {
+    const v = p.voorkeur, g = v && gekozen(), bezig = !!FASE[p.werk?.fase];
+    root.innerHTML = `<h2>Profiel</h2>
+      ${v ? `<p data-nofold><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
+      ${v ? `<h3 data-state="${bezig ? "Bezig" : p.plan?.erbij.length || p.plan?.weg.length ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}` : ""}
+      <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
+      <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><b>${esc(x.naam)}</b><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small></span>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</button></li>`).join("")}</ul>
+      ${v ? `<h3>Zelf bijstellen</h3><form id="profielTreden" class="form narrow-form">${p.treden.map((t) => `<label>${esc(t.naam)}<select name="${t.id}">${t.opties.map((o, i) => `<option value="${i}" ${v[t.id] === i ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`).join("")}<button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>
+      <h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
+        <label class="check"><input type="checkbox" name="zelf" ${v.zelf ? "checked" : ""}> Mijn cloud mag het advies zelf uitvoeren</label>
+        <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
+        ${p.adresVanzelf ? "" : `<p class="note">Je cloud kan je adres niet zelf bijwerken. De derde server verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.</p>`}
+        <p class="error" role="alert"></p><button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>` : ""}
+      <p class="muted" data-nofold>${p.sleutels ? "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw." : "Je cloud heeft nog geen sleutel om zelf servers te maken."} <a href="#instellingen/clouds">Mijn clouds</a></p>`;
+    if (!v) fold.open = "Kies een profiel";
+    foldSections(root, fold);
+
+    root.querySelectorAll("[data-profiel]").forEach((b) => { b.onclick = () => bekijk(p.profielen.find((x) => x.id === b.dataset.profiel)); });
+    const op = (sel, doe) => { const b = root.querySelector(sel); if (b) b.onclick = async () => { b.disabled = true; try { await doe(); } catch (e) { melding(e.message); } finally { b.disabled = false; } }; };
+    const stuur = async (naar, tekst, body = {}) => { await api(`${pad}/${naar}`, { method: "POST", body }); await laad(); melding(tekst); };
+    op("[data-doen]", () => bevestig(() => stuur("doen", "Je cloud gaat aan de slag. Je krijgt een melding als het klaar is.", { wat: p.plan.wat, bedrag: p.plan.bedrag })));
+    op("[data-tegen]", () => stuur("tegen", "Tegengehouden. Je cloud doet dit niet vanzelf."));
+    op("[data-stop]", async () => { if (confirm("Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.")) await stuur("stop", "Gestopt. Alles blijft zoals het was."); });
+    op("[data-terug]", async () => { if (confirm("Terug naar de servers van hiervoor? Vanzelf doorvoeren gaat dan uit.")) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
+
+    const treden = root.querySelector("#profielTreden"), zelf = root.querySelector("#profielZelf");
+    if (treden) treden.onsubmit = async (e) => { e.preventDefault(); try { await bewaar(Object.fromEntries(TREDEN.map((t) => [t, Number(treden.elements[t].value)]))); } catch (x) { melding(x.message); } };
+    if (zelf) zelf.onsubmit = async (e) => {
+      e.preventDefault();
+      const t = zelf.elements.max.value.trim().replace(/^€\s*/, ""), err = zelf.querySelector(".error");
+      if (t && !/^\d+([.,]\d{1,2})?$/.test(t)) { err.textContent = "Vul een bedrag in, bijvoorbeeld 12,50"; return; }
+      try { await bewaar({ max: t ? Number(t.replace(",", ".")) : null, zelf: zelf.elements.zelf.checked }); } catch (x) { err.textContent = x.message; }
+    };
+  }
+
+  async function bewaar(w, tekst = "Opgeslagen. Het advies is bijgewerkt.") {
+    await api(pad, { method: "PUT", body: { max: p.max, zelf: false, ...p.voorkeur, ...w } });
+    fold.open = "Advies"; await laad(); melding(tekst);
+  }
+
+  function venster(html) {
+    const d = document.createElement("dialog"); d.className = "dlg files-dlg clouds-dlg"; document.body.append(d); d.onclose = () => d.remove();
+    d.innerHTML = html; d.querySelector("[data-dicht]").onclick = () => d.close(); d.showModal(); return d;
+  }
+
+  /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Kiezen zelf verandert nog niets aan je servers. */
+  async function bekijk(x) {
+    const keuze = { max: p.max, zelf: false, ...p.voorkeur, profiel: x.id, ...x.v };
+    const d = venster(`<h3>${esc(x.naam)}</h3><p>${esc(x.uitleg)}</p><div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
+      <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-kies>Dit profiel kiezen</button></div>`);
+    const err = d.querySelector(".error"), kies = d.querySelector("[data-kies]");
+    kies.onclick = async () => { kies.disabled = true; try { await bewaar(keuze, p.voorkeur?.zelf ? "Profiel gekozen. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren." : "Profiel gekozen. Er verandert pas iets als je het advies doorvoert."); d.close(); } catch (e) { err.textContent = e.message; kies.disabled = false; } };
+    try {
+      const { plan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
+      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>` : ""}${planHtml(plan)}`;
+    } catch (e) { d.querySelector("[data-plan]").innerHTML = ""; err.textContent = e.message; }
+  }
+
+  function bevestig(doe) {
+    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}. Tijdens het verhuizen betaal je even voor allebei.</p><p class="error" role="alert"></p>
+      <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Doorvoeren</button></div>`);
+    const ja = d.querySelector("[data-ja]");
+    ja.onclick = async () => { ja.disabled = true; try { await doe(); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; ja.disabled = false; } };
+  }
+
+  async function laad() {
+    p = await api(pad);
+    if (p.enabled) return teken();
+    root.innerHTML = `<h2>Profiel</h2><p class="muted">${p.beheerd ? "Je aanbieder regelt waar je cloud draait." : "Deze cloud draait op een eigen server. Daar valt niets te kiezen."}</p>`;
+  }
+  async function render() {
+    if (!me()?.owner) { root.innerHTML = `<h2>Profiel</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
+    if (!p) root.innerHTML = `<h2>Profiel</h2><p class="muted">Prijzen ophalen…</p>`;
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Profiel</h2><p class="error">${esc(e.message)}</p>`; }
+  }
+  return { show: (naam) => (naam === "profiel" ? render() : undefined) };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createProfiel, instellingen: (d, naam) => d.show(naam) };
