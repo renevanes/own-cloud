@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.108",
+    "date": "2026-12-24",
+    "changes": [
+      "De console kiest bij Scaleway weer de goedkoopste passende server en toont de juiste prijs."
+    ]
+  },
+  {
     "version": "1.107",
     "date": "2026-12-24",
     "changes": [
