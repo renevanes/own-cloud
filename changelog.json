@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.116",
+    "date": "2026-12-24",
+    "changes": [
+      "Nieuw bij Meer: Mijn clouds. Je ziet welke aanbieders je cloud gebruikt en waarvoor, bij welke je een sleutel hebt ingevuld, en welke je nog kunt instellen.",
+      "Per aanbieder staan de stappen erbij, met links. Je vult de sleutel in de app in; je cloud controleert hem eerst en laat hem daarna nooit meer zien."
+    ]
+  },
+  {
     "version": "1.115",
     "date": "2026-12-24",
     "changes": [
