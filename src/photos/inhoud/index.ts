@@ -121,7 +121,7 @@ export function inhoudRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/fotozoeken", async (req) => {
     const me = uid(req), tel = (sql: string) => db.prepare(sql).pluck().get(me) as number;
-    return { ...stand(), eigenaar: !!getUser(me)?.owner, past: past(), grootte,
+    return { ...(bruikbaar() ? { stand: "klaar" as const } : stand()), eigenaar: !!getUser(me)?.owner, past: past(), grootte,
       totaal: tel("SELECT COUNT(*) FROM photos WHERE user_id = ? AND deleted_at IS NULL"),
       bekeken: tel("SELECT COUNT(*) FROM foto_inhoud i JOIN photos p ON p.id = i.photo_id WHERE i.user_id = ? AND p.deleted_at IS NULL") };
   });
