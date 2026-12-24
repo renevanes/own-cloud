@@ -37,6 +37,12 @@ function zetLeden(id: number, members: number[]) {
   for (const m of next) if (!had.includes(m)) db.prepare("INSERT INTO postvak_leden (postvak_id, user_id, notify, created) VALUES (?,?,1,?)").run(id, m, Date.now());
 }
 
+/** Mail van elders die nu tussen de eigen mail van de eigenaar staat, en die een eigen postvak kan krijgen. */
+const doorElkaar = () => {
+  const g = gmailConfig();
+  return [...(g.mode === "naast" && !g.postvak ? [{ id: "gmail", address: g.address }] : []), ...bronnen().filter((b) => b.on && !b.postvak).map((b) => ({ id: b.id, address: b.address }))];
+};
+
 /** Kopieert er nog iets naar dit postvak? */
 const bronVan = (id: number) => bronnen().find((b) => b.postvak === id)?.address ?? (gmailConfig().postvak === id && gmailConfig().mode !== "uit" ? gmailConfig().address : undefined);
 
@@ -55,7 +61,7 @@ export function postvakRoutes(app: FastifyInstance) {
     return {
       own: { id: me, name: self.name, address: self.address, unread: unread(me) }, domain: mailDomain(), manage: owner, reason: owner ? postvakkenBlocked() : null,
       boxes: (owner ? allePostvakken() : postvakkenVan(me)).map(show),
-      ...(owner ? { people: listUsers().map((u) => ({ id: u.id, name: u.name, address: u.address })) } : {}),
+      ...(owner ? { people: listUsers().map((u) => ({ id: u.id, name: u.name, address: u.address })), samen: doorElkaar() } : {}),
     };
   }
   const need = (id: string) => { const p = /^\d{1,15}$/.test(id) ? postvak(Number(id)) : undefined; if (!p) throw fail("Dit postvak bestaat niet meer", 404); return p; };

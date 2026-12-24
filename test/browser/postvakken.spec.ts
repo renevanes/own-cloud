@@ -72,3 +72,25 @@ test("een adres delen, handtekening instellen en weer verwijderen, ook op een gr
   await dlg.locator("[name=confirm]").fill("fout"); await dlg.getByRole("button", { name: "Verwijderen" }).click(); await expect(dlg.locator(".error")).toContainText("info@browser.test");
   await dlg.locator("[name=confirm]").fill("info@browser.test"); await dlg.getByRole("button", { name: "Verwijderen" }).click(); await expect(rij).toHaveCount(0);
 });
+
+test("Gmail die tussen je eigen mail staat zet je met één tik apart, en daarna wissel je boven de berichten", async ({ page, request }) => {
+  expect((await request.put("/api/gmail", { headers: kop(), data: { mode: "naast", address: "rene@gmail.test", password: "abcdefghijklmnop" } })).ok()).toBeTruthy();
+  await page.goto("/#mail"); await page.reload(); const balk = page.locator("#postvakBalk");
+  await expect(balk).toContainText("Mail van rene@gmail.test staat tussen je eigen mail."); await foto(page, "voorstel");
+  await balk.getByRole("button", { name: "Apart zetten" }).click();
+  await expect(page.locator("#melding")).toContainText("gesplitst");
+  await expect(balk.getByRole("button", { name: /Alles/ })).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("#messages")).toContainText("Header safety"); await foto(page, "knoppen");
+  await balk.getByRole("button", { name: "rene@gmail.test" }).click();
+  await expect(page.locator("#messages")).not.toContainText("Header safety"); await expect(page.locator("#mailQ")).toHaveAttribute("placeholder", "Zoeken in rene@gmail.test");
+  await balk.getByRole("button", { name: /Mijn postvak/ }).click(); await expect(page.locator("#messages")).toContainText("Header safety");
+  await page.reload(); await expect(balk.getByRole("button", { name: /Mijn postvak/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1200, height: 800 }); await expect(balk).toBeHidden(); await expect(page.locator("#postvakKeuze")).toBeVisible();
+});
+
+test("het voorstel om te splitsen kun je wegtikken", async ({ page, request }) => {
+  await request.put("/api/gmail", { headers: kop(), data: { mode: "naast", address: "rene@gmail.test", password: "abcdefghijklmnop" } });
+  await page.goto("/#mail"); await page.reload(); await page.getByRole("button", { name: "Zo laten" }).click(); await expect(page.locator("#postvakBalk")).toBeHidden();
+  await page.reload(); await expect(page.locator("#messages")).toContainText("Header safety"); await expect(page.locator("#postvakBalk")).toBeHidden();
+  await page.goto("/#instellingen/postvakken"); await expect(page.locator('.settings-sec[data-sec="postvakken"]').getByRole("button", { name: "Apart zetten" })).toBeVisible();
+});

@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
+import { melding } from "./melding.js";
 
-const KEUZE = "eigen-postvak";
+const KEUZE = "eigen-postvak", LAAT_ZO = "eigen-postvak-samen";
 /** Alleen deze verzoeken gaan over het gekozen postvak; concepten, voorkeuren en versturen regelen het zelf. */
 const PER_POSTVAK = /^\/api\/mail\/(messages|folders|labels|bulk|rules|outbox)(?=\/|\?|$)/, SAMEN = /^\/api\/mail\/(messages\?|folders(\?|$))/, EEN_BERICHT = /^\/api\/mail\/messages\/\d/;
 
@@ -42,7 +43,30 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     const alles = [data.own, ...mijn()].reduce((n, b) => n + (b.unread ?? 0), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
     kies.hidden = !meer();
     kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + optie(eigen(), "Mijn postvak", data.own.unread) + mijn().map((b) => optie(b.id, b.name, b.unread)).join("") : "";
+    tekenBalk(nu, alles);
     document.querySelector("#mailQ").placeholder = meer() && nu !== "alle" ? `Zoeken in ${naam(Number(nu)) === "Mijn postvak" ? "mijn postvak" : naam(Number(nu))}` : "Zoeken in mail";
+  }
+  /** Boven de berichten: op de telefoon de postvakken als knoppen, of het voorstel om mail van elders apart te zetten. */
+  function tekenBalk(nu, alles) {
+    const balk = document.querySelector("#postvakBalk"), los = !meer() && samen().length > 0 && localStorage.getItem(LAAT_ZO) !== adressen();
+    const knop = (id, label, n) => `<button type="button" data-postvak="${id}" data-geen-icoon aria-pressed="${String(id) === nu}"><span>${esc(label)}</span>${n ? `<b>${Number(n)}</b>` : ""}</button>`;
+    balk.hidden = !meer() && !los; balk.classList.toggle("voorstel", los);
+    const html = meer() ? knop("alle", "Alles", alles) + knop(eigen(), "Mijn postvak", data.own.unread) + mijn().map((b) => knop(b.id, b.name, b.unread)).join("")
+      : los ? `<span class="grow">${samen().length > 1 ? "Mail van elders staat tussen je eigen mail." : `Mail van ${esc(samen()[0].address)} staat tussen je eigen mail.`}</span><button type="button" class="ghost" data-apart>Apart zetten</button><button type="button" class="ghost icoonknop" data-zo title="Zo laten" aria-label="Zo laten">${icoon("sluit")}</button>` : "";
+    if (balk.dataset.html === html) return; // niet onder je vinger vandaan opnieuw tekenen
+    balk.innerHTML = balk.dataset.html = html;
+    balk.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  /** Mail van elders die nu tussen je eigen mail staat (alleen de eigenaar kopieert mail). */
+  const samen = () => data?.samen ?? [], adressen = () => samen().map((s) => s.address).join();
+  /** Geeft die mail een eigen postvak. Wat al opgehaald is verhuist vanzelf mee, in de volgende ronde van het kopiëren. */
+  async function zetApart(knop) {
+    knop.disabled = true;
+    try {
+      for (const s of samen()) await api(s.id === "gmail" ? "/api/gmail" : `/api/mail-kopie/${s.id}`, { method: s.id === "gmail" ? "PUT" : "PATCH", body: { apart: true } });
+      melding("Je mail wordt nu gesplitst. Dat kan een paar minuten duren.");
+    } catch (err) { melding(err.message); }
+    await load(); reloadMail();
   }
   function kies(waarde) {
     keuze = waarde === "alle" ? "alle" : Number(waarde);
@@ -76,10 +100,11 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     if (!data) { root.innerHTML = `<h2>Postvakken</h2><p>Postvakken laden lukt nu niet. Probeer het zo nog eens.</p>`; return; }
     root.innerHTML = `<h2>Postvakken</h2><p class="muted">Een tweede adres, of een adres dat je samen leest en beantwoordt.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       <ul class="meer-group">${data.boxes.map((b) => `<li><button type="button" class="meer-row" data-open="${b.id}">${icoon(b.members.length > 1 ? "personen" : "mail")}<span class="grow">${esc(b.name)}<small>${esc(uitleg(b))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || '<li class="muted postvak-leeg">Je hebt alleen je eigen postvak.</li>'}</ul>
+      ${samen().map((s) => `<p class="muted">Mail van ${esc(s.address)} staat tussen je eigen mail.</p>`).join("")}${samen().length ? '<div class="row-actions"><button type="button" class="ghost" data-apart>Apart zetten</button></div>' : ""}
       ${data.manage ? `${data.reason ? `<p class="muted">${esc(data.reason)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reason ? "disabled" : ""}>Nieuw postvak</button><button type="button" class="ghost" data-elders>Mail van elders erbij</button></div>` : ""}`;
     root.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if ("nieuw" in b.dataset) nieuw(); else if ("elders" in b.dataset) location.hash = "instellingen/mailkopie"; else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
+      if ("nieuw" in b.dataset) nieuw(); else if ("apart" in b.dataset) zetApart(b).then(() => render()); else if ("elders" in b.dataset) location.hash = "instellingen/mailkopie"; else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
     };
   }
   /** Bewaart, werkt Mail bij en laat het overzicht weer zien. */
@@ -99,7 +124,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     const form = dialog.querySelector("form"), f = form.elements; let zelf = false;
     f.localpart.oninput = () => { zelf = true; };
     f.name.oninput = () => { if (!zelf) f.localpart.value = f.name.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
-    form.onsubmit = (e) => { e.preventDefault(); bewaar(() => api("/api/postvakken", { method: "POST", body: { name: f.name.value, localpart: f.localpart.value, members: leden(form) ?? [eigen()] } }), `${f.name.value.trim()} is klaar. Je vindt het bovenaan het mapmenu van Mail.`); };
+    form.onsubmit = (e) => { e.preventDefault(); bewaar(() => api("/api/postvakken", { method: "POST", body: { name: f.name.value, localpart: f.localpart.value, members: leden(form) ?? [eigen()] } }), `${f.name.value.trim()} is klaar. Je vindt het bovenaan in Mail.`); };
     dialog.showModal();
   }
 
@@ -133,6 +158,12 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     dialog.querySelector("form").onsubmit = (e) => { e.preventDefault(); const confirm = e.target.elements.confirm.value; bewaar(() => api(`/api/postvakken/${b.id}`, { method: "DELETE", body: { confirm } }), `${b.name} is verwijderd.`); };
   }
 
+  document.querySelector("#postvakBalk").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.postvak) { kies(b.dataset.postvak); gekozen(); }
+    else if ("apart" in b.dataset) zetApart(b);
+    else { try { localStorage.setItem(LAAT_ZO, adressen()); } catch { /* dan komt het voorstel terug */ } teken(); }
+  };
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
   return { load, ververs, pad, huidig, doel, eigen, meer, naam, merk, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };

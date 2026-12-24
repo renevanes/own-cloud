@@ -1,7 +1,7 @@
 import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { db } from "../db.js";
 import { nieuweMail } from "../meldingen/mail.js";
-import { storeRawMessage, type StoreOptions } from "./store.js";
+import { eigenId, storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
 import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -137,23 +137,25 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
 /** Eén portie; geeft terug hoeveel van `uids` er gedaan zijn. Mailregels gelden alleen voor nieuwe mail, niet voor het archief. */
 async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: (uid: number) => void, save: () => void, fresh: boolean, archive = false): Promise<number> {
   const head = uids.slice(0, BATCH);
-  const info = new Map<number, { size: number; here?: number }>();
+  const info = new Map<number, { size: number; here?: number; zonderId?: boolean }>();
   const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = ?").pluck();
   const into = o.into ?? 1;
-  const here = (id: string) => {
+  const staatEr = (id: string) => {
     const known = find.get(id, into) as number | undefined;
     // Alleen bij het archief: nieuwe mail die je ook op je eigen adres kreeg, blijft daar gewoon staan.
     if (known !== undefined || !archive || o.from === undefined || o.from === into) return known;
     const old = find.get(id, o.from) as number | undefined;
-    if (old !== undefined) db.transaction(() => {
+    // Rechtstreeks op je eigen adres binnengekomen (alleen dan is hij hier gecontroleerd): die is geen kopie en blijft daar.
+    if (old === undefined || db.prepare("SELECT 1 FROM mail_security WHERE message_id = ?").get(old)) return undefined;
+    db.transaction(() => {
       db.prepare("UPDATE messages SET user_id = ? WHERE id = ?").run(into, old);
-      db.prepare("UPDATE mail_snooze SET user_id = ? WHERE message_id = ?").run(into, old);
+      for (const tabel of ["mail_snooze", "bijlage_tekst"]) db.prepare(`UPDATE ${tabel} SET user_id = ? WHERE message_id = ?`).run(into, old);
     })();
     return old;
   };
   for await (const m of client.fetch(head.join(","), { uid: true, size: true, envelope: true }, { uid: true })) {
     const id = bracket(m.envelope?.messageId);
-    info.set(m.uid, { size: m.size ?? 0, here: id ? here(id) : undefined });
+    info.set(m.uid, { size: m.size ?? 0, here: id ? staatEr(id) : undefined, zonderId: !id });
   }
   let bytes = 0, n = 0;
   const wanted: number[] = [];
@@ -170,6 +172,8 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
     for (const uid of head.slice(0, n)) {
       const m = msgs.get(uid), here = info.get(uid)?.here;
       if (here !== undefined) { if (fresh) o.known?.(here); }
+      // Zonder Message-ID is een bericht pas aan de inhoud te herkennen.
+      else if (m?.source && info.get(uid)?.zonderId && staatEr(eigenId(m.source)) !== undefined) { /* staat er al, of is nu verhuisd */ }
       else if (m?.source) {
         try {
           const place = o.options(labelsOf(o, m));
