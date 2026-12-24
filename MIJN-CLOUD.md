@@ -70,7 +70,7 @@ bewaard en kan geld kosten, tot je **oude-server-weg** kiest of terugwisselt (da
 - **Is UpCloud weg** (account gestopt, opslag verwijderd), dan werkt **naar-scaleway** ook: je cloud komt terug zoals in de laatste kopie.
 - **Mislukt het maken van de nieuwe server**, dan gaat de oude weer aan. Er staan nooit twee servers tegelijk aan, want dan gaan
   wijzigingen verloren. Zet een oude server dus ook niet zelf weer aan.
-- Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten** en de twee wissels en **oude-server-weg**. Bijwerken doet je cloud zelf.
+- Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten**, de twee wissels, **oude-server-weg** en **formaat** (zet je server op het goedkoopste passende formaat; hij is even uit). Bijwerken doet je cloud zelf.
 - **Aannames**: Amsterdam (`nl-ams-1`), het goedkoopste formaat met 2 GB geheugen, een schijf van 25 GB. Je Scaleway-sleutel blijft in
   GitHub en komt niet op de server.
 - Code: `src/console/wissel.ts`, test: `test/wisselen.test.ts`.

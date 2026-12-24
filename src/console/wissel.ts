@@ -101,6 +101,22 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       stap("Je cloud antwoordt, met een geldig certificaat");
       return { domein, draait: true, ip: oudIp! };
     }
+    if (actie === "formaat") {
+      if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      const maat = pickSize(await getAdapter("scaleway")!.servers!.fetchSizes(scwVelden, ZONE), "data");
+      const [server] = await bijScaleway(true);
+      if (maat?.monthly == null) throw new Error("De prijzen van Scaleway zijn nu niet op te vragen; er is niets veranderd");
+      if (await kant.scaleway.beheer.size(server) === maat.size) { stap("Je server heeft al het goedkoopste passende formaat"); return { domein, draait: true, ip: oudIp! }; }
+      o.log("  Je cloud gaat een paar minuten uit om van formaat te wisselen");
+      await kant.scaleway.beheer.resize(server, maat.size);
+      const eind = Date.now() + (o.maxWachtMs ?? 15 * 60_000);
+      while (!(await leeft(oudIp))) {
+        if (Date.now() > eind) throw new Error("Je server heeft het nieuwe formaat, maar je cloud antwoordt nog niet. Kies over een paar minuten 'status'.");
+        await sleep(wacht);
+      }
+      stap(`Je server heeft nu ${maat.label} en je cloud draait weer`);
+      return { domein, draait: true, ip: oudIp! };
+    }
     throw new Error(`Je cloud draait nu bij Scaleway; '${actie}' werkt alleen bij UpCloud. Er is niets veranderd.`);
   }
 

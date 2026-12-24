@@ -89,6 +89,18 @@ export class ScalewayProvider implements Provider {
     }
     throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
   }
+  /** Een ander formaat, met dezelfde schijf en hetzelfde IP-adres; de server gaat er even voor uit. Lukt het niet, dan gaat hij weer aan zoals hij was. */
+  async resize(serverId: string, size: string) {
+    const [zone, id] = serverId.split("/");
+    await this.power(serverId, false);
+    try {
+      await api(`${this.base(zone)}/servers/${id}`, { method: "PATCH", headers: this.h(), body: JSON.stringify({ commercial_type: size }) });
+    } finally { await this.power(serverId, true); }
+  }
+  async size(serverId: string) {
+    const [zone, id] = serverId.split("/");
+    return (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server.commercial_type as string;
+  }
   async clearUserData(serverId: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "DELETE", headers: this.h(), okStatus: [404] });
@@ -183,6 +195,26 @@ async function scalewayCheck(f: Record<string, string>): Promise<KeyCheck[]> {
   return out;
 }
 
+const perMaand = (uur: number | undefined) => (uur ? Math.round(uur * 730 * 100) / 100 : null);
+/**
+ * Uurprijzen per formaat uit de openbare prijslijst. De lijst met formaten geeft (gezien op 24-12-2026) overal 0 als prijs; 0 is
+ * dus onbekend en nooit gratis. Lukt de prijslijst niet, dan blijft de prijs onbekend.
+ */
+async function uurprijzen(base: string, zone: string): Promise<Map<string, number>> {
+  const uit = new Map<string, number>();
+  try {
+    for (let p = 1, n = 100; n === 100; p++) {
+      const { products = [] } = await getJson(`${base}/product-catalog/v2alpha1/public-catalog/products?product_types=instance&zone=${zone}&page_size=100&page=${p}`, {});
+      n = products.length;
+      for (const x of products) {
+        const g = x.price?.retail_price, uur = (Number(g?.units) || 0) + (Number(g?.nanos) || 0) / 1e9;
+        if (x.properties?.instance?.offer_id && uur > 0 && g.currency_code === "EUR" && x.unit_of_measure?.unit === "hour" && Number(x.unit_of_measure.size) === 1) uit.set(x.properties.instance.offer_id, uur);
+      }
+    }
+  } catch { /* prijs onbekend */ }
+  return uit;
+}
+
 /** DNS-zone bekijken (Domains and DNS) en de rechten via IAM. */
 async function scalewayDnsCheck(f: Record<string, string>, zone: string): Promise<KeyCheck[]> {
   const r = await look(`${scwApi()}/domain/v2beta1/dns-zones?${zone ? `dns_zone=${encodeURIComponent(zone)}` : "page_size=1"}`, { "x-auth-token": f.secretKey });
@@ -218,10 +250,17 @@ export const scaleway: ProviderAdapter = {
     create: (f) => new ScalewayProvider(f as never),
     async fetchSizes(cfg, region) {
       // `api`: een ander basisadres (de Eigen Cloud Dienst gebruikt zijn eigen SCW_API_URL).
-      const j = await getJson(`${(cfg.api || scwApi()).replace(/\/+$/, "")}/instance/v1/zones/${region}/products/servers?per_page=100`, { "x-auth-token": cfg.secretKey });
-      return Object.entries(j.servers as Record<string, any>)
-        .filter(([name, s]) => /^(DEV1|PLAY2|PRO2|GP1|STARDUST|POP2)/i.test(name) && s.arch === "x86_64")
-        .map(([name, s]) => ({ size: name, label: `${s.ncpus} vCPU, ${Math.round(s.ram / 1024 ** 3)} GB`, ramGb: Math.round(s.ram / 1024 ** 3), cpus: s.ncpus, monthly: s.monthly_price ?? (s.hourly_price ? Math.round(s.hourly_price * 730 * 100) / 100 : null) }))
+      const base = (cfg.api || scwApi()).replace(/\/+$/, ""), h = { "x-auth-token": cfg.secretKey };
+      const url = `${base}/instance/v1/zones/${region}/products/servers?per_page=100`;
+      const alle = { ...((await getJson(url, h)).servers as Record<string, any>) };
+      for (let p = 2, n = Object.keys(alle).length; n === 100; p++) {
+        const meer = (await getJson(`${url}&page=${p}`, h)).servers as Record<string, any>;
+        n = Object.keys(meer).length;
+        Object.assign(alle, meer);
+      }
+      const lijst = Object.entries(alle).filter(([name, s]) => /^(DEV1|PLAY2|PRO2|GP1|STARDUST|POP2)/i.test(name) && s.arch === "x86_64");
+      const prijs = lijst.some(([, s]) => !s.monthly_price && !s.hourly_price) ? await uurprijzen(base, region) : new Map<string, number>();
+      return lijst.map(([name, s]) => ({ size: name, label: `${s.ncpus} vCPU, ${Math.round(s.ram / 1024 ** 3)} GB`, ramGb: Math.round(s.ram / 1024 ** 3), cpus: s.ncpus, monthly: s.monthly_price || perMaand(s.hourly_price || prijs.get(name)) }))
         .sort((a, b) => (a.monthly ?? 999) - (b.monthly ?? 999));
     },
     check: scalewayCheck,

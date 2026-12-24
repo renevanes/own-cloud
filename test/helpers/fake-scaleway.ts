@@ -12,11 +12,17 @@ export function fakeScaleway() {
     req.on("end", () => {
       const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.endsWith("/cloud-init") ? JSON.parse(raw) : {};
       const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
-      if (req.headers["x-auth-token"] !== SCW.secretKey) return uit(401, {});
+      if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey) return uit(401, {});
       if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
       if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
       const z = "/instance/v1/zones/nl-ams-1";
-      if (p === `${z}/products/servers`) return uit(200, { servers: { "PLAY2-PICO": { ncpus: 1, ram: 2 * 1024 ** 3, arch: "x86_64", monthly_price: 10.4 }, "DEV1-S": { ncpus: 2, ram: 2 * 1024 ** 3, arch: "x86_64", monthly_price: 6.6 } } });
+      if (p === `${z}/products/servers`) {
+        // Zoals het echte antwoord op 24-12-2026: overal prijs 0, en meer dan 100 formaten.
+        const maat = (ncpus: number, gb: number) => ({ ncpus, ram: gb * 1024 ** 3, arch: "x86_64", monthly_price: 0, hourly_price: 0 });
+        if (u.searchParams.get("page") === "2") return uit(200, { servers: { "DEV1-S": maat(2, 2) } });
+        return uit(200, { servers: { "DEV1-L": maat(4, 8), ...Object.fromEntries(Array.from({ length: 98 }, (_, i) => [`ANDERS-${i}`, maat(8, 32)])), "PLAY2-PICO": maat(1, 2) } });
+      }
+      if (p === "/product-catalog/v2alpha1/public-catalog/products") return uit(200, { products: Object.entries({ "DEV1-L": 42840000, "DEV1-S": 8980000, "PLAY2-PICO": 14280000 }).map(([offer_id, nanos]) => ({ properties: { instance: { offer_id } }, price: { retail_price: { currency_code: "EUR", units: 0, nanos } }, unit_of_measure: { unit: "hour", size: 1 } })) });
       if (p === "/marketplace/v2/local-images") return uit(200, { local_images: [{ id: "img-1" }] });
       if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => s.tags.includes(u.searchParams.get("tags"))) });
       if (p === `${z}/ips`) { const ip = { id: `ip-${++n}`, address: `203.0.113.${n}` }; st.ips.push(ip); return uit(201, { ip }); }
@@ -32,6 +38,7 @@ export function fakeScaleway() {
         if (!s) return uit(404, {});
         if (sm[2] === "/user_data/cloud-init") { s.user_data = req.method === "DELETE" ? null : raw; res.writeHead(204); return res.end(); }
         if (!sm[2] && req.method === "GET") return uit(200, { server: s });
+        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped") return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
         if (!sm[2] || b.action === "terminate") {
           if (b.action === "terminate" && s.state !== "running") return uit(400, { message: "instance should be running" });
           st.servers = st.servers.filter((x) => x !== s); return uit(202, {});

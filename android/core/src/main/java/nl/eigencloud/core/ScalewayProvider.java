@@ -158,12 +158,39 @@ public final class ScalewayProvider implements Provider {
 
     private static final Pattern TYPES = Pattern.compile("^(DEV1|PLAY2|PRO2|GP1|STARDUST|POP2)", Pattern.CASE_INSENSITIVE);
 
+    /** Hourly prices from the public price list: the list of types answers 0 for every price (seen 2026-12-24), so 0 means unknown. */
+    private static Map<String, Double> hourlyPrices(String zone) {
+        Map<String, Double> out = new java.util.HashMap<>();
+        try {
+            for (int p = 1, n = 100; n == 100; p++) {
+                List<Object> products = Json.listAt(Catalog.getJson(Endpoints.SCALEWAY + "/product-catalog/v2alpha1/public-catalog/products?product_types=instance&zone=" + zone + "&page_size=100&page=" + p, Http.headers()), "products");
+                n = products == null ? 0 : products.size();
+                if (products == null) break;
+                for (Object x : products) {
+                    Object price = Json.path(x, "price", "retail_price"), units = Json.path(price, "units"), nanos = Json.path(price, "nanos"), per = Json.path(x, "unit_of_measure", "size");
+                    String id = Json.str(x, "properties", "instance", "offer_id");
+                    double hour = (units == null ? 0 : Catalog.d(units)) + (nanos == null ? 0 : Catalog.d(nanos)) / 1e9;
+                    if (id != null && !id.isEmpty() && hour > 0 && "EUR".equals(Json.str(price, "currency_code")) && "hour".equals(Json.str(x, "unit_of_measure", "unit")) && per != null && Catalog.d(per) == 1) out.put(id, hour);
+                }
+            }
+        } catch (IOException | RuntimeException ignored) { /* price unknown */ }
+        return out;
+    }
+
     /** Live server types (x86) with monthly prices, cheapest first. */
     public static List<Catalog.SizeOption> fetchSizes(Map<String, Object> cfg, String region) throws IOException {
         List<Catalog.SizeOption> out = new ArrayList<>();
-        Object j = Catalog.getJson(Endpoints.SCALEWAY + "/instance/v1/zones/" + region + "/products/servers?per_page=100", Http.headers("x-auth-token", Json.jsString(cfg.get("secretKey"))));
-        Map<String, Object> srv = Json.map(j, "servers");
+        String url = Endpoints.SCALEWAY + "/instance/v1/zones/" + region + "/products/servers?per_page=100";
+        Map<String, String> h = Http.headers("x-auth-token", Json.jsString(cfg.get("secretKey")));
+        Map<String, Object> srv = Json.map(Catalog.getJson(url, h), "servers");
         if (srv == null) throw new IOException("Scaleway: onverwacht antwoord");
+        srv = new java.util.LinkedHashMap<>(srv);
+        for (int p = 2, n = srv.size(); n == 100; p++) {
+            Map<String, Object> more = Json.map(Catalog.getJson(url + "&page=" + p, h), "servers");
+            n = more == null ? 0 : more.size();
+            if (more != null) srv.putAll(more);
+        }
+        Map<String, Double> prices = null;
         for (Map.Entry<String, Object> e : srv.entrySet()) {
             Object s = e.getValue();
             if (!TYPES.matcher(e.getKey()).find() || !"x86_64".equals(Json.str(s, "arch"))) continue;
@@ -171,10 +198,12 @@ public final class ScalewayProvider implements Provider {
             Object ncpus = Json.path(s, "ncpus");
             Object mp = Json.path(s, "monthly_price");
             Double monthly;
-            if (mp != null) monthly = Catalog.d(mp);
+            if (Json.truthy(mp)) monthly = Catalog.d(mp);
             else {
                 Object hp = Json.path(s, "hourly_price");
-                monthly = Json.truthy(hp) ? Catalog.jsRound(Catalog.d(hp) * 730 * 100) / 100 : null;
+                if (!Json.truthy(hp) && prices == null) prices = hourlyPrices(region);
+                Double hour = Json.truthy(hp) ? (Double) Catalog.d(hp) : prices.get(e.getKey());
+                monthly = hour != null ? (Double) (Catalog.jsRound(hour * 730 * 100) / 100) : null;
             }
             out.add(new Catalog.SizeOption(e.getKey(), Json.jsString(ncpus) + " vCPU, " + Json.numberToString(ram) + " GB", ram, Catalog.d(ncpus), monthly));
         }

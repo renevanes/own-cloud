@@ -210,6 +210,10 @@ const apiResponses = {
     "play2-nano": { arch: "x86_64", ncpus: 2, ram: 3221225472, monthly_price: 0 },
     "GP1-XS": { arch: "x86_64", ncpus: 4, ram: 17179869184, monthly_price: null, hourly_price: 0.091 },
   } },
+  scalewayPrijzen: { products: [
+    { properties: { instance: { offer_id: "PRO2-XXS" } }, price: { retail_price: { currency_code: "EUR", units: 0, nanos: 56100000 } }, unit_of_measure: { unit: "hour", size: 1 } },
+    { properties: { instance: { offer_id: "play2-nano" } }, price: { retail_price: { currency_code: "EUR", units: 0, nanos: 0 } }, unit_of_measure: { unit: "hour", size: 1 } },
+  ] },
   upcloud: { plans: { plan: [
     { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 },
     { name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 },
@@ -251,7 +255,7 @@ const realFetch = globalThis.fetch;
 const fetchSizesOut: { provider: string; region: string; result: unknown }[] = [];
 globalThis.fetch = (async (url: string) => {
   const u = String(url);
-  const body = u.includes("hetzner") ? apiResponses.hetzner : u.includes("scaleway") ? apiResponses.scaleway : u.includes("exoscale") ? apiResponses.exoscale
+  const body = u.includes("hetzner") ? apiResponses.hetzner : u.includes("product-catalog") ? apiResponses.scalewayPrijzen : u.includes("scaleway") ? apiResponses.scaleway : u.includes("exoscale") ? apiResponses.exoscale
     : u.includes("/auth/time") ? apiResponses.ovhTime : u.includes("/order/catalog/") ? apiResponses.ovhCatalog : u.includes("ovh") ? apiResponses.ovhFlavors : apiResponses.upcloud;
   return new Response(JSON.stringify(body), { status: 200 });
 }) as typeof fetch;
