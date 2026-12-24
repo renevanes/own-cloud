@@ -49,7 +49,7 @@ test("in de lijst met alles gaat elk bericht naar de prullenbak van zijn eigen p
   expect(await weg(id)).toEqual(["Vraag aan info"]); expect(await weg(1)).toEqual(["Header safety"]);
   await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.locator("#messages li")).toHaveCount(2);
   // Een label komt in het postvak van het bericht.
-  await page.locator("#messages li", { hasText: "Vraag aan info" }).locator(".subj").click(); await page.locator('#reader [data-act="label"]').click();
+  await page.locator("#messages li", { hasText: "Vraag aan info" }).locator(".subj").click(); await page.locator("#reader .lees-kort").click(); await page.locator('#reader [data-act="label"]').click();
   await page.locator("#labelDlg [name=name]").fill("Klant"); await page.locator("#labelDlg button.primary").click(); await expect(page.locator("#reader .labels")).toContainText("Klant");
 });
 

@@ -342,7 +342,7 @@ test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, 
   await expect(card).toContainText("Staat in je agenda. De organisator hoort niets, want mail naar buiten staat uit.");
   await expect(card.getByRole("button", { name: "Ja" })).toHaveAttribute("aria-pressed", "true");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/uitnodiging.png` });
-  await page.locator('[data-tab="agenda"]').click(); await expect(page.locator("#calGrid .ev")).toHaveCount(1);
+  await page.locator('#reader [data-act="back"]').click(); await page.locator('[data-tab="agenda"]').click(); await expect(page.locator("#calGrid .ev")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -445,7 +445,7 @@ test("een mailregel met label maken, labels geven en meerdere berichten tegelijk
   await page.locator("#mailToolsDialog [data-close]").click();
   await expect(page.locator("#labels")).toContainText("Vrienden"); await page.locator('#folders [data-folder="inbox"]').click();
   await page.locator("#messages li", { hasText: "Etentje" }).locator(".from").click(); await expect(page.locator(".chips.labels")).toContainText("Vrienden");
-  await page.locator('[data-act="label"]').click(); await page.locator("#labelDlg [name=name]").fill("Eten"); await page.locator("#labelDlg button.primary").click();
+  await page.locator("#reader .lees-kort").click(); await page.locator('[data-act="label"]').click(); await page.locator("#labelDlg [name=name]").fill("Eten"); await page.locator("#labelDlg button.primary").click();
   await expect(page.locator(".chips.labels")).toContainText("Eten"); await page.locator('[data-weg="Vrienden"]').click(); await expect(page.locator(".chips.labels")).not.toContainText("Vrienden");
   await page.locator('[data-act="back"]').click();
   await page.locator("#messages li", { hasText: "Etentje" }).locator(".ava").click(); await page.locator("#messages li", { hasText: "Tweede" }).locator(".from").click();

@@ -428,6 +428,7 @@ async function openMessage(id) {
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
     <h2>${esc(m.subject)}</h2>
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
+    ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
@@ -441,7 +442,7 @@ async function openMessage(id) {
     const render = (allowImgs) => {
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${allowImgs ? "https: http:" : ""}; font-src data:">`;
       frame.srcdoc = `<!doctype html><html><head>${csp}<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111}</style></head><body>${m.body_html}</body></html>`;
-      frame.onload = () => { frame.style.height = Math.max(400, frame.contentDocument?.body?.scrollHeight + 40 || 600) + "px"; };
+      frame.onload = () => { frame.style.height = Math.max(phoneScreen() ? 120 : 400, frame.contentDocument?.body?.scrollHeight + 40 || 600) + "px"; };
     };
     render(false);
     $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };

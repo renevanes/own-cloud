@@ -10,7 +10,7 @@
 
   /* Een open notitie krijgt het hele scherm; Terug staat erboven. */
   #app:has(> #tab-notities.reading:not([hidden])) > :is(.bovenbalk, .topbar) { display: none; }
-  .ai-zweef #app:has(> #tab-notities.reading:not([hidden])) #aiZweef { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .ai-zweef #app:has(> #tab-notities.reading:not([hidden])) #aiZweef { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   .ai-zweef #noteText { padding-bottom: 72px; }
   #tab-notities.reading { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
