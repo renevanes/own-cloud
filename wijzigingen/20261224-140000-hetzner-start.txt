@@ -1,1 +1,0 @@
-De kleine derde server bij Hetzner start nu goed op, zodat je reserve het vanzelf kan overnemen.

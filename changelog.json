@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.124",
+    "date": "2026-12-24",
+    "changes": [
+      "De kleine derde server bij Hetzner start nu goed op, zodat je reserve het vanzelf kan overnemen."
+    ]
+  },
+  {
     "version": "1.123",
     "date": "2026-12-24",
     "changes": [
