@@ -1,0 +1,12 @@
+{
+ "Contrast": "Contrast",
+ "Kleur": "Colour",
+ "Foto bewerken": "Edit photo",
+ "translate(-50%, -50%) rotate({0}deg){1}": "translate(-50%, -50%) rotate({0}deg){1}",
+ "brightness({0}) contrast({1}) saturate({2})": "brightness({0}) contrast({1}) saturate({2})",
+ "Hoek {0}, verplaats met de pijltjes": "{0} corner, move with the arrow keys",
+ "Draaien": "Rotate",
+ "Spiegelen": "Mirror",
+ "Origineel": "Original",
+ "Deze foto kan je cloud niet laten zien. Downloaden kan wel.": "Your cloud can't show this photo. You can still download it."
+}

@@ -1,5 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { createMensen } from "./delen.js";
+import { createDelen, createMensen } from "./delen.js";
 
 const KLEUREN = [["#3f6f4a", "Groen"], ["#2f6db3", "Blauw"], ["#a73528", "Rood"], ["#8a5a00", "Oker"], ["#7a4fa3", "Paars"], ["#b0406f", "Roze"], ["#1f7a7a", "Zeegroen"], ["#5b6470", "Grijs"]];
 const PER_PAGINA = 60;
@@ -22,6 +22,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   /** Eén handeling; een fout komt in het venster te staan. */
   const attempt = async (work) => { try { await work(); } catch (err) { failed(err); } };
   const people = createMensen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
+  const share = createDelen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
   const from = (r) => (r.role === "owner" ? (r.shared ? "Gedeeld" : "") : `Van ${r.ownerName ?? "iemand anders"}${r.role === "read" ? ", alleen bekijken" : ""}`);
 
   // ───────── Uitnodigingen ─────────
@@ -127,7 +128,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
       attempt(async () => { await api(b === "leave" ? `/api/sharing/${a.shareId}` : `/api/albums/${a.id}`, { method: "DELETE" }); dialog.close(); await reloadShared(); });
     };
   }
-  const shareAlbum = (a) => people({ kind: "album", id: a.id, naam: a.name }).catch((err) => { open(`${head("Delen")}${fault}`); failed(err); });
+  const shareAlbum = (a) => share({ id: a.id, naam: a.name, soort: "album" });
 
   /** Eigen foto's aantikken en samen in een album zetten. */
   async function pick(a) {
