@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.125",
+    "date": "2026-12-24",
+    "changes": [
+      "Je gekozen hoofdcloud blijft de hoofdcloud: na een update gaat de leiding vanzelf terug naar die server."
+    ]
+  },
+  {
     "version": "1.124",
     "date": "2026-12-24",
     "changes": [

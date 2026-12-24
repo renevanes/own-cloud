@@ -1,1 +1,0 @@
-Je gekozen hoofdcloud blijft de hoofdcloud: na een update gaat de leiding vanzelf terug naar die server.
