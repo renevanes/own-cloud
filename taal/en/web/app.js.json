@@ -433,5 +433,7 @@
  "Hoofdcloud": "Main cloud",
  "Reserve · houdt alles bij en neemt het over bij een storing": "Standby · keeps everything up to date and takes over if there's an outage",
  "Hoofdcloud maken": "Make main cloud",
- "{0} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.": "Make {0} the main cloud?\n\nYour cloud will be unavailable for a few seconds. The current main cloud becomes the standby."
+ "{0} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.": "Make {0} the main cloud?\n\nYour cloud will be unavailable for a few seconds. The current main cloud becomes the standby.",
+ "Mijn clouds": "My clouds",
+ "Welke je gebruikt en hoe je er een instelt": "Which ones you use and how to set one up"
 }
