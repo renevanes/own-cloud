@@ -1,0 +1,163 @@
+/**
+ * De afweging: waar horen de servers van je cloud te staan, gegeven wat je belangrijk vindt en wat er te kiezen is? Zuivere
+ * functies zonder netwerk of database; src/cluster/profiel.ts haalt de prijzen op en voert het uit.
+ *
+ * Een profiel is niets anders dan een ingevulde set voorkeuren. Elke voorkeur heeft een paar treden:
+ *   uitval     hard: zoveel servers, op zoveel verschillende plekken. Lukt dat niet, dan de hoogste trede die wel lukt.
+ *   eigendom   hard: van welke aanbieders het mag zijn (het oordeel uit web/shared/soevereiniteit.js).
+ *   max        hard: hooguit zoveel euro per maand voor servers en opslag samen.
+ *   prijs      hoeveel een betere plek extra mag kosten, in euro per maand (WAARDE).
+ *   rust       hoeveel voordeel een verhuizing moet geven, in euro per maand per server (DREMPEL). Wat er al staat heeft die
+ *              drempel niet, dus na een verhuizing is de nieuwe plek de rustige keuze en gaat hij niet heen en weer.
+ *   backup     hoe vaak er een volledige back-up en een hersteltest is; heeft geen invloed op de plek.
+ */
+import { euro, r2 } from "./costs.js";
+
+export interface Voorkeur { profiel: string; uitval: number; eigendom: number; prijs: number; rust: number; backup: number; max: number | null; zelf: boolean }
+export type Trede = "uitval" | "eigendom" | "prijs" | "rust" | "backup";
+
+export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
+  { id: "uitval", naam: "Als er iets uitvalt", opties: [
+    "Eén server, terug uit de back-up", "Een reserve die het overneemt", "Een reserve in een andere stad", "Een reserve bij een ander bedrijf", "Drie bedrijven in drie steden"] },
+  { id: "eigendom", naam: "Wie de baas is over je servers", opties: ["Elke aanbieder mag", "Geen eigenaar uit de VS of China", "Alleen helemaal Europees"] },
+  { id: "prijs", naam: "Kosten", opties: ["Zo goedkoop mogelijk", "Een betere plek mag iets kosten", "De beste plek gaat voor"] },
+  { id: "rust", naam: "Verhuizen", opties: ["Ook voor een klein voordeel", "Alleen als het echt scheelt", "Zo min mogelijk"] },
+  { id: "backup", naam: "Back-up testen", opties: ["Elke twee weken", "Elke week", "Elke drie dagen, en vaker een volledige back-up"] },
+];
+
+export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: boolean; v: Pick<Voorkeur, Trede> }[] = [
+  { id: "zuinig", naam: "Zuinig", uitleg: "Eén server op de goedkoopste plek. Valt hij uit, dan ben je even offline en komt alles terug uit je back-up.", v: { uitval: 0, eigendom: 0, prijs: 0, rust: 0, backup: 0 } },
+  { id: "voordelig", naam: "Voordelig met reserve", uitleg: "Een reserve die het overneemt, voor de laagste prijs.", v: { uitval: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1 } },
+  { id: "gewoon", naam: "Goede balans", uitleg: "Een reserve in een andere stad, en geen eigenaar uit de VS of China. Een betere plek mag iets kosten.", aanrader: true, v: { uitval: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1 } },
+  { id: "behoudend", naam: "Behoudend", uitleg: "Ook met een reserve in een andere stad, maar wat goed staat blijft staan. Alleen verhuizen als het echt nodig is.", v: { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1 } },
+  { id: "veilig", naam: "Extra veilig", uitleg: "Alleen aanbieders die helemaal Europees zijn. Je back-up wordt vaker gemaakt en getest.", v: { uitval: 2, eigendom: 2, prijs: 2, rust: 1, backup: 2 } },
+  { id: "altijd", naam: "Altijd bereikbaar", uitleg: "Verdeeld over drie bedrijven. Ook als een heel bedrijf uitvalt, draait je cloud door.", v: { uitval: 4, eigendom: 1, prijs: 2, rust: 1, backup: 2 } },
+];
+
+/** Wat de trede voor de back-up in het beleid van het cluster betekent. De bewaartijd blijft altijd zoals hij is. */
+export const BACKUP = [{ snapshotEveryHours: 24, drillEveryDays: 14 }, { snapshotEveryHours: 24, drillEveryDays: 7 }, { snapshotEveryHours: 12, drillEveryDays: 3 }];
+
+/** Welk oordeel per trede van `eigendom` mag. */
+const MAG: string[][] = [["eigen", "europees", "kanttekening", "deels", "niet", "onbekend"], ["eigen", "europees", "kanttekening", "deels"], ["eigen", "europees"]];
+/** Euro per maand die iets beters waard is, per trede van `prijs`: nog een ander bedrijf, nog een ander land, per trap soevereiniteit, en dichtbij. */
+const WAARDE = [{ bedrijf: 0.02, land: 0.01, oordeel: 0.01, dichtbij: 0.01 }, { bedrijf: 3, land: 1.5, oordeel: 1, dichtbij: 1 }, { bedrijf: 10, land: 5, oordeel: 4, dichtbij: 2 }];
+const TRAP: Record<string, number> = { eigen: 0, europees: 0, kanttekening: 1, deels: 2, onbekend: 3, niet: 3 };
+const DREMPEL = [1, 4, 12];
+/** Dagen tussen twee verhuizingen die niet nodig maar alleen voordelig zijn. */
+export const RUSTDAGEN = [7, 30, 90];
+
+export type Soort = "data" | "witness";
+/** Een plek waar een server kan komen. Alleen met een bekende prijs. */
+export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string }
+/** Een server die er al staat. `vast`: je cloud kan hem niet weghalen (geen sleutel, of met de hand gemaakt). */
+export interface Staat extends Omit<Kandidaat, "bedrag"> { nodeId: string; bedrag: number | null; vast: boolean }
+
+export interface PlanServer { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number | null; nodeId: string | null }
+export interface Plan {
+  /** De trede van `uitval` die dit haalt, en of dat is wat je wilde. */
+  niveau: number; gehaald: boolean;
+  servers: PlanServer[]; erbij: PlanServer[]; weg: PlanServer[];
+  /** Per maand, servers en opslag samen: straks en nu. */
+  bedrag: number; nu: number;
+  /** Van een server die blijft of weggaat is de prijs onbekend. */
+  onbekend: boolean;
+  waarom: string[]; letOp: string[];
+  /** Voldoet wat er nu staat al aan de harde wensen? Zo niet, dan hoeft er niet gewacht te worden op een beter moment. */
+  nodig: boolean;
+  /** Mag de cloud dit zelf doen als de eigenaar dat aanzette? Anders: waarom niet. */
+  vanzelf: string | null;
+}
+
+type Plek = PlanServer & { oordeel: string; vast: boolean };
+const plekken = (s: Plek[]) => new Set(s.map((x) => x.stad || x.nodeId || x.region)).size;
+const bedrijven = (s: Plek[]) => new Set(s.map((x) => x.provider)).size;
+
+/** Hoogste trede van `uitval` die deze servers halen. */
+export function trede(s: Plek[]): number {
+  const data = s.filter((x) => x.kind === "data");
+  if (data.length < 2 || s.length === data.length) return 0;
+  if (plekken(s) < 3) return 1;
+  return bedrijven(s) >= 3 ? 4 : bedrijven(data) >= 2 ? 3 : 2;
+}
+
+const som = (s: { bedrag: number | null }[]) => s.reduce((a, x) => a + (x.bedrag ?? 0), 0);
+
+export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number): Plan | null {
+  const mag = (o: string) => MAG[v.eigendom].includes(o), w = WAARDE[v.prijs];
+  // Per bedrijf en stad is de goedkoopste genoeg: de rest kan nooit winnen, en zo blijft het rekenen kort.
+  const beste = new Map<string, Kandidaat>();
+  for (const k of kandidaten) {
+    const id = `${k.kind}/${k.provider}/${k.stad}`, b = beste.get(id);
+    if (mag(k.oordeel) && (!b || k.bedrag < b.bedrag)) beste.set(id, k);
+  }
+  const lijst = (kind: Soort): Plek[] => [
+    ...staat.filter((s) => s.kind === kind && (s.vast || mag(s.oordeel))),
+    ...[...beste.values()].filter((k) => k.kind === kind).map((k) => ({ ...k, nodeId: null, vast: false })),
+  ];
+  const data = lijst("data"), getuigen = lijst("witness");
+  const vast = staat.filter((s) => s.vast);
+
+  /** Lager is beter: euro's per maand, min wat de plek waard is, plus de drempel voor elke nieuwe server. */
+  const score = (s: Plek[]) => {
+    const d = s.filter((x) => x.kind === "data");
+    return som(s) + DREMPEL[v.rust] * s.filter((x) => !x.nodeId).length
+      + 1000 * vast.filter((x) => !s.some((y) => y.nodeId === x.nodeId)).length
+      - w.bedrijf * (bedrijven(s) - 1) - w.land * (new Set(s.map((x) => x.country)).size - 1)
+      + w.oordeel * s.reduce((a, x) => a + TRAP[x.oordeel], 0) + (d.some((x) => x.country === "NL") ? 0 : w.dichtbij);
+  };
+  function zoek(niveau: number, max: number | null): Plek[] | null {
+    let best: Plek[] | null = null, laagst = Infinity;
+    const kijk = (s: Plek[]) => {
+      if (trede(s) < niveau) return;
+      // Wat de cloud niet kan weghalen, blijft geld kosten, ook als het hier niet in past.
+      if (max !== null && som(s) + som(vast.filter((x) => !s.some((y) => y.nodeId === x.nodeId))) + opslag > max + 0.005) return;
+      const x = score(s);
+      if (x < laagst - 1e-9) { laagst = x; best = s; }
+    };
+    if (niveau === 0) data.forEach((a) => kijk([a]));
+    else for (let i = 0; i < data.length; i++) for (let j = i; j < data.length; j++) {
+      if (i === j && data[i].nodeId) continue; // een nieuwe plek kan twee keer, een bestaande server niet
+      for (const g of getuigen) kijk([data[i], data[j], g]);
+    }
+    return best;
+  }
+
+  let niveau = v.uitval, gevonden: Plek[] | null = null;
+  for (; niveau >= 0; niveau--) if ((gevonden = zoek(niveau, v.max))) break;
+  if (!gevonden) return null;
+  const extra = vast.filter((x) => !gevonden!.some((y) => y.nodeId === x.nodeId));
+  const kaal = ({ kind, provider, naam, region, stad, country, size, bedrag, nodeId }: Plek): PlanServer => ({ kind, provider, naam, region, stad, country, size, bedrag, nodeId });
+  const straks: Plek[] = [...gevonden, ...extra], blijft = new Set(straks.map((s) => s.nodeId));
+  const erbij = straks.filter((s) => !s.nodeId), weg = staat.filter((s) => !blijft.has(s.nodeId));
+  const bedrag = r2(som(straks) + opslag), nu = r2(som(staat) + opslag);
+  const gehaald = trede(straks) >= v.uitval, onbekend = staat.some((s) => s.bedrag === null);
+  const verkeerd = staat.filter((s) => !mag(s.oordeel));
+
+  const waarom: string[] = [], letOp: string[] = [];
+  const nivNu = trede(staat), nivStraks = trede(straks);
+  if (!erbij.length && !weg.length) waarom.push("Alles staat al op de beste plek voor jouw keuzes.");
+  else {
+    if (nivStraks > nivNu) waarom.push(["", "Valt je hoofdcloud uit, dan neemt de reserve het over.", "Valt een hele stad uit, dan draait je cloud door.", "Valt het bedrijf van je hoofdcloud uit, dan staat je reserve bij een ander.", "Valt een heel bedrijf uit, dan draait je cloud door."][nivStraks]);
+    if (nivStraks < nivNu) waarom.push("Je krijgt minder servers. Dat is goedkoper, maar een storing merk je eerder.");
+    if (verkeerd.some((s) => !blijft.has(s.nodeId))) waarom.push("Er gaat een server weg bij een bedrijf dat niet bij je keuze past.");
+    if (!onbekend && bedrag < nu - 0.005) waarom.push(`Het scheelt ${euro(r2(nu - bedrag))} per maand.`);
+    if (!onbekend && bedrag > nu + 0.005) waarom.push(`Het kost ${euro(r2(bedrag - nu))} per maand meer.`);
+    if (staat.some((s) => blijft.has(s.nodeId))) waarom.push("Wat al goed staat, blijft staan.");
+  }
+  if (!gehaald) {
+    const zonder = v.max === null ? null : zoek(v.uitval, null);
+    letOp.push(zonder ? `Wat je bij uitval wilt, kost ongeveer ${euro(r2(som(zonder) + opslag))} per maand. Dat is meer dan je grens van ${euro(v.max!)}.`
+      : "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een bij in Mijn clouds.");
+  }
+  if (verkeerd.some((s) => s.vast)) letOp.push("Eén server past niet bij je keuze, maar je cloud heeft geen sleutel om hem weg te halen.");
+  if (onbekend) letOp.push("Van een server die er al staat is de prijs onbekend. Die telt niet mee.");
+
+  // Zelf doen mag niet als het minder wordt dan er staat zonder dat je daarom vroeg, of als niet zeker is wat het kost.
+  const vanzelf = nivStraks < nivNu && nivStraks < v.uitval ? "Hiermee krijg je minder zekerheid dan nu. Dat doet je cloud niet zonder dat jij het zegt."
+    : onbekend && erbij.length ? "Niet van alle servers is de prijs bekend. Daarom beslis jij." : null;
+  return { niveau: nivStraks, gehaald, servers: straks.map(kaal), erbij: erbij.map(kaal), weg: weg.map((s) => kaal(s)), bedrag, nu, onbekend, waarom, letOp,
+    nodig: (nivNu < v.uitval && nivStraks > nivNu) || verkeerd.some((s) => !blijft.has(s.nodeId)), vanzelf };
+}
+
+/** Herkent hetzelfde advies terug, ook als de prijs een paar cent verandert. */
+export const kenmerk = (p: Pick<Plan, "erbij" | "weg">) => [...p.erbij.map((s) => `+${s.kind}/${s.provider}/${s.region}`), ...p.weg.map((s) => `-${s.nodeId}`)].sort().join(" ");

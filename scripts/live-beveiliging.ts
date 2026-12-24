@@ -86,6 +86,8 @@ try {
   const server = (await vraag(`/server/${info.serverId}`)).server;
   const schijf = (await vraag(`/storage/${server.storage_devices.storage_device[0].storage}`)).storage;
   check(schijf.encrypted === "yes", "De schijf is versleuteld");
+  // Vlak na het aanmaken staat de server nog even op 'maintenance'; dan weigert UpCloud elke wijziging.
+  for (let i = 0; i < 24 && (await vraag(`/server/${info.serverId}`)).server?.state !== "started"; i++) await sleep(5000);
   const vuur = await p.protect!(info.serverId, [25, 80]), proef = vuur === "proef";
   if (proef) log("○ Proefaccount: UpCloud houdt de firewall zelf op slot. Draai deze test na de storting nog eens");
   else {

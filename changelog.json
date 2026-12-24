@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.120",
+    "date": "2026-12-24",
+    "changes": [
+      "De reserve van je cloud kan nu ook bij UpCloud staan, met een kopie van alles daar. Zo blijft je cloud werken als er bij Scaleway een grote storing is."
+    ]
+  },
+  {
     "version": "1.119",
     "date": "2026-12-24",
     "changes": [

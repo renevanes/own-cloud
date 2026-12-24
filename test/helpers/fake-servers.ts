@@ -99,6 +99,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     }
     // ── UpCloud ──
     if (p === "/upc/account") return [200, { account: { username: "dienst-hoofdaccount", credits: 1000 } }];
+    // Alleen Frankfurt heeft een prijs; elders is hij onbekend.
+    if (p === "/upc/price") return [200, { prices: { zone: [{ name: "de-fra1", "server_plan_2xCPU-4GB": { amount: 1, price: 2.5 } }] } }];
     if (p === "/upc/plan") return [200, { plans: { plan: [{ name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 }, { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 }] } }];
     if (p.startsWith("/upc/object-storage-2")) return opslag(c, p.slice("/upc/object-storage-2".length));
     if (p === "/upc/storage/template") return [200, { storages: { storage: templates } }];

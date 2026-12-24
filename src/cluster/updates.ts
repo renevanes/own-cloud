@@ -17,7 +17,7 @@ import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 export interface Release { version: string; image: string; caddyImage?: string | null }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[] }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).

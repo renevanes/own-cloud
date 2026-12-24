@@ -34,6 +34,7 @@ import { estimate, serverPrice, storeOfferId } from "./costs.js";
 import type { AccountCosts } from "./adapters/types.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
+import { profielRonde } from "./profiel.js";
 
 export interface NodeRow {
   id: string; name: string | null; kind: "data" | "witness"; provider: string; region: string | null; country: string | null; size: string | null;
@@ -423,6 +424,7 @@ export class ClusterService {
     if (this.due("trim", 60_000)) this.trimLog();
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
+    if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     if (this.dnsDirty || this.due("dns", 10 * 60_000)) await this.syncDns();
     if (this.manifestDirty || this.due("manifest", 60_000)) await this.writeManifest();
     if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch(() => {});
@@ -857,7 +859,7 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return updates.localNodeInfo();
+        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size };
       case "applyUpdate": {
         // Van de leider (berichten zijn versleuteld en ondertekend met de clustersleutel).
         updates.writeUpdateRequest({ id: String(m.id), app: String(m.app), caddy: (m.caddy as string) ?? null, version: String(m.version), saveApp: (m.saveApp as string) ?? null, saveCaddy: (m.saveCaddy as string) ?? null });
