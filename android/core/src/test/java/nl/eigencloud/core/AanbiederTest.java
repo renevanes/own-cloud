@@ -119,6 +119,11 @@ public class AanbiederTest {
                     if ("terminate".equals(Json.str(c.json, "action"))) { String id = c.path.split("/")[7]; servers.removeIf(s -> id.equals(s.get("id"))); }
                     return new FakeApi.Reply(202, "{}", "application/json");
                 }));
+                f.on("^GET /scw/instance/v1/zones/nl-ams-1/servers/([^/?]+)$", auth(c -> {
+                    String id = c.path.split("/")[7];
+                    for (Map<String, Object> s : servers) if (id.equals(s.get("id"))) return new FakeApi.Reply(200, Json.stringify(Json.obj("server", s)), "application/json");
+                    return new FakeApi.Reply(404, "{}", "application/json");
+                }));
                 f.on("^DELETE /scw/instance/v1/zones/nl-ams-1/ips/", auth(c -> new FakeApi.Reply(204, "", "text/plain")));
                 f.on("^GET /scw/instance/v1/zones/[^/]+/products/servers", auth(c -> new FakeApi.Reply(200, Json.stringify(Json.obj("servers", Json.obj(
                         "DEV1-S", Json.obj("ncpus", 2, "ram", 2147483648L, "arch", "x86_64", "monthly_price", 6.42),

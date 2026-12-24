@@ -70,6 +70,7 @@ public final class ScalewayProvider implements Provider {
             Map<String, Object> body = Json.obj(
                     "name", s.cluster + "-" + s.nodeId, "commercial_type", s.size, "image", image, "project", project,
                     "public_ips", Json.list(ip.get("id")), "tags", Json.list("cluster=" + s.cluster, "node=" + s.nodeId, "kind=" + s.kind));
+            if (Json.truthy(cfg.get("disk"))) body.put("volumes", Json.obj("0", Json.obj("size", Long.parseLong(Json.jsString(cfg.get("disk"))) * 1_000_000_000L, "volume_type", "sbs_volume")));
             Object json = ProviderApi.call("POST", base(zone) + "/servers", h(), Json.stringify(body)).json;
             String id = Json.str(json, "server", "id");
             ProviderApi.call("PATCH", base(zone) + "/servers/" + id + "/user_data/cloud-init", h("text/plain"), s.userData);
@@ -93,12 +94,26 @@ public final class ScalewayProvider implements Provider {
     public void destroy(String serverId) throws IOException {
         String[] p = serverId.split("/", -1);
         String zone = p[0], id = p.length > 1 ? p[1] : "", ipId = p.length > 2 ? p[2] : "";
-        ProviderApi.call("POST", base(zone) + "/servers/" + id + "/action", h(), Json.stringify(Json.obj("action", "terminate")), 404);
+        // 'terminate' keeps Block Storage volumes (which cost money): remember them first, delete them at the end.
+        Map<String, Object> server = Json.map(ProviderApi.call("GET", base(zone) + "/servers/" + id, h(), null, 404).json, "server");
+        List<String> volumes = new ArrayList<>();
+        Map<String, Object> attached = server == null ? null : Json.map(server, "volumes");
+        if (attached != null) for (Object v : attached.values()) if ("sbs_volume".equals(Json.str(v, "volume_type"))) volumes.add(Json.str(v, "id"));
+        // A server that is off can only be deleted.
+        if (server != null && "stopped".equals(Json.str(server, "state"))) ProviderApi.call("DELETE", base(zone) + "/servers/" + id, h(), null, 404);
+        else ProviderApi.call("POST", base(zone) + "/servers/" + id + "/action", h(), Json.stringify(Json.obj("action", "terminate")), 404);
         if (!ipId.isEmpty()) {
             // The IP is only released once the server is gone.
             for (int i = 0; i < 30; i++) {
                 ProviderApi.Result r = ProviderApi.call("DELETE", base(zone) + "/ips/" + ipId, h(), null, 404, 409, 412);
                 if (r.status < 300 || r.status == 404) break;
+                ProviderApi.sleep(retryDelayMs);
+            }
+        }
+        for (String volume : volumes) {
+            for (int i = 0; i < 30; i++) {
+                ProviderApi.Result r = ProviderApi.call("DELETE", root + "/block/v1/zones/" + zone + "/volumes/" + volume, h(), null, 403, 404, 409, 412);
+                if (r.status < 300 || r.status == 403 || r.status == 404) break;
                 ProviderApi.sleep(retryDelayMs);
             }
         }

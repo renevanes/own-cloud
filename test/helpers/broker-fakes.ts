@@ -281,6 +281,9 @@ export function fakeUpstream() {
         if (c.body.action === "terminate") { st.scw.servers = st.scw.servers.filter((x) => x !== s); for (const i of st.scw.ips) if (s.public_ips?.some((p: any) => p.id === i.id)) i.server = null; }
         return [202, { task: { id: "t" } }];
       }
+      if ((m = /^\/instance\/v1\/zones\/([^/]+)\/servers\/([^/]+)$/.exec(q)) && c.method === "GET") {
+        const s = st.scw.servers.find((x) => x.id === m![2]); return s ? [200, { server: s }] : [404, {}];
+      }
       if ((m = /^\/instance\/v1\/zones\/([^/]+)\/ips$/.exec(q)) && c.method === "POST") {
         const x = { id: `ip-${++st.n}`, address: `192.0.2.${st.scw.ips.length + 10}`, zone: m[1], ...c.body }; st.scw.ips.push(x); return [201, { ip: x }];
       }

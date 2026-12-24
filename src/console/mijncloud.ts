@@ -27,9 +27,10 @@ import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "../clust
 import { pickSize } from "./catalog.js";
 import { eigenSleutel, sleutelWerkt } from "./extraopslag.js";
 import { scwKeys } from "./extras.js";
+import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -56,9 +57,9 @@ export interface Opties {
   maxWachtMs?: number;
 }
 
-const SLEUTEL = "beheer/sleutel.json";
+export const SLEUTEL = "beheer/sleutel.json";
 /** De extra back-up: Scaleway in Amsterdam, een ander bedrijf dan UpCloud. De naam begint met de aanbieder, voor de kosten in de app. */
-const EXTRA = "scaleway-nl-ams-backup", EXTRA_BUCKET = "eigen-cloud-backup-", EXTRA_REGIO = "nl-ams";
+export const EXTRA = "scaleway-nl-ams-backup", EXTRA_BUCKET = "eigen-cloud-backup-", EXTRA_REGIO = "nl-ams";
 const PROEF = "herstelproef";
 /** Zo heet de schijf van vóór 'vernieuwen' bij UpCloud, tot 'oude-schijf-weg' hem weghaalt. */
 const OUDE_SCHIJF = "mijn-cloud oude schijf";
@@ -134,10 +135,39 @@ async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 12): Promise
 const bijwerkStand = (u: { mode: string; window: [number, number] }) => u.mode !== "auto" ? "hij werkt zichzelf niet bij"
   : u.window[1] - u.window[0] >= 24 ? "hij werkt zichzelf meteen bij" : `hij werkt zichzelf bij tussen ${u.window[0]}:00 en ${u.window[1]}:00`;
 
+export function extraConfig(o: Opties, bucket: string): StoreConfig {
+  return { name: EXTRA, type: "s3", purpose: "backup", country: "NL", endpoint: o.backupUrl ?? `https://s3.${EXTRA_REGIO}.scw.cloud`, region: EXTRA_REGIO, bucket, accessKey: o.backup!.accessKey, secretKey: o.backup!.secretKey };
+}
+
+/** Sleutel en configuratie uit een extra back-up, of null als die er niet (helemaal) in staan. */
+async function leesExtra(o: Opties, st: StoreConfig): Promise<{ masterKey: string; c: AdminConfig } | null> {
+  const s = makeStore(st), buf = await s.getBuffer(SLEUTEL);
+  if (!buf || !(await s.head("admin-config.enc"))) return null;
+  const masterKey = openSleutel(buf, o.wachtwoord);
+  return { masterKey, c: (await recoverAdminConfig(masterKey, st)) as AdminConfig };
+}
+
+export async function zoekExtra(o: Opties) {
+  const buckets = await (makeStore(extraConfig(o, "x")) as S3Store).listBuckets();
+  for (const b of buckets.filter((n) => n.startsWith(EXTRA_BUCKET))) {
+    const r = await leesExtra(o, extraConfig(o, b));
+    if (!r) continue;
+    // De eigen sleutel van de cloud kan intussen weg zijn; dan een nieuwe.
+    const eigen = r.c.stores.find((s) => s.name === EXTRA && s.bucket === b);
+    const extra = eigen && await sleutelWerkt(eigen) ? eigen : (await eigenSleutel(extraConfig(o, b), o.log, o.wachtMs)).store;
+    return { ...r, c: { ...r.c, stores: [...r.c.stores.filter((s) => s.name !== EXTRA), extra] } };
+  }
+  return null;
+}
+
+
 export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; gezondheid?: string[] }> {
   for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
   if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
+  // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
+  if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
+  else if (actie === "naar-scaleway" || actie === "naar-upcloud") throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
   const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
@@ -180,7 +210,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     // Is de opslag bij UpCloud leeg, dan staat je cloud misschien nog in de extra back-up. Zo ja: daaruit verder, nooit leeg beginnen.
     let uitExtra = false;
     if (!c && o.backup && (actie === "opzetten" || actie === "opnieuw")) {
-      const gevonden = await zoekExtra();
+      const gevonden = await zoekExtra(o);
       if (gevonden) {
         ({ masterKey, c } = gevonden);
         c.stores = [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud")), ...c.stores.filter((s) => s.name === EXTRA)];
@@ -386,7 +416,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const ip = c ? ipVan(manifest) ?? c.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null : null;
       if (!c || !masterKey || !ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
       const huidig = c.stores.find((s) => s.name === EXTRA);
-      const plekExtra = extraConfig(huidig?.bucket
+      const plekExtra = extraConfig(o, huidig?.bucket
         ?? EXTRA_BUCKET + crypto.createHmac("sha256", Buffer.from(masterKey, "hex")).update("extra-backup").digest("hex").slice(0, 12));
       for (const s of await prepareStore(plekExtra)) {
         if (s.ok) continue;
@@ -421,7 +451,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const extra = c?.stores.find((s) => s.name === EXTRA);
       if (!c || !extra) throw new Error("Er is nog geen extra back-up. Kies eerst 'back-up'.");
       // Alleen met je wachtwoord en wat er bij Scaleway staat, zoals het ook zou gaan als UpCloud weg is.
-      const los = await leesExtra(extra);
+      const los = await leesExtra(o, extra);
       if (!los) throw new Error("In de extra back-up ontbreekt de sleutel van je cloud. Kies 'back-up' om hem opnieuw te koppelen.");
       stap("Je wachtwoord opent de extra back-up");
       const keys = keysFor({ masterKey: los.masterKey });
@@ -456,31 +486,6 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     }
   } finally {
     await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
-  }
-
-  function extraConfig(bucket: string): StoreConfig {
-    return { name: EXTRA, type: "s3", purpose: "backup", country: "NL", endpoint: o.backupUrl ?? `https://s3.${EXTRA_REGIO}.scw.cloud`, region: EXTRA_REGIO, bucket, accessKey: o.backup!.accessKey, secretKey: o.backup!.secretKey };
-  }
-
-  /** Sleutel en configuratie uit een extra back-up, of null als die er niet (helemaal) in staan. */
-  async function leesExtra(st: StoreConfig): Promise<{ masterKey: string; c: AdminConfig } | null> {
-    const s = makeStore(st), buf = await s.getBuffer(SLEUTEL);
-    if (!buf || !(await s.head("admin-config.enc"))) return null;
-    const masterKey = openSleutel(buf, o.wachtwoord);
-    return { masterKey, c: (await recoverAdminConfig(masterKey, st)) as AdminConfig };
-  }
-
-  async function zoekExtra() {
-    const buckets = await (makeStore(extraConfig("x")) as S3Store).listBuckets();
-    for (const b of buckets.filter((n) => n.startsWith(EXTRA_BUCKET))) {
-      const r = await leesExtra(extraConfig(b));
-      if (!r) continue;
-      // De eigen sleutel van de cloud kan intussen weg zijn; dan een nieuwe.
-      const eigen = r.c.stores.find((s) => s.name === EXTRA && s.bucket === b);
-      const extra = eigen && await sleutelWerkt(eigen) ? eigen : (await eigenSleutel(extraConfig(b), o.log, o.wachtMs)).store;
-      return { ...r, c: { ...r.c, stores: [...r.c.stores.filter((s) => s.name !== EXTRA), extra] } };
-    }
-    return null;
   }
 
   async function dnsKlopt(host: string, ip: string) {
