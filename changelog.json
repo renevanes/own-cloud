@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.133",
+    "date": "2026-12-24",
+    "changes": [
+      "Nieuw bij Meer: Opslag. Je ziet waar de ruimte aan opgaat, in GB en in procenten: mail, foto's, video's, bestanden, de database, de applicatie zelf en de rest van de server.",
+      "Bij Opslag ruim je ook op: prullenbakken en spam legen, dubbele bestanden weggooien, en je grootste mail, foto's en bestanden bekijken.",
+      "Mail die je definitief verwijdert, neemt nu ook echt geen ruimte meer in op je server."
+    ]
+  },
+  {
     "version": "1.132",
     "date": "2026-12-24",
     "changes": [
