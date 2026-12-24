@@ -3,7 +3,7 @@ import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc }) {
+export function createNotities({ api, esc, gezin }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
@@ -28,7 +28,7 @@ export function createNotities({ api, esc }) {
     $("#notesTitle").textContent = st.trash ? "Prullenbak" : "Notities";
     $("#notesUp").hidden = !st.trash; $("#notesTrash").hidden = $("#notesNew").hidden = st.trash;
     $("#notesNote").hidden = !st.trash || !st.total; $("#notesNote").textContent = `Na ${st.days} dagen gaat het vanzelf definitief weg.`;
-    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
+    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.eigenaar ? `Van ${n.eigenaar}` : n.gedeeld ? "Gedeeld" : "", n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
       || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : zoek.value ? "zoek" : "notitie")}${st.trash ? "De prullenbak is leeg." : zoek.value ? "Niets gevonden." : "Nog geen notities."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -37,13 +37,16 @@ export function createNotities({ api, esc }) {
 
   // ───────── Schrijven ─────────
 
-  const dirty = () => !!cur && !cur.weg && (titel.value !== cur.titel || tekst.value !== cur.tekst);
+  /** Een notitie van een ander die je alleen mag bekijken. */
+  const kijken = () => cur?.schrijven === false;
+  const dirty = () => !!cur && !cur.weg && !kijken() && (titel.value !== cur.titel || tekst.value !== cur.tekst);
   function paint() {
     tab.classList.toggle("reading", !!cur); $("#noteEditor").hidden = !cur; $("#noteNone").hidden = !!cur;
     if (!cur) return;
-    titel.readOnly = tekst.readOnly = !!cur.weg;
-    $("#notePin").hidden = !cur.id || !!cur.weg; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
-    $("#noteBack").hidden = !cur.weg; $("#noteDelete").hidden = !cur.id; $("#noteDelete").setAttribute("aria-label", cur.weg ? "Definitief verwijderen" : "Naar de prullenbak");
+    titel.readOnly = tekst.readOnly = !!cur.weg || kijken();
+    $("#noteShare").hidden = !cur.id || !!cur.weg || !!cur.eigenaar;
+    $("#notePin").hidden = !cur.id || !!cur.weg || !!cur.eigenaar; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
+    $("#noteBack").hidden = !cur.weg; $("#noteDelete").hidden = !cur.id; $("#noteDelete").setAttribute("aria-label", cur.eigenaar ? "Niet meer met mij delen" : cur.weg ? "Definitief verwijderen" : "Naar de prullenbak");
   }
   const say = (text) => { state.textContent = text; };
 
@@ -59,15 +62,15 @@ export function createNotities({ api, esc }) {
       try {
         try { r = await (n.id ? api(`/api/notities/${n.id}`, { method: "PATCH", body: { ...now, basis: n.gewijzigd } }) : api("/api/notities", { method: "POST", body: now })); }
         catch (err) {
-          // Elders gewijzigd of weggegooid: jouw tekst nooit kwijtraken en de andere versie niet overschrijven.
-          if (!n.id || ![404, 409].includes(err.status) || err.uncertain) throw err;
+          // Elders gewijzigd, weggegooid of niet meer met je gedeeld: jouw tekst nooit kwijtraken en de andere versie niet overschrijven.
+          if (!n.id || ![403, 404, 409].includes(err.status) || err.uncertain) throw err;
           now.titel = `${now.titel || "Notitie"} (kopie)`; r = await api("/api/notities", { method: "POST", body: now }); copy = true;
         }
       } catch (err) {
         if (cur === n) { say(err.status ? err.message : "Nog niet opgeslagen: geen verbinding. Ik probeer het zo opnieuw."); if (!err.status || err.status >= 500) wait = setTimeout(save, 8000); }
         return;
       }
-      Object.assign(n, { id: r.id, gewijzigd: r.gewijzigd, vast: r.vast, ...now });
+      Object.assign(n, r, now);
       if (cur !== n) return;
       if (copy) titel.value = now.titel;
       if (first || copy) history.replaceState(null, "", `#notities/${r.id}`);
@@ -82,22 +85,27 @@ export function createNotities({ api, esc }) {
   titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
   document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); });
 
-  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(); }
+  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : n.eigenaar ? (n.schrijven ? `Van ${n.eigenaar}` : `Van ${n.eigenaar}, alleen kijken`) : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(); }
   async function open(id, again = false) {
     if (id === "nieuw") { edit({ id: null, titel: "", tekst: "" }); titel.focus(); return; }
     try {
       const n = await api(`/api/notities/${id}`);
-      if (again && (dirty() || cur?.id !== n.id || n.gewijzigd === cur.gewijzigd)) return;
+      if (again && (dirty() || cur?.id !== n.id || (n.gewijzigd === cur.gewijzigd && n.schrijven === cur.schrijven))) return;
       edit(n);
-    } catch (err) { if (again) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
+    } catch (err) { if (again && !(err.status === 404 && cur?.eigenaar)) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
   }
 
   /** De lijst, en de open notitie als je er niet net in schrijft. */
-  async function ververs() { await load(); if (cur?.id && !dirty()) await open(cur.id, true); }
+  async function ververs() { gezin().refresh(); await load(); if (cur?.id && !dirty()) await open(cur.id, true); }
 
   const act = (fn) => async () => { try { await save(); await fn(); load(); } catch (err) { say(err.message); } };
   $("#notePin").onclick = act(async () => { const r = await api(`/api/notities/${cur.id}`, { method: "PATCH", body: { vast: !cur.vast } }); cur.vast = r.vast; say(r.vast ? "Staat nu bovenaan" : ""); paint(); });
+  $("#noteShare").onclick = act(async () => gezin().deel({ kind: "note", id: cur.id, naam: cur.titel || "Notitie zonder titel" }));
   $("#noteDelete").onclick = act(async () => {
+    if (cur.eigenaar) {
+      if (!confirm("Deze notitie verdwijnt bij jou. De eigenaar houdt hem. Doorgaan?")) return;
+      await api(`/api/sharing/${cur.deling}`, { method: "DELETE" }); edit(null); return go();
+    }
     if (cur.weg && !confirm("Deze notitie definitief verwijderen?")) return;
     await api(`/api/notities/${cur.id}`, { method: "DELETE" }); edit(null); go();
   });
@@ -114,7 +122,7 @@ export function createNotities({ api, esc }) {
     async show(sub) {
       await save(); // eerst bewaren waar je mee bezig was
       if (!sub) edit(null); else if (sub === "nieuw" ? cur?.id !== null || !cur : String(cur?.id) !== sub) await open(sub);
-      await load();
+      gezin().refresh(); await load();
     },
     leave: () => save(),
     ververs,
@@ -122,4 +130,4 @@ export function createNotities({ api, esc }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createNotities };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin }) };

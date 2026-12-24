@@ -1,12 +1,14 @@
 import { icoon } from "/shared/iconen.js";
+import { createOntvangen } from "./ontvangen.js";
 
 const RECHTEN = {
   file: ["Alleen kijken", "Samen wijzigen"], calendar: ["Alleen bekijken", "Samen wijzigen"], album: ["Alleen bekijken", "Ook foto's toevoegen"],
+  tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"],
 };
 
 /**
  * Delen met mensen in dezelfde cloud: wie erbij kan, iemand uitnodigen en het delen stoppen. Voor een bestand of map ("file"),
- * een agenda ("calendar") of een album ("album"); `samen` = mag de ander ook wijzigen.
+ * een agenda ("calendar"), een album ("album"), een takenlijst ("tasklist") of een notitie ("note"); `samen` = mag de ander ook wijzigen.
  */
 export function createMensen({ api, esc, me, dialog, open, changed }) {
   const $ = (s) => dialog.querySelector(s), error = (err) => { $(".error").textContent = err.message; };
@@ -41,12 +43,14 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   const error = (err) => { $(".error").textContent = err.message; };
 
   const people = createMensen({ api, esc, me, dialog, open, changed });
+  const ontvangen = createOntvangen({ api, esc, dialog, open, changed, head, row, day, error, aanzetten: switchOn, klaar: ready });
   const pad = (f) => `/api/${f.soort === "album" ? "albums" : "bestanden"}/${f.id}`;
 
+  const vraagRij = `<li><button type="button" class="meer-row" data-wie="ontvangen">${icoon("ophalen")}<span class="grow">Bestanden ontvangen<small>Laat een ander iets in deze map zetten, ook zonder account</small></span>${icoon("rechts", "chev")}</button></li>`;
   function start(f) {
     open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
-      <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li></ul><p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };
+      <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li>${f.isMap ? vraagRij : ""}</ul><p class="error" role="alert"></p>`);
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : b.dataset.wie === "ontvangen" ? ontvangen(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };
   }
 
   async function links(f) {
@@ -58,25 +62,26 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
       <div class="row">${me().owner ? '<button type="button" class="ghost danger" data-uit>Alle links uitzetten</button>' : ""}<span class="grow"></span><button class="primary">Link maken</button></div></form>`);
     $("form").onsubmit = async (e) => {
       e.preventDefault(); const el = e.target.elements;
-      try { const made = await api(`${pad(f)}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value } }); changed(); ready(f, made, !!el.wachtwoord.value); } catch (err) { error(err); }
+      try { const made = await api(`${pad(f)}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value } }); changed(); ready(f, made, `Kopieer hem nu: later is hij niet meer te zien. ${el.wachtwoord.value ? "Stuur het wachtwoord apart." : "Iedereen met deze link kan dit openen."}`); } catch (err) { error(err); }
     };
     $("ul").onclick = async (e) => { const id = e.target.closest("[data-weg]")?.dataset.weg; if (id) try { await api(`${pad(f)}/links/${id}`, { method: "DELETE" }); changed(); await links(f); } catch (err) { error(err); } };
     const off = $("[data-uit]"); if (off) off.onclick = async () => { if (!confirm("Alle gedeelde links in je cloud werken dan niet meer. Doorgaan?")) return; try { await api("/api/security/file-links", { method: "POST", body: { open: false } }); changed(); dialog.close(); } catch (err) { error(err); } };
   }
 
-  function ready(f, made, password) {
-    open(`${head(f, "Je link is klaar")}<label>Werkt tot ${day(made.verloopt)}<input readonly value="${esc(made.url)}"></label><p class="muted">Kopieer hem nu: later is hij niet meer te zien.${password ? " Stuur het wachtwoord apart." : " Iedereen met deze link kan dit openen."}</p><p class="error" role="alert"></p>
+  function ready(f, made, uitleg) {
+    open(`${head(f, "Je link is klaar")}<label>Werkt tot ${day(made.verloopt)}<input readonly value="${esc(made.url)}"></label><p class="muted">${uitleg}</p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span>${navigator.share ? '<button type="button" class="ghost" data-stuur>Versturen</button>' : ""}<button type="button" class="primary" data-kopie>Kopiëren</button></div>`);
     const input = $("input"); input.select();
     $("[data-kopie]").onclick = async (e) => { input.select(); try { await navigator.clipboard.writeText(made.url); } catch { document.execCommand("copy"); } e.target.textContent = "Gekopieerd"; };
     const send = $("[data-stuur]"); if (send) send.onclick = () => navigator.share({ title: f.naam, url: made.url }).catch(() => {});
   }
 
-  function switchOn(f) {
-    if (!me().owner) return open(`${head(f, "Delen met een link")}<p>Dit staat uit. De eigenaar van de cloud kan het aanzetten.</p><p class="error"></p>`);
-    open(`${head(f, "Delen met een link")}<p>Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.</p>
+  /** Links staan nog uit. `verder` = waar je was, als het daarna aanstaat. */
+  function switchOn(f, verder = links, titel = "Delen met een link") {
+    if (!me().owner) return open(`${head(f, titel)}<p>Dit staat uit. De eigenaar van de cloud kan het aanzetten.</p><p class="error"></p>`);
+    open(`${head(f, titel)}<p>Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.</p>
       <form><label>Je wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Aanzetten</button></div></form>`);
-    $("form").onsubmit = async (e) => { e.preventDefault(); const el = e.target.elements; try { await api("/api/security/file-links", { method: "POST", body: { open: true, password: el.password.value, code: el.code.value } }); await links(f); } catch (err) { error(err); } };
+    $("form").onsubmit = async (e) => { e.preventDefault(); const el = e.target.elements; try { await api("/api/security/file-links", { method: "POST", body: { open: true, password: el.password.value, code: el.code.value } }); await verder(f); } catch (err) { error(err); } };
   }
   return start;
 }

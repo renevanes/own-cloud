@@ -1,0 +1,12 @@
+{
+ "Bestanden ontvangen": "Receive files",
+ "{0} ontvangen, {1} van {2}": "{0} received, {1} of {2}",
+ "Nog niets ontvangen": "Nothing received yet",
+ "Kopieer hem nu: later is hij niet meer te zien. Iedereen met deze link kan bestanden in deze map zetten.": "Copy it now: you won't be able to see it later. Anyone with this link can put files in this folder.",
+ "Wie de link heeft, zet bestanden in deze map. Zien wat erin zit, kan die persoon niet.": "Whoever has the link can put files in this folder. They can't see what is in it.",
+ "Hoe lang werkt de link?": "How long does the link work?",
+ "Hoeveel mag erbij?": "How much can be added?",
+ "1 GB": "1 GB",
+ "5 GB": "5 GB",
+ "20 GB": "20 GB"
+}

@@ -21,6 +21,8 @@ import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
 import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { stuurMap } from "./zip.js";
+import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
 
 export { linksOn, setLinks } from "./linkslot.js";
@@ -51,8 +53,9 @@ export const sharedWith = (user: number, status: "accepted" | "invited") => (db.
   WHERE s.kind='file' AND s.member_id=? AND s.status=? AND f.deleted_at IS NULL ORDER BY f.is_folder DESC, f.name COLLATE NOCASE, f.id`).all(user, status) as (FileRow & { share: string; role: string })[])
   .filter((f) => getUser(f.user_id)?.status === "active");
 
+const nu = () => (linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
 /** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? */
-export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>?").get(id, id, linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
+export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>?").get(id, id, nu(), id, nu());
 
 // ───────── Links ─────────
 
@@ -62,6 +65,7 @@ export function purgeLinks(now = Date.now()) {
   if (!runtime.isLeader() || sharingBlocked()) return;
   db.prepare("DELETE FROM file_links WHERE expires < ?").run(now);
   if (!fotoBlocked()) db.prepare("DELETE FROM album_links WHERE expires < ?").run(now);
+  if (!ontvangBlocked()) db.prepare("DELETE FROM ontvang_links WHERE expires < ?").run(now);
 }
 
 export function delenRoutes(app: FastifyInstance) {
@@ -130,13 +134,24 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!at.is_folder) return html(reply, at.name, `<h1>${esc(at.name)}</h1><p>${size(at.size)}</p><p class="knoppen"><a class="knop" href="${esc(href(at))}?download=1">${z("Downloaden")}</a>${viewType(at.name) ? `<a class="knop licht" href="${esc(href(at))}">${z("Bekijken")}</a>` : ""}</p>${until}`);
     const items = db.prepare("SELECT * FROM files WHERE parent_id=? AND deleted_at IS NULL ORDER BY is_folder DESC, name COLLATE NOCASE LIMIT 1000").all(at.id) as FileRow[];
     const up = at.id === root.id ? "" : `<p><a href="${base}${at.parent_id === root.id ? "" : `/${at.parent_id}`}">${z("Terug")}</a></p>`;
-    return html(reply, at.name, `<h1>${esc(at.name)}</h1>${up}<ul>${items.map((f) => (f.is_folder ? `<li><a href="${base}/${f.id}"><b>${esc(f.name)}</b><small>${z("Map")}</small></a></li>`
+    return html(reply, at.name, `<h1>${esc(at.name)}</h1>${up}${items.length ? `<p class="knoppen"><a class="knop licht" href="${base}${at.id === root.id ? "" : `/${at.id}`}/zip">${z("Alles downloaden")}</a></p>` : ""}<ul>${items.map((f) => (f.is_folder ? `<li><a href="${base}/${f.id}"><b>${esc(f.name)}</b><small>${z("Map")}</small></a></li>`
       : `<li><a href="${esc(href(f))}${viewType(f.name) ? "" : "?download=1"}"><b>${esc(f.name)}</b><small>${size(f.size)}</small></a><a class="licht" href="${esc(href(f))}?download=1">${z("Downloaden")}</a></li>`)).join("") || `<li>${z("Deze map is leeg.")}</li>`}</ul>${until}`);
   };
   // De link zelf is de sleutel en hoort dus niet in het logboek van de server.
   const quiet = { logLevel: "silent" as const };
   app.get("/d/:token", quiet, page);
   app.get("/d/:token/:id", quiet, page);
+  /** Alles in de map in één keer, of in een map die erin zit. */
+  const zip = async (req: FastifyRequest<{ Params: { token: string; id?: string } }>, reply: FastifyReply) => {
+    checkRateLimit(`deelzip:${visitorKey(req.ip)}`, 30);
+    const { link, root } = find(req);
+    if (!unlocked(req, link)) return reply.redirect(`/d/${req.params.token}`, 303);
+    const map = req.params.id ? inside(root, req.params.id) : root;
+    if (!map.is_folder) throw fail(404, "Dit bestand is er niet meer.");
+    return stuurMap(reply, map, "ziplink");
+  };
+  app.get("/d/:token/zip", quiet, zip);
+  app.get("/d/:token/:id/zip", quiet, zip);
   app.post<{ Params: { token: string }; Body: { wachtwoord?: string } }>("/d/:token", { ...quiet, bodyLimit: 4096 }, async (req, reply) => {
     const { link } = find(req);
     if (!ontgrendel(req, reply, link, `/d/${req.params.token}`)) return ask(reply, true);

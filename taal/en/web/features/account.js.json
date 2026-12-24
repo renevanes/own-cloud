@@ -80,5 +80,10 @@
  "Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.": "Shared data remains the property of the user who created it. To move to another provider, open the management console or the Android app.",
  "met {0}": "with {0}",
  "van {0}": "from {0}",
- "Inloggen met je telefoon": "Sign in with your phone"
+ "Inloggen met je telefoon": "Sign in with your phone",
+ "Takenlijst": "Task list",
+ "Een takenlijst": "A task list",
+ "Open Taken, kies de lijst, tik op het potlood en kies Delen": "Open Tasks, choose the list, tap the pencil and choose Share",
+ "Een notitie": "A note",
+ "Open de notitie en tik op Delen": "Open the note and tap Share"
 }

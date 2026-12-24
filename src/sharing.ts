@@ -10,10 +10,17 @@ import { meld } from "./meldingen/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { taalVoor } from "./taal/gebruiker.js";
 
-export type SharedKind = "calendar" | "album" | "file";
-const TABLE = { calendar: "calendars", album: "albums", file: "files" } as const;
+export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note";
+const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes" } as const;
+const PRULLENBAK: SharedKind[] = ["file", "note"];
+/** Zonder deze functie op elke server kan iets nieuws nog niet gedeeld worden. */
+const NODIG: Partial<Record<SharedKind, { functie: string; nog: string }>> = {
+  file: { functie: "bestanden-delen-v1", nog: "Je servers worden nog bijgewerkt. Bestanden delen kan daarna." },
+  tasklist: { functie: "lijstjes-delen-v1", nog: "Je servers worden nog bijgewerkt. Takenlijsten delen kan daarna." },
+  note: { functie: "lijstjes-delen-v1", nog: "Je servers worden nog bijgewerkt. Notities delen kan daarna." },
+};
 export function resourceOwner(kind: SharedKind, id: unknown): number | null {
-  return (db.prepare(`SELECT user_id FROM ${TABLE[kind]} WHERE id=?${kind === "file" ? " AND deleted_at IS NULL" : ""}`).get(id) as { user_id: number } | undefined)?.user_id ?? null;
+  return (db.prepare(`SELECT user_id FROM ${TABLE[kind]} WHERE id=?${PRULLENBAK.includes(kind) ? " AND deleted_at IS NULL" : ""}`).get(id) as { user_id: number } | undefined)?.user_id ?? null;
 }
 export function resourceAccess(kind: SharedKind, id: unknown, userId: number, write = false) {
   const owner = resourceOwner(kind, id);
@@ -25,6 +32,15 @@ export function resourceAccess(kind: SharedKind, id: unknown, userId: number, wr
   return !!row && (!write || row.role === "write");
 }
 export const calendarAccessSql = (alias: string) => `(${alias}.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares rs WHERE rs.kind='calendar' AND rs.resource_id=${alias}.calendar_id AND rs.member_id=? AND rs.status='accepted'))`;
+const gedeeld = (kind: SharedKind, write: boolean) => `(SELECT rs.resource_id FROM resource_shares rs WHERE rs.kind='${kind}' AND rs.member_id=? AND rs.status='accepted'${write ? " AND rs.role='write'" : ""})`;
+/** Twee keer dezelfde gebruiker: taken van jezelf, en die in een lijst die met je gedeeld is. `write` = alleen waar je ook mag wijzigen. */
+export const takenAccessSql = (alias: string, write = false) => `(${alias}.user_id = ? OR ${alias}.list_id IN ${gedeeld("tasklist", write)})`;
+/** Twee keer dezelfde gebruiker: notities van jezelf en die met je gedeeld zijn (niet uit de prullenbak van de ander). */
+export const notitieAccessSql = (alias: string) => `(${alias}.user_id = ? OR (${alias}.deleted_at IS NULL AND ${alias}.id IN ${gedeeld("note", false)}))`;
+/** Wie er naast de eigenaar in een gedeelde takenlijst mag schrijven. */
+export const lijstLeden = (lijst: number | null) => (lijst === null ? [] : db.prepare("SELECT member_id FROM resource_shares WHERE kind='tasklist' AND resource_id=? AND status='accepted' AND role='write'").pluck().all(lijst) as number[]);
+/** Het delen stopt omdat het ding zelf verdwijnt. */
+export const stopDelen = (kind: SharedKind, id: number) => db.prepare("DELETE FROM resource_shares WHERE kind=? AND resource_id=?").run(kind, id);
 /** Drie keer dezelfde gebruiker: van jezelf, in een album van jezelf, of in een album dat met je gedeeld is. */
 export const photoAccessSql = (alias: string) => `(${alias}.user_id=? OR (${alias}.deleted_at IS NULL AND EXISTS (
     SELECT 1 FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE ap.photo_id=${alias}.id AND (
@@ -45,8 +61,14 @@ export function withSharing<T extends { id: number; ownerId: number }>(kind: Sha
   return rows.map((r) => ({ ...r, shared: r.ownerId === userId && shared.has(r.id), ownerName: r.ownerId === userId ? null : getUser(r.ownerId)?.name ?? "Onbekend", shareId: r.ownerId === userId ? null : mine.get(r.id) ?? null }));
 }
 
-const WAT = { calendar: "een agenda", album: "een album", file: "een map of bestand" } as const;
-const naamVan = (kind: SharedKind, id: number) => (db.prepare(`SELECT name FROM ${TABLE[kind]} WHERE id=?`).pluck().get(id) as string | undefined) ?? "";
+const WAT = { calendar: "een agenda", album: "een album", file: "een map of bestand", tasklist: "een takenlijst", note: "een notitie" } as const;
+/** Hoe het heet; undefined als het er niet meer is. */
+function naam(kind: SharedKind, id: number): string | undefined {
+  if (!TABLE[kind]) return undefined; // gedeeld door een nieuwere versie
+  const n = db.prepare(`SELECT ${kind === "note" ? "title" : "name"} FROM ${TABLE[kind]} WHERE id=?`).pluck().get(id) as string | undefined;
+  return n === "" ? "Notitie zonder titel" : n;
+}
+const naamVan = (kind: SharedKind, id: number) => naam(kind, id) ?? "";
 
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -54,14 +76,15 @@ export function sharingRoutes(app: FastifyInstance) {
   app.get("/api/sharing/people", async (req) => listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })));
   app.get("/api/sharing", async (req) => db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(uid(req), uid(req)).map((s: any) => ({
     ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name,
-    name: (db.prepare(`SELECT name FROM ${TABLE[s.kind as SharedKind]} WHERE id=?`).get(s.resource_id) as { name: string } | undefined)?.name ?? "Verwijderd",
+    name: naam(s.kind, s.resource_id) ?? "Verwijderd",
   })));
   app.post<{ Body: { kind: SharedKind; resourceId: number; member: string; role: "read" | "write" } }>("/api/sharing", {
-    schema: { body: object({ kind: { enum: ["calendar", "album", "file"] }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
+    schema: { body: object({ kind: { enum: Object.keys(TABLE) }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
   }, async (req, reply) => {
     const b = req.body, owner = uid(req);
     if (resourceOwner(b.kind, b.resourceId) !== owner) return reply.code(403).send({ error: "Alleen de eigenaar kan dit delen" });
-    if (b.kind === "file" && runtime.featureMissing("bestanden-delen-v1")) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Bestanden delen kan daarna." });
+    const nodig = NODIG[b.kind];
+    if (nodig && runtime.featureMissing(nodig.functie)) return reply.code(503).header("Retry-After", "30").send({ error: nodig.nog });
     const member = findLogin(b.member);
     if (!member || member.id === owner || member.status !== "active") return reply.code(400).send({ error: "Kies een actieve andere gebruiker van deze cloud" });
     const previous = db.prepare("SELECT id FROM resource_shares WHERE kind=? AND resource_id=? AND member_id=?").get(b.kind, b.resourceId, member.id) as { id: string } | undefined;

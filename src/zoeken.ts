@@ -10,7 +10,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { integer, object, string } from "./apiContract.js";
 import { getUser } from "./users.js";
-import { calendarAccessSql, photoAccessSql } from "./sharing.js";
+import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "./sharing.js";
 import { mijnPostvakken } from "./postvakken/toegang.js";
 import { sharedWith } from "./bestanden/delen.js";
 import { herkendeTekst, NAAM_OF_TEKST } from "./bestanden/scannen.js";
@@ -100,14 +100,14 @@ zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, 
 zoekbron({ soort: "taken", titel: "Taken", icoon: "taken", zoek(me, woorden, aantal, vanaf) {
   const w = perWoord("instr(plat(t.title || ' ' || t.note || ' ' || COALESCE(l.name,'')), ?)", woorden);
   // Eerst wat nog open staat, op datum; daarna wat klaar is, het laatste bovenaan.
-  const r = bladzijde("t.id, t.title, t.due, t.done_at, l.name AS lijst", `FROM tasks t LEFT JOIN task_lists l ON l.id = t.list_id AND l.user_id = t.user_id WHERE t.user_id = ? AND t.deleted_at IS NULL AND ${w.sql}`,
-    [me, ...w.params], "t.done_at IS NOT NULL, t.done_at DESC, t.due IS NULL, t.due, t.id DESC", aantal, vanaf);
+  const r = bladzijde("t.id, t.title, t.due, t.done_at, l.name AS lijst", `FROM tasks t LEFT JOIN task_lists l ON l.id = t.list_id AND l.user_id = t.user_id WHERE ${takenAccessSql("t")} AND t.deleted_at IS NULL AND ${w.sql}`,
+    [me, me, ...w.params], "t.done_at IS NOT NULL, t.done_at DESC, t.due IS NULL, t.due, t.id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((t) => ({ id: t.id, titel: t.title, sub: [t.done_at ? "klaar" : "", t.lijst].filter(Boolean).join(" · "), datum: t.due ? parseDay(t.due) + 12 * 36e5 : null, naar: `#taken/${t.id}` })) };
 } });
 
 zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woorden, aantal, vanaf) {
   const w = perWoord("instr(plat(title || ' ' || body), ?)", woorden);
-  const r = bladzijde("id, title, updated, substr(body, 1, 300) AS begin", `FROM user_notes WHERE user_id = ? AND deleted_at IS NULL AND ${w.sql}`, [me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
+  const r = bladzijde("id, title, updated, substr(body, 1, 300) AS begin", `FROM user_notes n WHERE ${notitieAccessSql("n")} AND deleted_at IS NULL AND ${w.sql}`, [me, me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
 } });
 
