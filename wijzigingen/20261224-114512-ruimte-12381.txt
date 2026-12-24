@@ -1,5 +1,0 @@
-Meer ruimte voor wat je opent op je telefoon: een foto en een notitie vullen nu het hele scherm
-Bij een foto staan de datum, tags en tekstherkenning achter de knop met de i, en een tik op de foto haalt alle knoppen weg
-Een afspraak of taak opent schermvullend met Opslaan altijd in beeld (die knop viel half weg), en het toetsenbord springt niet meer meteen open
-Agenda, taken en instellingen hebben bovenaan minder lege ruimte, en de week loopt door tot onderaan
-De balk over problemen met je cloud staat op de telefoon alleen nog op Vandaag; de rode stip bij Meer blijft overal
