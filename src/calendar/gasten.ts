@@ -6,6 +6,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
+import { resourceAccess } from "../sharing.js";
 import { getUser } from "../users.js";
 import { exportIcs } from "./ics.js";
 import type { EventRow } from "./recurrence.js";
@@ -86,6 +87,7 @@ const eventOf = (id: number | string) => db.prepare("SELECT * FROM events WHERE 
 /** Alleen bij afspraken in je eigen agenda, en niet bij een afspraak waarvoor een ander jou uitnodigde. */
 function assertOrganizer(e: (EventRow & { user_id: number }) | undefined, me: number): asserts e is EventRow & { user_id: number } {
   if (!e || e.user_id !== me) throw bad("Gasten uitnodigen kan alleen bij afspraken in je eigen agenda", 403);
+  if (!resourceAccess("calendar", e.calendar_id, me, true)) throw bad("In een agenda die je volgt kun je geen gasten uitnodigen", 403);
   if (e.uid.includes("#")) throw bad("Nodig gasten uit voor de hele reeks, niet voor één keer");
   if (db.prepare("SELECT 1 FROM mail_invites WHERE user_id=? AND uid=?").get(me, e.uid)) throw bad("Voor deze afspraak ben je zelf uitgenodigd. Alleen de organisator kan gasten toevoegen.", 403);
 }

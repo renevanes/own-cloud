@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { createDelen, createMensen } from "./delen.js";
+import { createVolgen } from "./volgen.js";
 
 const KLEUREN = [["#3f6f4a", "Groen"], ["#2f6db3", "Blauw"], ["#a73528", "Rood"], ["#8a5a00", "Oker"], ["#7a4fa3", "Paars"], ["#b0406f", "Roze"], ["#1f7a7a", "Zeegroen"], ["#5b6470", "Grijs"]];
 const PER_PAGINA = 60;
@@ -24,7 +25,9 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   const attempt = async (work) => { try { await work(); } catch (err) { failed(err); } };
   const people = createMensen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
   const share = createDelen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
-  const from = (r) => (r.role === "owner" ? (r.shared ? "Gedeeld" : "") : `Van ${r.ownerName ?? "iemand anders"}${r.role === "read" ? ", alleen bekijken" : ""}`);
+  const from = (r) => (r.volgt && !r.ownerName ? (r.volgt.fout ? "Bijwerken lukt niet" : "Wordt vanzelf bijgehouden") : r.role === "owner" ? (r.shared ? "Gedeeld" : "") : `Van ${r.ownerName ?? "iemand anders"}${r.role === "read" ? ", alleen bekijken" : ""}`);
+
+  const volgen = createVolgen({ api, esc, open, head, act, fault, attempt, $, klaar: async (lijst = true) => { await reloadShared(); if (lijst) await calendars(); } });
 
   // ───────── Uitnodigingen ─────────
 
@@ -58,23 +61,25 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   }
 
   async function calendars() {
-    const all = await api("/api/calendars"), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner")];
+    const all = await api("/api/calendars"), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
     open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}<ul class="files-acts kies">${rows.map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
-      <div class="row"><span class="grow"></span><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
+      <div class="row"><span class="grow"></span><button type="button" class="ghost" data-volgen>Agenda volgen</button><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
+    $("[data-volgen]").onclick = () => volgen.kies(rows);
     $("ul").onchange = (e) => { setHidden(Number(e.target.dataset.toon), !e.target.checked); reloadShared().catch(failed); };
     $("ul").onclick = (e) => { const id = e.target.closest("[data-meer]")?.dataset.meer; if (id) calendar(rows.find((c) => c.id === Number(id)), rows); };
     $("[data-nieuw]").onclick = () => calendarForm();
   }
 
   function calendar(c, rows) {
-    const own = c.role === "owner", last = rows.filter((r) => r.role === "owner").length < 2;
-    open(`${head(c.name, from(c))}<ul class="files-acts">${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (last ? "" : act("remove", "prullenbak", "Verwijderen", "danger")) : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
+    const volgt = !c.ownerName && c.volgt, own = c.role === "owner" || !!volgt, last = !volgt && rows.filter((r) => r.role === "owner").length < 2;
+    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
+      if (a === "nu") return attempt(async () => { await volgen.nu(c); const all = await api("/api/calendars"); calendar(all.find((x) => x.id === c.id), all); });
       if (a === "edit") return calendarForm(c);
       if (a === "leave") return attempt(async () => { await api(`/api/sharing/${c.shareId}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
-      if (confirm(`De agenda ${c.name} met alle afspraken erin verwijderen?${c.shared ? "\n\nOok de mensen met wie je hem deelt, zijn hem dan kwijt." : ""}`)) attempt(async () => { await api(`/api/calendars/${c.id}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
+      if (confirm(volgt ? `De agenda ${c.name} niet meer volgen?` : `De agenda ${c.name} met alle afspraken erin verwijderen?${c.shared ? "\n\nOok de mensen met wie je hem deelt, zijn hem dan kwijt." : ""}`)) attempt(async () => { await api(`/api/calendars/${c.id}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
     };
   }
 

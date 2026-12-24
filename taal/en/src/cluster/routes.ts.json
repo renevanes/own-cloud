@@ -10,5 +10,6 @@
  "Kies automatisch, melden of uit": "Choose automatic, notify or off",
  "Geef het venster als uren, bijvoorbeeld 3-5": "Give the window in hours, for example 3-5",
  "Er loopt al een update": "An update is already running",
- "Je servers draaien al de nieuwste versie": "Your servers already run the newest version"
+ "Je servers draaien al de nieuwste versie": "Your servers already run the newest version",
+ "Je servers draaien al de nieuwste versie die een week goed draait": "Your servers already run the newest version that has run well for a week"
 }

@@ -135,7 +135,7 @@ export function announcementView(a: AnnouncementRow, forStaff = false) {
 /** Actieve berichten voor een klant: voor iedereen, of voor één van zijn bestellingen. */
 export function announcementsFor(ctx: Ctx, customerId: string) {
   const mine = new Set((ctx.db.prepare("SELECT id FROM orders WHERE customer_id = ?").all(customerId) as { id: string }[]).map((o) => o.id));
-  const rows = ctx.db.prepare("SELECT * FROM announcements WHERE ended_at IS NULL ORDER BY created_at DESC").all() as AnnouncementRow[];
+  const rows = ctx.db.prepare("SELECT * FROM announcements WHERE ended_at IS NULL ORDER BY created_at DESC, rowid DESC").all() as AnnouncementRow[];
   return rows.filter((a) => announcementActive(a) && (!a.order_ids || (JSON.parse(a.order_ids) as string[]).some((id) => mine.has(id))));
 }
 

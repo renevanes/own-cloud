@@ -40,5 +40,8 @@
  "Al je foto's": "All your photos",
  "Bijvoorbeeld Zomervakantie": "For example Summer holiday",
  "Kies foto's": "Choose photos",
- "Je hebt nog geen foto's om te kiezen.": "You don't have any photos to choose from yet."
+ "Je hebt nog geen foto's om te kiezen.": "You don't have any photos to choose from yet.",
+ "Bijwerken lukt niet": "Updating fails",
+ "Wordt vanzelf bijgehouden": "Updates itself",
+ "De agenda {0} niet meer volgen?": "Stop following the calendar {0}?"
 }

@@ -34,7 +34,7 @@ function knownZone(tzid: string | undefined): string | null {
 export interface ImportResult { added: number; updated: number; skipped: number }
 
 /** Importeert een .ics-bestand (bijv. Google Agenda-export uit Takeout) in een agenda. */
-export function importIcs(text: string, calendarId: number, userId = 1, opts: { preserveAfter?: number } = {}): ImportResult {
+export function importIcs(text: string, calendarId: number, userId = 1, opts: { preserveAfter?: number; /** Een agenda die je volgt: eigen namen, geen herinneringen van een ander, en alleen schrijven wat echt anders is. */ volgt?: { voor: string; gezien: Set<string> } } = {}): ImportResult {
   const cal = db.prepare("SELECT 1 FROM calendars WHERE id = ? AND user_id = ?").get(calendarId, userId);
   if (!cal) throw Object.assign(new Error("Onbekende agenda"), { statusCode: 400 });
   let root: ICAL.Component;
@@ -55,6 +55,13 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
     ON CONFLICT(user_id, uid) DO UPDATE SET title=excluded.title, description=excluded.description, location=excluded.location,
       start=excluded.start, end=excluded.end, all_day=excluded.all_day, tz=excluded.tz, rrule=excluded.rrule,
       exdates=excluded.exdates, reminder_min=excluded.reminder_min, updated=excluded.updated`);
+
+  // Eerst weten welke keren van een reeks apart staan: dan klopt de reeks meteen, en verandert hij niet bij elke ronde.
+  const apart = new Map<string, number[]>();
+  if (opts.volgt) for (const v of root.getAllSubcomponents("vevent")) try {
+    const ev = new ICAL.Event(v); if (ev.recurrenceId) apart.set(ev.uid, [...(apart.get(ev.uid) ?? []), timeToMs(ev.recurrenceId)]);
+  } catch { /* hieronder overgeslagen */ }
+  const velden = ["title", "description", "location", "start", "end", "all_day", "tz", "rrule", "exdates", "reminder_min"] as const;
 
   const run = db.transaction(() => {
     for (const v of root.getAllSubcomponents("vevent")) {
@@ -78,21 +85,30 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
         const trig = alarm?.getFirstPropertyValue("trigger") as { toSeconds?: () => number } | null;
         if (trig?.toSeconds) reminder = Math.round(-trig.toSeconds() / 60);
 
-        let uid = ev.uid || crypto.randomUUID();
+        let uid = ev.uid || (opts.volgt ? `${start}-${ev.summary ?? ""}` : crypto.randomUUID());
+        if (opts.volgt) {
+          reminder = null; uid = opts.volgt.voor + uid.replace(/#/g, "_");
+          if (!ev.recurrenceId) exdates.splice(0, exdates.length, ...new Set([...exdates, ...(apart.get(ev.uid) ?? [])]));
+        }
         if (ev.recurrenceId) {
           const recMs = timeToMs(ev.recurrenceId);
-          overrides.push({ masterUid: uid, recurrenceMs: recMs });
+          if (!opts.volgt) overrides.push({ masterUid: uid, recurrenceMs: recMs });
           uid = `${uid}#${recMs}`;
           if (v.getFirstPropertyValue("status") === "CANCELLED") { result.skipped++; continue; }
         }
 
-        const existed = db.prepare("SELECT updated FROM events WHERE uid = ? AND user_id = ?").get(uid, userId) as { updated: number } | undefined;
+        const existed = db.prepare("SELECT * FROM events WHERE uid = ? AND user_id = ?").get(uid, userId) as EventRow & { updated: number } | undefined;
         if (existed && opts.preserveAfter !== undefined && existed.updated >= opts.preserveAfter) { result.skipped++; continue; }
-        upsert.run({
+        const rij = {
           uid, calendar_id: calendarId, title: ev.summary || "(zonder titel)", description: ev.description || null, location: ev.location || null,
           start, end, all_day: allDay ? 1 : 0, tz: tzid, rrule: recur && !ev.recurrenceId ? recur.toString() : null,
           exdates: JSON.stringify(exdates), reminder_min: reminder, updated: Date.now(), user_id: userId,
-        });
+        };
+        if (opts.volgt) {
+          opts.volgt.gezien.add(uid);
+          if (existed && existed.calendar_id === calendarId && velden.every((k) => existed[k] === rij[k])) continue;
+        }
+        upsert.run(rij);
         existed ? result.updated++ : result.added++;
       } catch (e) {
         result.skipped++;

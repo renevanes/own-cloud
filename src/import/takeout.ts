@@ -28,7 +28,7 @@ export function newProgress(): ImportProgress {
 
 export function importCalendarText(name: string, text: string, userId = 1, preserveAfter?: number) {
   const clean = name.replace(/\.ics$/i, "").replace(/@.*$/, "") || "Geïmporteerd";
-  let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = ?").get(clean, userId) as { id: number } | undefined;
+  let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(clean, userId) as { id: number } | undefined;
   if (!cal) {
     const colors = ["#3f6f4a", "#2f6f8f", "#8a5a9e", "#c2810c", "#b3392f", "#4f7d7a"];
     const color = colors[(db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id = ?").get(userId) as { n: number }).n % colors.length];
