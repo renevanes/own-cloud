@@ -18,6 +18,7 @@ public class CatalogApiTest {
                 Map<String, Object> responses = Json.map(g, "apiResponses");
                 api.json("^GET /hz/server_types\\?per_page=50$", 200, responses.get("hetzner"))
                         .json("^GET /scw/instance/v1/zones/[a-z0-9-]+/products/servers\\?per_page=100$", 200, responses.get("scaleway"))
+                        .json("^GET /scw/product-catalog/v2alpha1/public-catalog/products\\?product_types=instance&zone=[a-z0-9-]+&page_size=100&page=1$", 200, responses.get("scalewayPrijzen"))
                         .json("^GET /upc/plan$", 200, responses.get("upcloud"))
                         .json("^GET /exo/[a-z0-9-]+/v2/instance-type$", 200, responses.get("exoscale"))
                         .json("^GET /ovh/auth/time$", 200, responses.get("ovhTime"))

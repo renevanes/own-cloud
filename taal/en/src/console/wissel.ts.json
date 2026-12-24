@@ -27,5 +27,10 @@
   "De nieuwe opslag bij UpCloud werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.": "The new storage at UpCloud isn't working yet; nothing has changed. Try again in a few minutes.",
   "De opslag bij UpCloud antwoordt niet, terwijl je cloud nog draait; er is niets veranderd. Probeer het later opnieuw.": "The storage at UpCloud isn't answering while your cloud is still running; nothing has changed. Try again later.",
   "Je cloud antwoordt niet. Dan blijft de oude server voor de zekerheid staan.": "Your cloud isn't responding. The old server will stay, just to be safe.",
-  "Er is geen oude server meer": "There is no old server any more"
+  "Er is geen oude server meer": "There is no old server any more",
+  "Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.": "Your cloud isn't responding right now; nothing has changed. Choose 'status'.",
+  "De prijzen van Scaleway zijn nu niet op te vragen; er is niets veranderd": "Scaleway's prices can't be retrieved right now; nothing has changed",
+  "Je server heeft al het goedkoopste passende formaat": "Your server already has the cheapest suitable size",
+  "Je server heeft het nieuwe formaat, maar je cloud antwoordt nog niet. Kies over een paar minuten 'status'.": "Your server has the new size, but your cloud isn't responding yet. Choose 'status' in a few minutes.",
+  "Je server heeft nu {0} en je cloud draait weer": "Your server now has {0} and your cloud is running again"
 }

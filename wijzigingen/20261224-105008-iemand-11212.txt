@@ -1,0 +1,1 @@
+De console kiest bij Scaleway weer de goedkoopste passende server en toont de juiste prijs.

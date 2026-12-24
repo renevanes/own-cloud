@@ -27,7 +27,7 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
 
   // Elke server die aan staat is een proces; uit is weg, met behoud van zijn schijf (map).
-  const kinderen = new Map<string, ChildProcess>(), poorten = new Map<string, number>(), clusterPoort = new Map<string, number>();
+  const kinderen = new Map<string, ChildProcess>(), poorten = new Map<string, number>(), clusterPoort = new Map<string, number>(), scripts = new Map<string, string>();
   let meeste = 0;
   const start = async (id: string, ip: string, script: string) => {
     const env: Record<string, string> = Object.fromEntries([...script.matchAll(/^(NODE_ID|BOOTSTRAP_URL|JOIN_TOKEN)=(.*)$/gm)].map((m) => [m[1], m[2]]));
@@ -47,7 +47,10 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
     bezig = true;
     const aan = new Map<string, [string, string]>();
     for (const s of upc.upc.values()) if (s.state !== "stopped") aan.set(s.uuid, [s.ip_addresses.ip_address[0].address, s.user_data]);
-    for (const s of scw.st.servers) if (s.state === "running" && s.user_data) aan.set(s.id, [s.public_ips[0].address, s.user_data]);
+    for (const s of scw.st.servers) {
+      if (s.user_data) scripts.set(s.id, s.user_data);
+      if (s.state === "running" && scripts.has(s.id)) aan.set(s.id, [s.public_ips[0].address, scripts.get(s.id)!]);
+    }
     for (const id of kinderen.keys()) if (!aan.has(id) && !(scw.st.servers.some((s) => s.id === id && s.state === "running"))) stop(id);
     for (const [id, [ip, script]] of aan) if (!kinderen.has(id)) await start(id, ip, script);
     meeste = Math.max(meeste, kinderen.size);
@@ -107,6 +110,12 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   assert.deepEqual(await mijnCloud("status", o), { domein: "mijn.vanes.nl", draait: true, ip: r.ip });
   for (const actie of ["opzetten", "opnieuw", "vernieuwen", "back-up"] as const) await assert.rejects(mijnCloud(actie, o), /draait nu bij Scaleway/);
   assert.equal(upc.upc.size, 1, "geen tweede server ernaast");
+
+  // Een te groot formaat wordt kleiner, met hetzelfde adres en alles erop.
+  scw.st.servers[0].commercial_type = "DEV1-L";
+  assert.equal((await mijnCloud("formaat", o)).ip, r.ip);
+  assert.deepEqual([scw.st.servers[0].commercial_type, scw.st.servers[0].state], ["DEV1-S", "running"]);
+  assert.deepEqual(await titels(r.ip!), ["bij Scaleway", "bij UpCloud"]);
   await mijnCloud("oude-server-weg", o);
   assert.deepEqual([upc.upc.size, scw.st.servers.length], [0, 1], "alleen de oude is weg");
 
