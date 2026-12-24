@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.141",
+    "date": "2026-12-24",
+    "changes": [
+      "Afmelden voor een nieuwsbrief kan nu met één tik bovenaan het bericht.",
+      "Je kunt een afzender blokkeren. Nieuwe mail van die afzender gaat meteen naar de prullenbak, en je kunt hem altijd weer toelaten.",
+      "In het menu van Mail staat Nieuwsbrieven: een lijst van wie jou het meest schrijft, met afmelden, opruimen en blokkeren.",
+      "Laat anderen zelf een vrij moment in je agenda kiezen. Je maakt een boekingspagina bij Agenda's en stuurt de link door; van je agenda is alleen te zien wanneer je kunt.",
+      "In het Engels zijn nu ook de vensters voor delen, albums en agenda's helemaal vertaald.",
+      "Maak in Mail een wegwerpadres voor een winkel of site. De mail komt in je gewone inbox, en komt er rommel op binnen, dan zet je dat ene adres uit.",
+      "Aanbieders: een teruggeboekte betaling en een terugbetaling die blijft hangen vallen nu op, en klanten horen een week vooraf dat hun cloud wordt gewist"
+    ]
+  },
+  {
     "version": "1.140",
     "date": "2026-12-24",
     "changes": [
