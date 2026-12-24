@@ -12,28 +12,35 @@ const MAX = 25 * 1024 ** 2;
 const sizeOf = (a) => Math.floor(a.base64.length * 3 / 4);
 const states = { queued: "Wacht op verzending", retry: "Wordt opnieuw geprobeerd", processing: "Wordt verstuurd", sent: "Aangenomen door mailserver", failed: "Mislukt", uncertain: "Ontvangst controleren", pending: "Wacht", sending: "Wordt verstuurd" };
 /** Adressen aanvullen terwijl je typt, uit je contacten en de mensen met wie je mailt. */
-export function suggestAddresses(input, { api, esc }) {
+export function suggestAddresses(input, { api }) {
   const box = document.createElement("ul"); box.className = "aanvullen"; box.id = `aanvullen-${input.name}`; box.hidden = true; box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "Voorstellen");
   const place = input.closest(".aan-rij") ?? input; place.after(box);
   for (const [k, v] of [["role", "combobox"], ["aria-autocomplete", "list"], ["aria-controls", box.id], ["aria-expanded", "false"]]) input.setAttribute(k, v);
-  let items = [], at = -1, asked = 0, timer;
+  let items = [], at = -1, asked = 0, timer, groepen = null;
   const word = () => input.value.slice(input.value.lastIndexOf(",") + 1).trim();
   const close = () => { asked++; clearTimeout(timer); items = []; at = -1; box.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
   function draw() {
-    box.innerHTML = items.map((a, i) => { const m = /^(.*) <(.*)>$/.exec(a); return `<li id="${box.id}-${i}" role="option" aria-selected="${i === at}" data-i="${i}">${m ? `<b>${esc(m[1])}</b> <small>${esc(m[2])}</small>` : esc(a)}</li>`; }).join("");
+    box.replaceChildren(...items.map((a, i) => {
+      const m = a.naam ? [a, a.naam, a.adressen.length === 1 ? "groep met 1 contact" : `groep met ${a.adressen.length} contacten`] : /^(.*) <(.*)>$/.exec(a), li = document.createElement("li");
+      li.id = `${box.id}-${i}`; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === at)); li.dataset.i = i;
+      if (!m) { li.textContent = a; return li; }
+      const naam = document.createElement("b"), bij = document.createElement("small"); naam.textContent = m[1]; bij.textContent = m[2]; li.append(naam, " ", bij); return li;
+    }));
     box.hidden = !items.length; input.setAttribute("aria-expanded", String(!!items.length));
     if (at >= 0) input.setAttribute("aria-activedescendant", `${box.id}-${at}`); else input.removeAttribute("aria-activedescendant");
   }
   function pick(i) {
     const before = input.value.slice(0, input.value.lastIndexOf(",") + 1);
-    input.value = `${before ? before + " " : ""}${items[i]}, `; close(); input.focus();
+    input.value = `${before ? before + " " : ""}${items[i].naam ? items[i].adressen.join(", ") : items[i]}, `; close(); input.focus();
     input.dispatchEvent(new Event("change", { bubbles: true })); input.form.dispatchEvent(new Event("input"));
   }
   input.addEventListener("input", () => {
     const q = word(); if (q.length < 2) return close();
     clearTimeout(timer); const mine = ++asked;
     timer = setTimeout(async () => {
-      const rows = await api(`/api/mail/addresses?q=${encodeURIComponent(q)}`).catch(() => []);
+      groepen ??= api("/api/mail/groepen").catch(() => []);
+      const [los, groep] = await Promise.all([api(`/api/mail/addresses?q=${encodeURIComponent(q)}`).catch(() => []), groepen]);
+      const rows = [...groep.filter((g) => g.naam.toLowerCase().startsWith(q.toLowerCase())).slice(0, 2), ...los];
       if (mine !== asked || document.activeElement !== input) return;
       // Een adres dat al af is, vervangt Enter of Tab nooit door een voorstel dat erop lijkt.
       items = rows; at = rows.length && !/^\S+@\S+\.\S{2,}$/.test(q) ? 0 : -1; draw();
@@ -45,14 +52,14 @@ export function suggestAddresses(input, { api, esc }) {
     else if ((e.key === "Enter" || e.key === "Tab") && at >= 0) { e.preventDefault(); pick(at); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
   });
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("blur", () => { groepen = null; setTimeout(() => document.activeElement !== input && close(), 150); });
   // Niet de focus kwijtraken bij aantikken: dan zou de lijst al dicht zijn.
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
 export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
-  for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
+  for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
   const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.innerHTML = `${icoon("vraag")}Vaste antwoorden`; fixed.onclick = sjablonen.show;
   const attach = document.createElement("button"); attach.type = "button"; attach.className = "ghost"; attach.innerHTML = `${icoon("bijlage")}Bijlage`; attach.onclick = () => form.elements.files.click();

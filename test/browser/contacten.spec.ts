@@ -37,3 +37,14 @@ test("dubbele contacten samenvoegen en weer terug", async ({ page }) => {
   await page.locator(".contact-dubbel button").click(); await dlg.locator("[data-apart]").click(); await expect(dlg).toBeHidden(); await expect(page.locator("#contactList li")).toHaveCount(3); await expect(page.locator(".contact-dubbel")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+for (const width of [390, 1280]) test(`groepen: filteren en in één keer mailen (${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 780 }); for (const naam of ["Anna", "Bram", "Cor"]) await maak(page, { name: naam, email: `${naam.toLowerCase()}@x.test`, details: { emails: [{ waarde: `${naam.toLowerCase()}@x.test` }], groepen: naam === "Cor" ? [] : ["Familie"] } });
+  await page.goto("/#contacten"); await page.reload(); const lijst = page.locator("#contactList li"), f = page.locator("#contactForm"); await expect(lijst).toHaveCount(3);
+  await lijst.filter({ hasText: "Cor" }).locator("[data-edit]").click(); if (width < 900) await f.locator("#contactMeer summary").click(); else if (!(await f.locator("[name=groepen]").isVisible())) await f.locator("#contactMeer summary").click();
+  await f.locator("[name=groepen]").fill("Sport, Buren"); await f.locator("button.primary").click(); const chips = page.locator("#contactGroepen"); await expect(chips.locator("button")).toHaveText(["Buren", "Familie", "Sport"]);
+  await chips.getByRole("button", { name: "Familie" }).click(); await expect(lijst).toHaveCount(2); expect(await past(page)).toBe(true);
+  await chips.getByRole("button", { name: "Groep mailen" }).click(); await expect(page.locator("#composeForm [name=to]")).toHaveValue(/anna@x\.test.*bram@x\.test/);
+  await page.locator("#composeForm [name=to]").fill(""); await page.locator("#composeForm [name=to]").pressSequentially("fam"); await page.locator("#aanvullen-to li", { hasText: "groep met 2 contacten" }).click(); await expect(page.locator("#composeForm [name=to]")).toHaveValue("Anna <anna@x.test>, Bram <bram@x.test>, ");
+  expect(errors).toEqual([]);
+});

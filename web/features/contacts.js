@@ -4,16 +4,24 @@ import { icoon } from "/shared/iconen.js";
 const PER_PAGINA = 7;
 const SOORT = { "": "Soort", home: "Thuis", work: "Werk", cell: "Mobiel" };
 const ADRES = [["straat", "Straat en nummer"], ["postcode", "Postcode"], ["plaats", "Plaats"], ["land", "Land"]];
-const LEEG = { emails: [], phones: [], adressen: [], verjaardag: "", bedrijf: "", notitie: "" };
+const LEEG = { emails: [], phones: [], adressen: [], verjaardag: "", bedrijf: "", notitie: "", groepen: [] };
 export function createContacts({ api, esc, melding }, delen) {
   const form = document.querySelector("#contactForm"), root = document.querySelector("#contactList"), status = document.querySelector("#contactMessage");
-  let rows = [], pagina = 0, zoek = "";
+  let rows = [], pagina = 0, zoek = "", groep = "";
   // Telefoon: eerst je contacten (met zoeken, een paar per bladzijde), het formulier pas bij een nieuw of gekozen contact.
   // Altijd gemaakt (CSS verbergt ze op een breed scherm): draaien of uitvouwen van de telefoon mag niets onbereikbaar maken.
   const tab = document.querySelector("#tab-contacten"), bar = document.createElement("div"), pager = document.createElement("div");
   bar.className = "contact-bar"; bar.innerHTML = `<input type="search" placeholder="Zoeken in contacten" aria-label="Zoeken in contacten"><button type="button" class="primary">Nieuw</button>`;
   pager.className = "contact-pager"; pager.innerHTML = `<button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button>`;
   root.before(bar); root.after(pager);
+  // Je groepen, om op te filteren; van een gekozen groep mail je iedereen in één keer.
+  const groepen = document.createElement("div"); groepen.className = "chips"; groepen.id = "contactGroepen"; groepen.setAttribute("role", "group"); groepen.setAttribute("aria-label", "Groepen"); groepen.hidden = true; root.before(groepen);
+  const inGroep = (c) => !groep || (c.details?.groepen ?? []).some((g) => g.toLowerCase() === groep);
+  groepen.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if ("groepMail" in b.dataset) return delen.mail.open({ to: rows.filter((c) => inGroep(c) && c.email).map((c) => (c.name && !/[",;<>]/.test(c.name) ? `${c.name} <${c.email}>` : c.email)) });
+    groep = groep === b.dataset.groep ? "" : b.dataset.groep; pagina = 0; draw();
+  };
   const dubbel = createDubbel({ api, esc, melding, changed: () => load(), voor: bar });
   bar.querySelector("input").oninput = (e) => { zoek = e.target.value.trim().toLowerCase(); pagina = 0; draw(); };
   bar.querySelector("button").onclick = () => { form.reset(); edit(true); };
@@ -32,10 +40,10 @@ export function createContacts({ api, esc, melding }, delen) {
   const maanden = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString("nl-NL", { month: "long" }));
   const adresBlok = (a = {}) => `<div class="contact-adres" data-rest="${esc(JSON.stringify(a))}">${ADRES.map(([k, n]) => `<input data-adres="${k}" maxlength="300" value="${esc(a[k] ?? "")}" placeholder="${n}" aria-label="${n}">`).join("")}</div>`;
   const meer = document.createElement("details"); meer.className = "fold"; meer.id = "contactMeer";
-  meer.innerHTML = `<summary>Verjaardag, adres en notitie</summary><div class="form">
+  meer.innerHTML = `<summary>Verjaardag, adres, groepen en notitie</summary><div class="form">
     <fieldset class="contact-dag"><legend>Verjaardag</legend><input name="dag" type="number" min="1" max="31" inputmode="numeric" placeholder="Dag" aria-label="Dag"><select name="maand" aria-label="Maand"><option value="">Maand</option>${maanden.map((m, i) => `<option value="${String(i + 1).padStart(2, "0")}">${m}</option>`).join("")}</select><input name="jaar" type="number" min="1605" max="2200" inputmode="numeric" placeholder="Jaar" aria-label="Jaar, mag leeg blijven"></fieldset>
     <div class="contact-adressen"></div><button type="button" class="ghost" data-nog-adres>Nog een adres</button>
-    <label>Bedrijf<input name="bedrijf" maxlength="500"></label><label>Notitie<textarea name="notitie" rows="3" maxlength="20000"></textarea></label></div>`;
+    <label>Groepen<input name="groepen" maxlength="600" placeholder="Bijvoorbeeld Familie, Sportclub" autocomplete="off"></label><label>Bedrijf<input name="bedrijf" maxlength="500"></label><label>Notitie<textarea name="notitie" rows="3" maxlength="20000"></textarea></label></div>`;
   form.querySelector(":scope > .row").before(meer);
   const nog = document.createElement("div"); nog.className = "contact-nog"; nog.innerHTML = Object.entries(LIJST).map(([k, l]) => `<button type="button" class="link" data-nog="${k}">${l.nog}</button>`).join(""); meer.before(nog);
   const adressen = meer.querySelector(".contact-adressen");
@@ -51,9 +59,9 @@ export function createContacts({ api, esc, melding }, delen) {
     const f = form.elements;
     for (const [k, l] of Object.entries(LIJST)) { l.eerste.querySelector("select").value = d[k][0]?.soort ?? ""; if (l.eerste.querySelector("select").selectedIndex < 0) l.eerste.querySelector("select").value = ""; l.vak.innerHTML = d[k].slice(1).map((w) => extraRij(l, w)).join(""); }
     const [jaar, maand, dag] = d.verjaardag ? [d.verjaardag.startsWith("--") ? "" : d.verjaardag.slice(0, 4), ...d.verjaardag.slice(-5).split("-")] : ["", "", ""];
-    f.dag.value = dag && Number(dag); f.maand.value = maand; f.jaar.value = jaar; f.bedrijf.value = d.bedrijf; f.notitie.value = d.notitie;
+    f.dag.value = dag && Number(dag); f.maand.value = maand; f.jaar.value = jaar; f.bedrijf.value = d.bedrijf; f.notitie.value = d.notitie; f.groepen.value = (d.groepen ?? []).join(", ");
     adressen.innerHTML = (d.adressen.length ? d.adressen : [{}]).map(adresBlok).join("");
-    meer.open = !!(d.verjaardag || d.adressen.length || d.bedrijf || d.notitie) && !phoneScreen();
+    meer.open = !!(d.verjaardag || d.adressen.length || d.bedrijf || d.notitie || d.groepen?.length) && !phoneScreen();
     const a = d.adressen[0], mail = d.emails[0]?.waarde, bel = d.phones[0]?.waarde;
     acties.hidden = !(mail || bel || a);
     acties.innerHTML = `${mail ? `<button type="button" class="ghost" data-mailen>${icoon("mail")}Mailen</button>` : ""}${bel ? `<a class="btn ghost" href="tel:${esc(bel.replace(/[^\d+*#]/g, ""))}">${icoon("telefoon")}Bellen</a>` : ""}${a ? `<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${esc(encodeURIComponent([a.straat, a.postcode, a.plaats, a.land].filter(Boolean).join(", ")))}">${icoon("plek")}Kaart</a>` : ""}`;
@@ -63,7 +71,7 @@ export function createContacts({ api, esc, melding }, delen) {
     const waarden = (k) => [LIJST[k].eerste, ...LIJST[k].vak.children].map(rij).filter((w) => w.waarde);
     if (!!f.dag.value !== !!f.maand.value || f.jaar.value && !f.dag.value) { meer.open = true; throw new Error("Vul bij de verjaardag een dag en een maand in. Het jaar mag leeg blijven."); }
     return {
-      emails: waarden("emails"), phones: waarden("phones"), bedrijf: f.bedrijf.value.trim(), notitie: f.notitie.value.trim(),
+      emails: waarden("emails"), phones: waarden("phones"), bedrijf: f.bedrijf.value.trim(), notitie: f.notitie.value.trim(), groepen: f.groepen.value.split(",").map((g) => g.trim().slice(0, 60)).filter(Boolean).slice(0, 20),
       verjaardag: f.dag.value ? `${f.jaar.value ? f.jaar.value.padStart(4, "0") : "-"}-${f.maand.value}-${f.dag.value.padStart(2, "0")}` : "",
       adressen: [...adressen.children].map((el) => ({ ...JSON.parse(el.dataset.rest), ...Object.fromEntries([...el.querySelectorAll("[data-adres]")].map((i) => [i.dataset.adres, i.value.trim()])) })),
     };
@@ -72,11 +80,15 @@ export function createContacts({ api, esc, melding }, delen) {
   function edit(on) { tab.classList.toggle("bewerken", on); if (on && phoneScreen()) { status.textContent = ""; if (!form.elements.id.value) form.elements.name.focus(); } }
   const tekst = (c) => [c.name, c.email, c.phone, ...(c.details ? [...c.details.emails, ...c.details.phones].map((w) => w.waarde) : []), ...(c.details?.adressen ?? []).flatMap((a) => [a.straat, a.plaats]), c.details?.bedrijf, c.details?.notitie].join(" ").toLowerCase();
   function draw() {
-    let list = rows;
+    const namen = new Map(rows.flatMap((c) => c.details?.groepen ?? []).map((g) => [g.toLowerCase(), g]));
+    if (!namen.has(groep)) groep = "";
+    groepen.hidden = !namen.size;
+    groepen.innerHTML = [...namen].sort((a, b) => a[1].localeCompare(b[1], "nl")).map(([k, n]) => `<button type="button" data-groep="${esc(k)}" aria-pressed="${k === groep}">${esc(n)}</button>`).join("") + (groep && rows.some((c) => inGroep(c) && c.email) ? `<button type="button" data-groep-mail>${icoon("mail", "klein")} Groep mailen</button>` : "");
+    let list = rows.filter(inGroep);
     const small = phoneScreen();
     form.querySelector("[type=reset]").textContent = small ? "Terug" : "Nieuw contact";
     if (small) {
-      list = rows.filter((c) => !zoek || tekst(c).includes(zoek));
+      list = list.filter((c) => !zoek || tekst(c).includes(zoek));
       const bladen = Math.max(1, Math.ceil(list.length / PER_PAGINA));
       pagina = Math.min(Math.max(pagina, 0), bladen - 1);
       pager.hidden = bladen < 2; pager.querySelector("span").textContent = `${pagina + 1} van ${bladen}`;

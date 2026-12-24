@@ -598,13 +598,13 @@
       <div class="row">
         <label>Herhalen<select name="rrule">
           <option value="">Niet</option><option value="FREQ=DAILY">Dagelijks</option><option value="FREQ=WEEKLY">Wekelijks</option>
-          <option value="FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR">Werkdagen</option><option value="FREQ=MONTHLY">Maandelijks</option><option value="FREQ=YEARLY">Jaarlijks</option>
+          <option value="FREQ=WEEKLY;INTERVAL=2">Elke 2 weken</option><option value="FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR">Werkdagen</option><option value="FREQ=MONTHLY">Maandelijks</option><option value="FREQ=YEARLY">Jaarlijks</option>
         </select></label>
         <label>Agenda<select name="calendar_id" id="calSelect"></select></label>
       </div>
       <input name="guests" placeholder="Gasten uitnodigen (e-mailadres)" aria-label="Gasten, met komma's ertussen" autocomplete="off">
       <p id="guestState" class="muted" hidden></p>
-      <label>Herinnering<select name="reminder_min"><option value="">Geen</option><option value="10">10 min vooraf</option><option value="30">30 min vooraf</option><option value="60">1 uur vooraf</option><option value="1440">1 dag vooraf</option></select></label>
+      <label>Herinnering<select name="reminder_min"><option value="">Geen</option><option value="0">Bij het begin</option><option value="10">10 min vooraf</option><option value="30">30 min vooraf</option><option value="60">1 uur vooraf</option><option value="120">2 uur vooraf</option><option value="1440">1 dag vooraf</option><option value="2880">2 dagen vooraf</option><option value="10080">1 week vooraf</option></select></label>
       <input type="hidden" name="id"><input type="hidden" name="occurrence">
       <p id="eventError" class="error" role="status"></p>
       <div class="row">
