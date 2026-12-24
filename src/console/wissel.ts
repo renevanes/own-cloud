@@ -23,6 +23,7 @@ import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { KOPIE, koppelKopie } from "./kopie.js";
+import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
@@ -33,7 +34,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef"];
+const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -156,6 +157,13 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
       });
       return { domein, draait: true, ip: oudIp! };
+    }
+    if (actie === "adres-volgt" || actie === "dns-vergelijken") {
+      if (!o.dnsSleutels) throw new Error("Zet eerst DNS_DESEC en DNS_OVH bij de geheimen in GitHub");
+      if (actie === "dns-vergelijken") return { domein, draait: await vergelijkDns({ domein, sleutels: o.dnsSleutels, log: o.log }) };
+      if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      await laatAdresVolgen({ c, masterKey, sleutels: o.dnsSleutels, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 10 * 60_000 });
+      return { domein, draait: true };
     }
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);

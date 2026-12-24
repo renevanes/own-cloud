@@ -47,5 +47,6 @@
  "wordt aangesloten": "being connected",
  "Kies eerst 'tweede-opslag', zodat je gegevens ook in Parijs staan": "Choose 'tweede-opslag' first, so your data is also in Paris",
  "Bij UpCloud staat nog een oude server. Kies eerst 'oude-server-weg'.": "There is still an old server at UpCloud. Choose 'oude-server-weg' first.",
- "Deze proef heeft een hoofdcloud in Amsterdam en een reserve nodig; er is niets veranderd": "This test needs a main cloud in Amsterdam and a reserve; nothing has changed"
+ "Deze proef heeft een hoofdcloud in Amsterdam en een reserve nodig; er is niets veranderd": "This test needs a main cloud in Amsterdam and a reserve; nothing has changed",
+ "Zet eerst DNS_DESEC en DNS_OVH bij de geheimen in GitHub": "First add DNS_DESEC and DNS_OVH to the secrets in GitHub"
 }
