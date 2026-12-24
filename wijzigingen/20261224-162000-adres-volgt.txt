@@ -1,1 +1,0 @@
-Het adres van je cloud kan vanzelf meegaan met je servers, bij twee DNS-aanbieders tegelijk.
