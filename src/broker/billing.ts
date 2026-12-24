@@ -7,7 +7,7 @@ import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js
 import type { Bundle } from "./config.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
-import { FAILED } from "./payments.js";
+import { openstaand } from "./payments.js";
 import { herroepView } from "./herroepen.js";
 import { toCents, fromCents, euro, dateNl } from "./invoice.js";
 
@@ -56,8 +56,7 @@ const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!
 
 /** Mislukte incasso's die nog niet alsnog betaald zijn. */
 export function unsettled(ctx: Ctx, orderId: string) {
-  return (ctx.db.prepare(`SELECT * FROM payments WHERE order_id = ? AND kind = 'recurring' AND settled_by IS NULL AND status IN (${FAILED.map(() => "?").join(",")}) ORDER BY created_at`)
-    .all(orderId, ...FAILED) as PaymentRow[]);
+  return openstaand(ctx, orderId);
 }
 
 export function outstandingOf(ctx: Ctx, o: OrderRow) {
