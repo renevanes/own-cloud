@@ -50,7 +50,7 @@ export function suggestAddresses(input, { api, esc }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api, esc });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
@@ -231,10 +231,10 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     const mine = ++opened; fetching = pre.forward?.length ? fetchAttachments(pre.forward, () => mine === opened && dialog.open) : Promise.resolve();
     fetching.catch((err) => { if (mine === opened) say(err.message); });
   }
-  const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><button class="ghost" data-kind="nieuws">${icoon("mail")}Nieuwsbrieven</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
-  controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind === "nieuws") return nieuwsbrieven().open(); if (kind) render(kind); };
+  const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><button class="ghost" data-kind="nieuws">${icoon("mail")}Nieuwsbrieven</button><button class="ghost" data-kind="wegwerp">${icoon("label")}Wegwerpadressen</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
+  controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind === "nieuws") return nieuwsbrieven().open(); if (kind === "wegwerp") return wegwerp().open(); if (kind) render(kind); };
   return { open };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, nieuwsbrieven: () => delen.nieuwsbrieven }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp }) };

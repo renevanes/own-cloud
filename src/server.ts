@@ -46,6 +46,7 @@ import { postvakRoutes } from "./postvakken/routes.js";
 import { adressenRoutes } from "./mail/adressen.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
+import { wegwerpRoutes } from "./mail/wegwerp.js";
 import { leesNieuwsbrieven, nieuwsbriefRoutes } from "./mail/nieuwsbrieven.js";
 import { gastenRoutes } from "./calendar/gasten.js";
 import { volgenRoutes, volgRonde } from "./calendar/volgen.js";
@@ -201,6 +202,7 @@ export async function buildApp() {
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
+  await app.register(async (s) => wegwerpRoutes(s));
   await app.register(async (s) => sjabloonRoutes(s));
   await app.register(async (s) => gastenRoutes(s));
   await app.register(async (s) => volgenRoutes(s));

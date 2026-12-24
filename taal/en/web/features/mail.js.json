@@ -42,5 +42,6 @@
  "De status geeft aan of de mailserver het bericht heeft aangenomen. Bij een onderbroken verbinding controleer je zelf of een ontvanger het heeft gekregen.": "The status shows whether the mail server accepted the message. If the connection was interrupted, check yourself whether a recipient got it.",
  "Opnieuw proberen kan een tweede kopie opleveren als het bericht toch ontvangen is. Verdergaan?": "Trying again may produce a second copy if the message was received after all. Continue?",
  "{0} verwijderen": "Remove {0}",
- "Nieuwsbrieven": "Newsletters"
+ "Nieuwsbrieven": "Newsletters",
+ "Wegwerpadressen": "Disposable addresses"
 }

@@ -1,5 +1,14 @@
 import { test, expect } from "@playwright/test";
 
+test("wegwerpadres maken, kopiëren en uitzetten", async ({ page, request }) => {
+  await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/");
+  await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
+  await page.goto("/#mail"); await page.reload(); await page.getByRole("button", { name: "Mappen", exact: true }).click(); await page.locator('[data-kind="wegwerp"]').click(); const dlg = page.locator("#wegwerpDlg");
+  await dlg.locator("[name=doel]").fill("Tuinwinkel"); await dlg.getByRole("button", { name: "Maken" }).click(); const adres = await dlg.locator("input[readonly]").inputValue(); expect(adres).toMatch(/^tuinwinkel-/);
+  await dlg.locator('[data-act="sluit"]').click(); await request.post("/__test/mail", { data: { subject: "Je bestelling", to: adres } }); await page.reload(); await page.locator("#messages li", { hasText: "Je bestelling" }).click();
+  await page.locator("#reader .lees-kort").click(); await page.locator("#reader [data-wegwerp]").click(); await expect(page.locator("#melding")).toContainText("staat uit"); await page.locator("#reader .lees-kort").click(); await expect(page.locator("#reader")).toContainText("Wegwerpadres voor Tuinwinkel, staat uit");
+});
+
 for (const width of [390, 1280]) test(`nieuwsbrief afmelden, afzender blokkeren en terugdraaien (${width})`, async ({ page, request, context }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await context.route("https://tuin.test/**", (r) => r.fulfill({ body: "Je bent afgemeld" }));
