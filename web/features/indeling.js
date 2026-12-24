@@ -20,7 +20,7 @@ const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "noti
 const MAX_TELEFOON = 5;
 const STANDAARD = {
   telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
-  computer: KNOPPEN.map((k) => k.id).filter((id) => id !== "kluis"),
+  computer: KNOPPEN.map((k) => k.id).filter((id) => !["kluis", "nodes"].includes(id)),
   vandaag: ["snel", "agenda", "taken", "mail"],
 };
 const SOORT = { telefoon: KNOPPEN, computer: KNOPPEN, vandaag: BLOKKEN };
@@ -140,10 +140,10 @@ export function createIndeling({ api, esc, section }, vandaag) {
 
   return {
     zet, start, toon, blokken: () => lijst("vandaag"),
-    /** Wat uit de balk is gehaald en nergens anders te vinden zou zijn: dat laat Meer zien. */
+    /** Wat uit de balk is gehaald en nergens anders te vinden zou zijn: dat laat Meer zien. Waar draai ik staat bij Mijn cloud. */
     onderMeer() {
       const aan = lijst(welke()), elders = phoneScreen() ? ["zoeken", "meldingen"] : [];
-      return KNOPPEN.filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && !["taken", "notities", "assistent", "contacten", "nodes", "kluis"].includes(k.id));
+      return KNOPPEN.filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && k.id !== "nodes");
     },
     vanVandaag() { fold.open = "Blokken op Vandaag"; },
   };

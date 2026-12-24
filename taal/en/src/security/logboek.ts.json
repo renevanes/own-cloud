@@ -3,7 +3,7 @@
  "Samsung Internet": "Samsung Internet",
  "Onbekend apparaat": "Unknown device",
  "Er is ingelogd op je cloud met {0}, vanaf het adres {1}.": "Someone signed in to your cloud with {0}, from the address {1}.",
- "{0}\nTijd: {1}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies \"Overal uitloggen\". Wijzig daarna je wachtwoord bij Account.": "{0}\nTime: {1}\n\nWas this you? Then you do not have to do anything.\n\nWas this not you? Then open More, Settings, Safety check and choose \"Sign out everywhere\". After that, change your password under Account.",
+ "{0}\nTijd: {1}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, tik op je naam, open Veiligheidscheck en kies \"Overal uitloggen\". Wijzig daarna je wachtwoord bij Account.": "{0}\nTime: {1}\n\nWas this you? Then you do not have to do anything.\n\nWas this not you? Then open More, tap your name, open Safety check and choose \"Sign out everywhere\". After that, change your password under Account.",
  "Ingelogd vanaf een nieuwe plek: {0}": "Signed in from a new place: {0}",
  "Nieuw apparaat ingelogd: {0}": "New device signed in: {0}",
  "{0} op {1}": "{0} on {1}",

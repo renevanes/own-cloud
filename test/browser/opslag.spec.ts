@@ -7,7 +7,7 @@ test.beforeEach(async ({ request, page }) => {
 test("opslag op de telefoon: verdeling, opruimen na een vraag, dubbele weg, en een groot item weggooien en terughalen", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#instellingen/opslaggebruik"]').click();
+  await page.locator('[data-tab="instellingen"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/voorkeuren"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/bewaren"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/opslaggebruik"]').click();
   const root = page.locator('.settings-sec[data-sec="opslaggebruik"]');
   await expect(root.locator('[role="meter"]')).toHaveAttribute("aria-valuenow", /\d+/); await expect(root).toContainText("De applicatie zelf");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

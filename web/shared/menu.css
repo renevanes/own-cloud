@@ -1,0 +1,15 @@
+/* Meer en de lijsten daaronder (shared/menu.js, features/menu.js), en het tandwiel bij Mail, Agenda en Foto's. */
+.menu { max-width: 640px; width: 100%; }
+.menu > div { display: grid; gap: 12px; }
+.menu-apps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 2px 0; }
+.menu-apps a { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 0; border-radius: 12px; font-size: 12.5px; text-align: center; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.menu-apps a:hover { background: var(--sunk); }
+.menu-apps .tegel { width: 48px; height: 48px; border-radius: 14px; }
+.menu-uitleg { margin: 0 4px; font-size: 13.5px; }
+.menu-voet { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 4px 14px; font-size: 13.5px; text-align: center; color: var(--muted); }
+.menu .val.nieuw { color: var(--danger); }
+.menu > h2 { margin-bottom: 12px; }
+a.tandwiel { color: inherit; text-decoration: none; }
+.side .tandwiel { justify-content: flex-start; }
+@media (max-width: 900px) { .tandwiel:not(.zoek-knop) { display: none; } }
+@media (min-width: 901px) { .menu-apps { grid-template-columns: repeat(auto-fill, 92px); } }

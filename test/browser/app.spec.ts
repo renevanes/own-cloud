@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { base32Decode, totpCode } from "../../src/security/totp.js";
+// @ts-ignore: gegevens van de webapp, zonder types
+import { MENU } from "../../web/shared/menu.js";
 let owner: string;
 test.beforeEach(async ({ request, page }) => {
   await page.addInitScript(() => {
@@ -130,12 +132,12 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   const bar = await page.locator(".topbar").boundingBox(); expect(bar!.y).toBeGreaterThan(700);
   await expect(page.locator('[data-tab="contacten"]')).toBeHidden();
   await page.locator('[data-tab="instellingen"]').click();
-  await expect(page.locator("#meerList")).toContainText("Je cloud");
+  await expect(page.locator("#meerList")).toContainText("Mijn cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
-  // Ook de lijst zelf is kort: één groep open.
-  await expect(page.locator('#meerList a[href="#instellingen/beveiliging"]')).toBeHidden();
-  await page.locator("#meerList summary", { hasText: "Instellingen" }).click();
-  await page.locator('#meerList a[href="#instellingen/beveiliging"]').click();
+  // Ook de lijst zelf is kort: wat bij elkaar hoort, staat een laag dieper.
+  await expect(page.locator('#meerList a[href="#instellingen/beveiliging"]')).toHaveCount(0);
+  await page.locator('#meerList a[href="#instellingen/ik"]').click();
+  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/beveiliging"]').click();
   // Op de telefoon is elk onderdeel een uitklapblok; er staat er hooguit één open.
   await expect(page.locator("#mfaForm")).toBeHidden();
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
@@ -143,10 +145,9 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator("details.fold summary", { hasText: "Passkeys" }).click();
   await expect(page.locator("#mfaForm")).toBeHidden();
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
+  await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText("Jouw account");
   await page.locator("#kopTerug").click();
   await expect(page.locator("#meerList")).toBeVisible();
-  await page.locator("#meerList summary", { hasText: "Je cloud" }).click();
-  await expect(page.locator('#meerList a[href$="start.html#keuzes"]')).toBeVisible();
   await page.locator('#meerList a[href="#contacten"]').click();
   await expect(page.locator("#contactForm")).toBeHidden();
   await page.locator("#tab-contacten button", { hasText: "Nieuw" }).click();
@@ -157,7 +158,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
 test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const lang: string[] = [];
-  for (const hash of ["vandaag", "zoeken", "assistent", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/bewaking", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/opslaggebruik", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak", "instellingen/mailkopie", "instellingen/mailstart", "instellingen/overzetten", "instellingen/gmail", "instellingen/assistent", "meldingen", "instellingen/meldingen", "instellingen/indeling"]) {
+  for (const hash of ["vandaag", "zoeken", "assistent", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/bewaking", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/opslaggebruik", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak", "instellingen/mailkopie", "instellingen/mailstart", "instellingen/overzetten", "instellingen/gmail", "instellingen/assistent", "meldingen", "instellingen/meldingen", "instellingen/indeling", ...Object.keys(MENU).filter((k) => k !== "meer").map((k) => `instellingen/${k}`)]) {
     await page.goto(`/#${hash}`); await page.waitForTimeout(400);
     const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
     if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);
@@ -197,7 +198,8 @@ test("the error log shows what the phone sent, groups repeats, and reports scree
   const now = Date.now();
   expect((await request.post("/api/fouten", { headers: auth, data: { toestel: "Fairphone 5", android: "14", fouten: [crash(now - 9000, 1), crash(now - 1000, 2)] } })).ok()).toBeTruthy();
   await page.goto("/#instellingen/meer"); await page.reload();
-  const row = page.locator('#meerList a[href="#instellingen/fouten"]'); await expect(row).toContainText("2 nieuw"); await row.click();
+  await expect(page.locator('#meerList a[href="#instellingen/hulp"]')).toContainText("2 nieuw"); await page.locator('#meerList a[href="#instellingen/hulp"]').click();
+  const row = page.locator('.settings-sec:not([hidden]) a[href="#instellingen/fouten"]'); await expect(row).toContainText("2 nieuw"); await row.click();
   const item = page.locator("#foutenLijst details"); await expect(item).toHaveCount(1); await expect(item).toContainText("2 keer");
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   await item.locator("summary").click(); await expect(item.locator(".fout-titel")).toHaveText("NullPointerException: <img src=x>"); await expect(item.locator("img")).toHaveCount(0);

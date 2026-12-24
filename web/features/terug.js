@@ -57,8 +57,10 @@ export function createTerug({ naarScherm }, delen) {
     const knop = zichtbaar($("#tab-mail.reading #reader [data-act=back]")) ?? zichtbaar($("#albumBar [data-album=terug]")) ?? prullenbak;
     return knop ? () => knop.click() : null;
   }
+  /** Waar een scherm onder hangt: bij Instellingen de lijst waar het in staat (menu.js), anders het onderdeel zelf. */
+  const hoger = (nu) => { const [deel, sec] = nu.split("/"); return !sec ? null : deel === "instellingen" ? delen.menu.boven(sec) : deel; };
   function vorigScherm() {
-    const nu = schoon(location.hash), deel = nu.split("/")[0], begin = delen.indeling.start(), naar = pad.at(-2) ?? (nu !== deel ? deel : nu !== begin ? begin : null);
+    const nu = schoon(location.hash), deel = nu.split("/")[0], begin = delen.indeling.start(), naar = pad.at(-2) ?? hoger(nu) ?? (nu !== begin ? begin : null);
     return naar === null ? null : () => { pad.pop(); naarScherm(naar); };
   }
 
@@ -71,7 +73,14 @@ export function createTerug({ naarScherm }, delen) {
     if (stap) { wacht = true; setTimeout(() => { wacht = false; stap(); }); }
     return !!stap;
   };
-  return { open };
+  /** De pijl terug bovenaan een scherm van Instellingen doet hetzelfde als de terugveeg; de tekst op de computer zegt waarheen. */
+  function kop(sec) {
+    const links = [$("#kopTerug"), $("#secBack")], naar = pad.at(-2) ?? hoger(`instellingen/${sec}`) ?? "instellingen", [deel, onder] = naar.split("/");
+    $("#secBack").hidden = sec === "meer";
+    $("#secBack span").textContent = deel === "instellingen" && onder ? delen.menu.naam(onder) : $(`.tabs [data-tab="${deel}"] span`)?.textContent ?? "";
+    for (const a of links) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
+  }
+  return { open, kop };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

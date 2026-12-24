@@ -111,5 +111,6 @@ test("de kop op de telefoon zegt waar je bent", async ({ page, context, request 
     if (process.env.BEELD) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.BEELD}/kop-${hash.replace("/", "-")}.png` }); }
     expect(await page.evaluate(() => { const b = document.querySelector(".bovenbalk")!; return [document.documentElement.scrollWidth <= innerWidth, b.scrollWidth <= b.clientWidth]; })).toEqual([true, true]);
   }
-  await page.locator("#kopTerug").click(); await expect(titel).toHaveText("Meer"); await expect(page.locator("#kopTerug")).toBeHidden();
+  await page.locator("#kopTerug").click(); await expect(titel).toHaveText("Kosten"); // terug naar waar je vandaan kwam
+  await page.evaluate(() => { location.hash = "instellingen"; }); await expect(titel).toHaveText("Meer"); await expect(page.locator("#kopTerug")).toBeHidden();
 });

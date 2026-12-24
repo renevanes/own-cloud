@@ -939,9 +939,6 @@ form.weergave .link { background: none; border: 0; padding: 0; color: var(--acce
 button.small { padding: 4px 8px; font-size: 13px; }
 
 /* ───────── Meer ───────── */
-.meer { max-width: 640px; width: 100%; }
-#meerList { display: grid; gap: 10px; }
-#meerList h2 { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); margin: 16px 4px 0; }
 .meer-group { list-style: none; margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
 .meer-row, .meer-me, .meer-status { display: flex; align-items: center; justify-content: flex-start; gap: 14px; min-height: 52px; padding: 7px 12px; width: 100%; color: var(--text); text-decoration: none; background: none; border: 0; border-radius: 12px; font: inherit; text-align: left; cursor: pointer; }
 .meer-row:hover, .meer-me:hover { background: var(--sunk); }
@@ -960,9 +957,6 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .meer-status.warn i { background: var(--warn); }
 .meer-status.fail { background: var(--danger-soft); }
 .meer-status.fail i { background: var(--danger); }
-.meer-more { margin-top: 14px; }
-.meer-more summary { min-height: 44px; display: flex; align-items: center; padding: 0 4px; color: var(--muted); cursor: pointer; }
-.meer-out { margin: 18px 0 0; }
 .sec-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px -4px; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
 @media (min-width: 901px) { .sec-back { justify-self: start; } .settings { gap: 12px; } .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
 
@@ -1013,10 +1007,6 @@ details.fold[open] { padding-bottom: 14px; }
 @media (min-width: 901px) { .contact-bar, .contact-pager { display: none; } }
 @media (max-width: 900px) {
   details.fold > summary { min-height: 46px; }
-  .meer-fold > summary { padding: 0 4px; }
-  .meer-fold:last-of-type, .meer-fold { border-bottom: 0; }
-  .meer-fold .meer-row { min-height: 46px; padding: 4px 10px; }
-  .meer-out { margin-top: 6px; }
   .phone-app { gap: 0; }
   .phone-app > details.fold > :not(summary) { margin: 0 0 12px; }
   .form fieldset.folded { border: 0; border-radius: 0; padding: 0; min-width: 0; }

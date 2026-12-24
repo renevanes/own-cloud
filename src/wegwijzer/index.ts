@@ -40,7 +40,10 @@ const woordenVan = (...s: string[]) => new Set([...splits(s.join(" ")), ...split
 
 // ───────── De lijst maken ─────────
 
-interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, string>; navEigenaar: Set<string> }
+interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, string>; navEigenaar: Set<string>; menu: Menu }
+/** De indeling van het menu: web/shared/menu.js. */
+interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean }
+type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
 function lees(taal: string): Taalversie {
   const bestand = (f: string) => { const p = path.join(WEB, f); return fs.existsSync(p) ? vertaalBestand(taal, `web/${f}`, fs.readFileSync(p, "utf8")) : null; };
   const html = bestand("index.html")!, lezer = new Lezer(bestand), ids = new Map<string, [string, Als[]]>();
@@ -55,7 +58,9 @@ function lees(taal: string): Taalversie {
       if (scherm) rauw.push(...regels(s.html, scherm, undefined, als));
     }
   }
-  return { rauw, tabs, nav, navEigenaar };
+  const menu = lezer.gegevens("shared/menu.js", "MENU") as Menu;
+  for (const [id, m] of Object.entries(menu)) if (id !== "meer") nav.set(id, m.naam);
+  return { rauw, tabs, nav, navEigenaar, menu };
 }
 
 /** Alleen de zinnen die altijd zo op het scherm staan. */
@@ -67,25 +72,28 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   for (const [t, v] of versies) if (v.rauw.length !== nl.rauw.length) { console.error(`wegwijzer: ${t} heeft een andere indeling dan het Nederlands`); versies.delete(t); }
   const talen = [...versies.keys()], lijst = new Map(talen.map((t) => [t, [] as Wijzer[]])), woorden: Woorden[] = [];
 
-  // Op Meer staat hoe een scherm heet, in welke groep het staat en voor wie het is.
-  const MEER = "instellingen/meer", rij = new Map<string, number>(), eigen = (naar?: string) => /^#instellingen\/(\w+)$/.exec(naar ?? "")?.[1];
-  nl.rauw.forEach((r, i) => { const sec = eigen(r.naar); if (r.scherm === MEER && sec && heel(r.titel) && !rij.has(sec) && !(sec === "telefoon" && r.als.includes("app"))) rij.set(sec, i); });
-  const groep = (v: Taalversie, i: number) => (heel(v.rauw[i].kop) ? [v.rauw[i].kop] : []);
+  // In het menu staat hoe een scherm heet, in welke lijst het staat en voor wie het is. Zelfde plek in elke taal: [lijst, nummer].
+  const MEER = "instellingen/meer", rij = new Map<string, [string, number]>();
+  for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
+  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "app", "browser"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
-  const schermPad = (v: Taalversie, scherm: string, als: Als[] = []): string[] => {
-    const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], meer = v.tabs.get("instellingen") ?? "Meer";
+  /** De weg naar een lijst: "Meer", "Mijn cloud", "Mensen". Achter een tandwiel begint hij bij het onderdeel zelf. */
+  const lijstPad = (v: Taalversie, id: string): string[] => {
+    const m = v.menu[id];
+    return id === "meer" ? [m.naam] : m.tab ? [v.tabs.get(m.tab) ?? m.tab, m.naam] : [...lijstPad(v, m.onder ?? "meer"), m.naam];
+  };
+  const lijstAls = (id: string): Als[] => { const m = nl.menu[id]; return [...eigen(m.als), ...(m.onder && id !== "nieuw" ? lijstAls(m.onder) : [])]; };
+  const schermPad = (v: Taalversie, scherm: string): string[] => {
+    const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1];
     if (!sec) return [v.tabs.get(scherm) ?? scherm];
-    const i = rij.get(sec);
-    if (sec === "telefoon" && i !== undefined) {
-      // Dit scherm heet in de app anders dan in een browser.
-      const naam = v.rauw.find((r) => r.scherm === MEER && r.soort === "kop" && r.titel === v.rauw[i].kop);
-      return als.includes("app") ? [meer, v.rauw[i].kop] : [meer, naam?.anders?.[0] ?? v.rauw[i].kop, v.rauw[i].titel];
-    }
-    return i === undefined ? [meer, v.nav.get(sec) ?? sec] : [meer, ...groep(v, i), v.rauw[i].titel];
+    if (v.menu[sec]) return lijstPad(v, sec);
+    const p = rij.get(sec);
+    return p ? [...lijstPad(v, p[0]), v.menu[p[0]].regels[p[1]].naam] : [...lijstPad(v, "meer"), v.nav.get(sec) ?? sec];
   };
   const schermAls = (scherm: string): Als[] => {
-    const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], i = sec ? rij.get(sec) : undefined;
-    return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : i === undefined ? [] : nl.rauw[i].als.filter((a) => a !== "browser" && a !== "app");
+    const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], p = sec ? rij.get(sec) : undefined;
+    if (sec === "kosten") return ["kosten"]; // een gezinslid vindt zijn deel bij zijn account
+    return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
 
   /** Zelfde plek in elke taal; `extra` telt mee bij het zoeken maar staat niet op het scherm. */
@@ -102,10 +110,10 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   // De schermen zelf, met wat er bovenaan staat.
   const schermen = [...new Set(["vandaag", ...nl.tabs.keys(), ...[...nl.nav.keys()].map((s) => `instellingen/${s}`)])].filter((s) => !["instellingen", "zoeken", MEER].includes(s));
   for (const scherm of schermen) {
-    const sec = scherm.replace("instellingen/", ""), meer = scherm !== sec ? rij.get(sec) : undefined, koppen = nl.rauw.flatMap((r, i) => (r.scherm === scherm && r.soort === "scherm" ? [i] : []));
+    const sec = scherm.replace("instellingen/", ""), p = scherm !== sec ? rij.get(sec) : undefined, koppen = nl.rauw.flatMap((r, i) => (r.scherm === scherm && r.soort === "scherm" ? [i] : []));
     zet((_t, v) => {
       const pad = schermPad(v, scherm);
-      return { titel: pad.at(-1)!, pad: pad.slice(0, -1), plek: [], anders: [v.nav.get(sec) ?? "", ...koppen.map((i) => v.rauw[i].titel).filter(heel)], uitleg: [...new Set([meer === undefined ? "" : v.rauw[meer].uitleg.split(" / ")[0], ...koppen.map((i) => v.rauw[i].uitleg)].map(zonderGat).filter(Boolean).map((z) => z.replace(/[^.?!]$/, "$&.")))].join(" ") };
+      return { titel: pad.at(-1)!, pad: pad.slice(0, -1), plek: [], anders: [v.nav.get(sec) ?? "", ...koppen.map((i) => v.rauw[i].titel).filter(heel)], uitleg: [...new Set([p ? v.menu[p[0]].regels[p[1]].sub ?? "" : "", ...koppen.map((i) => v.rauw[i].uitleg)].map(zonderGat).filter(Boolean).map((z) => z.replace(/[^.?!]$/, "$&.")))].join(" ") };
     }, { soort: "scherm", naar: `#${scherm}`, als: schermAls(scherm) });
   }
 
@@ -116,18 +124,22 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   nl.rauw.forEach((r, i) => {
     if (!r.scherm || r.soort === "scherm" || !heel(r.titel) || (r.kop && !heel(r.kop))) return;
     if (["assistent", "vandaag", "zoeken"].includes(r.scherm)) return; // voorbeeldvragen en je eigen dag
-    const inMeer = r.scherm === MEER, sec = eigen(r.naar);
-    if (inMeer && (r.soort === "kop" || (sec && rij.get(sec) === i) || /^#(taken|notities|contacten|assistent|nodes)$/.test(r.naar ?? "") || r.naar === "/kluis/")) return;
-    if (inMeer && sec && sec !== "telefoon") return;
-    if (r.soort !== "kop" && !inMeer && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
+    if (r.scherm === MEER) return; // het menu zelf komt hieronder
+    if (r.soort !== "kop" && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
     if (r.titel === r.kop) return;
     const sleutel = `${r.scherm}|${r.kop}|${r.titel}`, al = gezien.get(sleutel);
     if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => a === "eigenaar" || a === "kosten"); return; }
     gezien.set(sleutel, woorden.length);
     zet((_t, v) => {
       const x = v.rauw[i], kop = heel(x.kop) ? [x.kop] : [];
-      return { titel: x.titel, anders: x.anders, pad: [...(inMeer ? [v.tabs.get("instellingen") ?? "Meer"] : schermPad(v, r.scherm, r.als)), ...kop], plek: [...kop.map((k) => alsKop(v, x.scherm, k)), [x.titel, ...(x.anders ?? [])].join("\n")], uitleg: x.uitleg };
-    }, { soort: r.soort, naar: inMeer ? (sec ? r.naar! : "#instellingen/meer") : `#${r.scherm}`, als: [...schermAls(r.scherm), ...r.als] });
+      return { titel: x.titel, anders: x.anders, pad: [...schermPad(v, r.scherm), ...kop], plek: [...kop.map((k) => alsKop(v, x.scherm, k)), [x.titel, ...(x.anders ?? [])].join("\n")], uitleg: x.uitleg };
+    }, { soort: r.soort, naar: `#${r.scherm}`, als: [...schermAls(r.scherm), ...r.als] });
+  });
+
+  // Regels in het menu die geen eigen scherm hebben: een handeling, of een plek op een ander scherm.
+  for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => {
+    if (r.sec || (r.naar && !r.klik && !r.plek)) return;
+    zet((_t, v) => { const x = v.menu[id].regels[i]; return { titel: x.naam, uitleg: x.sub ?? "", pad: lijstPad(v, id), plek: [x.naam] }; }, { soort: "knop", naar: `#instellingen/${id}`, als: [...lijstAls(id), ...eigen(r.als)] });
   });
 
   for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [] }, "notification");

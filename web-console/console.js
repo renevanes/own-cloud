@@ -1452,7 +1452,7 @@ async function stepLaunch() {
 const TODO = {
   dns: { label: "Domein koppelen", text: "Nodig om mail van buiten te ontvangen en je adres te laten werken.", href: "#domein" },
   mail: { label: "Mail versturen via een relay", text: "Dan komt je mail beter aan. Zonder relay verstuurt je server hem zelf.", href: "#mail" },
-  meldingen: { label: "Adres voor meldingen bij problemen", text: "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Meer, Geavanceerd, Mail." },
+  meldingen: { label: "Adres voor meldingen bij problemen", text: "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Meer, Mijn cloud, Mailadres en verzenden." },
 };
 async function renderTodo() {
   const box = $("#todo");

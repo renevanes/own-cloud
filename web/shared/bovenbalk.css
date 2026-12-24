@@ -31,6 +31,7 @@ button.versie:hover { color: var(--text); background: none; }
   #kopTerug { display: grid; place-items: center; width: 40px; min-height: 48px; margin-left: -14px; color: var(--accent); }
   #kopTerug[hidden] { display: none; }
   .bovenbalk .zoek-knop { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; padding: 0; color: var(--muted); }
+  .bovenbalk .zoek-knop[hidden] { display: none; }
   .bovenbalk .zoek-knop .ic { width: 21px; height: 21px; }
   .bovenbalk .zoek-knop.active { color: var(--accent); }
   /* Wat al in de kop staat, niet nog eens op het scherm. Schermlezers en "wijs aan" vinden het nog wel. */
