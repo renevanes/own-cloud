@@ -3,7 +3,7 @@ import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
 const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const TREDEN = ["uitval", "eigendom", "prijs", "rust", "backup", "opslag"];
+const TREDEN = ["uitval", "eigendom", "prijs", "rust", "backup", "opslag", "kracht", "ruimte"];
 const LAAG = { gewoon: (x) => `Gewoon: ${x}`, zuinig: (x) => `Goedkoper: ${x}`, archief: (x) => `Archief: ${x}` };
 const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`);
 const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -34,6 +34,9 @@ export function createProfiel({ api, esc, section, me }) {
       <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
   }
 
+  /** Wat een keuze betekent: aantallen, plekken en regels, met erbij hoe het nu is als dat anders is. */
+  const gevolgen = (l) => (l ? `<dl class="pf-gevolg">${l.map((g) => `<div><dt>${esc(g.naam)}</dt><dd>${esc(g.waarde)}${g.nu ? `<small>Nu: ${esc(g.nu)}</small>` : ""}</dd></div>`).join("")}</dl>` : "");
+
   /** Waar de bestanden nu staan: van de server af, en per opslag in welke klasse. */
   function bestanden() {
     const v = p.verdeling, keuze = p.treden.find((t) => t.id === "opslag")?.opties[p.voorkeur.opslag] ?? "", uit = `<p><b>${esc(keuze)}</b></p>`;
@@ -50,8 +53,9 @@ export function createProfiel({ api, esc, section, me }) {
     root.innerHTML = `<h2>Profiel</h2>
       ${v ? `<p data-nofold><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       ${v ? `<h3 data-state="${bezig ? "Bezig" : p.plan?.erbij.length || p.plan?.weg.length ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}` : ""}
+      ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
-      <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><b>${esc(x.naam)}</b><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small></span>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</button></li>`).join("")}</ul>
+      <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><b>${esc(x.naam)}</b><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</button></li>`).join("")}</ul>
       ${v ? `<h3 data-state="${v.opslag ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
       ${v ? `<h3>Zelf bijstellen</h3><form id="profielTreden" class="form narrow-form">${p.treden.map((t) => `<label>${esc(t.naam)}<select name="${t.id}">${t.opties.map((o, i) => `<option value="${i}" ${v[t.id] === i ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`).join("")}<button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>
       <h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
@@ -94,14 +98,13 @@ export function createProfiel({ api, esc, section, me }) {
   /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Kiezen zelf verandert nog niets aan je servers; oude bestanden volgen wel meteen. */
   async function bekijk(x) {
     const keuze = { max: p.max, zelf: false, ...p.voorkeur, profiel: x.id, ...x.v };
-    const opslag = p.treden.find((t) => t.id === "opslag")?.opties[x.v.opslag];
-    const d = venster(`<h3>${esc(x.naam)}</h3><p>${esc(x.uitleg)}</p>${opslag ? `<p><b>Bestanden die je lang niet opent:</b> ${esc(opslag)}. Dit gaat meteen in.</p>` : ""}<div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
+    const d = venster(`<h3>${esc(x.naam)}</h3><p>${esc(x.uitleg)}</p><div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-kies>Dit profiel kiezen</button></div>`);
     const err = d.querySelector(".error"), kies = d.querySelector("[data-kies]");
     kies.onclick = async () => { kies.disabled = true; try { await bewaar(keuze, p.voorkeur?.zelf ? "Profiel gekozen. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren." : "Profiel gekozen. Je servers veranderen pas als je het advies doorvoert."); d.close(); } catch (e) { err.textContent = e.message; kies.disabled = false; } };
     try {
-      const { plan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
-      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>` : ""}${planHtml(plan)}`;
+      const { plan, gevolgen: wat } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
+      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>${gevolgen(wat)}<p class="muted">Oude bestanden en het testen van de back-up gaan meteen in. Je servers veranderen pas als je het advies doorvoert.</p>` : ""}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
     } catch (e) { d.querySelector("[data-plan]").innerHTML = ""; err.textContent = e.message; }
   }
 

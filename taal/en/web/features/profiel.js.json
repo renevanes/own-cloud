@@ -59,9 +59,12 @@
  "Dit scheelt ongeveer {0} per maand aan opslag.": "This saves about {0} per month on storage.",
  "Kleine bestanden en voorbeelden van foto's blijven altijd op je server. Er blijft altijd een kopie die meteen opent. Niet elke aanbieder heeft goedkopere opslag.": "Small files and photo previews always stay on your server. There is always a copy that opens right away. Not every provider has cheaper storage.",
  "Oude bestanden": "Old files",
- "<b>Bestanden die je lang niet opent:</b> {0}. Dit gaat meteen in.": "<b>Files you haven't opened for a long time:</b> {0}. This takes effect right away.",
  "Profiel gekozen. Je servers veranderen pas als je het advies doorvoert.": "Profile chosen. Your servers only change once you apply the advice.",
  "Gewoon: {0}": "Standard: {0}",
  "Goedkoper: {0}": "Cheaper: {0}",
- "Archief: {0}": "Archive: {0}"
+ "Archief: {0}": "Archive: {0}",
+ "Nu: {0}": "Now: {0}",
+ "Wat dit betekent": "What this means",
+ "Oude bestanden en het testen van de back-up gaan meteen in. Je servers veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers only change when you apply the advice.",
+ "Welke servers": "Which servers"
 }

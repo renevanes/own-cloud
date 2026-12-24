@@ -15,6 +15,8 @@ export interface Placement {
   region: string;
   size: string;
   country?: string;
+  /** Schijf in GB, bij een aanbieder waar je die zelf kiest. */
+  disk?: number;
   /** alleen voor deze soort node */
   kind?: "data" | "witness";
 }

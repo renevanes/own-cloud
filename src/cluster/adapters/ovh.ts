@@ -288,6 +288,7 @@ export const ovh: ProviderAdapter = {
     ],
     create: (f) => new OvhProvider(f as never),
     fetchSizes: (f, region) => ovhSizes(f as never, region),
+    schijf: { inbegrepen: async (f, region) => Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },
     check: ovhCheck,
   },
   storage: {

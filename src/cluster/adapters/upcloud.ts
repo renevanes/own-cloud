@@ -40,7 +40,7 @@ export class UpCloudProvider implements Provider {
       server: {
         zone: s.region, title: `${s.cluster}-${s.nodeId}`, hostname: `${s.nodeId}.${s.cluster}`, plan: s.size, metadata: "yes", user_data: s.userData,
         labels: { label: [{ key: "cluster", value: s.cluster }, { key: "node", value: s.nodeId }, { key: "kind", value: s.kind }] },
-        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: Number(this.cfg.disk) || 25, tier: "maxiops", encrypted: "yes" }] },
+        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: s.disk || Number(this.cfg.disk) || 25, tier: "maxiops", encrypted: "yes" }] },
         networking: { interfaces: { interface: [
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } },
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv6" }] } },
@@ -302,6 +302,8 @@ export const upcloud: ProviderAdapter = {
         .map((p) => ({ size: p.name, label: `${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: prices[p.name] ?? null }))
         .sort((a, b) => a.ramGb - b.ramGb || a.cpus - b.cpus);
     },
+    // Een plan heeft een schijf inbegrepen. Groter kan ook, maar kost extra; die prijs gebruiken we niet, dus dat bieden we niet aan.
+    schijf: { kies: true, inbegrepen: async (cfg) => Object.fromEntries(((await getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) })).plans.plan as { name: string; storage_size: number }[]).map((p) => [p.name, p.storage_size])) },
     check: upcloudCheck,
     account: upcloudAccount,
   },

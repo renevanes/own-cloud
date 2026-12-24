@@ -19,6 +19,8 @@ export interface CreateSpec {
   kind: "data" | "witness";
   region: string;
   size: string;
+  /** Schijf in GB, bij een aanbieder waar je die zelf kiest; anders de grootte uit de instellingen. */
+  disk?: number;
   userData: string;
   /** Alleen local-provider: extra omgeving voor het proces. */
   env?: Record<string, string>;
@@ -103,6 +105,15 @@ export interface ServersCapability {
   create(fields: Record<string, string>): Provider;
   /** Live formaten en prijzen in een regio (prijs per maand in euro, of null als onbekend). */
   fetchSizes(fields: Record<string, string>, region: string): Promise<SizeOption[]>;
+  /** De schijf van een server in GB, zover bekend. Ontbreekt dit, dan weten we het niet. */
+  schijf?: {
+    /** Wat er per formaat bij zit; met `kies` erbij is dat het meeste wat zonder extra kosten kan. */
+    inbegrepen?(fields: Record<string, string>, region: string): Promise<Record<string, number>>;
+    /** Je kiest de grootte zelf bij het maken (CreateSpec.disk). */
+    kies?: boolean;
+    /** Euro per GB per maand voor wat er boven de 25 GB komt, als er niets is inbegrepen. */
+    prijsGb?: number;
+  };
   /**
    * "Sleutels controleren": ALLEEN lezende verzoeken (nooit iets maken of wijzigen). Geeft een lijstje controles
    * (inloggen, servers bekijken, prijzen, rechten …; zie check.ts). Zonder check gebruikt de console een algemene

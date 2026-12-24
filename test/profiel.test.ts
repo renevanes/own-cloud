@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PROFIELEN, TREDEN, kenmerk, trede, weeg, type Kandidaat, type Staat, type Voorkeur } from "../src/cluster/afweging.js";
+import { PROFIELEN, TREDEN, kenmerk, trede, weeg, type Kandidaat, type Plan, type Staat, type Voorkeur } from "../src/cluster/afweging.js";
+import { gevolgen, inHetKort } from "../src/cluster/gevolgen.js";
+import { vertaalBericht } from "../src/taal/berichten.js";
 import { api, killAll, startFirstNode, waitFor, servers } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "profiel-"));
@@ -83,6 +85,50 @@ test("een server zonder sleutel wordt nooit weggehaald, een bedrijf dat niet mag
   assert.deepEqual(p.weg, []); assert.ok(p.servers.some((s) => s.nodeId === "n1")); assert.match(p.letOp.join(" "), /geen sleutel/);
   const q = weeg(keuze("veilig"), aanbod(alles), [{ ...vast, vast: false }], 0)!;
   assert.deepEqual(q.weg.map((s) => s.nodeId), ["n1"]); assert.equal(q.nodig, true);
+});
+
+test("snelheid en ruimte: een te kleine server wordt vervangen, onbekend niet, en daarna is er niets meer te doen", () => {
+  const maten = (["scaleway", "hetzner"] as const).flatMap((id) => aanbod([id]).flatMap((k) => (k.kind === "witness" ? [k] : [{ ...k, cpus: 1, ram: 2, schijf: 25 }, { ...k, size: "m", cpus: 4, ram: 8, schijf: 80, bedrag: k.bedrag * 3 }, { ...k, size: "l", cpus: 2, ram: 4, schijf: 160, bedrag: k.bedrag * 2 }])));
+  const nu = [server("n1", "data", "scaleway", "Amsterdam", { cpus: 1, ram: 1.9, schijf: 24 })];
+  const doe = (id: string, w = {}, s: Staat[] = nu) => weeg(keuze(id, w), maten, s, 0)!, data = (p: Plan) => p.servers.filter((s) => s.kind === "data");
+  const snel = doe("snel"), ruim = doe("ruim");
+  assert.ok(data(snel).every((s) => s.cpus === 4 && s.ram === 8)); assert.deepEqual(snel.weg.map((s) => s.nodeId), ["n1"]); assert.equal(snel.nodig, true); assert.match(snel.waarom.join(" "), /grotere server/);
+  assert.ok(data(ruim).every((s) => s.schijf === 160)); assert.ok(data(doe("gewoon")).some((s) => s.nodeId === "n1"), "zonder die keuze blijft hij staan");
+  assert.ok(doe("snel", {}, [server("n1", "data", "scaleway", "Amsterdam")]).servers.some((s) => s.nodeId === "n1"), "onbekende maat: niet vervangen");
+  const vast = doe("snel", {}, [{ ...nu[0], vast: true }]); assert.deepEqual(vast.weg, []); assert.match(vast.letOp.join(" "), /kleiner dan je wilt/);
+  for (const p of [snel, ruim]) {
+    const daarna = p.servers.map((s, i) => ({ ...s, oordeel: A[s.provider][1], nodeId: s.nodeId ?? `m${i}`, vast: false, ...(s.kind === "data" ? { ram: s.ram! * 0.95, schijf: s.schijf! * 0.95 } : {}) }));
+    assert.equal(kenmerk(doe(p === snel ? "snel" : "ruim", {}, daarna)), "", "een server meet zelf iets minder dan beloofd");
+  }
+});
+
+test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onbekend", async () => {
+  process.env.DATA_DIR = path.join(base, "los");
+  await import("../src/server.js"); // eerst de server: de onderdelen hebben elkaar over en weer nodig
+  const { schijfBij } = await import("../src/cluster/profiel.js");
+  const los = { kies: true, prijsGb: 0.1 };
+  assert.deepEqual(schijfBij(los, { disk: "25" }, undefined, 0), { gb: 25, extra: 0 });
+  assert.deepEqual(schijfBij(los, {}, undefined, 125), { gb: 125, extra: 10 });
+  assert.deepEqual(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 160, 80), { gb: 80, extra: 0 });
+  assert.equal(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 60, 80), null, "groter dan inbegrepen kost extra; niet aanbieden");
+  assert.deepEqual(schijfBij({}, {}, 40, 0), { gb: 40, extra: 0 }); assert.equal(schijfBij({}, {}, 40, 80), null);
+  assert.deepEqual(schijfBij(undefined, {}, undefined, 0), { extra: 0 });
+});
+
+test("gevolgen in het Engels, ook de korte", () => {
+  assert.equal(vertaalBericht("en", "2 kopieën buiten je servers, bij Scaleway, UpCloud", { los: true }), "2 copies outside your servers, at Scaleway, UpCloud");
+  for (const [nl, en] of [["3 clouds", "3 clouds"], ["3 steden: Amsterdam, Parijs, Helsinki", "3 cities: Amsterdam, Paris, Helsinki"], ["Elke week", "Every week"], ["2 processors en 4 GB geheugen", "2 processors and 4 GB of memory"]]) assert.equal(vertaalBericht("en", nl, { los: true }), en);
+});
+
+test("gevolgen: aantallen, plekken en regels in woorden, met hoe het nu is", () => {
+  const nu = [server("n1", "data", "scaleway", "Amsterdam", { cpus: 1, ram: 2, schijf: 25 })], p = weeg(keuze("altijd"), aanbod(alles), nu, 0)!;
+  const r = { snapshotEveryHours: 24, drillEveryDays: 7, retentionDays: 30, opslag: 0, kopieen: ["Scaleway", "UpCloud"] };
+  const g = gevolgen(keuze("altijd"), p.servers, { ...r, snapshotEveryHours: 12, drillEveryDays: 3 }, { servers: nu, regels: r }), van = (n: string) => g.find((x) => x.naam === n)!;
+  assert.deepEqual(van("Servers"), { naam: "Servers", waarde: "2 met al je gegevens, en een kleine derde server", nu: "1 server" });
+  assert.match(van("Plekken").waarde, /^3 steden: /); assert.match(van("Clouds").waarde, /^3: /); assert.match(van("Als er iets uitvalt").waarde, /hele cloud/);
+  assert.equal(van("Back-ups").waarde, "2 kopieën buiten je servers, bij Scaleway, UpCloud"); assert.equal(van("Back-ups").nu, undefined);
+  assert.deepEqual([van("Back-up getest").waarde, van("Back-up getest").nu, van("Terug in de tijd").waarde], ["Elke 3 dagen", "Elke week", "Tot 30 dagen"]);
+  assert.deepEqual(inHetKort(p.servers), ["3 servers", "3 steden", "3 clouds"]);
 });
 
 // ───────── Wanneer vanzelf ─────────

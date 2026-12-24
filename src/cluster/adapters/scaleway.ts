@@ -36,7 +36,7 @@ export class ScalewayProvider implements Provider {
           name: `${s.cluster}-${s.nodeId}`, commercial_type: s.size, image: await this.image(zone), project: this.cfg.projectId,
           public_ips: [ip.id], tags: [`cluster=${s.cluster}`, `node=${s.nodeId}`, `kind=${s.kind}`],
           // `disk` in GB; zonder deze keuze bepaalt Scaleway de grootte.
-          ...(this.cfg.disk ? { volumes: { 0: { size: Number(this.cfg.disk) * 1e9, volume_type: "sbs_volume" } } } : {}),
+          ...(s.disk || this.cfg.disk ? { volumes: { 0: { size: (s.disk || Number(this.cfg.disk)) * 1e9, volume_type: "sbs_volume" } } } : {}),
         }),
       });
       const id = json.server.id as string;
@@ -263,6 +263,8 @@ export const scaleway: ProviderAdapter = {
       return lijst.map(([name, s]) => ({ size: name, label: `${s.ncpus} vCPU, ${Math.round(s.ram / 1024 ** 3)} GB`, ramGb: Math.round(s.ram / 1024 ** 3), cpus: s.ncpus, monthly: s.monthly_price || perMaand(s.hourly_price || prijs.get(name)) }))
         .sort((a, b) => (a.monthly ?? 999) - (b.monthly ?? 999));
     },
+    // Block Storage 5K: € 0,000118 per GB per uur, nagekeken 24-12-2026.
+    schijf: { kies: true, prijsGb: 0.000118 * 730 },
     check: scalewayCheck,
   },
   storage: {

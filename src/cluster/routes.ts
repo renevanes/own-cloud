@@ -98,7 +98,7 @@ export function clusterRoutes(app: FastifyInstance) {
       if (!params.provider) {
         const p = choosePlacement(svc, kind);
         if (!p) return reply.code(400).send({ error: "Geen plaatsingsopties in het beleid" });
-        Object.assign(params, { provider: p.provider, region: p.region, size: p.size, country: p.country });
+        Object.assign(params, { provider: p.provider, region: p.region, size: p.size, country: p.country, disk: p.disk });
       }
       if (!(params.region && params.size)) return reply.code(400).send({ error: "region en size zijn verplicht" });
       if (!svc.cfg.providers[String(params.provider)]) return reply.code(400).send({ error: `Aanbieder ${params.provider} is niet geconfigureerd` });
