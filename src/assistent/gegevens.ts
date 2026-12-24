@@ -4,7 +4,7 @@
  * nooit iets wat je zelf niet kunt openen. Het model leest alleen; het kan niets wijzigen of versturen.
  */
 import { db } from "../db.js";
-import { calendarAccessSql, photoAccessSql } from "../sharing.js";
+import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "../sharing.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
@@ -125,7 +125,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   };
   if (mag.has("taken") && (vak || /\b(taak|taken|takenlijst|todo|te doen|doen|moet ik|moeten we|vergeten|programma|planning)\b/.test(v))) {
     const eind = vak ? formatDay(dag0 + (vak[1] - 1) * DAG) : "9999-12-31";
-    const rijen = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE user_id = ? AND deleted_at IS NULL AND done_at IS NULL AND (due <= ? OR (? AND due IS NULL)) ORDER BY due IS NULL, due, id LIMIT 20").all(me, eind, vak ? 0 : 1) as Taak[];
+    const rijen = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND deleted_at IS NULL AND done_at IS NULL AND (due <= ? OR (? AND due IS NULL)) ORDER BY due IS NULL, due, id LIMIT 20`).all(me, me, eind, vak ? 0 : 1) as Taak[];
     rijen.forEach((t, i) => erbij("taken", t.id, () => taak(t, 4 - i / 20)));
   }
 
@@ -176,9 +176,9 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     per.set(soort, n + 1);
     const id = Number(item.id), gewicht = punten + 1, lengte = n ? 300 : 700;
     if (soort === "mail") erbij(soort, id, () => { const m = db.prepare(`SELECT ${POST} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(me).map(() => "?").join(",")})`).get(id, ...mijnPostvakken(me)) as Post | undefined; return m ? post(m, gewicht, lengte) : null; });
-    if (soort === "notities") erbij(soort, id, () => { const t = db.prepare("SELECT title, body FROM user_notes WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as { title: string; body: string } | undefined;
+    if (soort === "notities") erbij(soort, id, () => { const t = db.prepare(`SELECT title, body FROM user_notes n WHERE id = ? AND ${notitieAccessSql("n")} AND deleted_at IS NULL`).get(id, me, me) as { title: string; body: string } | undefined;
       return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...item, soort } } : null; });
-    if (soort === "taken") erbij(soort, id, () => { const t = db.prepare("SELECT id,title,note,due,done_at FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NULL").get(id, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
+    if (soort === "taken") erbij(soort, id, () => { const t = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE id = ? AND ${takenAccessSql("t")} AND deleted_at IS NULL`).get(id, me, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
     if (soort === "agenda") erbij(soort, `${id}@${item.datum}`, () => { const e = db.prepare(`SELECT e.*, '' AS agenda FROM events e WHERE e.id = ? AND ${calendarAccessSql("e")}`).get(id, me, me) as (EventRow & { agenda: string }) | undefined; return e ? afspraak(e, item.datum ?? e.start, gewicht) : null; });
     if (soort === "contacten") erbij(soort, item.id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht, volgorde: 0, bron: { ...item, soort } }));
     if (soort === "bestanden") erbij(soort, id, () => {

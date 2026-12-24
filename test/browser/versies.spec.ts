@@ -22,7 +22,6 @@ test("een oude versie van een bestand bekijken, terugzetten en wissen", async ({
   await expect(venster.locator("[data-bericht]")).toContainText("Teruggezet"); expect(await inhoud()).toBe("eerste");
   await expect(venster.locator("[data-terug]")).toHaveCount(1); // wat erin stond, is nu de oude versie
   expect(await venster.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-  await page.screenshot({ path: "/tmp/versies.png" });
   await venster.locator("[data-wis]").click(); await expect(venster).toContainText("Er zijn nog geen oude versies."); expect(await inhoud()).toBe("eerste");
   expect(errors).toEqual([]);
 });

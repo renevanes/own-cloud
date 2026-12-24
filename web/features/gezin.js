@@ -7,8 +7,9 @@ const PER_PAGINA = 60;
 /**
  * Agenda's en albums beheren en delen met mensen in dezelfde cloud (src/sharing.ts).
  * `reloadShared` haalt agenda's en albums opnieuw op, `photosChanged` tekent de foto's opnieuw en `openAlbum(id)` opent een album.
+ * `aangenomen(soort)` ververst het scherm waar de uitnodiging stond.
  */
-export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChanged }) {
+export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChanged, aangenomen }) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "gezinDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s);
   function open(html) {
@@ -27,7 +28,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   // ───────── Uitnodigingen ─────────
 
   let invites = [];
-  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"] };
+  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"] };
   /** Openstaande uitnodigingen ophalen en boven de agenda en de foto's tonen. */
   async function refresh() {
     const all = await api("/api/sharing").catch(() => null); if (!all) return;
@@ -38,7 +39,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
       el.onclick = async (e) => {
         const b = e.target.closest("[data-ja],[data-nee]"); if (!b) return;
         b.disabled = true;
-        try { await api(`/api/sharing/${b.dataset.ja ?? b.dataset.nee}/respond`, { method: "POST", body: { accept: !!b.dataset.ja } }); await reloadShared(); }
+        try { await api(`/api/sharing/${b.dataset.ja ?? b.dataset.nee}/respond`, { method: "POST", body: { accept: !!b.dataset.ja } }); await reloadShared(); await aangenomen(kind); }
         catch (err) { b.closest(".uitnodig-balk").querySelector(".grow").textContent = err.message; }
       };
     }
@@ -172,8 +173,8 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   }
 
   const show = (work) => () => work().catch((err) => { open(`${head("Dat lukte niet")}${fault}`); failed(err); });
-  return { refresh, hidden, from, invites: () => invites.length, calendars: show(calendars), albums: show(albums), album, shareAlbum, pick: (a) => show(() => pick(a))(), photo: (p, now) => show(() => photo(p, now))() };
+  return { refresh, hidden, from, deel: (wat) => show(() => people(wat))(), invites: () => invites.length, calendars: show(calendars), albums: show(albums), album, shareAlbum, pick: (a) => show(() => pick(a))(), photo: (p, now) => show(() => photo(p, now))() };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createGezin };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities })[soort]?.ververs(); } }) };

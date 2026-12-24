@@ -216,6 +216,7 @@
         <button type="button" id="taskListEdit" class="ghost icoonknop" aria-label="Lijst wijzigen" hidden><i data-icoon="schrijf"></i></button>
         <button type="button" id="taskListNew" class="ghost" aria-label="Nieuwe lijst"><i data-icoon="plus"></i>Lijst</button>
       </div>
+      <div id="taskInvites"></div>
       <form id="taskForm" class="taak-nieuw"><input name="titel" maxlength="500" placeholder="Nieuwe taak" aria-label="Nieuwe taak" autocomplete="off" enterkeyhint="done">
         <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <ul id="taskList" class="file-list taken"></ul>
@@ -243,6 +244,7 @@
           <button type="button" id="notesNew" class="primary icoonknop" aria-label="Nieuwe notitie"><i data-icoon="plus"></i></button>
         </div>
         <div class="files-tools"><input type="search" id="noteSearch" placeholder="Zoeken in notities" aria-label="Zoeken in notities"></div>
+        <div id="noteInvites"></div>
         <p id="notesNote" class="muted" hidden></p>
         <ul id="noteList" class="file-list"></ul>
         <div class="files-pager" id="notePager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
@@ -251,7 +253,7 @@
         <p id="noteNone" class="muted"><i data-icoon="notitie"></i>Kies een notitie of maak een nieuwe</p>
         <div id="noteEditor" hidden>
           <div class="note-bar"><button type="button" id="noteClose" class="ghost back"><i data-icoon="links"></i>Terug</button><span id="noteState" class="muted" role="status"></span>
-            <button type="button" id="noteBack" class="ghost" hidden>Terugzetten</button><button type="button" id="notePin" class="ghost icoonknop"><i data-icoon="vast"></i></button><button type="button" id="noteDelete" class="ghost icoonknop danger"><i data-icoon="prullenbak"></i></button></div>
+            <button type="button" id="noteBack" class="ghost" hidden>Terugzetten</button><button type="button" id="noteShare" class="ghost icoonknop" aria-label="Delen"><i data-icoon="delen"></i></button><button type="button" id="notePin" class="ghost icoonknop"><i data-icoon="vast"></i></button><button type="button" id="noteDelete" class="ghost icoonknop danger"><i data-icoon="prullenbak"></i></button></div>
           <input id="noteTitle" maxlength="500" placeholder="Titel" aria-label="Titel" autocomplete="off">
           <textarea id="noteText" maxlength="200000" placeholder="Schrijf hier" aria-label="Notitie"></textarea>
         </div>

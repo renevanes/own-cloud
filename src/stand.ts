@@ -14,7 +14,7 @@ import { db } from "./db.js";
  * Nieuw onderdeel: zet de tabel in TABELLEN en in web/features/verversen.js hoe het scherm ververst.
  */
 const EIGENAAR = "{rij}.user_id";
-const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' ELSE 'bestanden' END)";
+const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' WHEN 'tasklist' THEN 'taken' WHEN 'note' THEN 'notities' ELSE 'bestanden' END)";
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
@@ -31,7 +31,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
 ];
 const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
-const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file" };
+const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note" };
 
 const start = crypto.randomBytes(6).toString("base64url");
 const standen = new Map<string, number>();

@@ -191,7 +191,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .uitnodig-balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--accent-soft); font-size: 14px; }
 .uitnodig-balk > span:last-child { display: flex; gap: 4px; margin-left: auto; }
 .uitnodig-balk .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-#calInvites:empty { display: none; }
+#calInvites:empty, #taskInvites:empty, #noteInvites:empty { display: none; }
 #calInvites .uitnodig-balk:last-child { margin-bottom: 0; }
 .agenda-keuze, .album-keuze { min-height: 44px; }
 .agenda-keuze > i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
