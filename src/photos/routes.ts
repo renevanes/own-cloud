@@ -8,6 +8,8 @@ import { addPhotoFromFile, isMediaFile } from "./store.js";
 import { ensureLocal } from "../blobs.js";
 import { accessiblePhoto, resourceAccess, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
+import { beeld, fotoRij, receptVan } from "./beeld.js";
+import { bewerkRoutes } from "./bewerken.js";
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
@@ -28,10 +30,11 @@ export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: st
   return reply.send(fs.createReadStream(file));
 }
 
-const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb";
+const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
+  bewerkRoutes(app);
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
   app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string } }>("/api/photos", async (req, reply) => {
@@ -60,11 +63,15 @@ export function photoRoutes(app: FastifyInstance) {
     if (!p) return reply.code(404).send({ error: "Niet gevonden" });
     const albums = db.prepare("SELECT a.id, a.name FROM albums a JOIN album_photos ap ON ap.album_id = a.id WHERE ap.photo_id = ?").all(req.params.id) as { id: number; name: string }[];
     const own = !!db.prepare("SELECT 1 FROM photos WHERE id = ? AND user_id = ?").get(req.params.id, uid(req));
-    return { ...p, own, albums: albums.filter((a) => resourceAccess("album", a.id, uid(req))) };
+    return { ...p, own, bewerking: receptVan(req.params.id), albums: albums.filter((a) => resourceAccess("album", a.id, uid(req))) };
   });
 
   app.get<{ Params: { id: string } }>("/api/photos/:id/thumb", async (req, reply) => {
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare("SELECT thumb_path FROM photos WHERE id = ?").get(req.params.id) as PhotoRow | undefined : undefined;
+    if (p?.thumb_path && receptVan(req.params.id)) {
+      const eigen = await beeld(fotoRij(req.params.id)!, "mini").catch(() => null); // lukt het niet, dan toch de gewone
+      if (eigen) return sendFileRange(req, reply, eigen.file, eigen.mime);
+    }
     const file = p?.thumb_path ? await ensureLocal(p.thumb_path) : null;
     if (!file) return reply.code(404).send();
     return sendFileRange(req, reply, file, "image/webp");

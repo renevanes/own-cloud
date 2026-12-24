@@ -24,6 +24,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
   ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
+  ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["meldingen", "'meldingen'", EIGENAAR],

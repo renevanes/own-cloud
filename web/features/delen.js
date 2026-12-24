@@ -30,7 +30,10 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
   };
 }
 
-/** Het venster "Delen" bij een bestand of map: met iemand in je cloud, of met een link (src/bestanden/delen.ts). */
+/**
+ * Het venster "Delen" bij een bestand of map ("file") of een album ("album"): met iemand in je cloud, of met een link
+ * (src/bestanden/delen.ts en src/photos/albumlink.ts). `f` is { id, naam, isMap, soort }.
+ */
 export function createDelen({ api, esc, me, dialog, open, changed }) {
   const $ = (s) => dialog.querySelector(s);
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
@@ -39,25 +42,26 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   const error = (err) => { $(".error").textContent = err.message; };
 
   const people = createMensen({ api, esc, me, dialog, open, changed });
+  const pad = (f) => `/api/${f.soort === "album" ? "albums" : "bestanden"}/${f.id}`;
 
   function start(f) {
     open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
       <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li></ul><p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : people({ kind: "file", id: f.id, naam: f.naam, samen: f.isMap })).catch(error); };
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };
   }
 
   async function links(f) {
-    const r = await api(`/api/bestanden/${f.id}/delen`);
+    const r = await api(`${pad(f)}/delen`);
     if (!r.linksAan) return switchOn(f);
-    open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>
+    open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>${f.soort === "album" ? '<p class="muted">Wie de link heeft, ziet alleen jouw eigen foto\'s in dit album, zonder de plaats waar ze gemaakt zijn.</p>' : ""}
       <form><label>Hoe lang werkt de link?<select name="dagen">${[[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Wachtwoord (mag leeg blijven)<input name="wachtwoord" maxlength="200" autocomplete="off" autocapitalize="none"></label><p class="error" role="alert"></p>
       <div class="row">${me().owner ? '<button type="button" class="ghost danger" data-uit>Alle links uitzetten</button>' : ""}<span class="grow"></span><button class="primary">Link maken</button></div></form>`);
     $("form").onsubmit = async (e) => {
       e.preventDefault(); const el = e.target.elements;
-      try { const made = await api(`/api/bestanden/${f.id}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value } }); changed(); ready(f, made, !!el.wachtwoord.value); } catch (err) { error(err); }
+      try { const made = await api(`${pad(f)}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value } }); changed(); ready(f, made, !!el.wachtwoord.value); } catch (err) { error(err); }
     };
-    $("ul").onclick = async (e) => { const id = e.target.closest("[data-weg]")?.dataset.weg; if (id) try { await api(`/api/bestanden/${f.id}/links/${id}`, { method: "DELETE" }); changed(); await links(f); } catch (err) { error(err); } };
+    $("ul").onclick = async (e) => { const id = e.target.closest("[data-weg]")?.dataset.weg; if (id) try { await api(`${pad(f)}/links/${id}`, { method: "DELETE" }); changed(); await links(f); } catch (err) { error(err); } };
     const off = $("[data-uit]"); if (off) off.onclick = async () => { if (!confirm("Alle gedeelde links in je cloud werken dan niet meer. Doorgaan?")) return; try { await api("/api/security/file-links", { method: "POST", body: { open: false } }); changed(); dialog.close(); } catch (err) { error(err); } };
   }
 

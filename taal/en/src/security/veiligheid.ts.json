@@ -37,7 +37,6 @@
  "Delen met een link staat aan{0}": "Sharing with a link is on{0}",
  "Delen met een link staat uit": "Sharing with a link is off",
  "Wie zo'n link heeft, kan erbij zonder account.": "Whoever has such a link can get in without an account.",
- "Niemand zonder account kan bij je bestanden.": "Nobody without an account can reach your files.",
  "Mail naar buiten staat open": "Mail to outside is open",
  "Mail naar buiten staat dicht": "Mail to outside is closed",
  "Met een maximum per uur en per dag, zodat niemand je cloud kan gebruiken voor spam.": "With a maximum per hour and per day, so nobody can use your cloud for spam.",
@@ -45,5 +44,6 @@
  "apparaat": "device",
  "apparaten": "devices",
  "herstelcode": "recovery code",
- "herstelcodes": "recovery codes"
+ "herstelcodes": "recovery codes",
+ "Niemand zonder account kan bij je bestanden en foto's.": "Nobody without an account can get to your files and photos."
 }

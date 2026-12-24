@@ -9,6 +9,7 @@ import { authRoutes, requireAuth, requireOwner, tokenFrom, tokenUser } from "./a
 import { mailRoutes } from "./mail/routes.js";
 import { calendarRoutes } from "./calendar/routes.js";
 import { photoRoutes } from "./photos/routes.js";
+import { albumLinkRoutes } from "./photos/albumlink.js";
 import { runtime } from "./cluster/runtime.js";
 import { proxyTo } from "./cluster/proxy.js";
 import { isNotLeader } from "./cluster/fence.js";
@@ -168,6 +169,7 @@ export async function buildApp() {
   calendarRoutes(app);
   await app.register(async (s) => mailRoutes(s));
   await app.register(async (s) => photoRoutes(s));
+  await app.register(albumLinkRoutes);
   await app.register(async (s) => clusterRoutes(s));
   await app.register(async (s) => settingsRoutes(s));
   await app.register(async (s) => indelingRoutes(s));

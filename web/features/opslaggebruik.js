@@ -9,7 +9,7 @@ const NAAM = {
   mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""],
   import: ["Overstappen", "Opgestuurde bestanden die nog verwerkt worden"], weg: ["Prullenbak en spam", "Kun je hieronder legen"],
   database: ["Database", "Tekst van je mail, agenda, taken, contacten en de zoekindex"], app: ["De applicatie zelf", "Eigen Cloud met alles voor video, pdf en tekstherkenning"],
-  assistent: ["Assistent", "Het taalmodel op je server"], tijdelijk: ["Tijdelijk", "Werkruimte, wordt vanzelf leeg"], resten: ["Resten", "Hoort nergens meer bij, kan weg"], oud: ["Oude databases", "Bewaard na een overname"],
+  assistent: ["Assistent", "Het taalmodel op je server"], tijdelijk: ["Tijdelijk", "Werkruimte en voorbeelden van foto's, ruimt zichzelf op"], resten: ["Resten", "Hoort nergens meer bij, kan weg"], oud: ["Oude databases", "Bewaard na een overname"],
   systeem: ["Systeem van de server", "Linux en de rest van de server"],
 };
 const OPRUIMEN = {

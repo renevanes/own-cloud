@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="shared/zwevend.css">
   <link rel="stylesheet" href="shared/opstellen.css">
   <link rel="stylesheet" href="shared/ruimte.css">
+  <link rel="stylesheet" href="shared/foto.css">
   <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/lezen.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
@@ -615,7 +616,7 @@
   <dialog id="photoDlg" class="viewer">
     <div class="viewer-bar">
       <button id="pvPrev" class="ghost icoonknop" aria-label="Vorige foto"><i data-icoon="links"></i></button><span id="pvInfo" class="grow"></span>
-      <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><button id="pvAlbum" class="ghost icoonknop" aria-label="In een album zetten"><i data-icoon="map-in"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
+      <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><button type="button" id="pvBewerk" class="ghost icoonknop" aria-label="Foto bewerken"><i data-icoon="weergave"></i></button><button id="pvAlbum" class="ghost icoonknop" aria-label="In een album zetten"><i data-icoon="map-in"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
       <button type="button" id="pvGegevens" class="ghost icoonknop" aria-label="Gegevens van de foto" aria-controls="photoAnnotations" aria-expanded="false"><i data-icoon="info"></i></button><button id="pvNext" class="ghost icoonknop" aria-label="Volgende foto"><i data-icoon="rechts"></i></button><button id="pvClose" class="ghost icoonknop" aria-label="Sluiten"><i data-icoon="sluit"></i></button>
     </div>
     <div id="pvMedia" class="viewer-media" tabindex="-1" autofocus></div>
