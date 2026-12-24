@@ -264,7 +264,9 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
     teken(); volg(staat, teken);
   }
 
-  return { leeg, show: async (naam) => {
+  /** Vanuit Wat mist er nog? (overzetten.js). */
+  const eerst = (daarna) => haalOp().then(daarna);
+  return { leeg, erbij: () => eerst(() => begin("alles")), verhuisplan: (id) => eerst(() => open(() => plan(id))), show: async (naam) => {
     if (naam !== "mailstart") return;
     try { await haalOp(); render(); } catch (e) { root.textContent = e.message; }
   } };
