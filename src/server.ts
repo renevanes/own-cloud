@@ -49,6 +49,7 @@ import { labelRoutes } from "./mail/labels.js";
 import { leesNieuwsbrieven, nieuwsbriefRoutes } from "./mail/nieuwsbrieven.js";
 import { gastenRoutes } from "./calendar/gasten.js";
 import { volgenRoutes, volgRonde } from "./calendar/volgen.js";
+import { boekenRoutes } from "./calendar/boeken.js";
 import { sjabloonRoutes } from "./mail/sjablonen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
@@ -203,6 +204,7 @@ export async function buildApp() {
   await app.register(async (s) => sjabloonRoutes(s));
   await app.register(async (s) => gastenRoutes(s));
   await app.register(async (s) => volgenRoutes(s));
+  await app.register(async (s) => boekenRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
