@@ -256,14 +256,20 @@ await step("Foto's: een map overslaan en later inhalen, en ruimte vrijmaken met 
   need(!(await staat("map_twee.jpg")), "een foto uit de overgeslagen map kwam toch in de cloud");
   await vink.check(); await until("na aanzetten alsnog in de cloud", () => staat("map_twee.jpg"), 180_000);
   await tel.locator('[data-act="close"]').click();
-  // Alles is net gemaakt en blijft dus staan; daarna doen we alsof deze ene foto er al lang op staat.
+  // Alles is net gemaakt en blijft dus staan. Daarna zetten we de klok van het toestel een maand vooruit: dan mag alles weg wat in de
+  // cloud staat, maar niet een foto uit een map die niet meegaat.
+  const inGalerij = (naam: string) => rows("content://media/external/images/media", "_id", `_display_name='${naam}'`).length > 0;
+  await tel.locator('[data-act="mappen"]').click(); await vink.uncheck(); await sleep(500); await tel.locator('[data-act="close"]').click(); await inMap("Proefmap", "map_vier.jpg", "#774411");
   await tel.locator('[data-act="ruimte"]').click(); await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "niets om weg te halen" }).waitFor({ timeout: 60_000 });
-  const oud = Math.round(Date.now() / 1000) - 60 * 86400;
-  sh(`content update --uri content://media/external/images/media --bind date_added:l:${oud} --where ${q("_display_name='map_een.jpg'")}`);
-  if (!rows("content://media/external/images/media", "_id", `_display_name='map_een.jpg' AND date_added=${oud}`).length) { console.log("  (Android laat de datum niet wijzigen: verwijderen niet beproefd)"); sh("input keyevent KEYCODE_BACK"); await sleep(500); sh("input keyevent KEYCODE_BACK"); return; }
-  await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "1 foto of video" }).waitFor({ timeout: 60_000 }); shot("ruimte");
-  await tel.locator('[data-act="ruimte-wis"]').click(); await tap(/^(allow|delete)$/i);
-  await until("van de telefoon", () => !rows("content://media/external/images/media", "_id", "_display_name='map_een.jpg'").length); need(await staat("map_een.jpg"), "de foto is ook uit de cloud verdwenen");
+  const klok = Date.now(); sh("settings put global auto_time 0"); sh(`date @${Math.round(klok / 1000) + 30 * 86400 + 3600}`);
+  try {
+    await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator('[data-act="ruimte-wis"]').waitFor({ timeout: 60_000 }); shot("ruimte");
+    await tel.locator('[data-act="ruimte-wis"]').click(); await tap(/^(allow|delete|move to trash)$/i);
+    await until("van de telefoon", () => !inGalerij("map_een.jpg") && !inGalerij("IMG_drie.jpg"));
+  } finally { sh(`date @${Math.round(Date.now() / 1000)}`); sh("settings put global auto_time 1"); }
+  need(inGalerij("map_vier.jpg"), "een foto die niet in de cloud staat is toch verwijderd");
+  for (const naam of ["map_een.jpg", "map_twee.jpg", "IMG_drie.jpg"]) need(await staat(naam), `${naam} is ook uit de cloud verdwenen`);
+  need(!(await staat("map_vier.jpg")), "een foto uit de overgeslagen map kwam toch in de cloud");
   sh("input keyevent KEYCODE_BACK"); await sleep(800);
 });
 
