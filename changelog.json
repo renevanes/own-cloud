@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.132",
+    "date": "2026-12-24",
+    "changes": [
+      "Nieuw bij Meer: 'Wat mist er nog?'. Je ziet per gekoppeld postvak en per jaar hoeveel mail er al is en hoeveel nog alleen bij je oude aanbieder staat, en haalt de rest met één knop op.",
+      "Op hetzelfde scherm staat een lijst met wat nog te doen is, zoals agenda, contacten en foto's overzetten, en koppel je een nieuw e-mailaccount of nieuwe opslag."
+    ]
+  },
+  {
     "version": "1.131",
     "date": "2026-12-24",
     "changes": [
