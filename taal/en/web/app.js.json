@@ -90,7 +90,6 @@
  "Meer": "More",
  "Uploaden… {0}/{1}": "Uploading… {0}/{1}",
  ", {0} stond er al": ", {0} already there",
- "Deze foto definitief verwijderen?": "Permanently delete this photo?",
  "wordt aangemaakt": "being created",
  "wordt verwijderd": "being removed",
  "{0} s geleden": "{0} s ago",
@@ -438,5 +437,6 @@
  "Wat mist er nog?": "What is still missing?",
  "Wat er binnen is en wat je nog kunt doen": "What has arrived and what is left to do",
  "Waar de ruimte aan opgaat, en opruimen": "Where the space goes, and cleaning up",
- "Limieten en spamcontrole": "Limits and spam check"
+ "Limieten en spamcontrole": "Limits and spam check",
+ "Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.": "Move this photo to the bin? It stays there for 30 days."
 }

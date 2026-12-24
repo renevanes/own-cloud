@@ -49,7 +49,7 @@ test("een album maken, vullen, delen en samen aanvullen", async ({ page, browser
   await page.locator("#albumButton").click(); await dlg.locator("[data-nieuw]").click(); await dlg.locator("[name=name]").fill("Zomer"); await dlg.locator("button.primary").click();
   await expect(page.locator("#albumBar h2")).toHaveText("Zomer"); await expect(page.locator("#photoGrid")).toContainText("Dit album is nog leeg"); expect(await fits(page)).toBe(true);
   await page.locator('[data-album="erbij"]').click(); await dlg.locator("[data-foto]").first().click(); await dlg.getByText("1 foto toevoegen").click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(1);
-  await page.locator('[data-album="delen"]').click(); await dlg.locator("[name=role]").selectOption("write"); await dlg.getByText("Uitnodigen").click(); await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").first().click();
+  await page.locator('[data-album="delen"]').click(); await dlg.locator('[data-wie="mensen"]').click(); await dlg.locator("[name=role]").selectOption("write"); await dlg.getByText("Uitnodigen").click(); await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").first().click();
 
   const other = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await login(other, "sanne");
   await other.locator('[data-tab="fotos"]').click(); await other.locator("#photoInvites [data-ja]").click(); await other.locator("#albumButton").click(); await other.locator("#gezinDlg").getByText("Zomer").click();
@@ -57,7 +57,7 @@ test("een album maken, vullen, delen en samen aanvullen", async ({ page, browser
 
   await page.locator('[data-album="terug"]').click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(2); await page.locator("#photoGrid .ph").nth(1).click(); await page.locator("#pvAlbum").click(); await dlg.locator("[data-album]").check(); await dlg.getByText("Klaar").click(); await page.locator("#pvClose").click();
   await page.locator("#albumButton").click(); await dlg.getByText("Zomer").click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(3);
-  await page.locator('[data-album="delen"]').click(); await dlg.getByText("Stoppen").click(); await dlg.locator("[data-close]").first().click(); await page.locator('[data-album="terug"]').click(); await page.locator("#albumButton").click(); await expect(dlg).toContainText("2 foto's"); await dlg.getByText("Zomer").click();
+  await page.locator('[data-album="delen"]').click(); await dlg.locator('[data-wie="mensen"]').click(); await dlg.getByText("Stoppen").click(); await dlg.locator("[data-close]").first().click(); await page.locator('[data-album="terug"]').click(); await page.locator("#albumButton").click(); await expect(dlg).toContainText("2 foto's"); await dlg.getByText("Zomer").click();
   await expect(page.locator("#photoGrid .ph")).toHaveCount(2);
   expect(errors).toEqual([]);
 });

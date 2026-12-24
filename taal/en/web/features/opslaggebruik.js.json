@@ -11,7 +11,6 @@
  "Eigen Cloud met alles voor video, pdf en tekstherkenning": "Eigen Cloud with everything for video, pdf and text recognition",
  "Het taalmodel op je server": "The language model on your server",
  "Tijdelijk": "Temporary",
- "Werkruimte, wordt vanzelf leeg": "Work space, empties by itself",
  "Resten": "Leftovers",
  "Hoort nergens meer bij, kan weg": "Belongs to nothing anymore, can go",
  "Oude databases": "Old databases",
@@ -56,5 +55,6 @@
  "Ligt in de prullenbak.": "It's in the trash.",
  "Bezig met meten…": "Measuring…",
  "Je cloud pakt oude mail en documenten vanzelf in. Dat scheelt nu {0}.": "Your cloud packs old mail and documents by itself. That now saves {0}.",
- "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0}": "This is on your server's disk. The percentage is the share of what is in use.{0}"
+ "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0}": "This is on your server's disk. The percentage is the share of what is in use.{0}",
+ "Werkruimte en voorbeelden van foto's, ruimt zichzelf op": "Workspace and photo previews, cleans up by itself"
 }

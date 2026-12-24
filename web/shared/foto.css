@@ -1,0 +1,20 @@
+/* De foto groot (features/fotokijker.js) en het bewerkscherm (features/fotobewerken.js). */
+.viewer-media img.vast { width: 100%; height: 100%; }
+.vast-fout { padding: 24px; text-align: center; }
+#bewerkDlg { height: 100dvh; }
+#bewerkDlg .viewer-bar { padding-top: calc(10px + env(safe-area-inset-top)); }
+.bw-vlak { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.bw-foto { position: relative; }
+.bw-foto[hidden] { display: none; }
+.bw-foto img { position: absolute; left: 50%; top: 50%; max-width: none; user-select: none; }
+.bw-snij { position: absolute; box-shadow: 0 0 0 9999px #000a; outline: 1px solid #fff; cursor: move; touch-action: none; }
+.bw-snij button { position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none; touch-action: none; }
+.bw-snij button::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #0008; }
+[data-hoek=nw] { left: -22px; top: -22px; cursor: nwse-resize; } [data-hoek=no] { right: -22px; top: -22px; cursor: nesw-resize; }
+[data-hoek=zw] { left: -22px; bottom: -22px; cursor: nesw-resize; } [data-hoek=zo] { right: -22px; bottom: -22px; cursor: nwse-resize; }
+.bw-balk { position: relative; z-index: 1; width: min(560px, 100%); margin: 0 auto; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: #0a0d0c; }
+.bw-balk .ghost { color: #fff; } .bw-balk .error { margin: 0; color: #ff9c92; } .bw-balk .error:empty { display: none; }
+.bw-balk .pf-schuif { display: grid; grid-template-columns: 76px 1fr; align-items: center; color: #fff; }
+.bw-balk .pf-schuif input { --line: #ffffff40; --panel: #0a0d0c; }
+#bewerkDlg .viewer-bar { position: relative; z-index: 1; background: #0a0d0c; }
+.bw-balk > .row { gap: 4px; } .bw-balk > .row .ghost { padding-left: 10px; padding-right: 10px; }
