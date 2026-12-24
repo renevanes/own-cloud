@@ -251,7 +251,15 @@ public final class MainActivity extends Activity {
         return isCloud(u) || (Assets.ours(u) && "/start.html".equals(u.getPath()));
     }
 
-    /** Hoe ver het bijwerken van de app is, voor de balk bovenaan (web/features/bijwerken.js). */
+    /** Er staat een nieuwe versie van de app klaar. Geeft true als je cloud in beeld is: die laat het zelf zien. */
+    boolean updateKlaar(String versie) {
+        String cloud = Prefs.cloudUrl(this);
+        if (cloud == null || !isCloud(Uri.parse(currentUrl)) || CloudApi.sessionToken(cloud) == null) return false;
+        event(Json.obj("type", "update", "available", versie));
+        return true;
+    }
+
+    /** Hoe ver het bijwerken van de app is, voor de strook onderin (web/features/bijwerken.js). */
     void updateStand(Object voortgang) { event(Json.obj("type", "updateStand", "voortgang", voortgang)); }
 
     private void event(Object detail) {
@@ -598,7 +606,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void installUpdate() {
             if (!trusted()) return;
-            if (!Updater.canInstall(MainActivity.this)) { startActivity(Updater.installPermissionIntent(MainActivity.this)); return; }
+            if (!Updater.canInstall(MainActivity.this)) {
+                Prefs.setStr(MainActivity.this, "update.pendingInstall", "1"); // terug met toestemming: meteen verder (UpdateCheck)
+                startActivity(Updater.installPermissionIntent(MainActivity.this));
+                return;
+            }
             new Thread(() -> {
                 try {
                     Updater.Release r = Updater.check(MainActivity.this);

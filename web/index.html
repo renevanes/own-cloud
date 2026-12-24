@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="shared/ruimte.css">
   <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/lezen.css">
+  <link rel="stylesheet" href="shared/bovenbalk.css">
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -22,7 +23,6 @@
       <i data-merk></i>
       <h1>Eigen Cloud</h1>
       <p class="muted">Je mail, agenda en foto's, in eigen beheer.</p>
-      <p class="versie-login"><span data-appversie hidden></span> <span data-versie hidden></span></p>
       <p id="loginApp" hidden><a class="btn ghost" data-openapp href="#"><i data-icoon="telefoon"></i>Openen in de Eigen Cloud-app</a></p>
       <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
       <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
@@ -33,6 +33,7 @@
       <p id="loginError" class="error"></p>
       <div id="telefoonVraag" class="telefoon-vraag" hidden></div>
       <p id="loginKeuzes" hidden><a href="https://appassets.androidplatform.net/start.html#keuzes">Andere cloud, of een nieuwe maken</a></p>
+      <p class="versie versie-login" data-versies hidden></p>
     </form>
   </section>
 
@@ -51,11 +52,9 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><button type="button" class="versie versie-boven" data-appversie hidden></button><button type="button" class="versie versie-boven" data-versie hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i><span>Assistent</span></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#zoeken" class="zoek-knop" id="zoekKnop"><i data-icoon="zoek"></i>Zoeken</a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
+    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug naar Meer" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
-      <button type="button" class="versie versie-balk" data-appversie hidden></button>
-      <button type="button" class="versie versie-balk" data-versie hidden></button>
       <nav class="tabs">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
         <button data-tab="meldingen" class="wide-only"><i data-icoon="bel"></i><span>Meldingen</span><i class="bel-aantal" data-meldingen hidden></i></button>
@@ -72,6 +71,7 @@
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
       </nav>
       <button type="button" class="ghost ververs-balk" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button>
+      <button type="button" class="versie versie-balk" data-versies hidden></button>
       <button id="logout" class="ghost" title="Uitloggen" aria-label="Uitloggen"><i data-icoon="uit"></i></button>
     </header>
     <div id="healthBanner" class="health-banner" hidden></div>
@@ -311,7 +311,7 @@
     <main id="tab-instellingen" class="tab settings" hidden>
       <!-- De lijst onder Meer (in app.js: renderMeer). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
       <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i>Meer</a>
-      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div></section>
+      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mail</a>
@@ -337,8 +337,8 @@
           <fieldset>
             <legend>Adressen</legend>
           <label>Je e-mailadres<input name="mailFrom" type="email" autocomplete="email" required></label>
-          <label>Meldingen bij problemen naar<input name="alertEmail" type="email" placeholder="een adres buiten je eigen domein">
-            <small>Gebruik een adres dat niet van deze cloud afhangt, zodat een melding ook aankomt als je mail stuk is.</small></label>
+          <label>Bericht als er iets misgaat, ook per mail<input name="alertEmail" type="email" placeholder="Mag leeg blijven">
+            <small>Met de app op je telefoon krijg je al een melding. Wil je ook een mail, kies dan een adres dat niet van deze cloud afhangt, zoals je oude adres. Mail naar buiten moet daarvoor aan staan.</small></label>
           </fieldset>
           <fieldset id="mailOut">
             <legend>Mail naar buiten</legend>

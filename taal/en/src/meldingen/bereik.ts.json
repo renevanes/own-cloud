@@ -1,0 +1,8 @@
+{
+ "Je krijgt een melding op je telefoon.": "You get a notification on your phone.",
+ "Je krijgt een melding op je computer.": "You get a notification on your computer.",
+ "Je krijgt een mail op {0}.": "You get an email at {0}.",
+ "Bericht als er iets misgaat": "Message when something goes wrong",
+ "Je mailadres {0} is ingevuld, maar mail naar buiten staat uit. Je krijgt dus geen bericht.": "Your email address {0} is entered, but outgoing mail is off. So you won't get a message.",
+ "Je krijgt nu nergens een bericht als er iets misgaat, bijvoorbeeld als een back-up niet lukt.": "You currently don't get a message anywhere when something goes wrong, for example when a backup fails."
+}

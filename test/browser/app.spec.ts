@@ -143,7 +143,7 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator("details.fold summary", { hasText: "Passkeys" }).click();
   await expect(page.locator("#mfaForm")).toBeHidden();
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
-  await page.locator("#secBack").click();
+  await page.locator("#kopTerug").click();
   await expect(page.locator("#meerList")).toBeVisible();
   await page.locator("#meerList summary", { hasText: "Je cloud" }).click();
   await expect(page.locator('#meerList a[href$="start.html#keuzes"]')).toBeVisible();
@@ -290,45 +290,6 @@ test("mail naar buiten staat uit tot de eigenaar het met zijn wachtwoord aanzet"
   await page.locator("#mailOutPassword").fill("browser-test-password"); await page.locator("#mailOutBtn").click();
   await expect(page.locator("#mailOutState")).toContainText("Aan."); await expect(page.locator("#mailOutAsk")).toBeHidden();
   await page.locator("#mailOutBtn").click(); await expect(page.locator("#mailOutState")).toContainText("Uit.");
-});
-
-test("the cloud version is visible on login and on every screen; after an update one tap refreshes the page", async ({ page }) => {
-  const versie = (await (await page.request.get("/api/login/info")).json()).version; expect(versie).toMatch(/^\d+\.\d+/);
-  for (const size of [{ width: 390, height: 780 }, { width: 1280, height: 800 }]) {
-    await page.setViewportSize(size);
-    for (const hash of ["mail", "agenda", "fotos", "contacten", "instellingen", "instellingen/beveiliging"]) {
-      await page.evaluate((h) => { location.hash = h; }, hash);
-      await expect(page.locator(".versie:visible")).toHaveCount(1); await expect(page.locator(".versie:visible")).toContainText(versie);
-    }
-  }
-  await page.evaluate(() => { const echt = window.fetch; window.fetch = (u, o) => (u === "/api/login/info" ? Promise.resolve(Response.json({ version: "99.1" })) : echt(u, o)); });
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(page.locator(".versie:visible")).toContainText("99.1"); await expect(page.locator(".versie:visible")).toContainText("Vernieuwen");
-  await Promise.all([page.waitForEvent("load"), page.locator(".versie:visible").click()]);
-  await expect(page.locator(".versie:visible")).toHaveText(`Cloudversie ${versie}`);
-  await page.locator("#logout").click(); await expect(page.locator(".versie-login")).toContainText(versie);
-});
-
-test("in de app staan de versie van de app en die van de cloud naast elkaar, ook bij het inloggen", async ({ page }) => {
-  await page.addInitScript(() => {
-    (window as any).EigenPhone = { set: () => {}, info: () => JSON.stringify({ backup: {}, calendar: {}, contacts: {}, notify: {}, version: "1.40", updates: { on: true, status: { available: (window as any).klaar ?? null } } }) };
-  });
-  const foto = async (naam: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${naam}.png` }); };
-  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/#mail"); await page.reload();
-  const cloud = (await (await page.request.get("/api/login/info")).json()).version, balk = page.locator(".versie:visible");
-  await expect(balk).toHaveText(["App 1.40", `Cloud ${cloud}`]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await foto("mail");
-  await page.evaluate(() => { (window as any).klaar = "1.41"; document.dispatchEvent(new Event("visibilitychange")); });
-  await expect(balk.first()).toHaveClass(/nieuw/);
-  await balk.first().click();
-  await expect(page.locator("#phoneApp")).toContainText("Versie van de app: 1.40"); await expect(page.locator("#phoneApp")).toContainText(`Versie van je cloud: ${cloud}`);
-  await expect(page.getByText("Versie 1.41 van de app is beschikbaar")).toBeVisible();
-  await foto("app");
-  await page.setViewportSize({ width: 1100, height: 800 }); await expect(balk).toHaveCount(2); await foto("breed");
-  await expect(page.locator("#logout")).toBeInViewport({ ratio: 1 });
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
-  await expect(page.locator(".versie-login")).toHaveText(/App 1\.40\s+Cloud \d/); await foto("login");
 });
 
 test("een uitnodiging beantwoorden vanuit de mail zet de afspraak in je agenda, op een smalle telefoon past alles", async ({ page, request }) => {

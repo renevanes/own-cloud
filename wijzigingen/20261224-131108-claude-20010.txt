@@ -1,0 +1,3 @@
+Bovenaan elk scherm op je telefoon staat nu een kop met de naam van het scherm. De versie staat klein onderaan Meer.
+Een nieuwe versie van de app en van je cloud geven samen één melding, onderin beeld, met één knop Bijwerken.
+De waarschuwing over een mailadres verdwijnt als je al meldingen op je telefoon krijgt. Is er wel iets te doen, dan brengt een knop je naar de juiste plek.
