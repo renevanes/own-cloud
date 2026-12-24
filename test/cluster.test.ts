@@ -294,8 +294,12 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("10b. verhuizen van de leider zelf: overdracht, nieuwe node, oude weg — zonder dataverlies", async () => {
     const leader = await findLeader(h, token);
-    const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "move", params: { nodeId: leader.id, to: { provider: "local", region: "ams", size: "s", country: "NL" } } } });
-    assert.equal(r.status, 200, r.text);
+    // Kort na het terugzetten in 10a kan de bevestiging door de reserve even op zich laten wachten (503). Zelfde verzoek, zelfde nummer: het verhuizen begint maar één keer.
+    await waitFor("verhuizing aangenomen", async () => {
+      const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "move", params: { nodeId: leader.id, to: { provider: "local", region: "ams", size: "s", country: "NL" } } } });
+      assert.ok(r.status === 200 || r.json?.uncertain, r.text);
+      return r.status === 200;
+    }, 20_000);
     await waitFor("oude leider weg", () => !alive(pidOf(h, leader.id)), 90_000, 500);
     const nl = await findLeader(h, token);
     assert.notEqual(nl.id, leader.id);
