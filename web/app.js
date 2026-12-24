@@ -401,7 +401,7 @@ async function openMessage(id) {
     <h2>${esc(m.subject)}</h2>
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
-    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}</div></div>
+    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
@@ -431,6 +431,7 @@ async function openMessage(id) {
     } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
   };
   r.onclick = async (e) => {
+    if (features.afdrukken.tik(e, m, fmtFull)) return;
     if (await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
     if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }
@@ -572,18 +573,16 @@ function openEvent(ev, bewaard = null) {
   for (const el of f.elements) if (el.value !== "cancel" && el.type !== "hidden") el.disabled = readOnly;
   $("#eventDlgTitle").textContent = readOnly ? "Afspraak bekijken" : ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
   $("#deleteEvent").hidden = !ev?.id || readOnly;
-  const start = ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
-  const end = ev?.end ?? start + 3600e3;
+  const start = ev?.occurrence_start ?? ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
+  const end = ev?.end ? start + ev.end - ev.start : start + 3600e3;
   const allDay = !!ev?.all_day;
   f.elements.all_day.checked = allDay;
   setAllDayInputs(allDay);
   f.elements.start.value = toLocalInput(start, allDay);
   f.elements.end.value = toLocalInput(allDay ? end - 864e5 : end, allDay);
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
-  f.elements.rrule.value = ev?.rrule ?? "";
-  if (ev?.rrule && !f.elements.rrule.value) { f.elements.rrule.add(new Option("Aangepast: " + ev.rrule, ev.rrule)); f.elements.rrule.value = ev.rrule; }
+  features.reeks.vul(ev, readOnly);
   f.elements.calendar_id.value = ev?.calendar_id ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
-  f.elements.reminder_min.value = ev?.reminder_min ?? "";
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);
   $("#eventDlg").showModal(); if (ev?.id) zonderToetsenbord($("#eventDlg"));
@@ -625,15 +624,14 @@ $("#eventForm").elements.all_day.onchange = (e) => setAllDayInputs(e.target.chec
 $("#eventForm").addEventListener("submit", (e) => { e.preventDefault(); eventAction("save"); });
 $("#deleteEvent").onclick = () => eventAction("delete");
 async function eventAction(action) {
-  const f = $("#eventForm"), id = f.elements.id.value;
+  const f = $("#eventForm"), id = f.elements.id.value, occ = f.elements.occurrence.value, versie = { "If-Match": `"event-${id}-${f.dataset.revision}"` };
   try {
-  const wanted = splitGasten(f.elements.guests.value); let saved = id;
+  const wanted = splitGasten(f.elements.guests.value); let saved = id, ongedaan = null;
   if (action === "delete") {
+    const deel = occ ? await features.reeks.vraag("weg") : "alles"; if (!deel) return;
     if (gasten.list.some((g) => g.sent) && !confirm("De gasten krijgen hiervan bericht. Verwijderen?")) return;
-    const occ = f.elements.occurrence.value;
-    const onlyThis = f.elements.rrule.value && occ && confirm("Alleen deze herhaling verwijderen?\n(Annuleren = de hele reeks)");
-    await api(`/api/events/${id}${onlyThis ? "?occurrence=" + occ : ""}`, { method: "DELETE", headers: { "If-Match": `"event-${id}-${f.dataset.revision}"` } });
-    if (onlyThis && gasten.list.length) await saveGuests(id, wanted);
+    const r = await api(`/api/events/${id}${deel === "alles" ? "" : `?occurrence=${occ}${deel === "volgend" ? "&deel=volgend" : ""}`}`, { method: "DELETE", headers: versie });
+    if (gasten.list.length) { if (r.occurrenceRemoved) await saveGuests(id, wanted); } else if (r.was) ongedaan = async () => { await features.reeks.terug(r); afspraakGewijzigd(); };
   } else {
     const allDay = f.elements.all_day.checked;
     let start = new Date(allDay ? f.elements.start.value + "T00:00:00Z" : f.elements.start.value).getTime();
@@ -641,17 +639,19 @@ async function eventAction(action) {
     if (end <= start) end = start + (allDay ? 864e5 : 3600e3);
     const body = {
       title: f.elements.title.value, location: f.elements.location.value || null, description: f.elements.description.value || null,
-      start, end, all_day: allDay, rrule: f.elements.rrule.value || null, calendar_id: Number(f.elements.calendar_id.value),
+      start, end, all_day: allDay, rrule: features.reeks.rrule(), calendar_id: Number(f.elements.calendar_id.value),
       reminder_min: f.elements.reminder_min.value ? Number(f.elements.reminder_min.value) : null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
     const mis = wanted.find((g) => !/^[^<>]*<?[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+>?$/.test(g));
     if (mis) throw new Error(`Dit is geen e-mailadres: ${mis}`);
-    const r = await api(id ? "/api/events/" + id : "/api/events", { method: id ? "PATCH" : "POST", body, headers: id ? { "If-Match": `"event-${id}-${f.dataset.revision}"` } : {} });
+    const deel = id && occ ? await features.reeks.vraag("wijzig") : ""; if (deel === null) return;
+    const r = await api(!id ? "/api/events" : `/api/events/${id}${deel && "/reeks"}`, { method: id && !deel ? "PATCH" : "POST", body: deel ? { ...body, occurrence: Number(occ), deel } : body, headers: id ? versie : {} });
+    if (deel && r.id !== Number(id)) { if (gasten.list.length) await saveGuests(id, gasten.list.map((g) => g.address)); saved = r.id; } else
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
   if (action === "save") { afspraakBewaard?.(); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
-  afspraakGewijzigd();
+  afspraakGewijzigd(); if (ongedaan) melding("De afspraak is verwijderd.", ongedaan);
   } catch (err) { $("#eventError").textContent = err.message; }
 }
 
