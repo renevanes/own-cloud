@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="shared/ruimte.css">
   <link rel="stylesheet" href="shared/foto.css">
   <link rel="stylesheet" href="shared/indeling.css">
+  <link rel="stylesheet" href="shared/menu.css">
   <link rel="stylesheet" href="shared/lezen.css">
   <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/contacten.css">
@@ -56,7 +57,7 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug naar Meer" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
+    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" title="Instellingen van dit scherm" aria-label="Instellingen van dit scherm" hidden><i data-icoon="instellingen"></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
       <nav class="tabs">
@@ -112,7 +113,7 @@
 
     <!-- VANDAAG -->
     <main id="tab-vandaag" class="tab" hidden>
-      <div class="dag-kop"><h2 id="dagTitel"></h2><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
+      <div class="dag-kop"><h2 id="dagTitel"></h2><a id="dagDoen" class="btn ghost" href="#instellingen/doen" hidden></a><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
       <section data-blok="snel">
       <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <div id="snelUitleg" class="files-busy" hidden></div>
@@ -315,9 +316,9 @@
 
     <!-- INSTELLINGEN -->
     <main id="tab-instellingen" class="tab settings" hidden>
-      <!-- De lijst onder Meer (in app.js: renderMeer). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
-      <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i>Meer</a>
-      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></section>
+      <!-- De lijst onder Meer (features/menu.js). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
+      <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i><span></span></a>
+      <section class="settings-sec meer menu" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mail</a>

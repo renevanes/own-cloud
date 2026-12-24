@@ -7,7 +7,7 @@ test.beforeEach(async ({ request, page }) => {
 test("bewaking op de telefoon: kort scherm, verloop, onderbrekingen en opnieuw starten na een vraag", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#instellingen/bewaking"]').click();
+  await page.locator('[data-tab="instellingen"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/mijncloud"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/bewaking"]').click();
   const root = page.locator('.settings-sec[data-sec="bewaking"]');
   await expect(root.locator('[role="meter"]')).toHaveCount(3); await expect(root.locator(".meer-status")).toBeVisible();
   expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.25);

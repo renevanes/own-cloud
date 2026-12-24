@@ -88,7 +88,7 @@ export function waarschuw(userId: number, onderwerp: string, wat: string, now = 
     const taal = taalVoor(userId), zeg = (s: string) => vertaalBericht(taal, s);
     onderwerp = zeg(onderwerp); wat = zeg(wat);
     const tijd = new Date(now).toLocaleString(streek(taal), { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
-    const raw = await compose({ to: [user.address], subject: onderwerp, text: zeg(`${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, Instellingen, Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`) + "\n" } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
+    const raw = await compose({ to: [user.address], subject: onderwerp, text: zeg(`${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, tik op je naam, open Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`) + "\n" } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
     if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid", vertaald: true }, now); mailEvents.emit("new", [userId]); }
   })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
 }

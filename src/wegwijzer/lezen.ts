@@ -171,6 +171,13 @@ export class Lezer {
     return GAT;
   }
 
+  /** Een `export const` die alleen gegevens is (web/shared/menu.js), als gewone waarde. */
+  gegevens(bestand: string, naam: string): any {
+    const uit = (n: Knoop | undefined): unknown => n?.type === "ObjectExpression" ? Object.fromEntries(n.properties.map((p: Knoop) => [p.key.name ?? p.key.value, uit(p.value)]))
+      : n?.type === "ArrayExpression" ? n.elements.map(uit) : n?.type === "TemplateLiteral" ? n.quasis[0].value.cooked : n?.value;
+    return uit(this.module(bestand)?.namen.get(naam)?.[0]?.waarde);
+  }
+
   /** Alle plekken in een bestand waar een scherm wordt getekend: de HTML, en het onderdeel of het id waar die in komt. */
   schermen(bestand: string): { id?: string; sectie?: string; naam?: string; html: string }[] {
     const m = this.module(bestand); if (!m) return [];

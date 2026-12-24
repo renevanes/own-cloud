@@ -1,7 +1,7 @@
 // Eigen Cloud — webclient (geen build-stap nodig)
 import { europeMap, MAP_CSS } from "/shared/europe.js";
 import { createFeatures } from "./features/index.js";
-import { tekenGezondheid, watErIs } from "./features/gezondheid.js";
+import { tekenGezondheid } from "./features/gezondheid.js";
 import { foldSections, foldFieldsets, oneOpen, phoneScreen } from "./features/fold.js";
 import { periodOptions, mapNaam } from "./features/kopie.js";
 import { vangSchermfouten } from "./features/fouten.js";
@@ -71,7 +71,8 @@ const features = createFeatures({ api, esc, datum: fmtDate, me: () => me, opener
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
 }, openAlbum: (id) => showAlbum(id), photosChanged: () => verversFotos(), ververs: { mail: verversMail, agenda: verversAgenda, fotos: verversFotos }, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
-  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
+  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop,
+  gezond: () => healthData, logUit: () => $("#logout").click(), klapTelefoon: (deel) => { phoneFold.open = deel; } });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -215,7 +216,7 @@ function switchTab(target) {
   }
   features.verversen.open(tab);
   if (tab === "instellingen") showSettings(sub || "meer");
-  features.bovenbalk.open(tab);
+  features.bovenbalk.open(tab); features.menu.tandwiel(tab);
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#belKnop").classList.toggle("active", tab === "meldingen");
   $("#assistentKnop").classList.toggle("active", tab === "assistent");
@@ -1024,108 +1025,11 @@ async function refreshHealthBanner(fresh = false) {
     b.className = "health-banner fail";
     b.innerHTML = `<span>${summary.fail === 1 ? "Er is één probleem" : `Er zijn ${summary.fail} problemen`} met je cloud.</span><a href="#instellingen/gezondheid">Bekijken en oplossen</a>`;
   } else b.hidden = true;
-  if (!$("#tab-instellingen").hidden) { renderHealth(); if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer(); }
+  if (!$("#tab-instellingen").hidden) { renderHealth(); features.menu.bij(); }
 }
 
-// ═════════════ MEER ═════════════
-/**
- * Meer: alles wat niet Mail, Agenda of Foto's is, in één lijst met groepen. Wat je zelden nodig hebt staat
- * dichtgeklapt onder Geavanceerd. Elke regel opent een onderdeel (met "‹ Meer" terug) of een scherm van de app.
- */
-const meerFold = { open: "Je cloud" }, phoneFold = { open: null }; // welk blok open staat, op Meer en bij Telefoon
-function renderMeer() {
-  const owner = isOwner(), app = !!phone;
-  const has = (id) => !!$(`.settings-sec[data-sec="${id}"]`);
-  const row = (label, opts = {}) => {
-    const tag = opts.act ? "button" : "a";
-    const attr = opts.act ? `type="button" data-act="${opts.act}"` : `href="${opts.href}"${opts.part ? ` data-part="${esc(opts.part)}"` : ""}`;
-    return `<li><${tag} ${attr} class="meer-row">${opts.icon ? `<span class="tegel">${icoon(opts.icon)}</span>` : ""}<span class="grow">${esc(label)}${opts.sub ? `<small>${esc(opts.sub)}</small>` : ""}</span>${opts.value ? `<span class="val">${esc(opts.value)}</span>` : ""}${icoon("rechts", "chev")}</${tag}></li>`;
-  };
-  // Op de telefoon klapt elke groep uit; er staat er één open, zodat de lijst op één scherm past.
-  const group = (title, rows) => {
-    const list = rows.filter(Boolean).join("");
-    if (!list) return "";
-    return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
-  };
-  const SEC_ICON = { meldingen: "bel", fotozoeken: "zoek", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", overzetten: "taken", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", profiel: "aanuit", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "aanuit", opslaggebruik: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
-  const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
-  let status = "";
-  if (owner) {
-    const sm = healthData?.summary, mis = (healthData?.checks ?? []).filter((c) => c.status === "fail" || c.status === "warn").map((c) => c.title);
-    const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
-    const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? watErIs(sm) : "Alles werkt goed";
-    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>${esc(mis.length && mis.length < 3 ? mis.join(", ") : "Mail, agenda, foto's, bestanden, back-ups en servers")}</small></span>${icoon("rechts", "chev")}</a>`;
-  }
-  let p = {};
-  if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
-  const onOff = (on) => (on ? "Aan" : "Uit");
-  const name = me?.name || me?.address || "";
-  $("#meerList").innerHTML = `
-    <a class="meer-me" href="#instellingen/account"><span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(name)}</b><small>Je account</small></span>${icoon("rechts", "chev")}</a>
-    ${status}
-    ${group(app ? "Op deze telefoon" : "Op je telefoon", app ? [
-      row("Foto-back-up", { icon: "foto", href: "#instellingen/telefoon", part: "Foto's en video's", value: onOff(p.backup?.photos) }),
-      row("Agenda en contacten in je telefoon", { icon: "agenda", href: "#instellingen/telefoon", part: "Agenda", value: onOff(p.calendar?.on || p.contacts?.on) }),
-      row("Meldingen en updates", { icon: "bel", href: "#instellingen/telefoon", part: "Meldingen", value: onOff(p.notify?.all ?? p.notify?.mail) }),
-      typeof phone.openOnPhone === "function" ? row("Google-agenda en foto's op deze telefoon", { icon: "telefoon", act: "onphone" }) : "",
-      typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
-    ] : [sec("telefoon", "App en agenda op je telefoon")])}
-    ${group("Je cloud", [
-      ...features.indeling.onderMeer().map((k) => row(k.naam, { icon: k.icoon, href: `#${k.id}` })),
-      row("Assistent", { icon: "assistent", href: "#assistent", sub: "Je eigen AI" }),
-      row("Taken", { icon: "taken", href: "#taken" }),
-      row("Notities", { icon: "notitie", href: "#notities" }),
-      row("Contacten", { icon: "contacten", href: "#contacten" }),
-      row("Kluis", { icon: "slot", href: "/kluis/", sub: "Bestanden en notities die alleen jij kunt openen" }),
-      has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
-      sec("overzetten", "Wat mist er nog?", "Wat er binnen is en wat je nog kunt doen"),
-      sec("mailstart", "Mail starten of verhuizen", "Nieuw adres, oude mail erbij of overstappen"),
-      sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
-      owner ? sec("gebruikers", "Gebruikers") : "",
-      sec("opslaggebruik", "Opslag", "Waar de ruimte aan opgaat, en opruimen"),
-      sec("fotozoeken", "Foto's zoeken op inhoud", "Zoeken op wat je op een foto ziet"),
-      owner ? sec("bewaking", "Bewaking en beheer", "Drukte, onderbrekingen en onderhoud") : "",
-      me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
-      owner ? sec("clouds", "Mijn clouds", "Welke je gebruikt en hoe je er een instelt") : "",
-      owner ? sec("profiel", "Profiel", "Zuinig, behoudend of extra veilig") : "",
-      owner ? sec("soevereiniteit", "Soevereiniteit", "Wie macht heeft over je cloud") : "",
-      owner && !$('[data-tab="nodes"]').hidden ? row("Waar draait je cloud", { icon: "kaart", href: "#nodes" }) : "",
-      app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
-      app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
-    ])}
-    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, telefoon, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio"), sec("indeling", "Indeling", "Knoppen, Vandaag en beginscherm")])}
-    <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
-      ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
-      ${owner ? sec("gmail", "Gmail koppelen") : ""}
-      ${owner ? sec("mailkopie", "Andere mail kopiëren", "Microsoft, iCloud, KPN, Ziggo en meer") : ""}
-      ${owner ? sec("opslag", "Limieten en spamcontrole") : ""}
-      ${sec("tijdmachine", "Tijdmachine")}
-      ${has("fouten") ? row("Foutlogboek", { icon: "fout", href: "#instellingen/fouten", sub: "Wanneer de app vastliep", value: foutenNieuw ? `${foutenNieuw} nieuw` : "" }) : ""}
-      ${sec("offline", "Offline op dit apparaat")}
-      ${sec("gegevens", "Je gegevens meenemen")}
-    </ul></details>
-    <p class="meer-out"><button type="button" class="ghost danger" data-act="logout">${icoon("uit")}Uitloggen</button></p>`;
-  if (phoneScreen()) oneOpen($$("#meerList details"), meerFold); else if (foutenNieuw) $("#meerMore").open = true;
-  $("#meerList").onclick = (e) => {
-    const part = e.target.closest("[data-part]")?.dataset.part;
-    if (part) phoneFold.open = part;
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "logout") $("#logout").click();
-    else if (act === "console") phone.openConsole();
-    else if (act === "onphone") phone.openOnPhone("#fotos");
-    else if (act === "gmail") phone.openGmail();
-  };
-}
-
-// Hoeveel nieuwe fouten er in het foutlogboek staan; de regel onder Geavanceerd laat het zien, en Geavanceerd gaat dan open.
-let foutenNieuw = 0;
-async function telFouten() {
-  const n = await features.fouten.count().catch(() => foutenNieuw);
-  if (n === foutenNieuw) return;
-  if (n > foutenNieuw) meerFold.open = "Geavanceerd";
-  foutenNieuw = n;
-  if (!$('.settings-sec[data-sec="meer"]').hidden) renderMeer();
-}
+// Meer en de lijsten daaronder: features/menu.js, met de indeling in shared/menu.js.
+const phoneFold = { open: null }; // welk blok open staat bij Telefoon
 
 function renderHealth() { if (healthData) tekenGezondheid(healthData, { lijst: $("#healthList"), kop: $("#healthSummary"), esc }); }
 
@@ -1147,13 +1051,14 @@ function foldOnce(sec) {
 
 function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
-  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner")) sec = "meer";
+  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "meer";
   if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "meer";
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
-  // Elk onderdeel heeft bovenaan een weg terug naar Meer (ook de terugknop van Android gaat daarheen).
-  $("#secBack").hidden = sec === "meer";
-  if (sec === "meer") { renderMeer(); telFouten(); const had = features.gezin.invites(); features.gezin.refresh().then(() => { if (features.gezin.invites() !== had && !$('.settings-sec[data-sec="meer"]').hidden) renderMeer(); }); }
+  // Elk onderdeel heeft bovenaan een weg terug naar waar je vandaan kwam, of naar de lijst waar het in staat.
+  features.terug.kop(sec);
+  if (sec === "meer" || sec === "hulp") features.menu.tel();
+  if (sec === "meer") features.gezin.refresh().then(features.menu.bij);
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") loadUploads();
@@ -1755,11 +1660,6 @@ function renderPhone() {
     </div>
     ${features.appslot.blok(i.slot)}
     <div class="phone-block">
-      <h3>Beheer</h3>
-      <p>${i.console ? "Je servers, opslag en back-ups: starten, laten slapen, wakker maken." : "Zelf een Eigen Cloud opzetten bij Hetzner, Scaleway of UpCloud, of deze cloud beheren met je herstelsleutel."}</p>
-      <div class="row-actions"><button class="ghost" id="phoneConsole">Beheer openen</button></div>
-    </div>
-    <div class="phone-block">
       <h3>App</h3>
       <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
@@ -1791,7 +1691,6 @@ function renderPhone() {
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
   $("#phoneMappen")?.addEventListener("click", () => phone.openOnPhone("fotos"));
   box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
-  $("#phoneConsole").onclick = () => phone.openConsole();
   $("#phoneCheck").onclick = (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); };
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
   $("#phoneAllow")?.addEventListener("click", () => phone.allowInstalls());

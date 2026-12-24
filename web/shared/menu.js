@@ -1,0 +1,110 @@
+/**
+ * De indeling van het menu: elk scherm onder Meer, in lagen. Wat je dagelijks gebruikt staat vooraan, beheer een laag dieper en
+ * een cloud starten daar weer onder. web/features/menu.js tekent dit, en src/wegwijzer leest het om te kunnen zeggen waar iets staat.
+ * Dit is alleen gegevens, geen code: een nieuw scherm is één regel bij `regels`, op de plek waar je het zou zoeken.
+ *
+ *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
+ *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
+ *   doe   een handeling (features/menu.js)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder
+ *   deel  welk uitklapblok bij Telefoon open gaat
+ *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
+ */
+export const MENU = {
+  meer: { naam: "Meer", regels: [
+    { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "personen" },
+    { sec: "voorkeuren", naam: "Instellingen", sub: "Meldingen, telefoon en weergave", icoon: "instellingen" },
+    { sec: "mijncloud", naam: "Mijn cloud", sub: "Kosten, mensen, servers en back-ups", icoon: "wolk", als: ["eigenaar"] },
+    { doe: "dienst", naam: "Mijn dienst", sub: "Klanten, hulpvragen en geld", icoon: "bedrijf", als: ["app", "aanbieder"] },
+    { sec: "hulp", naam: "Hulp", sub: "Uitleg en vragen", icoon: "hulp" },
+  ] },
+  ik: { naam: "Jouw account", onder: "meer", regels: [
+    { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
+    { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
+    { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
+    { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
+    { doe: "uit", naam: "Uitloggen", icoon: "uit" },
+  ] },
+  voorkeuren: { naam: "Instellingen", onder: "meer", uitleg: "Zoek je iets van Mail, Agenda of Foto's? Tik daar op het tandwiel.", regels: [
+    { sec: "meldingen", naam: "Meldingen", sub: "Waarvan, waar en wanneer", icoon: "bel" },
+    { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
+    { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },
+    { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
+    { sec: "bewaren", naam: "Opslag en gegevens", sub: "Opruimen, terughalen en meenemen", icoon: "opslag" },
+    { sec: "overstap", naam: "Overstappen", sub: "Alles van Google of een ander hierheen", icoon: "verhuis" },
+  ] },
+  bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
+    { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
+    { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "klok" },
+    { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline" },
+    { sec: "gegevens", naam: "Je gegevens meenemen", sub: "Alles downloaden in één bestand", icoon: "pakket" },
+  ] },
+  overstap: { naam: "Overstappen", onder: "voorkeuren", regels: [
+    { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
+    { sec: "importeren", naam: "Overstappen van Google", sub: "Mail, agenda, contacten en foto's ophalen", icoon: "ophalen" },
+    { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, oude mail erbij of overstappen", icoon: "verhuis" },
+    { sec: "gmail", naam: "Gmail koppelen", icoon: "wissel", als: ["eigenaar"] },
+    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "mail", als: ["eigenaar"] },
+    { doe: "google", naam: "Google-agenda en foto's op deze telefoon", icoon: "telefoon", als: ["app"] },
+    { doe: "gmail", naam: "Gmail op deze telefoon", icoon: "mail", als: ["app"] },
+  ] },
+  mijncloud: { naam: "Mijn cloud", onder: "meer", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
+    { sec: "kosten", naam: "Kosten", sub: "Wat je cloud kost, met een budget", icoon: "kosten" },
+    { doe: "abonnement", naam: "Abonnement", sub: "Bundel, betalingen en opzeggen", icoon: "bedrijf", als: ["app", "klant"] },
+    { sec: "mensen", naam: "Mensen", sub: "Wie erin mag en hoeveel ruimte", icoon: "personen" },
+    { sec: "plekken", naam: "Servers en aanbieders", sub: "Waar je cloud draait", icoon: "server" },
+    { sec: "onderhoud", naam: "Back-ups en updates", sub: "Testen, bijwerken en laten slapen", icoon: "herhaal" },
+    { sec: "mail", naam: "Mailadres en verzenden", sub: "Afzender, relay en meldadres", icoon: "mail" },
+    { sec: "bewaking", naam: "Bewaking", sub: "Drukte, onderbrekingen en onderhoud", icoon: "gezond" },
+  ] },
+  mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
+    { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },
+    { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
+  ] },
+  plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [
+    { naar: "nodes", naam: "Waar draait je cloud", sub: "De kaart met je servers", icoon: "kaart", als: ["cluster"] },
+    { sec: "clouds", naam: "Mijn clouds", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "server" },
+    { sec: "profiel", naam: "Profiel", sub: "Zuinig, behoudend of extra veilig", icoon: "weergave" },
+    { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
+  ] },
+  onderhoud: { naam: "Back-ups en updates", onder: "mijncloud", als: ["eigenaar"], regels: [
+    { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
+    { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
+    { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
+    { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, laten slapen en sleutels doe je op je telefoon", icoon: "telefoon", als: ["browser"], ook: true },
+  ] },
+  nieuw: { naam: "Nog een cloud", onder: "mijncloud", uitleg: "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.", regels: [
+    { doe: "andere", naam: "Een andere cloud openen", sub: "Met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },
+    { doe: "starten", naam: "Zelf een cloud starten", sub: "In vier stappen, vanaf deze telefoon", icoon: "plus", als: ["app"] },
+    { doe: "aanbieder", naam: "Aanbieder worden", sub: "Clouds aanbieden aan klanten", icoon: "bedrijf", als: ["app"] },
+    { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },
+  ] },
+  hulp: { naam: "Hulp", onder: "meer", regels: [
+    { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
+    { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
+    { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },
+    { doe: "vraag", naam: "Vraag de eigenaar", sub: "Een berichtje naar wie de cloud beheert", icoon: "schrijf", als: ["lid"] },
+    { doe: "hulpvraag", naam: "Vraag je aanbieder", sub: "Stel een vraag of lees het antwoord", icoon: "schrijf", als: ["app", "klant"] },
+    { doe: "nieuws", naam: "Wat is er nieuw", icoon: "ster", als: ["app"] },
+    { sec: "fouten", naam: "Foutlogboek", sub: "Wanneer de app vastliep", icoon: "fout" },
+    { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },
+  ] },
+  mailkeuzes: { naam: "Instellingen van Mail", tab: "mail", regels: [
+    { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
+    { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, ook samen te gebruiken", icoon: "mail" },
+    { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
+    { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
+    { naar: "mail", klik: "[data-kind=wegwerp]", naam: "Wegwerpadressen", sub: "Een eigen adres per winkel of site", icoon: "label" },
+    { sec: "mailstart", naam: "Oude mail ophalen", sub: "Van je vorige mailadres", icoon: "ophalen", ook: true },
+  ] },
+  agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
+    { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
+    { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
+    { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
+  ] },
+  fotokeuzes: { naam: "Instellingen van Foto's", tab: "fotos", regels: [
+    { sec: "telefoon", deel: "Foto's en video's", naam: "Foto's van je telefoon", sub: "Vanzelf in je cloud zetten", icoon: "telefoon", ook: true },
+    { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
+    { naar: "fotos", klik: "#facesButton", naam: "Personen", sub: "Gezichten herkennen", icoon: "personen" },
+  ] },
+};

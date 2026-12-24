@@ -183,7 +183,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const manualFor = (sub: string, type: string) => expected.filter((r) => r.sub === sub && r.type === type).flatMap((r) => r.values.map((v) => ({ name: fqdn(sub), type, value: v })));
 
   if (!d) {
-    checks.push({ id: "domain", group: "Domein", title: "Eigen domein", status: "fail", detail: "Er is nog geen e-mailadres met een eigen domein ingesteld (Instellingen → Mail)." });
+    checks.push({ id: "domain", group: "Domein", title: "Eigen domein", status: "fail", detail: "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Mailadres en verzenden)." });
   } else {
     // MX
     const mx = await net.resolver.resolveMx(d).catch(() => []);

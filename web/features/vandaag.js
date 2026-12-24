@@ -31,7 +31,7 @@ function alsAfspraak(p) {
  * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
@@ -150,8 +150,8 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
-  return { refresh, ververs: refresh, voegToe, aanpassen, show() { teken(); return refresh(); } };
+  return { refresh, ververs: refresh, voegToe, aanpassen, show() { teken(); void openstaand().bij(); return refresh(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, openstaand: () => delen.doen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };

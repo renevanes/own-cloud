@@ -69,7 +69,7 @@ function formulier(f, doe) {
 }
 
 async function begin() {
-  if (oudeApp) return kaart("slot", "Werk eerst de app bij", `<p class="muted">De kluis zit in de nieuwste versie van de app. Bij Meer, Meldingen en updates kun je meteen bijwerken.</p>${terugKnop}`);
+  if (oudeApp) return kaart("slot", "Werk eerst de app bij", `<p class="muted">De kluis zit in de nieuwste versie van de app. Bij Meer, Instellingen, Telefoon vind je Meldingen en updates; daar kun je meteen bijwerken.</p>${terugKnop}`);
   try { slot = await api("GET", "/api/kluis"); }
   catch (err) {
     if (err.status === 401) return kaart("slot", "Log eerst in", `<p class="muted">Je kluis hoort bij je account in je cloud.</p>${terugKnop}`);

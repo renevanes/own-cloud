@@ -245,7 +245,7 @@ export function authRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req);
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: u.owner || getSetting("cost_show_users") === "1", sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: u.owner || getSetting("cost_show_users") === "1", klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

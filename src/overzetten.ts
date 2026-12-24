@@ -51,6 +51,9 @@ function view(userId: number) {
   return { owner: eigenaar, bronnen: lijst, punten, vrij: vrij(userId) };
 }
 
+/** Hoeveel er nog openstaat, voor de lijst met alles wat nog moet (doen.ts). */
+export const openPunten = (userId: number) => view(userId).punten.filter((p) => !p.af).length;
+
 export function overzettenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Het scherm vraagt dit elke paar seconden; tellen gebeurt alleen als het nodig is, en op de achtergrond. */

@@ -21,6 +21,7 @@ import { timeMachineRoutes } from "./cluster/timemachine.js";
 import { gmailRoutes } from "./gmail/routes.js";
 import { kopieRoutes } from "./mail/kopieRoutes.js";
 import { mailStartRoutes } from "./mail/start.js";
+import { doenRoutes } from "./doen.js";
 import { overzettenRoutes } from "./overzetten.js";
 import { appDistRoutes } from "./appDist.js";
 import { usersRoutes } from "./usersRoutes.js";
@@ -189,6 +190,7 @@ export async function buildApp() {
   await app.register(async (s) => gmailRoutes(s));
   await app.register(async (s) => kopieRoutes(s));
   await app.register(async (s) => mailStartRoutes(s));
+  await app.register(async (s) => doenRoutes(s));
   await app.register(async (s) => overzettenRoutes(s));
   await app.register(async (s) => appDistRoutes(s));
   await app.register(async (s) => usersRoutes(s));

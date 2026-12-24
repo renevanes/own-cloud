@@ -9,7 +9,7 @@ test.beforeEach(async ({ request, page }) => {
 test("kosten op de telefoon: kort scherm, budget, vaste kosten en budget per persoon", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#instellingen/kosten"]').click();
+  await page.locator('[data-tab="instellingen"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/mijncloud"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/kosten"]').click();
   const root = page.locator('.settings-sec[data-sec="kosten"]');
   await expect(root.locator(".kosten-kop")).toContainText("18,00 per maand"); await expect(root.locator(".note")).toContainText("nog 10 dagen");
   expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight <= innerHeight * 1.15)).toBe(true);
