@@ -1,6 +1,6 @@
 /**
- * De taalmodellen op de server: welke er zijn (motor/modellen.json, dezelfde lijst als in de app), welk model de eigenaar
- * koos, en het ophalen daarvan. Een model staat in de gegevensmap van deze server en gaat niet mee in back-ups: het is
+ * De taalmodellen op de server: welke er zijn (motor/modellen.json, dezelfde lijst als in de app; het bestand zelf en wat wat
+ * opvolgt staan in kern/ai-modellen.json, gedeeld met Tools), welk model de eigenaar koos, en het ophalen daarvan. Een model staat in de gegevensmap van deze server en gaat niet mee in back-ups: het is
  * openbaar en altijd opnieuw op te halen. Elk bestand wordt gecontroleerd op zijn SHA-256 voordat het gebruikt wordt.
  */
 import crypto from "node:crypto";
@@ -17,12 +17,28 @@ export interface Model {
   id: string; naam: string; versie: string; uitleg: string; repo: string; commit: string; bestand: string; grootte: number; sha256: string;
   /** MB vrij geheugen om te starten; MB geheugen dat een toestel in totaal hoort te hebben; aantal kernen waarmee het vlot genoeg is. */
   geheugen: number; totaal: number; kernen: number;
+  /** De id van het model waarvan dit de opvolger is. */
+  vervangt: string | null;
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const motorDir = path.resolve(here, "../../motor");
-export const MODELLEN: Model[] = JSON.parse(fs.readFileSync(path.join(motorDir, "modellen.json"), "utf8"));
-const SETTING = "assistent_model", MB = 1024 ** 2, GB = 1024 ** 3;
+
+type Eigen = Pick<Model, "id" | "naam" | "uitleg" | "geheugen" | "totaal" | "kernen"> & { model: string };
+type Kern = Pick<Model, "versie" | "repo" | "commit" | "bestand" | "grootte" | "sha256"> & { sleutel: string; soort: string; vervangt?: string };
+/** Onze keuze uit de gedeelde lijst. Een opvolger die we overslaan telt niet: dan volgt zijn opvolger ons model op. AiModellen.java doet hetzelfde. */
+export function samenvoegen(eigen: Eigen[], kern: Kern[]): Model[] {
+  const zoek = (s: string) => { const k = kern.find((x) => x.sleutel === s && x.soort === "taal"); if (!k) throw new Error(`Onbekend taalmodel: ${s}`); return k; };
+  return eigen.map((e) => {
+    const k = zoek(e.model);
+    let v = k.vervangt; while (v && !eigen.some((x) => x.model === v)) v = zoek(v).vervangt;
+    return { id: e.id, naam: e.naam, versie: k.versie, uitleg: e.uitleg, repo: k.repo, commit: k.commit, bestand: k.bestand, grootte: k.grootte, sha256: k.sha256,
+      geheugen: e.geheugen, totaal: e.totaal, kernen: e.kernen, vervangt: eigen.find((x) => x.model === v)?.id ?? null };
+  });
+}
+const lees = (f: string) => JSON.parse(fs.readFileSync(f, "utf8"));
+export const MODELLEN: Model[] = samenvoegen(lees(path.join(motorDir, "modellen.json")), lees(path.join(motorDir, "../kern/ai-modellen.json")));
+const SETTING = "assistent_model", VORIGE = "assistent_model_vorige", MB = 1024 ** 2, GB = 1024 ** 3;
 /** Zoveel ruimte blijft er altijd over voor mail, foto's en back-ups. */
 const VRIJ_HOUDEN = 3 * GB;
 
@@ -31,6 +47,10 @@ export const modelPad = (m: Model) => path.join(map(), `${m.id}-${m.sha256.slice
 export const gekozen = (): Model | null => MODELLEN.find((m) => m.id === getSetting(SETTING)) ?? null;
 // Alleen een gecontroleerd bestand krijgt deze naam, dus de grootte nakijken is genoeg.
 export const klaar = (m: Model) => { try { return fs.statSync(modelPad(m)).size === m.grootte; } catch { return false; } };
+
+const vorige = (): Model | null => MODELLEN.find((m) => m.id === getSetting(VORIGE)) ?? null;
+/** Het model dat nu antwoordt: het gekozen model, of het vorige zolang het gekozen model nog niet klaarstaat. */
+export const inGebruik = (): Model | null => { const m = gekozen(), v = m && vorige(); return m && klaar(m) ? m : v && klaar(v) ? v : null; };
 
 /** Vrij en totaal geheugen in MB. MemAvailable telt mee wat Linux zo nodig vrijmaakt; os.freemem() doet dat niet overal. */
 export function geheugen() {
@@ -41,8 +61,14 @@ export function geheugen() {
 }
 const kernen = () => os.availableParallelism();
 export const past = (m: Model, totaal = geheugen().totaal) => totaal >= m.totaal;
+/** De nieuwste opvolger van een model die op deze server past, of null. */
+export function opvolger(m: Model, totaal = geheugen().totaal): Model | null {
+  let uit: Model | null = null;
+  for (let v = MODELLEN.find((x) => x.vervangt === m.id); v; v = MODELLEN.find((x) => x.vervangt === v!.id)) if (past(v, totaal)) uit = v;
+  return uit;
+}
 /** Het grootste model dat bij deze server past en er niet te traag op is. */
-export const aanrader = (totaal = geheugen().totaal, k = kernen()): Model | null => MODELLEN.filter((m) => past(m, totaal) && k >= m.kernen).at(-1) ?? null;
+export const aanrader = (totaal = geheugen().totaal, k = kernen()): Model | null => MODELLEN.filter((m) => past(m, totaal) && k >= m.kernen && !opvolger(m, totaal)).at(-1) ?? null;
 
 // ───────── Ophalen ─────────
 let bezig: { id: string; stop: AbortController; bytes: number; controle: boolean } | null = null;
@@ -58,11 +84,12 @@ export function stand() {
   return { stand: "ophalen" as const, deel: 0, controle: false };
 }
 
-/** Alles weg wat niet bij het gekozen model hoort. */
-function opruimen(houd: Model | null) {
+/** Alles weg wat niet bij deze modellen hoort. */
+function opruimen(houd: Model[]) {
   let namen: string[] = [];
   try { namen = fs.readdirSync(map()); } catch { return; }
-  for (const n of namen) if (!houd || (n !== path.basename(modelPad(houd)) && n !== `${path.basename(modelPad(houd))}.deel`)) fs.rmSync(path.join(map(), n), { force: true });
+  const goed = new Set(houd.flatMap((m) => [path.basename(modelPad(m)), `${path.basename(modelPad(m))}.deel`]));
+  for (const n of namen) if (!goed.has(n)) fs.rmSync(path.join(map(), n), { force: true });
 }
 
 export function kiesModel(id: string | null) {
@@ -71,6 +98,8 @@ export function kiesModel(id: string | null) {
   if (m && !past(m)) throw Object.assign(new Error("Dit model is te groot voor deze server"), { statusCode: 409 });
   if (bezig && bezig.id !== m?.id) bezig.stop.abort();
   fout = null;
+  const nu = inGebruik();
+  setSetting(VORIGE, m && nu && nu.id !== m.id ? nu.id : "");
   setSetting(SETTING, m?.id ?? "");
 }
 
@@ -82,7 +111,7 @@ async function haalOp(m: Model, taak: NonNullable<typeof bezig>) {
   let al = 0; try { al = fs.statSync(deel).size; } catch { /* nog niets */ }
   if (al > m.grootte) { fs.rmSync(deel); al = 0; }
   const schijf = fs.statfsSync(map());
-  if (schijf.bavail * schijf.bsize < m.grootte - al + VRIJ_HOUDEN) throw new Error("Er is te weinig ruimte op de server voor dit model");
+  if (schijf.bavail * schijf.bsize < m.grootte - al + VRIJ_HOUDEN) throw new Error(inGebruik() ? "Er is te weinig ruimte op de server om dit model naast het oude te zetten. Verwijder eerst het oude." : "Er is te weinig ruimte op de server voor dit model");
   if (al < m.grootte) {
     // Geen eigen gegevens in dit verzoek: alleen welk openbaar bestand we willen.
     const r = await fetch(bron(m), { headers: al ? { Range: `bytes=${al}-` } : {}, signal: taak.stop.signal });
@@ -113,7 +142,7 @@ async function haalOp(m: Model, taak: NonNullable<typeof bezig>) {
 export async function drainModel(nu = Date.now()) {
   if (bezig) return;
   const m = runtime.isLeader() ? gekozen() : null;
-  opruimen(m);
+  opruimen([m, inGebruik()].filter((x) => !!x));
   if (!m || klaar(m) || (fout?.id === m.id && nu - fout.op < OPNIEUW)) return;
   const taak = (bezig = { id: m.id, stop: new AbortController(), bytes: 0, controle: false });
   try { await haalOp(m, taak); fout = null; }

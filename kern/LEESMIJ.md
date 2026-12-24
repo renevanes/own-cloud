@@ -11,6 +11,7 @@ repository kan worden, of dat een andere app hem kan overnemen.
 - `tests/jvm/nl/rene/kern/`: Java-tests van de kern (`tests/run-jvm.sh` draait ze mee).
 - `web/script/*.js`, `web/*.css`, `web/vooraf.html`: interface (zie "Weergave" hieronder). In `web/src/volgorde.txt` van de app staan ze als `kern:script/…`;
   `tools/web-samenvoegen.py` zet ze op die plek in `web/index.html` en vult `__KERN_VERSIE__` in.
+- `ai-modellen.json`: de AI-modellen van alle apps; zie "AI-modellen" hieronder.
 - `WIJZIGINGEN.md`: wat er per versie van de kern veranderde.
 
 ## De regel: de kern kent de app niet
@@ -123,6 +124,18 @@ Keuze van Rene (21-12-2026): de techniek onder de weergave delen, maar elke app 
   `MAX_TEKST`, `MAX_SAMEN`, dims 32–1024. Foutcodes (`GEEN_AANBIEDER`, `GEWEIGERD`, `UIT`, `GEEN_MODEL`, `BEZIG` (de
   aanbieder gebruikt het model zelf: later opnieuw), `ONGELDIG`, `HOOFDDRAAD`, `MISLUKT`): de tekst maakt de app.
   De aanbieder roept `toestaan` vóór `aanbieden` aan: tot dan wacht een vraag hooguit 5 seconden. Tools biedt zijn zoekmodel aan (`EmbedVoorApps`).
+
+## AI-modellen: één lijst voor alle apps (sinds 2.10.0)
+Keuze van Rene (24-12-2026): welk bestand bij een AI-model hoort en of er iets nieuwers is, houden we op één plek bij.
+- `ai-modellen.json`: per model `sleutel`, `versie`, `soort` (`taal` of `zoek`), `repo`, `commit`, `bestand`, `grootte`,
+  `sha256` en eventueel `vervangt` (de sleutel van het model waarvan dit de opvolger is). Naam, uitleg, eigen id en hoeveel
+  geheugen het vraagt, horen bij de app; die verwijst met de sleutel. Een app hoeft niet elk model aan te bieden.
+- `hulp/ai_modellen.py lijst` controleert de lijst zonder netwerk; `nieuwer` zoekt op Hugging Face naar nieuwere modellen van
+  dezelfde maker in ongeveer dezelfde grootte. Het wekelijkse onderhoud van Tools draait dat voor alle apps; een andere app
+  bouwt die controle dus niet na, maar krijgt een nieuw model met een nieuwe kopie van de kern.
+- Een nieuw model overnemen (na overleg met Rene): een nieuwe regel met een eigen sleutel en `vervangt`, `VERSION` omhoog.
+  Nooit het bestand van een bestaande sleutel wijzigen: telefoons en servers die het hebben, zouden hun model kwijt zijn.
+- Tools maakt er bij het bouwen `AiLijst.java` van (`tools/ai-lijst.py`); Eigen Cloud leest de JSON (vanaf zijn kopie van kern 2.10.0).
 
 ## Versie bijhouden
 - Patch: een fout opgelost, niets anders voor de app. Minor: iets bij, de app hoeft niets. Hoofd: de app moet iets

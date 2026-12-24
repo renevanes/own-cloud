@@ -1,0 +1,46 @@
+/* De kop bovenaan elk scherm (features/bovenbalk.js), en de versie en het bijwerken onderaan (features/bijwerken.js). */
+.bovenbalk { display: none; }
+.versie { min-height: 0; padding: 4px 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 400; line-height: 1.35; }
+.versie b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.versie span + span::before { content: "· "; }
+button.versie { cursor: pointer; }
+button.versie:hover { color: var(--text); background: none; }
+.versie.nieuw::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
+.versie-login { margin: 0; text-align: center; }
+.versie-voet { margin: 10px 0 0; text-align: center; }
+.versie-voet .versie { min-height: 40px; padding: 4px 14px; }
+.versie-balk { flex: none; width: 100%; margin: -10px 0; text-align: center; font-size: 11px; }
+.versie-balk.nieuw { color: var(--accent); }
+.versie-balk.nieuw::after { content: none; }
+.versie-balk span { display: block; }
+.versie-balk span + span::before { content: none; }
+
+.bijwerk-balk { grid-column: 2; grid-row: 4; display: grid; gap: 6px; margin: 0 12px 12px 0; padding: 6px 6px 6px 16px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.bijwerk-balk[hidden] { display: none; }
+.bijwerk-balk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; }
+.bijwerk-balk small { color: var(--muted); }
+.bijwerk-balk button { min-height: 36px; padding: 4px 14px; }
+.bijwerk-balk .icoonknop { width: 36px; padding: 0; color: var(--muted); }
+.bijwerk-balk progress { flex-basis: 100%; height: 6px; margin-right: 10px; accent-color: var(--accent); }
+
+@media (max-width: 900px) {
+  .bovenbalk { display: flex; align-items: center; gap: 0; flex: none; padding: env(safe-area-inset-top) 6px 0 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  #schermTitel { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 650; line-height: 1.3; letter-spacing: -.02em; }
+  #kopTerug { display: grid; place-items: center; width: 40px; min-height: 48px; margin-left: -14px; color: var(--accent); }
+  #kopTerug[hidden] { display: none; }
+  .bovenbalk .zoek-knop { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; padding: 0; color: var(--muted); }
+  .bovenbalk .zoek-knop .ic { width: 21px; height: 21px; }
+  .bovenbalk .zoek-knop.active { color: var(--accent); }
+  /* Wat al in de kop staat, niet nog eens op het scherm. Schermlezers en "wijs aan" vinden het nog wel. */
+  .tab h2.dubbel { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .files-head:has(> h2.dubbel):not(#tab-taken *)::before { content: ""; flex: 1; }
+  #secBack { display: none; }
+
+  /* Direct boven de knoppen, zodat de strook binnen bereik is en nooit iets bovenaan verschuift. */
+  .bijwerk-balk { order: 9; flex: none; margin: 0; padding: 4px 6px 4px 16px; border-radius: 0; }
+  .bijwerk-balk > div > span { flex: 1; }
+  #app:is(:has(> #tab-mail.reading:not([hidden])), :has(> #tab-notities.reading:not([hidden]))) > .bijwerk-balk { display: none; }
+  body:has(#bijwerkBalk:not([hidden])) :is(#aiZweef, #melding) { translate: 0 -46px; }
+  body:has(#bijwerkBalk progress) :is(#aiZweef, #melding) { translate: 0 -72px; }
+  body:has(#tab-mail.reading:not([hidden]), #tab-notities.reading:not([hidden]), #aiPaneel:not([hidden])) :is(#aiZweef, #melding) { translate: none; }
+}

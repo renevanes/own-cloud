@@ -1,0 +1,27 @@
+/**
+ * De kop bovenaan elk scherm op de telefoon: links waar je bent, rechts verversen, zoeken en meldingen. De titel is de naam
+ * van de knop in de balk, en bij Instellingen het kopje van het onderdeel. Staat dezelfde titel nog eens op het scherm zelf,
+ * dan krijgt die de klasse `dubbel` en is hij op de telefoon niet te zien (shared/bovenbalk.css).
+ */
+function maak() {
+  const $ = (s) => document.querySelector(s), titel = $("#schermTitel"), terug = $("#kopTerug"), instellingen = $("#tab-instellingen");
+  const tekst = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
+  let tab = null;
+
+  function bij() {
+    if (!tab) return;
+    const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = !!sec && sec.dataset.sec !== "meer";
+    const kop = diep ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : $(`#tab-${tab}`).querySelector(":scope > h2, .files-head h2");
+    const naam = diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tekst($(`.tabs [data-tab="${tab}"] span`));
+    if (titel.textContent !== naam) titel.textContent = naam;
+    kop?.classList.toggle("dubbel", tekst(kop) === naam);
+    terug.hidden = !diep;
+  }
+  // Een onderdeel tekent zijn kopje soms pas later, en in een map of de prullenbak verandert het.
+  const kijker = new MutationObserver(bij);
+  for (const el of [instellingen, $("#filesTitle"), $("#notesTitle")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
+
+  return { open(naam) { tab = naam; bij(); } };
+}
+
+export const onderdeel = { maak };

@@ -5,6 +5,7 @@ import { integer, list, object, string } from "../apiContract.js";
 import { OWNER_ID } from "../users.js";
 import { vapidPublicKey } from "../push.js";
 import { checkZone } from "../taken/store.js";
+import { telefoonGezien } from "./bereik.js";
 import { blocked, meld, OPEN_SQL, type Rij } from "./index.js";
 import { bewaar, keuze, lees, STANDAARD, stilOp, type Instellingen } from "./instellingen.js";
 import { toenSql } from "./rondes.js";
@@ -103,6 +104,7 @@ export function meldingRoutes(app: FastifyInstance) {
   /** Wat dit toestel nog niet liet zien. Zonder `na` (een nieuw toestel) alleen vanaf waar het begint. `open` = wat nog mag blijven staan. */
   const voor = (doel: "telefoon" | "computer") => async (req: { query: unknown }) => {
     const me = uid(req as never), i = lees(me), { na } = req.query as { na?: number };
+    if (doel === "telefoon" && na !== undefined) telefoonGezien(me); // zonder `na` staan ze op die telefoon uit
     const waar = `m.user_id = ? AND m.${doel} = 1 AND ${OPEN_SQL}${doel === "telefoon" ? " AND m.wekker = 0" : ""}`;
     const rijen = na === undefined ? [] : db.prepare(`SELECT m.* FROM meldingen m WHERE ${waar} AND m.id > ? AND m.gemaakt > ? ORDER BY m.id DESC LIMIT 20`).all(me, na, Date.now() - DAY) as Rij[];
     const storing = soort("cloud.storing")!, s = keuze(i, storing);

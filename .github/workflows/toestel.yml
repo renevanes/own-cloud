@@ -8,6 +8,7 @@ on:
     paths:
       - android/app/**
       - kern/java/**
+      - kern/ai-modellen.json
       - motor/**
       - test/toestel/**
       - .github/workflows/toestel.yml

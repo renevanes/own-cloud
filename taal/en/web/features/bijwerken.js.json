@@ -7,7 +7,8 @@
  "De nieuwe app wordt geïnstalleerd. De app sluit zo even.": "The new app is being installed. The app will close in a moment.",
  "Je cloud wordt bijgewerkt. Een scherm kan zo even niet laden.": "Your cloud is being updated. A screen may briefly fail to load.",
  "Je cloud start opnieuw op met de nieuwe versie. Dat duurt meestal een minuut.": "Your cloud is restarting with the new version. This usually takes a minute.",
- "Je cloud is bijgewerkt naar versie {0}.": "Your cloud has been updated to version {0}.",
  "Nu verder": "Continue now",
- "Voortgang van het bijwerken": "Update progress"
+ "Voortgang van het bijwerken": "Update progress",
+ "Android vraagt één keer om toestemming.": "Android asks for permission once.",
+ "Versie {0} staat klaar.{1}": "Version {0} is ready.{1}"
 }

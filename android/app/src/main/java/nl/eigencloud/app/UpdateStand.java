@@ -1,7 +1,7 @@
 package nl.eigencloud.app;
 
 /**
- * Hoe ver het bijwerken van de app is, voor de melding op de telefoon en de balk in de app (web/features/bijwerken.js).
+ * Hoe ver het bijwerken van de app is, voor de melding op de telefoon en de strook in de app (web/features/bijwerken.js).
  * Zonder Android-klassen, zodat het te testen is (UpdateStandTest).
  */
 final class UpdateStand {
