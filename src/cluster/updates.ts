@@ -287,6 +287,10 @@ function versionOf(svc: ClusterService, n: NodeRow) {
   return n.id === svc.self.id ? VERSION() : nodeInfos(svc)[n.id]?.version;
 }
 
+/** De server die je als hoofdcloud koos ('Hoofdcloud maken', of bij het aanzetten van de reserve), als die er is. */
+export const HOOFD = "cluster_hoofd";
+const vasteHoofd = (svc: ClusterService) => svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id === svc.getSetting(HOOFD));
+
 export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
@@ -310,6 +314,14 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
       break;
     }
     if (!queue.length) {
+      // Bijwerken geeft de leiding door; daarna gaat hij terug naar de server die je als hoofdcloud koos. Lukt dat niet, dan is dat geen fout.
+      const thuis = vasteHoofd(svc), keer = Number(s.terug ?? 0);
+      if (thuis && thuis.id !== svc.self.id && keer < 3) {
+        svc.event("update", "Je hoofdcloud neemt de leiding weer over");
+        svc.db!.prepare("UPDATE cluster_jobs SET state = ? WHERE type = 'update' AND status = 'running'").run(JSON.stringify({ ...s, queue, terug: keer + 1 }));
+        await svc.raft.transferTo(thuis.id);
+        return { state: { ...s, queue, terug: keer + 1 } };
+      }
       setSetting(svc, "update_announced", "");
       svc.event("update", `Alle servers draaien nu versie ${p.version}`);
       return { done: true, state: { ...s, queue, current: null } };

@@ -6,6 +6,7 @@
 import { lastSeq } from "./changelog.js";
 import type { ClusterConfig, Policy } from "./config.js";
 import type { ClusterService } from "./service.js";
+import { HOOFD } from "./updates.js";
 
 export interface ReserveOpdracht {
   providers: ClusterConfig["providers"];
@@ -26,6 +27,10 @@ export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
   const policy = { ...JSON.parse(svc.getSetting("cluster_policy") ?? "{}"), autoHeal: true, minDataNodes: o.policy.minDataNodes, witnesses: o.policy.witnesses, placement: o.policy.placement, autoReplaceAfterMin: o.policy.autoReplaceAfterMin };
   if (JSON.stringify(policy) !== svc.getSetting("cluster_policy")) svc.setSettingRaw("cluster_policy", JSON.stringify(policy));
   if (o.size) svc.db.prepare("UPDATE nodes SET size = ?, updated = ? WHERE id = ? AND size IS NOT ?").run(o.size, Date.now(), svc.self.id, o.size);
+
+  // De eerste plek is de hoofdcloud, tenzij je zelf een andere koos.
+  const [eerste] = o.policy.placement, hoofd = svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.provider === eerste?.provider && n.region === eerste.region);
+  if (hoofd && !svc.getSetting(HOOFD)) svc.setSettingRaw(HOOFD, hoofd.id);
 
   const nodes = svc.nodes("status IN ('provisioning','syncing','ready')"), laatste = lastSeq(svc.db);
   const bij = (id: string) => id === svc.self.id || (svc.raft.peers.get(id)?.ackSeq ?? -1) >= laatste;

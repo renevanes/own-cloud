@@ -93,13 +93,15 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
   await t.test("nu bijwerken: één voor één, leider als laatste", async () => {
     const before = await status();
     const oldLeader = before.leader;
+    assert.equal((await anyApi("/api/cluster/hoofd", { method: "POST", body: { nodeId: oldLeader } })).status, 200);
     const r = await anyApi("/api/cluster/update", { method: "POST", body: { now: true } });
     assert.equal(r.status, 200, r.text);
     const st = await waitFor("alles op 1.0.0.2", async () => {
       const s = await status().catch(() => null);
       return s && Object.values(s.update.nodes).length === 3 && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && s.jobs.find((j: any) => j.type === "update")?.status === "done" && s;
     }, 240_000, 2000);
-    assert.notEqual(st.leader, oldLeader, "leiding is overgedragen om de oude leider bij te werken");
+    assert.ok(st.events.some((e: any) => /^Leiding naar/.test(e.message)), "leiding is overgedragen om de oude leider bij te werken");
+    assert.equal(st.leader, oldLeader, "en daarna terug naar de gekozen hoofdcloud");
     assert.equal(st.nodes.filter((n: any) => n.status === "ready").length, 3, "geen server vervangen: op de plek zelf bijgewerkt");
     const msgs = st.events.map((e: any) => e.message).reverse();
     const order = msgs.filter((m: string) => /draait nu versie 1\.0\.0\.2/.test(m)).map((m: string) => m.split(" ")[0]);
