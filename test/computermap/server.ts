@@ -10,6 +10,8 @@ import path from "node:path";
 const dir = process.env.PROEF_DIR!, poort = Number(process.env.PROEF_POORT ?? 8443);
 process.env.DATA_DIR = path.join(dir, "data"); process.env.NODE_ENV = "test";
 process.env.MAIL_FROM = "rene@map.test"; process.env.MAIL_DOMAINS = "map.test";
+// De cloud zelf draait altijd op Linux. Alleen in deze proef staat hij op Windows, en daar bestaat dit bewaarbevel niet voor een leesbestand of map.
+if (process.platform === "win32") fs.fsyncSync = () => {};
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
 const { db } = await import("../../src/db.js");
