@@ -49,6 +49,7 @@ herstellen terugzetten terughalen restore tijdmachine
 opslag ruimte schijfruimte geheugen limiet quota storage
 gebruiker gebruikers gezinslid familielid lid user account
 gezin familie family
+ontbreekt mist missen ontbrekend missing
 verhuizen overstappen migreren overzetten importeren import overhalen
 exporteren export downloaden meenemen
 handtekening signature ondertekening

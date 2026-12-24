@@ -1042,7 +1042,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", profiel: "aanuit", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", overzetten: "taken", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", profiel: "aanuit", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -1073,6 +1073,7 @@ function renderMeer() {
       row("Contacten", { icon: "contacten", href: "#contacten" }),
       row("Kluis", { icon: "slot", href: "/kluis/", sub: "Bestanden en notities die alleen jij kunt openen" }),
       has("delen") ? row("Delen met familie", { icon: "delen", href: "#instellingen/delen", value: features.gezin.invites() ? `${features.gezin.invites()} nieuw` : "" }) : "",
+      sec("overzetten", "Wat mist er nog?", "Wat er binnen is en wat je nog kunt doen"),
       sec("mailstart", "Mail starten of verhuizen", "Nieuw adres, oude mail erbij of overstappen"),
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
@@ -1445,6 +1446,7 @@ function renderGmailStatus() {
       <div><b>${esc(when(s.lastOk))}</b>laatst gelukt</div>
     </div>
     ${init ? `<div class="initial"><span>Eerste keer ophalen: ${nf(init.done)} van ${nf(init.total)} berichten</span><span class="bar"><i style="width:${Math.floor((init.done / init.total) * 100)}%"></i></span><small class="muted">De nieuwste mail komt eerst. Dit gaat door, ook als je deze pagina sluit.</small></div>` : ""}
+    ${gmail.mode === "naast" ? '<a href="#instellingen/overzetten">Wat mist er nog?</a>' : ""}
     ${s.error ? `<p class="form-msg err">${esc(s.error)}</p>` : ""}`;
 }
 

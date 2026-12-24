@@ -152,6 +152,9 @@ function choices(b: Pick<Bron, "provider">, list: ListResponse[]): ListResponse[
   return list.filter((f) => selectable(f) && (f.path.toUpperCase() === "INBOX" || !f.specialUse));
 }
 
+/** De mappen waar alle mail in staat, ook als je er maar één kopieert. */
+export const heleMappen = (b: Pick<Bron, "provider">, list: ListResponse[]) => (b.provider === "gmail" ? [allMail(list)] : usable(list));
+
 /** Waar een bericht uit deze map hier terechtkomt; een eigen map wordt een label. */
 export function place(f: Pick<ListResponse, "path" | "delimiter" | "specialUse">): { folder: Folder; labels: string[] } {
   const k = kind(f as ListResponse);
