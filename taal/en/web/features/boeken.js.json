@@ -30,5 +30,18 @@
  "do": "Th",
  "vr": "Fr",
  "za": "Sa",
- "zo": "Su"
+ "zo": "Su",
+ "Nieuwe pagina": "New page",
+ "Tweede inlogcode (als je die gebruikt)": "Second login code (if you use one)",
+ "Naam, ook voor de ander te zien": "Name, also visible to the other person",
+ "Dagen": "Days",
+ "Duur": "Duration",
+ "Meer keuzes": "More options",
+ "Plaats of telefoonnummer": "Place or phone number",
+ "Bijvoorbeeld: ik bel je": "For example: I'll call you",
+ "Vooraf": "Notice",
+ "Pauze": "Break",
+ "Tot over": "Up to",
+ "Iets dat de hele dag duurt, houdt die dag bezet": "An all-day event keeps that day busy",
+ "Agenda's die ik volg tellen ook mee": "Calendars I follow count too"
 }
