@@ -95,7 +95,7 @@ final class FotoRuimte {
         try {
             for (Foto f : alle) {
                 f.sha = bekend.get(f.sleutel);
-                if (f.sha == null) f.sha = som(cr, origineel ? MediaStore.setRequireOriginal(f.uri) : f.uri);
+                if (f.sha == null) f.sha = som(cr, origineel && Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(f.uri) : f.uri);
                 gedaan++;
                 if (f.sha == null) continue;
                 nieuw.put(f.sleutel, f.sha);
