@@ -47,6 +47,7 @@ import { adressenRoutes } from "./mail/adressen.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
 import { gastenRoutes } from "./calendar/gasten.js";
+import { volgenRoutes, volgRonde } from "./calendar/volgen.js";
 import { sjabloonRoutes } from "./mail/sjablonen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
@@ -199,6 +200,7 @@ export async function buildApp() {
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => sjabloonRoutes(s));
   await app.register(async (s) => gastenRoutes(s));
+  await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
@@ -229,6 +231,8 @@ export async function buildApp() {
   const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  const volgTimer = setInterval(() => void volgRonde().catch((e) => console.error("agenda volgen:", (e as Error).message)), 60_000);
+  volgTimer.unref(); app.addHook("onClose", async () => { clearInterval(volgTimer); });
   meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
   const stopInpakken = startInpakken(); app.addHook("onClose", async () => stopInpakken());
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);

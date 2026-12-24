@@ -1,0 +1,10 @@
+{
+ "Dit is geen geldig webadres": "This is not a valid web address",
+ "Gebruik een adres dat met https:// begint, zonder wachtwoord erin": "Use an address that starts with https://, without a password in it",
+ "Dit adres is niet via internet te bereiken": "This address can't be reached over the internet",
+ "Dit adres stuurt steeds door naar een ander adres": "This address keeps redirecting to another address",
+ "Dit is te groot om op te halen": "This is too large to fetch",
+ "Dit adres bestaat niet": "This address doesn't exist",
+ "Dit adres antwoordt niet op tijd": "This address doesn't respond in time",
+ "Dit adres is nu niet te bereiken": "This address can't be reached right now"
+}
