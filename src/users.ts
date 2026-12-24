@@ -190,6 +190,7 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM resource_shares WHERE owner_id = ? OR member_id = ?").run(userId, userId);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`storage_limit:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`contacten_apart:${userId}`);
+    db.prepare("DELETE FROM settings WHERE key = ?").run(`verjaardagen_uit:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`assistent_mijn:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`cost_budget:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
@@ -238,7 +239,7 @@ export function removeUnreferencedFiles(rels: string[]) {
 
 /** Eerste agenda van een gebruiker (maakt er een als hij er nog geen heeft). */
 export function defaultCalendar(userId: number): number {
-  const r = db.prepare("SELECT id FROM calendars WHERE user_id = ? ORDER BY id LIMIT 1").get(userId) as { id: number } | undefined;
+  const r = db.prepare("SELECT id FROM calendars WHERE user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen) ORDER BY id LIMIT 1").get(userId) as { id: number } | undefined;
   if (r) return r.id;
   return Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run("Persoonlijk", "#3f6f4a", userId).lastInsertRowid);
 }

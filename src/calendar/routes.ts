@@ -7,6 +7,7 @@ import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
 import { exportIcs, importIcs } from "./ics.js";
 import { cancelGuests } from "./gasten.js";
+import { stoptVolgen, volgtVan } from "./volgen.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 
@@ -50,7 +51,10 @@ export function calendarRoutes(app: FastifyInstance) {
     api.get("/api/calendars", async (req) => {
       const me = uid(req);
       defaultCalendarSafe(me);
-      return withSharing("calendar", db.prepare(`SELECT id,name,color,user_id AS ownerId, CASE WHEN user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted') END AS role FROM calendars c WHERE user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted') ORDER BY id`).all(me, me, me, me) as { id: number; ownerId: number }[], me);
+      const rijen = withSharing("calendar", db.prepare(`SELECT id,name,color,user_id AS ownerId, CASE WHEN user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted') END AS role FROM calendars c WHERE user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted') ORDER BY id`).all(me, me, me, me) as { id: number; ownerId: number }[], me);
+      const volgt = volgtVan(rijen.map((c) => c.id));
+      // Alleen bekijken, ook voor de eigenaar: elk scherm en elke telefoon snapt dat al.
+      return rijen.map((c) => (volgt.has(c.id) ? { ...c, role: "read", volgt: volgt.get(c.id) } : c));
     });
 
     api.post<{ Body: { name: string; color?: string } }>("/api/calendars", async (req, reply) => {
@@ -68,8 +72,9 @@ export function calendarRoutes(app: FastifyInstance) {
     api.delete<{ Params: { id: string } }>("/api/calendars/:id", async (req, reply) => {
       const me = uid(req);
       if (!ownsCalendar(me, req.params.id)) return reply.code(404).send({ error: "Niet gevonden" });
-      const count = (db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id = ?").get(me) as { n: number }).n;
-      if (count <= 1) return reply.code(400).send({ error: "De laatste agenda kan niet worden verwijderd." });
+      const count = (db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(me) as { n: number }).n;
+      if (count <= 1 && resourceAccess("calendar", req.params.id, me, true)) return reply.code(400).send({ error: "De laatste agenda kan niet worden verwijderd." });
+      stoptVolgen(req.params.id);
       db.prepare("DELETE FROM calendars WHERE id = ? AND user_id = ?").run(req.params.id, me);
       db.prepare("DELETE FROM resource_shares WHERE kind='calendar' AND resource_id=?").run(req.params.id);
       return { ok: true };

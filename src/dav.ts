@@ -187,7 +187,7 @@ export async function davRoutes(app: FastifyInstance) {
     if (p.length === 4) {
       if (req.method === "DELETE" && isCalendar) {
         if (resourceOwner("calendar", cal) !== user.id) return reply.code(403).send();
-        const count = (db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id=?").get(user.id) as { n: number }).n;
+        const count = (db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id=? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(user.id) as { n: number }).n;
         if (count < 2) return reply.code(409).send("Je laatste agenda kan niet worden verwijderd");
         db.transaction(() => { db.prepare("DELETE FROM resource_shares WHERE kind='calendar' AND resource_id=?").run(cal); db.prepare("DELETE FROM calendars WHERE id=?").run(cal); })();
         return reply.code(204).send();
