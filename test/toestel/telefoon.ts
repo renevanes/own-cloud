@@ -256,20 +256,20 @@ await step("Foto's: een map overslaan en later inhalen, en ruimte vrijmaken met 
   need(!(await staat("map_twee.jpg")), "een foto uit de overgeslagen map kwam toch in de cloud");
   await vink.check(); await until("na aanzetten alsnog in de cloud", () => staat("map_twee.jpg"), 180_000);
   await tel.locator('[data-act="close"]').click();
-  // Alles is net gemaakt en blijft dus staan. Daarna zetten we de klok van het toestel een maand vooruit: dan mag alles weg wat in de
-  // cloud staat, maar niet een foto uit een map die niet meegaat.
+  // Alles is net gemaakt en blijft dus staan. Daarna zetten we met de klok van het toestel twee maanden terug een foto neer die al in
+  // de cloud staat, en een die daar niet staat. Alleen de eerste mag weg.
   const inGalerij = (naam: string) => rows("content://media/external/images/media", "_id", `_display_name='${naam}'`).length > 0;
-  await tel.locator('[data-act="mappen"]').click(); await vink.uncheck(); await sleep(500); await tel.locator('[data-act="close"]').click(); await inMap("Proefmap", "map_vier.jpg", "#774411");
   await tel.locator('[data-act="ruimte"]').click(); await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "niets om weg te halen" }).waitFor({ timeout: 60_000 });
-  const klok = Date.now(); sh("settings put global auto_time 0"); sh(`date @${Math.round(klok / 1000) + 30 * 86400 + 3600}`);
+  sh("settings put global auto_time 0"); sh(`date @${Math.round(Date.now() / 1000) - 60 * 86400}`);
   try {
-    await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator('[data-act="ruimte-wis"]').waitFor({ timeout: 60_000 }); shot("ruimte");
-    await tel.locator('[data-act="ruimte-wis"]').click(); await tap(/^(allow|delete|move to trash)$/i);
-    await until("van de telefoon", () => !inGalerij("map_een.jpg") && !inGalerij("IMG_drie.jpg"));
+    fs.copyFileSync(path.join(data, "map_een.jpg"), path.join(data, "oud_wel.jpg")); await sharp({ create: { width: 640, height: 480, channels: 3, background: "#774411" } }).jpeg().toFile(path.join(data, "oud_niet.jpg"));
+    for (const naam of ["oud_wel.jpg", "oud_niet.jpg"]) { adb("push", path.join(data, naam), `/sdcard/DCIM/Proefmap/${naam}`); sh(`touch /sdcard/DCIM/Proefmap/${naam}`); sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Proefmap/${naam}`); }
   } finally { sh(`date @${Math.round(Date.now() / 1000)}`); sh("settings put global auto_time 1"); }
-  need(inGalerij("map_vier.jpg"), "een foto die niet in de cloud staat is toch verwijderd");
-  for (const naam of ["map_een.jpg", "map_twee.jpg", "IMG_drie.jpg"]) need(await staat(naam), `${naam} is ook uit de cloud verdwenen`);
-  need(!(await staat("map_vier.jpg")), "een foto uit de overgeslagen map kwam toch in de cloud");
+  await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "1 foto of video" }).waitFor({ timeout: 60_000 }); shot("ruimte");
+  await tel.locator('[data-act="ruimte-wis"]').click(); await tap(/^(allow|delete)$/i);
+  await until("van de telefoon", () => !inGalerij("oud_wel.jpg"));
+  for (const naam of ["oud_niet.jpg", "map_een.jpg", "IMG_drie.jpg"]) need(inGalerij(naam), `${naam} is ten onrechte van de telefoon verwijderd`);
+  need(await staat("map_een.jpg"), "de foto is ook uit de cloud verdwenen");
   sh("input keyevent KEYCODE_BACK"); await sleep(800);
 });
 

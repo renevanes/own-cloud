@@ -557,7 +557,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
 
   // ── Berichten ──
   app.get<{ Querystring: { state?: string } }>("/v1/admin/announcements", admin("announcements.read", async (_s, req) => {
-    const rows = db.prepare("SELECT * FROM announcements ORDER BY created_at DESC LIMIT 500").all() as AnnouncementRow[];
+    const rows = db.prepare("SELECT * FROM announcements ORDER BY created_at DESC, rowid DESC LIMIT 500").all() as AnnouncementRow[];
     const list = rows.map((a) => announcementView(a, true));
     const want = String(req.query.state ?? "");
     return { announcements: want ? list.filter((a) => a.state === want) : list };

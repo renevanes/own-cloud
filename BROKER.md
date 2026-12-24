@@ -382,6 +382,23 @@ heeft ook `dns.mode` (`eigen`, `cloud`, `handmatig`), `dnsLink`, `dnsKeuze`, `de
 url}], termsUrl, privacyUrl, fout}`) en `GET /api/aanbieder/zonelimiet?welke=adressen|dienst` (→ `{welke, zone, account,
 zones, limiet, support, fout}`).
 
+### Rustige updates
+
+De cloud van de eigenaar van deze repository (de proefcloud) neemt elke versie meteen. Clouds van klanten, dus met een
+abonnement bij een Dienst, volgen een eigen lijn: ze krijgen een versie pas als die een week uit is.
+
+- `.github/workflows/rustig.yml` kiest elke ochtend met `scripts/rustig.py` de nieuwste versie die minstens zeven dagen uit is en
+  niet nieuwer is dan wat de proefcloud draait, en geeft die in de registry de naam `rustig`. Antwoordt de proefcloud niet, dan
+  verandert er niets. De naam gaat nooit terug naar een oudere versie.
+- Een cloud ziet aan zijn instelling `dienst_report` dat hij van een klant is en volgt dan `rustig` in plaats van `latest`
+  (`rustigeLijn` in `src/cluster/updates.ts`). Ook de eerste server van een nieuwe klant begint daarop. Een bestaande cloud die
+  wakker wordt of overstapt niet: die kan al nieuwere gegevens hebben.
+- "Een week uit" zegt niet dat iemand elke fout zag. **Vind je een ernstige fout in een versie die al uit is, zet hem dan in
+  `rustig.json`**: `"tegenhouden": [{"van": "1.140", "tot": "1.143", "reden": "…"}]`. Kan de herstelversie geen week wachten
+  (bijvoorbeeld een lek), zet die dan bij `"meteen": "1.144"`. Alleen dat bestand wijzigen maakt geen nieuwe versie; de keuze
+  geldt binnen een paar minuten na het samenvoegen.
+- De Android-app en de server van de Dienst zelf volgen nog gewoon de nieuwste versie.
+
 ### Op de lijst via GitHub
 
 Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/github.ts`, in de app `GitHub.java`):

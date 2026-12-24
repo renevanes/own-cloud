@@ -38,6 +38,8 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    achter elkaar publiceren kan, de laatste versie bevat altijd alles.
    Voeg samen zodra je controles groen zijn; wacht niet op anderen of op een lopende uitgave. Wat er tijdens een uitgave
    bij komt, gaat samen in één volgende versie.
+   Clouds van klanten krijgen een versie pas na een week. Los je een ernstige fout op die al uit is, zet de foute versies dan in
+   `rustig.json` (BROKER.md, "Rustige updates").
 7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
    nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
    altijd helemaal (`ci.yml`). Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).

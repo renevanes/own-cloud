@@ -1,0 +1,73 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-contacten-"));
+process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "contact.test"; process.env.MAIL_FROM = "owner@contact.test";
+const { buildApp } = await import("../src/server.js");
+const { setPassword, createToken } = await import("../src/auth.js");
+const { db } = await import("../src/db.js");
+const { importVCards, parseVCard } = await import("../src/dav.js");
+const { detailsVan, metDetails, dagVan } = await import("../src/contacten/kaart.js");
+let app: Awaited<ReturnType<typeof buildApp>>, token: string;
+const call = (method: string, url: string, payload?: unknown) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });
+const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
+const kaart = (...r: string[]) => ["BEGIN:VCARD", "VERSION:3.0", ...r, "END:VCARD", ""].join("\r\n");
+const alle = async () => ok(await call("GET", "/api/contacts")) as any[];
+const groepen = async () => ok(await call("GET", "/api/contact-dubbel")).groepen as any[][];
+const schoon = () => db.prepare("DELETE FROM contacts").run();
+
+before(async () => { app = await buildApp(); setPassword("long-test-password"); token = createToken(); });
+after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("verjaardagen in elke schrijfwijze, en onzin wordt niets", () => {
+  for (const [in_, uit] of [["19850412", "1985-04-12"], ["1985-04-12", "1985-04-12"], ["1985-04-12T00:00:00Z", "1985-04-12"], ["--0412", "--04-12"], ["1604-04-12", "--04-12"], ["20240229", "2024-02-29"], ["--0229", "--02-29"], ["20230229", ""], ["1985", ""], ["ooit", ""]]) assert.equal(dagVan(in_), uit, in_);
+});
+
+test("alleen wat verandert wijzigt op de kaart; onbekende regels en eigen namen blijven staan", () => {
+  const k = kaart("FN:Anna", "N:;Anna;;;", "item1.EMAIL;TYPE=INTERNET:anna@x.test", "item1.X-ABLabel:Vereniging", 'TEL;TYPE="cell,voice":+31 6 12345678', "ADR;TYPE=HOME:;2 hoog;Dorpsstraat 1\\, achter;Utrecht;;3511 AA;Nederland", "X-SKYPE:anna.x", "NOTE:lange\\nnotitie");
+  const d = detailsVan(k);
+  assert.deepEqual([d.emails, d.phones, d.notitie], [[{ waarde: "anna@x.test", soort: "" }], [{ waarde: "+31 6 12345678", soort: "cell" }], "lange\nnotitie"]);
+  assert.equal(d.adressen[0].straat, "Dorpsstraat 1, achter"); assert.equal(d.adressen[0].extra, "2 hoog");
+  assert.equal(metDetails(k, d), k);
+  const n = metDetails(k, { ...d, emails: [...d.emails, { waarde: "werk@x.test", soort: "work" }], verjaardag: "--04-12", bedrijf: "Jansen; Zn" });
+  for (const r of ["item1.EMAIL;TYPE=INTERNET:anna@x.test", "item1.X-ABLabel:Vereniging", "EMAIL;TYPE=work:werk@x.test", "BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12", "ORG:Jansen\\; Zn", "X-SKYPE:anna.x"]) assert.ok(n.includes(r + "\r\n"), r);
+  assert.deepEqual([detailsVan(n).verjaardag, detailsVan(n).bedrijf], ["--04-12", "Jansen; Zn"]);
+  const weg = metDetails(k, { emails: [] }); assert.ok(!/EMAIL|X-ABLabel/i.test(weg)); assert.ok(weg.includes("X-SKYPE")); parseVCard(weg);
+});
+
+test("maken en wijzigen met alle gegevens; een oud scherm of telefoon zonder details haalt niets weg", async () => {
+  const id = ok(await call("POST", "/api/contacts", { name: "Bram", details: { emails: [{ waarde: "bram@x.test", soort: "home" }, { waarde: " ", soort: "" }], phones: [{ waarde: "0301234567", soort: "work" }, { waarde: "0612345678", soort: "cell" }], verjaardag: "1990-02-03", adressen: [{ straat: "Laan 2", postcode: "1000 AA", plaats: "Zeist" }, { straat: "" }] } })).id;
+  let c = (await alle())[0];
+  assert.deepEqual([c.email, c.phone, c.details.emails.length, c.details.phones.length, c.details.adressen.length, c.details.verjaardag, c.vcard], ["bram@x.test", "0301234567", 1, 2, 1, "1990-02-03", undefined]);
+  ok(await call("PUT", `/api/contacts/${id}`, { name: "Bram B", email: "nieuw@x.test", phone: "0301234567", revision: 1 }));
+  c = (await alle())[0]; assert.deepEqual([c.name, c.email, c.details.phones.length, c.details.verjaardag], ["Bram B", "nieuw@x.test", 2, "1990-02-03"]);
+  ok(await call("PUT", `/api/contacts/${id}`, { name: "Bram B", details: { ...c.details, emails: [], notitie: "hoi" }, revision: 2 }));
+  c = (await alle())[0]; assert.deepEqual([c.email, c.details.emails, c.details.notitie, c.details.adressen[0].plaats], ["", [], "hoi", "Zeist"]);
+  ok(await call("PUT", `/api/contacts/${id}`, { name: "x", details: { verjaardag: "1990-02-31" }, revision: 3 }), 400);
+  ok(await call("PUT", `/api/contacts/${id}`, { name: "x", details: { verjaardag: "1990-02-03" }, revision: 1 }), 409);
+  schoon();
+});
+
+test("dubbele contacten: zelfde persoon wel, een gezin met één nummer niet", async () => {
+  importVCards([kaart("FN:Anna de Vries", "TEL:0612345678", "EMAIL:anna@x.test", "BDAY:1985-04-12"), kaart("FN:Vries, Anna de", "TEL:020 1234567"), kaart("FN:+31612345678", "TEL:+31 6 12345678"),
+    kaart("FN:Piet Bos", "TEL:030-7654321"), kaart("FN:Els Bos", "TEL:0307654321"), kaart("FN:Jan Smit", "BDAY:1950-01-01"), kaart("FN:Jan Smit", "BDAY:1980-05-05")].join(""), 1);
+  const g = await groepen(); assert.equal(g.length, 1); assert.equal(g[0].length, 3); assert.equal(g[0][0].name, "Anna de Vries");
+  schoon();
+});
+
+test("samenvoegen houdt alles, en is terug te draaien", async () => {
+  importVCards([kaart("FN:Zoë Vos", "EMAIL:zoe@x.test", "TEL:0612345678", "NOTE:een"), kaart("FN:Zoe Vos", "EMAIL:ZOE@x.test", "EMAIL;TYPE=work:zoe@werk.test", "TEL:+31612345678", "BDAY:1991-01-02", "NOTE:twee", "item1.URL:https://zoe.test", "X-SKYPE:zoe")].join(""), 1);
+  const [g] = await groepen(), r = ok(await call("POST", "/api/contact-dubbel/samen", { ids: g.map((c: any) => c.id) }));
+  const [c, ...meer] = await alle(); assert.equal(meer.length, 0);
+  assert.deepEqual([c.details.emails.length, c.details.phones.length, c.details.verjaardag, c.details.notitie.split("\n\n").sort()], [2, 1, "1991-01-02", ["een", "twee"]]);
+  const vc = db.prepare("SELECT vcard FROM contacts").pluck().get() as string; assert.match(vc, /URL:https:\/\/zoe\.test\r\n/); assert.equal(vc.match(/^UID/gm)!.length, 1); assert.equal(vc.match(/^END:VCARD/gm)!.length, 1);
+  assert.deepEqual(await groepen(), []);
+  ok(await call("POST", "/api/contact-dubbel/terug", r.terug)); assert.equal((await alle()).length, 2);
+  ok(await call("POST", "/api/contact-dubbel/terug", r.terug), 409);
+  const weer = (await groepen())[0].map((x: any) => x.id);
+  ok(await call("POST", "/api/contact-dubbel/apart", { ids: weer })); assert.deepEqual(await groepen(), []);
+  ok(await call("POST", "/api/contact-dubbel/samen", { ids: [weer[0], "bestaat-niet"] }), 409);
+});
