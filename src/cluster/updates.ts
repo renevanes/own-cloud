@@ -1,6 +1,8 @@
 /**
  * Servers bijwerken naar de nieuwste versie, één voor één ("rolling update"):
  *  - de leider kijkt elke 5 minuten of er een nieuwe versie is (in de image-registry, of EIGEN_RELEASE_URL);
+ *  - een cloud bij een aanbieder (klant) volgt de rustige lijn: een versie komt pas als hij een week goed draait. Welke dat is,
+ *    kiest scripts/rustig.py elke dag; die versie heet in de registry "rustig" (alle andere clouds volgen "latest");
  *  - volgens je instelling (automatisch, meteen of alleen in bepaalde uren; alleen melden; of uit) start hij een update-job;
  *  - eerst de witness, dan de andere dataservers, de leider zelf als laatste (na het overdragen van de leiding; heeft
  *    de cloud maar één dataserver, dan werkt die zichzelf bij en is de cloud even offline);
@@ -17,7 +19,7 @@ import { VERSION, compareVersions } from "../version.js";
 import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface Release { version: string; image: string; caddyImage?: string | null }
+export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
 export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat }
@@ -112,7 +114,7 @@ export async function resolveImage(ref: string): Promise<{ pinned: string; versi
   const base = `https://${p.registry}/v2/${p.repo}`;
   const top = await registryGet(`${base}/manifests/${p.digest ?? p.tag}`, ACCEPT, token);
   if (top.status === 401) throw new Error(`${p.registry} geeft geen toegang tot ${p.repo}. Staat het pakket op openbaar?`);
-  if (top.status !== 200) throw new Error(`${p.registry} antwoordt ${top.status} voor ${p.repo}:${p.tag}`);
+  if (top.status !== 200) throw Object.assign(new Error(`${p.registry} antwoordt ${top.status} voor ${p.repo}:${p.tag}`), { status: top.status });
   const digest = String(top.headers["docker-content-digest"] ?? "");
   if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error("registry gaf geen digest terug");
   let manifest = JSON.parse(top.body) as { manifests?: { digest: string; platform?: { os: string; architecture: string } }[]; config?: { digest: string } };
@@ -130,24 +132,43 @@ export async function resolveImage(ref: string): Promise<{ pinned: string; versi
   return { pinned: `${p.registry}/${p.repo}@${digest}`, version };
 }
 
-/** Nieuwste uitgave: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry van het geconfigureerde image. */
-export async function latestRelease(svc: ClusterService): Promise<Release> {
+/** De naam in de registry van de versie die al een week goed draait. */
+export const RUSTIG = "rustig";
+/** Een cloud die bij een aanbieder hoort, wacht tot een versie een week goed draait. */
+export const rustigeLijn = (svc: ClusterService) => !!svc.getSetting("dienst_report");
+
+/** De images voor de eerste server van een nieuwe klant. Bij een bestaande cloud niet: die kan al een nieuwere versie draaien. */
+export function rustigeImages(image: { ref?: string; caddyRef?: string }, settings?: Record<string, string>) {
+  const app = parseRef(image.ref ?? ""), caddy = parseRef(image.caddyRef ?? "");
+  if (!settings?.dienst_report || !app || !caddy) return {};
+  return { appImage: `${app.registry}/${app.repo}:${RUSTIG}`, caddyImage: `${caddy.registry}/${caddy.repo}:${RUSTIG}` };
+}
+
+/** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. */
+export async function latestRelease(svc: ClusterService): Promise<Release | null> {
+  const rustig = rustigeLijn(svc);
   const src = process.env.EIGEN_RELEASE_URL;
   if (src) {
     const text = src.startsWith("file://") ? fs.readFileSync(src.slice(7), "utf8") : await (await request(src, { headersTimeout: 15_000 })).body.text();
-    const j = JSON.parse(text) as Release;
+    const alles = JSON.parse(text) as Release & { rustig?: Release };
+    if (rustig && !alles.rustig) return null;
+    const j: Release = rustig ? { ...(alles.rustig as unknown as Release), rustig: true } : { version: alles.version, image: alles.image, caddyImage: alles.caddyImage };
     if (!j.version || !j.image) throw new Error("onvolledige release-informatie");
     return j;
   }
   const appRef = svc.cfg.image.ref;
   if (!appRef) throw new Error("geen image ingesteld");
-  const app = await resolveImage(appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest"));
+  const p = rustig ? parseRef(appRef) : null;
+  if (rustig && !p) throw new Error("geen image uit een registry ingesteld");
+  let app: Awaited<ReturnType<typeof resolveImage>>;
+  try { app = await resolveImage(p ? `${p.registry}/${p.repo}:${RUSTIG}` : appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest")); }
+  catch (e) { if (p && (e as { status?: number }).status === 404) return null; throw e; }
   if (!app.version) throw new Error("het image heeft geen versielabel");
   const caddyRef = (svc.cfg.image as { caddyRef?: string }).caddyRef;
   const caddyRepo = caddyRef ? parseRef(caddyRef) : null;
   const caddy = caddyRepo ? await resolveImage(`${caddyRepo.registry}/${caddyRepo.repo}:v${app.version}`) : null;
   if (caddy && caddy.version !== app.version) throw new Error("De server en webserver horen niet bij dezelfde uitgave");
-  return { version: app.version, image: app.pinned, caddyImage: caddy?.pinned ?? null };
+  return { version: app.version, image: app.pinned, caddyImage: caddy?.pinned ?? null, ...(rustig ? { rustig } : {}) };
 }
 
 // ───────── Instellingen en toestand (in de gerepliceerde settings-tabel) ─────────
@@ -171,7 +192,8 @@ export function inWindow(win: [number, number], now = new Date()) {
 }
 
 export const nodeInfos = (svc: ClusterService) => j<Record<string, NodeInfo & { at: number }>>(svc.getSetting("node_info")) ?? {};
-export const latestKnown = (svc: ClusterService) => j<Release>(svc.getSetting("release_latest"));
+/** De laatst gevonden versie. Hoort hij bij de andere lijn (de cloud ging net naar een aanbieder), dan telt hij niet. */
+export const latestKnown = (svc: ClusterService) => { const r = j<Release>(svc.getSetting("release_latest")); return r && !!r.rustig === rustigeLijn(svc) ? r : null; };
 export const updateTarget = (svc: ClusterService) => j<Release>(svc.getSetting("update_target"));
 export const imageTar = (svc: ClusterService) => j<{ version: string }>(svc.getSetting("image_tar"));
 
@@ -226,7 +248,7 @@ export async function fetchNodeInfo(svc: ClusterService, n: NodeRow): Promise<No
 export async function checkForUpdates(svc: ClusterService, opts: { force?: boolean } = {}) {
   const mode = updateMode(svc);
   if (mode === "uit" && !opts.force) return null;
-  let rel: Release;
+  let rel: Release | null;
   try {
     rel = await latestRelease(svc);
     setSetting(svc, "release_latest", rel);
@@ -235,7 +257,7 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
     setSetting(svc, "release_error", (e as Error).message);
     return null;
   }
-  await maybeStartUpdate(svc);
+  if (rel) await maybeStartUpdate(svc);
   return rel;
 }
 
@@ -416,6 +438,7 @@ export function updateSummary(svc: ClusterService) {
     current: VERSION(),
     latest: latestKnown(svc),
     available: updateAvailable(svc)?.version ?? null,
+    rustig: rustigeLijn(svc),
     mode: updateMode(svc),
     window: updateWindow(svc),
     checkError: svc.getSetting("release_error") || null,

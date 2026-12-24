@@ -1104,7 +1104,7 @@ export class ClusterService {
       wantData: pol.minDataNodes,
       wantWitness: pol.witnesses,
       autoHeal: pol.autoHeal,
-      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, failed: u.failed?.version ? u.failed : null, running: !!u.running, checkError: u.checkError }; })(),
+      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
       costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
       firewall: (() => { const f = firewalls(this); return protectable(this).map((n) => f[n.id]?.state ?? null); })(),
