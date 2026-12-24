@@ -9,20 +9,20 @@ for d in sorted(glob.glob("in/*")):
   for f in glob.glob(d+f"/{m}-beeld-*.json"):
     for b,v in json.load(open(f)): V[b]=dec(v)
   F=[x for x in F if x["bestand"] in V]; X=nrm(np.stack([V[x["bestand"]] for x in F]))
-  T={k:{z:nrm(dec(v)) for z,v in json.load(open(d+f"/{m}-{k}.json")).items()} for k in("tekst","vol")}
+  T={k:{z:nrm(dec(v)) for z,v in json.load(open(d+f"/{m}-{k}.json")).items()} for k in("tekst","vol","q4f16","fp16","q4","bnb4","int8","quantized") if os.path.exists(d+f"/{m}-{k}.json")}
   waar={}
   for e in NL:
     w=np.array([(x["opp"].get(e,0)>0.005) or bool(re.search(CAP.get(e,r"\b"+re.escape(e)+r"s?\b")," ".join(x["zinnen"]))) for x in F])
     if w.sum()>=8: waar[e]=w
   print("=====",m,len(F),"fotos",len(waar),"woorden")
   # zekere missers: de categorie staat er niet op en geen bijschrift noemt het
-  for soort in("tekst","vol"):
+  for soort in T:
     t=T[soort]; neu=nrm(np.stack([t[n] for n in N])); basis=(X@neu.T).mean(1)
     def q(e,w):
       n=NL[e]
       en=t.get("a photo of "+e,t[e]); 
       return {"nl":t[n],"een foto van":t["een foto van "+n],"en":t[e],"en-foto":en,"nl+foto":nrm(t[n]+t["een foto van "+n]),"nl+en":nrm(t[n]+en)}[w]
-    for w in("nl","een foto van","nl+foto","en","en-foto","nl+en"):
+    for w in("nl","nl+foto","en","nl+en"):
       S={e:X@q(e,w) for e in waar}
       p5={e:waar[e][np.argsort(-S[e])[:5]].mean() for e in waar}
       ap=[]

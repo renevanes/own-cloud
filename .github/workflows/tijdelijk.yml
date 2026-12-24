@@ -4,9 +4,18 @@ permissions: { contents: read, actions: read }
 jobs:
   ontleed:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh run download 51647517796 -D in -R "$GITHUB_REPOSITORY"; ls in; pip install -q numpy; python3 scripts/tijdelijk-ontleed.py
+          M=patch16-256; gh run download 51647517796 -n uit-$M -D in/uit-$M -R "$GITHUB_REPOSITORY"; pip install -q numpy
+          mkdir -p uit proef/$M proef/fotos; cp in/uit-$M/fotos.json proef/; B="https://huggingface.co/onnx-community/siglip2-base-$M-ONNX/resolve/main"
+          curl -fsSL "https://huggingface.co/api/models/onnx-community/siglip2-base-$M-ONNX" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("commit", d["sha"]); print([x["rfilename"] for x in d["siblings"]])'
+          V="q4f16 fp16 q4 bnb4 int8 quantized"
+          for v in $V; do curl -fsSL -o proef/$M/$v.onnx "$B/onnx/text_model_$v.onnx" & done; for v in quantized q4f16; do curl -fsSL -o proef/$M/beeld-$v.onnx "$B/onnx/vision_model_$v.onnx" & done; curl -fsSL -o proef/$M/woorden.model "$B/tokenizer.model" & wait; ls -l proef/$M; sha256sum proef/$M/*
+          for v in $V; do [ -f proef/$M/$v.onnx ] && { echo "== $v, 1 kern, 700 MB"; sudo systemd-run --quiet --scope -p MemoryMax=700M -p MemorySwapMax=0 -p AllowedCPUs=0 env PATH="$PATH" /usr/bin/time -f "piek %M KB, %e s" node --import tsx scripts/tijdelijk.ts $M $v 2>&1 | tail -3; sudo chown -R "$USER" uit; ls uit | grep "$v" || { echo "past niet in 700 MB; nu zonder grens"; /usr/bin/time -f "piek %M KB, %e s" node --import tsx scripts/tijdelijk.ts $M $v 2>&1 | tail -3; }; }; done
+          cp uit/* in/uit-$M/; python3 scripts/tijdelijk-ontleed.py
