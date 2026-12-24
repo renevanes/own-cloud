@@ -35,6 +35,12 @@ app.post("/__test/invite", async () => {
 });
 // Een gewone mail met een gekozen onderwerp.
 app.post<{ Body: { subject: string; to?: string } }>("/__test/mail", async (req) => ({ id: await storeRawMessage(Buffer.from(`From: Vriend <vriend@outside.test>\r\nTo: ${req.body.to ?? "owner@browser.test"}\r\nSubject: ${req.body.subject}\r\nMessage-ID: <${Date.now()}@browser.test>\r\nContent-Type: text/plain\r\n\r\nZullen we gaan?\r\n`), { userId: req.body.to ? postvakOpAdres(req.body.to.split("@")[0])?.id : undefined }) }));
+// Een mail met een pdf en een foto erbij.
+app.post("/__test/bijlagen", async () => {
+  const foto = await (await import("sharp")).default({ create: { width: 60, height: 40, channels: 3, background: "#c80" } }).jpeg().toBuffer(), deel = (naam: string, mime: string, b: Buffer) => ["--g", `Content-Type: ${mime}`, `Content-Disposition: attachment; filename="${naam}"`, "Content-Transfer-Encoding: base64", "", b.toString("base64")];
+  return { id: await storeRawMessage(Buffer.from(["From: Jan <jan@outside.test>", "To: owner@browser.test", "Subject: Stukken", "Message-ID: <stukken@browser.test>", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=g", "", "--g", "Content-Type: text/plain", "", "Zie bijlage",
+    ...deel("lijstje.txt", "text/plain", Buffer.from("melk en brood")), ...deel("strand.jpg", "image/jpeg", foto), "--g--", ""].join("\r\n"))) };
+});
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

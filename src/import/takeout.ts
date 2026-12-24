@@ -12,13 +12,16 @@ import { isMediaFile } from "../photos/store.js";
 import { storeRawMessage } from "../mail/store.js";
 import { config } from "../config.js";
 import { importVCards } from "../dav.js";
+import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
 
 export interface ImportProgress {
-  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "foto's" | "klaar";
+  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "foto's" | "klaar";
   file?: string;
   mail: { done: number; added: number; skipped: number; failed: number };
   calendar: { calendars: number; added: number; updated: number };
   contacts?: { added: number; skipped: number; failed: number };
+  notes?: Lijstjes;
+  tasks?: Lijstjes;
   photos: { done: number; added: number; duplicates: number; failed: number };
   log: string[];
   /** Wat niet mee kon, met naam. Ontbreekt bij een import van vóór versie 1.138. */
@@ -178,7 +181,8 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   const leesLos = (f: Bron, limit: number) => { if (fs.statSync(f.path!).size > limit) throw new Error("te groot"); return fs.readFileSync(f.path!); };
 
   const gegevens = new FotoGegevens(), overig = new Map<string, number>(), kapot = new Set<Bron>();
-  let media = 0, weggegooid = 0;
+  let media = 0, weggegooid = 0, plaatjes = 0;
+  const lijstje = (soort: "notes" | "tasks") => { p.phase = "notities"; p.file = undefined; return (p[soort] ??= { added: 0, skipped: 0, failed: 0 }); };
   /** Loopt een zip langs; is de zip zelf niet te lezen, dan wordt dat genoemd en gaan de andere door. */
   const langs = async (f: Bron, doe: Parameters<typeof elk>[1]) => {
     if (kapot.has(f)) return;
@@ -217,6 +221,9 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
         } else if (lowerName.endsWith(".ics")) await probeer(name, async () => importIcsText(base, (await lees(zip, entry, MAX_ICS)).toString("utf8")));
         else if (lowerName.endsWith(".vcf")) await probeer(name, async () => importContacts(base, (await lees(zip, entry, MAX_VCF)).toString("utf8")));
         else if (rel && lowerName.endsWith(".json")) await probeer(name, async () => gegevens.voeg(rel, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
+        else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t), t); }
+        else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }
+        else if (!rel && NOTITIE_BIJLAGE.test(name)) plaatjes++;
         else if (rel && isMediaFile(name)) { if (inPrullenbak(rel)) weggegooid++; else photoFiles++; }
         else if (!/\.(json|html?|css|js|csv|txt|msf)$/i.test(base)) { const ext = path.extname(base).toLowerCase() || base; overig.set(ext, (overig.get(ext) ?? 0) + 1); }
         if (cancelled()) throw new Error("IMPORT_CANCELLED");
@@ -224,6 +231,10 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       media += photoFiles;
       if (photoFiles) log(`${photoFiles} foto's en video's in ${f.name}`);
     }
+
+    if (p.notes) log(`Notities uit Google Keep: ${p.notes.added} nieuw, ${p.notes.skipped} stonden er al${p.notes.failed ? `, ${p.notes.failed} niet gelukt` : ""}`);
+    if (p.tasks) log(`Taken uit Google Tasks: ${p.tasks.added} nieuw, ${p.tasks.skipped} stonden er al${p.tasks.failed ? `, ${p.tasks.failed} niet gelukt` : ""}`);
+    if (plaatjes) log(`Plaatjes en geluid bij notities zijn niet overgenomen: ${plaatjes}. Ze staan nog in je Google-export, in de map Keep.`);
 
     if (media) {
       p.phase = "foto's"; p.file = undefined; onUpdate();

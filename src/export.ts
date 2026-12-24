@@ -41,6 +41,15 @@ const selections = {
   notes: "SELECT id,title,body,pinned,created,updated,deleted_at FROM user_notes WHERE user_id=? ORDER BY id",
   taskLists: "SELECT id,name,created FROM task_lists WHERE user_id=? ORDER BY id",
   tasks: "SELECT id,list_id,title,note,due,remind_at,repeat,tz,done_at,created,updated,deleted_at FROM tasks WHERE user_id=? ORDER BY id",
+  fileVersions: "SELECT id,file_id,size,sha256,updated,vervangen FROM file_versions WHERE user_id=? ORDER BY id",
+  people: "SELECT id,name,created FROM face_people WHERE user_id=? ORDER BY id",
+  photoPeople: "SELECT DISTINCT photo_id,person_id FROM faces WHERE user_id=? AND person_id IS NOT NULL",
+  photoEdits: "SELECT b.photo_id,b.recept,b.gewijzigd FROM foto_bewerkingen b JOIN photos p ON p.id=b.photo_id WHERE p.user_id=?",
+  followedCalendars: "SELECT calendar_id,soort,bron FROM agenda_volgen WHERE user_id=?",
+  bookingPages: "SELECT id,titel,keuzes,aan,gemaakt FROM boekingspaginas WHERE user_id=?",
+  bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
+  disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
+  senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
@@ -49,7 +58,7 @@ const selections = {
 };
 export function exportPreview(user: number) {
   const count = (table: string) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id=?`).pluck().get(user) as number;
-  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user) as number;
+  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user) as number;
   return { messages: count("messages"), events: count("events"), photos: count("photos"), files: db.prepare("SELECT COUNT(*) FROM files WHERE user_id=? AND is_folder=0").pluck().get(user) as number, contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
 }
 export function exportRoutes(app: FastifyInstance) {
@@ -101,6 +110,7 @@ export function exportRoutes(app: FastifyInstance) {
       // Bestanden met hun eigen mappen; wat in de prullenbak ligt apart, want daar kunnen namen dubbel zijn.
       for (const f of copy.prepare("SELECT id,name,path,deleted_at FROM files WHERE user_id=? AND is_folder=0 ORDER BY id").all(userId) as any[])
         await appendFile(f.path, f.deleted_at ? `bestanden-prullenbak/${f.id}-${f.name}` : `bestanden/${pathOf(copy, f.id).map((p) => p.name).join("/")}`);
+      for (const v of copy.prepare("SELECT v.id,v.path,f.name FROM file_versions v JOIN files f ON f.id=v.file_id WHERE v.user_id=? ORDER BY v.id").all(userId) as any[]) await appendFile(v.path, `bestanden-oude-versies/${v.id}-${v.name}`);
       for (const d of copy.prepare("SELECT d.item_id,d.n,d.path FROM kluis_delen d JOIN kluis_items i ON i.id=d.item_id WHERE d.user_id=? AND i.klaar=1 ORDER BY d.item_id,d.n").all(userId) as any[]) await appendFile(d.path, `kluis/${d.item_id}/${d.n}.versleuteld`);
       for (const o of copy.prepare("SELECT id,raw_path FROM mail_outbox WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(o.raw_path, `postvak-uit/${o.id}.eml`);
       await metadataDone;

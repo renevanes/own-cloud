@@ -1,7 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { createFaces } from "./faces.js";
-export function createPhotoTools({ api, esc, show }) {
+export function createPhotoTools({ api, esc, show }, delen) {
   const head = document.querySelector(".photo-filters"), annotations = document.querySelector("#photoAnnotations");
   const mapButton = document.createElement("button"); mapButton.className = "ghost"; mapButton.innerHTML = `${icoon("kaart")}Kaart`; head.prepend(mapButton);
   const search = document.createElement("input"); search.type = "search"; search.placeholder = "Zoek op wat je ziet, naam of tekst"; search.setAttribute("aria-label", "Foto's zoeken"); search.id = "photoTextSearch"; head.before(search);
@@ -31,8 +31,14 @@ export function createPhotoTools({ api, esc, show }) {
     try {
       const a = await api(`/api/photos/${p.id}/annotations`); if (current !== p.id) return;
       document.querySelector("#pvFav").hidden = !a.canEdit; document.querySelector("#pvDelete").hidden = !a.canEdit; document.querySelector("#pvBewerk").hidden = !a.canEdit || !!p.is_video;
-      annotations.innerHTML = `<p class="foto-over">${[datumTijd(p.taken_at), p.camera, p.description].filter(Boolean).map(esc).join(" · ")}</p><form id="photoTagsForm" class="row"><label class="grow">Tags, bijvoorbeeld personen (komma's ertussen)<input name="tags" value="${esc(a.tags.join(", "))}" ${a.canEdit ? "" : "readonly"}></label>${a.canEdit ? '<button class="ghost">Tags opslaan</button>' : ""}</form><div class="row"><span class="grow">Tekstherkenning gebeurt op je eigen server.</span>${a.canEdit && !p.is_video ? '<button id="photoOcr" class="ghost">Tekst herkennen</button>' : ""}</div><p role="status" id="annotationStatus">${a.ocr ? esc(({ queued: "Wacht op tekstherkenning", running: "Tekst wordt herkend", done: "Tekst herkend", failed: a.ocr.error })[a.ocr.status] ?? a.ocr.status) : ""}</p>${a.text ? `<details><summary>Herkende tekst</summary><pre>${esc(a.text)}</pre></details>` : ""}`;
+      annotations.innerHTML = `<p class="foto-over">${[datumTijd(p.taken_at), p.camera, p.description].filter(Boolean).map(esc).join(" · ")}</p><form id="photoTagsForm" class="row"><label class="grow">Tags, bijvoorbeeld personen (komma's ertussen)<input name="tags" value="${esc(a.tags.join(", "))}" ${a.canEdit ? "" : "readonly"}></label>${a.canEdit ? '<button class="ghost">Tags opslaan</button>' : ""}</form><div class="row"><span class="grow">Tekstherkenning gebeurt op je eigen server.</span>${a.canEdit && !p.is_video ? '<button id="photoOcr" class="ghost">Tekst herkennen</button>' : ""}<button type="button" id="photoMail" class="ghost">Mailen</button></div><p role="status" id="annotationStatus">${a.ocr ? esc(({ queued: "Wacht op tekstherkenning", running: "Tekst wordt herkend", done: "Tekst herkend", failed: a.ocr.error })[a.ocr.status] ?? a.ocr.status) : ""}</p>${a.text ? `<details><summary>Herkende tekst</summary><pre>${esc(a.text)}</pre></details>` : ""}`;
       annotations.querySelector("form").onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/photos/${p.id}/tags`, { method: "PUT", body: { tags: e.target.elements.tags.value.split(",").map((s) => s.trim()).filter(Boolean) } }); annotations.querySelector("#annotationStatus").textContent = "Tags opgeslagen."; tags(); } catch (err) { annotations.querySelector("#annotationStatus").textContent = err.message; } };
+      annotations.querySelector("#photoMail").onclick = () => {
+        // Kwam je hier via zoeken, dan heeft de foto een eigen stap terug; die moet eerst voorbij zijn, anders sluit hij het bericht.
+        const mail = () => delen.bijlagen.mailFoto(p);
+        if (history.state?.venster === "photoDlg") addEventListener("popstate", () => setTimeout(mail), { once: true }); else mail();
+        document.querySelector("#photoDlg").close();
+      };
       annotations.querySelector("#photoOcr")?.addEventListener("click", async (e) => { e.target.disabled = true; try { await api(`/api/photos/${p.id}/ocr`, { method: "POST", body: {} }); annotate(p); } catch (err) { annotations.querySelector("#annotationStatus").textContent = err.message; } });
       faces.onPhoto(p.id, annotations, a.canEdit, () => current === p.id);
       if (["queued", "running"].includes(a.ocr?.status) && document.querySelector("#photoDlg").open) polling = setTimeout(() => annotate(p), 3000);

@@ -81,3 +81,10 @@ export function metDetails(kaart: string, d: Partial<Details>): string {
   }
   return maakKaart(regels);
 }
+
+/** Alles van een kaart waar je op kunt zoeken, een regel per gegeven. Een nummer staat er ook zonder streepjes en spaties in. */
+export function kaartTekst(kaart: string): string {
+  const d = detailsVan(kaart), naam = regelsVan(kaart).filter((r) => r.naam === "FN").map(kaal);
+  return [...naam, ...d.emails.map((e) => e.waarde), ...d.phones.map((p) => { const los = p.waarde.replace(/[^\d+]/g, ""); return los === p.waarde ? los : `${p.waarde} ${los}`; }),
+    ...d.adressen.map((a) => [a.straat, a.extra, a.postbus, a.postcode, a.plaats, a.regio, a.land].filter(Boolean).join(" ")), d.bedrijf, ...d.groepen, ...d.notitie.split("\n")].filter(Boolean).join("\n");
+}

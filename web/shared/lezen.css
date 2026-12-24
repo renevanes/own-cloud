@@ -25,7 +25,8 @@
   .reader:not(.meer) .labels:not(:has([data-weg])) { display: none; }
   /* Bijlagen op één regel, opzij te schuiven. */
   .reader .atts { flex-wrap: nowrap; margin: 2px -14px 6px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
-  .reader .atts a { flex: none; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reader .atts > * { flex: none; }
+  .reader .bijlage { max-width: 80%; }
   .reader #imgNote { margin: 2px 0 6px; }
   /* Een opgemaakte mail loopt van rand tot rand. */
   .reader iframe { display: block; width: calc(100% + 28px); min-height: 0; margin: 0 -14px; border-width: 1px 0 0; border-radius: 0; }

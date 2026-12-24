@@ -1,0 +1,30 @@
+/**
+ * Alles wat je met een link deelt, op één plek: bestanden, albums, mappen waar anderen iets in kunnen zetten, en je boekingspagina's.
+ * De links zelf bewaren we niet (alleen de hash), dus die staan hier niet; intrekken gaat via het onderdeel waar de link bij hoort.
+ */
+import type { FastifyInstance } from "fastify";
+import { db } from "./db.js";
+import { requireAuth, uid } from "./auth.js";
+import { linksOn } from "./bestanden/linkslot.js";
+
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+
+export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
+  type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
+  const links = (soort: Deellink["soort"], sql: string, weg: (r: Rij) => string) => (db.prepare(sql).all(me, nu) as Rij[]).map((r) => ({ soort, naam: r.naam, tot: r.tot, aantal: r.aantal, slot: !!r.slot, weg: weg(r) }));
+  return [
+    ...links("bestand", "SELECT l.id, l.file_id AS van, f.name AS naam, l.expires AS tot, l.opened AS aantal, l.password_hash IS NOT NULL AS slot FROM file_links l JOIN files f ON f.id=l.file_id WHERE l.user_id=? AND l.expires>? AND f.deleted_at IS NULL ORDER BY l.expires",
+      (r) => `/api/bestanden/${r.van}/links/${r.id}`),
+    ...links("album", "SELECT l.id, l.album_id AS van, a.name AS naam, l.expires AS tot, l.opened AS aantal, l.password_hash IS NOT NULL AS slot FROM album_links l JOIN albums a ON a.id=l.album_id WHERE l.user_id=? AND l.expires>? ORDER BY l.expires",
+      (r) => `/api/albums/${r.van}/links/${r.id}`),
+    ...links("ontvangen", "SELECT l.id, l.file_id AS van, f.name AS naam, l.expires AS tot, l.aantal, 0 AS slot FROM ontvang_links l JOIN files f ON f.id=l.file_id WHERE l.user_id=? AND l.expires>? AND f.deleted_at IS NULL ORDER BY l.expires",
+      (r) => `/api/bestanden/${r.van}/ontvangen/${r.id}`),
+    ...(db.prepare("SELECT p.id, p.titel, (SELECT COUNT(*) FROM boekingen b WHERE b.pagina_id=p.id AND b.afgezegd IS NULL AND b.eind>?) AS aantal FROM boekingspaginas p WHERE p.user_id=? AND p.aan=1 ORDER BY p.gemaakt").all(nu, me) as { id: string; titel: string; aantal: number }[])
+      .map((p) => ({ soort: "boeken" as const, naam: p.titel, tot: null, aantal: p.aantal, slot: false, weg: `/api/boeken/${p.id}` })),
+  ];
+}
+
+export function deellinkRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.get("/api/sharing/links", async (req) => ({ aan: linksOn(), links: mijnDeellinks(uid(req)) }));
+}

@@ -121,7 +121,9 @@ export function createContacts({ api, esc, melding }, delen) {
   root.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const c = rows.find((r) => r.id === (b.dataset.edit ?? b.dataset.delete)); if (!c) return;
     if (b.dataset.edit) bewerk(c);
-    if (b.dataset.delete && confirm(`Contact ${c.name} verwijderen?`)) try { await api(`/api/contacts/${c.id}`, { method: "DELETE", headers: { "If-Match": `"contact-${c.id}-${c.revision}"` } }); load(); } catch (err) { status.textContent = err.message; }
+    if (b.dataset.delete) try { const r = await api(`/api/contacts/${c.id}`, { method: "DELETE", headers: { "If-Match": `"contact-${c.id}-${c.revision}"` } });
+      load(); melding(`${c.name} is verwijderd.`, r.kaart && (async () => { await api("/api/contacts/terugzetten", { method: "POST", body: { kaart: r.kaart } }); await load(); }));
+    } catch (err) { status.textContent = err.message; }
   };
   form.querySelector("[type=reset]").addEventListener("click", () => edit(false));
   form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; vul(LEEG); }); };
