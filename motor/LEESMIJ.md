@@ -11,13 +11,19 @@ Er is geen poort en geen netwerk.
 | `bouw.sh` | bouwt `jni/arm64-v8a/libllm.so` (telefoon en arm-server) en `linux-x64/llm` (gewone server) en werkt `SHA256SUMS` bij |
 | `test.sh` | test de motor met kleine nepmodellen (`mk-testmodel.py`) |
 | `proef.mjs` | vragen aan een echt model, met snelheid en geheugen; draait in de CI (`.github/workflows/ai-proef.yml`) |
-| `modellen.json` | welke modellen er zijn, voor server en app samen |
+| `modellen.json` | welke modellen we aanbieden (naam, uitleg, geheugen), voor server en app samen; `model` is de sleutel in `kern/ai-modellen.json` |
 | `licenties/` | llama.cpp en musl; gaan mee in de app |
 
-**Een model toevoegen of vervangen:** zet in `modellen.json` de vaste commit, de grootte en de SHA-256 van het bestand op
-Hugging Face. Server en app weigeren elk ander bestand. `geheugen` is het vrije geheugen (MB) dat nodig is om te starten,
+**Een model toevoegen of vervangen:** het bestand (vaste commit, grootte, SHA-256) staat in `kern/ai-modellen.json`, de lijst die we
+delen met René Tools. Daar kijkt een wekelijkse controle of er iets nieuwers is; hier bouwen we die niet na. Een nieuw model
+komt dus met een nieuwe kopie van de kern (AGENTS.md). Zet het daarna in `modellen.json` als **nieuwe** regel met een eigen `id`, direct onder het
+model dat het opvolgt. Wijzig nooit het bestand van een bestaande `id`: wie het heeft, zou zijn model kwijt zijn. De rest gaat vanzelf: het
+oude model verdwijnt uit de keuze voor wie het niet heeft, wie het gebruikt krijgt een bericht (server) of ziet het in de
+app, en het oude blijft antwoorden tot het nieuwe klaarstaat. `test/assistent-modellen.test.ts` faalt als een opvolger hier nog ontbreekt.
+
+Server en app weigeren elk ander bestand. `geheugen` is het vrije geheugen (MB) dat nodig is om te starten,
 `totaal` het geheugen dat een toestel minstens heeft, `kernen` vanaf hoeveel kernen we het op een server aanraden. Meet dat met de
-AI-proef. De app kiest nooit zelf het grote model.
+AI-proef. Een model met `zelfKiezen` raadt de app nooit zelf aan.
 
 **Een nieuwe versie van llama.cpp:** pas `TAG` en `COMMIT` aan in `bouw.sh`, bouw, draai `test.sh` en zet de programma's en
 `SHA256SUMS` samen in één wijziging.

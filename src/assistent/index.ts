@@ -17,7 +17,8 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
-import { aanrader, drainModel, gekozen, geheugen, kiesModel, klaar, MODELLEN, past, stand, stopOphalen } from "./modellen.js";
+import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
+import { meldNieuwer } from "./nieuwer.js";
 
 const boolean = { type: "boolean" };
 const LENGTE = { kort: 220, normaal: 450, uitgebreid: 1000 } as const;
@@ -64,10 +65,10 @@ export function assistentRoutes(app: FastifyInstance) {
   const wijzigbaar = () => { const why = runtime.featuresBlocked(); if (why) throw fail(503, why); };
 
   app.get("/api/assistent", async (req) => {
-    const me = uid(req), m = gekozen(), mem = geheugen(), eigenaar = !!getUser(me)?.owner;
+    const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner;
     return {
-      cloud: { model: m && { id: m.id, naam: m.naam, versie: m.versie }, ...stand() }, eigenaar, mijn: mijn(me),
-      ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal) })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me),
+      ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
     };
   });
   app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, 10), over: string(500), lengte: { enum: Object.keys(LENGTE) } }) } }, async (req) => {
@@ -88,9 +89,9 @@ export function assistentRoutes(app: FastifyInstance) {
   app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => opstellen(uid(req), req.body, 3600, undefined, taalVan(req), inApp(req)));
 
   app.post<{ Body: Vraag }>("/api/assistent/antwoord", { schema: { body: vraagBody } }, async (req, reply) => {
-    const me = uid(req), model = gekozen();
-    if (!model) throw fail(409, "De assistent staat nog niet aan in je cloud");
-    if (!klaar(model)) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
+    const me = uid(req), model = inGebruik();
+    if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
+    if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
     if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
     const v = opstellen(me, req.body, model.kernen > 1 ? 3600 : 2400, undefined, taalVan(req), inApp(req)), stop = new AbortController();
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
@@ -105,7 +106,7 @@ export function assistentRoutes(app: FastifyInstance) {
     return reply.type("text/event-stream; charset=utf-8").header("X-Accel-Buffering", "no").send(uit);
   });
 
-  const timer = setInterval(() => void drainModel().catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
+  const timer = setInterval(() => void drainModel().then(() => meldNieuwer()).catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
   timer.unref();
   app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopMotor(); });
 }

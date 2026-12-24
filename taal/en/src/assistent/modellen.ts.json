@@ -5,5 +5,7 @@
  "Het model kon niet worden opgehaald ({0})": "The model could not be downloaded ({0})",
  "Het opgehaalde model is niet het goede bestand": "The downloaded model is not the right file",
  "Het ophalen stopte halverwege": "The download stopped halfway",
- "De verbinding viel weg. Over tien minuten gaat het ophalen verder waar het was.": "The connection dropped. In ten minutes the download continues where it was."
+ "De verbinding viel weg. Over tien minuten gaat het ophalen verder waar het was.": "The connection dropped. In ten minutes the download continues where it was.",
+ "Onbekend taalmodel: {0}": "Unknown language model: {0}",
+ "Er is te weinig ruimte op de server om dit model naast het oude te zetten. Verwijder eerst het oude.": "There is not enough space on the server to keep this model next to the old one. Delete the old one first."
 }

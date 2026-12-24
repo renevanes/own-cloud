@@ -111,6 +111,7 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
     from("../../aanbieders.json")
     // Welke taalmodellen de assistent op deze telefoon kan ophalen, en de licenties van de motor.
     from("../../motor/modellen.json")
+    from("../../kern/ai-modellen.json")
     from("../../motor/licenties") { into "licenties" }
     from("src/main/www")
 }

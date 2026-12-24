@@ -75,3 +75,21 @@ test("op de telefoon: het model van de app antwoordt, ook zonder verbinding", as
   await stel(page, "Schrijf een groet"); await expect(page.locator("#aiGesprek .ai-hij").last()).toContainText("Zonder verbinding met je cloud"); await expect(page.locator("#aiGesprek .tekst b").last()).toHaveText("je telefoon");
   await context.setOffline(false);
 });
+
+test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe klaarstaat", async ({ page, request, context }) => {
+  await request.post("/__test/assistent");
+  const nieuw = { id: "mini2", naam: "Klein", versie: "Proef 4 1B", uitleg: "Slimmer.", grootte: 6e8, past: true, opvolger: null }, puts: unknown[] = [];
+  let bezig = false;
+  await context.route("**/api/assistent", async (r) => {
+    const j = await (await r.fetch()).json(), oud = { ...j.modellen[0], past: true, opvolger: "mini2" };
+    await r.fulfill({ json: { ...j, modellen: [oud, nieuw], aanrader: "mini2", cloud: bezig ? { model: nieuw, gebruikt: oud, stand: "ophalen", deel: 0.4, controle: false } : { model: oud, gebruikt: oud, stand: "klaar" } } });
+  });
+  await context.route("**/api/assistent/model", (r) => { puts.push(r.request().postDataJSON()); bezig = puts.length === 1; return r.fulfill({ json: {} }); });
+  await open(page); await expect(page.locator("#aiGesprek")).toContainText("Nieuwer model voor je cloud"); await foto(page, "ai-nieuwer");
+  await page.locator("[data-haal=cloud]").click(); await expect(page.locator("#aiGesprek")).not.toContainText("Nieuwer model"); await expect(page.locator("#aiForm")).toBeVisible();
+  expect(puts).toEqual([{ model: "mini2" }]);
+  await page.locator('#tab-assistent a[href="#instellingen/assistent"]').click(); await page.locator("details.fold summary", { hasText: "In je cloud" }).click();
+  await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
+  // Stoppen met ophalen zet de assistent niet uit, maar gaat terug naar het oude model.
+  await page.locator("[data-weg='cloud:mini2']").click(); await expect(page.locator(".ai-model").first()).toContainText(", in gebruik"); expect(puts.at(-1)).toEqual({ model: "mini" });
+});

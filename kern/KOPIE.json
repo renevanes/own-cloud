@@ -1,11 +1,13 @@
 {
  "bestanden": {
   "BIJDRAGEN.md": "058b3941b1d34de9d1901a3533b1ad8fdff336137aa91cd74bbf44fcb356104d",
-  "LEESMIJ.md": "35b3613fb1bb1111df8cd8657eb9572d056dcb3e1727c87ef443c00eb23a14c0",
+  "LEESMIJ.md": "b6b3f62cb4231c952ce26042e2b7ac1f21f5a4ed6d76c6210e7ae90d42ab8037",
   "OVERSTAPPEN.md": "149ce2182534961570157167f99eac61c5a79847360c79791d6830a4f1376cec",
   "ROUTEKAART.md": "571ffec45c7495aabd42cb660b0c3deed61ed7af59bdac3913aee04c246e8de7",
-  "VERSION": "8113ce620372292c25fda221ad5e8adf77dbe71c92c2042f8ca1ec3dfe9c50a1",
-  "WIJZIGINGEN.md": "9dc3e68f58740b56c8f782764faf85a415deafeabc320289aee9d8cf20d7860a",
+  "VERSION": "d2dbab0fd36c72f378865aeea0bb1d7b27e3e1637a4f3b0de0a108ecba8b48e1",
+  "WIJZIGINGEN.md": "b55602496ac437bc5e56997671c5f9e2052009199a6b3673f8dd6028497c7918",
+  "ai-modellen.json": "b2f306233daa61f7823e47b343cc76d559bb03e3100a0b80432509338e08597f",
+  "hulp/ai_modellen.py": "dbcc6f159147cf3a1a8fd4692f004f003fbed673fb8364606fda8b64a03c3702",
   "hulp/kopie.py": "5f5d3a402dad9173a9ab31961c9199bc3b3c017fab1f587b42a2a6da8a0b4516",
   "hulp/updatelijst.py": "14cb27f3152265f808ef8d19a7191573321ef2e7bd26856c7a9f440baf2fd3e0",
   "hulp/vensters.html": "7d85f39c713a3241dfd6f37e10bc6c5510a468f4465b92d1144c63e80a46c6c8",
@@ -20,8 +22,8 @@
   "java/nl/rene/kern/Embedden.java": "d249dcbfd60767e81bc1d402fb3c16d66578f8c39613b3ba27b2685915f536d5",
   "java/nl/rene/kern/FoutInstellingen.java": "5e6309439396d8850fe2528ae71736fa3b0f63a0a718407f3fb7eac2a55b79cf",
   "java/nl/rene/kern/JsonFileStore.java": "4f05f7401aa7ea2b5e5fa7ff2dacdfe9d2cd965033c76d4d39439300e125af5e",
-  "java/nl/rene/kern/Kern.java": "2f585670890e20110302dc717fb665e907f1f23c88b752829c38839c4379a4e3",
-  "java/nl/rene/kern/LijstPagina.java": "03053f8f13d0fd86b02c6e797d71173f9c22c623afd75d36a4863c600aaa5e8e",
+  "java/nl/rene/kern/Kern.java": "5b9915d60cae8afdae46441a45264cc62148fc1cde3c5974c54f4afcc6da8f56",
+  "java/nl/rene/kern/LijstPagina.java": "d05a936fa4ca69875da0e633ee94094022139953771f8054890e655d5c40511a",
   "java/nl/rene/kern/Lock.java": "127f747d70a5794841b80eb0701b6405faad2c6aed1054e1c08dcd28174f0328",
   "java/nl/rene/kern/Logboek.java": "3075e0d9631386d8ed9e23782be3ee380717546de052ad05a80f3c61e074965e",
   "java/nl/rene/kern/Melding.java": "284fbf703071a465e3fc48116114d5e4653d580bdf8efbc9dc1e8ae6c642dc72",
@@ -84,6 +86,6 @@
   "web/werking.css": "88d09198380e7d85c6b255f46918e0df0879266874aa649926266dcd3c43fe83"
  },
  "bron": "renevanes/renes-tools",
- "commit": "51b4a41ac9c55de4fa0a9a6429e6213b9ea2b7dc",
- "versie": "2.9.0"
+ "commit": "20b9d4fb47f03c8f8a65c930a86679d4ef13231e",
+ "versie": "2.10.0"
 }

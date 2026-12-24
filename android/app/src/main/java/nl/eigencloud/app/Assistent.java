@@ -29,13 +29,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
+import nl.eigencloud.core.AiModellen;
 import nl.eigencloud.core.AiMotor;
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
 
 /**
  * De AI-assistent op deze telefoon: een taalmodel ophalen en ermee antwoorden, zonder dat er iets de telefoon uitgaat. Welke
- * modellen er zijn staat vast in de app (motor/modellen.json, dezelfde lijst als op de server): een pagina kan alleen een
+ * modellen er zijn staat vast in de app (AiModellen, dezelfde lijst als op de server): een pagina kan alleen een
  * naam uit die lijst kiezen. Android haalt het bestand op (gaat door als de app dicht is); daarna wordt het gecontroleerd en
  * naar de privémap van de app gekopieerd. Het scherm is web/features/assistent.js, de brug staat in MainActivity.
  */
@@ -64,12 +65,17 @@ final class Assistent {
     private Assistent(Context c) {
         this.c = c;
         List<Object> l = new ArrayList<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("www/modellen.json"), StandardCharsets.UTF_8))) {
+        try { l = AiModellen.lijst(lees("www/modellen.json"), lees("www/ai-modellen.json")); }
+        catch (IOException | RuntimeException e) { /* zonder lijst is er niets te kiezen */ }
+        modellen = l;
+    }
+
+    private String lees(String bestand) throws IOException {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(bestand), StandardCharsets.UTF_8))) {
             StringBuilder t = new StringBuilder();
             for (String regel; (regel = r.readLine()) != null; ) t.append(regel);
-            l = Json.asList(Json.parse(t.toString()));
-        } catch (IOException e) { /* zonder lijst is er niets te kiezen */ }
-        modellen = l;
+            return t.toString();
+        }
     }
 
     void melder(Consumer<Object> m) { melder = m; }
@@ -116,9 +122,11 @@ final class Assistent {
         for (Object m : modellen) {
             String id = Json.str(m, "id");
             boolean past = past(m);
+            Object nieuwer = AiModellen.opvolger(modellen, m, geheugen().totalMem / MB);
             // Het grootste model is op een telefoon traag: dat kies je zelf. En een telefoon met 4 GB heeft er zelden genoeg van vrij voor het middelste.
-            if (past && !"groot".equals(id) && (aanrader == null || geheugen().totalMem / MB >= 5000)) aanrader = id;
-            Map<String, Object> r = Json.obj("id", id, "naam", Json.str(m, "naam"), "versie", Json.str(m, "versie"), "uitleg", Json.str(m, "uitleg"), "grootte", getal(m, "grootte"), "past", past);
+            if (past && nieuwer == null && !Json.truthy(Json.path(m, "zelfKiezen")) && (aanrader == null || geheugen().totalMem / MB >= 5000)) aanrader = id;
+            Map<String, Object> r = Json.obj("id", id, "naam", Json.str(m, "naam"), "versie", Json.str(m, "versie"), "uitleg", Json.str(m, "uitleg"), "grootte", getal(m, "grootte"), "past", past,
+                    "opvolger", nieuwer == null ? null : Json.str(nieuwer, "id"));
             stand(m, id, r);
             lijst.add(r);
         }
