@@ -32,7 +32,7 @@ const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
 const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud"];
-type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string };
+type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
 const heeftReserve = async (o: Opties) => {
@@ -102,7 +102,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (ok) o.log("✓ Je cloud draait");
       else if (oudIp && await webserver(oudIp, host)) { if (await dnsKlopt(oudIp)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Met 'herstarten' gaat dat meteen."); else dnsUitleg(); }
       else o.log("✗ Je server antwoordt niet. Kies 'naar-scaleway' om hem te vervangen, of 'naar-upcloud'.");
-      return { domein, draait: ok, ...(oudIp ? { ip: oudIp } : {}) };
+      const reserveIp = actief.find((n) => n !== hoofd && n.kind === "data")?.ipv4;
+      if (reserveIp) o.log(await leeft(reserveIp) ? "✓ De reserve antwoordt ook zelf, met een geldig certificaat" : "○ De reserve heeft nog geen eigen certificaat. Dat komt vanzelf; tot die tijd is hij nog niet rechtstreeks te bereiken.");
+      return { domein, draait: ok, ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
     }
     if (actie === "herstarten") {
       if (ok) throw new Error("Je cloud draait gewoon; herstarten is niet nodig.");
