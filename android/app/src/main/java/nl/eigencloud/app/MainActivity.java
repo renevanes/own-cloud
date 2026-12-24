@@ -1,7 +1,6 @@
 package nl.eigencloud.app;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ClipData;
@@ -37,7 +36,7 @@ import nl.eigencloud.core.Json;
  * Je eigen cloud als app: mail, agenda en foto's (dezelfde schermen als in de browser), plus wat alleen een
  * app kan: automatische foto-back-up, je agenda in de agenda-app van de telefoon, meldingen en delen.
  */
-public final class MainActivity extends Activity {
+public final class MainActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
     private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
 
@@ -439,6 +438,7 @@ public final class MainActivity extends Activity {
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
+                    "slot", Json.obj("on", Prefs.flag(c, Prefs.SLOT), "kan", Appslot.kan(c), "na", SlotRegel.keuze(Prefs.num(c, Prefs.SLOT_NA))),
                     "biometric", Biometrics.available(c), "goedkeuren", Json.obj("kan", Goedkeuren.kan(c), "sleutel", Goedkeuren.sleutel(c)), "console", ConsoleBackend.get(c).vault.exists(),
                     "dienst", Prefs.str(c, Prefs.DIENST_URL),
                     "dienstOwn", Prefs.str(c, Prefs.DIENST_OWN_URL), "dienstName", Prefs.str(c, Prefs.DIENST_OWN_NAME),
@@ -480,6 +480,19 @@ public final class MainActivity extends Activity {
             if ("now".equals(mode)) PhotoBackup.startFromNow(MainActivity.this);
             else { Prefs.setNum(MainActivity.this, "mark.images.added", 0); Prefs.setNum(MainActivity.this, "mark.images.id", 0); Prefs.setNum(MainActivity.this, "mark.video.added", 0); Prefs.setNum(MainActivity.this, "mark.video.id", 0); }
             event(Json.obj("type", "changed"));
+        }
+
+        /** Het slot op de app aan of uit, en na hoeveel minuten uit beeld het weer dichtgaat (Appslot). */
+        @JavascriptInterface
+        public void slot(boolean aan, int na) {
+            if (!trusted()) return;
+            main.post(() -> {
+                Prefs.setFlag(MainActivity.this, Prefs.SLOT, aan);
+                Prefs.setNum(MainActivity.this, Prefs.SLOT_NA, SlotRegel.keuze(na));
+                Appslot.ontgrendeld(); // je bent al binnen: het geldt vanaf de volgende keer
+                Appslot.voorbeeld(MainActivity.this);
+                event(Json.obj("type", "changed", "flag", Prefs.SLOT));
+            });
         }
 
         /** Een widget op het beginscherm zetten: "agenda" of "taken". */

@@ -1,6 +1,5 @@
 package nl.eigencloud.app;
 
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -31,7 +30,7 @@ import nl.eigencloud.core.Json;
  * koppelen, starten, laten slapen en wekken. De schermen zijn dezelfde als op de computer; het werk doet de
  * Java-kern ({@link ConsoleBackend}). Je sleutels staan versleuteld op deze telefoon.
  */
-public final class ConsoleActivity extends Activity {
+public final class ConsoleActivity extends Scherm {
     private WebView web;
     private ConsoleApi backend;
     private final ExecutorService pool = Executors.newCachedThreadPool();

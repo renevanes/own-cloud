@@ -38,7 +38,7 @@ import nl.eigencloud.core.agenda.AndroidAgenda;
  * halen" en wat het aan ruimte kost. De schermen zijn een pagina in de app (www/telefoon.html); deze activity geeft
  * ze via de brug {@code EigenDevice} toegang tot de agenda-opslag, de galerij en de foto's uit je cloud.
  */
-public final class OnPhoneActivity extends Activity {
+public final class OnPhoneActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
     private static final int REQ_PERMS = 1, REQ_ZIPS = 2, REQ_SAVE = 3;
     private static final ExecutorService WORK = Executors.newFixedThreadPool(2);

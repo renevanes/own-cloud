@@ -481,6 +481,47 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
 });
 
 voor(2);
+await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en niets te zien tot je ontgrendelt", async () => {
+  const PIN = "4826", voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "", opSlot = () => voorop().includes("SlotActivity");
+  const typ = async () => { await sleep(3000); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
+  const los = () => until("ontgrendeld", () => !opSlot() && voorop().includes(PKG), 20_000);
+  sh(`locksettings set-pin ${PIN}`);
+  try {
+    await page.evaluate(() => { location.hash = "#taken"; });
+    await reopen(); await until("op slot", opSlot, 15_000); await sleep(3000); shot("slot-pincode");
+    await typ(); await los();
+    need(await page.evaluate(() => location.hash) === "#taken", "na het ontgrendelen op een ander scherm");
+    // Via een melding of widget: dezelfde weg naar binnen, en ook daar eerst het slot.
+    await thuis(); sh(`am start -W -n ${PKG}/.MainActivity --es hash '#agenda'`); await until("op slot via een melding", opSlot, 15_000);
+    await typ(); await los();
+    await until("op het gevraagde scherm", async () => await page.evaluate(() => location.hash) === "#agenda", 20_000);
+    // Afbreken laat je niet binnen, en terug gaat weg uit de app in plaats van langs het slot.
+    await reopen(); await until("op slot", opSlot, 15_000); await sleep(3000); sh("input keyevent KEYCODE_BACK"); await sleep(2000);
+    need(opSlot(), "afbreken liet je binnen"); await until("knop om te ontgrendelen", () => ziet(/^Ontgrendelen$/), 15_000); shot("slot-knop");
+    sh("input keyevent KEYCODE_BACK"); await until("app weg", () => !voorop().includes(PKG), 10_000);
+    open(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
+    // Een vingerafdruk instellen zoals een mens dat doet, en daarmee ontgrendelen.
+    const vinger = async (nr: number) => { adb("emu", "finger", "touch", String(nr)); await sleep(400); adb("emu", "finger", "remove", String(nr)); await sleep(400); };
+    sh("am start -a android.settings.FINGERPRINT_ENROLL"); await sleep(2500); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER");
+    await until("vingerafdruk ingesteld", async () => {
+      if (ziet(/^fingerprint added$/i)) return true;
+      const k = screen().find((n) => /^(more|i agree|agree|next|start|continue)$/i.test(n.text));
+      if (k) { sh(`input tap ${Math.round(k.x)} ${Math.round(k.y)}`); await sleep(800); } else await vinger(1);
+      return false;
+    }, 90_000);
+    shot("slot-vinger-ingesteld"); await thuis();
+    open(); await until("op slot", opSlot, 15_000); await sleep(3000); shot("slot-vingerafdruk");
+    await vinger(2); await sleep(1500); need(opSlot(), "een vreemde vinger kwam binnen");
+    await vinger(1); await los();
+    // Pas na vijf minuten: dan kom je er nu zo weer in.
+    await page.evaluate(() => (window as any).EigenPhone.slot(true, 5)); await sleep(500);
+    await reopen(); await sleep(3000); need(!opSlot(), "te vroeg weer op slot");
+    await page.evaluate(() => (window as any).EigenPhone.slot(true, 0)); await sleep(500);
+  } finally { sh(`locksettings clear --old ${PIN}`); }
+  await reopen(); await sleep(3000); need(!opSlot(), "op slot zonder schermvergrendeling: dan kom je er nooit meer in");
+});
+
+voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
   await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");

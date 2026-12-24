@@ -39,6 +39,7 @@ inloggen aanmelden login signin sessie
 uitloggen afmelden logout signout
 tweestapsverificatie tweede-inlogstap 2fa mfa authenticator otp inlogcode herstelcode
 passkey vingerafdruk gezichtsherkenning biometrie fingerprint
+slot ontgrendelen vergrendelen vergrendeling schermslot unlock lock applock
 beveiliging veiligheid security veilig privacy
 donker dark nachtmodus darkmode zwart thema theme licht kleur kleuren uiterlijk weergave
 tekstgrootte lettergrootte lettertype font letters groter
