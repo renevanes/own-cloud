@@ -149,8 +149,6 @@
  "· domein": "· domain",
  "· mail-relay": "· mail relay",
  "{0} per maand": "{0} a month",
- "{0} dataservers en {1} witness · {2} GB opslag{3}{4}": "{0} data servers and {1} witness · {2} GB storage{3}{4}",
- "Geen account en geen sleutels: servers en opslag in Amsterdam en Parijs, {0}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.": "No account and no keys: servers and storage in Amsterdam and Paris, {0}, DNS and mail. One amount a month, pay with iDEAL, cancel any month. You can move everything to your own accounts later.",
  "{0} {1} nog niet beschikbaar. Regel het voorlopig zelf hieronder; overstappen naar een aanbieder kan later altijd.": "{0} {1} not available yet. For now, arrange it yourself below; you can always switch to a provider later.",
  "De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.": "The Eigen Cloud Service cannot be reached right now. You can also arrange it yourself.",
  "Of zelf, met één sleutel bij Scaleway": "Or yourself, with one key at Scaleway",
@@ -914,5 +912,9 @@
  "De bevestiging gaat naar {0}.": "The confirmation goes to {0}.",
  "Ontbinding bevestigen": "Confirm withdrawal",
  "Toch niet": "Never mind",
- "Ontbonden. Je krijgt een bevestiging per mail.": "Withdrawn. You will get a confirmation by email."
+ "Ontbonden. Je krijgt een bevestiging per mail.": "Withdrawn. You will get a confirmation by email.",
+ "{0} dataservers en {1} witness": "{0} data servers and {1} witness",
+ "{0} · {1} GB opslag{2}{3}": "{0} · {1} GB storage{2}{3}",
+ "Geen account en geen sleutels: servers en opslag in Europa, {0}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.": "No account and no keys: servers and storage in Europe, {0}, DNS and mail. One amount per month, pay with iDEAL, cancel monthly. You can take everything to your own accounts later.",
+ "Je server wordt nu aangemaakt. Dat duurt een paar minuten.": "Your server is being created now. That takes a few minutes."
 }

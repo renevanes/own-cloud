@@ -3,7 +3,7 @@
  * project van de klant, src/broker/provision.ts) en bij UpCloud en Hetzner (via de serverproxy, src/broker/servers.ts),
  * ook gemengd. De keuzes komen uit de adapters in de registry: regio's met de formaten en live prijzen (`fetchSizes`, met
  * de sleutel van de Dienst). Opslag blijft bij Scaleway.
- * Controle bij het bewaren: bekende regio's en formaten, minstens twee servers met gegevens (≥ 2 GB geheugen) en een
+ * Controle bij het bewaren: bekende regio's en formaten, één server, of minstens twee met gegevens (≥ 2 GB geheugen) en een
  * witness, en de werkkopie en back-up op verschillende plekken.
  */
 import { getAdapter } from "../cluster/adapters.js";
@@ -79,7 +79,7 @@ export async function placementOptions(ctx: Ctx) {
     provider: "scaleway", name: scw.name, error: scw.error, regions: scw.regions,
     providers,
     storage: storageRegions().map((r) => ({ id: r.id, label: r.label, country: r.country })),
-    rules: { minData: 2, minWitness: 1, max: MAX_SERVERS, dataRamGb: 2 },
+    rules: { minData: 1, minWitness: 0, max: MAX_SERVERS, dataRamGb: 2 },
   };
 }
 
@@ -89,7 +89,7 @@ export async function placementOptions(ctx: Ctx) {
  * gegevens genoeg geheugen heeft. `ready` zegt welke aanbieders de Dienst kan gebruiken (standaard alle).
  */
 export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProviderId, Sizes>> | null, ready: (p: ServerProviderId) => boolean = () => true): BundlePlacement[] {
-  if (!Array.isArray(raw) || !raw.length) throw new Error("Kies minstens drie servers: twee met gegevens en een witness");
+  if (!Array.isArray(raw) || !raw.length) throw new Error("Kies één server met gegevens, of minstens twee met een witness erbij");
   if (raw.length > MAX_SERVERS) throw new Error(`Hooguit ${MAX_SERVERS} servers per bundel`);
   const out = raw.map((p: any, i: number) => {
     const n = `Server ${i + 1}`;
@@ -113,7 +113,9 @@ export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProvide
     }
     return { provider, region: r.id, size, country: r.country, kind } satisfies BundlePlacement;
   });
-  if (out.filter((p) => p.kind === "data").length < 2) throw new Error("Een bundel heeft minstens twee servers met gegevens nodig");
+  // Eén server: geen overname bij een storing, wel de laagste kosten. Daartussenin (twee zonder witness) kan niemand beslissen.
+  if (out.length === 1 && out[0].kind === "data") return out;
+  if (out.filter((p) => p.kind === "data").length < 2) throw new Error("Kies één server met gegevens, of minstens twee met een witness erbij");
   if (!out.some((p) => p.kind === "witness")) throw new Error("Een bundel heeft een witness nodig: die beslist mee bij een storing");
   return out;
 }

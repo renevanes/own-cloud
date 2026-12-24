@@ -594,8 +594,21 @@ de console zegt dat (`wijzigingen: "opnieuw"`). Het adres, `BROKER_SECRET` en de
 
 ## Bundels (`bundles.json`)
 
-Staat er geen `<datamap>/bundles.json`, dan gelden twee voorbeeldbundels: **Compleet** (€ 24,95) en
-**Ruim** (€ 39,95). **Die prijzen zijn plaatshouders: stel ze zelf in.** Formaat:
+Staat er geen `<datamap>/bundles.json`, dan gelden voorbeeldbundels. **De verkoopprijzen zijn plaatshouders: stel ze zelf in.**
+Heeft de Dienst een `HETZNER_TOKEN`, dan staan de servers bij Hetzner en is er ook een instappakket met één server.
+Zonder dat token staat alles bij Scaleway, en dat kost meer dan deze prijzen opbrengen. Geschatte kosten per klant per maand,
+excl. btw, met de prijzen van 1 januari 2027 (bronnen en rekenwijze bij `DEFAULT_COSTS` in `src/broker/config.ts`):
+
+| Pakket | Servers | Verkoopprijs nu (excl. btw) | Kosten met Hetzner | Kosten met alleen Scaleway |
+|---|---|---|---|---|
+| Klein | 1 | € 17,95 (€ 14,83) | € 10,70 | niet in het aanbod |
+| Compleet | 2 en een witness | € 24,95 (€ 20,62) | € 22,68 | € 87,70 |
+| Ruim | 3 en een witness | € 39,95 (€ 33,02) | € 49,17 | € 123,32 |
+
+Jouw eigen tijd, de server van de Dienst en terugbetalingen zitten daar niet in. **Compleet en Ruim leveren met deze prijzen dus
+verlies op.** Klein heeft geen reserve: valt de server uit, dan is de cloud weg tot hij hersteld is; dat staat in de
+omschrijving en in de voorbeeldvoorwaarden. Van een groter pakket naar Klein gaat niet vanzelf (de cloud haalt zelf geen
+servers weg); een klant vraagt dat via *Hulp vragen*. Formaat van het bestand:
 
 ```json
 [
@@ -620,10 +633,11 @@ Staat er geen `<datamap>/bundles.json`, dan gelden twee voorbeeldbundels: **Comp
 
 Nieuw per bundel: `includes.users` (aantal gebruikers in de cloud, standaard 1) en `extraUserMonthly`
 (`{ "currency": "EUR", "value": "2.50" }`, prijs per extra gebruiker per maand incl. btw; weglaten of `null` = niet te koop).
-In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ … ], "costs": { "servers": { "DEV1-M": "8.50" }, "storageGbMonthly": "0.015" } }`.
-`costs` zijn je geschatte kosten bij Scaleway (excl. btw, per maand) per serverformaat en per GB opslag per kopie; het beheer
+In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ … ], "costs": { "servers": { "DEV1-M": "16.44" }, "storageGbMonthly": "0.0168", "scalewayServerMonthly": "5.74", "customerMonthly": "1.35" } }`.
+`costs` zijn je geschatte kosten (excl. btw, per maand) per serverformaat, per GB opslag per kopie, per server bij Scaleway
+(IP-adres en schijf) en per klant (Mollie en domeinnaam); het beheer
 zet die naast de prijs van de klant (marge). Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
-`src/broker/config.ts`. **Controleer ze met je eigen Scaleway-factuur.**
+`src/broker/config.ts`. **Controleer ze met je eigen facturen.**
 
 **Aanbod en kosten in het beheer.** Bundels die je in het beheer (Aanbod) wijzigt of toevoegt, en de geschatte kosten
 per serverformaat en per GB (Kosten → *Prijzen die we aannemen*), worden in de database bewaard en gaan vanaf dan vóór
@@ -634,7 +648,7 @@ de soort (gegevens of witness), de regio bij Scaleway, UpCloud of Hetzner en het
 (`GET /v1/admin/placement`: per aanbieder de regio's uit de adapter in de registry en `fetchSizes` met de sleutel van de
 Dienst, 10 minuten bewaard; UpCloud geeft geen prijzen door), plus de
 plek van de werkkopie en de back-up. `PUT /v1/admin/bundles/:id {placement, storage}` controleert: bekende regio's,
-formaten die er te koop zijn, minstens twee servers met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
+formaten die er te koop zijn, één server of minstens twee met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
 servers, werkkopie en back-up op verschillende plekken. De aantallen in `includes` volgen de servers; ontbrekende
 formaten in de kostentabel krijgen de live prijs. Een wijziging geldt voor nieuwe bestellingen.
 

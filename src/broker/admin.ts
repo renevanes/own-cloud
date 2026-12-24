@@ -52,8 +52,10 @@ export function estimateCost(ctx: Ctx, b: Bundle | undefined) {
     return { size, count, each: each ?? null, monthly: each ? fromCents(toCents(each) * count) : null };
   });
   const storageCents = Math.round(b.includes.storageGb * Number(table.storageGbMonthly) * 100 * b.storage.length);
-  const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents;
-  return { lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
+  // Het IP-adres en de schijf bij Scaleway, en wat elke klant kost aan betalingen en een domeinnaam.
+  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + toCents(table.customerMonthly);
+  const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents + overig;
+  return { other: fromCents(overig), lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
 }
 
 function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined) {

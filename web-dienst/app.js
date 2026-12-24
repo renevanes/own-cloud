@@ -688,7 +688,7 @@ async function geld(tab) {
 
 async function kosten() {
   const r = await api("/v1/admin/costs");
-  root.innerHTML = `<h1>Kosten</h1><p class="lead">Geschatte maandkosten bij Scaleway per klant (servers en opslag van de bundel, excl. btw) naast wat de klant betaalt (excl. btw). Dit is een schatting: de echte factuur van Scaleway kan afwijken.</p>
+  root.innerHTML = `<h1>Kosten</h1><p class="lead">Geschatte maandkosten per klant naast wat de klant betaalt, excl. btw. Jouw eigen tijd en de server van de Dienst zitten er niet in. De echte facturen kunnen afwijken.</p>
     <div class="cards"><div class="card"><span class="muted">Prijs, samen</span><span class="big">${euro(r.totals.priceExcl)}</span></div>
       <div class="card"><span class="muted">Kosten, samen</span><span class="big">${euro(r.totals.cost)}</span></div>
       <div class="card ${Number(r.totals.margin) < 0 ? "bad" : ""}"><span class="muted">Marge per maand</span><span class="big">${euro(r.totals.margin)}</span></div></div>
@@ -696,13 +696,15 @@ async function kosten() {
     <div class="table-wrap"><table class="data"><thead><tr><th>Klant</th><th>Bundel</th><th class="num">Prijs excl.</th><th class="num">Kosten</th><th class="num">Marge</th></tr></thead><tbody>
     ${r.orders.map((o) => `<tr><td><a class="link" href="#/klant/${esc(o.id)}">${esc(o.domain)}</a></td><td>${esc(o.bundle)}</td><td class="num">${euro(o.price.excl)}</td><td class="num">${o.cost ? euro(o.cost.total) : "?"}</td><td class="num ${Number(o.margin) < 0 ? "neg" : ""}">${euro(o.margin)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">Nog geen actieve klanten.</td></tr>`}
     </tbody></table></div>
-    <h2>Prijzen die we aannemen</h2><p class="hint">Wat je zelf betaalt bij Scaleway, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.</p>
+    <h2>Prijzen die we aannemen</h2><p class="hint">Wat je zelf betaalt, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.</p>
     ${can("offering") ? `<form class="panel fields" id="cf">
       <div class="table-wrap"><table class="data"><thead><tr><th>Serverformaat</th><th class="num">€ per maand</th></tr></thead><tbody>
       ${Object.entries(r.table.servers).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num"><input name="s:${esc(k)}" value="${esc(v)}" inputmode="decimal" style="max-width:8em"></td></tr>`).join("")}
       <tr><td><input name="newSize" placeholder="Ander formaat, bijv. PRO2-XXS" style="max-width:14em"></td><td class="num"><input name="newPrice" inputmode="decimal" style="max-width:8em"></td></tr>
       </tbody></table></div>
       <label>Opslag (€ per GB per maand, per kopie)<input name="gb" value="${esc(r.table.storageGbMonthly)}" inputmode="decimal" style="max-width:8em"></label>
+      <label>Per server bij Scaleway: IP-adres en schijf (€ per maand)<input name="scw" value="${esc(r.table.scalewayServerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
+      <label>Per klant: betalingen en domeinnaam (€ per maand)<input name="klant" value="${esc(r.table.customerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <p class="hint">Een prijs leegmaken haalt het formaat weg.</p>
       <div class="row"><button class="btn primary">Opslaan</button></div><p class="msg"></p></form>`
     : `<dl class="facts">${Object.entries(r.table.servers).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${euro(v)} per maand</dd>`).join("")}<dt>Opslag</dt><dd>€ ${esc(Number(r.table.storageGbMonthly).toLocaleString("nl-NL", { maximumFractionDigits: 6 }))} per GB per maand (per kopie)</dd></dl>`}
@@ -716,7 +718,7 @@ async function kosten() {
     for (const [k, x] of Object.entries(v)) if (k.startsWith("s:")) servers[k.slice(2)] = x.trim() ? x.trim().replace(",", ".") : null;
     if (v.newSize.trim()) servers[v.newSize.trim()] = v.newPrice.trim().replace(",", ".");
     await busy(cf.querySelector("button.primary"), async () => {
-      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, storageGbMonthly: v.gb.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
+      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, storageGbMonthly: v.gb.trim().replace(",", "."), scalewayServerMonthly: v.scw.trim().replace(",", "."), customerMonthly: v.klant.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
       catch (err) { setMsg(cf.querySelector(".msg"), err.message); }
     });
   };
@@ -805,14 +807,14 @@ function placementEditor(box, b, o) {
   const draw = () => {
     const total = rows.reduce((n, r) => (n === null || priceOf(r) === null ? null : n + priceOf(r)), 0);
     box.innerHTML = `<h4 style="margin:6px 0 0">Servers en opslag</h4>
-      <p class="hint">Formaten en prijzen (per maand, excl. btw) komen live van de aanbieder.${errors.length ? ` Prijzen ophalen lukte niet bij ${errors.join("; ")}; je kunt de formaten zelf intypen.` : ""}${later.length ? ` ${later.join(" en ")} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).` : ""} Minstens twee servers met gegevens (elk ${o.rules.dataRamGb} GB geheugen of meer) en een witness die meebeslist bij een storing. Een wijziging geldt voor nieuwe bestellingen.</p>
+      <p class="hint">Formaten en prijzen (per maand, excl. btw) komen live van de aanbieder.${errors.length ? ` Prijzen ophalen lukte niet bij ${errors.join("; ")}; je kunt de formaten zelf intypen.` : ""}${later.length ? ` ${later.join(" en ")} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).` : ""} Eén server is het goedkoopst, maar valt die uit, dan is de cloud even weg. Met twee servers met gegevens en een witness neemt de ander het over. Een server met gegevens heeft ${o.rules.dataRamGb} GB geheugen of meer. Een wijziging geldt voor nieuwe bestellingen.</p>
       <div class="fields">${rows.map((row, i) => {
         const sizes = sizesOf(row);
         return `<div class="row prow" data-i="${i}">
           <label>Soort<select data-k="kind"><option value="data" ${row.kind === "data" ? "selected" : ""}>Gegevens</option><option value="witness" ${row.kind === "witness" ? "selected" : ""}>Witness</option></select></label>
           <label>Regio<select data-k="where">${provs.filter((p) => p.ready || p.id === row.provider).map((p) => `<optgroup label="${esc(p.name)}">${p.regions.map((g) => `<option value="${esc(`${p.id}:${g.id}`)}" ${`${p.id}:${g.id}` === where(row) ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</optgroup>`).join("")}</select></label>
           <label>Formaat${sizes ? `<select data-k="size">${sizes.some((s) => s.size === row.size) ? "" : `<option value="${esc(row.size)}" selected>${esc(row.size)} (niet beschikbaar)</option>`}${sizes.filter((s) => fits(s, row.kind) || s.size === row.size).map((s) => `<option value="${esc(s.size)}" ${s.size === row.size ? "selected" : ""}>${esc(s.size)} · ${esc(s.label)}${s.monthly != null ? ` · ${euro(s.monthly.toFixed(2))}` : ""}</option>`).join("")}</select>` : `<input data-k="size" value="${esc(row.size)}" autocapitalize="characters" spellcheck="false">`}</label>
-          <button type="button" class="btn small" data-rm="${i}" ${rows.length <= 3 ? "disabled" : ""} aria-label="Server ${i + 1} weghalen">Weg</button></div>`;
+          <button type="button" class="btn small" data-rm="${i}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Server ${i + 1} weghalen">Weg</button></div>`;
       }).join("")}</div>
       <div class="row"><button type="button" class="btn small" data-add="data">Server met gegevens erbij</button><button type="button" class="btn small" data-add="witness">Witness erbij</button></div>
       <div class="row"><label>Werkkopie<select data-store="replica">${o.storage.map((g) => `<option value="${esc(g.id)}" ${g.id === store.replica ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</select></label>

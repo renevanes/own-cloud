@@ -142,12 +142,17 @@ ${opts.older ? `<p class="old">Dit is een eerdere versie. <a href="/${kind}">Naa
 
 // ───────── Voorbeeldteksten uit de gegevens van de Dienst ─────────
 
-/** De landen waar de clouds van klanten staan (servers en opslag van alle bundels, Scaleway). */
+/** De plek van een server: elke aanbieder heeft zijn eigen regio's (Scaleway, UpCloud of Hetzner). */
+const serverPlek = (p: { provider: string; region: string }) => getAdapter(p.provider)?.servers?.regions.find((r) => r.id === p.region);
+/** Bedrijven, buiten Scaleway, waar servers van klanten staan. */
+const serverBedrijven = (ctx: Ctx) => [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement.map((p) => p.provider)))].filter((p) => p !== "scaleway");
+
+/** De landen waar de clouds van klanten staan (servers en opslag van alle bundels). */
 function cloudLanden(ctx: Ctx) {
   const scw = getAdapter("scaleway");
   const cc: string[] = [];
   for (const b of ctx.cfg.bundles) {
-    for (const p of b.placement) cc.push(p.country || scw?.servers?.regions.find((r) => r.id === p.region)?.country || "");
+    for (const p of b.placement) cc.push(p.country || serverPlek(p)?.country || "");
     for (const s of b.storage) cc.push(scw?.storage?.regions.find((r) => r.id === s.region)?.country ?? "");
   }
   return [...new Set(cc.filter(Boolean))].map(land);
@@ -156,15 +161,21 @@ function cloudLanden(ctx: Ctx) {
 /** Per bundel: waar de servers, de werkkopie en de back-up staan (in gewone taal). */
 function plekken(ctx: Ctx) {
   const scw = getAdapter("scaleway");
-  const city = (region: string) => scw?.servers?.regions.find((r) => r.id === region)?.city ?? region;
   const store = (region: string) => scw?.storage?.regions.find((r) => r.id === region)?.label ?? region;
   return ctx.cfg.bundles.map((b) => {
     const n = new Map<string, number>();
-    for (const p of b.placement) n.set(city(p.region), (n.get(city(p.region)) ?? 0) + 1);
+    for (const p of b.placement) { const waar = serverPlek(p)?.city ?? p.region; n.set(waar, (n.get(waar) ?? 0) + 1); }
     const servers = opsomming([...n].map(([c, k]) => (k > 1 ? `${c} (${k}×)` : c)));
     const rep = b.storage.find((s) => s.purpose === "replica"), bk = b.storage.find((s) => s.purpose === "backup");
-    return `- **${b.title}**: servers in ${servers}${rep ? `; je gegevens in ${store(rep.region)}` : ""}${bk ? `, de back-up in ${store(bk.region)}` : ""}.`;
+    return `- **${b.title}**: ${b.placement.length === 1 ? "één server" : "servers"} in ${servers}${rep ? `; je gegevens in ${store(rep.region)}` : ""}${bk ? `, de back-up in ${store(bk.region)}` : ""}.`;
   });
+}
+
+/** Wat er gebeurt als een server uitvalt; bij een bundel met één server eerlijk zeggen dat de cloud dan even weg is. */
+function beschikbaar(ctx: Ctx) {
+  const een = ctx.cfg.bundles.filter((b) => b.placement.filter((p) => p.kind === "data").length === 1).map((b) => b.title);
+  if (een.length === ctx.cfg.bundles.length) return "Je cloud draait op één server. Valt die uit, dan is je cloud niet bereikbaar tot hij hersteld is. Je gegevens staan ook in de opslag en in een back-up.";
+  return `Je cloud draait op meerdere servers op verschillende plekken, zodat hij blijft werken als er één uitvalt.${een.length ? ` Dat geldt niet voor ${opsomming(een)}: daar is er één server, en valt die uit, dan is je cloud niet bereikbaar tot hij hersteld is. Je gegevens staan dan nog wel in de opslag en in een back-up.` : ""}`;
 }
 
 /** Wie/wat een S3-endpoint is: de aanbieder uit de registry (met plek), of alleen de hostnaam. */
@@ -193,7 +204,12 @@ export function subverwerkers(ctx: Ctx): Subverwerker[] {
   };
   const scw = getAdapter("scaleway")?.owner ?? "Scaleway SAS (Frankrijk)";
   const landen = cloudLanden(ctx);
-  add(scw, `de servers, de opslag en het versturen van mail van je cloud, in een eigen project per klant${landen.length ? ` (in ${opsomming(landen)})` : ""}`);
+  const anderen = serverBedrijven(ctx), ookScw = ctx.cfg.bundles.some((b) => b.placement.some((p) => p.provider === "scaleway"));
+  add(scw, `${ookScw ? "de servers, de opslag" : "de opslag"} en het versturen van mail van je cloud, in een eigen project per klant${landen.length ? ` (in ${opsomming(landen)})` : ""}`);
+  for (const p of anderen) {
+    const waar = [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement).filter((x) => x.provider === p).map((x) => land(x.country || serverPlek(x)?.country || "")).filter(Boolean))];
+    add(getAdapter(p)?.owner ?? p, `servers van je cloud${waar.length ? ` (in ${opsomming(waar)})` : ""}`);
+  }
   if (cfg.hosting) {
     const a = getAdapter(cfg.hosting.provider);
     const r = a?.servers?.regions.find((x) => x.id === cfg.hosting!.region);
@@ -258,7 +274,7 @@ ${wieWijZijn(g)}
 
 ## 2. Wat we leveren
 Met een abonnement regelen wij alles wat je cloud nodig heeft en wat geld kost:
-- een eigen project bij Scaleway, alleen voor jou, met de servers, de opslag en het versturen van mail;
+- de servers, de opslag en het versturen van mail, met een eigen project bij Scaleway alleen voor jou;
 - de DNS van je adres, met DNSSEC;
 ${g.openprovider ? "- als je dat kiest: een domeinnaam op jouw naam (registreren of verhuizen);\n" : ""}${g.gratis ? "- als je dat kiest: een gratis adres, zonder eigen domeinnaam;\n" : ""}- een abonnement en facturen die je zelf beheert in de app.
 
@@ -303,7 +319,7 @@ We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via o
 - Zorg dat je e-mailadres klopt en, als je een domeinnaam via ons hebt, de gegevens van de houder.
 
 ## 8. Beschikbaarheid en onderhoud
-We doen ons best om alles goed te laten werken. Je cloud draait op meerdere servers op verschillende plekken, zodat hij blijft werken als er één uitvalt. Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
+We doen ons best om alles goed te laten werken. ${beschikbaar(ctx)} Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
 
 ## 9. Aansprakelijkheid
 Zijn wij aansprakelijk voor schade, dan hooguit tot het bedrag dat je ons in de 3 maanden daarvoor betaald hebt. Dat geldt niet bij opzet of grove nalatigheid. We zijn niet aansprakelijk als je je gegevens niet meer kunt openen omdat je je herstelsleutel kwijt bent.
@@ -364,7 +380,7 @@ Onze dienst gebruikt geen cookies voor reclame of om je te volgen.
 Als we deze verklaring wijzigen, zie je dat aan de datum en het versienummer bovenaan. Een belangrijke wijziging melden we in de app.
 `;
   }
-  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
+  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   return `# Verwerkersovereenkomst
 
 Deze verwerkersovereenkomst hoort bij de algemene voorwaarden van ${g.naam} ("wij", de verwerker). Hij geldt voor iedereen die bij ons een Eigen Cloud-abonnement heeft ("jij", de verwerkingsverantwoordelijke). Door te bestellen ga je ermee akkoord.
@@ -376,7 +392,7 @@ Jij bepaalt wat er in je cloud staat: mail, agenda, contacten, foto's en andere 
 Alles in je cloud is versleuteld met jouw hoofdsleutel. Die wordt op jouw apparaat gemaakt en komt nooit bij ons. Wij kunnen de inhoud dus niet lezen, gebruiken of aan anderen geven. Onze medewerkers zien alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, het aantal gebruikers en servers, en wat hij kost.
 
 ## 3. Waar de gegevens staan
-Je cloud draait bij Scaleway, in een eigen project alleen voor jou${landen.length ? `, in ${opsomming(landen)}` : ""}:
+Je gegevens staan in een eigen project bij Scaleway, alleen voor jou${serverBedrijven(ctx).length ? `. Servers van je cloud staan ook bij ${opsomming(serverBedrijven(ctx).map((p) => getAdapter(p)?.owner ?? p))}` : ""}${landen.length ? `. Alles staat in ${opsomming(landen)}` : ""}:
 ${plekken(ctx).join("\n")}
 
 Je gegevens gaan niet naar landen buiten de Europese Economische Ruimte.
@@ -389,7 +405,7 @@ Willen we een nieuwe subverwerker inschakelen, dan melden we dat minstens 30 dag
 
 ## 5. Beveiliging
 - Elke klant heeft een eigen project bij Scaleway, met een sleutel die alleen in dat project werkt.
-- Je cloud draait op meerdere servers op verschillende plekken. Er zijn versleutelde back-ups die 30 dagen niet te wissen zijn.
+- ${beschikbaar(ctx)} Er zijn versleutelde back-ups die 30 dagen niet te wissen zijn.
 - De sleutels die wij voor je bewaren staan versleuteld opgeslagen (AES-256-GCM).
 - Medewerkers loggen in met een code per mail én hun vingerafdruk of een authenticator-app. Elke handeling in het beheer komt in een logboek.
 

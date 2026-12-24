@@ -772,10 +772,10 @@ async function stepRegelen() {
       <h2>${q ? esc(info.name) : `${esc(info.name)} regelt alles`}</h2>
       ${brandLine(info)}
       ${list.length > 1 && usable.length && !config.dienst?.orderId ? `<p style="margin:0 0 10px"><button class="link" id="otherAanbieder">Andere aanbieder kiezen</button></p>` : ""}
-      <p class="muted" style="margin:0 0 12px">Geen account en geen sleutels: servers en opslag in Amsterdam en Parijs, ${info.freeZone ? `een gratis adres (naam.${esc(info.freeZone)}) of je eigen domein` : "je domein"}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.</p>
+      <p class="muted" style="margin:0 0 12px">Geen account en geen sleutels: servers en opslag in Europa, ${info.freeZone ? `een gratis adres (naam.${esc(info.freeZone)}) of je eigen domein` : "je domein"}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.</p>
       <div class="presets">${info.bundles.map((b) => `<button class="preset" data-bundle="${esc(b.id)}">
         <b>${esc(b.title)}</b><span class="price">${eurStr(b.monthly)} per maand</span><p>${esc(b.description)}</p>
-        <p><small>${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p></button>`).join("")}</div>
+        <p><small>${b.includes.dataServers === 1 ? "1 server" : `${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness`} · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p></button>`).join("")}</div>
     </section>` : !usable.length && waiting.length ? `<p class="note">${esc(waiting.map((a) => a.naam).join(", "))} ${waiting.length === 1 ? "is" : "zijn"} nog niet beschikbaar. Regel het voorlopig zelf hieronder; overstappen naar een aanbieder kan later altijd.</p>`
     : state.dienst ? `<p class="note warn">De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.</p>` : "";
   const quickOpen = q || !info;
@@ -1430,7 +1430,7 @@ async function stepLaunch() {
   const ready = list.every((x) => !x.required || x.ok);
   root.innerHTML = wizardShell("starten", `
     <h1>Klaar om te starten</h1>
-    <p class="lead">Eén server wordt nu aangemaakt. Zodra die draait, maakt je cloud zelf de tweede server en de witness erbij${p ? `, volgens "${esc(p.title)}"` : ""}.</p>
+    <p class="lead">${p?.placement.length === 1 || (config.policy?.minDataNodes === 1 && !config.policy?.witnesses) ? "Je server wordt nu aangemaakt. Dat duurt een paar minuten." : `Eén server wordt nu aangemaakt. Zodra die draait, maakt je cloud zelf de tweede server en de witness erbij${p ? `, volgens "${esc(p.title)}"` : ""}.`}</p>
     <ul class="results">${list.map((x) => `<li class="${x.ok ? "" : x.required ? "bad" : "meh"}">${esc(x.label)}${!x.ok && !x.required ? `<small>${x.id === "sleutel" ? "Kan later; op het overzicht staat een herinnering." : "Kan later ook, via Instellingen in je cloud."}</small>` : ""}</li>`).join("")}</ul>
     ${p ? `<div class="panel"><div style="display:grid;grid-template-columns:140px 1fr;gap:16px;align-items:center"><div>${europeMap(p.placement.map((x, i) => ({ id: String(i), kind: x.kind, provider: x.provider, region: x.region, status: "ready", isLeader: i === 0 })))}</div>
       <div><b>${esc(config.domain)}</b><br><span class="muted">${p.placement.map((x) => `${FLAGS[x.country] ?? ""} ${x.kind === "witness" ? "witness" : "data"} bij ${x.provider}`).join("<br>")}</span><br><b>${p.monthly != null ? eur(p.monthly) + " per maand" : ""}</b></div></div></div>` : ""}

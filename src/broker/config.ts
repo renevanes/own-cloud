@@ -32,7 +32,13 @@ export interface Bundle {
 }
 
 /** Geschatte kosten bij Scaleway per maand (excl. btw), om naast de prijs van de klant te zetten. */
-export interface CostTable { servers: Record<string, string>; storageGbMonthly: string }
+export interface CostTable {
+  servers: Record<string, string>; storageGbMonthly: string;
+  /** Per server bij Scaleway, bovenop de prijs van het formaat: het IP-adres en de schijf. */
+  scalewayServerMonthly: string;
+  /** Per klant: betalingen via Mollie en de domeinnaam. */
+  customerMonthly: string;
+}
 
 export interface BrokerConfig {
   dataDir: string;
@@ -176,10 +182,51 @@ export function normalizeBundle(b: any, where = "bundel"): Bundle {
   };
 }
 
-/** Voorbeeldprijzen bij Scaleway (excl. btw, per maand). Plaatshouders: stel ze zelf in via bundles.json ("costs"). */
+/**
+ * Het instappakket en de grotere bundels als de Dienst een Hetzner-token heeft: servers bij Hetzner, opslag en mail bij
+ * Scaleway. Bij de prijzen van Scaleway kost zo'n zelfde bundel het dubbele of meer. Ook deze verkoopprijzen zijn plaatshouders.
+ */
+export const HETZNER_BUNDLES: Bundle[] = [
+  {
+    id: "klein",
+    title: "Klein",
+    description: "Eén server en 100 GB opslag, met je eigen domein, DNS en verzending van mail. Bij een storing van die server is je cloud weg tot hij hersteld is; je gegevens staan ook in de opslag en in een back-up.",
+    monthly: { currency: "EUR", value: "17.95" },
+    includes: { dataServers: 1, witnesses: 0, storageGb: 100, mail: true, domain: true, users: 2 },
+    extraUserMonthly: { currency: "EUR", value: "2.50" },
+    placement: [{ provider: "hetzner", region: "fsn1", size: "cx23", country: "DE", kind: "data" }],
+    storage: [{ region: "nl-ams", purpose: "replica" }, { region: "fr-par", purpose: "backup" }],
+  },
+  {
+    ...DEFAULT_BUNDLES[0],
+    placement: [
+      { provider: "hetzner", region: "fsn1", size: "cx23", country: "DE", kind: "data" },
+      { provider: "hetzner", region: "hel1", size: "cx23", country: "FI", kind: "data" },
+      { provider: "hetzner", region: "nbg1", size: "cx23", country: "DE", kind: "witness" },
+    ],
+  },
+  {
+    ...DEFAULT_BUNDLES[1],
+    placement: [
+      { provider: "hetzner", region: "fsn1", size: "cx23", country: "DE", kind: "data" },
+      { provider: "hetzner", region: "nbg1", size: "cx23", country: "DE", kind: "data" },
+      { provider: "hetzner", region: "hel1", size: "cx23", country: "FI", kind: "data" },
+      { provider: "scaleway", region: "fr-par-1", size: "DEV1-S", country: "FR", kind: "witness" },
+    ],
+  },
+];
+
+/**
+ * Kosten per maand (excl. btw, 730 uur), nagekeken op 24-12-2026. Scaleway: de prijzen vanaf 1-1-2027 (blog "Navigating the
+ * hardware supercycle"), opslag € 0,000023 per GB per uur (Multi-AZ), IP-adres € 0,005 per uur en een schijf van 20 GB
+ * (€ 0,000143 per GB per uur). Hetzner: sinds 15-6-2026, met € 0,50 voor het IPv4-adres (aanname). Per klant: Mollie rekent
+ * € 0,35 per incasso, een .nl-domein kost ongeveer € 12 per jaar. Vergelijk met je eigen facturen; aanpassen kan in het beheer.
+ */
 export const DEFAULT_COSTS: CostTable = {
-  servers: { "DEV1-S": "4.50", "DEV1-M": "8.50", "DEV1-L": "17.00", "PLAY2-PICO": "4.00", "PLAY2-NANO": "6.00", "PLAY2-MICRO": "5.50", "GP1-XS": "55.00" },
-  storageGbMonthly: "0.015",
+  servers: { "DEV1-S": "7.31", "DEV1-M": "16.44", "DEV1-L": "34.87", "PLAY2-PICO": "10.89", "PLAY2-NANO": "21.01", "PLAY2-MICRO": "42.02", "cx23": "5.99", "cx33": "8.99" },
+  storageGbMonthly: "0.0168",
+  scalewayServerMonthly: "5.74",
+  customerMonthly: "1.35",
 };
 
 function readBundlesFile(dataDir: string): any {
@@ -187,9 +234,9 @@ function readBundlesFile(dataDir: string): any {
   return fs.existsSync(f) ? { f, raw: JSON.parse(fs.readFileSync(f, "utf8")) } : null;
 }
 
-function loadBundles(dataDir: string): Bundle[] {
+function loadBundles(dataDir: string, hetzner: boolean): Bundle[] {
   const file = readBundlesFile(dataDir);
-  if (!file) return DEFAULT_BUNDLES.map((b) => structuredClone(b));
+  if (!file) return (hetzner ? HETZNER_BUNDLES : DEFAULT_BUNDLES).map((b) => structuredClone(b));
   const { f, raw } = file;
   const list: any[] = Array.isArray(raw) ? raw : raw.bundles;
   if (!Array.isArray(list) || !list.length) throw new Error(`${f}: verwacht een lijst met bundels`);
@@ -207,7 +254,12 @@ function loadCosts(dataDir: string): CostTable {
   }
   const gb = c.storageGbMonthly === undefined ? DEFAULT_COSTS.storageGbMonthly : String(c.storageGbMonthly);
   if (!/^\d+(\.\d+)?$/.test(gb)) throw new Error(`${file.f}: costs.storageGbMonthly als "0.015"`);
-  return { servers, storageGbMonthly: gb };
+  const extra = (k: "scalewayServerMonthly" | "customerMonthly") => {
+    const v = c[k] === undefined ? DEFAULT_COSTS[k] : String(c[k]);
+    if (!MONEY.test(v)) throw new Error(`${file.f}: costs.${k} als "4.50"`);
+    return v;
+  };
+  return { servers, storageGbMonthly: gb, scalewayServerMonthly: extra("scalewayServerMonthly"), customerMonthly: extra("customerMonthly") };
 }
 
 /** Leest BROKER_SECRET, of maakt eenmalig een sleutel in de datamap (alleen leesbaar voor de eigenaar). */
@@ -275,7 +327,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
     loopMs: Number(env.BROKER_LOOP_MS || 30_000),
     guardMs: Number(env.BROKER_GUARD_MS || 3_600_000),
     enforce: env.BROKER_ENFORCE === "1",
-    bundles: loadBundles(dataDir),
+    bundles: loadBundles(dataDir, !!env.HETZNER_TOKEN?.trim()),
     vatPercent: loadVat(env.BROKER_VAT_PERCENT),
     company: {
       name: env.BROKER_COMPANY_NAME?.trim() || null,
