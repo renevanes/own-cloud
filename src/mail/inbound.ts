@@ -1,5 +1,6 @@
 import { storeRawMessage } from "./store.js";
-import { OWNER_ID, recipientUser } from "../users.js";
+import { OWNER_ID, recipientUser, wegwerpadres } from "../users.js";
+import { telWegwerp } from "./wegwerp.js";
 import { db } from "../db.js";
 import { scanMail, placeMail } from "./filter.js";
 import { checkSender, senderDetails } from "./afzender.js";
@@ -39,6 +40,8 @@ export function mailboxesFor(recipients: string[] | null): number[] {
     const id = recipientUser(r);
     if (id !== null) { ids.add(id); continue; }
     // Tussen aannemen en opslaan uitgeschakeld: toch bewaren bij die gebruiker.
+    const los = wegwerpadres(r.split("@")[0] ?? "");
+    if (los) { ids.add(los.user_id); continue; }
     const local = r.split("@")[0]?.replace(/\+.*$/, "");
     const row = local ? (db.prepare("SELECT id FROM users WHERE localpart = ? AND status != 'removed'").get(local) as { id: number } | undefined) : undefined;
     ids.add(row?.id ?? OWNER_ID);
@@ -70,6 +73,7 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
       if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
     }
   }
+  if (out.length) telWegwerp(recipients);
   if (notify.length) { nieuweMail(notify); mailEvents.emit("new", notify.map((n) => n.userId)); }
   return out;
 }

@@ -4,7 +4,7 @@ import { db, getSetting } from "../db.js";
 import { persoon, requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { leesLokaal } from "../blobs.js";
-import { OWNER_ID, getUser, recipientUser } from "../users.js";
+import { OWNER_ID, getUser, recipientUser, wegwerpadres } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
 import { ROBOT } from "./away.js";
 import { senderFor } from "./send.js";
@@ -26,7 +26,7 @@ function isMine(userId: number) {
   const box = postvak(userId);
   if (box?.kind === "kopie") return (address: string) => address === box.address?.toLowerCase();
   const own = new Set([getUser(userId)?.address.toLowerCase(), bare(senderFor(userId).from), ...(userId === OWNER_ID ? [getSetting("gmail_address")?.toLowerCase()] : [])].filter(Boolean));
-  return (address: string) => own.has(address) || own.has(address.replace(/\+[^@]*@/, "@")) || recipientUser(address) === userId;
+  return (address: string) => own.has(address) || own.has(address.replace(/\+[^@]*@/, "@")) || recipientUser(address) === userId || wegwerpadres(address.split("@")[0])?.user_id === userId;
 }
 
 function unique(list: Addr[], seen = new Set<string>()): Addr[] {

@@ -27,5 +27,17 @@
  "Stuur het wachtwoord apart.": "Send the password separately.",
  "Iedereen met deze link kan dit openen.": "Anyone with this link can open this.",
  "Versturen": "Send",
- "Wie de link heeft, ziet alleen jouw eigen foto's in dit album, zonder de plaats waar ze gemaakt zijn.": "Anyone with the link only sees your own photos in this album, without the place where they were taken."
+ "Wie de link heeft, ziet alleen jouw eigen foto's in dit album, zonder de plaats waar ze gemaakt zijn.": "Anyone with the link only sees your own photos in this album, without the place where they were taken.",
+ "Delen met iemand in je cloud": "Share with someone in your cloud",
+ "Met iemand in je cloud": "With someone in your cloud",
+ "Kijken of samen wijzigen": "View or edit together",
+ "Met een link": "With a link",
+ "Ook voor mensen zonder account; de link verloopt vanzelf": "Also for people without an account; the link expires by itself",
+ "Hoe lang werkt de link?": "How long does the link work?",
+ "Wachtwoord (mag leeg blijven)": "Password (optional)",
+ "Werkt tot {0}": "Works until {0}",
+ "Kopieer hem nu: later is hij niet meer te zien.{0}": "Copy it now: you can't see it again later.{0}",
+ "Dit staat uit. De eigenaar van de cloud kan het aanzetten.": "This is off. The owner of the cloud can turn it on.",
+ "Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.": "This is still off, so nothing becomes public by accident. Turn it on once with your password.",
+ "Tweede inlogcode (als je die gebruikt)": "Second login code (if you use one)"
 }

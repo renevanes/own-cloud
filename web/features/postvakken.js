@@ -165,7 +165,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     else { try { localStorage.setItem(LAAT_ZO, adressen()); } catch { /* dan komt het voorstel terug */ } teken(); }
   };
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
-  return { load, ververs, pad, huidig, doel, eigen, meer, naam, merk, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres,
+  return { load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
 
