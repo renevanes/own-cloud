@@ -2,7 +2,9 @@
  * Twee aanbieders voor "Mijn cloud": UpCloud en Scaleway. Je gegevens staan altijd in de opslag van allebei; je cloud draait
  * op één server, bij één van de twee. 'naar-scaleway' en 'naar-upcloud' zetten hem over:
  *
- *   alles in beide opslagplaatsen → oude server uit → nieuwe server haalt alles terug → oude server weg
+ *   alles in beide opslagplaatsen → oude server uit → nieuwe server haalt alles terug
+ *
+ * De oude server blijft uitgezet staan tot 'oude-server-weg'. Hij mag nooit meer aan.
  *
  * Er zijn nooit twee servers tegelijk aan: twee leiders zouden elkaars wijzigingen ongeldig maken. Kan de oude niet worden
  * uitgezet, dan gaat het niet door. Elke stap kan opnieuw; "naar X" terwijl je cloud al bij X draait, doet niets.
@@ -32,23 +34,23 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar;
   const stap = (s: string) => o.log(`✓ ${s}`);
   /** Rechtstreeks en niet via `list`: die slaat een zone met een fout over, en hier moet een fout een fout zijn. */
-  const bijScaleway = async () => ((await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [])
-    .map((s: { id: string; public_ips?: { id: string }[] }) => `${ZONE}/${s.id}/${s.public_ips?.[0]?.id ?? ""}`) as string[];
+  const bijScaleway = async (alleenAan = false) => ((await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [])
+    .filter((s: { state?: string }) => !alleenAan || s.state !== "stopped").map((s: { id: string; public_ips?: { id: string }[] }) => `${ZONE}/${s.id}/${s.public_ips?.[0]?.id ?? ""}`) as string[];
   if (!naar) {
     // Alleen kijken of er bij Scaleway iets draait. Is Scaleway er even niet, dan mag er bij UpCloud niets nieuws beginnen.
     let daar: string[];
-    try { daar = await bijScaleway(); } catch (e) {
+    try { daar = await bijScaleway(true); } catch (e) {
       if (actie === "opzetten" || actie === "opnieuw" || actie === "vernieuwen") throw new Error(`Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. ${(e as Error).message}`);
       return null;
     }
-    if (!daar.length) return null;
+    if (!daar.length && actie !== "oude-server-weg") return null;
   }
 
   const project = await scwProject(sleutel.accessKey, sleutel.secretKey);
   const upVelden = { token: o.upcloudToken, disk: "50" }, scwVelden = { secretKey: sleutel.secretKey, projectId: project, disk: "25" };
   const kant = {
     upcloud: { velden: upVelden as Record<string, string>, regio: o.regio || "nl-ams1", beheer: new UpCloudProvider(upVelden), servers: async () => (await new UpCloudProvider(upVelden).list(CLUSTER)).map((s) => s.serverId) },
-    scaleway: { velden: scwVelden as Record<string, string>, regio: ZONE, beheer: new ScalewayProvider(scwVelden), servers: bijScaleway },
+    scaleway: { velden: scwVelden as Record<string, string>, regio: ZONE, beheer: new ScalewayProvider(scwVelden), servers: () => bijScaleway() },
   };
 
   const gevonden = await zoekExtra(o);
@@ -66,6 +68,13 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     o.log("  Je cloud haalt daarna zelf zijn certificaat op. Duurt dat lang, kies dan 'herstarten'.");
   };
 
+  if (actie === "oude-server-weg") {
+    if (!(await leeft(oudIp))) throw new Error("Je cloud antwoordt niet. Dan blijft de oude server voor de zekerheid staan.");
+    const ander: Plek = van === "scaleway" ? "upcloud" : "scaleway", lijst = await kant[ander].servers();
+    for (const s of lijst) await kant[ander].beheer.destroy(s);
+    if (lijst.length) stap(`De oude server bij ${NAAM[ander]} is weg; de opslag daar blijft`); else stap("Er is geen oude server meer");
+    return { domein, draait: true };
+  }
   if (!naar) {
     if (van !== "scaleway") throw new Error("Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.");
     const ok = await leeft(oudIp);
@@ -132,9 +141,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   try {
     // De laatste stand van vóór het uitzetten.
     const laatste = await readManifest(c) ?? manifest;
-    c.providers = { ...c.providers, upcloud: { ...c.providers.upcloud, ...upVelden } };
-    // Zonder sleutel van Scaleway in de configuratie: die komt dus nooit op je server.
-    delete c.providers.scaleway;
+    // Je cloud ruimt servers op die hij niet kent bij aanbieders waarvan hij de sleutel heeft; de oude, uitgezette server hoort te
+    // blijven. Bij Scaleway krijgt hij daarom geen enkele sleutel. De sleutel van Scaleway komt sowieso nooit op je server.
+    c.providers = naar === "upcloud" ? { upcloud: upVelden } : {};
     c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio), kind: "data" }] };
     gestart = await provisionFirstNode(c, {
       provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio),
@@ -168,10 +177,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   }
   stap(`Je cloud draait bij ${NAAM[naar]} en heeft alles teruggehaald`);
   if (naar === "scaleway") await kant.scaleway.beheer.clearUserData(gestart.info.serverId).catch(() => {});
-  let weg = !!oudeServers;
-  for (const s of oudeServers ?? []) await oud.beheer.destroy(s).catch(() => { weg = false; });
-  if (weg && oudeServers!.length) stap(`De oude server bij ${NAAM[van]} is weg; de opslag daar blijft`);
-  else if (!weg && oudeServers) o.log(`! De oude server bij ${NAAM[van]} staat uit, maar kon niet worden weggehaald. Haal hem daar zelf weg, want hij kost geld.`);
+  // Bij dezelfde aanbieder is de oude, kapotte server vervangen; twee met dezelfde naam zou later verwarren.
+  if (van === naar) for (const s of oudeServers ?? []) await oud.beheer.destroy(s).catch(() => o.log("! De vervangen server staat uit, maar kon niet worden weggehaald. Haal hem zelf weg, want hij kost geld."));
+  else if (oudeServers?.length) o.log(`○ De oude server bij ${NAAM[van]} staat uit en blijft bewaard. Zet hem nooit weer aan. Hij kan geld kosten tot je 'oude-server-weg' kiest.`);
 
   if (!c.dns.length && !(await dnsKlopt(ip)) && !(await leeft(ip))) { dnsUitleg(); return { domein, draait: false, wachtOpDns: true, ip }; }
   while (!(await leeft(ip))) {
