@@ -3,5 +3,7 @@
  "Deze telefoon heeft geen bestandskiezer": "This phone has no file picker",
  "Er loopt nog een import. Stop die eerst.": "An import is still running. Stop it first.",
  "Onbekend onderdeel": "Unknown part",
- "Onbekende vraag: {0}": "Unknown request: {0}"
+ "Onbekende vraag: {0}": "Unknown request: {0}",
+ "Er is intussen iets veranderd. Zoek opnieuw.": "Something has changed in the meantime. Search again.",
+ "Android kon het venster niet openen": "Android could not open the window"
 }

@@ -422,7 +422,7 @@ public final class MainActivity extends Scherm {
             String cloud = Prefs.cloudUrl(c);
             Map<String, Object> backup = Json.obj("photos", Prefs.flag(c, Prefs.BACKUP_PHOTOS), "videos", Prefs.flag(c, Prefs.BACKUP_VIDEOS),
                     "wifiOnly", Prefs.flag(c, Prefs.BACKUP_WIFI_ONLY), "chargingOnly", Prefs.flag(c, Prefs.BACKUP_CHARGING_ONLY),
-                    "permitted", PhotoBackup.permitted(c), "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null,
+                    "permitted", PhotoBackup.permitted(c), "mappen", true, "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null,
                     "last", Prefs.num(c, "backup.last"), "failed", Prefs.num(c, "backup.failed"), "state", Prefs.str(c, "backup.state"), "stateText", Taal.t(c, Prefs.str(c, "backup.state")), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
             return Json.stringify(Taal.van(c).antwoord(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
                     "android", android.os.Build.VERSION.RELEASE, "device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, "cloud", cloud,
@@ -478,7 +478,7 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             Prefs.setNum(MainActivity.this, "backup.failed", 0);
             if ("now".equals(mode)) PhotoBackup.startFromNow(MainActivity.this);
-            else { Prefs.setNum(MainActivity.this, "mark.images.added", 0); Prefs.setNum(MainActivity.this, "mark.images.id", 0); Prefs.setNum(MainActivity.this, "mark.video.added", 0); Prefs.setNum(MainActivity.this, "mark.video.id", 0); }
+            else PhotoBackup.startFromAll(MainActivity.this);
             event(Json.obj("type", "changed"));
         }
 
