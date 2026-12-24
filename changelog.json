@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.117",
+    "date": "2026-12-24",
+    "changes": [
+      "Gekopieerde mail die tussen je eigen mail staat, zoals van Gmail, zet je met één tik in een eigen postvak. Wat al opgehaald is verhuist mee.",
+      "Op de telefoon wissel je met knoppen boven je berichten tussen alles samen, je eigen postvak en je andere postvakken."
+    ]
+  },
+  {
     "version": "1.116",
     "date": "2026-12-24",
     "changes": [
