@@ -16,7 +16,8 @@ import { InArchief, makeStore, type ObjectStore, type StoreConfig } from "./stor
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, signGet, verifyGet } from "./transport.js";
 import { makeProvider, type Provider } from "./providers.js";
-import { makeDns, type DnsProvider } from "./dns.js";
+import { makeDns } from "./dns.js";
+import { adresRegels, bereikbaar } from "./adresvolgt.js";
 import { caddyfile } from "./cloudinit.js";
 import { runtime } from "./runtime.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -64,6 +65,9 @@ export class ClusterService {
   storeProgress = new Map<string, number>();
   uploadedSeq = 0;
   dnsDirty = true;
+  /** De adressen die het laatst naar de DNS gingen, en vanaf wanneer het na een fout weer mag. */
+  private dnsStand = "";
+  private dnsNa = 0;
   manifestDirty = true;
   leaderInit = false;
   private timers: Record<string, number> = {};
@@ -310,10 +314,6 @@ export class ClusterService {
     return p;
   }
 
-  dns(): DnsProvider[] {
-    return this.cfg.dns.map(makeDns);
-  }
-
   // ───────── Hoofdlus ─────────
 
   private due(name: string, everyMs: number) {
@@ -440,7 +440,9 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
-    if (this.dnsDirty || this.due("dns", 10 * 60_000)) await this.syncDns();
+    // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
+    if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
+    if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await this.syncDns();
     if (this.manifestDirty || this.due("manifest", 60_000)) await this.writeManifest();
     if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch(() => {});
     if (this.due("reconcile", 12 * 3600e3)) await this.reconcileBlobs();
@@ -1037,8 +1039,13 @@ export class ClusterService {
 
   // ───────── DNS, manifest, opruimen ─────────
 
-  private ips() {
-    const ready = this.nodes("status = 'ready' AND kind = 'data'");
+  /** De adressen die in de DNS horen: wie al een tijdje niets laat horen, gaat eruit en komt vanzelf terug. */
+  dnsAdressen() {
+    const data = this.nodes("status = 'ready' AND kind = 'data'");
+    return this.ips(bereikbaar(data, this.self.id, this.raft.status().leaderSince ?? null, (id) => this.raft.peers.get(id)?.lastContact));
+  }
+
+  private ips(ready = this.nodes("status = 'ready' AND kind = 'data'")) {
     return {
       ips4: [...new Set(ready.map((n) => n.ipv4).filter((x): x is string => !!x))].sort(),
       ips6: [...new Set(ready.map((n) => n.ipv6).filter((x): x is string => !!x))].sort(),
@@ -1048,12 +1055,14 @@ export class ClusterService {
   /** Publiceert alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. */
   async syncDns() {
     if (!this.cfg.dns.length || !health.domain()) { this.dnsDirty = false; return; }
-    const ips = this.ips();
+    const ips = this.dnsAdressen();
     if (!ips.ips4.length) return;
+    this.dnsStand = JSON.stringify(ips);
     let ok = true;
-    for (const d of this.dns()) {
+    for (const conf of this.cfg.dns) {
+      const d = makeDns(conf);
       try {
-        for (const rec of health.expectedRecords(ips)) {
+        for (const rec of conf.alleenAdressen ? adresRegels(ips) : health.expectedRecords(ips)) {
           const r = await health.mergeApexTxt(rec);
           await d.setRecords(r.sub, r.type, r.values, r.ttl);
         }
@@ -1066,6 +1075,7 @@ export class ClusterService {
       if (this.dnsDirty) this.event("dns", `DNS bijgewerkt: ${ips.ips4.join(", ")}`);
       this.dnsDirty = false;
     }
+    this.dnsNa = ok ? 0 : Date.now() + 60_000;
   }
 
   // ───────── Gezondheid ─────────
@@ -1078,8 +1088,9 @@ export class ClusterService {
     const drill = db.prepare("SELECT ts, level, message FROM cluster_events WHERE kind = 'drill' ORDER BY ts DESC LIMIT 1").get() as { ts: number; level: string; message: string } | undefined;
     const peers = this.raft.peers;
     return {
-      ...this.ips(),
+      ...(this.cfg.dns.length ? this.dnsAdressen() : this.ips()),
       dnsAutomatic: this.cfg.dns.length > 0,
+      dnsMail: this.cfg.dns.some((d) => !d.alleenAdressen),
       ptrAutomatic: ready.some((n) => n.provider !== "manual" && !!this.cfg.providers[n.provider] && !!this.provider(n.provider).setPtr),
       snapshotAgeH: this.lastSnapshotAt ? (Date.now() - this.lastSnapshotAt) / 3600e3 : null,
       snapshotEveryH: pol.snapshotEveryHours,
@@ -1206,7 +1217,7 @@ export class ClusterService {
     const auto: string[] = [];
     const info = this.healthInfo();
     if (info.dnsAutomatic) {
-      if (checks.some((c) => c.id === "dns.dkim" && c.fix?.action === "dkim:generate")) auto.push("dkim:generate");
+      if (info.dnsMail && checks.some((c) => c.id === "dns.dkim" && c.fix?.action === "dkim:generate")) auto.push("dkim:generate");
       else if (checks.some((c) => c.fix?.action === "dns:publish")) auto.push("dns:publish");
     }
     if (checks.some((c) => c.fix?.action === "ptr:set")) auto.push("ptr:set");

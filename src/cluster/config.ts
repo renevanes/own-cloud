@@ -49,6 +49,8 @@ export interface DnsConfig {
   api?: string;
   /** acme-dns-account voor certificaten (bij de Eigen Cloud Dienst; Caddy-module acmedns). */
   acme?: { username: string; password: string; subdomain: string; server_url: string };
+  /** Alleen de adressen van cloud.<domein> en mail.<domein> bijhouden, geen mailregels en geen certificaten via DNS (adresvolgt.ts). */
+  alleenAdressen?: boolean;
 }
 
 export interface ClusterConfig {

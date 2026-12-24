@@ -486,7 +486,7 @@ export function caddyfile(c: ClusterConfig, andere: string[] = []): string | nul
   let dnsLine = "";
   for (const x of c.dns) {
     const mod = getAdapter(x.type)?.dns?.caddy;
-    if (!mod) continue;
+    if (!mod || x.alleenAdressen) continue;
     // Via de Eigen Cloud Dienst: het token werkt alleen bij de dienst, dus certificaten via diens acme-dns-adres.
     const line = x.api && x.acme ? `dns acmedns {\n\t\t\tusername ${x.acme.username}\n\t\t\tpassword ${x.acme.password}\n\t\t\tsubdomain ${x.acme.subdomain}\n\t\t\tserver_url ${x.acme.server_url}\n\t\t}`
       : x.api ? ""

@@ -141,6 +141,7 @@ public final class CloudInit {
             Adapters.Adapter a = t == null ? null : Adapters.get(t);
             if (a == null || a.dns == null || a.dns.caddy == null) continue;
             Map<String, Object> x = Json.asMap(o);
+            if (Json.truthy(x.get("alleenAdressen"))) continue;
             Map<String, Object> acme = Json.map(x, "acme");
             boolean viaService = Json.truthy(x.get("api"));
             String line;

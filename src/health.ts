@@ -57,6 +57,8 @@ export interface ClusterInfo {
   ips4: string[];
   ips6: string[];
   dnsAutomatic: boolean;
+  /** Zet de cloud ook de mailregels zelf in de DNS? Niet bij alleenAdressen. */
+  dnsMail?: boolean;
   ptrAutomatic: boolean;
   snapshotAgeH: number | null;
   snapshotEveryH: number;
@@ -174,9 +176,9 @@ async function txtOf(name: string) {
 export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const checks: Check[] = [];
   const d = domain();
-  const auto = !!cluster?.dnsAutomatic;
+  const adresAuto = !!cluster?.dnsAutomatic, auto = adresAuto && cluster?.dnsMail !== false;
   const trial = gmailMode() === "naast";
-  const dnsFix = auto ? { action: "dns:publish", label: "DNS-records bijwerken" } : undefined;
+  const bijwerken = { action: "dns:publish", label: "DNS-records bijwerken" }, dnsFix = auto ? bijwerken : undefined;
   const expected = expectedRecords(cluster ?? { ips4: [], ips6: [] });
   const manualFor = (sub: string, type: string) => expected.filter((r) => r.sub === sub && r.type === type).flatMap((r) => r.values.map((v) => ({ name: fqdn(sub), type, value: v })));
 
@@ -204,7 +206,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
       const ok = have.length > 0 && want.every((ip) => have.includes(ip)) && have.every((ip) => !want.length || want.includes(ip));
       checks.push({ id: `dns.a.${sub}`, group: "Domein", title: `${sub}.${d} wijst naar je servers`, status: ok ? "ok" : have.length ? "warn" : "fail",
         detail: have.length ? `Nu: ${have.join(", ")}${want.length && !ok ? ` — verwacht: ${want.join(", ")}` : ""}` : "Bestaat nog niet",
-        fix: ok ? undefined : dnsFix, manual: ok || auto ? undefined : manualFor(sub, "A") });
+        fix: ok || !adresAuto ? undefined : bijwerken, manual: ok || adresAuto ? undefined : manualFor(sub, "A") });
     }
 
     // SPF

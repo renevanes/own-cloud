@@ -89,6 +89,22 @@ Daarna haalt de cloud zelf zijn certificaat op. Na **opnieuw** heeft de server e
 Liever helemaal automatisch, of wil je later mail ontvangen? Beheer het domein dan bij [deSEC](https://desec.io) en zet het token
 in de secret `DESEC_TOKEN`; de cloud zet dan alle regels zelf. Gratis namen onder dedyn.io geeft deSEC voorlopig niet meer uit.
 
+### Het adres volgt vanzelf, bij twee aanbieders
+
+Met een reserve wil je dat het adres meegaat zonder handwerk, ook als een DNS-aanbieder uitvalt. **adres-volgt** geeft je cloud een
+eigen stukje DNS (`mijn.voorbeeld.nl`) bij deSEC en OVHcloud tegelijk. Hij zet daar zelf `cloud` en `mail` op de servers die het doen;
+een server die anderhalve minuut stil is, gaat eruit en komt vanzelf terug. Andere regels zet hij niet, dus ook geen mailregels.
+
+1. Maak bij deSEC een token dat domeinen mag maken en tokens mag beheren, en zet het in de secret `DNS_DESEC`.
+2. Bestel bij OVHcloud een losse DNS-zone voor `mijn.voorbeeld.nl` en maak een sleutel die alleen `/domain/zone/mijn.voorbeeld.nl` mag
+   gebruiken (GET, POST en DELETE). Plak de drie sleutels samen in de secret `DNS_OVH`.
+3. Kies **adres-volgt**. Er verandert nog niets: het domein erboven wijst nog naar de oude DNS.
+4. Zet alle regels van `voorbeeld.nl` ook bij deSEC en OVHcloud, met voor `mijn` de nameservers van allebei. Kies **dns-vergelijken**:
+   die vraagt elke regel op bij de oude en de nieuwe nameservers. Verhuis pas als alles gelijk is, en zet DNSSEC eerst uit.
+
+deSEC bewaart een adres minstens een uur, OVHcloud een minuut. Bij Hetzner kan zo'n los stukje DNS niet.
+Code: `src/cluster/adresvolgt.ts` en `src/console/adresvolgt.ts`, test: `test/adresvolgt.test.ts`.
+
 ## Aannames, en hoe je ze wijzigt
 
 | Aanname | Standaard | Wijzigen |

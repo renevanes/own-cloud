@@ -23,7 +23,7 @@ type Plannen = Record<string, string[]>;
 const plannen = (): Plannen => { try { return JSON.parse(getSetting(KEY) ?? "{}") as Plannen; } catch { return {}; } };
 
 /** Alles wat er van elders wordt opgehaald, ook de Gmail-koppeling, in dezelfde vorm. */
-function sources() {
+export function sources() {
   const g = gmailConfig(), gs = readStatus(), plans = plannen();
   const own = (address: string) => { const d = address.split("@")[1]; return !AANBIEDERS.some((a) => a.domains.includes(d)); };
   const all = bronnen().map((b) => {

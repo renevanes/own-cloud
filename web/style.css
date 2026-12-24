@@ -484,6 +484,15 @@ input[type=search]:focus { background-color: var(--panel); }
 .start-plan .glyph { display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; color: var(--accent-ink); }
 .start-plan .nu .glyph { border-color: var(--accent); }
 .start-plan .af .glyph { background: var(--accent); border-color: var(--accent); }
+/* Wat mist er nog? */
+[data-sec="overzetten"] > .meer-group { margin: 12px 0 14px; }
+.over-balk { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.over-balk i { display: block; height: 100%; background: var(--accent); }
+.linkknop { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; }
+.over-jaren { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.over-jaren li { display: grid; grid-template-columns: minmax(4em, auto) 1fr auto; align-items: center; gap: 10px; }
+.over-jaren .over-balk { margin: 0; } .over-jaren small { color: var(--muted); }
+.overzetten-dlg > p { margin: 0 0 12px; } .overzetten-dlg p:empty { display: none; }
 #composeForm textarea { height: min(280px, 36vh); }
 .postvak-keuze { width: 100%; min-height: 42px; margin-bottom: 10px; }
 .vak { display: inline-block; max-width: 40%; padding: 0 7px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; line-height: 1.5; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
