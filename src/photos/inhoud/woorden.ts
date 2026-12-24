@@ -1,3 +1,4 @@
+// taal: niet vertalen. Dit is zelf een woordenlijst.
 /**
  * Het zoekmodel kent Engels veel beter dan Nederlands, zeker in de kleine versie die op een server met 2 GB past: de eerste vijf
  * foto's klopten in de proef bij 58% van de Nederlandse woorden en bij 89% van dezelfde woorden in het Engels. Daarom zetten we

@@ -13,9 +13,10 @@ import { resourceAccess, resourceOwner } from "./sharing.js";
 import { exportIcs, importIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { expand } from "./calendar/recurrence.js";
-import { object, string, integer } from "./apiContract.js";
+import { list, object, string, integer } from "./apiContract.js";
 import { checkRevision, revisionTag } from "./security/preconditions.js";
 import { davFilterMatches } from "./davFilter.js";
+import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 
 const xml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 const digest = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -271,29 +272,46 @@ export async function davRoutes(app: FastifyInstance) {
   app.get("/dav", async (_req, reply) => reply.redirect("/dav/"));
 }
 
+const waarden = list(object({ waarde: string(320), soort: { enum: [...SOORTEN] } }, ["waarde"]), 30), kort = string(300);
+const contactVelden = { name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100),
+  details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000),
+    adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) }) };
+const kaartMet = (kaart: string, d?: Partial<Details>) => parseVCard(d ? metDetails(kaart, netteDetails(d)) : kaart);
+/** Wat het scherm stuurt, zonder lege rijen. */
+function netteDetails(d: Partial<Details>): Partial<Details> {
+  const rij = (l?: Details["emails"]) => l?.map((w) => ({ waarde: w.waarde.trim(), soort: w.soort ?? "" })).filter((w) => w.waarde);
+  if (d.verjaardag && !dagVan(d.verjaardag)) throw Object.assign(new Error("Deze verjaardag bestaat niet"), { statusCode: 400 });
+  const leeg = { straat: "", postcode: "", plaats: "", regio: "", land: "", postbus: "", extra: "", soort: "" as const };
+  return { ...d, emails: rij(d.emails), phones: rij(d.phones), adressen: d.adressen?.map((a) => ({ ...leeg, ...a })).filter((a) => Object.entries(a).some(([k, v]) => k !== "soort" && v.trim())) };
+}
+
 export function contactRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/contacts", async (req) => db.prepare("SELECT id,name,email,phone,revision,updated FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)));
+  app.get("/api/contacts", async (req) => (db.prepare("SELECT id,name,email,phone,revision,updated,vcard FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)) as { vcard: string }[])
+    .map(({ vcard, ...c }) => ({ ...c, details: detailsVan(vcard) })));
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');
     return (db.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)) as { vcard: string }[]).map((c) => c.vcard).join("");
   });
-  app.post<{ Body: { name: string; email?: string; phone?: string } }>("/api/contacts", { schema: { body: object({ name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100) }, ["name"]) } }, async (req) => {
+  app.post<{ Body: { name: string; email?: string; phone?: string; details?: Partial<Details> } }>("/api/contacts", { schema: { body: object(contactVelden, ["name"]) } }, async (req) => {
     const id = crypto.randomUUID(), b = req.body;
-    db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), b.name, b.email ?? "", b.phone ?? "", composeVCard(id, b.name, b.email, b.phone), Date.now()); return { id };
+    const c = kaartMet(composeVCard(id, b.name, b.email, b.phone), b.details);
+    db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); return { id };
   });
-  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; revision: number } }>("/api/contacts/:id", { schema: { body: object({ name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100), revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
+  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; revision: number; details?: Partial<Details> } }>("/api/contacts/:id", { schema: { body: object({ ...contactVelden, revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
     const b = req.body;
     const current = db.prepare("SELECT vcard,revision FROM contacts WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { vcard: string; revision: number } | undefined;
     if (!current) return reply.code(404).send({ error: "Niet gevonden" });
     checkRevision(req, revisionTag("contact", req.params.id, current.revision));
     let card = current.vcard.replace(/\r?\n[ \t]/g, "");
-    for (const [field, value] of [["FN", b.name], ["EMAIL", b.email ?? ""], ["TEL", b.phone ?? ""]]) {
+    const velden = b.details ? [["FN", b.name]] : [["FN", b.name], ["EMAIL", b.email ?? ""], ["TEL", b.phone ?? ""]];
+    for (const [field, value] of velden) {
       const pattern = new RegExp(`^((?:[^:;.]+\\.)?${field}(?:;[^:]*)?):[^\\r\\n]*\\r?\\n`, "im");
       card = pattern.test(card) ? card.replace(pattern, (_line, prefix: string) => `${prefix}:${vescape(value!)}\r\n`) : card.replace(/END:VCARD/i, `${field}:${vescape(value!)}\r\nEND:VCARD`);
     }
+    const c = b.details ? kaartMet(card, b.details) : { name: b.name, email: b.email ?? "", phone: b.phone ?? "", data: card };
     const r = db.prepare("UPDATE contacts SET name=?,email=?,phone=?,vcard=?,revision=revision+1,updated=? WHERE id=? AND user_id=? AND revision=?")
-      .run(b.name, b.email ?? "", b.phone ?? "", card, Date.now(), req.params.id, uid(req), b.revision);
+      .run(c.name, c.email, c.phone, c.data, Date.now(), req.params.id, uid(req), b.revision);
     return r.changes ? { ok: true, revision: b.revision + 1 } : reply.code(409).send({ error: "Contact is gewijzigd of bestaat niet meer" });
   });
   app.delete<{ Params: { id: string } }>("/api/contacts/:id", async (req, reply) => {
