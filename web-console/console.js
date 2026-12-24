@@ -1059,6 +1059,7 @@ function dienstOrder(bundle) {
         <p class="muted" style="margin:0"><small>Naam, adres en telefoon vullen we niet voor je in: het register wil echte gegevens van de houder.</small></p>
       </div>
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${info?.termsUrl ? `<a href="${esc(info.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"}${info?.privacyUrl ? ` en de <a href="${esc(info.privacyUrl)}" target="_blank" rel="noopener">privacyverklaring</a>` : ""}</span></label>
+      ${bedenktijdRegel(config.dienst?.url ?? info?.url)}
       <p class="msg"></p>
       <div class="next"><button class="btn primary big">Afrekenen met iDEAL</button></div>
     </form>`);
@@ -1517,6 +1518,9 @@ async function showInvoice(id) {
 const PAY_STATUS = { paid: "betaald", failed: "niet gelukt", open: "nog open", pending: "bezig", expired: "verlopen", canceled: "afgebroken" };
 const day = (d) => new Date(typeof d === "number" ? d : d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 
+/** Vóór het bestellen: dat je je kunt bedenken en waar de knop daarvoor staat (verplicht). */
+const bedenktijdRegel = (url) => `<p class="muted" style="margin:0"><small>Je kunt je 14 dagen bedenken en krijgt dan alles terug. De knop daarvoor staat in je abonnement${/^https?:/.test(url ?? "") ? ` en op <a href="${esc(url)}/herroepen" target="_blank" rel="noopener">deze pagina</a>` : ""}.</small></p>`;
+
 /** Abonnement bij de Eigen Cloud Dienst: pakket, betaalmethode, betalingen en facturen, opzeggen. */
 async function renderAbo(msg) {
   const box = $("#abo");
@@ -1526,7 +1530,8 @@ async function renderAbo(msg) {
   try { b = await api("/api/dienst/billing"); }
   catch (err) { box.innerHTML = `<h2>Abonnement</h2><p class="msg err">${esc(err.message)}</p>`; return; }
   const problem = b.status === "payment_problem";
-  const cancelled = b.status === "cancelled";
+  // Net ontbonden: de Dienst stopt alles op de achtergrond; de knoppen gaan meteen weg.
+  const cancelled = b.status === "cancelled" || ["uitvoeren", "verwerkt"].includes(b.herroepen?.status);
   const [brand, ann] = await Promise.all([api("/api/dienst/brand").catch(() => null), api("/api/dienst/announcements").catch(() => ({ announcements: [] }))]);
   applyBrand(brand);
   const users = b.users ?? null;
@@ -1535,7 +1540,7 @@ async function renderAbo(msg) {
     ${brandLine(brand)}
     <div class="panel abo">
       <div><b>${esc(b.bundle.title)}</b> · ${eurStr(b.bundle.monthly)} per maand<br>
-        <span class="muted">${cancelled ? (b.endsAt ? `Opgezegd; loopt tot ${day(b.endsAt)}` : "Opgezegd") : b.nextPaymentDate ? `Volgende betaling ${day(b.nextPaymentDate)}` : ""}${b.mandate ? ` · ${esc(b.mandate.label ?? b.mandate.method)}` : ""}</span></div>
+        <span class="muted">${b.herroepen?.op && cancelled ? "Gestopt" : cancelled ? (b.endsAt ? `Opgezegd; loopt tot ${day(b.endsAt)}` : "Opgezegd") : b.nextPaymentDate ? `Volgende betaling ${day(b.nextPaymentDate)}` : ""}${b.mandate ? ` · ${esc(b.mandate.label ?? b.mandate.method)}` : ""}</span></div>
       ${problem ? `<p class="note warn" style="margin:0">De laatste betaling is niet gelukt${b.outstanding ? ` (${eurStr(b.outstanding)} staat open)` : ""}. Je cloud draait gewoon door; reken het openstaande bedrag af of kies een andere betaalmethode.</p>
         <div><button class="btn primary" data-a="settle">Nu betalen</button></div>` : ""}
       <div class="actions" style="margin:0">
@@ -1548,6 +1553,8 @@ async function renderAbo(msg) {
         ${!cancelled ? `<button class="btn danger" data-a="cancel">Opzeggen</button>` : ""}
       </div>
       ${users ? (() => { const n = (users.included ?? 1) + (users.extra ?? 0); return `<p class="muted" style="margin:0"><small>Ruimte voor ${n} ${n === 1 ? "gebruiker" : "gebruikers"} in je cloud${users.extra ? ` (waarvan ${users.extra} bijgekocht)` : ""}.</small></p>`; })() : ""}
+      ${b.herroepen?.tot ? `<p style="margin:0"><small class="muted">Bedenktijd tot en met ${day(b.herroepen.tot)}.</small><br><button class="btn" data-a="herroepen">Hier de overeenkomst ontbinden</button></p>` : ""}
+      ${b.herroepen?.op ? `<p class="note" style="margin:0">Je hebt de overeenkomst ontbonden op ${day(b.herroepen.op)}. ${b.herroepen.status === "verwerkt" ? (Number(b.herroepen.terug?.value) ? `We hebben ${eurStr(b.herroepen.terug)} teruggestuurd.` : "Je had nog niets betaald.") : "We betalen alles terug wat je hebt betaald."}<br><small class="muted">Kenmerk: ${esc(b.herroepen.kenmerk)}</small></p>` : ""}
       <div id="aboExtra"></div>
       <p class="msg ${msg?.ok ? "ok" : msg ? "err" : ""}" id="amsg">${esc(msg?.text ?? "")}</p>
     </div>
@@ -1575,6 +1582,19 @@ async function renderAbo(msg) {
       return;
     }
     if (a === "help") return helpPanel(extra, fail);
+    if (a === "herroepen") {
+      extra.innerHTML = `<form class="fields" id="hf"><p style="margin:0">Je cloud stopt meteen en je krijgt alles terug wat je hebt betaald. Haal eerst uit je cloud wat je wilt bewaren.</p>
+        <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${esc(b.herroepen.naam ?? "")}"></label>
+        <p class="muted" style="margin:0"><small>De bevestiging gaat naar ${esc(config.dienst?.email ?? "je e-mailadres")}.</small></p>
+        <div class="actions" style="margin:0"><button class="btn danger">Ontbinding bevestigen</button><button type="button" class="btn" id="hn">Toch niet</button></div></form>`;
+      $("#hn").onclick = () => { extra.innerHTML = ""; };
+      $("#hf").onsubmit = async (ev) => {
+        ev.preventDefault();
+        try { await busy($("#hf button"), () => api("/api/dienst/herroepen", { method: "POST", body: { naam: $("#hf").naam.value } })); renderAbo({ ok: true, text: "Ontbonden. Je krijgt een bevestiging per mail." }); }
+        catch (err) { fail(err); }
+      };
+      return;
+    }
     if (a === "overstap") return overstapKiezen(box);
     if (a === "bundle") {
       extra.innerHTML = `<form class="fields" id="bf"><fieldset class="radios">${b.bundles.map((x) => `<label class="check"><input type="radio" name="bundle" value="${esc(x.id)}" ${x.current ? "checked" : ""}> ${esc(x.title)} — ${eurStr(x.monthly)} per maand${x.current ? " (nu)" : ""}</label>`).join("")}</fieldset>
@@ -1672,6 +1692,7 @@ async function renderOverstap(msg) {
         <div class="row"><label>Land<input name="country" value="NL" maxlength="2" required></label><label>Telefoon<input name="phone" type="tel" placeholder="+31 6 12345678" required></label></div>
         <label>E-mailadres<input name="email" type="email" required value="${esc(v.email ?? "")}"></label></div>` : ""}
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${brand?.termsUrl ? `<a href="${esc(brand.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"} van ${esc(v.naarNaam)}</span></label>
+      ${bedenktijdRegel(v.naar)}
       <div><button class="btn primary">Afrekenen met iDEAL</button></div></form>`;
   } else if (v.stap === "betalen") {
     const s = v.bestelling;

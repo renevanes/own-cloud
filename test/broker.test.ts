@@ -18,6 +18,7 @@ import { DesecDns } from "../src/cluster/dns.js";
 import { freePort } from "./helpers/cluster.js";
 import { smtpSink, fakeUpstream, fakeMandate } from "./helpers/broker-fakes.js";
 import { vatSplit, euro, periodLabel, dateNl, periodStartFor, readInvoice, type InvoiceRow } from "../src/broker/invoice.js";
+import { bedenktijdTot } from "../src/broker/bedenktijd.js";
 import { mandateLabel, nlMidnight } from "../src/broker/billing.js";
 
 // ───────── De test ─────────
@@ -378,6 +379,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
       users: { included: 2, extra: 0, extraUserMonthly: { currency: "EUR", value: "2.50" } },
       canResume: false,
       domainTransferable: true,
+      herroepen: { tot: bedenktijdTot({ created_at: Date.now(), paid_at: null }), naam: "Rene van Es" },
     });
     const d = readInvoice(broker.ctx, inv);
     assert.deepEqual({ incl: d.amountIncl, excl: d.amountExcl, vat: d.vatAmount, pct: d.vatPercent }, { incl: "24.95", excl: "20.62", vat: "4.33", pct: 21 });

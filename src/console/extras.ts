@@ -243,6 +243,12 @@ export async function dienstAction(c: AdminConfig, action: "payment-method" | "s
   return dienst(`/v1/orders/${o.id}/${action}`, { token: o.token, base: o.base, body: {} });
 }
 
+/** De overeenkomst ontbinden binnen de bedenktijd (herroepingsknop). */
+export async function dienstHerroepen(c: AdminConfig, naam: string) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/herroepen`, { token: o.token, base: o.base, body: { naam } });
+}
+
 export async function dienstAuthcode(c: AdminConfig) {
   const o = order(c);
   return dienst(`/v1/orders/${o.id}/authcode`, { token: o.token, base: o.base });

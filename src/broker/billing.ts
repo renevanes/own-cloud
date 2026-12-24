@@ -8,6 +8,7 @@ import type { Bundle } from "./config.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { FAILED } from "./payments.js";
+import { herroepView } from "./herroepen.js";
 import { toCents, fromCents, euro, dateNl } from "./invoice.js";
 
 /** Fout met een status en een Nederlandse melding voor de klant. */
@@ -115,6 +116,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     users: { included: b?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     canResume: canResume(o),
     domainTransferable: transferable(o),
+    herroepen: herroepView(ctx, o),
   };
 }
 

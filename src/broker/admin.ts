@@ -20,6 +20,8 @@ import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
 import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts, providerReady } from "./placement.js";
 import { registerJuridisch } from "./juridisch.js";
+import { openHerroepingen, registerHerroepen } from "./herroepen.js";
+import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
 import {
   type Perm, type Role, type StaffRow, ROLES, ROLE_LABELS, PERMISSIONS, can, StaffError, staffFromRequest, staffView, audit,
@@ -202,6 +204,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   app.get("/v1/admin/lijst", admin("brand", async () => lijstView(ctx)));
   // Voorwaarden, privacyverklaring en verwerkersovereenkomst (openbaar en in het beheer), zie juridisch.ts.
   registerJuridisch(app, ctx, admin);
+  registerHerroepen(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -235,6 +238,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       const rows = db.prepare("SELECT status, COUNT(*) AS n FROM orders GROUP BY status").all() as { status: string; n: number }[];
       out.orders = Object.fromEntries(rows.map((r) => [r.status, r.n]));
       out.statusLabels = STATUS_LABELS;
+      out.herroepingen = openHerroepingen(db);
       out.customers = (db.prepare("SELECT COUNT(*) AS n FROM customers").get() as { n: number }).n;
     }
     if (can(s.role, "money")) {
@@ -431,14 +435,10 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (!/^\d+(\.\d{1,2})?$/.test(amount) || toCents(amount) <= 0) throw new UserError(400, "Vul een bedrag in, bijvoorbeeld 24.95");
     if (toCents(amount) > left) throw new UserError(409, `Er kan hooguit ${fromCents(left)} worden terugbetaald`);
     const description = String(req.body?.description ?? "").trim().slice(0, 140) || `Terugbetaling ${p.description ?? p.id}`.slice(0, 140);
-    const value = fromCents(toCents(amount));
-    const r = await ctx.apis.mollie.createRefund(p.id, { amount: { currency: "EUR", value }, description });
-    const id = String(r?.id ?? `re_local_${crypto.randomBytes(4).toString("hex")}`);
-    db.prepare("INSERT INTO refunds (id, payment_id, order_id, amount, status, description, staff_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, p.id, p.order_id, value, r?.status ?? null, description, s.id, Date.now());
-    audit(ctx, s, "refund", p.id, { orderId: p.order_id, amount: value, refund: id });
-    event(db, p.order_id, "refund", { payment: p.id, amount: value, refund: id, by: s.email });
-    return { ok: true, refund: { id, amount: value, status: r?.status ?? null } };
+    const refund = await refundPayment(ctx, p, { cents: toCents(amount), description, staffId: s.id });
+    audit(ctx, s, "refund", p.id, { orderId: p.order_id, amount: refund.amount, refund: refund.id });
+    event(db, p.order_id, "refund", { payment: p.id, amount: refund.amount, refund: refund.id, by: s.email });
+    return { ok: true, refund };
   }));
 
   const revenue = (months: number) => revenueMonths(ctx, months);

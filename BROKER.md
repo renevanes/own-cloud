@@ -1026,6 +1026,26 @@ bij Object Storage werkt (de console probeert het 4 keer); `DELETE …/servers/{
 `eigen-caddy` met alleen HTTP-01 een certificaat haalt; of `docker run … --entrypoint node <image> -e …` in het image de
 nieuwste versie vindt; en `GET /v2/methods` bij Mollie met een live-sleutel.
 
+## Ontbinden binnen de bedenktijd (herroepingsknop)
+
+Sinds juni 2026 moet een consument een overeenkomst die op afstand is gesloten ook online kunnen ontbinden, met een goed
+zichtbare knop, een bevestigingsstap en meteen een ontvangstbevestiging (richtlijn (EU) 2023/2673, artikel 6:230oa BW; uitleg
+bij de ACM en KVK). Zo werkt het (`src/broker/herroepen.ts`, `src/broker/bedenktijd.ts`):
+
+- **In de app**, onder *Abonnement*, zolang de bedenktijd loopt: *Hier de overeenkomst ontbinden*, naam (al ingevuld),
+  *Ontbinding bevestigen*. De klant is ingelogd, dus de Dienst voert het zelf uit: incasso stoppen, abonnement per vandaag uit,
+  alle betalingen helemaal terug via Mollie. Lukt iets niet, dan probeert hij het opnieuw, en na vijf keer krijg jij een mail.
+- **Zonder app of account** op `<dienst>/herroepen` (ook te openen met `?bestelling=…&email=…&naam=…`). Mailadres en domeinnaam of
+  bestelnummer moeten kloppen. Omdat ook een ander die gegevens kan kennen, wordt dit alleen vastgelegd en bevestigd; een
+  medewerker met het recht `refund` kiest in het beheer bij *Herroepingen* **Uitvoeren** of (met een reden) **Niet uitvoeren**.
+- **Bevestiging per mail** met de verklaring, de datum, de tijd en een kenmerk, altijd naar het mailadres van de klant. Zonder
+  ingestelde mailserver (`BROKER_SMTP_URL`) komt die alleen in het logboek: zet die dus aan voordat je klanten toelaat.
+- **Termijn**: 14 dagen na de betaling, en langer als de laatste dag een zaterdag, zondag of feestdag is.
+- **Vooraf vertellen**: het staat bij het bestelformulier, in de mail met de eerste factuur en in de voorbeeldvoorwaarden.
+
+Keuze: de klant krijgt alles terug, ook als er al een domeinnaam is geregistreerd. Kosten inhouden mag alleen onder strenge
+voorwaarden. Na een herroeping ruim je de servers op zoals na opzeggen. Laat de teksten door een jurist nakijken.
+
 ## Voorwaarden, privacy en verwerkersovereenkomst
 
 De Dienst host ze zelf (`src/broker/juridisch.ts`): `/voorwaarden`, `/privacy` en `/verwerkersovereenkomst`, eenvoudige

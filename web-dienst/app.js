@@ -307,7 +307,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -315,6 +315,7 @@ const PAGES = [
   { id: "overzicht", label: "Overzicht", icon: "overzicht", perm: "announcements.read" },
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
+  { id: "herroepingen", label: "Herroepingen", icon: "terug", perm: "customers.read", count: "herroepingen" },
   { id: "berichten", label: "Berichten", icon: "bericht", perm: "announcements.read" },
   { id: "geld", label: "Geld", icon: "euro", perm: "money" },
   { id: "kosten", label: "Kosten", icon: "kosten", perm: "costs" },
@@ -352,7 +353,7 @@ async function route() {
   // "#klanten" (zonder schuine streep) werkt ook: dat maakt de console in de app.
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   const [page = "overzicht", arg] = pageOf(location.hash) ?? [];
-  const known = { overzicht, klanten, klant, hulpvragen, hulpvraag, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, account, lijst, adressen };
+  const known = { overzicht, klanten, klant, hulpvragen, hulpvraag, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -367,6 +368,7 @@ const rerender = () => route();
 async function overzicht() {
   const o = await api("/v1/admin/overview");
   counts.openTickets = o.openTickets ?? 0;
+  counts.herroepingen = o.herroepingen ?? 0;
   renderNav("overzicht");
   const order = ["ready", "provisioning", "paid", "awaiting_payment", "payment_problem", "suspended", "failed", "cancelled"];
   const card = (href, label, big, cls = "", sub = "") => `<${href ? `a href="${href}"` : "div"} class="card ${cls}"><span class="muted">${esc(label)}</span><span class="big">${big}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</${href ? "a" : "div"}>`;
@@ -374,6 +376,7 @@ async function overzicht() {
   if (o.revenueThisMonth) html += card("#/geld/omzet", "Omzet deze maand", euro(o.revenueThisMonth.net), "", `${o.revenueThisMonth.count === 1 ? "1 betaling" : `${o.revenueThisMonth.count} betalingen`}, incl. btw`);
   if (o.arrears !== undefined) html += card("#/geld/achterstand", "Achterstanden", o.arrears, o.arrears ? "warn" : "");
   if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.openTickets ? "warn" : "");
+  if (o.herroepingen) html += card("#/herroepingen", "Herroepingen", o.herroepingen, "warn");
   if (o.unhealthy) html += card("#/klanten?health=problem", "Clouds met een probleem", o.unhealthy.length, o.unhealthy.length ? "bad" : "");
   html += `</div>`;
   if (o.orders) {
@@ -543,6 +546,29 @@ async function refund(paymentId, max, btn) {
     const r = await api(`/v1/admin/payments/${encodeURIComponent(paymentId)}/refund`, { body: { amount: amount || undefined, description: description || undefined } });
     toast(`${euro(r.refund.amount)} wordt terugbetaald`);
     rerender();
+  });
+}
+
+// ───────── Herroepingen (binnen de bedenktijd) ─────────
+
+async function herroepingen() {
+  const { herroepingen: rows } = await api("/v1/admin/herroepingen");
+  counts.herroepingen = rows.filter((r) => ["ontvangen", "uitvoeren"].includes(r.status)).length;
+  renderNav("herroepingen");
+  root.innerHTML = `<h1>Herroepingen</h1><p class="lead">Klanten mogen hun bestelling 14 dagen zonder reden ontbinden. Uit de app gaat dat vanzelf. Via de openbare pagina kijk jij of het echt de klant is.</p>
+    <ul class="list">${rows.map((r) => `<li><div class="item"><span class="title"><a class="link" href="#/klant/${esc(r.orderId)}">${esc(r.domain)}</a></span>
+      <span class="sub">${esc(r.naam)} · ${esc(r.email)} · ${esc(r.kenmerk)}<br>${dt(r.receivedAt)} · ${r.via === "app" ? "in de app" : "via de openbare pagina"}${r.opTijd ? "" : " · na de bedenktijd"}${r.bevestigdAt ? "" : " · bevestiging nog niet verstuurd"}${r.note ? `<br>${esc(r.note)}` : ""}</span>
+      <span class="end"><span class="chip ${r.status === "verwerkt" ? "ok" : r.status === "afgesloten" ? "" : "warn"}">${esc(r.statusLabel)}</span>
+        ${r.status === "verwerkt" ? `<small class="muted">${euro(r.refunded)} terug</small>` : r.status === "afgesloten" ? "" : `<small class="muted">Geld terug vóór ${day(r.uiterlijk)}</small>`}
+        ${can("refund") && r.status === "ontvangen" ? `<button class="btn small primary" data-doe="${esc(r.id)}">Uitvoeren</button><button class="btn small" data-niet="${esc(r.id)}">Niet uitvoeren</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen herroepingen.</li>`}</ul>`;
+  $$("[data-doe]").forEach((btn) => btn.onclick = async () => {
+    const r = rows.find((x) => x.id === btn.dataset.doe);
+    if (!(await confirmDlg("Herroeping uitvoeren?", `Het abonnement van ${r.domain} stopt vandaag en de klant krijgt alles terug wat er is betaald. Dit kan niet ongedaan worden gemaakt. Weet je zeker dat de klant dit zelf heeft gevraagd?`, "Uitvoeren", true))) return;
+    await busy(btn, async () => { const x = await api(`/v1/admin/herroepingen/${r.id}/uitvoeren`, { body: {} }); toast(x.status === "verwerkt" ? "Uitgevoerd" : "Dat lukte nog niet; de Dienst probeert het vanzelf opnieuw"); rerender(); });
+  });
+  $$("[data-niet]").forEach((btn) => btn.onclick = async () => {
+    const v = await formDlg("Niet uitvoeren?", "Alleen als de klant dit niet zelf heeft gevraagd, of als de bedenktijd voorbij was. Laat het de klant zelf ook weten.", `<label>Reden<input name="note" required minlength="5" maxlength="500"></label>`, "Afsluiten");
+    if (v) await busy(btn, async () => { await api(`/v1/admin/herroepingen/${btn.dataset.niet}/afsluiten`, { body: { note: v.note } }); toast("Afgesloten"); rerender(); });
   });
 }
 

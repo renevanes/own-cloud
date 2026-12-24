@@ -262,7 +262,12 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     assert.equal(b.canResume, true);
     r = await c("POST", "/api/dienst/resume");
     assert.equal(r.status, 200, r.text);
-    assert.equal((await c("GET", "/api/dienst/billing")).json.status, "ready");
+    b = (await c("GET", "/api/dienst/billing")).json;
+    assert.equal(b.status, "ready");
+    assert.ok(b.herroepen.tot, "bedenktijd loopt nog");
+    r = await c("POST", "/api/dienst/herroepen", { naam: "" });
+    assert.equal(r.status, 400);
+    assert.match(r.json.error, /naam/);
   });
 
   await t.test("aanbieder: lijst, huisstijl, uitnodiging, hulpvragen, berichten, extra gebruikers, gezondheid", async () => {

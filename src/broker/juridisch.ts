@@ -136,7 +136,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 10px}footer p{mar
 <header><div>${logo}<b>${esc(b.name)}</b></div></header>
 <main>
 ${opts.older ? `<p class="old">Dit is een eerdere versie. <a href="/${kind}">Naar de huidige versie</a></p>\n` : ""}${html}
-<footer>${others.length ? `<nav>${others.join("")}</nav>` : ""}<p>${contact.join(" · ")}</p>${hist.length > 1 ? `<p>Eerdere versies: ${hist.filter((x) => x.version !== doc.version).map((x) => `<a href="/${kind}?versie=${x.version}">versie ${x.version} (${esc(dateNl(x.at))})</a>`).join(", ")}</p>` : ""}</footer>
+<footer><nav>${others.join("")}<a href="/herroepen">Overeenkomst ontbinden</a></nav><p>${contact.join(" · ")}</p>${hist.length > 1 ? `<p>Eerdere versies: ${hist.filter((x) => x.version !== doc.version).map((x) => `<a href="/${kind}?versie=${x.version}">versie ${x.version} (${esc(dateNl(x.at))})</a>`).join(", ")}</p>` : ""}</footer>
 </main></body></html>`;
 }
 
@@ -284,7 +284,18 @@ Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Daa
 Je domeinnaam blijft van jou: in de app vraag je een verhuiscode aan om hem naar een andere partij te verhuizen.${g.gratis ? " Een gratis adres neem je met je overdrachtscode mee naar een andere aanbieder." : ""}
 
 ## 6. Bedenktijd
-Ben je consument, dan mag je binnen 14 dagen na je bestelling zonder opgave van reden afzien van je abonnement. Mail ons daarvoor. We betalen je dan terug wat je betaald hebt, min de kosten van wat we al voor je geregeld hebben (bijvoorbeeld een geregistreerde domeinnaam).
+Ben je consument, dan mag je binnen 14 dagen na je bestelling zonder opgave van reden afzien van je abonnement. Dit heet herroepen of ontbinden. Loopt de termijn af op een zaterdag, zondag of feestdag, dan heb je tot en met de eerstvolgende werkdag.
+
+Zo ontbind je de overeenkomst:
+- in de app, onder Abonnement, met de knop **Hier de overeenkomst ontbinden**;
+- zonder app of account, op ${g.dienst}/herroepen;
+- met een mail naar ${g.email}, bijvoorbeeld met de voorbeeldtekst hieronder.
+
+Je krijgt meteen een bevestiging per mail, met de datum en de tijd. Je cloud stopt en we betalen alles terug wat je voor dit abonnement hebt betaald, zonder kosten in te houden. Dat doen we binnen 14 dagen, op dezelfde manier als je hebt betaald.
+
+We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via ons een domeinnaam geregistreerd, dan blijft die van jou: vraag een verhuiscode aan om hem mee te nemen.
+
+**Voorbeeldtekst.** Aan ${g.naam}, ${g.email}: "Ik deel u mee dat ik onze overeenkomst over het Eigen Cloud-abonnement herroep. Besteld op: (datum). Domeinnaam of bestelnummer: (invullen). Naam: (invullen). Adres: (invullen). Datum: (invullen)."
 
 ## 7. Wat we van jou vragen
 - Bewaar je herstelsleutel goed. Zonder die sleutel kan niemand je gegevens terughalen, ook wij niet.
@@ -324,6 +335,7 @@ Je mail, agenda en foto's staan in je eigen cloud, versleuteld met jouw hoofdsle
 ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres, telefoon, e-mail), als je via ons een domeinnaam registreert of verhuist. Het register van de extensie vraagt daarom (bij .nl: SIDN). We bewaren ze versleuteld, zolang de domeinnaam via ons loopt.\n" : ""}- **Betalingen**: Mollie verwerkt je betaling. Wij bewaren per betaling het bedrag, de datum, de status en de betaalmethode (bijvoorbeeld de laatste cijfers van je rekening). Facturen bewaren we 7 jaar, omdat de wet dat vraagt.
 - **Je adres en je bestelling**: je domeinnaam of gratis adres, je bundel, de uitnodigingscode waarmee je bestelde, en wat we voor je hebben aangemaakt (zoals je project bij Scaleway). Plus een logboek van wat er met je bestelling gebeurt, zoals betaald of klaargezet.
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
+- **Ontbinden binnen de bedenktijd**: je naam, je e-mailadres, het tijdstip en wat we ermee deden. We bewaren dit bij je facturen, 7 jaar, om te laten zien dat we het goed hebben afgehandeld.
 - **Hulpvragen**: wat je ons vraagt en wat we antwoorden.
 - **IP-adres**: alleen even in het geheugen, om te veel pogingen (misbruik) tegen te houden. We slaan het niet op.
 

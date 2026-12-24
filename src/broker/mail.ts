@@ -50,10 +50,10 @@ export function makeMailer(c: BrokerConfig): Mailer {
   };
 }
 
-/** Mail versturen zonder dat een mislukte mail de rest stopt. */
+/** Mail versturen zonder dat een mislukte mail de rest stopt; zegt of het gelukt is. */
 export async function trySend(m: Mailer, to: string | null | undefined, subject: string, text: string) {
-  if (!to) return;
-  try { await m.send(to, subject, text); } catch (e) { console.error(`[dienst] mail aan ${to} mislukt: ${(e as Error).message}`); }
+  if (!to) return false;
+  try { await m.send(to, subject, text); return true; } catch (e) { console.error(`[dienst] mail aan ${to} mislukt: ${(e as Error).message}`); return false; }
 }
 
 /** Onderwerp of tekst van een mail; `vast` om alles wat van een mens komt (een naam, een onderwerp, een antwoord). */

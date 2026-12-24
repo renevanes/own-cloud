@@ -345,6 +345,12 @@ public final class Extras {
         return dienst(base, "POST", "/v1/orders/" + o[1] + "/" + action, Json.obj(), o[0]);
     }
 
+    /** De overeenkomst ontbinden binnen de bedenktijd (herroepingsknop). */
+    public static Object dienstHerroepen(String base, Map<String, Object> c, String naam) throws IOException {
+        String[] o = order(c);
+        return dienst(base, "POST", "/v1/orders/" + o[1] + "/herroepen", Json.obj("naam", naam), o[0]);
+    }
+
     public static Object dienstAuthcode(String base, Map<String, Object> c) throws IOException {
         String[] o = order(c);
         return dienst(base, "GET", "/v1/orders/" + o[1] + "/authcode", null, o[0]);
