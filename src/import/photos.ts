@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { addPhotoFromFile, isMediaFile, type PhotoMeta } from "../photos/store.js";
+import { db } from "../db.js";
+import { isNotLeader } from "../cluster/fence.js";
+import { storageFull } from "../work.js";
+import { addPhotoFromFile, exifDatum, isMediaFile, isVideoFile, type PhotoMeta } from "../photos/store.js";
 
 interface TakeoutJson {
   title?: string;
@@ -12,8 +15,90 @@ interface TakeoutJson {
 }
 
 /** Mappen die Google zelf aanmaakt per jaar — geen echt album. */
-const YEAR_FOLDER = /^(photos from|foto['’_]?s (?:van|uit)|photos de|fotos von|fotos aus) \d{4}$/i;
-const SKIP_FOLDER = /^(trash|prullenbak|archive|archief|bin)$/i;
+const YEAR_FOLDER = /^(?:photos from|foto['’_]?s (?:van|uit)|photos de|fotos von|fotos aus) (\d{4})$/i;
+/** Wat je zelf hebt weggegooid komt niet terug. */
+const TRASH_FOLDER = /^(trash|prullenbak|bin|papierkorb|corbeille)$/i;
+/** Het archief van Google: gewone foto's die je uit de tijdlijn had gehaald. Ze gaan mee, maar het is geen album. */
+const NO_ALBUM = /^(archive|archief|archiv|google (photos|foto['’_]?s)|takeout)$/i;
+
+/** Eén verkeerd bestand hoort de rest niet tegen te houden; dit wel: stoppen en later hier verder. */
+export const stoptImport = (e: unknown) => isNotLeader(e) || storageFull(e) || /^IMPORT_/.test((e as Error).message ?? "") || (e as { statusCode?: number }).statusCode === 401;
+
+/**
+ * Welk JSON-bestand van Google Takeout hoort bij welke foto? Takeout gebruikt wisselende namen: foto.jpg.json,
+ * foto.jpg.supplemental-metadata.json, afgekapte namen (max ~51 tekens), en bij "foto(1).jpg" staat het volgnummer achteraan:
+ * foto.jpg(1).json of foto.jpg.supplemental-metadata(1).json. Zelfde regels op de telefoon: TakeoutSidecar.java.
+ */
+export function sidecarZoeker(jsons: Iterable<string>): (media: string) => string | undefined {
+  const stam = new Map<string, string>(), foto = new Map<string, string>(), key = (s: string, n = "") => `${s}\0${n}`;
+  for (const j of jsons) {
+    const heel = j.replace(/\.json$/i, ""), m = /^(.*)\((\d+)\)$/.exec(heel);
+    stam.set(key(heel), j);
+    if (m && !stam.has(key(m[1], m[2]))) stam.set(key(m[1], m[2]), j);
+    // "IMG_9.HEIC.supplemental-metadata.json" is ook van het filmpje IMG_9.MP4 (bewegende foto).
+    const [s, n] = m ? [m[1], m[2]] : [heel, ""], bij = s.replace(/\.s(u(p(p[a-z-]*)?)?)?$/, "");
+    if (isMediaFile(bij)) foto.set(key(bij.slice(0, -path.extname(bij).length), n), j);
+  }
+  return (media) => {
+    const name = path.basename(media), kandidaten: [string, string][] = [];
+    for (const c of new Set([name, name.replace(/-(edited|bewerkt|bearbeitet|modifié)(?=(\(\d+\))?\.[^.]+$)/i, "")])) {
+      kandidaten.push([c, ""]);
+      const dup = /^(.*)\((\d+)\)(\.[^.]+)$/.exec(c); if (dup) kandidaten.push([dup[1] + dup[3], dup[2]]);
+    }
+    for (const [c, n] of kandidaten) {
+      const lang = `${c}.supplemental-metadata`, exact = stam.get(key(c, n)); if (exact) return exact;
+      // Afgekapt: het begin van "naam.supplemental-metadata"; korter dan de naam zelf alleen als die al lang was.
+      for (let l = lang.length; l >= Math.min(30, c.length + 1); l--) { const j = stam.get(key(lang.slice(0, l), n)); if (j) return j; }
+      const zonder = stam.get(key(c.replace(/\.[^.]+$/, ""), n)); if (zonder) return zonder;
+    }
+    if (isVideoFile(name)) for (const [c, n] of kandidaten) { const j = foto.get(key(c.replace(/\.[^.]+$/, ""), n)); if (j) return j; }
+    return undefined;
+  };
+}
+export const findSidecar = (media: string, jsonsInDir: string[]) => sidecarZoeker(jsonsInDir)(media);
+
+/** De gegevensbestanden van Google, per map. De foto en zijn gegevens staan soms in verschillende zips. */
+export class FotoGegevens {
+  private mappen = new Map<string, { jsons: Map<string, PhotoMeta>; album?: string; zoek?: (media: string) => string | undefined }>();
+  private map(dir: string) { let m = this.mappen.get(dir); if (!m) this.mappen.set(dir, (m = { jsons: new Map() })); return m; }
+  voeg(rel: string, text: string) {
+    let j: TakeoutJson; try { j = JSON.parse(text) as TakeoutJson; } catch { return; }
+    if (!j || typeof j !== "object") return;
+    const m = this.map(path.dirname(rel)), ts = Number(j.photoTakenTime?.timestamp), meta: PhotoMeta = {};
+    // De naam van een map is ingekort en zonder leestekens; de echte naam van het album staat in metadata.json.
+    if (!j.photoTakenTime) { if (typeof j.title === "string" && j.title.trim() && /^meta/i.test(path.basename(rel))) m.album = j.title.trim(); return; }
+    if (ts > 0) meta.takenAt = ts * 1000;
+    const geo = j.geoData?.latitude ? j.geoData : j.geoDataExif;
+    if (geo?.latitude && geo?.longitude) { meta.lat = geo.latitude; meta.lon = geo.longitude; }
+    if (j.description) meta.description = j.description;
+    if (j.favorited) meta.favorite = true;
+    m.jsons.set(path.basename(rel), meta); m.zoek = undefined;
+  }
+  /** Alles wat we van deze foto weten; `google` = er hoort een gegevensbestand bij. */
+  van(rel: string): { meta: PhotoMeta; google: boolean; jaar?: number } {
+    const m = this.map(path.dirname(rel)), dir = path.dirname(rel), folder = dir === "." ? "" : path.basename(dir), jaar = YEAR_FOLDER.exec(folder)?.[1];
+    const json = (m.zoek ??= sidecarZoeker(m.jsons.keys()))(rel), meta: PhotoMeta = { ...(json ? m.jsons.get(json) : {}), filename: path.basename(rel) };
+    if (folder && !jaar && !NO_ALBUM.test(folder)) meta.albums = [m.album ?? folder];
+    return { meta, google: !!json, jaar: jaar ? Number(jaar) : undefined };
+  }
+}
+export const inPrullenbak = (rel: string) => rel.split("/").slice(0, -1).some((d) => TRASH_FOLDER.test(d));
+
+/** Eén foto of video uit het archief toevoegen. Staat hij er al, dan vullen we aan wat we er nog niet van wisten. */
+export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, move = false): Promise<{ duplicate: boolean }> {
+  const { meta, google, jaar } = wat;
+  // Geen gegevens van Google: de datum in de foto zelf telt, en anders die van het bestand. Dat is vaak de dag van de export; dan weten we het jaar beter.
+  if (!google && jaar && new Date(fs.statSync(file).mtimeMs).getUTCFullYear() !== jaar) fs.utimesSync(file, new Date(Date.UTC(jaar, 0, 1, 12)), new Date(Date.UTC(jaar, 0, 1, 12)));
+  const eigenDatum = google && meta.takenAt ? await exifDatum(file) : undefined;
+  const r = await addPhotoFromFile(file, meta, { userId, move });
+  if (r.duplicate && google) {
+    db.prepare("UPDATE photos SET description=COALESCE(NULLIF(description,''),?), lat=COALESCE(lat,?), lon=COALESCE(lon,?), is_favorite=MAX(is_favorite,?) WHERE id=? AND (description IS NULL OR description='' OR lat IS NULL OR is_favorite=0)")
+      .run(meta.description ?? null, meta.lat ?? null, meta.lon ?? null, meta.favorite ? 1 : 0, r.id);
+    // Eerder binnengekomen zonder datum in de foto zelf: dan was het een gok, en Google weet het beter.
+    if (meta.takenAt && !eigenDatum) db.prepare("UPDATE photos SET taken_at=? WHERE id=? AND taken_at<>?").run(meta.takenAt, r.id, meta.takenAt);
+  }
+  return r;
+}
 
 function* walk(dir: string): Generator<string> {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -23,79 +108,23 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-/**
- * Zoekt het JSON-metadatabestand dat Google Takeout naast een foto zet.
- * Takeout gebruikt wisselende namen: foto.jpg.json, foto.jpg.supplemental-metadata.json,
- * afgekapte namen (max ~51 tekens), en "foto(1).jpg" ↔ "foto.jpg(1).json".
- */
-export function findSidecar(media: string, jsonsInDir: string[]): string | undefined {
-  const name = path.basename(media);
-  const candidates = [name];
-  const dup = /^(.*)\((\d+)\)(\.[^.]+)$/.exec(name);
-  if (dup) candidates.push(`${dup[1]}${dup[3]}(${dup[2]})`);
-  const edited = name.replace(/-(edited|bewerkt|bearbeitet|modifié)(?=\.[^.]+$)/i, "");
-  if (edited !== name) candidates.push(edited);
-
-  for (const c of candidates) {
-    const exact = jsonsInDir.find((j) => j === c + ".json" || j.startsWith(c + ".supplemental") || j.startsWith(c + ".suppl"));
-    if (exact) return exact;
-    // Afgekapte naam: JSON-naam (zonder .json) is een prefix van "naam.supplemental-metadata"
-    const long = c + ".supplemental-metadata";
-    const trunc = jsonsInDir.find((j) => {
-      const stem = j.replace(/(\(\d+\))?\.json$/, "");
-      return stem.length >= 30 && long.startsWith(stem);
-    });
-    if (trunc) return trunc;
-    // Zonder extensie (foto.json)
-    const noExt = jsonsInDir.find((j) => j === c.replace(/\.[^.]+$/, "") + ".json");
-    if (noExt) return noExt;
-  }
-  return undefined;
-}
-
 type PhotoImportStats = { done: number; added: number; duplicates: number; failed: number; withMetadata: number };
 
-export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoImportStats) => void, userId = 1, cancelled = () => false) {
-  const stats: PhotoImportStats = { done: 0, added: 0, duplicates: 0, failed: 0, withMetadata: 0 };
-  const jsonCache = new Map<string, string[]>();
-
-  // Eerst de foto's met een metadatabestand: van dezelfde foto in een album zonder zo'n bestand telt dan alleen het album.
-  const files: { file: string; sidecar?: string }[] = [];
+/** Een uitgepakte map van Takeout (npm run import -- fotos). */
+export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoImportStats) => void, userId = 1) {
+  const stats: PhotoImportStats = { done: 0, added: 0, duplicates: 0, failed: 0, withMetadata: 0 }, gegevens = new FotoGegevens(), media: string[] = [];
   for (const file of walk(root)) {
-    if (!isMediaFile(file)) continue;
-    const dir = path.dirname(file);
-    if (SKIP_FOLDER.test(path.basename(dir))) continue;
-    if (!jsonCache.has(dir)) jsonCache.set(dir, fs.readdirSync(dir).filter((f) => f.endsWith(".json")));
-    files.push({ file, sidecar: findSidecar(file, jsonCache.get(dir)!) });
+    const rel = path.relative(root, file).split(path.sep).join("/");
+    if (/\.json$/i.test(rel)) gegevens.voeg(rel, fs.readFileSync(file, "utf8"));
+    else if (isMediaFile(rel) && !inPrullenbak(rel)) media.push(rel);
   }
-  files.sort((a, b) => Number(!a.sidecar) - Number(!b.sidecar));
-
-  for (const { file, sidecar } of files) {
-    if (cancelled()) throw new Error("IMPORT_CANCELLED");
-    const dir = path.dirname(file);
-    const folder = path.basename(dir);
-
-    const meta: PhotoMeta = { filename: path.basename(file) };
-    if (sidecar) {
-      try {
-        const j = JSON.parse(fs.readFileSync(path.join(dir, sidecar), "utf8")) as TakeoutJson;
-        const ts = Number(j.photoTakenTime?.timestamp);
-        if (ts > 0) meta.takenAt = ts * 1000;
-        const geo = j.geoData?.latitude ? j.geoData : j.geoDataExif;
-        if (geo?.latitude && geo?.longitude) { meta.lat = geo.latitude; meta.lon = geo.longitude; }
-        if (j.description) meta.description = j.description;
-        if (j.favorited) meta.favorite = true;
-        stats.withMetadata++;
-      } catch { /* kapotte JSON negeren */ }
-    }
-    if (!YEAR_FOLDER.test(folder) && folder !== path.basename(root) && !/^(google (photos|foto['’_]?s)|takeout)$/i.test(folder)) meta.albums = [folder];
-
-    try {
-      const r = await addPhotoFromFile(file, meta, { userId });
-      r.duplicate ? stats.duplicates++ : stats.added++;
-    } catch {
-      stats.failed++;
-    }
+  // Eerst de foto's met gegevens van Google: van dezelfde foto in een album zonder zo'n bestand telt dan alleen het album.
+  for (const metGegevens of [true, false]) for (const rel of media) {
+    const wat = gegevens.van(rel);
+    if (wat.google !== metGegevens) continue;
+    if (wat.google) stats.withMetadata++;
+    try { (await voegFotoToe(path.join(root, rel), wat, userId)).duplicate ? stats.duplicates++ : stats.added++; }
+    catch (e) { if (stoptImport(e)) throw e; stats.failed++; console.error(`${rel}: ${(e as Error).message}`); }
     stats.done++;
     if (onProgress && stats.done % 100 === 0) onProgress(stats);
   }

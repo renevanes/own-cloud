@@ -13,18 +13,28 @@ import { getUser, removeUnreferencedFiles } from "../users.js";
 
 const run = promisify(execFile);
 
-const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".avif", ".dng", ".bmp"]);
-const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts"]);
+const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".avif", ".dng", ".bmp", ".jfif", ".jpe", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf"]);
+const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".3g2", ".mp"]);
 const MIME: Record<string, string> = {
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
   ".heic": "image/heic", ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".avif": "image/avif",
   ".dng": "image/x-adobe-dng", ".bmp": "image/bmp", ".mp4": "video/mp4", ".mov": "video/quicktime", ".m4v": "video/mp4",
   ".3gp": "video/3gpp", ".avi": "video/x-msvideo", ".mkv": "video/x-matroska", ".webm": "video/webm", ".mts": "video/mp2t",
+  ".jfif": "image/jpeg", ".jpe": "image/jpeg", ".cr2": "image/x-canon-cr2", ".cr3": "image/x-canon-cr3", ".nef": "image/x-nikon-nef", ".arw": "image/x-sony-arw",
+  ".orf": "image/x-olympus-orf", ".rw2": "image/x-panasonic-rw2", ".raf": "image/x-fuji-raf",
+  ".m2ts": "video/mp2t", ".mpg": "video/mpeg", ".mpeg": "video/mpeg", ".wmv": "video/x-ms-wmv", ".3g2": "video/3gpp2", ".mp": "video/mp4",
 };
 
 export function isMediaFile(name: string) {
   const ext = path.extname(name).toLowerCase();
   return IMAGE_EXT.has(ext) || VIDEO_EXT.has(ext);
+}
+
+export const isVideoFile = (name: string) => VIDEO_EXT.has(path.extname(name).toLowerCase());
+/** De opnamedatum die in de foto zelf staat, als die er is. */
+export async function exifDatum(file: string): Promise<number | undefined> {
+  const e = isVideoFile(file) ? undefined : await exifr.parse(file, ["DateTimeOriginal", "CreateDate"]).catch(() => undefined), d = e?.DateTimeOriginal ?? e?.CreateDate;
+  return d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : undefined;
 }
 
 async function sha256File(file: string): Promise<string> {
@@ -44,7 +54,7 @@ async function makeThumb(src: string, dest: string, isVideo: boolean): Promise<{
   let tmp: string | undefined;
   try {
     let input = src;
-    if (isVideo || [".heic", ".heif", ".dng"].includes(path.extname(src).toLowerCase())) {
+    if (isVideo || [".heic", ".heif", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf"].includes(path.extname(src).toLowerCase())) {
       // Video's (en HEIC/DNG die sharp vaak niet kan lezen) via ffmpeg naar een tijdelijk frame.
       if (!(await hasFfmpeg())) {
         if (isVideo) return { ok: false };

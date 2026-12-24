@@ -7,6 +7,9 @@ import { db } from "./db.js";
 import { config } from "./config.js";
 import { storageLimit, storageUsage } from "./users.js";
 
+/** Schijf vol of de limiet van het account bereikt: stoppen en later verder, anders ontbreekt er stil iets. */
+export const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
+
 const pools = new Map<string, { active: number; waiting: (() => void)[] }>();
 export async function boundedWork<T>(name: string, limit: number, fn: () => Promise<T>, maxWaiting = 32): Promise<T> {
   let pool = pools.get(name);
@@ -21,6 +24,20 @@ export async function boundedWork<T>(name: string, limit: number, fn: () => Prom
   }
 }
 
+/**
+ * Wat een account gebruikt. Alles optellen duurt bij honderdduizenden berichten merkbaar lang, en bij een import gebeurt dit bij elk bericht.
+ * Duurt het lang, dan geldt de uitkomst even langer en telt mee wat er sindsdien bij kwam. Dat is nooit te weinig; lijkt het account zo vol,
+ * dan tellen we opnieuw.
+ */
+const geteld = new Map<number, { tot: number; bytes: number }>();
+function gebruikt(userId: number, opnieuw = false) {
+  const eerder = geteld.get(userId), nu = Date.now();
+  if (eerder && !opnieuw && nu < eerder.tot) return eerder.bytes;
+  const start = performance.now(), bytes = storageUsage().get(userId)?.total ?? 0, duur = performance.now() - start;
+  if (duur < 5) geteld.delete(userId); else geteld.set(userId, { tot: nu + Math.min(10_000, duur * 50), bytes });
+  return bytes;
+}
+
 export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60_000, existingData = false) {
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw Object.assign(new Error("Ongeldige bestandsgrootte"), { statusCode: 400 });
   const id = crypto.randomUUID();
@@ -33,13 +50,16 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
     const free = disk.bavail * disk.bsize;
     const quota = storageLimit(userId);
     if (amount + total + 64 * 1024 * 1024 > free) throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
-    if (!existingData && quota > 0 && (storageUsage().get(userId)?.total ?? 0) + mine + amount > quota) {
+    if (!existingData && quota > 0 && gebruikt(userId) + mine + amount > quota && gebruikt(userId, true) + mine + amount > quota) {
       throw Object.assign(new Error("De opslagruimte van dit account is vol. Maak ruimte vrij, of vraag de eigenaar van de cloud om meer."), { statusCode: 507 });
     }
     db.prepare("INSERT INTO _resource_reservations VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET bytes=excluded.bytes,expires=excluded.expires").run(id, userId, amount, Date.now() + lifetimeMs);
   });
   resize(bytes);
-  return Object.assign(() => db.prepare("DELETE FROM _resource_reservations WHERE id=?").run(id), { resize });
+  return Object.assign(() => {
+    const klaar = db.prepare("DELETE FROM _resource_reservations WHERE id=? RETURNING bytes").get(id) as { bytes: number } | undefined, stand = geteld.get(userId);
+    if (klaar && stand) stand.bytes += klaar.bytes;
+  }, { resize });
 }
 
 /**
