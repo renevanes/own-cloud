@@ -1,0 +1,20 @@
+{
+ "Klanten inlichten": "Inform customers",
+ "Melden bij de Autoriteit Persoonsgegevens": "Report to the Dutch Data Protection Authority",
+ "Melden bij ENISA": "Report to ENISA",
+ "Vul een titel in en schrijf op wat er is gebeurd": "Enter a title and write down what happened",
+ "Het moment van ontdekken klopt niet": "The time of discovery is not valid",
+ "Kies voor welke klanten dit geldt": "Choose which customers this applies to",
+ "Dit incident bestaat niet": "This incident does not exist",
+ "Belangrijk bericht over je gegevens: {0}": "Important message about your data: {0}",
+ ", of mail {0}": ", or email {0}",
+ "Hallo,\n\n{0}\n\nHeb je vragen? Stel ze in de Eigen Cloud-app onder Hulp{1}.\n\nGroet,\n{2}": "Hello,\n\n{0}\n\nDo you have questions? Ask them in the Eigen Cloud app under Help{1}.\n\nKind regards,\n{2}",
+ "Dit incident is al afgerond": "This incident is already closed",
+ "Deze melding hoort niet bij dit incident": "This report does not belong to this incident",
+ "Dit is al gedaan": "This has already been done",
+ "Schrijf op waarom melden niet nodig is": "Write down why reporting is not needed",
+ "Schrijf het bericht voor je klanten": "Write the message for your customers",
+ "Schrijf op wanneer en hoe je het hebt gemeld": "Write down when and how you reported it",
+ "Nog te doen: {0}": "Still to do: {0}",
+ "Schrijf op wat je hebt gedaan om het op te lossen": "Write down what you did to solve it"
+}

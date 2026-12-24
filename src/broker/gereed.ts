@@ -1,0 +1,173 @@
+/**
+ * Klaar voor klanten: het slot op bestellen, de acht punten die eerst bewezen moeten zijn, en de afspraken over hulp en
+ * vervanging. Zolang het slot dicht is, kan alleen een medewerker van de Dienst zelf bestellen, om de weg van een klant na
+ * te lopen. Wat de Dienst zelf kan zien, rekent hij uit (`feiten`); de rest tekent de eigenaar af met hoe het is bewezen.
+ * Opengaan kan alleen de eigenaar, en pas als alle punten af zijn. Zie BROKER.md, "Klaar voor klanten".
+ */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Ctx } from "./context.js";
+import { todayNl } from "./context.js";
+import { event, getSetting, setSetting } from "./db.js";
+import { UserError } from "./billing.js";
+import { currentDoc, SOORTEN } from "./juridisch.js";
+import { getBrand } from "./brand.js";
+import { type StaffRow, audit } from "./staff.js";
+import { vrijeDag } from "./bedenktijd.js";
+import { geoefend } from "./incidenten.js";
+import type { DienstBackup } from "./backup.js";
+
+// ───────── Afspraken over hulp en vervanging ─────────
+
+export interface Afspraken {
+  /** Binnen hoeveel werkdagen een vraag antwoord krijgt, en binnen hoeveel werkdagen we aan een storing beginnen. */
+  antwoordDagen: number; storingDagen: number;
+  /** Hoeveel dagen vooraf klanten het horen als de aanbieder stopt. */
+  stopDagen: number;
+  /** Wie het overneemt als de eigenaar uitvalt. Alleen voor het beheer; klanten zien geen naam. */
+  vervanger: string;
+}
+const STANDAARD: Afspraken = { antwoordDagen: 2, storingDagen: 1, stopDagen: 60, vervanger: "" };
+export const getAfspraken = (ctx: Ctx): Afspraken => ({ ...STANDAARD, ...getSetting<Partial<Afspraken>>(ctx.db, "afspraken") });
+
+export function saveAfspraken(ctx: Ctx, body: any): Afspraken {
+  const getal = (v: unknown, min: number, max: number, wat: string) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) throw new UserError(400, `${wat}: kies een heel getal van ${min} tot en met ${max}`);
+    return n;
+  };
+  const next: Afspraken = {
+    antwoordDagen: getal(body?.antwoordDagen, 1, 10, "Werkdagen tot antwoord"),
+    storingDagen: getal(body?.storingDagen, 1, 5, "Werkdagen bij een storing"),
+    stopDagen: getal(body?.stopDagen, 30, 365, "Dagen vooraf als je stopt"),
+    vervanger: String(body?.vervanger ?? "").trim().slice(0, 100),
+  };
+  setSetting(ctx.db, "afspraken", next);
+  return next;
+}
+
+/** De laatste dag (JJJJ-MM-DD) waarop een vraag van `sinds` nog op tijd antwoord krijgt: n werkdagen later. */
+export function antwoordVoor(sinds: number, dagen: number): string {
+  let d = todayNl(new Date(sinds));
+  for (let n = 0; n < dagen;) {
+    d = new Date(Date.parse(`${d}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+    if (!vrijeDag(d)) n++;
+  }
+  return d;
+}
+export const teLaat = (ctx: Ctx, t: { status: string; updated_at: number }, vandaag = todayNl()) =>
+  t.status === "open" && vandaag > antwoordVoor(t.updated_at, getAfspraken(ctx).antwoordDagen);
+/** Vragen die te lang wachten (voor het overzicht). */
+export const vragenTeLaat = (ctx: Ctx) =>
+  (ctx.db.prepare("SELECT status, updated_at FROM tickets WHERE status = 'open'").all() as { status: string; updated_at: number }[]).filter((t) => teLaat(ctx, t)).length;
+
+// ───────── De acht punten ─────────
+
+export interface Feit { ok: boolean; tekst: string }
+interface Akkoord { by: string; at: number; bewijs: string }
+interface Punt { id: string; titel: string; uitleg: string; feiten?: (ctx: Ctx, backup: DienstBackup | null) => Feit[] }
+
+const telt = (ctx: Ctx, sql: string) => (ctx.db.prepare(sql).get() as { n: number }).n > 0;
+/** Proefbestellingen: besteld door een medewerker van de Dienst zelf. */
+const PROEF = "o.customer_id IN (SELECT c.id FROM customers c JOIN staff s ON s.email = c.email)";
+const echtGeld = (ctx: Ctx) => ctx.cfg.mollie.apiKey.startsWith("live_");
+
+export const PUNTEN: Punt[] = [
+  { id: "klantweg", titel: "De hele weg van een klant", uitleg: "Bestel zelf een cloud met het adres waarmee je in het beheer inlogt. Betaal, wacht tot hij klaar is, zeg op en betaal terug. Doe dit eerst met proefbetalingen en daarna één keer met echt geld.",
+    feiten: (ctx) => [
+      { ok: echtGeld(ctx), tekst: "Mollie staat op echte betalingen" },
+      { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o JOIN steps t ON t.order_id = o.id AND t.id = 'ready' AND t.state = 'done' WHERE o.paid_at IS NOT NULL AND ${PROEF}`), tekst: "Een proefbestelling is betaald en de cloud was klaar" },
+      { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o WHERE o.paid_at IS NOT NULL AND o.status = 'cancelled' AND ${PROEF}`), tekst: "Een proefbestelling is opgezegd" },
+      { ok: telt(ctx, `SELECT COUNT(*) AS n FROM refunds r JOIN orders o ON o.id = r.order_id WHERE ${PROEF}`), tekst: "Een proefbestelling is terugbetaald" },
+    ] },
+  { id: "mail", titel: "Mail komt aan", uitleg: "Stuur vanuit een klantcloud een mail naar Gmail en naar Outlook. Kijk of hij in het gewone postvak staat, en antwoord terug.",
+    feiten: (ctx) => [{ ok: !!ctx.cfg.smtpUrl, tekst: "De Dienst kan zelf mail versturen" }] },
+  { id: "terugzetten", titel: "Terugzetten werkt", uitleg: "Zet een cloud terug op een andere telefoon, met alleen de herstelsleutel." },
+  { id: "rustig", titel: "Rustige updates", uitleg: "Klanten krijgen een versie pas als hij een week goed draait. Kijk of een klantcloud dat echt zo doet." },
+  { id: "archief", titel: "Veel gegevens en vier weken gebruik", uitleg: "Gebruik zelf vier weken een cloud met een groot archief aan mail en foto's, zonder iets kwijt te raken." },
+  { id: "verkoop", titel: "De regels voor verkoop", uitleg: "Publiceer je voorwaarden, je privacyverklaring en je verwerkersovereenkomst, en laat een jurist ze nakijken. Zet hieronder wie dat deed.",
+    feiten: (ctx) => {
+      const co = ctx.cfg.company, docs = SOORTEN.map((k) => currentDoc(ctx, k));
+      return [
+        { ok: !!co.name && co.address.length > 0 && !!co.kvk, tekst: "Je bedrijfsnaam, adres en KvK-nummer zijn ingevuld" },
+        { ok: docs.every(Boolean), tekst: "De drie teksten zijn gepubliceerd" },
+        { ok: docs.every((d) => !!d && !/\[vul in/i.test(d.body)), tekst: "Er staan geen lege plekken meer in de teksten" },
+      ];
+    } },
+  { id: "cyber", titel: "De Cyberbeveiligingswet", uitleg: "Een klein bedrijf valt meestal buiten deze wet. Dat geldt niet als je domeinnamen registreert of zelf DNS aanbiedt. Laat nakijken wat voor jou geldt en zet het antwoord hieronder.",
+    feiten: (ctx) => ctx.cfg.openprovider.username ? [{ ok: true, tekst: "Let op: je verkoopt domeinnamen. Dan is aanmelden bij het NCSC waarschijnlijk verplicht, hoe klein je ook bent" }] : [] },
+  { id: "hulp", titel: "Hulp, vervanging en datalekken", uitleg: "Leg vast hoe snel je antwoordt en wie je vervangt, en oefen één keer een datalek.",
+    feiten: (ctx, backup) => {
+      const a = getSetting<Afspraken>(ctx.db, "afspraken");
+      const beheerders = (ctx.db.prepare("SELECT COUNT(*) AS n FROM staff s WHERE s.role IN ('eigenaar','beheer') AND (s.totp_enc IS NOT NULL OR EXISTS (SELECT 1 FROM staff_keys k WHERE k.staff_id = s.id))").get() as { n: number }).n;
+      return [
+        { ok: !!a?.vervanger, tekst: "De afspraken zijn ingevuld, met een vervanger" },
+        { ok: beheerders >= 2, tekst: "Je vervanger kan zelf inloggen als eigenaar of beheerder" },
+        { ok: !!backup?.lastBackupAt, tekst: "De Dienst heeft een eigen back-up" },
+        { ok: geoefend(ctx), tekst: "Een datalek is één keer geoefend" },
+      ];
+    } },
+];
+
+const akkoorden = (ctx: Ctx) => getSetting<Record<string, Akkoord>>(ctx.db, "gereed") ?? {};
+
+export function gereedView(ctx: Ctx, backup: DienstBackup | null) {
+  const ja = akkoorden(ctx);
+  const punten = PUNTEN.map((p) => {
+    const feiten = p.feiten?.(ctx, backup) ?? [], akkoord = ja[p.id] ?? null;
+    return { id: p.id, titel: p.titel, uitleg: p.uitleg, feiten, akkoord, klaar: !!akkoord && feiten.every((f) => f.ok) };
+  });
+  const s = getSetting<{ open: boolean; by: string; at: number }>(ctx.db, "bestellen");
+  return { open: bestellenOpen(ctx), sinds: s?.at ?? null, door: s?.by ?? null, echtGeld: echtGeld(ctx), klaar: punten.filter((p) => p.klaar).length, punten, afspraken: getAfspraken(ctx) };
+}
+
+// ───────── Het slot ─────────
+
+/** Met een proefsleutel van Mollie betaalt niemand echt: dan blijft het dicht, wat er ook is ingesteld. */
+export const bestellenOpen = (ctx: Ctx) => ctx.zonderSlot === true || (echtGeld(ctx) && getSetting<{ open: boolean }>(ctx.db, "bestellen")?.open === true);
+
+/** Mag deze klant nu bestellen? Null = ja; anders de melding. Een medewerker mag altijd, om te proberen. */
+export function bestelSlot(ctx: Ctx, email: string): string | null {
+  if (bestellenOpen(ctx) || ctx.db.prepare("SELECT 1 FROM staff WHERE email = ?").get(email.toLowerCase())) return null;
+  return `Je kunt nog niet bestellen bij ${getBrand(ctx).name}. We maken eerst alles goed af.`;
+}
+
+type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: "staff", fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
+  (req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>;
+
+/** Beheer; het recht "staff" heeft alleen de eigenaar. */
+export function registerGereed(app: FastifyInstance, ctx: Ctx, admin: AdminHandler, backup: DienstBackup | null) {
+  const view = () => gereedView(ctx, backup);
+  app.get("/v1/admin/gereed", admin("staff", async () => view()));
+  app.put<{ Body: any }>("/v1/admin/gereed/afspraken", admin("staff", async (s, req) => {
+    const a = saveAfspraken(ctx, req.body);
+    audit(ctx, s, "afspraken-change", null, { antwoordDagen: a.antwoordDagen, storingDagen: a.storingDagen, stopDagen: a.stopDagen });
+    return view();
+  }));
+  app.post<{ Params: { id: string }; Body: { klaar?: boolean; bewijs?: string } }>("/v1/admin/gereed/punt/:id", admin("staff", async (s, req) => {
+    const p = view().punten.find((x) => x.id === req.params.id);
+    if (!p) throw new UserError(404, "Dit punt bestaat niet");
+    const ja = akkoorden(ctx);
+    if (req.body?.klaar === true) {
+      const mist = p.feiten.filter((f) => !f.ok);
+      if (mist.length) throw new UserError(409, `Dit klopt nog niet: ${mist.map((f) => f.tekst).join("; ")}`);
+      const bewijs = String(req.body.bewijs ?? "").trim().slice(0, 500);
+      if (bewijs.length < 10) throw new UserError(400, "Schrijf in een zin op hoe dit is bewezen");
+      ja[p.id] = { by: s.email, at: Date.now(), bewijs };
+    } else delete ja[p.id];
+    setSetting(ctx.db, "gereed", ja);
+    audit(ctx, s, ja[p.id] ? "gereed-akkoord" : "gereed-terug", p.id, ja[p.id] ? { bewijs: ja[p.id].bewijs } : undefined);
+    return view();
+  }));
+  app.post<{ Body: { open?: boolean; sure?: boolean } }>("/v1/admin/gereed/bestellen", admin("staff", async (s, req) => {
+    const open = req.body?.open === true;
+    if (open) {
+      const v = view(), over = v.punten.filter((p) => !p.klaar);
+      if (over.length) throw new UserError(409, `Nog niet af: ${over.map((p) => p.titel).join("; ")}`);
+      if (req.body?.sure !== true) throw new UserError(400, "Bevestig dat iedereen mag bestellen");
+    }
+    setSetting(ctx.db, "bestellen", { open, by: s.email, at: Date.now() });
+    event(ctx.db, null, open ? "bestellen-open" : "bestellen-dicht", { by: s.email });
+    audit(ctx, s, open ? "bestellen-open" : "bestellen-dicht");
+    return view();
+  }));
+}

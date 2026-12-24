@@ -167,6 +167,13 @@ export function openDb(dataDir: string) {
       processed_at INTEGER, refunded TEXT, note TEXT, staff_id TEXT);
     CREATE INDEX IF NOT EXISTS herroepingen_order ON herroepingen(order_id);
   `);
+  // Register van datalekken en beveiligingsproblemen (incidenten.ts).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS incidenten (
+      id TEXT PRIMARY KEY, titel TEXT NOT NULL, wat TEXT NOT NULL, ontdekt_at INTEGER NOT NULL, oefening INTEGER NOT NULL,
+      software INTEGER NOT NULL, order_ids TEXT, meldingen TEXT NOT NULL, maatregelen TEXT, status TEXT NOT NULL,
+      created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
+  `);
   return db;
 }
 

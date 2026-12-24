@@ -41,7 +41,7 @@ export async function startLijstScenario() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lijst-dienst-"));
     dirs.push(dir);
     const port = await freePort();
-    const b = await createBroker(loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: url, BROKER_SECRET: secret, BROKER_LOOP_MS: "600000", ...env }));
+    const b = await createBroker(loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: url, BROKER_SECRET: secret, BROKER_LOOP_MS: "600000", ...env }), { zonderSlot: true });
     await b.app.listen({ port, host: "127.0.0.1" });
     updateBrand(b.ctx, brand);
     brokers.push(b);

@@ -18,6 +18,7 @@ import { type Registrant, parsePhone, readKit, splitDomain, provisionDue, desecF
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
+import { bestellenOpen, bestelSlot } from "./gereed.js";
 import { herroep, herroepingenBij } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
@@ -82,11 +83,11 @@ export interface Broker {
   backup: DienstBackup | null;
 }
 
-export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?: Mailer; restart?: () => void } = {}): Promise<Broker> {
+export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?: Mailer; restart?: () => void; zonderSlot?: boolean } = {}): Promise<Broker> {
   const db = openDb(cfg.dataDir);
   const pending = new Set<Promise<unknown>>();
   const ctx: Ctx = {
-    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: deps.mail ?? makeMailer(cfg),
+    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: deps.mail ?? makeMailer(cfg), zonderSlot: deps.zonderSlot,
     track(p) { pending.add(p); void p.catch((e) => console.error(`[dienst] ${(e as Error).message}`)).finally(() => pending.delete(p)); },
   };
   // Aanbod uit het beheer gaat voor bundles.json; de eerste eigenaar uit BROKER_OWNER_EMAIL.
@@ -248,6 +249,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
+      bestellen: bestellenOpen(ctx),
       brand,
     };
   });
@@ -316,6 +318,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const c = needAuth(req, reply); if (!c) return;
     const b: any = req.body ?? {};
     const bundle = bundleOf(ctx, String(b.bundle ?? ""));
+    const dicht = bestelSlot(ctx, c.email);
+    if (dicht) return httpError(reply, 403, dicht);
     if (!bundle) return httpError(reply, 400, "Kies een bundel");
     if (b.acceptTerms !== true) return httpError(reply, 400, "Ga akkoord met de voorwaarden om te bestellen");
     const mode = b.domain?.mode as DomainMode;
@@ -558,7 +562,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
 
   // ── Aanbieder: medewerkers, beheer-API, hulpvragen, berichten, gezondheid ──
   registerStaffAuth(app, ctx, httpError);
-  registerAdmin(app, ctx, httpError);
+  registerAdmin(app, ctx, httpError, backup);
   registerCustomerSupport(app, ctx, httpError, needAuth);
 
   // ── Beheerpagina's (/beheer) ──

@@ -57,7 +57,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     BROKER_OWNER_EMAIL: "Eigenaar@Dienst.test",
     BROKER_HEALTH_UNHEALTHY_MS: String(UNHEALTHY_MS), BROKER_HEALTH_SILENT_MS: String(SILENT_MS),
   });
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); if (!process.env.KEEP) fs.rmSync(dir, { recursive: true, force: true }); });
   const db = broker.ctx.db;

@@ -1060,6 +1060,60 @@ bij de ACM en KVK). Zo werkt het (`src/broker/herroepen.ts`, `src/broker/bedenkt
 Keuze: de klant krijgt alles terug, ook als er al een domeinnaam is geregistreerd. Kosten inhouden mag alleen onder strenge
 voorwaarden. Na een herroeping ruim je de servers op zoals na opzeggen. Laat de teksten door een jurist nakijken.
 
+## Klaar voor klanten (het slot op bestellen)
+
+Bestellen staat bij een nieuwe Dienst **dicht** (`src/broker/gereed.ts`). In het beheer, bij **Klaar voor klanten**, staan acht
+punten: de klantweg, mail, terugzetten, rustige updates, een groot archief, de verkoopregels, de Cyberbeveiligingswet, en hulp.
+Wat de Dienst zelf kan zien (is er een proefbestelling betaald, opgezegd en terugbetaald, staan de teksten er, is er een
+back-up) rekent hij uit; de rest tekent de eigenaar af met één zin bewijs. Pas als alles af is, kan de eigenaar bestellen
+openzetten. Dichtzetten kan altijd; bestaande klanten merken dat niet. Met een proefsleutel van Mollie (`test_…`) blijft het
+altijd dicht.
+
+**Proefbestelling**: log in de app bij de Dienst in met het e-mailadres van een medewerker. Die mag bestellen terwijl het slot
+dicht is. Let op: ook met proefbetalingen maakt de Dienst een echt project, echte servers en echte DNS aan, en die kosten geld.
+Zeg op en ruim op als je klaar bent.
+
+**Een Dienst van vóór dit slot** begint na het bijwerken ook dicht: zet hem open in het beheer. `/v1/info` geeft `bestellen`
+(true of false), zodat de app het vooraf laat zien.
+
+**Afspraken**: hoe snel je antwoordt, hoe snel je aan een storing begint, hoe lang vooraf klanten horen dat je stopt, en wie je
+vervangt. Ze komen in het voorbeeld van de voorwaarden (de naam van de vervanger niet) en bij Hulp in de app. Vragen die te
+lang wachten, krijgen in het beheer "Te laat".
+
+## Datalekken
+
+In het beheer staat een register (`src/broker/incidenten.ts`). De AVG vraagt om elk datalek vast te leggen, ook als je het niet
+meldt. Per datalek staat er wat je voor wanneer doet:
+
+| Wie | Binnen | Waarom |
+|---|---|---|
+| Je klanten | 48 uur | Dat belooft de verwerkersovereenkomst |
+| Autoriteit Persoonsgegevens | 72 uur | AVG artikel 33, voor gegevens waar je zelf over gaat (klantgegevens, facturen) |
+| ENISA (meldpunt van de Cyber Resilience Act) | 24 uur | Alleen als iemand een fout in de app of software misbruikt, en alleen voor wie de software uitbrengt |
+
+Alleen het bericht aan klanten verstuurt de Dienst zelf, na je bevestiging. Een oefening gaat nooit naar klanten.
+
+**Als er echt iets is**: 1. zet het vast en noteer wanneer je het ontdekte; 2. stop het lek (sleutel intrekken, cloud
+opschorten); 3. licht klanten in met wat je weet, ook als dat nog niet alles is; 4. beslis of je het meldt en schrijf op waarom;
+5. los het op en rond het af.
+
+## Cyberbeveiligingswet en Cyber Resilience Act
+
+Uitgezocht op 24-12-2026, geen juridisch advies. Laat het nakijken.
+
+- **Cyberbeveiligingswet** (sinds 15-08-2026): kleine bedrijven (minder dan 50 mensen, hooguit 10 miljoen euro) vallen er meestal
+  buiten. Ongeacht de grootte vallen er wel onder: aanbieders van DNS-diensten en bedrijven die domeinnamen registreren. In de
+  Europese richtlijn (NIS2, artikel 6) horen doorverkopers van domeinnamen daar ook bij. Zij moeten zich aanmelden bij het NCSC.
+  **Advies: begin zonder Openprovider**, dus alleen met klanten die zelf een domeinnaam hebben. Laat een jurist nakijken of het beheren
+  van DNS via deSEC en gratis adressen als DNS-dienst telt.
+- **Cyber Resilience Act**: geldt voor wie een app of software uitbrengt die bij een betaalde dienst hoort. Sinds 11-09-2026 moet
+  een misbruikte fout binnen 24 uur worden gemeld. Kleine bedrijven krijgen geen boete voor het missen van die 24 uur. Vanaf
+  11-12-2027 komt er meer bij: een risicoanalyse, technische documentatie, een CE-markering en een einddatum voor updates.
+
+Bronnen: [NCTV-brochure](https://www.nctv.nl/site/binaries/site-content/collections/documents/2026/03/18/informatiebrochure-cyberbeveiligingswet/26-0814-informatiebrochure-cyberbeveiligingswet-2026.pdf),
+[Vereniging van Registrars](https://www.verenigingvanregistrars.nl/dossiers/cyberbeveiligingswet/),
+[Europese Commissie over de CRA](https://digital-strategy.ec.europa.eu/en/policies/cra-summary).
+
 ## Voorwaarden, privacy en verwerkersovereenkomst
 
 De Dienst host ze zelf (`src/broker/juridisch.ts`): `/voorwaarden`, `/privacy` en `/verwerkersovereenkomst`, eenvoudige

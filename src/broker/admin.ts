@@ -20,6 +20,9 @@ import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
 import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts, providerReady } from "./placement.js";
 import { registerJuridisch } from "./juridisch.js";
+import type { DienstBackup } from "./backup.js";
+import { bestellenOpen, registerGereed, teLaat, vragenTeLaat } from "./gereed.js";
+import { openIncidenten, registerIncidenten } from "./incidenten.js";
 import { openHerroepingen, registerHerroepen } from "./herroepen.js";
 import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
@@ -170,7 +173,7 @@ export async function lijstView(ctx: Ctx) {
 
 // ───────── Routes ─────────
 
-export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpError) {
+export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpError, backup: DienstBackup | null = null) {
   const db = ctx.db;
 
   /** Handler met inlogcontrole, rechtencontrole en nette foutmeldingen. */
@@ -207,6 +210,8 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // Voorwaarden, privacyverklaring en verwerkersovereenkomst (openbaar en in het beheer), zie juridisch.ts.
   registerJuridisch(app, ctx, admin);
   registerHerroepen(app, ctx, admin);
+  registerGereed(app, ctx, admin, backup);
+  registerIncidenten(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -248,6 +253,9 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.revenueThisMonth = revenue(1).find((r) => r.month === month) ?? { month, incl: "0.00", excl: "0.00", vat: "0.00", refunded: "0.00", net: "0.00", count: 0 };
       out.arrears = (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'payment_problem'").get() as { n: number }).n;
     }
+    if (can(s.role, "staff")) out.bestellenOpen = bestellenOpen(ctx);
+    if (can(s.role, "announcements")) out.incidenten = openIncidenten(ctx);
+    if (can(s.role, "tickets")) out.teLaat = vragenTeLaat(ctx);
     if (can(s.role, "tickets")) out.openTickets = (db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'").get() as { n: number }).n;
     if (can(s.role, "health")) {
       out.unhealthy = (db.prepare("SELECT h.*, o.domain FROM health h JOIN orders o ON o.id = h.order_id WHERE h.flagged_at IS NOT NULL OR (h.healthy = 0 AND o.status IN ('ready','payment_problem')) ORDER BY h.reported_at").all() as (HealthRow & { domain: string })[])
@@ -540,7 +548,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const q = String(req.query.q ?? "").trim().toLowerCase();
     if (q) { where.push("(t.subject LIKE ? OR c.email LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
     const rows = db.prepare(`SELECT t.* FROM tickets t JOIN customers c ON c.id = t.customer_id ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.updated_at DESC LIMIT 500`).all(...args) as TicketRow[];
-    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   }));
   app.get<{ Params: { id: string } }>("/v1/admin/tickets/:id", admin("tickets", async (_s, req) => ticketView(ctx, needTicket(req.params.id), true)));
   app.post<{ Params: { id: string }; Body: any }>("/v1/admin/tickets/:id/messages", admin("tickets", async (s, req) => {

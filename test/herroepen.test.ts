@@ -40,7 +40,7 @@ test("overeenkomst ontbinden", { timeout: 60_000 }, async (t) => {
     SCW_SECRET_KEY: "scw", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     BROKER_ADMIN_EMAIL: "beheer@dienst.test", BROKER_COMPANY_NAME: "Testdienst",
   });
-  const broker = await createBroker(cfg, { mail: { async send(to, subject, text) { if (mailStuk) throw new Error("mail stuk"); mails.push({ to, subject, text }); } } });
+  const broker = await createBroker(cfg, { zonderSlot: true, mail: { async send(to, subject, text) { if (mailStuk) throw new Error("mail stuk"); mails.push({ to, subject, text }); } } });
   t.after(async () => { await broker.close(); await up.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const { db } = broker.ctx, mollie = up.st.mollie;
   const DAG = 86400_000;

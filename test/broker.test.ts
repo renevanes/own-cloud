@@ -46,7 +46,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
   assert.deepEqual(cfg.company.address, ["Blaak 10", "3011 TA Rotterdam"]);
   assert.equal(cfg.vatPercent, 21);
   assert.equal(fs.statSync(path.join(dir, "geheim.key")).mode & 0o777, 0o600, "sleutel alleen voor de eigenaar");
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); if (!process.env.KEEP) fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -817,7 +817,7 @@ test("Eigen Cloud Dienst: gratis adres naam.<zone van de dienst>, zonder domein 
     DESEC_TOKEN: "desec-dienst", DESEC_URL: `${U}/desec`,
     SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: "Eigen Cloud Dienst <dienst@dienst.test>", BROKER_LOOP_MS: "20",
-  }));
+  }), { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const api = async (method: string, p: string, body?: unknown, token?: string) => {

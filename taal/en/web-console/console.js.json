@@ -916,5 +916,8 @@
  "{0} dataservers en {1} witness": "{0} data servers and {1} witness",
  "{0} · {1} GB opslag{2}{3}": "{0} · {1} GB storage{2}{3}",
  "Geen account en geen sleutels: servers en opslag in Europa, {0}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.": "No account and no keys: servers and storage in Europe, {0}, DNS and mail. One amount per month, pay with iDEAL, cancel monthly. You can take everything to your own accounts later.",
- "Je server wordt nu aangemaakt. Dat duurt een paar minuten.": "Your server is being created now. That takes a few minutes."
+ "Je server wordt nu aangemaakt. Dat duurt een paar minuten.": "Your server is being created now. That takes a few minutes.",
+ "Je kunt hier nog niet bestellen. We maken eerst alles goed af.": "You cannot order here yet. We are finishing everything properly first.",
+ "Je krijgt binnen 1 werkdag antwoord.": "You will get a reply within 1 working day.",
+ "Je krijgt binnen {0} werkdagen antwoord.": "You will get a reply within {0} working days."
 }

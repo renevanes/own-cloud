@@ -751,7 +751,8 @@ public final class Extras {
                 "privacyUrl", firstNonNull(brand.get("privacyUrl"), Json.path(info, "privacyUrl"), null),
                 "logo", logo,
                 "bundles", Json.path(info, "bundles") != null ? Json.path(info, "bundles") : Json.list(),
-                "freeZone", Json.path(info, "freeZone"));
+                "freeZone", Json.path(info, "freeZone"),
+                "bestellen", Json.path(info, "bestellen"));
     }
 
     private static Object firstNonNull(Object a, Object b, Object c) { return a != null ? a : b != null ? b : c; }

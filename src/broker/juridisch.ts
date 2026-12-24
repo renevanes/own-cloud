@@ -13,6 +13,7 @@
  * bewaren na het einde, alleen technische gegevens voor medewerkers, subverwerkers uit de instellingen van deze Dienst.
  * Het is een voorbeeld, geen juridisch advies: het beheer zegt dat er ook bij.
  */
+import { getAfspraken } from "./gereed.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
@@ -248,6 +249,8 @@ function gegevens(ctx: Ctx) {
   };
 }
 
+const werkdagen = (n: number) => (n === 1 ? "1 werkdag" : `${n} werkdagen`);
+
 const wieWijZijn = (g: ReturnType<typeof gegevens>) => [
   g.naam, ...g.adres, `KvK-nummer: ${g.kvk}`, ...(g.btw ? [`Btw-nummer: ${g.btw}`] : []), `E-mail: ${g.email}`,
   ...(g.telefoon ? [`Telefoon: ${g.telefoon}`] : []), ...(g.website ? [`Website: ${g.website}`] : []),
@@ -255,7 +258,7 @@ const wieWijZijn = (g: ReturnType<typeof gegevens>) => [
 
 /** Een voorbeeldtekst (Nederlands) uit de gegevens van deze Dienst. */
 export function voorbeeld(ctx: Ctx, kind: Soort): string {
-  const g = gegevens(ctx);
+  const g = gegevens(ctx), af = getAfspraken(ctx);
   const subs = subverwerkers(ctx).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   const landen = cloudLanden(ctx);
   const vat = String(ctx.cfg.vatPercent).replace(".", ",");
@@ -318,7 +321,9 @@ We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via o
 - Gebruik je cloud niet voor spam, malware of iets anders wat niet mag. Bij misbruik mogen we je cloud opschorten.
 - Zorg dat je e-mailadres klopt en, als je een domeinnaam via ons hebt, de gegevens van de houder.
 
-## 8. Beschikbaarheid en onderhoud
+## 8. Hulp, beschikbaarheid en onderhoud
+Heb je een vraag, stel hem dan in de app onder Hulp of mail ons. Je krijgt binnen ${werkdagen(af.antwoordDagen)} antwoord. Werkt je cloud niet, dan beginnen we binnen ${werkdagen(af.storingDagen)} aan een oplossing en hoor je van ons hoe het staat.
+
 We doen ons best om alles goed te laten werken. ${beschikbaar(ctx)} Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
 
 ## 9. Aansprakelijkheid
@@ -330,7 +335,10 @@ Hoe we met je persoonsgegevens omgaan, staat in onze privacyverklaring: ${g.url(
 ## 11. Wijzigingen
 We kunnen deze voorwaarden wijzigen. Een belangrijke wijziging melden we vooraf in de app. Ben je het er niet mee eens, dan kun je opzeggen voordat de wijziging ingaat.
 
-## 12. Klachten en geschillen
+## 12. Als wij stoppen
+Stoppen we met deze dienst, dan hoor je dat minstens ${af.stopDagen} dagen vooraf, per mail en in de app. Tot die tijd blijft alles werken, en je kunt je cloud meenemen naar een andere aanbieder of naar je eigen accounts. Wat je hebt betaald voor de tijd daarna, krijg je terug.${af.vervanger ? " Vallen wij onverwacht uit, dan neemt een vaste vervanger het beheer over." : ""}
+
+## 13. Klachten en geschillen
 Heb je een klacht, mail ons dan op ${g.email}. Je krijgt binnen 14 dagen antwoord. Op deze voorwaarden is het Nederlandse recht van toepassing. Komen we er samen niet uit, dan kun je naar de bevoegde rechter.
 `;
   }

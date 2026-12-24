@@ -772,6 +772,7 @@ async function stepRegelen() {
       <h2>${q ? esc(info.name) : `${esc(info.name)} regelt alles`}</h2>
       ${brandLine(info)}
       ${list.length > 1 && usable.length && !config.dienst?.orderId ? `<p style="margin:0 0 10px"><button class="link" id="otherAanbieder">Andere aanbieder kiezen</button></p>` : ""}
+      ${info.bestellen === false ? `<p class="note warn">Je kunt hier nog niet bestellen. We maken eerst alles goed af.</p>` : ""}
       <p class="muted" style="margin:0 0 12px">Geen account en geen sleutels: servers en opslag in Europa, ${info.freeZone ? `een gratis adres (naam.${esc(info.freeZone)}) of je eigen domein` : "je domein"}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.</p>
       <div class="presets">${info.bundles.map((b) => `<button class="preset" data-bundle="${esc(b.id)}">
         <b>${esc(b.title)}</b><span class="price">${eurStr(b.monthly)} per maand</span><p>${esc(b.description)}</p>
@@ -1781,10 +1782,11 @@ async function renderOverstap(msg) {
 
 /** Hulpvragen aan je aanbieder: nieuwe vraag, eerdere vragen en antwoorden. */
 async function helpPanel(box, fail) {
-  let list;
-  try { list = (await api("/api/dienst/tickets")).tickets ?? []; } catch (err) { return fail(err); }
+  let list, hulp;
+  try { const r = await api("/api/dienst/tickets"); list = r.tickets ?? []; hulp = r.hulp; } catch (err) { return fail(err); }
   const STATUS = { open: "wacht op antwoord", beantwoord: "beantwoord", answered: "beantwoord", closed: "is afgesloten", gesloten: "is afgesloten" };
   box.innerHTML = `<form class="fields" id="tf"><h3 style="margin:0">Nieuwe vraag</h3>
+      ${hulp?.antwoordDagen ? `<p class="muted" style="margin:0">${hulp.antwoordDagen === 1 ? "Je krijgt binnen 1 werkdag antwoord." : `Je krijgt binnen ${hulp.antwoordDagen} werkdagen antwoord.`}</p>` : ""}
       <label>Onderwerp<input name="subject" maxlength="120" required></label>
       <label>Je vraag<textarea name="message" rows="4" maxlength="5000" required></textarea></label>
       <div><button class="btn primary">Versturen</button></div></form>

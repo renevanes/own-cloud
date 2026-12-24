@@ -307,7 +307,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -316,6 +316,7 @@ const PAGES = [
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
   { id: "herroepingen", label: "Herroepingen", icon: "terug", perm: "customers.read", count: "herroepingen" },
+  { id: "datalekken", label: "Datalekken", icon: "vraag", perm: "announcements", count: "incidenten" },
   { id: "berichten", label: "Berichten", icon: "bericht", perm: "announcements.read" },
   { id: "geld", label: "Geld", icon: "euro", perm: "money" },
   { id: "kosten", label: "Kosten", icon: "kosten", perm: "costs" },
@@ -325,12 +326,13 @@ const PAGES = [
   { id: "voorwaarden", label: "Voorwaarden en privacy", icon: "recht", perm: "brand" },
   { id: "medewerkers", label: "Medewerkers", icon: "personen", perm: "staff" },
   { id: "logboek", label: "Logboek", icon: "logboek", perm: "audit" },
+  { id: "gereed", label: "Klaar voor klanten", icon: "lijst", perm: "staff" },
   { id: "lijst", label: "Op de lijst", icon: "lijst", perm: "brand" },
   { id: "adressen", label: "Adressendienst", icon: "wereld", perm: "adressen", when: () => !!me?.adressendienst },
 ];
 let counts = {};
 function renderNav(current) {
-  const parent = { klant: "klanten", hulpvraag: "hulpvragen" }[current] ?? current;
+  const parent = { klant: "klanten", hulpvraag: "hulpvragen", datalek: "datalekken" }[current] ?? current;
   $("#nav").innerHTML = PAGES.filter((p) => can(p.perm) && (!p.when || p.when())).map((p) =>
     `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${icoon(p.icon)}<span class="grow">${esc(p.label)}</span>${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
 }
@@ -353,7 +355,7 @@ async function route() {
   // "#klanten" (zonder schuine streep) werkt ook: dat maakt de console in de app.
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   const [page = "overzicht", arg] = pageOf(location.hash) ?? [];
-  const known = { overzicht, klanten, klant, hulpvragen, hulpvraag, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, account, lijst, adressen };
+  const known = { overzicht, klanten, klant, hulpvragen, hulpvraag, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -369,13 +371,16 @@ async function overzicht() {
   const o = await api("/v1/admin/overview");
   counts.openTickets = o.openTickets ?? 0;
   counts.herroepingen = o.herroepingen ?? 0;
+  counts.incidenten = o.incidenten ?? 0;
   renderNav("overzicht");
   const order = ["ready", "provisioning", "paid", "awaiting_payment", "payment_problem", "suspended", "failed", "cancelled"];
   const card = (href, label, big, cls = "", sub = "") => `<${href ? `a href="${href}"` : "div"} class="card ${cls}"><span class="muted">${esc(label)}</span><span class="big">${big}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</${href ? "a" : "div"}>`;
   let html = `<h1>Overzicht</h1><p class="lead">Goedendag${me.staff.name ? ` ${esc(me.staff.name)}` : ""}. Je bent ingelogd als ${esc(ROLE_LABELS[me.staff.role])}.</p><div class="cards">`;
   if (o.revenueThisMonth) html += card("#/geld/omzet", "Omzet deze maand", euro(o.revenueThisMonth.net), "", `${o.revenueThisMonth.count === 1 ? "1 betaling" : `${o.revenueThisMonth.count} betalingen`}, incl. btw`);
   if (o.arrears !== undefined) html += card("#/geld/achterstand", "Achterstanden", o.arrears, o.arrears ? "warn" : "");
-  if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.openTickets ? "warn" : "");
+  if (o.bestellenOpen === false) html += card("#/gereed", "Bestellen", "Dicht", "", "Zie Klaar voor klanten");
+  if (o.incidenten) html += card("#/datalekken", "Datalekken", o.incidenten, "bad");
+  if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.teLaat ? "bad" : o.openTickets ? "warn" : "", o.teLaat ? (o.teLaat === 1 ? "1 wacht te lang" : `${o.teLaat} wachten te lang`) : "");
   if (o.herroepingen) html += card("#/herroepingen", "Herroepingen", o.herroepingen, "warn");
   if (o.unhealthy) html += card("#/klanten?health=problem", "Clouds met een probleem", o.unhealthy.length, o.unhealthy.length ? "bad" : "");
   html += `</div>`;
@@ -583,7 +588,7 @@ async function hulpvragen() {
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/hulpvragen?status=${k}"${k === status ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <ul class="list">${r.tickets.map((t) => `<li><a href="#/hulpvraag/${esc(t.id)}"><span class="title">${esc(t.subject)}</span>
       <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)} · ${t.count === 1 ? "1 bericht" : `${t.count} berichten`}</span>
-      <span class="end"><span class="chip ${t.status === "open" ? "warn" : t.status === "answered" ? "ok" : ""}">${esc(t.statusLabel)}</span></span></a></li>`).join("") || `<li class="empty">Geen hulpvragen.</li>`}</ul>`;
+      <span class="end"><span class="chip ${t.status === "open" ? "warn" : t.status === "answered" ? "ok" : ""}">${esc(t.statusLabel)}</span>${t.teLaat ? `<span class="chip bad">Te laat</span>` : ""}</span></a></li>`).join("") || `<li class="empty">Geen hulpvragen.</li>`}</ul>`;
 }
 
 async function hulpvraag(id) {
@@ -602,6 +607,106 @@ async function hulpvraag(id) {
   const c = $("#close"), ro = $("#reopen");
   if (c) c.onclick = () => busy(c, async () => { await api(`/v1/admin/tickets/${t.id}/close`, { body: {} }); rerender(); });
   if (ro) ro.onclick = () => busy(ro, async () => { await api(`/v1/admin/tickets/${t.id}/reopen`, { body: {} }); rerender(); });
+}
+
+// ───────── Klaar voor klanten ─────────
+
+const punt = (ok) => `<span class="dot ${ok ? "ok" : ""}" aria-hidden="true"></span><span class="sr">${ok ? "Klaar:" : "Nog niet:"}</span> `;
+
+async function gereed(id) {
+  const r = await api("/v1/admin/gereed");
+  const p = r.punten.find((x) => x.id === id);
+  if (p) return gereedPunt(p, r);
+  const klaar = r.klaar === r.punten.length;
+  root.innerHTML = `<h1>Klaar voor klanten</h1><p class="lead">${r.open ? "Iedereen kan bestellen." : `Bestellen is dicht. ${r.klaar} van de ${r.punten.length} punten zijn af. Alleen medewerkers kunnen een proefbestelling doen.`}</p>
+    <ul class="list" data-per="8">${r.punten.map((x) => `<li><a href="#/gereed/${esc(x.id)}"><span class="title">${punt(x.klaar)}${esc(x.titel)}</span></a></li>`).join("")}</ul>
+    <div class="actions">${r.open ? `<button class="btn" id="dicht">Bestellen dichtzetten</button>` : `<button class="btn primary" id="open"${klaar ? "" : " disabled"}>Bestellen openzetten</button>`}</div>`;
+  const zet = (btn, open) => busy(btn, async () => { await api("/v1/admin/gereed/bestellen", { body: { open, sure: true } }); toast(open ? "Bestellen staat open" : "Bestellen is dicht"); rerender(); });
+  const o = $("#open"), d = $("#dicht");
+  if (o) o.onclick = async () => { if (await confirmDlg("Bestellen openzetten?", "Iedereen kan dan een cloud bestellen en betalen. Dichtzetten kan altijd weer; wie al klant is, merkt daar niets van.", "Openzetten")) zet(o, true); };
+  if (d) d.onclick = () => zet(d, false);
+}
+
+function gereedPunt(p, r) {
+  const a = r.afspraken;
+  root.innerHTML = `<p><a class="link" href="#/gereed">${icoon("links", "klein")} Alle punten</a></p><h1>${esc(p.titel)}</h1><p class="lead">${esc(p.uitleg)}</p>
+    ${p.feiten.length ? `<ul class="list" data-per="6">${p.feiten.map((f) => `<li><div class="item"><span class="title">${punt(f.ok)}${esc(f.tekst)}</span></div></li>`).join("")}</ul>` : ""}
+    ${p.id === "hulp" ? `<details class="panel"${a.vervanger ? "" : " open"}><summary><b>Je afspraken</b></summary><form class="fields" id="af" style="margin-top:12px">
+      <div class="row"><label>Antwoord op een vraag <small>(werkdagen)</small><input type="number" name="antwoordDagen" min="1" max="10" required value="${a.antwoordDagen}"></label>
+      <label>Beginnen aan een storing <small>(werkdagen)</small><input type="number" name="storingDagen" min="1" max="5" required value="${a.storingDagen}"></label></div>
+      <label>Klanten vooraf inlichten als je stopt <small>(dagen)</small><input type="number" name="stopDagen" min="30" max="365" required value="${a.stopDagen}"></label>
+      <label>Wie vervangt je? <small>(alleen hier te zien)</small><input name="vervanger" maxlength="100" value="${esc(a.vervanger)}"></label>
+      <p class="hint">Dit staat in het voorbeeld van je voorwaarden. Wijzig je het, publiceer die dan opnieuw.</p>
+      <div class="row"><button class="btn">Opslaan</button></div></form></details>` : ""}
+    <form class="panel fields" id="pf">${p.akkoord ? `<div><span class="chip ${p.klaar ? "ok" : "warn"}">${p.klaar ? "Afgetekend" : "Klopt niet meer"}</span> ${day(p.akkoord.at)}, ${esc(p.akkoord.by)}</div><p>${esc(p.akkoord.bewijs)}</p><div class="row"><button class="btn">Weer openzetten</button></div>`
+      : `<label>Hoe is dit bewezen?<textarea name="bewijs" required minlength="10" maxlength="500"></textarea></label><div class="row"><button class="btn primary">Aftekenen</button></div>`}</form>`;
+  $("#pf").onsubmit = (e) => {
+    e.preventDefault();
+    busy(e.submitter, async () => { await api(`/v1/admin/gereed/punt/${p.id}`, { body: p.akkoord ? { klaar: false } : { klaar: true, bewijs: formObj(e.target).bewijs } }); toast(p.akkoord ? "Staat weer open" : "Afgetekend"); rerender(); });
+  };
+  const af = $("#af");
+  if (af) af.onsubmit = (e) => {
+    e.preventDefault();
+    busy(e.submitter, async () => { await api("/v1/admin/gereed/afspraken", { method: "PUT", body: formObj(af) }); toast("Opgeslagen"); rerender(); });
+  };
+}
+
+// ───────── Datalekken ─────────
+
+async function datalekken() {
+  const { incidenten: rows } = await api("/v1/admin/incidenten");
+  counts.incidenten = rows.filter((i) => i.status === "open").length;
+  renderNav("datalekken");
+  let klanten = [];
+  if (can("customers.read")) klanten = (await api("/v1/admin/customers?status=ready,payment_problem,provisioning,suspended&limit=500")).orders;
+  root.innerHTML = `<h1>Datalekken</h1><p class="lead">Leg elk datalek vast, ook als je het niet hoeft te melden. Hier staat wat je voor wanneer moet doen.</p>
+    <details class="panel"><summary><b>Nieuw datalek of oefening</b></summary><form class="fields" id="f" style="margin-top:12px">
+      <label>Titel<input name="titel" required maxlength="140"></label>
+      <label>Wat is er gebeurd?<textarea name="wat" required minlength="10" maxlength="5000"></textarea></label>
+      <label>Ontdekt op<input type="datetime-local" name="ontdekt" value="${dateInput(Date.now())}" required></label>
+      <label class="check"><input type="checkbox" name="software"> Iemand misbruikt een fout in de app of de software</label>
+      <label class="check"><input type="checkbox" name="oefening"> Dit is een oefening; klanten krijgen niets</label>
+      ${klanten.length ? `<label class="check"><input type="checkbox" name="sommige"> Alleen bepaalde klanten</label><div class="picklist" id="pick" hidden>${klanten.map((o) => `<label class="check"><input type="checkbox" name="order" value="${esc(o.id)}"> ${esc(o.domain)}</label>`).join("")}</div>` : ""}
+      <div class="row"><button class="btn primary">Vastleggen</button></div></form></details>
+    <ul class="list">${rows.map((i) => `<li><a href="#/datalek/${esc(i.id)}"><span class="title">${esc(i.titel)}</span><span class="sub">${dt(i.ontdektAt)}${i.oefening ? " · oefening" : ""}</span>
+      <span class="end"><span class="chip ${i.status === "afgerond" ? "ok" : i.meldingen.some((m) => m.teLaat) ? "bad" : "warn"}">${i.status === "afgerond" ? "Afgerond" : i.meldingen.some((m) => m.teLaat) ? "Te laat" : "Loopt"}</span></span></a></li>`).join("") || `<li class="empty">Nog niets vastgelegd.</li>`}</ul>`;
+  const f = $("#f"), s = f.elements.sommige;
+  if (s) s.onchange = () => { $("#pick").hidden = !s.checked; };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const v = formObj(f), body = { titel: v.titel, wat: v.wat, ontdektAt: new Date(v.ontdekt).getTime(), software: !!v.software, oefening: !!v.oefening };
+    if (v.sommige) body.orderIds = $$("input[name=order]:checked", f).map((x) => x.value);
+    busy(e.submitter, async () => { const i = await api("/v1/admin/incidenten", { body }); location.hash = `#/datalek/${i.id}`; });
+  };
+}
+
+const MELDPUNT = { ap: ["https://www.autoriteitpersoonsgegevens.nl/", "Naar de Autoriteit Persoonsgegevens"], enisa: ["https://www.enisa.europa.eu/", "Naar ENISA"] };
+const MELDUITLEG = {
+  klanten: "Schrijf wat er is gebeurd, om welke gegevens het gaat, wat jij doet en wat de klant zelf kan doen. Het bericht gaat per mail en staat in de app.",
+  ap: "Nodig bij gegevens waar jij zelf over gaat, zoals namen, adressen en betalingen, tenzij er voor mensen geen risico is. Over de inhoud van een cloud beslist de klant.",
+  enisa: "Geldt voor wie de app en de software uitbrengt. Verkoop je alleen, geef het dan door aan de maker.",
+};
+
+async function datalek(id) {
+  const i = await api(`/v1/admin/incidenten/${encodeURIComponent(id)}`);
+  const over = i.meldingen.filter((m) => !m.gedaan), m = over[0];
+  root.innerHTML = `<p><a class="link" href="#/datalekken">${icoon("links", "klein")} Alle datalekken</a></p><h1>${esc(i.titel)}</h1>
+    <p class="lead">Ontdekt op ${dt(i.ontdektAt)}${i.oefening ? " · oefening" : ""}</p><p>${esc(i.wat)}</p>
+    <ul class="list">${i.meldingen.map((x) => `<li><div class="item"><span class="title">${esc(x.label)}</span><span class="sub">${x.gedaan ? `${dt(x.gedaan.at)} · ${esc(x.gedaan.note.slice(0, 160))}` : `Uiterlijk ${dt(x.voor)}`}</span>
+      <span class="end"><span class="chip ${x.gedaan ? "ok" : x.teLaat ? "bad" : "warn"}">${x.gedaan ? (x.gedaan.nodig ? "Gedaan" : "Niet nodig") : x.teLaat ? "Te laat" : "Te doen"}</span></span></div></li>`).join("")}</ul>
+    ${i.status === "afgerond" ? `<div class="panel"><b>Afgerond op ${day(i.closedAt)}</b><p>${esc(i.maatregelen)}</p></div>`
+      : m ? `<form class="panel fields" id="mf"><b>${esc(m.label)}</b><p class="hint">${esc(MELDUITLEG[m.soort])}</p>${MELDPUNT[m.soort] ? `<div><a class="btn small" href="${MELDPUNT[m.soort][0]}" target="_blank" rel="noopener">${MELDPUNT[m.soort][1]} ${icoon("extern", "klein")}</a></div>` : ""}
+        <label>${m.soort === "klanten" ? "Bericht, of waarom het niet nodig is" : "Wanneer en hoe gemeld, of waarom het niet nodig is"}<textarea name="note" required minlength="10" maxlength="5000"></textarea></label>
+        <div class="row"><button class="btn primary" value="ja">${m.soort === "klanten" ? "Bericht versturen" : "Is gemeld"}</button><button class="btn" value="nee">Niet nodig</button></div></form>`
+      : `<form class="panel fields" id="ef"><label>Wat heb je gedaan om het op te lossen?<textarea name="maatregelen" required minlength="10" maxlength="5000"></textarea></label><div class="row"><button class="btn primary">Afronden</button></div></form>`}`;
+  const mf = $("#mf"), ef = $("#ef");
+  if (mf) mf.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.submitter, nodig = btn?.value !== "nee", note = formObj(mf).note;
+    if (m.soort === "klanten" && nodig && !i.oefening && !(await confirmDlg("Bericht versturen?", i.orderIds ? "Het bericht gaat nu naar de klanten die je hebt gekozen." : "Het bericht gaat nu naar al je klanten.", "Versturen"))) return;
+    busy(btn, async () => { await api(`/v1/admin/incidenten/${i.id}/melding`, { body: { soort: m.soort, nodig, note } }); toast("Vastgelegd"); rerender(); });
+  };
+  if (ef) ef.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await api(`/v1/admin/incidenten/${i.id}/afronden`, { body: { maatregelen: formObj(ef).maatregelen } }); toast("Afgerond"); rerender(); }); };
 }
 
 // ───────── Berichten ─────────

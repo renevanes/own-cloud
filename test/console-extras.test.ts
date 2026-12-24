@@ -92,7 +92,7 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: "Eigen Cloud Dienst <dienst@dienst.test>",
     BROKER_ADMIN_EMAIL: "beheer@dienst.test", BROKER_LOOP_MS: "20",
-  }));
+  }), { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
 
   process.env.EIGEN_DESEC_URL = `http://127.0.0.1:${await desec.listening}`;

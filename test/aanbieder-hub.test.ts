@@ -203,7 +203,7 @@ test("aanbieder worden zonder eigen cloud: eigen DNS, Je dienst, hersteltest en 
     const { restoreIfEmpty } = await import("../src/broker/backup.js");
     await restoreIfEmpty(e);
     const cfg = loadConfig(e);
-    const b = await createBroker(cfg);
+    const b = await createBroker(cfg, { zonderSlot: true });
     await b.app.listen({ port: cfg.port, host: "127.0.0.1" });
     brokers.push(b);
     aanbieder.aanbiederNet.reach = () => `http://127.0.0.1:${cfg.port}`;
@@ -377,7 +377,7 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   const U = `http://127.0.0.1:${await up.listening}`;
   const port = await freePort();
   const cfg = loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: `http://127.0.0.1:${port}`, SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`, BROKER_LOOP_MS: "600000" });
-  const b = await createBroker(cfg);
+  const b = await createBroker(cfg, { zonderSlot: true });
   t.after(async () => { await b.close(); await up.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const sizes = await pl.placementSizes(b.ctx);
   assert.deepEqual(sizes.scaleway!["nl-ams-1"].map((s) => s.size), ["STARDUST1-S", "DEV1-S", "DEV1-M", "PLAY2-MICRO"], "live van Scaleway (via SCW_API_URL van de Dienst)");
