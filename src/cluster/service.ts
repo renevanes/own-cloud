@@ -12,7 +12,7 @@ import {
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
 import { makeSnapshot, listChain, prune, storedUpTo, uploadSegment } from "./backup.js";
-import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
+import { InArchief, makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, signGet, verifyGet } from "./transport.js";
 import { makeProvider, type Provider } from "./providers.js";
@@ -35,6 +35,8 @@ import type { AccountCosts } from "./adapters/types.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { profielRonde } from "./profiel.js";
+import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, telOp } from "./lagen.js";
+import { Elders, lijsten, tempo, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
 
 export interface NodeRow {
   id: string; name: string | null; kind: "data" | "witness"; provider: string; region: string | null; country: string | null; size: string | null;
@@ -67,6 +69,12 @@ export class ClusterService {
   private timers: Record<string, number> = {};
   private looping = false;
   private fetchQueue = new Set<string>();
+  /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
+  readonly elders: Elders;
+  verdeling: VerdeelStand | null = null;
+  private verdeelt = false;
+  /** Is na de start nagekeken welke bestanden hier nog ontbreken? Zo niet, dan telt deze server nog niet als bij. */
+  private gezien = false;
   private fetching = new Map<string, Promise<boolean>>();
   private restoring = false;
   private providerCache = new Map<string, Provider>();
@@ -74,7 +82,7 @@ export class ClusterService {
   private healthRunning = false;
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
-  private storeBytes = new Map<string, { at: number; bytes: number | null }>();
+  private storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null }>();
   /** Prijzen per formaat van de aanbieder zelf ("aanbieder/regio"), en verbruik en tegoed ("aanbieder/maand"). */
   private livePrices = new Map<string, { at: number; prices: Record<string, number> }>();
   private accounts = new Map<string, { at: number; costs: AccountCosts }>();
@@ -84,6 +92,7 @@ export class ClusterService {
 
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
     this.keys = keysFor(cfg);
+    this.elders = new Elders(dataDir);
     this.stores = cfg.kind === "data" ? cfg.stores.map(makeStore) : [];
     this.self = { id: cfg.nodeId, kind: cfg.kind, clusterUrl: cfg.advertise.clusterUrl, apiUrl: cfg.advertise.apiUrl, voter: true };
   }
@@ -124,7 +133,7 @@ export class ClusterService {
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
     if (this.cfg.joinToken) void this.joinLoop();
-    if (this.db) setTimeout(() => this.scanMissingBlobs(), 2000);
+    if (this.db) setTimeout(() => void this.scanMissingBlobs().catch((e) => console.error("bestanden:", (e as Error).message)).finally(() => { this.gezien = true; }), 2000);
   }
 
   /**
@@ -216,7 +225,7 @@ export class ClusterService {
         let copied = false;
         for (const store of this.stores) {
           try {
-            if (!(await store.head(`blobs/${rel}`))) await store.put(`blobs/${rel}`, fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs!)), encryptedSize(fs.statSync(abs).size));
+            if (!(await store.head(`blobs/${rel}`))) await this.zetBlob(store, rel, abs, fs.statSync(abs).size);
             copied = true; this.safeBlobs.add(rel); break;
           } catch { /* try the next independent store */ }
         }
@@ -321,6 +330,7 @@ export class ClusterService {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.applyAdminConfig().catch((e) => console.error("config:", e.message));
         if (this.due("caddy", 10_000)) this.schrijfCaddy();
+        this.verdeel();
         await this.flushSpool().catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
         else await this.fetchSome();
@@ -365,6 +375,9 @@ export class ClusterService {
     const vol = this.cfg.stores.filter((s) => s.name !== name && !this.toCheck.has(s.name) && (this.storeProgress.get(s.name) ?? 0) >= lastSeq(this.db!));
     const bestanden = this.blobQueueLength() ? await this.blobsElders(name) : true;
     if (vol.length < 2 || !bestanden || this.fetchQueue.size) return { ok: false };
+    // Er moet een opslag overblijven die alles meteen kan geven.
+    const lijst = await lijsten(this);
+    if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
     await this.zetBeheer({ stores: this.cfg.stores.filter((s) => s.name !== name) });
     this.manifestDirty = true;
     this.event("config", "Een opslagplaats wordt niet meer gebruikt");
@@ -626,7 +639,7 @@ export class ClusterService {
       for (const s of this.stores) {
         if (this.paused(s.name)) { allOk = false; continue; }
         try {
-          if (!(await s.head(`blobs/${rel}`))) await s.put(`blobs/${rel}`, fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs!)), encryptedSize(size));
+          if (!(await s.head(`blobs/${rel}`))) await this.zetBlob(s, rel, abs, size);
           this.safeBlobs.add(rel);
         } catch (e) {
           allOk = false;
@@ -637,6 +650,28 @@ export class ClusterService {
       if (allOk) this.unqueueBlob(rel);
       else this.blobRetry.set(rel, this.retryAt());
     }));
+  }
+
+  /** Eén bestand naar één opslag, in de laag die bij het profiel past. Kent de opslag die laag toch niet, dan gewoon. */
+  private async zetBlob(s: ObjectStore, rel: string, abs: string, size: number) {
+    const inhoud = () => fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs!)), groot = encryptedSize(size);
+    const k = klasse(s.config, laagBijSchrijven(tempo(this) ?? null, s.config, this.cfg.stores, rel, groot));
+    if (k) try { return await s.put(`blobs/${rel}`, inhoud(), groot, k.naam); } catch { /* hieronder zonder klasse */ }
+    await s.put(`blobs/${rel}`, inhoud(), groot);
+  }
+
+  /** Oude bestanden naar een goedkopere plek, elke zes uur (vaker als er veel ligt). Houdt de lus niet op. */
+  private verdeel() {
+    if (this.verdeelt || !this.due("verdeel", process.env.CLUSTER_FAST === "1" ? 3000 : 6 * 3600e3)) return;
+    this.verdeelt = true;
+    void verdeelRonde(this).then((r) => { this.verdeling = r?.stand ?? null; if (r?.meer) this.timers.verdeel = 0; }, (e) => { if (!isNotLeader(e)) console.error("verdelen:", (e as Error).message); }).finally(() => { this.verdeelt = false; });
+  }
+  /** Meteen opnieuw kijken, bijvoorbeeld na een ander profiel. */
+  verdeelNu() { this.timers.verdeel = 0; }
+  haalOp(rels: string[]) { for (const r of rels) this.fetchQueue.add(r); }
+  gewonePrijs(naam: string): number | null {
+    const id = storeOfferId(naam, adapters().filter((a) => a.storage).map((a) => a.id)) ?? aanbieder(this.cfg.stores.find((s) => s.name === naam) ?? { name: naam, purpose: "replica" });
+    return (id && getAdapter(id)?.storage?.pricePerGbMonth) || null;
   }
 
   blobQueueLength() {
@@ -655,10 +690,10 @@ export class ClusterService {
   }
 
   private onEntryApplied(e: Entry) {
-    for (const rel of blobRefs(e)) if (!fs.existsSync(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
+    for (const rel of blobRefs(e)) if (!this.elders.has(rel) && !fs.existsSync(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
   }
 
-  private referencedBlobs(): string[] {
+  referencedBlobs(): string[] {
     const db = this.db!;
     const rows = db.prepare(`
       SELECT raw_path AS p FROM messages WHERE raw_path IS NOT NULL
@@ -671,8 +706,17 @@ export class ClusterService {
   }
 
   /** Na herstel: alle ontbrekende bestanden op de achtergrond ophalen. */
-  private scanMissingBlobs() {
-    for (const rel of this.referencedBlobs()) if (!fs.existsSync(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
+  private async scanMissingBlobs() {
+    const mist = this.referencedBlobs().filter((rel) => !this.elders.has(rel) && !fs.existsSync(path.join(this.dataDir, rel)));
+    const t = tempo(this);
+    // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
+    const l = t && mist.length ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
+    for (const rel of mist) {
+      const o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
+      if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size) && Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) oud.push(rel);
+      else this.fetchQueue.add(rel);
+    }
+    if (oud.length) this.elders.bewaar(oud);
   }
 
   private fetchPause = 0;
@@ -699,6 +743,8 @@ export class ClusterService {
     const running = this.fetching.get(rel);
     if (running) return running;
     const p = this.doFetchBlob(rel).finally(() => this.fetching.delete(rel));
+    // Veel oude bestanden achter elkaar openen kan de schijf vullen: dan eerder ruimte maken dan de volgende ronde.
+    void p.then((ok) => { const v = ok && this.elders.has(rel) ? fs.statfsSync(this.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && this.due("verdeelKrap", 60_000)) this.verdeelNu(); }).catch(() => {});
     this.fetching.set(rel, p);
     return p;
   }
@@ -717,7 +763,9 @@ export class ClusterService {
         return r.body;
       });
     }
-    for (const s of this.stores) sources.push(() => s.get(`blobs/${rel}`));
+    // De werkopslag eerst: een back-up kan in het archief staan.
+    for (const s of [...this.stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"))) sources.push(() => s.get(`blobs/${rel}`));
+    let archief = false;
     for (const src of sources) {
       try {
         const stream = await src();
@@ -733,10 +781,13 @@ export class ClusterService {
         fs.renameSync(tmp, abs);
         const directory = fs.openSync(path.dirname(abs), "r"); try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
         return true;
-      } catch {
+      } catch (e) {
+        archief ||= e instanceof InArchief;
         fs.rmSync(tmp, { force: true });
       }
     }
+    if (archief && this.due(`archief:${rel}`, 12 * 3600e3) && await vraagUitArchief(this, rel) && this.due("archiefMelding", 3600e3) && this.raft.isLeader())
+      this.event("store", "Bestanden worden uit het archief gehaald. Dat kan een paar uur duren.", "warn");
     return false;
   }
 
@@ -752,7 +803,9 @@ export class ClusterService {
     for (const [name, have] of lists) {
       const ins = db.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)");
       let n = 0;
-      for (const r of refs) if (!have.has(r) && fs.existsSync(path.join(this.dataDir, r))) {
+      // Een bestand dat niet meer op de server staat: eerst ophalen, daarna gaat het vanzelf naar deze opslag.
+      for (const r of refs) if (!have.has(r) && this.elders.has(r)) { this.fetchQueue.add(r); n++; }
+      else if (!have.has(r) && fs.existsSync(path.join(this.dataDir, r))) {
         ins.run(r, Date.now()); n++;
         if ([...lists.values()].some((l) => l.has(r))) this.safeBlobs.add(r);
       }
@@ -861,7 +914,7 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size };
+        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size + (this.gezien ? 0 : 1) };
       case "applyUpdate": {
         // Van de leider (berichten zijn versleuteld en ondertekend met de clustersleutel).
         updates.writeUpdateRequest({ id: String(m.id), app: String(m.app), caddy: (m.caddy as string) ?? null, version: String(m.version), saveApp: (m.saveApp as string) ?? null, saveCaddy: (m.saveCaddy as string) ?? null });
@@ -1072,12 +1125,13 @@ export class ClusterService {
     for (const s of this.stores) {
       let m = this.storeBytes.get(s.name);
       if (!m || Date.now() - m.at > 6 * 3600e3) {
-        const bytes = await s.list("").then((l) => l.reduce((a, o) => a + o.size, 0), () => m?.bytes ?? null);
-        m = { at: Date.now(), bytes };
+        const l = await s.list("").catch(() => null);
+        const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, kosten = l ? telOp(s.config, l, this.gewonePrijs(s.name)).kosten : null;
+        m = { at: Date.now(), bytes, prijs: l ? (kosten !== null && bytes ? (kosten / bytes) * 1e9 : null) : m?.prijs ?? null };
         this.storeBytes.set(s.name, m);
       }
       const provider = storeOfferId(s.name, ids), offer = provider ? getAdapter(provider)?.storage : undefined;
-      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null });
+      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: m.prijs ?? offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null });
     }
     const e = estimate(servers, stores, (id) => getAdapter(id)?.name ?? id);
     const now = Date.now(), maand = new Date(now).toISOString().slice(0, 7);

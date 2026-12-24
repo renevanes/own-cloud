@@ -47,5 +47,10 @@
  "Eén server past niet bij je keuze, maar je cloud heeft geen sleutel om hem weg te halen.": "One server doesn't fit your choice, but your cloud has no key to remove it.",
  "Van een server die er al staat is de prijs onbekend. Die telt niet mee.": "The price of a server you already have is unknown. It is not counted.",
  "Hiermee krijg je minder zekerheid dan nu. Dat doet je cloud niet zonder dat jij het zegt.": "This gives you less certainty than now. Your cloud won't do that without your say.",
- "Niet van alle servers is de prijs bekend. Daarom beslis jij.": "Not every server has a known price. That's why you decide."
+ "Niet van alle servers is de prijs bekend. Daarom beslis jij.": "Not every server has a known price. That's why you decide.",
+ "Bestanden die je lang niet opent": "Files you haven't opened for a long time",
+ "Alles direct bij de hand": "Everything right at hand",
+ "Na een jaar goedkoper bewaren": "Store more cheaply after a year",
+ "Na drie maanden goedkoper bewaren": "Store more cheaply after three months",
+ "Na een maand, en één back-up in het archief": "After a month, with one backup in the archive"
 }

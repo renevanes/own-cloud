@@ -8,5 +8,7 @@
  "Inhoud opvragen mislukt ({0})": "Fetching the contents failed ({0})",
  "Bestand {0} kan (nog) niet weg: {1}": "File {0} cannot be removed (yet): {1}",
  "Bucket verwijderen mislukt: {0}": "Deleting the bucket failed: {0}",
- "Download mislukt: {0}": "Download failed: {0}"
+ "Download mislukt: {0}": "Download failed: {0}",
+ "{0}: {1} staat in het archief": "{0}: {1} is in the archive",
+ "Standard": "Standard"
 }

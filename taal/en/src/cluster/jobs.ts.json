@@ -29,5 +29,6 @@
  "ontbreekt een": "is missing a",
  "Er {0} {1}{2}; nieuwe in {3}": "There {0} {1}{2}; new one in {3}",
  "ontbreken": "are missing",
- "klaar": "done"
+ "klaar": "done",
+ ", {0} in het archief": ", {0} in the archive"
 }

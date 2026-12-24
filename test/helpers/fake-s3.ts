@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import http from "node:http";
 
-type Version = { id: string; body: Buffer | null; lockedUntil: number };
+type Version = { id: string; body: Buffer | null; lockedUntil: number; klasse?: string; at?: number; terug?: boolean };
 type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objects: Map<string, Version[]> };
 
 export function fakeS3() {
@@ -44,9 +44,10 @@ export function fakeS3() {
         if (!b) return err(404, "NoSuchBucket");
         if (req.method === "GET" && u.searchParams.get("list-type") === "2") {
           const pfx = u.searchParams.get("prefix") ?? "";
-          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && vs[vs.length - 1]?.body).map(([k, vs]) => `<Contents><Key>${k}</Key><Size>${vs[vs.length - 1].body!.length}</Size></Contents>`);
+          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && vs[vs.length - 1]?.body).map(([k, vs]) => `<Contents><Key>${k}</Key><Size>${vs[vs.length - 1].body!.length}</Size><StorageClass>${vs[vs.length - 1].klasse ?? "STANDARD"}</StorageClass><LastModified>${new Date(vs[vs.length - 1].at ?? Date.now()).toISOString()}</LastModified></Contents>`);
           return send(200, `<ListBucketResult>${items.join("")}<IsTruncated>false</IsTruncated></ListBucketResult>`);
         }
+        if (req.method === "GET" && u.searchParams.has("versioning")) return send(200, `<VersioningConfiguration>${b.versioning ? "<Status>Enabled</Status>" : ""}</VersioningConfiguration>`);
         if (req.method === "GET" && u.searchParams.has("versions")) {
           const items = [...b.objects].flatMap(([k, vs]) => vs.map((v) => v.body ? `<Version><Key>${k}</Key><VersionId>${v.id}</VersionId></Version>` : `<DeleteMarker><Key>${k}</Key><VersionId>${v.id}</VersionId></DeleteMarker>`));
           return send(200, `<ListVersionsResult>${items.join("")}</ListVersionsResult>`);
@@ -60,15 +61,25 @@ export function fakeS3() {
       }
       if (!b) return err(404, "NoSuchBucket");
       const vs = b.objects.get(key) ?? [];
+      const klasse = req.headers["x-amz-storage-class"] as string | undefined, bron = req.headers["x-amz-copy-source"] as string | undefined;
+      if (req.method === "PUT" && bron) {
+        const o = buckets.get(bron.split("/")[1])?.objects.get(decodeURIComponent(bron.split("/").slice(2).join("/")))?.at(-1);
+        if (!o?.body) return err(404, "NoSuchKey");
+        const v = { id: b.versioning ? `v${++n}` : "null", body: o.body, lockedUntil: 0, klasse, at: Date.now() };
+        b.objects.set(key, b.versioning ? [...vs, v] : [v]);
+        return send(200, "<CopyObjectResult/>");
+      }
       if (req.method === "PUT") {
         // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
         const md5 = req.headers["content-md5"];
         if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");
-        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: b.retentionDays ? Date.now() + b.retentionDays * 86400_000 : 0 };
+        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: b.retentionDays ? Date.now() + b.retentionDays * 86400_000 : 0, klasse, at: Date.now() };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200);
       }
       const cur = vs[vs.length - 1];
+      if (req.method === "POST" && u.searchParams.has("restore")) { if (!cur?.body) return err(404, "NoSuchKey"); cur.terug = true; return send(202); }
+      if (req.method === "GET" && cur?.body && cur.klasse === "GLACIER" && !cur.terug) return err(403, "InvalidObjectState");
       if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
         const vid = u.searchParams.get("versionId");

@@ -70,7 +70,8 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
       const teruggehaald = (await import("../db.js")).db, nieuwste = (sql: string) => (teruggehaald.prepare(sql).get() as { id: number } | undefined)?.id;
       const headers = { authorization: `Bearer ${createToken(undefined, "Hersteltest")}` };
       const mail = nieuwste("SELECT id FROM messages WHERE user_id = 1 ORDER BY id DESC LIMIT 1");
-      const foto = nieuwste("SELECT id FROM photos WHERE user_id = 1 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+      // De nieuwste foto die terug is: in een back-up in het archief staan de grote bestanden er wel, maar zijn ze nu niet te lezen.
+      const foto = (teruggehaald.prepare("SELECT id, path FROM photos WHERE user_id = 1 AND deleted_at IS NULL ORDER BY id DESC").all() as { id: number; path: string }[]).find((f) => fs.existsSync(path.join(dataDir, f.path)))?.id;
       const halfJaar = 180 * 864e5;
       for (const pad of ["/healthz", "/", "/api/me", "/api/mail/messages?folder=inbox", "/api/calendars", `/api/events?from=${Date.now() - halfJaar}&to=${Date.now() + halfJaar}`, "/api/photos",
         ...(mail ? [`/api/mail/messages/${mail}`] : []), ...(foto ? [`/api/photos/${foto}/original`] : [])]) {

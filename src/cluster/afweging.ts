@@ -10,11 +10,12 @@
  *   rust       hoeveel voordeel een verhuizing moet geven, in euro per maand per server (DREMPEL). Wat er al staat heeft die
  *              drempel niet, dus na een verhuizing is de nieuwe plek de rustige keuze en gaat hij niet heen en weer.
  *   backup     hoe vaak er een volledige back-up en een hersteltest is; heeft geen invloed op de plek.
+ *   opslag     hoe snel bestanden die je niet gebruikt goedkoper bewaard worden (lagen.ts); heeft geen invloed op de plek.
  */
 import { euro, r2 } from "./costs.js";
 
-export interface Voorkeur { profiel: string; uitval: number; eigendom: number; prijs: number; rust: number; backup: number; max: number | null; zelf: boolean }
-export type Trede = "uitval" | "eigendom" | "prijs" | "rust" | "backup";
+export interface Voorkeur { profiel: string; uitval: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; max: number | null; zelf: boolean }
+export type Trede = "uitval" | "eigendom" | "prijs" | "rust" | "backup" | "opslag";
 
 export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
   { id: "uitval", naam: "Als er iets uitvalt", opties: [
@@ -23,15 +24,16 @@ export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
   { id: "prijs", naam: "Kosten", opties: ["Zo goedkoop mogelijk", "Een betere plek mag iets kosten", "De beste plek gaat voor"] },
   { id: "rust", naam: "Verhuizen", opties: ["Ook voor een klein voordeel", "Alleen als het echt scheelt", "Zo min mogelijk"] },
   { id: "backup", naam: "Back-up testen", opties: ["Elke twee weken", "Elke week", "Elke drie dagen, en vaker een volledige back-up"] },
+  { id: "opslag", naam: "Bestanden die je lang niet opent", opties: ["Alles direct bij de hand", "Na een jaar goedkoper bewaren", "Na drie maanden goedkoper bewaren", "Na een maand, en één back-up in het archief"] },
 ];
 
 export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: boolean; v: Pick<Voorkeur, Trede> }[] = [
-  { id: "zuinig", naam: "Zuinig", uitleg: "Eén server op de goedkoopste plek. Valt hij uit, dan ben je even offline en komt alles terug uit je back-up.", v: { uitval: 0, eigendom: 0, prijs: 0, rust: 0, backup: 0 } },
-  { id: "voordelig", naam: "Voordelig met reserve", uitleg: "Een reserve die het overneemt, voor de laagste prijs.", v: { uitval: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1 } },
-  { id: "gewoon", naam: "Goede balans", uitleg: "Een reserve in een andere stad, en geen eigenaar uit de VS of China. Een betere plek mag iets kosten.", aanrader: true, v: { uitval: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1 } },
-  { id: "behoudend", naam: "Behoudend", uitleg: "Ook met een reserve in een andere stad, maar wat goed staat blijft staan. Alleen verhuizen als het echt nodig is.", v: { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1 } },
-  { id: "veilig", naam: "Extra veilig", uitleg: "Alleen aanbieders die helemaal Europees zijn. Je back-up wordt vaker gemaakt en getest.", v: { uitval: 2, eigendom: 2, prijs: 2, rust: 1, backup: 2 } },
-  { id: "altijd", naam: "Altijd bereikbaar", uitleg: "Verdeeld over drie bedrijven. Ook als een heel bedrijf uitvalt, draait je cloud door.", v: { uitval: 4, eigendom: 1, prijs: 2, rust: 1, backup: 2 } },
+  { id: "zuinig", naam: "Zuinig", uitleg: "Eén server op de goedkoopste plek. Valt hij uit, dan ben je even offline en komt alles terug uit je back-up.", v: { uitval: 0, eigendom: 0, prijs: 0, rust: 0, backup: 0, opslag: 3 } },
+  { id: "voordelig", naam: "Voordelig met reserve", uitleg: "Een reserve die het overneemt, voor de laagste prijs.", v: { uitval: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3 } },
+  { id: "gewoon", naam: "Goede balans", uitleg: "Een reserve in een andere stad, en geen eigenaar uit de VS of China. Een betere plek mag iets kosten.", aanrader: true, v: { uitval: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 2 } },
+  { id: "behoudend", naam: "Behoudend", uitleg: "Ook met een reserve in een andere stad, maar wat goed staat blijft staan. Alleen verhuizen als het echt nodig is.", v: { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1 } },
+  { id: "veilig", naam: "Extra veilig", uitleg: "Alleen aanbieders die helemaal Europees zijn. Je back-up wordt vaker gemaakt en getest.", v: { uitval: 2, eigendom: 2, prijs: 2, rust: 1, backup: 2, opslag: 1 } },
+  { id: "altijd", naam: "Altijd bereikbaar", uitleg: "Verdeeld over drie bedrijven. Ook als een heel bedrijf uitvalt, draait je cloud door.", v: { uitval: 4, eigendom: 1, prijs: 2, rust: 1, backup: 2, opslag: 0 } },
 ];
 
 /** Wat de trede voor de back-up in het beleid van het cluster betekent. De bewaartijd blijft altijd zoals hij is. */

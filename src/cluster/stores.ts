@@ -24,16 +24,25 @@ export interface StoreConfig {
   dir?: string;
 }
 
+/** Het object bestaat, maar staat in het archief en is nu niet te lezen. */
+export class InArchief extends Error {}
+
 export interface ObjectStore {
   readonly name: string;
   readonly purpose: "replica" | "backup";
   readonly config: StoreConfig;
-  put(key: string, body: Buffer | Readable, size?: number): Promise<void>;
+  /** `klasse`: de opslagklasse bij de aanbieder (lagen.ts); leeg = de gewone. */
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string): Promise<void>;
   get(key: string): Promise<Readable | null>;
   getBuffer(key: string): Promise<Buffer | null>;
   head(key: string): Promise<boolean>;
-  list(prefix: string): Promise<{ key: string; size: number }[]>;
+  list(prefix: string): Promise<{ key: string; size: number; klasse?: string; at?: number }[]>;
   delete(key: string): Promise<void>;
+  /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
+  zetKlasse?(key: string, klasse: string): Promise<void>;
+  versiebeheer?(): Promise<boolean>;
+  /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
+  uitArchief?(key: string, dagen: number): Promise<void>;
   /** Tijdelijke download-URL zonder inloggegevens (voor het opstarten van nieuwe nodes). */
   presignGet(key: string, seconds: number): string;
   /** Tijdelijke upload-URL (PUT), of null als deze opslag dat niet kan. */
@@ -89,7 +98,7 @@ export class FsStore implements ObjectStore {
   async list(prefix: string) {
     const base = path.join(this.dir, prefix);
     const start = fs.existsSync(base) && fs.statSync(base).isDirectory() ? base : path.dirname(base);
-    const out: { key: string; size: number }[] = [];
+    const out: { key: string; size: number; at?: number }[] = [];
     const walk = (d: string) => {
       if (!fs.existsSync(d)) return;
       for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -97,7 +106,7 @@ export class FsStore implements ObjectStore {
         if (e.isDirectory()) walk(full);
         else if (!e.name.endsWith(".tmp")) {
           const key = path.relative(this.dir, full).split(path.sep).join("/");
-          if (key.startsWith(prefix)) out.push({ key, size: fs.statSync(full).size });
+          if (key.startsWith(prefix)) { const st = fs.statSync(full); out.push({ key, size: st.size, at: st.mtimeMs }); }
         }
       }
     };
@@ -163,14 +172,14 @@ export class S3Store implements ObjectStore {
     return { url: u.href, headers };
   }
 
-  private async req(method: "GET" | "PUT" | "HEAD" | "DELETE", key: string, query: Record<string, string> = {}, body?: Buffer | Readable, size?: number, extraHeaders: Record<string, string> = {}) {
+  private async req(method: "GET" | "PUT" | "HEAD" | "DELETE" | "POST", key: string, query: Record<string, string> = {}, body?: Buffer | Readable, size?: number, extraHeaders: Record<string, string> = {}) {
     const extra: Record<string, string> = { ...extraHeaders };
-    if (method === "PUT") extra["content-length"] = String(Buffer.isBuffer(body) ? body.length : size ?? 0);
+    if (method === "PUT" || method === "POST") extra["content-length"] = String(Buffer.isBuffer(body) ? body.length : size ?? 0);
     const { url, headers } = this.sign(method, key, query, extra);
     return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000 });
   }
 
-  async put(key: string, body: Buffer | Readable, size?: number) {
+  async put(key: string, body: Buffer | Readable, size?: number, klasse?: string) {
     // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
     // Grote bestanden (video's) gaan daarvoor eerst naar de schijf, anders raakt het geheugen van een kleine server vol.
     let tmp: string | null = null, md5: string | null = null;
@@ -185,7 +194,7 @@ export class S3Store implements ObjectStore {
         body = fs.createReadStream(tmp);
       } else if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
       if (Buffer.isBuffer(body)) md5 = crypto.createHash("md5").update(body).digest("base64");
-      const r = await this.req("PUT", key, {}, body, size, md5 ? { "content-md5": md5 } : {});
+      const r = await this.req("PUT", key, {}, body, size, { ...(md5 ? { "content-md5": md5 } : {}), ...(klasse ? { "x-amz-storage-class": klasse } : {}) });
       const text = await r.body.text();
       if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
     } finally { if (tmp) fs.rmSync(tmp, { force: true }); }
@@ -193,7 +202,11 @@ export class S3Store implements ObjectStore {
   async get(key: string) {
     const r = await this.req("GET", key);
     if (r.statusCode === 404) { await r.body.dump(); return null; }
-    if (r.statusCode >= 300) throw new Error(`${this.name}: GET ${key} → ${r.statusCode} ${(await r.body.text()).slice(0, 200)}`);
+    if (r.statusCode >= 300) {
+      const text = await r.body.text();
+      if (/InvalidObjectState/.test(text)) throw new InArchief(`${this.name}: ${key} staat in het archief`);
+      throw new Error(`${this.name}: GET ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+    }
     return Readable.from(r.body);
   }
   async getBuffer(key: string) {
@@ -208,7 +221,7 @@ export class S3Store implements ObjectStore {
     return true;
   }
   async list(prefix: string) {
-    const out: { key: string; size: number }[] = [];
+    const out: { key: string; size: number; klasse?: string; at?: number }[] = [];
     const pfx = (this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "") + prefix;
     let token: string | undefined;
     do {
@@ -221,7 +234,8 @@ export class S3Store implements ObjectStore {
         const k = /<Key>([\s\S]*?)<\/Key>/.exec(m[1])?.[1] ?? "";
         const size = Number(/<Size>(\d+)<\/Size>/.exec(m[1])?.[1] ?? 0);
         const key = k.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-        out.push({ key: this.config.prefix ? key.slice(this.config.prefix.replace(/\/$/, "").length + 1) : key, size });
+        out.push({ key: this.config.prefix ? key.slice(this.config.prefix.replace(/\/$/, "").length + 1) : key, size,
+          klasse: /<StorageClass>([^<]+)<\/StorageClass>/.exec(m[1])?.[1], at: Date.parse(/<LastModified>([^<]+)<\/LastModified>/.exec(m[1])?.[1] ?? "") || undefined });
       }
       token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined;
     } while (token);
@@ -231,6 +245,27 @@ export class S3Store implements ObjectStore {
     const r = await this.req("DELETE", key);
     await r.body.dump();
     if (r.statusCode >= 300 && r.statusCode !== 404) throw new Error(`${this.name}: DELETE ${key} → ${r.statusCode}`);
+  }
+
+  /** Bij de aanbieder zelf overzetten, zonder de inhoud op te halen: een kopie over zichzelf heen in de nieuwe klasse. */
+  async zetKlasse(key: string, klasse: string) {
+    const bron = `/${this.config.bucket}/${encKey((this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "") + key)}`;
+    const r = await this.req("PUT", key, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-storage-class": klasse, "x-amz-metadata-directive": "COPY" });
+    const text = await r.body.text();
+    // S3 kan halverwege een kopie nog een fout geven, met status 200.
+    if (r.statusCode >= 300 || /<Error>/.test(text)) throw new Error(`${this.name}: klasse ${klasse} → ${r.statusCode} ${/<Code>([^<]+)/.exec(text)?.[1] ?? ""}`);
+  }
+  /** Bewaart deze bucket oude versies? Weten we het niet, dan gaan we daar wel van uit. */
+  async versiebeheer() {
+    const r = await this.req("GET", "", { versioning: "" });
+    const text = await r.body.text();
+    return r.statusCode >= 300 || /<Status>/.test(text);
+  }
+  async uitArchief(key: string, dagen: number) {
+    const body = Buffer.from(`<RestoreRequest xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Days>${dagen}</Days><GlacierJobParameters><Tier>Standard</Tier></GlacierJobParameters></RestoreRequest>`);
+    const r = await this.req("POST", key, { restore: "" }, body, undefined, { "content-type": "application/xml", "content-md5": crypto.createHash("md5").update(body).digest("base64") });
+    const text = await r.body.text();
+    if (r.statusCode >= 300 && !/RestoreAlreadyInProgress/.test(text)) throw new Error(`${this.name}: uit het archief halen → ${r.statusCode}`);
   }
 
   // ───────── Bucket-beheer (voor de installatie-assistent) ─────────

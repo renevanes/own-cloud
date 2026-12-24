@@ -1,0 +1,5 @@
+{
+ "Bestanden goedkoper bewaren in {0} lukt niet: {1}": "Storing files more cheaply in {0} failed: {1}",
+ "{0} oude bestanden staan nu in een goedkopere klasse bij {1}": "{0} old files are now in a cheaper class at {1}",
+ "{0} bestanden staan weer in de gewone klasse bij {1}": "{0} files are back in the standard class at {1}"
+}

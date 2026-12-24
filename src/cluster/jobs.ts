@@ -310,7 +310,7 @@ const STEPS: Record<JobType, Step> = {
         try { blobs = await verifyRestoredBlobs(rdb, st, svc.keys.blobs!); } finally { rdb.close(); }
         const ok = blobs.missing === 0 && blobs.damaged === 0;
         results.push({ store: st.name, ok, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs,
-          detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
+          detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
       } catch (e) {
         results.push({ store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 });
       } finally {
