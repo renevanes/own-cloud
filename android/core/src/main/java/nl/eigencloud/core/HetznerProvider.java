@@ -101,12 +101,19 @@ public final class HetznerProvider implements Provider {
 
     // ───────── Sizes ─────────
 
+    /** Whether a type can still be ordered is listed per location; prices also name places where it can't (teBestellen in adapters/hetzner.ts). */
+    private static boolean orderable(Object t, String region) {
+        if (!Json.truthy(Json.path(t, "locations"))) return !Json.truthy(Json.path(t, "deprecation"));
+        for (Object l : Json.listAt(t, "locations")) if (region.equals(Json.str(l, "name"))) return !Json.truthy(Json.path(l, "deprecation"));
+        return false;
+    }
+
     /** Live server types with prices in a region (x86, not deprecated), cheapest first. */
     public static List<Catalog.SizeOption> fetchSizes(Map<String, Object> cfg, String region) throws IOException {
         List<Catalog.SizeOption> out = new ArrayList<>();
         Object j = Catalog.getJson(base(cfg) + "/server_types?per_page=50", Http.headers("authorization", "Bearer " + Json.jsString(cfg.get("token"))));
         for (Object t : Json.listAt(j, "server_types")) {
-            if (Json.truthy(Json.path(t, "deprecation")) || !"x86".equals(Json.str(t, "architecture"))) continue;
+            if (!orderable(t, region) || !"x86".equals(Json.str(t, "architecture"))) continue;
             Object price = null;
             for (Object p : Json.listAt(t, "prices")) if (region.equals(Json.str(p, "location"))) { price = p; break; }
             if (price == null) continue;
