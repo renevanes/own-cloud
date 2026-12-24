@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { type OrderRow, type PaymentRow, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl, addMonths } from "./context.js";
 import { readInput } from "./provision.js";
+import { bedenktijdTot } from "./bedenktijd.js";
 import { mailKlant } from "./mail.js";
 import { vertaalOm, vertaalWaarde } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
@@ -160,8 +161,9 @@ export async function invoicePayment(ctx: Ctx, o: OrderRow, paymentId: string) {
   const { row, created } = createInvoice(ctx, o, pay);
   if (created) {
     const cust = getCustomer(ctx.db, o.customer_id)!;
+    const bedenk = pay.kind === "first" ? `Je kunt je bestelling tot en met ${dateNl(bedenktijdTot(o))} zonder reden ontbinden. Dat doe je in de app, onder Abonnement, of op ${ctx.cfg.publicUrl}/herroepen` : "Vragen over je factuur? Stel ze in de app, onder Hulp vragen.";
     await mailKlant(ctx.mail, cust, `Factuur ${row.number}`,
-      `Hallo,\n\nWe hebben je betaling van ${euro(row.amount)} voor ${o.domain} ontvangen. Dank je wel!\n\nDe factuur (${row.number}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\nGroet,\nEigen Cloud Dienst`);
+      `Hallo,\n\nWe hebben je betaling van ${euro(row.amount)} voor ${o.domain} ontvangen. Dank je wel!\n\nDe factuur (${row.number}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\n${bedenk}\n\nGroet,\nEigen Cloud Dienst`);
   }
   return row;
 }

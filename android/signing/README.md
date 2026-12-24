@@ -12,6 +12,8 @@ Android werkt een app alleen bij als de nieuwe versie van dezelfde maker komt. D
 Of de overstap gedaan is, staat in de repository: bestaat [eigen/](eigen/) met `certificaat.pem` en `overstap.lineage`, dan
 is hij gedaan. Beide bestanden zijn openbaar en bevatten geen geheim.
 
+Aanmelden bij Google (nodig in 2027): [GOOGLE.md](GOOGLE.md).
+
 ## De app blijft staan
 
 De testsleutel wijst de eigen sleutel aan als opvolger (sleutelwissel van APK Signature Scheme v3, vanaf Android 9). Een

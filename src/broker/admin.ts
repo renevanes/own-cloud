@@ -20,6 +20,11 @@ import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
 import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts, providerReady } from "./placement.js";
 import { registerJuridisch } from "./juridisch.js";
+import type { DienstBackup } from "./backup.js";
+import { bestellenOpen, registerGereed, teLaat, vragenTeLaat } from "./gereed.js";
+import { openIncidenten, registerIncidenten } from "./incidenten.js";
+import { openHerroepingen, registerHerroepen } from "./herroepen.js";
+import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
 import {
   type Perm, type Role, type StaffRow, ROLES, ROLE_LABELS, PERMISSIONS, can, StaffError, staffFromRequest, staffView, audit,
@@ -50,8 +55,10 @@ export function estimateCost(ctx: Ctx, b: Bundle | undefined) {
     return { size, count, each: each ?? null, monthly: each ? fromCents(toCents(each) * count) : null };
   });
   const storageCents = Math.round(b.includes.storageGb * Number(table.storageGbMonthly) * 100 * b.storage.length);
-  const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents;
-  return { lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
+  // Het IP-adres en de schijf bij Scaleway, en wat elke klant kost aan betalingen en een domeinnaam.
+  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + toCents(table.customerMonthly);
+  const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents + overig;
+  return { other: fromCents(overig), lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
 }
 
 function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined) {
@@ -166,7 +173,7 @@ export async function lijstView(ctx: Ctx) {
 
 // ───────── Routes ─────────
 
-export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpError) {
+export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpError, backup: DienstBackup | null = null) {
   const db = ctx.db;
 
   /** Handler met inlogcontrole, rechtencontrole en nette foutmeldingen. */
@@ -202,6 +209,9 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   app.get("/v1/admin/lijst", admin("brand", async () => lijstView(ctx)));
   // Voorwaarden, privacyverklaring en verwerkersovereenkomst (openbaar en in het beheer), zie juridisch.ts.
   registerJuridisch(app, ctx, admin);
+  registerHerroepen(app, ctx, admin);
+  registerGereed(app, ctx, admin, backup);
+  registerIncidenten(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -235,6 +245,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       const rows = db.prepare("SELECT status, COUNT(*) AS n FROM orders GROUP BY status").all() as { status: string; n: number }[];
       out.orders = Object.fromEntries(rows.map((r) => [r.status, r.n]));
       out.statusLabels = STATUS_LABELS;
+      out.herroepingen = openHerroepingen(db);
       out.customers = (db.prepare("SELECT COUNT(*) AS n FROM customers").get() as { n: number }).n;
     }
     if (can(s.role, "money")) {
@@ -242,6 +253,9 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.revenueThisMonth = revenue(1).find((r) => r.month === month) ?? { month, incl: "0.00", excl: "0.00", vat: "0.00", refunded: "0.00", net: "0.00", count: 0 };
       out.arrears = (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'payment_problem'").get() as { n: number }).n;
     }
+    if (can(s.role, "staff")) out.bestellenOpen = bestellenOpen(ctx);
+    if (can(s.role, "announcements")) out.incidenten = openIncidenten(ctx);
+    if (can(s.role, "tickets")) out.teLaat = vragenTeLaat(ctx);
     if (can(s.role, "tickets")) out.openTickets = (db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'").get() as { n: number }).n;
     if (can(s.role, "health")) {
       out.unhealthy = (db.prepare("SELECT h.*, o.domain FROM health h JOIN orders o ON o.id = h.order_id WHERE h.flagged_at IS NOT NULL OR (h.healthy = 0 AND o.status IN ('ready','payment_problem')) ORDER BY h.reported_at").all() as (HealthRow & { domain: string })[])
@@ -431,14 +445,10 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (!/^\d+(\.\d{1,2})?$/.test(amount) || toCents(amount) <= 0) throw new UserError(400, "Vul een bedrag in, bijvoorbeeld 24.95");
     if (toCents(amount) > left) throw new UserError(409, `Er kan hooguit ${fromCents(left)} worden terugbetaald`);
     const description = String(req.body?.description ?? "").trim().slice(0, 140) || `Terugbetaling ${p.description ?? p.id}`.slice(0, 140);
-    const value = fromCents(toCents(amount));
-    const r = await ctx.apis.mollie.createRefund(p.id, { amount: { currency: "EUR", value }, description });
-    const id = String(r?.id ?? `re_local_${crypto.randomBytes(4).toString("hex")}`);
-    db.prepare("INSERT INTO refunds (id, payment_id, order_id, amount, status, description, staff_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, p.id, p.order_id, value, r?.status ?? null, description, s.id, Date.now());
-    audit(ctx, s, "refund", p.id, { orderId: p.order_id, amount: value, refund: id });
-    event(db, p.order_id, "refund", { payment: p.id, amount: value, refund: id, by: s.email });
-    return { ok: true, refund: { id, amount: value, status: r?.status ?? null } };
+    const refund = await refundPayment(ctx, p, { cents: toCents(amount), description, staffId: s.id });
+    audit(ctx, s, "refund", p.id, { orderId: p.order_id, amount: refund.amount, refund: refund.id });
+    event(db, p.order_id, "refund", { payment: p.id, amount: refund.amount, refund: refund.id, by: s.email });
+    return { ok: true, refund };
   }));
 
   const revenue = (months: number) => revenueMonths(ctx, months);
@@ -538,7 +548,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const q = String(req.query.q ?? "").trim().toLowerCase();
     if (q) { where.push("(t.subject LIKE ? OR c.email LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
     const rows = db.prepare(`SELECT t.* FROM tickets t JOIN customers c ON c.id = t.customer_id ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.updated_at DESC LIMIT 500`).all(...args) as TicketRow[];
-    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   }));
   app.get<{ Params: { id: string } }>("/v1/admin/tickets/:id", admin("tickets", async (_s, req) => ticketView(ctx, needTicket(req.params.id), true)));
   app.post<{ Params: { id: string }; Body: any }>("/v1/admin/tickets/:id/messages", admin("tickets", async (s, req) => {

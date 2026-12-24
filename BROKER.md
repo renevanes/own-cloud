@@ -594,8 +594,21 @@ de console zegt dat (`wijzigingen: "opnieuw"`). Het adres, `BROKER_SECRET` en de
 
 ## Bundels (`bundles.json`)
 
-Staat er geen `<datamap>/bundles.json`, dan gelden twee voorbeeldbundels: **Compleet** (€ 24,95) en
-**Ruim** (€ 39,95). **Die prijzen zijn plaatshouders: stel ze zelf in.** Formaat:
+Staat er geen `<datamap>/bundles.json`, dan gelden voorbeeldbundels. **De verkoopprijzen zijn plaatshouders: stel ze zelf in.**
+Heeft de Dienst een `HETZNER_TOKEN`, dan staan de servers bij Hetzner en is er ook een instappakket met één server.
+Zonder dat token staat alles bij Scaleway, en dat kost meer dan deze prijzen opbrengen. Geschatte kosten per klant per maand,
+excl. btw, met de prijzen van 1 januari 2027 (bronnen en rekenwijze bij `DEFAULT_COSTS` in `src/broker/config.ts`):
+
+| Pakket | Servers | Verkoopprijs nu (excl. btw) | Kosten met Hetzner | Kosten met alleen Scaleway |
+|---|---|---|---|---|
+| Klein | 1 | € 17,95 (€ 14,83) | € 10,70 | niet in het aanbod |
+| Compleet | 2 en een witness | € 24,95 (€ 20,62) | € 22,68 | € 87,70 |
+| Ruim | 3 en een witness | € 39,95 (€ 33,02) | € 49,17 | € 123,32 |
+
+Jouw eigen tijd, de server van de Dienst en terugbetalingen zitten daar niet in. **Compleet en Ruim leveren met deze prijzen dus
+verlies op.** Klein heeft geen reserve: valt de server uit, dan is de cloud weg tot hij hersteld is; dat staat in de
+omschrijving en in de voorbeeldvoorwaarden. Van een groter pakket naar Klein gaat niet vanzelf (de cloud haalt zelf geen
+servers weg); een klant vraagt dat via *Hulp vragen*. Formaat van het bestand:
 
 ```json
 [
@@ -620,10 +633,11 @@ Staat er geen `<datamap>/bundles.json`, dan gelden twee voorbeeldbundels: **Comp
 
 Nieuw per bundel: `includes.users` (aantal gebruikers in de cloud, standaard 1) en `extraUserMonthly`
 (`{ "currency": "EUR", "value": "2.50" }`, prijs per extra gebruiker per maand incl. btw; weglaten of `null` = niet te koop).
-In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ … ], "costs": { "servers": { "DEV1-M": "8.50" }, "storageGbMonthly": "0.015" } }`.
-`costs` zijn je geschatte kosten bij Scaleway (excl. btw, per maand) per serverformaat en per GB opslag per kopie; het beheer
+In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ … ], "costs": { "servers": { "DEV1-M": "16.44" }, "storageGbMonthly": "0.0168", "scalewayServerMonthly": "5.74", "customerMonthly": "1.35" } }`.
+`costs` zijn je geschatte kosten (excl. btw, per maand) per serverformaat, per GB opslag per kopie, per server bij Scaleway
+(IP-adres en schijf) en per klant (Mollie en domeinnaam); het beheer
 zet die naast de prijs van de klant (marge). Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
-`src/broker/config.ts`. **Controleer ze met je eigen Scaleway-factuur.**
+`src/broker/config.ts`. **Controleer ze met je eigen facturen.**
 
 **Aanbod en kosten in het beheer.** Bundels die je in het beheer (Aanbod) wijzigt of toevoegt, en de geschatte kosten
 per serverformaat en per GB (Kosten → *Prijzen die we aannemen*), worden in de database bewaard en gaan vanaf dan vóór
@@ -634,7 +648,7 @@ de soort (gegevens of witness), de regio bij Scaleway, UpCloud of Hetzner en het
 (`GET /v1/admin/placement`: per aanbieder de regio's uit de adapter in de registry en `fetchSizes` met de sleutel van de
 Dienst, 10 minuten bewaard; UpCloud geeft geen prijzen door), plus de
 plek van de werkkopie en de back-up. `PUT /v1/admin/bundles/:id {placement, storage}` controleert: bekende regio's,
-formaten die er te koop zijn, minstens twee servers met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
+formaten die er te koop zijn, één server of minstens twee met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
 servers, werkkopie en back-up op verschillende plekken. De aantallen in `includes` volgen de servers; ontbrekende
 formaten in de kostentabel krijgen de live prijs. Een wijziging geldt voor nieuwe bestellingen.
 
@@ -1025,6 +1039,81 @@ werkt met een sleutel van een IAM-applicatie met `ProjectManager`; of een nieuwe
 bij Object Storage werkt (de console probeert het 4 keer); `DELETE …/servers/{id}/user_data/cloud-init`; of
 `eigen-caddy` met alleen HTTP-01 een certificaat haalt; of `docker run … --entrypoint node <image> -e …` in het image de
 nieuwste versie vindt; en `GET /v2/methods` bij Mollie met een live-sleutel.
+
+## Ontbinden binnen de bedenktijd (herroepingsknop)
+
+Sinds juni 2026 moet een consument een overeenkomst die op afstand is gesloten ook online kunnen ontbinden, met een goed
+zichtbare knop, een bevestigingsstap en meteen een ontvangstbevestiging (richtlijn (EU) 2023/2673, artikel 6:230oa BW; uitleg
+bij de ACM en KVK). Zo werkt het (`src/broker/herroepen.ts`, `src/broker/bedenktijd.ts`):
+
+- **In de app**, onder *Abonnement*, zolang de bedenktijd loopt: *Hier de overeenkomst ontbinden*, naam (al ingevuld),
+  *Ontbinding bevestigen*. De klant is ingelogd, dus de Dienst voert het zelf uit: incasso stoppen, abonnement per vandaag uit,
+  alle betalingen helemaal terug via Mollie. Lukt iets niet, dan probeert hij het opnieuw, en na vijf keer krijg jij een mail.
+- **Zonder app of account** op `<dienst>/herroepen` (ook te openen met `?bestelling=…&email=…&naam=…`). Mailadres en domeinnaam of
+  bestelnummer moeten kloppen. Omdat ook een ander die gegevens kan kennen, wordt dit alleen vastgelegd en bevestigd; een
+  medewerker met het recht `refund` kiest in het beheer bij *Herroepingen* **Uitvoeren** of (met een reden) **Niet uitvoeren**.
+- **Bevestiging per mail** met de verklaring, de datum, de tijd en een kenmerk, altijd naar het mailadres van de klant. Zonder
+  ingestelde mailserver (`BROKER_SMTP_URL`) komt die alleen in het logboek: zet die dus aan voordat je klanten toelaat.
+- **Termijn**: 14 dagen na de betaling, en langer als de laatste dag een zaterdag, zondag of feestdag is.
+- **Vooraf vertellen**: het staat bij het bestelformulier, in de mail met de eerste factuur en in de voorbeeldvoorwaarden.
+
+Keuze: de klant krijgt alles terug, ook als er al een domeinnaam is geregistreerd. Kosten inhouden mag alleen onder strenge
+voorwaarden. Na een herroeping ruim je de servers op zoals na opzeggen. Laat de teksten door een jurist nakijken.
+
+## Klaar voor klanten (het slot op bestellen)
+
+Bestellen staat bij een nieuwe Dienst **dicht** (`src/broker/gereed.ts`). In het beheer, bij **Klaar voor klanten**, staan acht
+punten: de klantweg, mail, terugzetten, rustige updates, een groot archief, de verkoopregels, de Cyberbeveiligingswet, en hulp.
+Wat de Dienst zelf kan zien (is er een proefbestelling betaald, opgezegd en terugbetaald, staan de teksten er, is er een
+back-up) rekent hij uit; de rest tekent de eigenaar af met één zin bewijs. Pas als alles af is, kan de eigenaar bestellen
+openzetten. Dichtzetten kan altijd; bestaande klanten merken dat niet. Met een proefsleutel van Mollie (`test_…`) blijft het
+altijd dicht.
+
+**Proefbestelling**: log in de app bij de Dienst in met het e-mailadres van een medewerker. Verstuurt de Dienst nog geen mail, dan
+geeft het beheer de eigenaar een inlogcode op het scherm (bij het punt "De hele weg van een klant"). Die mag bestellen terwijl het slot
+dicht is. Let op: ook met proefbetalingen maakt de Dienst een echt project, echte servers en echte DNS aan, en die kosten geld.
+Zeg op en ruim op als je klaar bent.
+
+**Een Dienst van vóór dit slot** begint na het bijwerken ook dicht: zet hem open in het beheer. `/v1/info` geeft `bestellen`
+(true of false), zodat de app het vooraf laat zien.
+
+**Afspraken**: hoe snel je antwoordt, hoe snel je aan een storing begint, hoe lang vooraf klanten horen dat je stopt, en wie je
+vervangt. Ze komen in het voorbeeld van de voorwaarden (de naam van de vervanger niet) en bij Hulp in de app. Vragen die te
+lang wachten, krijgen in het beheer "Te laat".
+
+## Datalekken
+
+In het beheer staat een register (`src/broker/incidenten.ts`). De AVG vraagt om elk datalek vast te leggen, ook als je het niet
+meldt. Per datalek staat er wat je voor wanneer doet:
+
+| Wie | Binnen | Waarom |
+|---|---|---|
+| Je klanten | 48 uur | Dat belooft de verwerkersovereenkomst |
+| Autoriteit Persoonsgegevens | 72 uur | AVG artikel 33, voor gegevens waar je zelf over gaat (klantgegevens, facturen) |
+| ENISA (meldpunt van de Cyber Resilience Act) | 24 uur | Alleen als iemand een fout in de app of software misbruikt, en alleen voor wie de software uitbrengt |
+
+Alleen het bericht aan klanten verstuurt de Dienst zelf, na je bevestiging. Een oefening gaat nooit naar klanten.
+
+**Als er echt iets is**: 1. zet het vast en noteer wanneer je het ontdekte; 2. stop het lek (sleutel intrekken, cloud
+opschorten); 3. licht klanten in met wat je weet, ook als dat nog niet alles is; 4. beslis of je het meldt en schrijf op waarom;
+5. los het op en rond het af.
+
+## Cyberbeveiligingswet en Cyber Resilience Act
+
+Uitgezocht op 24-12-2026, geen juridisch advies. Laat het nakijken.
+
+- **Cyberbeveiligingswet** (sinds 15-08-2026): kleine bedrijven (minder dan 50 mensen, hooguit 10 miljoen euro) vallen er meestal
+  buiten. Ongeacht de grootte vallen er wel onder: aanbieders van DNS-diensten en bedrijven die domeinnamen registreren. In de
+  Europese richtlijn (NIS2, artikel 6) horen doorverkopers van domeinnamen daar ook bij. Zij moeten zich aanmelden bij het NCSC.
+  **Advies: begin zonder Openprovider**, dus alleen met klanten die zelf een domeinnaam hebben. Laat een jurist nakijken of het beheren
+  van DNS via deSEC en gratis adressen als DNS-dienst telt.
+- **Cyber Resilience Act**: geldt voor wie een app of software uitbrengt die bij een betaalde dienst hoort. Sinds 11-09-2026 moet
+  een misbruikte fout binnen 24 uur worden gemeld. Kleine bedrijven krijgen geen boete voor het missen van die 24 uur. Vanaf
+  11-12-2027 komt er meer bij: een risicoanalyse, technische documentatie, een CE-markering en een einddatum voor updates.
+
+Bronnen: [NCTV-brochure](https://www.nctv.nl/site/binaries/site-content/collections/documents/2026/03/18/informatiebrochure-cyberbeveiligingswet/26-0814-informatiebrochure-cyberbeveiligingswet-2026.pdf),
+[Vereniging van Registrars](https://www.verenigingvanregistrars.nl/dossiers/cyberbeveiligingswet/),
+[Europese Commissie over de CRA](https://digital-strategy.ec.europa.eu/en/policies/cra-summary).
 
 ## Voorwaarden, privacy en verwerkersovereenkomst
 

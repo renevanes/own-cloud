@@ -8,6 +8,7 @@ import type { Bundle } from "./config.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { FAILED } from "./payments.js";
+import { herroepView } from "./herroepen.js";
 import { toCents, fromCents, euro, dateNl } from "./invoice.js";
 
 /** Fout met een status en een Nederlandse melding voor de klant. */
@@ -115,6 +116,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     users: { included: b?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     canResume: canResume(o),
     domainTransferable: transferable(o),
+    herroepen: herroepView(ctx, o),
   };
 }
 
@@ -126,6 +128,8 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     const b = bundleOf(ctx, bundleId);
     if (!b) throw new UserError(400, "Deze bundel bestaat niet");
     if (b.id === o.bundle) throw new UserError(400, "Je hebt deze bundel al");
+    // Je cloud haalt zelf geen servers weg; anders blijven die draaien (en kosten ze geld) zonder dat iemand het ziet.
+    if (b.includes.dataServers === 1 && (bundleOf(ctx, o.bundle)?.includes.dataServers ?? 1) > 1) throw new UserError(409, "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.");
     if (o.status !== "ready") throw new UserError(409, "Je kunt je bundel alleen wisselen als je cloud klaar is en je betalingen in orde zijn");
     const cust = getCustomer(ctx.db, o.customer_id)!;
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");

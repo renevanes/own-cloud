@@ -1,0 +1,16 @@
+# Een beveiligingsfout melden
+
+Heb je een fout gevonden waarmee iemand bij gegevens van een ander kan komen? Meld hem dan niet in een openbaar issue, maar
+mail naar **support@esape.nl**. Schrijf erbij om welke versie het gaat, wat er kan gebeuren en hoe we het kunnen nadoen.
+
+- Je krijgt binnen 2 werkdagen antwoord.
+- Geef ons tijd om het op te lossen voordat je erover schrijft. We houden je op de hoogte.
+- Probeer het alleen op je eigen cloud, en kijk niet in gegevens van anderen.
+
+Alleen de nieuwste versie krijgt herstel. De app, clouds en diensten werken zichzelf bij; clouds van klanten bij een aanbieder
+krijgen een herstel voor een ernstige fout meteen (BROKER.md, "Rustige updates").
+
+**Voor wie de software uitbrengt:** wordt een fout misbruikt, dan geldt sinds 11-09-2026 de Cyber Resilience Act: melden binnen
+24 uur, aanvullen binnen 72 uur. Leg het vast in het beheer van de Dienst, bij Datalekken (BROKER.md, "Datalekken").
+
+*English: please report security issues by email to support@esape.nl, not in a public issue.*

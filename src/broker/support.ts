@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type CustomerRow, type OrderRow, getOrder, getCustomer, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
+import { getAfspraken } from "./gereed.js";
 import { RateLimit } from "./codes.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
@@ -366,7 +367,7 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
   app.get("/v1/tickets", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;
     const rows = db.prepare("SELECT * FROM tickets WHERE customer_id = ? ORDER BY updated_at DESC").all(c.id) as TicketRow[];
-    return { tickets: rows.map((t) => { const v = ticketView(ctx, t); return { ...v, messages: undefined, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { hulp: { antwoordDagen: getAfspraken(ctx).antwoordDagen }, tickets: rows.map((t) => { const v = ticketView(ctx, t); return { ...v, messages: undefined, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   });
   app.post<{ Body: any }>("/v1/tickets", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;

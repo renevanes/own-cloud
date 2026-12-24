@@ -120,7 +120,7 @@ test("adressendienst op de server van de Dienst: eigen Dienst vertrouwd, beheer 
     MOLLIE_API_KEY: "test_mollie", MOLLIE_API_URL: `${U}/mollie`, DESEC_TOKEN: "desec-dienst", DESEC_URL: `${U}/desec`, BROKER_LOOP_MS: "600000", BROKER_LIST_URL: "uit",
   };
   const cfg = loadConfig(env);
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   const svc = await createAdressen(loadAdresConfig({
     ADRES_ZONE: "eigencloud.test", ADRES_DESEC_TOKEN: "desec-centraal", ADRES_DESEC_URL: `${U}/desec`, ADRES_PORT: String(aport), ADRES_DATA_DIR: adresDir,
@@ -242,7 +242,7 @@ test("instellingen van een draaiende Dienst wijzigen zonder nieuwe server", { ti
   const SECRET = crypto.randomBytes(32).toString("hex");
   const env: Record<string, string> = { BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_SECRET: SECRET, MOLLIE_API_KEY: "test_oud", OPENPROVIDER_USERNAME: "rene", OPENPROVIDER_PASSWORD: "x", BROKER_LOOP_MS: "600000", BROKER_ENV_AT: "1000", BROKER_LIST_URL: "uit" };
   let restarts = 0;
-  const broker = await createBroker(loadConfig(env), { restart: () => { restarts++; } });
+  const broker = await createBroker(loadConfig(env), { zonderSlot: true, restart: () => { restarts++; } });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const post = (body: unknown, auth = `Beheer ${beheerToken(SECRET)}`) => fetch(`http://127.0.0.1:${port}/v1/status/instellingen`, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) });

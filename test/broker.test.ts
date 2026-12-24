@@ -18,6 +18,7 @@ import { DesecDns } from "../src/cluster/dns.js";
 import { freePort } from "./helpers/cluster.js";
 import { smtpSink, fakeUpstream, fakeMandate } from "./helpers/broker-fakes.js";
 import { vatSplit, euro, periodLabel, dateNl, periodStartFor, readInvoice, type InvoiceRow } from "../src/broker/invoice.js";
+import { bedenktijdTot } from "../src/broker/bedenktijd.js";
 import { mandateLabel, nlMidnight } from "../src/broker/billing.js";
 
 // ───────── De test ─────────
@@ -45,7 +46,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
   assert.deepEqual(cfg.company.address, ["Blaak 10", "3011 TA Rotterdam"]);
   assert.equal(cfg.vatPercent, 21);
   assert.equal(fs.statSync(path.join(dir, "geheim.key")).mode & 0o777, 0o600, "sleutel alleen voor de eigenaar");
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); if (!process.env.KEEP) fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -378,6 +379,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
       users: { included: 2, extra: 0, extraUserMonthly: { currency: "EUR", value: "2.50" } },
       canResume: false,
       domainTransferable: true,
+      herroepen: { tot: bedenktijdTot({ created_at: Date.now(), paid_at: null }), naam: "Rene van Es" },
     });
     const d = readInvoice(broker.ctx, inv);
     assert.deepEqual({ incl: d.amountIncl, excl: d.amountExcl, vat: d.vatAmount, pct: d.vatPercent }, { incl: "24.95", excl: "20.62", vat: "4.33", pct: 21 });
@@ -815,7 +817,7 @@ test("Eigen Cloud Dienst: gratis adres naam.<zone van de dienst>, zonder domein 
     DESEC_TOKEN: "desec-dienst", DESEC_URL: `${U}/desec`,
     SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: "Eigen Cloud Dienst <dienst@dienst.test>", BROKER_LOOP_MS: "20",
-  }));
+  }), { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const api = async (method: string, p: string, body?: unknown, token?: string) => {

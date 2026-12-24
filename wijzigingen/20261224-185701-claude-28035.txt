@@ -1,0 +1,2 @@
+Klanten van een aanbieder kunnen hun bestelling 14 dagen lang ontbinden met een knop in de app, onder Abonnement, of op een openbare pagina zonder account
+Na het ontbinden stopt het abonnement, gaat het geld vanzelf terug en komt er een bevestiging per mail
