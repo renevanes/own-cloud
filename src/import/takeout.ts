@@ -76,7 +76,7 @@ class StukkenLezer extends yauzl.RandomAccessReader {
     return Buffer.concat(delen);
   }
   read(buffer: Buffer, offset: number, length: number, position: number, cb: (e: Error | null) => void) {
-    this.klein(position, length).then((d) => { if (d.length < length) throw new Error("unexpected EOF"); d.copy(buffer, offset); }).then(() => cb(null), cb);
+    this.klein(position, length).then((d) => { if (d.length < length) throw new Error("te kort bestand"); d.copy(buffer, offset); }).then(() => cb(null), cb);
   }
   _readStreamForRange(start: number, end: number) {
     if (end - start > BLOK) return this.lees(start, end) as never;

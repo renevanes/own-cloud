@@ -1,7 +1,9 @@
 package nl.eigencloud.core.fotos;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,15 +51,19 @@ public final class TakeoutSidecar {
     }
 
     private static final java.util.Set<String> IMAGE = new java.util.HashSet<>(java.util.Arrays.asList(
-            ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".avif", ".dng", ".bmp"));
+            ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".avif", ".dng", ".bmp",
+            ".jfif", ".jpe", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf"));
     private static final java.util.Set<String> VIDEO = new java.util.HashSet<>(java.util.Arrays.asList(
-            ".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts"));
+            ".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".3g2", ".mp"));
     private static final Map<String, String> MIME = new HashMap<>();
     static {
         String[] kv = {".jpg", "image/jpeg", ".jpeg", "image/jpeg", ".png", "image/png", ".gif", "image/gif", ".webp", "image/webp",
                 ".heic", "image/heic", ".heif", "image/heif", ".tif", "image/tiff", ".tiff", "image/tiff", ".avif", "image/avif",
                 ".dng", "image/x-adobe-dng", ".bmp", "image/bmp", ".mp4", "video/mp4", ".mov", "video/quicktime", ".m4v", "video/mp4",
-                ".3gp", "video/3gpp", ".avi", "video/x-msvideo", ".mkv", "video/x-matroska", ".webm", "video/webm", ".mts", "video/mp2t"};
+                ".3gp", "video/3gpp", ".avi", "video/x-msvideo", ".mkv", "video/x-matroska", ".webm", "video/webm", ".mts", "video/mp2t",
+                ".jfif", "image/jpeg", ".jpe", "image/jpeg", ".cr2", "image/x-canon-cr2", ".cr3", "image/x-canon-cr3", ".nef", "image/x-nikon-nef",
+                ".arw", "image/x-sony-arw", ".orf", "image/x-olympus-orf", ".rw2", "image/x-panasonic-rw2", ".raf", "image/x-fuji-raf",
+                ".m2ts", "video/mp2t", ".mpg", "video/mpeg", ".mpeg", "video/mpeg", ".wmv", "video/x-ms-wmv", ".3g2", "video/3gpp2", ".mp", "video/mp4"};
         for (int i = 0; i < kv.length; i += 2) MIME.put(kv[i], kv[i + 1]);
     }
 
@@ -83,16 +89,18 @@ public final class TakeoutSidecar {
     }
 
     /** Herkent Takeout-paden in alle talen die Google gebruikt voor Foto's (PHOTOS_ROOT in takeout.ts). */
-    private static final Pattern PHOTOS_ROOT = Pattern.compile("(^|/)(Google Photos|Google Foto's|Google Fotos|Google Foto|Google Photos?)/", Pattern.CASE_INSENSITIVE);
-    /** Mappen die Google zelf aanmaakt per jaar — geen echt album. */
-    private static final Pattern YEAR_FOLDER = Pattern.compile("^(photos from|foto's van|fotos van|photos de|fotos von) \\d{4}$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SKIP_FOLDER = Pattern.compile("^(trash|prullenbak|archive|archief|bin)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ROOT_NAMES = Pattern.compile("^(google (photos|foto's)|takeout)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PHOTOS_ROOT = Pattern.compile("(^|/)(Google Photos?|Google Foto(?:['’_]?s)?)/", Pattern.CASE_INSENSITIVE);
+    /** Mappen die Google zelf aanmaakt per jaar: geen echt album. */
+    private static final Pattern YEAR_FOLDER = Pattern.compile("^(?:photos from|foto['’_]?s (?:van|uit)|photos de|fotos von|fotos aus) (\\d{4})$", Pattern.CASE_INSENSITIVE);
+    /** Wat je zelf hebt weggegooid komt niet terug. */
+    private static final Pattern TRASH_FOLDER = Pattern.compile("^(trash|prullenbak|bin|papierkorb|corbeille)$", Pattern.CASE_INSENSITIVE);
+    /** Het archief van Google: gewone foto's die je uit de tijdlijn had gehaald. Ze gaan mee, maar het is geen album. */
+    private static final Pattern NO_ALBUM = Pattern.compile("^(archive|archief|archiv|google (photos|foto['’_]?s)|takeout)$", Pattern.CASE_INSENSITIVE);
 
     /** Pad binnen "Google Foto's/" (bijv. "Vakantie Italië/IMG_1.jpg"), of null als het geen Foto's-bestand is. */
     public static String photosRel(String zipPath) {
         String name = zipPath.replace('\\', '/');
-        if (name.endsWith("/") || name.contains("..")) return null;
+        if (name.endsWith("/") || Arrays.asList(name.split("/")).contains("..")) return null;
         Matcher m = PHOTOS_ROOT.matcher(name);
         if (!m.find()) return null;
         return name.substring(m.end());
@@ -107,45 +115,89 @@ public final class TakeoutSidecar {
         return prev < 0 ? dir : dir.substring(prev + 1);
     }
 
-    /** Prullenbak en archief slaat de import over (zoals importTakeoutPhotos). */
-    public static boolean skipFolder(String folder) { return folder != null && SKIP_FOLDER.matcher(folder).matches(); }
+    /** Staat dit in de prullenbak van Google? (inPrullenbak in photos.ts) */
+    public static boolean inTrash(String rel) {
+        String[] d = rel.split("/");
+        for (int i = 0; i < d.length - 1; i++) if (TRASH_FOLDER.matcher(d[i]).matches()) return true;
+        return false;
+    }
 
     /** Albumnaam voor deze map, of null voor jaar-mappen en de hoofdmap. */
     public static String album(String folder) {
         if (folder == null || folder.isEmpty()) return null;
-        if (YEAR_FOLDER.matcher(folder).matches() || ROOT_NAMES.matcher(folder).matches()) return null;
+        if (YEAR_FOLDER.matcher(folder).matches() || NO_ALBUM.matcher(folder).matches()) return null;
         return folder;
     }
 
+    private static final Pattern NR = Pattern.compile("^(.*)\\((\\d+)\\)$");
     private static final Pattern DUP = Pattern.compile("^(.*)\\((\\d+)\\)(\\.[^.]+)$");
-    private static final Pattern EDITED = Pattern.compile("-(edited|bewerkt|bearbeitet|modifié)(?=\\.[^.]+$)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern TRUNC_SUFFIX = Pattern.compile("(\\(\\d+\\))?\\.json$");
+    private static final Pattern EDITED = Pattern.compile("-(edited|bewerkt|bearbeitet|modifié)(?=(\\(\\d+\\))?\\.[^.]+$)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern JSON_EXT = Pattern.compile("\\.json$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SUPPL = Pattern.compile("\\.s(u(p(p[a-z-]*)?)?)?$");
+    private static final Pattern EXT = Pattern.compile("\\.[^.]+$");
 
     /**
-     * Zoekt het JSON-bestand dat Google Takeout naast een foto zet (findSidecar in photos.ts): foto.jpg.json,
-     * foto.jpg.supplemental-metadata.json, afgekapte namen (max ~51 tekens), en "foto(1).jpg" ↔ "foto.jpg(1).json".
+     * Zoekt het JSON-bestand dat Google Takeout naast een foto zet, met dezelfde regels als sidecarZoeker in photos.ts: foto.jpg.json,
+     * foto.jpg.supplemental-metadata.json, afgekapte namen (max ~51 tekens), en bij "foto(1).jpg" het volgnummer achteraan:
+     * foto.jpg(1).json of foto.jpg.supplemental-metadata(1).json. Eén keer maken per map; zoeken gaat dan meteen.
      */
-    public static String find(String media, List<String> jsonsInDir) {
-        String name = baseName(media);
-        List<String> candidates = new ArrayList<>();
-        candidates.add(name);
-        Matcher dup = DUP.matcher(name);
-        if (dup.matches()) candidates.add(dup.group(1) + dup.group(3) + "(" + dup.group(2) + ")");
-        String edited = EDITED.matcher(name).replaceAll("");
-        if (!edited.equals(name)) candidates.add(edited);
+    public static final class Finder {
+        private final Map<String, String> stems = new HashMap<>(), photos = new HashMap<>();
 
-        for (String c : candidates) {
-            for (String j : jsonsInDir) if (j.equals(c + ".json") || j.startsWith(c + ".supplemental") || j.startsWith(c + ".suppl")) return j;
-            String longName = c + ".supplemental-metadata";
+        public Finder(Iterable<String> jsonsInDir) {
             for (String j : jsonsInDir) {
-                String stem = TRUNC_SUFFIX.matcher(j).replaceAll("");
-                if (stem.length() >= 30 && longName.startsWith(stem)) return j;
+                String whole = JSON_EXT.matcher(j).replaceFirst("");
+                Matcher m = NR.matcher(whole);
+                boolean nr = m.matches();
+                stems.put(key(whole, ""), j);
+                if (nr) stems.putIfAbsent(key(m.group(1), m.group(2)), j);
+                // "IMG_9.HEIC.supplemental-metadata.json" is ook van het filmpje IMG_9.MP4 (bewegende foto).
+                String of = SUPPL.matcher(nr ? m.group(1) : whole).replaceFirst("");
+                if (isMedia(of)) photos.put(key(of.substring(0, of.length() - ext(of).length()), nr ? m.group(2) : ""), j);
             }
-            int dot = c.lastIndexOf('.');
-            String noExt = (dot < 0 ? c : c.substring(0, dot)) + ".json";
-            for (String j : jsonsInDir) if (j.equals(noExt)) return j;
         }
-        return null;
+
+        private static String key(String s, String n) { return s + '\0' + n; }
+
+        public String find(String media) {
+            String name = baseName(media);
+            List<String[]> candidates = new ArrayList<>();
+            for (String c : new LinkedHashSet<>(Arrays.asList(name, EDITED.matcher(name).replaceFirst("")))) {
+                candidates.add(new String[] {c, ""});
+                Matcher dup = DUP.matcher(c);
+                if (dup.matches()) candidates.add(new String[] {dup.group(1) + dup.group(3), dup.group(2)});
+            }
+            for (String[] k : candidates) {
+                String c = k[0], n = k[1], longName = c + ".supplemental-metadata", exact = stems.get(key(c, n));
+                if (exact != null) return exact;
+                // Afgekapt: korter dan de naam zelf alleen als die al lang was.
+                for (int l = longName.length(); l >= Math.min(30, c.length() + 1); l--) {
+                    String j = stems.get(key(longName.substring(0, l), n));
+                    if (j != null) return j;
+                }
+                String bare = stems.get(key(EXT.matcher(c).replaceFirst(""), n));
+                if (bare != null) return bare;
+            }
+            if (isVideo(name)) for (String[] k : candidates) {
+                String j = photos.get(key(EXT.matcher(k[0]).replaceFirst(""), k[1]));
+                if (j != null) return j;
+            }
+            return null;
+        }
+    }
+
+    public static String find(String media, List<String> jsonsInDir) { return new Finder(jsonsInDir).find(media); }
+
+    private static final Pattern META_NAME = Pattern.compile("^meta.*", Pattern.CASE_INSENSITIVE);
+
+    /** De echte naam van het album uit metadata.json (de map is ingekort en mist leestekens), of null als dit geen albumbestand is. */
+    public static String albumTitle(String rel, String json) {
+        if (!META_NAME.matcher(baseName(rel)).matches()) return null;
+        Map<String, Object> j;
+        try { j = Json.asMap(Json.parse(json)); } catch (RuntimeException e) { return null; }
+        if (j == null || Json.truthy(j.get("photoTakenTime")) || !(j.get("title") instanceof String)) return null;
+        String t = ((String) j.get("title")).trim();
+        return t.isEmpty() ? null : t;
     }
 
     /** Leest het JSON-bestand; null als het geen geldige JSON is. */

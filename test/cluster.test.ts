@@ -66,6 +66,20 @@ async function findLeader(h: Harness, token: string): Promise<NodeRow> {
   }, 30_000);
 }
 
+/**
+ * Een wijziging sturen zoals een toestel dat doet: zegt de cloud "nog niet bevestigd", dan hetzelfde verzoek met hetzelfde nummer opnieuw
+ * (api() onthoudt het nummer, dus hij gebeurt maar één keer). Elk ander antwoord telt meteen. De oorzaak uit het logboek komt in de uitvoer.
+ */
+async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body: unknown) {
+  return waitFor(`bevestiging van ${pad}`, async () => {
+    const r = await api(n.api_url, pad, { method: "POST", token, body });
+    if (!r.json?.uncertain) return r;
+    const log = path.join(path.dirname(nodeDirs(h)[n.id]), "node.log");
+    console.log(`${pad}: opnieuw sturen.`, fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter((l) => l.includes("[bevestigen]")).slice(-3).join(" | ") : "");
+    return null;
+  }, 20_000);
+}
+
 test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, back-up, slapen en wekken", { skip: process.env.SKIP_CLUSTER === "1", timeout: 600_000 }, async (t) => {
   const h = await startFirstNode(base, { autoReplaceAfterMin: 0.4 });
   let token = "";
@@ -280,7 +294,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.equal(ph.reason, "in prullenbak");
     const thumb = await fetch(`${leader.api_url}/api/timemachine/${prev.id}/photos/${photo.id}/thumb`, { headers: { authorization: `Bearer ${token}` } });
     assert.equal(thumb.status, 200);
-    const r = await api(leader.api_url, "/api/timemachine/restore", { method: "POST", token, body: { id: prev.id, events: [ev.uid], photos: [ph.id], files: [up[0].id] } });
+    const r = await bevestigd(h, leader, "/api/timemachine/restore", token, { id: prev.id, events: [ev.uid], photos: [ph.id], files: [up[0].id] });
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(r.json.restored, { messages: 0, events: 1, photos: 1, files: 1 });
     const top = (await api(leader.api_url, "/api/bestanden", { token })).json.items;
@@ -294,7 +308,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("10b. verhuizen van de leider zelf: overdracht, nieuwe node, oude weg — zonder dataverlies", async () => {
     const leader = await findLeader(h, token);
-    const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "move", params: { nodeId: leader.id, to: { provider: "local", region: "ams", size: "s", country: "NL" } } } });
+    const r = await bevestigd(h, leader, "/api/cluster/jobs", token, { type: "move", params: { nodeId: leader.id, to: { provider: "local", region: "ams", size: "s", country: "NL" } } });
     assert.equal(r.status, 200, r.text);
     await waitFor("oude leider weg", () => !alive(pidOf(h, leader.id)), 90_000, 500);
     const nl = await findLeader(h, token);

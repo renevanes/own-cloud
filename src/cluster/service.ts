@@ -219,6 +219,7 @@ export class ClusterService {
     if (!this.raft.isLeader()) return false;
     const seq = lastSeq(this.db);
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
+    let waarom = "duurde te lang";
     const persist = async () => {
       const peers = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id);
       const peerDurable = peers.length > 0 && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750));
@@ -226,7 +227,7 @@ export class ClusterService {
       for (const rel of pending) {
         if (this.safeBlobs.has(rel)) continue;
         const abs = path.join(this.dataDir, rel);
-        if (!(await pakUit(abs))) return false;
+        if (!(await pakUit(abs))) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
         let copied = false;
         for (const store of this.stores) {
           try {
@@ -247,13 +248,14 @@ export class ClusterService {
             if (ok) return true;
           } catch { /* another data peer may be reachable */ }
         }
+        waarom = "een bestand kon nergens naartoe";
         return false;
       }
       if (!peerDurable) {
         // Eén veilige kopie is genoeg voor de bevestiging; de andere opslag volgt in de hoofdlus.
         await this.uploadSegments(seq);
         const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
-        if (!store) return false;
+        if (!store) { waarom = "geen reserve en geen opslag is bij"; return false; }
         if (!(await listChain(store)).snapshots.length) await this.snapshot([store]);
         return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
       }
@@ -262,6 +264,8 @@ export class ClusterService {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const ok = await Promise.race([persist(), new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); })]);
+      // Alleen de oorzaak, nooit wat er gewijzigd werd: zonder dit is achteraf niet te zien waarom iemand het opnieuw moest proberen.
+      if (!ok || !this.raft.isLeader()) console.warn(`[bevestigen] nog niet bevestigd: ${ok ? "niet meer de leider" : waarom} (wijziging ${seq}, ${pending.length} bestanden wachten)`);
       return ok && this.raft.isLeader();
     } finally { if (timer) clearTimeout(timer); }
   }

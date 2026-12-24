@@ -3,13 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import sharp from "sharp";
 import exifr from "exifr";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { blobWritten, relData } from "../blobs.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
+import { mini } from "./beeld.js";
 
 const run = promisify(execFile);
 
@@ -51,29 +51,17 @@ async function hasFfmpeg() {
 
 async function makeThumb(src: string, dest: string, isVideo: boolean): Promise<{ ok: boolean; width?: number; height?: number }> {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  let tmp: string | undefined;
+  const frame = dest + ".frame.jpg";
   try {
-    let input = src;
-    if (isVideo || [".heic", ".heif", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf"].includes(path.extname(src).toLowerCase())) {
-      // Video's (en HEIC/DNG die sharp vaak niet kan lezen) via ffmpeg naar een tijdelijk frame.
-      if (!(await hasFfmpeg())) {
-        if (isVideo) return { ok: false };
-      } else {
-        tmp = dest + ".frame.jpg";
-        await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...(isVideo ? ["-ss", "1"] : []), "-i", src, "-threads", "1", "-frames:v", "1", tmp], { timeout: 120_000 }).catch(() =>
-          run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", "-i", src, "-threads", "1", "-frames:v", "1", tmp!], { timeout: 120_000 }));
-        input = tmp;
-      }
-    }
-    const img = sharp(input, { failOn: "none" }).rotate();
-    const meta = await sharp(input, { failOn: "none" }).metadata();
-    await img.resize({ width: 480, height: 480, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toFile(dest);
-    if (tmp) fs.rmSync(tmp, { force: true });
-    const swap = (meta.orientation ?? 1) >= 5;
-    return { ok: true, width: swap ? meta.height : meta.width, height: swap ? meta.width : meta.height };
+    if (!isVideo) return { ok: true, ...(await mini(src, dest)) };
+    if (!(await hasFfmpeg())) return { ok: false };
+    // Na één seconde is er meestal meer te zien dan op het eerste beeld; een kortere video heeft daar niets.
+    for (const begin of [["-ss", "1"], []]) if (!fs.existsSync(frame))
+      await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...begin, "-i", src, "-threads", "1", "-frames:v", "1", frame], { timeout: 120_000 }).catch(() => {});
+    return { ok: true, ...(await mini(frame, dest)) };
   } catch {
     return { ok: false };
-  } finally { if (tmp) fs.rmSync(tmp, { force: true }); }
+  } finally { fs.rmSync(frame, { force: true }); }
 }
 
 export interface PhotoMeta {

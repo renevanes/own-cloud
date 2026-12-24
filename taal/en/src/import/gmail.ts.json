@@ -1,5 +1,10 @@
 {
  "postvak in": "postvak in",
  "met ster": "met ster",
- "Dit is geen mbox-bestand": "This is not an mbox file"
+ "Dit is geen mbox-bestand": "This is not an mbox file",
+ "Subject": "Subject",
+ "From": "From",
+ "Date": "Date",
+ "Mail \"{0}\" van {1}{2}": "Mail \"{0}\" from {1}{2}",
+ "{0}: te groot": "{0}: too large"
 }

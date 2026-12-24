@@ -741,13 +741,14 @@ async function verversFotos() {
 function showPhoto(i) {
   if (i < 0 || i >= ph.lijst.length) return;
   ph.index = i;
-  const p = ph.lijst[i], src = `/api/photos/${p.id}/original`;
-  $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
+  const p = ph.lijst[i];
+  features.fotokijker.toon(ph.lijst, i);
   features.photos.annotate(p);
+  $("#pvBewerk").hidden = !!p.is_video;
   $("#pvAlbum").hidden = ph.lijst === ph.items && ph.album?.role === "read";
   $("#pvInfo").textContent = (phoneScreen() ? [new Date(p.taken_at).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }), p.description] : [fmtFull(p.taken_at), p.camera, p.description]).filter(Boolean).join(" · ");
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
-  $("#pvDownload").href = src + "?download=1";
+  $("#pvDownload").href = `/api/photos/${p.id}/download`;
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
   if (ph.lijst === ph.items && i > ph.items.length - 10) loadPhotos();
 }
@@ -796,9 +797,10 @@ $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
 $("#pvNext").onclick = () => showPhoto(ph.index + 1);
 $("#pvClose").onclick = () => $("#photoDlg").close();
 $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
+$("#pvBewerk").onclick = () => features.fotobewerken.open(ph.lijst[ph.index], () => { showPhoto(ph.index); tekenFotos(); });
 $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
-  if (!confirm("Deze foto definitief verwijderen?")) return;
+  if (!confirm("Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.")) return;
   const p = ph.lijst[ph.index];
   await api("/api/photos/" + p.id, { method: "DELETE" });
   $("#photoDlg").close();
@@ -1580,6 +1582,7 @@ function pollImport() {
 function renderImport(st) {
   const p = st.progress, el = $("#importProgress");
   if (!p) return;
+  const open = !!el.querySelector(".import-mis[open]");
   el.hidden = false;
   const phase = st.error ? `Gestopt: ${st.error}` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
@@ -1587,8 +1590,10 @@ function renderImport(st) {
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>
     <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div>${p.contacts ? `
     <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}</div>
+    ${p.mislukt?.length ? `<details class="import-mis"><summary>${esc(p.mislukt.length === 1 ? "1 onderdeel ging niet mee" : `${p.mislukt.length} onderdelen gingen niet mee`)}</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
+  if (open) el.querySelector(".import-mis")?.setAttribute("open", "");
   el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });
   if (st.running && !importTimer) pollImport();
 }

@@ -52,7 +52,7 @@ async function meetGegevens(now: number) {
     if (st.nlink > 1) { if (gezien.has(st.ino)) { gespaard += opSchijf(st); return; } gezien.add(st.ino); }
     const naam = path.relative(config.dataDir, f).split(path.sep).join("/"), ingepakt = /^(mail|files)\/.*\.gz$/.test(naam), rel = ingepakt ? naam.slice(0, -3) : naam, bytes = opSchijf(st), kop = rel.split("/")[0];
     const id: Onderdeel | null = kop === "mail" ? "mail" : kop === "photos" ? "fotos" : kop === "files" ? "bestanden" : kop === "import" ? "import" : kop === "ai-modellen" ? "assistent"
-      : kop.startsWith("eigen-cloud.sqlite") ? "database" : kop === "orphans" ? "oud" : kop === "tmp" || kop === "spool" || kop.startsWith(".smtp-") ? "tijdelijk" : null;
+      : kop.startsWith("eigen-cloud.sqlite") ? "database" : kop === "orphans" ? "oud" : kop === "tmp" || kop === "voorbeeld" || kop === "spool" || kop.startsWith(".smtp-") ? "tijdelijk" : null;
     if (!id) return; // instellingen van de server: een paar kB, telt mee bij het systeem
     // Pas na een dag een rest: een bestand staat altijd even eerder op de schijf dan in de database.
     const jong = Math.max(st.mtimeMs, st.ctimeMs) >= now - DAG;

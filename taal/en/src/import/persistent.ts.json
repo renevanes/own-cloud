@@ -19,5 +19,6 @@
  "Upload eerst je bestanden helemaal": "Finish uploading your files first",
  "Niet gevonden": "Not found",
  "Deze import kan niet worden hervat": "This import cannot be resumed",
- "Upload de ontbrekende bestanden en begin een nieuwe import": "Upload the missing files and start a new import"
+ "Upload de ontbrekende bestanden en begin een nieuwe import": "Upload the missing files and start a new import",
+ "De import is klaar, maar {0} dingen gingen niet mee. Kijk bij Importeren welke.": "The import is done, but {0} items were left out. See Import for which ones."
 }
