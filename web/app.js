@@ -601,7 +601,7 @@ async function showGuests(id, readOnly) {
   gasten.list = r.guests; f.disabled = false; f.value = r.guests.map((g) => (g.name ? `${g.name.replace(/[,<>]/g, " ")} <${g.address}>` : g.address)).join(", ");
   state.hidden = !r.guests.length; state.textContent = r.guests.map((g) => `${g.name || g.address}: ${g.sent ? GAST[g.status] : "niet uitgenodigd"}`).join(" · ");
 }
-suggestAddresses($("#eventForm").elements.guests, { api, esc });
+suggestAddresses($("#eventForm").elements.guests, { api });
 /** Na het opslaan: de gasten krijgen een uitnodiging of horen wat er veranderde. */
 async function saveGuests(id, wanted) {
   if (!wanted.length && !gasten.list.length) return;
