@@ -4,12 +4,17 @@
  "De betaling is niet gelukt. Bestel opnieuw om het nog eens te proberen.": "The payment did not succeed. Order again to retry.",
  "De maandelijkse incasso is niet gelukt": "The monthly direct debit did not succeed",
  "Je betaling voor Eigen Cloud is niet gelukt": "Your payment for Eigen Cloud did not succeed",
- "Hallo,\n\nDe maandelijkse incasso voor {0} is niet gelukt. Je cloud blijft gewoon werken.\n\nJe kunt het bedrag zelf betalen in de app, onder Abonnement. Daar kun je ook je betaalmethode wijzigen. Lukt dat niet? Neem dan contact met ons op.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nThe monthly direct debit for {0} did not succeed. Your cloud simply keeps working.\n\nYou can pay the amount yourself in the app, under Subscription. You can also change your payment method there. Does that not work? Then please contact us.\n\nKind regards,\nEigen Cloud Service",
- "Incasso mislukt: {0}": "Direct debit failed: {0}",
  "Betaling {0} ({1}) voor bestelling {2} ({3}, {4}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten {5}": "Payment {0} ({1}) for order {2} ({3}, {4}).\nSuspend after the waiting period: npm run dienst:cli -- opschorten {5}",
  "Betaalmethode wijzigen mislukt: {0}": "Changing payment method failed: {0}",
  "Machtiging {0} (betaling {1}) kon niet aan abonnement {2} worden gekoppeld:\n{3}": "Mandate {0} (payment {1}) could not be linked to subscription {2}:\n{3}",
  "Betaalmethode gewijzigd: we storten de cent terug": "Payment method changed: we are refunding the cent",
  "Je betaalmethode is gewijzigd": "Your payment method has been changed",
- "Hallo,\n\nJe betaalmethode voor {0} is gewijzigd. De volgende maandelijkse betaling gaat via je nieuwe betaalmethode.\n\nDe € 0,01 van de controlebetaling storten we terug.\n\nHeb je dit niet zelf gedaan? Neem dan meteen contact met ons op.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour payment method for {0} has been changed. The next monthly payment uses your new payment method.\n\nWe will refund the € 0.01 of the verification payment.\n\nWasn't this you? Then contact us right away.\n\nKind regards,\nEigen Cloud Service"
+ "Hallo,\n\nJe betaalmethode voor {0} is gewijzigd. De volgende maandelijkse betaling gaat via je nieuwe betaalmethode.\n\nDe € 0,01 van de controlebetaling storten we terug.\n\nHeb je dit niet zelf gedaan? Neem dan meteen contact met ons op.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour payment method for {0} has been changed. The next monthly payment uses your new payment method.\n\nWe will refund the € 0.01 of the verification payment.\n\nWasn't this you? Then contact us right away.\n\nKind regards,\nEigen Cloud Service",
+ "Een betaling is teruggeboekt": "A payment was reversed",
+ "Je kunt het bedrag zelf betalen in de app, onder Abonnement. Daar kun je ook je betaalmethode wijzigen. Lukt dat niet? Neem dan contact met ons op.": "You can pay the amount yourself in the app, under Subscription. You can also change your payment method there. Doesn't it work? Then contact us.",
+ "Je betaling voor Eigen Cloud is teruggeboekt": "Your payment for Eigen Cloud was reversed",
+ "Hallo,\n\nEen betaling voor {0} is teruggeboekt. Je cloud blijft gewoon werken.\n\n{1}\n\nWilde je stoppen? Zeg dan op in de app, onder Abonnement.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nA payment for {0} was reversed. Your cloud keeps working.\n\n{1}\n\nDid you want to stop? Then cancel in the app, under Subscription.\n\nKind regards,\nEigen Cloud Dienst",
+ "Hallo,\n\nDe maandelijkse incasso voor {0} is niet gelukt. Je cloud blijft gewoon werken.\n\n{1}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nThe monthly direct debit for {0} failed. Your cloud keeps working.\n\n{1}\n\nKind regards,\nEigen Cloud Dienst",
+ "Betaling teruggeboekt": "Payment reversed",
+ "Incasso mislukt": "Direct debit failed"
 }

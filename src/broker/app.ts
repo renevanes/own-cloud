@@ -19,6 +19,7 @@ import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
 import { bestellenOpen, bestelSlot } from "./gereed.js";
+import { nazorg } from "./nazorg.js";
 import { herroep, herroepingenBij } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
@@ -601,6 +602,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       const noSub = db.prepare("SELECT id FROM orders WHERE paid_at IS NOT NULL AND mollie_subscription_id IS NULL AND status NOT IN ('cancelled','awaiting_payment')").all() as { id: string }[];
       for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
       await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
+      await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
       await provisionDue(ctx);
       await checkHealth(ctx).catch((e) => console.error(`[dienst] gezondheid: ${(e as Error).message}`));
     } finally { looping = false; }

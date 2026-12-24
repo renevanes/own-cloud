@@ -99,6 +99,7 @@ export function fakeUpstream() {
         const x = { resource: "refund", id: id("re_"), paymentId: m[1], status: "pending", amount: c.body.amount, description: c.body.description };
         st.mollie.refunds.push(x); return [201, x];
       }
+      if (c.method === "GET" && (m = /^\/payments\/([^/]+)\/refunds\/([^/]+)$/.exec(q))) { const x = st.mollie.refunds.find((r) => r.id === m![2] && r.paymentId === m![1]); return x ? [200, x] : [404, { title: "Not Found" }]; }
     }
     // Openprovider
     if (p.startsWith("/op/")) {
