@@ -62,7 +62,7 @@ export function createBewerken({ api, esc, viewer, sluit, klaar }) {
   function vraag(kop, uitleg, knoppen) {
     return new Promise((ok) => {
       const d = document.createElement("dialog"); d.className = "dlg bewerk-vraag"; d.innerHTML = `<h3>${esc(kop)}</h3><p>${esc(uitleg)}</p><div class="bewerk-knoppen">${knoppen.map(([v, t, k]) => `<button type="button" class="${k}" data-v="${v}">${esc(t)}</button>`).join("")}</div>`;
-      document.body.append(d); d.showModal(); d.onclick = (e) => { const v = e.target.dataset?.v; if (v !== undefined) d.close(v); }; d.addEventListener("close", () => { d.remove(); ok(d.returnValue || null); });
+      document.body.append(d); d.showModal(); d.onclick = (e) => { const v = e.target.dataset?.v; if (v === undefined) return; ok(v || null); d.close(); }; d.addEventListener("close", () => { d.remove(); ok(null); });
     });
   }
   async function kopie(mijn, b) {
