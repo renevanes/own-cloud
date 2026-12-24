@@ -14,10 +14,11 @@ import { object, string } from "../apiContract.js";
 import { isShared } from "../bestanden/delen.js";
 import { blocked, destroy, fail, getFile, pathOf, trash } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
-import { db } from "../db.js";
+import { db, setSetting } from "../db.js";
 import { wisBerichten } from "../mail/store.js";
 import { allePostvakken, mijnPostvakken } from "../postvakken/toegang.js";
 import { listUsers, OWNER_ID, removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
+import { VEEG } from "./inpakken.js";
 import { oudeDatabases, schijf, vergeet, wisResten } from "./schijf.js";
 
 const vraag = (n: number) => Array(n).fill("?").join(",");
@@ -112,7 +113,7 @@ export function opslagRoutes(app: FastifyInstance) {
   }, async (req) => {
     const me = uid(req), { wat } = req.body;
     if (ALLEEN_EIGENAAR.includes(wat) && !eigenaar(req)) throw fail(403, "Dit kan alleen de eigenaar");
-    if (wat === "resten") return { ok: true, bytes: await wisResten() };
+    if (wat === "resten") { const bytes = await wisResten(); setSetting(VEEG, String(Date.now())); return { ok: true, bytes }; } // de andere servers vegen daarna hun eigen schijf
     if (wat === "oud") { const l = oudeDatabases(); for (const o of l) fs.rmSync(o.map, { recursive: true, force: true }); vergeet(); return { ok: true, bytes: l.reduce((n, o) => n + o.bytes, 0) }; }
     const bytes = vanPersoon(me).opruimen.find((o) => o.id === wat)!.bytes;
     if (wat === "bestandenprullenbak") destroy(db.prepare("SELECT id FROM files WHERE user_id = ? AND trash_root = id").pluck().all(me) as number[]);

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
 import { db, getSetting } from "./db.js";
+import { wisHier } from "./ingepakt.js";
 import { ownAddress } from "./mail/send.js";
 import { runtime } from "./cluster/runtime.js";
 
@@ -230,7 +231,7 @@ export function removeUnreferencedFiles(rels: string[]) {
     !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);
   for (const p of new Set(rels)) {
     if (!p || path.isAbsolute(p) || p.includes("..") || used(p)) continue;
-    fs.rmSync(path.join(config.dataDir, p), { force: true });
+    wisHier(path.join(config.dataDir, p));
   }
 }
 

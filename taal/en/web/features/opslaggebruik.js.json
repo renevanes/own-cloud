@@ -46,7 +46,6 @@
  "Op de server staat dezelfde inhoud maar één keer. Weggooien geeft dus vooral overzicht en ruimte in je limiet.": "The server stores the same content only once. Throwing duplicates away mainly gives you a better overview and room in your limit.",
  "Je hebt nog niets bewaard.": "You haven't stored anything yet.",
  "Weggooien: {0}": "Throw away: {0}",
- "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.": "This is on your server's disk. The percentage is the share of what is in use.",
  "Wat jij bewaart": "What you keep",
  "Een limiet stel je in bij <a>Gebruikers</a>.": "Set a limit under <a>Users</a>.",
  "Dubbele bestanden": "Duplicate files",
@@ -55,5 +54,7 @@
  "Eén dubbel bestand ligt in de prullenbak.": "One duplicate file is in the trash.",
  "{0} dubbele bestanden liggen in de prullenbak.": "{0} duplicate files are in the trash.",
  "Ligt in de prullenbak.": "It's in the trash.",
- "Bezig met meten…": "Measuring…"
+ "Bezig met meten…": "Measuring…",
+ "Je cloud pakt oude mail en documenten vanzelf in. Dat scheelt nu {0}.": "Your cloud packs old mail and documents by itself. That now saves {0}.",
+ "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0}": "This is on your server's disk. The percentage is the share of what is in use.{0}"
 }

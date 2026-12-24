@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import type { ImapFlow } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
 import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
@@ -6,7 +5,7 @@ import { PROEF_UITLEG, proefHoudtMailTegen } from "../mail/bereik.js";
 import { mailSettings } from "../mail/send.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { importIcs } from "../calendar/ics.js";
-import { ensureLocal } from "../blobs.js";
+import { leesLokaal } from "../blobs.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 
@@ -231,10 +230,10 @@ async function pushMail(client: ImapFlow, cfg: ReturnType<typeof gmailConfig>, s
       // Al in Gmail (bijv. na een leiderwissel of een eerdere poging)? Dan niet nog eens.
       const exists = r.message_id && ((all && (await hasMessageId(client, all.path, r.message_id))) || (await hasMessageId(client, target, r.message_id)));
       if (!exists) {
-        const file = r.raw_path ? await ensureLocal(r.raw_path) : null;
+        const file = r.raw_path ? await leesLokaal(r.raw_path) : null;
         if (!file) throw new Error(`Origineel van bericht ${r.id} is (nog) niet beschikbaar`);
         const flags = [...(r.is_read ? ["\\Seen"] : []), ...(r.is_starred ? ["\\Flagged"] : [])];
-        const res = await client.append(target, fs.readFileSync(file), flags, new Date(r.date));
+        const res = await client.append(target, file, flags, new Date(r.date));
         if (target === "INBOX" && res && res.uid && client.capabilities.has("X-GM-EXT-1")) {
           const lock = await client.getMailboxLock("INBOX");
           try { await client.messageFlagsAdd(String(res.uid), [LABEL], { uid: true, useLabels: true }); } catch { /* label is bijzaak */ } finally { lock.release(); }

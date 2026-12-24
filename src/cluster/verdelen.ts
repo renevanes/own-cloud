@@ -8,6 +8,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { kijkHier, staatHier, wisHier } from "../ingepakt.js";
 import { encryptedSize } from "./crypto.js";
 import { SERVER_MIN, TEMPO, doetMee, klasse, magVanServer, telOp, teVerplaatsen, type Laag, type Lijsten, type Tempo } from "./lagen.js";
 import type { ClusterService } from "./service.js";
@@ -38,7 +39,7 @@ export class Elders {
   /** Bijwerken; wat intussen terug is op de schijf of niet meer bestaat, gaat van de lijst. */
   bewaar(erbij: string[], bestaat?: (rel: string) => boolean) {
     for (const r of erbij) this.set.add(r);
-    for (const r of this.set) if ((bestaat && !bestaat(r)) || fs.existsSync(path.join(this.dataDir, r))) this.set.delete(r);
+    for (const r of this.set) if ((bestaat && !bestaat(r)) || staatHier(path.join(this.dataDir, r))) this.set.delete(r);
     const tmp = `${this.file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify([...this.set]));
     fs.renameSync(tmp, this.file);
@@ -64,12 +65,12 @@ export async function lijsten(svc: ClusterService): Promise<Lijsten> {
 /** Maakt ruimte op de schijf van deze server. Geeft terug hoeveel bestanden er weg zijn. */
 export function vanServer(svc: ClusterService, t: Tempo, l: Lijsten, nu: number): number {
   const wacht = new Set(svc.db!.prepare("SELECT rel FROM blob_queue").pluck().all() as string[]);
-  const kan: { rel: string; abs: string; size: number; op: number }[] = [];
+  const kan: { rel: string; abs: string; size: number; /** Zoveel ruimte komt er vrij. */ vrij: number; op: number }[] = [];
   for (const rel of new Set(svc.referencedBlobs())) {
     if (!doetMee(rel) || wacht.has(rel)) continue;
     const abs = path.join(svc.dataDir, rel);
-    const st = fs.statSync(abs, { throwIfNoEntry: false });
-    if (st && st.size >= SERVER_MIN) kan.push({ rel, abs, size: st.size, op: Math.max(st.atimeMs, st.mtimeMs) });
+    const h = kijkHier(abs);
+    if (h && h.size >= SERVER_MIN) kan.push({ rel, abs, size: h.size, vrij: h.st.nlink > 1 ? 0 : h.st.size, op: Math.max(h.st.atimeMs, h.st.mtimeMs) });
   }
   const ruimte = schijf(svc.dataDir), weg: string[] = [];
   let tekort = ruimte ? ruimte.totaal * KRAP - ruimte.vrij : 0;
@@ -78,10 +79,10 @@ export function vanServer(svc: ClusterService, t: Tempo, l: Lijsten, nu: number)
     if (!oud && !krap) break;
     if (!magVanServer(l, b.rel, encryptedSize(b.size))) continue;
     // Net nog geopend? Dan blijft hij.
-    if (Math.max(fs.statSync(b.abs, { throwIfNoEntry: false })?.atimeMs ?? Infinity, b.op) !== b.op) continue;
-    fs.rmSync(b.abs, { force: true });
+    if (Math.max(kijkHier(b.abs)?.st.atimeMs ?? Infinity, b.op) !== b.op) continue;
+    wisHier(b.abs);
     weg.push(b.rel);
-    tekort -= b.size;
+    tekort -= b.vrij;
   }
   return weg.length ? (svc.elders.bewaar(weg), weg.length) : 0;
 }
@@ -91,7 +92,7 @@ async function inOpslag(svc: ClusterService, t: Tempo | null, l: Lijsten, nu: nu
   let meer = false;
   for (const s of svc.stores) {
     if (!s.zetKlasse || !s.versiebeheer || s.purpose !== "replica") continue;
-    const gebruikt = (rel: string) => { const st = fs.statSync(path.join(svc.dataDir, rel), { throwIfNoEntry: false }); return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
+    const gebruikt = (rel: string) => { const st = kijkHier(path.join(svc.dataDir, rel))?.st; return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
     const werk = teVerplaatsen(t, s.config, l, gebruikt, nu);
     if (!werk.length || await s.versiebeheer().catch(() => true)) continue;
     let n = 0, fouten = 0;

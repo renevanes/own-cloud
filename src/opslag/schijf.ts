@@ -6,11 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { staatHier } from "../ingepakt.js";
 import { removeUnreferencedFiles } from "../users.js";
 
 export const ONDERDELEN = ["mail", "fotos", "videos", "bestanden", "kluis", "database", "app", "assistent", "import", "tijdelijk", "resten", "oud", "systeem"] as const;
 export type Onderdeel = (typeof ONDERDELEN)[number];
-export interface Schijf { totaal: number; vrij: number; gebruikt: number; delen: { id: Onderdeel; bytes: number; aantal: number }[]; gemeten: number }
+export interface Schijf { totaal: number; vrij: number; gebruikt: number; delen: { id: Onderdeel; bytes: number; aantal: number }[]; gemeten: number; /** Zoveel scheelt inpakken, en dubbele inhoud maar één keer bewaren. */ gespaard: number }
 
 const DAG = 864e5, OUD_NA = 30 * DAG;
 /** Alleen namen die de cloud zelf aan de inhoud geeft (SHA-256): al het andere laten we met rust. */
@@ -31,38 +32,40 @@ export async function loop(dir: string, zie: (file: string, st: fs.Stats) => voi
 }
 const opSchijf = (st: fs.Stats) => (st.blocks ?? 0) * 512;
 
-/** Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. */
-function inGebruik(): Set<string> {
-  const uit = new Set<string>();
-  const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel FROM blob_queue" : "";
-  for (const p of db.prepare(`SELECT raw_path AS p FROM messages WHERE raw_path IS NOT NULL UNION ALL SELECT path FROM attachments
-    UNION ALL SELECT path FROM photos UNION ALL SELECT thumb_path FROM photos WHERE thumb_path IS NOT NULL
-    UNION ALL SELECT raw_path FROM mail_outbox UNION ALL SELECT path FROM import_chunks UNION ALL SELECT path FROM kluis_delen
-    UNION ALL SELECT path FROM files WHERE path IS NOT NULL${wachtrij}`).pluck().iterate() as Iterable<string>) uit.add(p);
+/** Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. */
+function inGebruik(): Map<string, number> {
+  const uit = new Map<string, number>();
+  const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel, 0 FROM blob_queue" : "";
+  for (const { p, n } of db.prepare(`SELECT raw_path AS p, size AS n FROM messages WHERE raw_path IS NOT NULL UNION ALL SELECT path, size FROM attachments
+    UNION ALL SELECT path, 0 FROM photos UNION ALL SELECT thumb_path, 0 FROM photos WHERE thumb_path IS NOT NULL
+    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen
+    UNION ALL SELECT path, size FROM files WHERE path IS NOT NULL${wachtrij}`).iterate() as Iterable<{ p: string; n: number | null }>) if (n || !uit.has(p)) uit.set(p, n ?? 0);
   return uit;
 }
 
-interface Rest { rel: string; bytes: number }
+interface Rest { rel: string; bytes: number; ingepakt: boolean; jong: boolean }
 async function meetGegevens(now: number) {
-  const som = new Map<Onderdeel, { bytes: number; aantal: number }>(), resten: Rest[] = [], gezien = new Set<number>(), los: (Rest & { id: Onderdeel })[] = [];
+  const som = new Map<Onderdeel, { bytes: number; aantal: number }>(), resten: Rest[] = [], gezien = new Set<number>(), los: (Rest & { id: Onderdeel })[] = []; let gespaard = 0;
   const tel = (id: Onderdeel, bytes: number) => { const s = som.get(id) ?? { bytes: 0, aantal: 0 }; s.bytes += bytes; s.aantal++; som.set(id, s); };
   await loop(config.dataDir, (f, st) => {
     // Eén bestand onder twee namen neemt maar één keer ruimte in.
-    if (st.nlink > 1) { if (gezien.has(st.ino)) return; gezien.add(st.ino); }
-    const rel = path.relative(config.dataDir, f).split(path.sep).join("/"), bytes = opSchijf(st), kop = rel.split("/")[0];
+    if (st.nlink > 1) { if (gezien.has(st.ino)) { gespaard += opSchijf(st); return; } gezien.add(st.ino); }
+    const naam = path.relative(config.dataDir, f).split(path.sep).join("/"), ingepakt = /^(mail|files)\/.*\.gz$/.test(naam), rel = ingepakt ? naam.slice(0, -3) : naam, bytes = opSchijf(st), kop = rel.split("/")[0];
     const id: Onderdeel | null = kop === "mail" ? "mail" : kop === "photos" ? "fotos" : kop === "files" ? "bestanden" : kop === "import" ? "import" : kop === "ai-modellen" ? "assistent"
       : kop.startsWith("eigen-cloud.sqlite") ? "database" : kop === "orphans" ? "oud" : kop === "tmp" || kop === "spool" || kop.startsWith(".smtp-") ? "tijdelijk" : null;
     if (!id) return; // instellingen van de server: een paar kB, telt mee bij het systeem
     // Pas na een dag een rest: een bestand staat altijd even eerder op de schijf dan in de database.
-    if (INHOUD.test(rel) && Math.max(st.mtimeMs, st.ctimeMs) < now - DAG) los.push({ rel, bytes, id }); else tel(id, bytes);
+    const jong = Math.max(st.mtimeMs, st.ctimeMs) >= now - DAG;
+    if (INHOUD.test(rel) && (ingepakt || !jong)) los.push({ rel, bytes, id, ingepakt, jong }); else tel(id, bytes);
   });
   const gebruikt = inGebruik();
   const video = new Set(db.prepare("SELECT path FROM photos WHERE is_video = 1").pluck().all() as string[]), kluis = new Set(db.prepare("SELECT path FROM kluis_delen").pluck().all() as string[]);
   for (const r of los) {
-    if (!gebruikt.has(r.rel)) { resten.push(r); tel("resten", r.bytes); }
+    if (r.ingepakt) gespaard += Math.max(0, Math.ceil((gebruikt.get(r.rel) ?? 0) / 4096) * 4096 - r.bytes);
+    if (!gebruikt.has(r.rel) && !r.jong) { resten.push(r); tel("resten", r.bytes); }
     else tel(video.has(r.rel) ? "videos" : kluis.has(r.rel) ? "kluis" : r.id, r.bytes);
   }
-  return { som, resten };
+  return { som, resten, gespaard };
 }
 
 /** De applicatie verandert niet zolang hij draait: één keer meten is genoeg. */
@@ -82,12 +85,12 @@ let laatste: Schijf | null = null, bezig: Promise<Schijf> | null = null;
 export async function schijf(vers = false): Promise<Schijf> {
   if (laatste && !vers && Date.now() - laatste.gemeten < 5 * 60_000) return laatste;
   return bezig ??= (async () => {
-    const now = Date.now(), [{ som }, appBytes] = await Promise.all([meetGegevens(now), meetApp()]);
+    const now = Date.now(), [{ som, gespaard }, appBytes] = await Promise.all([meetGegevens(now), meetApp()]);
     const s = fs.statfsSync(config.dataDir), totaal = s.blocks * s.bsize, vrij = s.bavail * s.bsize, gebruikt = totaal - vrij;
     som.set("app", { bytes: appBytes, aantal: 0 });
     let bekend = 0; for (const x of som.values()) bekend += x.bytes;
     som.set("systeem", { bytes: Math.max(0, gebruikt - bekend), aantal: 0 });
-    return (laatste = { totaal, vrij, gebruikt, gemeten: now, delen: ONDERDELEN.flatMap((id) => { const x = som.get(id); return x?.bytes ? [{ id, ...x }] : []; }) });
+    return (laatste = { totaal, vrij, gebruikt, gespaard, gemeten: now, delen: ONDERDELEN.flatMap((id) => { const x = som.get(id); return x?.bytes ? [{ id, ...x }] : []; }) });
   })().finally(() => { bezig = null; });
 }
 export const vergeet = () => { laatste = null; };
@@ -102,7 +105,7 @@ export async function wisResten(now = Date.now()): Promise<number> {
     const deel = resten.slice(i, i + 100), nodig = inGebruikNu(deel.map((r) => r.rel));
     const weg = deel.filter((r) => !nodig.has(r.rel));
     removeUnreferencedFiles(weg.map((r) => r.rel));
-    for (const r of weg) if (!fs.existsSync(path.join(config.dataDir, r.rel))) n += r.bytes;
+    for (const r of weg) if (!staatHier(path.join(config.dataDir, r.rel))) n += r.bytes;
     await new Promise((r) => setImmediate(r));
   }
   vergeet();

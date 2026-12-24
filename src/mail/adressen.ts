@@ -1,10 +1,9 @@
-import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { simpleParser, type AddressObject } from "mailparser";
 import { db, getSetting } from "../db.js";
 import { persoon, requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
-import { ensureLocal } from "../blobs.js";
+import { leesLokaal } from "../blobs.js";
 import { OWNER_ID, getUser, recipientUser } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
 import { ROBOT } from "./away.js";
@@ -53,9 +52,9 @@ export function hasOthers(m: Row, userId: number): boolean {
 
 /** Het adres waarop de afzender antwoord wil (Reply-To); dat staat alleen in het originele bericht. */
 async function replyToOf(rawPath: string | null): Promise<Addr[]> {
-  const file = rawPath ? await ensureLocal(rawPath) : null;
-  if (!file) return [];
-  const raw = fs.readFileSync(file), end = raw.indexOf("\r\n\r\n");
+  const raw = rawPath ? await leesLokaal(rawPath) : null;
+  if (!raw) return [];
+  const end = raw.indexOf("\r\n\r\n");
   const m = await simpleParser(end < 0 ? raw : raw.subarray(0, end + 4));
   return ((m.replyTo as AddressObject | undefined)?.value ?? []).flatMap((v) => v.group ?? [v]).filter((v) => /^[^\s@<>,;]+@[^\s@<>,;]+$/.test(v.address ?? "")).map((v) => ({ name: v.name ?? "", address: v.address!.toLowerCase() }));
 }
