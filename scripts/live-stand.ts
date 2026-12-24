@@ -35,7 +35,7 @@ for (const aanbieder of process.argv.slice(2)) {
     const lijst = await servers(aanbieder);
     console.log(`${aanbieder}: ${lijst.length} server(s) van je cloud`);
     for (const s of lijst) {
-      const poorten = s.ip ? await Promise.all([80, 443, 7946].map(async (p) => `${p} ${await open(s.ip!, p) ? "open" : "dicht"}`)) : ["geen adres"];
+      const poorten = s.ip ? await Promise.all([22, 80, 443, 7946].map(async (p) => `${p} ${await open(s.ip!, p) ? "open" : "dicht"}`)) : ["geen adres"];
       console.log(`  ${s.soort} in ${s.plek}, ${s.formaat}: ${s.staat}; poorten: ${poorten.join(", ")}`);
     }
   } catch (e) { console.log(`${aanbieder}: ${(e as Error).message.slice(0, 200)}`); }
