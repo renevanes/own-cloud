@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.118",
+    "date": "2026-12-24",
+    "changes": [
+      "Je kiest nu zelf hoe de app en de website eruitzien: welke knoppen in de balk staan, in welke volgorde, en met welk scherm je begint. Je vindt het bij Meer, Instellingen, Indeling, of houd de balk ingedrukt",
+      "Op Vandaag kies je zelf welke blokken er staan. Nieuw zijn je notities en je nieuwste foto's",
+      "Je telefoon en je computer hebben elk een eigen balk. Wat je weghaalt staat onder Meer, en je kunt altijd terug naar standaard"
+    ]
+  },
+  {
     "version": "1.117",
     "date": "2026-12-24",
     "changes": [
