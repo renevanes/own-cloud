@@ -22,7 +22,7 @@ const NAMEN = Object.keys(MODEL.bestanden) as Naam[], SETTING = "foto_inhoud", G
 /** Zoveel ruimte blijft er altijd over voor mail, foto's en back-ups. */
 const VRIJ_HOUDEN = 3 * GB;
 /** MB vrij geheugen om te mogen beginnen, en wat een server in totaal hoort te hebben (gemeten met Fotozoek-proef). */
-export const NODIG = { beeld: 350, tekst: 700, totaal: 1700 };
+export const NODIG = { beeld: 400, tekst: 700, totaal: 1700 };
 
 const map = () => path.join(config.dataDir, "foto-model");
 const pad = (n: Naam) => path.join(map(), `${n}-${MODEL.bestanden[n].sha256.slice(0, 12)}`);
