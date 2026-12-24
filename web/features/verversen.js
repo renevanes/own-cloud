@@ -3,7 +3,7 @@ import { melding } from "./melding.js";
 const ELKE = 10_000, EVEN = 2_000;
 /** Per scherm: van welke onderdelen het iets laat zien (src/stand.ts). Verandert daar iets, dan haalt het scherm het opnieuw op. */
 const SCHERMEN = {
-  vandaag: ["mail", "agenda", "taken"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
+  vandaag: ["mail", "agenda", "taken", "notities", "fotos"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
   taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"],
 };
 const DEEL = { contacten: "contacts" }; // het onderdeel heet anders dan het scherm

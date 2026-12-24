@@ -11,6 +11,7 @@ import { VERSION } from "./version.js";
 import { ingelogd, noteer } from "./security/logboek.js";
 import { strafpunt } from "./security/blokkade.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
+import { indelingVan } from "./indeling.js";
 import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
 import { telefoonKan } from "./security/telefoon.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
@@ -244,7 +245,7 @@ export function authRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req);
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: u.owner || getSetting("cost_show_users") === "1", sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: u.owner || getSetting("cost_show_users") === "1", sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

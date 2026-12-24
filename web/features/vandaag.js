@@ -12,6 +12,8 @@ export function dagGrens(e) {
   const lokaal = (ms) => { const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
   return [lokaal(e.occurrence_start), lokaal(e.occurrence_end)];
 }
+/** De blokken met regels; samen krijgen ze de hoogte van één scherm. */
+const LIJSTJES = ["agenda", "taken", "mail", "notities"];
 const RRULE = { "": null, dag: "FREQ=DAILY", werkdag: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", week: "FREQ=WEEKLY", maand: "FREQ=MONTHLY", jaar: "FREQ=YEARLY" };
 
 /** In gewone woorden wanneer iets is dat uit een zin is gelezen (snel.js). */
@@ -26,43 +28,57 @@ function alsAfspraak(p) {
 }
 /**
  * Vandaag, het beginscherm: wat er nog komt, wat je moet doen en je nieuwe mail, samen op één telefoonscherm.
+ * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
-  const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, kleur: new Map(), geladen: false };
-  const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail") };
+  const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
+  const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
   let beurt = 0, andere = null; // andere = zelf gekozen: "taak" of "afspraak"
 
   // ───────── De drie lijstjes ─────────
   async function refresh() {
     if (tab.hidden || $("#app").hidden) return;
     const mijn = ++beurt, nu = new Date(), begin = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), overmorgen = new Date(begin); overmorgen.setDate(begin.getDate() + 2);
-    const [ev, ag, ta, ma] = await Promise.allSettled([api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), api("/api/calendars"), api(`/api/taken?tot=${dagVan(nu)}&aantal=20`), api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`)]);
+    const als = (blok, haal, leeg = { items: [] }) => (indeling().blokken().includes(blok) ? haal() : leeg);
+    const [ev, ag, ta, ma, no, fo] = await Promise.allSettled([als("agenda", () => api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), []), als("agenda", () => api("/api/calendars"), []), als("taken", () => api(`/api/taken?tot=${dagVan(nu)}&aantal=20`)), als("mail", () => api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`), []),
+      als("notities", () => api("/api/notities?aantal=6")), als("fotos", () => api("/api/photos?limit=6"), [])]);
     if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
     const deel = (r, maak) => (r.status === "fulfilled" ? maak(r.value) : { items: [], fout: r.reason.message });
     if (ag.status === "fulfilled") st.kleur = new Map(ag.value.map((c) => [c.id, c.color]));
     st.agenda = deel(ev, (rijen) => ({ items: rijen.filter((e) => !agenda.verborgen(e.calendar_id) && dagGrens(e)[1] > Date.now() && dagGrens(e)[0] < overmorgen).sort((a, b) => dagGrens(a)[0] - dagGrens(b)[0]) }));
     st.taken = deel(ta, (r) => r);
     st.mail = deel(ma, (rijen) => ({ items: rijen.filter((m) => !m.is_read) }));
+    st.notities = deel(no, (r) => r); st.fotos = deel(fo, (rijen) => ({ items: rijen }));
     st.geladen = true; teken();
   }
 
   /** Hoeveel regels elk lijstje krijgt: samen één scherm, eerlijk verdeeld. */
   function verdeel() {
-    const tellen = [st.agenda, st.taken, st.mail].map((d) => d.items.length);
-    if (!phoneScreen()) return tellen.map((n) => Math.min(n, 6));
-    const uit = [0, 0, 0], zoom = Number(getComputedStyle(document.body).zoom) || 1;
-    let over = Math.max(3, Math.floor((innerHeight / zoom - 392) / 58));
+    const blokken = indeling().blokken(), namen = LIJSTJES.filter((n) => blokken.includes(n)), tellen = namen.map((n) => st[n].items.length);
+    const geef = (aantal) => Object.fromEntries(LIJSTJES.map((n) => [n, aantal[namen.indexOf(n)] ?? 0]));
+    if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, 6)));
+    const uit = tellen.map(() => 0), zoom = Number(getComputedStyle(document.body).zoom) || 1;
+    let over = Math.max(namen.length, Math.floor((innerHeight / zoom - 266 - 42 * namen.length - (blokken.includes("fotos") ? 130 : 0)) / 58));
     for (const n of tellen) if (!n) over--; // "Geen …" neemt ook een regel
-    for (let gaf = true; gaf && over > 0;) { gaf = false; for (let i = 0; i < 3 && over > 0; i++) if (uit[i] < tellen[i]) { uit[i]++; over--; gaf = true; } }
-    return uit.map((n, i) => Math.max(n, Math.min(1, tellen[i])));
+    for (let gaf = true; gaf && over > 0;) { gaf = false; for (let i = 0; i < namen.length && over > 0; i++) if (uit[i] < tellen[i]) { uit[i]++; over--; gaf = true; } }
+    return geef(uit.map((n, i) => Math.max(n, Math.min(1, tellen[i]))));
+  }
+
+  /** De blokken in je eigen volgorde. Alleen als er iets anders is: verplaatsen haalt je anders uit het veld waar je typt. */
+  let staat = "";
+  function schik() {
+    const blokken = indeling().blokken(); if (staat === (staat = blokken.join())) return;
+    for (const el of tab.querySelectorAll("[data-blok]")) el.hidden = !blokken.includes(el.dataset.blok);
+    for (const naam of blokken) tab.append(tab.querySelector(`[data-blok="${naam}"]`));
   }
 
   function teken() {
+    schik();
     $("#dagTitel").textContent = new Date().toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
     if (!st.geladen) return;
-    const [na, nt, nm] = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
+    const { agenda: na, taken: nt, mail: nm, notities: nn } = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
     const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
     const meer = (naam, over) => { const a = $(`[data-meer="${naam}"]`); a.textContent = over > 0 ? `Nog ${over}` : "Alles"; };
     const vandaag = st.agenda.items.filter((e) => dagGrens(e)[0] < morgen).length;
@@ -72,6 +88,8 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     }).join("") || leeg(st.agenda, "Geen afspraken, vandaag en morgen.");
     lijst.taken.innerHTML = st.taken.items.slice(0, nt).map((t, i) => taakRegel(t, i, esc)).join("") || leeg(st.taken, "Niets te doen voor vandaag.");
     lijst.mail.innerHTML = st.mail.items.slice(0, nm).map((m, i) => `<li><button type="button" class="file-row" data-mail="${i}">${post.rondje(m)}<span class="grow"><b>${esc(m.from_name || m.from_addr)}</b><small>${esc(m.subject || "(geen onderwerp)")}</small></span></button></li>`).join("") || leeg(st.mail, "Geen nieuwe mail.");
+    lijst.notities.innerHTML = st.notities.items.slice(0, nn).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
+    lijst.fotos.innerHTML = st.fotos.items.slice(0, phoneScreen() ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
     meer("agenda", vandaag - na); meer("taken", (st.taken.totaal ?? 0) - nt); meer("mail", st.mail.items.length - nm);
   }
 
@@ -85,6 +103,9 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (o) metTerugknop(await taken.open(st.taken.items[o.dataset.open]));
   };
   lijst.mail.onclick = (e) => { const b = e.target.closest("[data-mail]"); if (b) post.open(st.mail.items[b.dataset.mail]); };
+  lijst.notities.onclick = (e) => { const b = e.target.closest("[data-notitie]"); if (b) location.hash = `notities/${st.notities.items[b.dataset.notitie].id}`; };
+  lijst.fotos.onclick = (e) => { const b = e.target.closest("[data-foto]"); if (b) openers.fotos(st.fotos.items[b.dataset.foto], st.fotos.items); };
+  $("#dagAanpassen").onclick = () => indeling().vanVandaag();
   const veeg = (naam, haal, acties) => veegbaar(lijst[naam], "li:has(.file-row)", (li) => { const x = st[naam].items[li.querySelector(".file-row").dataset[haal]]; return x && acties(x); });
   veeg("taken", "open", taken.vegen); veeg("mail", "mail", post.vegen);
 
@@ -133,4 +154,4 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };

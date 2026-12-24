@@ -1,0 +1,153 @@
+import { icoon } from "/shared/iconen.js";
+import { foldSections, phoneScreen } from "./fold.js";
+import { melding } from "./melding.js";
+
+/** Alles wat in de balk kan. Op een nieuwe plek erbij: hier een regel, en een knop met data-tab in index.html. */
+const KNOPPEN = [
+  { id: "zoeken", naam: "Zoeken", icoon: "zoek" }, { id: "meldingen", naam: "Meldingen", icoon: "bel" }, { id: "vandaag", naam: "Vandaag", icoon: "zon" },
+  { id: "mail", naam: "Mail", icoon: "mail" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "fotos", naam: "Foto's", icoon: "foto" },
+  { id: "bestanden", naam: "Bestanden", icoon: "map" }, { id: "taken", naam: "Taken", icoon: "taken" }, { id: "notities", naam: "Notities", icoon: "notitie" },
+  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" },
+  { id: "nodes", naam: "Waar draai ik", icoon: "server" }, { id: "kluis", naam: "Kluis", icoon: "slot" },
+];
+/** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
+const BLOKKEN = [
+  { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
+  { id: "mail", naam: "Nieuwe mail", icoon: "mail" }, { id: "notities", naam: "Notities", icoon: "notitie" }, { id: "fotos", naam: "Nieuwste foto's", icoon: "foto" },
+];
+const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten"];
+/** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder. */
+const MAX_TELEFOON = 5;
+const STANDAARD = {
+  telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
+  computer: KNOPPEN.map((k) => k.id).filter((id) => id !== "kluis"),
+  vandaag: ["snel", "agenda", "taken", "mail"],
+};
+const SOORT = { telefoon: KNOPPEN, computer: KNOPPEN, vandaag: BLOKKEN };
+
+/**
+ * De eigen indeling: knoppen in de balk, blokken op Vandaag en het scherm waarmee de app opent. Hoort bij je account
+ * (src/indeling.ts); telefoon en computer hebben elk een eigen balk. Meer staat altijd achteraan in de balk en kan niet weg, en
+ * wat je uit de balk haalt staat onder Meer. Zo raakt niemand iets kwijt.
+ */
+export function createIndeling({ api, esc, section }, vandaag) {
+  const root = section("indeling", "Indeling"), balk = document.querySelector(".tabs"), fold = { open: "Knoppen in de balk" };
+  const knop = (id) => balk.querySelector(`[data-tab="${id}"]`), welke = () => (phoneScreen() ? "telefoon" : "computer");
+  let bewaard = {};
+
+  /** Wat er staat, in volgorde. Iets wat er sinds je keuze bij kwam, staat er zoals bij iedereen; wat niet meer bestaat valt weg. */
+  function lijst(deel) {
+    const bekend = SOORT[deel], b = bewaard[deel];
+    if (!b) return STANDAARD[deel];
+    const aan = b.aan.filter((id) => bekend.some((x) => x.id === id));
+    for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.push(x.id);
+    return deel === "telefoon" ? aan.slice(0, MAX_TELEFOON) : aan;
+  }
+  const start = () => (START.includes(bewaard.start) ? bewaard.start : "vandaag");
+  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers. */
+  const kan = (x) => x.id !== "nodes" || !knop("nodes").hidden;
+
+  function balkBij() {
+    if (!knop("kluis")) {
+      const k = document.createElement("button"); k.dataset.tab = "kluis"; k.innerHTML = `${icoon("slot")}<span>Kluis</span>`;
+      k.onclick = () => { location.href = "/kluis/"; }; balk.append(k);
+    }
+    const aan = lijst(welke());
+    for (const { id } of KNOPPEN) { knop(id).classList.remove("wide-only"); knop(id).classList.toggle("uit-balk", !aan.includes(id)); }
+    for (const id of [...aan, "instellingen"]) balk.append(knop(id));
+  }
+  function zet(nieuw) { bewaard = nieuw ?? {}; balkBij(); }
+
+  /** Meteen laten zien, dan bewaren. Lukt dat niet, dan komt terug wat er stond. */
+  let beurt = 0;
+  async function bewaar(wijziging, daarna) {
+    const oud = bewaard, mijn = ++beurt;
+    zet(Object.fromEntries(Object.entries({ ...bewaard, ...wijziging }).filter(([, v]) => v !== null))); toon();
+    if ("vandaag" in wijziging) vandaag().refresh();
+    try { await api("/api/settings/indeling", { method: "PUT", body: wijziging }); daarna?.(oud); }
+    catch (err) { if (mijn === beurt) { zet(oud); toon(); } melding(err.message); }
+  }
+  const kies = (deel, aan) => bewaar({ [deel]: { aan, uit: SOORT[deel].map((x) => x.id).filter((id) => !aan.includes(id)) } });
+
+  function regels(deel) {
+    const aan = lijst(deel).map((id) => SOORT[deel].find((x) => x.id === id)).filter(kan);
+    return `<ul class="indeling" data-deel="${deel}">${aan.map((x, i) => `<li data-id="${x.id}">${icoon(x.icoon)}<span class="grow">${esc(x.naam)}</span>
+      <button type="button" class="ghost icoonknop omhoog" data-doe="omhoog" aria-label="Omhoog: ${esc(x.naam)}" ${i ? "" : "disabled"}>${icoon("links")}</button>
+      ${x.vast ? "" : `<button type="button" class="ghost icoonknop" data-doe="weg" aria-label="Weghalen: ${esc(x.naam)}">${icoon("sluit")}</button>`}
+      <span class="greep" aria-hidden="true">${icoon("meer")}</span></li>`).join("")}</ul>`;
+  }
+  function erbij(deel) {
+    const aan = lijst(deel), over = SOORT[deel].filter((x) => !aan.includes(x.id) && kan(x)), vol = deel === "telefoon" && aan.length >= MAX_TELEFOON;
+    if (!over.length) return "";
+    if (vol) return `<p class="muted">Er passen vijf knoppen naast Meer. Haal er een weg om bijvoorbeeld Taken, Notities of Kluis toe te voegen.</p>`;
+    return `<p class="muted">Tik om toe te voegen:</p>
+      <div class="indeling-erbij" data-deel="${deel}">${over.map((x) => `<button type="button" data-erbij="${x.id}">${icoon(x.icoon)}${esc(x.naam)}</button>`).join("")}</div>`;
+  }
+
+  function toon() {
+    if (root.hidden) return;
+    const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id));
+    root.innerHTML = `<header class="sec-head"><h2>Indeling</h2><p class="muted">Sleep om te verplaatsen. Geldt overal waar je inlogt.</p></header>
+      <h3>Knoppen in de balk</h3>
+      <p class="muted">${deel === "telefoon" ? "Voor je telefoon. Je computer heeft een eigen balk." : "Voor je computer. Je telefoon heeft een eigen balk."} Wat je weghaalt, vind je onder Meer.</p>
+      ${regels(deel)}${erbij(deel)}
+      <h3>Blokken op Vandaag</h3>${regels("vandaag")}${erbij("vandaag")}
+      <h3>Openen met</h3>
+      <label class="indeling-start">Dit scherm zie je als eerste<select name="start">${namen.map((k) => `<option value="${k.id}" ${k.id === start() ? "selected" : ""}>${esc(k.naam)}</option>`).join("")}</select></label>
+      <p data-nofold><button type="button" class="ghost" data-standaard>Terug naar standaard</button></p>`;
+    foldSections(root, fold);
+  }
+
+  root.addEventListener("change", (e) => { if (e.target.name === "start") bewaar({ start: e.target.value }); });
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if ("standaard" in b.dataset) return bewaar({ telefoon: null, computer: null, vandaag: null, start: null }, (oud) => melding("Alles staat weer zoals standaard.", () => bewaar(oud)));
+    const deel = b.closest("[data-deel]")?.dataset.deel; if (!deel) return;
+    const aan = [...lijst(deel)];
+    if (b.dataset.erbij) return kies(deel, [...aan, b.dataset.erbij]);
+    const id = b.closest("li").dataset.id, zien = [...b.closest("ul").children].map((li) => li.dataset.id), voor = zien[zien.indexOf(id) - 1];
+    aan.splice(aan.indexOf(id), 1);
+    if (b.dataset.doe === "omhoog") aan.splice(aan.indexOf(voor), 0, id);
+    kies(deel, aan);
+    // Het scherm is opnieuw getekend: blijf met het toetsenbord bij dezelfde regel.
+    const nu = root.querySelector(`ul[data-deel="${deel}"] [data-id="${id}"]`);
+    (nu?.querySelector("[data-doe]:not(:disabled)") ?? root.querySelector(`ul[data-deel="${deel}"] [data-doe]:not(:disabled)`))?.focus({ preventScroll: true });
+  });
+
+  // Slepen aan de greep, met muis of vinger. De regel schuift meteen mee; bij loslaten wordt het bewaard.
+  root.addEventListener("pointerdown", (e) => {
+    const greep = e.target.closest(".greep"); if (!greep || e.button) return;
+    e.preventDefault();
+    const li = greep.closest("li"), ul = li.parentElement, deel = ul.dataset.deel, volgorde = () => [...ul.children].map((x) => x.dataset.id), begin = volgorde().join();
+    // Op de lijst vangen: de greep zelf verhuist mee, en verliest dan de vinger.
+    ul.setPointerCapture(e.pointerId); li.classList.add("sleept");
+    const schuif = (ev) => {
+      const ander = [...ul.children].find((x) => { const r = x.getBoundingClientRect(); return x !== li && ev.clientY > r.top + r.height * .25 && ev.clientY < r.bottom - r.height * .25; });
+      if (ander) ul.insertBefore(li, li.compareDocumentPosition(ander) & Node.DOCUMENT_POSITION_FOLLOWING ? ander.nextSibling : ander);
+    };
+    const los = (ev) => {
+      ul.removeEventListener("pointermove", schuif); ul.removeEventListener("pointerup", los); ul.removeEventListener("pointercancel", los);
+      li.classList.remove("sleept");
+      if (ev.type === "pointercancel") return toon();
+      const nu = volgorde(); if (nu.join() !== begin) kies(deel, [...nu, ...lijst(deel).filter((id) => !nu.includes(id))]);
+    };
+    ul.addEventListener("pointermove", schuif); ul.addEventListener("pointerup", los); ul.addEventListener("pointercancel", los);
+  });
+
+  // De balk lang indrukken (of rechtsklikken) brengt je hier.
+  balk.addEventListener("contextmenu", (e) => { e.preventDefault(); fold.open = "Knoppen in de balk"; location.hash = "instellingen/indeling"; });
+  matchMedia("(max-width: 900px)").addEventListener("change", () => { balkBij(); toon(); });
+
+  return {
+    zet, start, toon, blokken: () => lijst("vandaag"),
+    /** Wat uit de balk is gehaald en nergens anders te vinden zou zijn: dat laat Meer zien. */
+    onderMeer() {
+      const aan = lijst(welke()), elders = phoneScreen() ? ["zoeken", "meldingen"] : [];
+      return KNOPPEN.filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && !["taken", "notities", "assistent", "contacten", "nodes", "kluis"].includes(k.id));
+    },
+    vanVandaag() { fold.open = "Blokken op Vandaag"; },
+  };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: (c, delen) => createIndeling(c, () => delen.vandaag), instellingen: (i, naam) => { if (naam === "indeling") i.toon(); } };

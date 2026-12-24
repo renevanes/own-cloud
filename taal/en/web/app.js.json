@@ -435,5 +435,7 @@
  "Hoofdcloud maken": "Make main cloud",
  "{0} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.": "Make {0} the main cloud?\n\nYour cloud will be unavailable for a few seconds. The current main cloud becomes the standby.",
  "Mijn clouds": "My clouds",
- "Welke je gebruikt en hoe je er een instelt": "Which ones you use and how to set one up"
+ "Welke je gebruikt en hoe je er een instelt": "Which ones you use and how to set one up",
+ "Indeling": "Layout",
+ "Knoppen, Vandaag en beginscherm": "Buttons, Today and opening screen"
 }

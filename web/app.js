@@ -154,6 +154,7 @@ async function boot() {
   let r;
   try { r = await api("/api/me"); me = r.user; toonVersie(r.version); kijkVersie(); } catch { return showLogin(); }
   if (await taalVanAccount(r.taal)) return;
+  features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
@@ -163,7 +164,7 @@ async function boot() {
   booted = true;
   await features.postvakken.load();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
-  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : "vandaag"));
+  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   if (isOwner()) {
     refreshHealthBanner();
     setInterval(refreshHealthBanner, 5 * 60_000);
@@ -1071,7 +1072,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -1095,6 +1096,7 @@ function renderMeer() {
       typeof phone.openGmail === "function" ? row("Gmail op deze telefoon", { icon: "mail", act: "gmail" }) : "",
     ] : [sec("telefoon", "App en agenda op je telefoon")])}
     ${group("Je cloud", [
+      ...features.indeling.onderMeer().map((k) => row(k.naam, { icon: k.icoon, href: `#${k.id}` })),
       row("Assistent", { icon: "assistent", href: "#assistent", sub: "Je eigen AI" }),
       row("Taken", { icon: "taken", href: "#taken" }),
       row("Notities", { icon: "notitie", href: "#notities" }),
@@ -1112,7 +1114,7 @@ function renderMeer() {
       app && typeof phone.openConsole === "function" ? row("Beheer: servers en back-ups", { icon: "server", act: "console" }) : "",
       app ? row("Nieuwe of andere cloud", { icon: "plus", href: "https://appassets.androidplatform.net/start.html#keuzes", sub: "Zelf een cloud maken, of aanbieder worden" }) : "",
     ])}
-    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, telefoon, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio")])}
+    ${group("Instellingen", [sec("meldingen", "Meldingen", "Waarvan, waar en wanneer"), sec("beveiliging", "Beveiliging", "Wachtwoord, telefoon, passkeys, tweede stap"), sec("veiligheid", "Veiligheidscheck", "Wat goed staat en wat er gebeurde"), sec("mailgemak", "Handtekening en afwezigheid"), sec("postvakken", "Postvakken", "Extra adressen, ook samen te gebruiken"), sec("weergave", "Weergave en regio"), sec("indeling", "Indeling", "Knoppen, Vandaag en beginscherm")])}
     <details class="${phoneScreen() ? "fold meer-fold" : "meer-more"}" data-fold="Geavanceerd" id="meerMore"><summary>Geavanceerd${foutenNieuw ? `<span class="fold-state fout-nieuw">${foutenNieuw} nieuw in het foutlogboek</span>` : ""}</summary><ul class="meer-group">
       ${owner ? sec("mail", "Mail-instellingen", "Afzender, relay, meldadres") : ""}
       ${owner ? sec("gmail", "Gmail koppelen") : ""}
