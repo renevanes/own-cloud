@@ -240,6 +240,39 @@ await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf
   await until("nieuwe foto vanzelf in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "IMG_twee.jpg"), 180_000);
 });
 
+await step("Foto's: een map overslaan en later inhalen, en ruimte vrijmaken met wat al in je cloud staat", async () => {
+  const sharp = (await import("sharp")).default, staat = async (naam: string) => (await api("GET", "/api/photos")).some((x: any) => x.filename === naam);
+  const inMap = async (map: string, naam: string, kleur: string) => {
+    const f = path.join(data, naam); await sharp({ create: { width: 640, height: 480, channels: 3, background: kleur } }).jpeg().toFile(f);
+    sh(`mkdir -p /sdcard/DCIM/${map}`); adb("push", f, `/sdcard/DCIM/${map}/${naam}`); sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/${map}/${naam}`);
+  };
+  await inMap("Proefmap", "map_een.jpg", "#123456"); await until("map gaat eerst gewoon mee", () => staat("map_een.jpg"), 180_000);
+  await page.evaluate(() => (window as any).EigenPhone.openOnPhone("#fotos"));
+  const tel = await until("scherm Op deze telefoon", () => page.context().pages().find((x) => !x.isClosed() && x.url().includes("/telefoon.html")), 40_000); tel.setDefaultTimeout(20_000);
+  await tel.locator('[data-act="mappen"]').click();
+  const vink = tel.locator("#sheetBody li", { hasText: "Proefmap" }).locator("input"); await vink.uncheck(); await sleep(500);
+  shot("mappen"); await inMap("Proefmap", "map_twee.jpg", "#654321"); await inMap("Camera", "IMG_drie.jpg", "#335577");
+  sh(`cmd jobscheduler run -f ${PKG} 1`); await until("de andere map gaat door", () => staat("IMG_drie.jpg"), 180_000);
+  need(!(await staat("map_twee.jpg")), "een foto uit de overgeslagen map kwam toch in de cloud");
+  await vink.check(); await until("na aanzetten alsnog in de cloud", () => staat("map_twee.jpg"), 180_000);
+  await tel.locator('[data-act="close"]').click();
+  // Alles is net gemaakt en blijft dus staan. Daarna zetten we met de klok van het toestel twee maanden terug een foto neer die al in
+  // de cloud staat, en een die daar niet staat. Alleen de eerste mag weg.
+  const inGalerij = (naam: string) => rows("content://media/external/images/media", "_id", `_display_name='${naam}'`).length > 0;
+  await tel.locator('[data-act="ruimte"]').click(); await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "niets om weg te halen" }).waitFor({ timeout: 60_000 });
+  sh("settings put global auto_time 0"); sh(`date @${Math.round(Date.now() / 1000) - 60 * 86400}`);
+  try {
+    fs.copyFileSync(path.join(data, "map_een.jpg"), path.join(data, "oud_wel.jpg")); await sharp({ create: { width: 640, height: 480, channels: 3, background: "#774411" } }).jpeg().toFile(path.join(data, "oud_niet.jpg"));
+    for (const naam of ["oud_wel.jpg", "oud_niet.jpg"]) { adb("push", path.join(data, naam), `/sdcard/DCIM/Proefmap/${naam}`); sh(`touch /sdcard/DCIM/Proefmap/${naam}`); sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Proefmap/${naam}`); }
+  } finally { sh(`date @${Math.round(Date.now() / 1000)}`); sh("settings put global auto_time 1"); }
+  await tel.locator('[data-act="ruimte-zoek"]').click(); await tel.locator("#ruimte", { hasText: "1 foto of video" }).waitFor({ timeout: 60_000 }); shot("ruimte");
+  await tel.locator('[data-act="ruimte-wis"]').click(); await tap(/^(allow|delete)$/i);
+  await until("van de telefoon", () => !inGalerij("oud_wel.jpg"));
+  for (const naam of ["oud_niet.jpg", "map_een.jpg", "IMG_drie.jpg"]) need(inGalerij(naam), `${naam} is ten onrechte van de telefoon verwijderd`);
+  need(await staat("map_een.jpg"), "de foto is ook uit de cloud verdwenen");
+  sh("input keyevent KEYCODE_BACK"); await sleep(800);
+});
+
 await step("Delen vanuit de galerij", async () => {
   const sharp = (await import("sharp")).default, f = path.join(data, "delen.png");
   await sharp({ create: { width: 300, height: 200, channels: 3, background: "#118833" } }).png().toFile(f);

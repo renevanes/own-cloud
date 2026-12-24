@@ -1,0 +1,2 @@
+Kies zelf welke mappen van je telefoon naar je cloud gaan, bijvoorbeeld geen schermafdrukken. Zet je een map later weer aan, dan komt wat je miste alsnog mee.
+Ruimte vrijmaken op je telefoon: haal foto's en video's weg die al veilig in je cloud staan. De app controleert dat eerst per foto, laat de laatste 30 dagen staan en vraagt het je altijd.
