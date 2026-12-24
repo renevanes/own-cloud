@@ -1,2 +1,0 @@
-Open je op de telefoon een mail, dan krijgt de tekst bijna het hele scherm. De balken boven en onder gaan even weg en komen terug zodra je teruggaat.
-Van de afzender zie je dan één regel. Tik erop voor de adressen, de volledige datum, de andere berichten in het gesprek en de labels.
