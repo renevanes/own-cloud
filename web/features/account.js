@@ -2,7 +2,7 @@ import { passkeySupported, addPasskey } from "./passkey.js";
 import { telefoonDeel } from "./telefoon.js";
 import { foldSections } from "./fold.js";
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-export function createAccountTools({ api, esc, me, section, reloadShared }) {
+export function createAccountTools({ api, esc, me, section, reloadShared }, delen) {
   const security = section("beveiliging", "Beveiliging");
   const sharing = section("delen", "Delen");
   const data = section("gegevens", "Je gegevens");
@@ -74,11 +74,14 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
   }
   async function renderSharing() {
     try {
-      const shares = await api("/api/sharing"), soort = { calendar: "Agenda", album: "Album", file: "Bestand of map", tasklist: "Takenlijst", note: "Notitie" };
-      sharing.innerHTML = `<h2>Delen met je familie</h2><p>Je deelt alleen wat je zelf kiest, met mensen in deze cloud. De ander moet het eerst aannemen.</p><p class="error" role="status"></p><h3>Wat er gedeeld is</h3><ul class="feature-list">${shares.map((s) => `<li><span class="grow">${esc(s.name)}<small>${soort[s.kind] ?? ""} · ${s.owner_id === me().id ? `met ${esc(s.member)}` : `van ${esc(s.owner)}`} · ${s.role === "write" ? "samen wijzigen" : "alleen bekijken"}${{ invited: " · nog niet aangenomen", declined: " · afgewezen" }[s.status] ?? ""}</small></span>${s.member_id === me().id && s.status === "invited" ? `<button class="ghost" data-accept="${esc(s.id)}">Aannemen</button><button class="ghost" data-decline="${esc(s.id)}">Afwijzen</button>` : `<button class="ghost danger" data-remove="${esc(s.id)}">Stoppen</button>`}</li>`).join("") || "<li>Er is nog niets gedeeld.</li>"}</ul>
+      const [shares, links] = await Promise.all([api("/api/sharing"), delen.deellinks.haal()]), soort = { calendar: "Agenda", album: "Album", file: "Bestand of map", tasklist: "Takenlijst", note: "Notitie" };
+      sharing.innerHTML = `<h2>Samen</h2><p>Je deelt alleen wat je zelf kiest, met mensen in deze cloud. De ander moet het eerst aannemen.</p><p class="error" role="status"></p><h3>Wat er gedeeld is</h3><ul class="feature-list">${shares.map((s) => `<li><span class="grow">${esc(s.name)}<small>${soort[s.kind] ?? ""} · ${s.owner_id === me().id ? `met ${esc(s.member)}` : `van ${esc(s.owner)}`} · ${s.role === "write" ? "samen wijzigen" : "alleen bekijken"}${{ invited: " · nog niet aangenomen", declined: " · afgewezen" }[s.status] ?? ""}</small></span>${s.member_id === me().id && s.status === "invited" ? `<button class="ghost" data-accept="${esc(s.id)}">Aannemen</button><button class="ghost" data-decline="${esc(s.id)}">Afwijzen</button>` : `<button class="ghost danger" data-remove="${esc(s.id)}">Stoppen</button>`}</li>`).join("") || "<li>Er is nog niets gedeeld.</li>"}</ul>${delen.deellinks.html(links)}
         <h3>Iets delen</h3><ul class="feature-list"><li><span class="grow"><a href="#agenda">Een agenda</a><small>Open Agenda, kies Agenda's en dan de drie puntjes</small></span></li><li><span class="grow"><a href="#fotos">Een album</a><small>Open Foto's, kies Albums, open het album en kies Delen</small></span></li><li><span class="grow"><a href="#bestanden">Een bestand of map</a><small>Open Bestanden en kies de drie puntjes</small></span></li><li><span class="grow"><a href="#taken">Een takenlijst</a><small>Open Taken, kies de lijst, tik op het potlood en kies Delen</small></span></li><li><span class="grow"><a href="#notities">Een notitie</a><small>Open de notitie en tik op Delen</small></span></li></ul>`;
       foldSections(sharing, sharingFold);
-      sharing.onclick = async (e) => { const b = e.target.closest("[data-accept],[data-decline],[data-remove]"); if (!b) return;
+      sharing.onclick = async (e) => {
+        const l = links.links[e.target.closest("[data-link-weg]")?.dataset.linkWeg];
+        if (l) { if (confirm(l.soort === "boeken" ? `Niemand kan dan nog iets boeken op ${l.naam}. Doorgaan?` : `De link naar ${l.naam} werkt dan niet meer. Doorgaan?`)) try { await delen.deellinks.weg(l); renderSharing(); } catch (err) { error(sharing, err); } return; }
+        const b = e.target.closest("[data-accept],[data-decline],[data-remove]"); if (!b) return;
         try { const id = b.dataset.accept ?? b.dataset.decline ?? b.dataset.remove;
           await api(`/api/sharing/${id}${b.dataset.remove ? "" : "/respond"}`, { method: b.dataset.remove ? "DELETE" : "POST", body: b.dataset.remove ? undefined : { accept: !!b.dataset.accept } }); reloadShared(); renderSharing();
         } catch (err) { error(sharing, err); }
@@ -87,7 +90,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }) {
   }
   async function renderData() {
     try { const p = await api("/api/export/preview");
-      data.innerHTML = `<h2>Je gegevens meenemen</h2><p>Download alle eigen mail, agenda's, contacten, foto's, albums, tags, herkende tekst, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.</p><p>${p.messages} berichten · ${p.events} afspraken · ${p.photos} foto's · ${p.contacts} contacten · ongeveer ${(p.bytes / 1e6).toFixed(1)} MB aan bestanden.</p><a class="btn primary" href="/api/export/download" download>Alles downloaden</a><p class="muted">Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.</p>`;
+      data.innerHTML = `<h2>Je gegevens meenemen</h2><p>Download alle eigen mail, agenda's, contacten, foto's, albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.</p><p>${p.messages} berichten · ${p.events} afspraken · ${p.photos} foto's · ${p.contacts} contacten · ongeveer ${(p.bytes / 1e6).toFixed(1)} MB aan bestanden.</p><a class="btn primary" href="/api/export/download" download>Alles downloaden</a><p class="muted">Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.</p>`;
     } catch (err) { data.textContent = err.message; }
   }
   return { show: (name) => { if (name === "beveiliging") return renderSecurity(); if (name === "delen") return renderSharing(); if (name === "gegevens") return renderData(); } };

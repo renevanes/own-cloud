@@ -65,7 +65,6 @@
  "Afwijzen": "Decline",
  "Stoppen": "Stop",
  "Er is nog niets gedeeld.": "Nothing has been shared yet.",
- "Delen met je familie": "Share with your family",
  "Je deelt alleen wat je zelf kiest, met mensen in deze cloud. De ander moet het eerst aannemen.": "You only share what you choose, with people in this cloud. The other person has to accept it first.",
  "Iets delen": "Share something",
  "Een agenda": "A calendar",
@@ -74,7 +73,6 @@
  "Open Foto's, kies Albums, open het album en kies Delen": "Open Photos, choose Albums, open the album and choose Share",
  "Een bestand of map": "A file or folder",
  "Open Bestanden en kies de drie puntjes": "Open Files and choose the three dots",
- "Download alle eigen mail, agenda's, contacten, foto's, albums, tags, herkende tekst, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.": "Download all your own mail, calendars, contacts, photos, albums, tags, recognised text, drafts and outbox. The zip file contains original files and a SHA-256 checklist. Account secrets and import archives that are not processed yet are not included.",
  "{0} berichten · {1} afspraken · {2} foto's · {3} contacten · ongeveer {4} MB aan bestanden.": "{0} messages · {1} appointments · {2} photos · {3} contacts · about {4} MB of files.",
  "Alles downloaden": "Download everything",
  "Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.": "Shared data remains the property of the user who created it. To move to another provider, open the management console or the Android app.",
@@ -85,5 +83,9 @@
  "Een takenlijst": "A task list",
  "Open Taken, kies de lijst, tik op het potlood en kies Delen": "Open Tasks, choose the list, tap the pencil and choose Share",
  "Een notitie": "A note",
- "Open de notitie en tik op Delen": "Open the note and tap Share"
+ "Open de notitie en tik op Delen": "Open the note and tap Share",
+ "Niemand kan dan nog iets boeken op {0}. Doorgaan?": "Nobody can book anything on {0} after this. Continue?",
+ "De link naar {0} werkt dan niet meer. Doorgaan?": "The link to {0} will stop working. Continue?",
+ "Download alle eigen mail, agenda's, contacten, foto's, albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.": "Download all your own mail, calendars, contacts, photos, albums, files with their old versions, notes, tasks, mail settings, drafts and outbox. The zip file contains the original files and a SHA-256 checklist. Account secrets and import archives that have not been processed are not included.",
+ "Samen": "Together"
 }

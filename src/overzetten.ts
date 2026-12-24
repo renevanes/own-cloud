@@ -14,7 +14,7 @@ import { OWNER_ID, storageLimit, storageUsage } from "./users.js";
  * Wat mist er nog? Per gekoppeld postvak wat er binnen is, en één lijst met wat er nog te doen is. Wat de cloud zelf kan zien
  * (is alle mail er, is er een back-up) gaat vanzelf op klaar; de rest vink je af. Wat afgevinkt is, onthouden we per persoon.
  */
-export interface Punt { id: string; soort: "mail" | "fout" | "plan" | "agenda" | "contacten" | "fotos" | "bestanden" | "accounts" | "backup"; bron?: string; af: boolean; /** Zelf af te vinken. */ zelf: boolean; aantal?: number }
+export interface Punt { id: string; soort: "mail" | "fout" | "plan" | "agenda" | "contacten" | "fotos" | "bestanden" | "lijstjes" | "accounts" | "backup"; bron?: string; af: boolean; /** Zelf af te vinken. */ zelf: boolean; aantal?: number }
 
 const sleutel = (userId: number) => `overzetten_af:${userId}`;
 const afgevinkt = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
@@ -45,6 +45,7 @@ function view(userId: number) {
   zelf("contacten", "contacten", { aantal: tel("SELECT COUNT(*) FROM contacts WHERE user_id = ?", userId) });
   zelf("fotos", "fotos", { aantal: tel("SELECT COUNT(*) FROM photos WHERE user_id = ? AND deleted_at IS NULL", userId) });
   zelf("bestanden", "bestanden", { aantal: tel("SELECT COUNT(*) FROM files WHERE user_id = ? AND path IS NOT NULL", userId) });
+  zelf("lijstjes", "lijstjes", { aantal: tel("SELECT COUNT(*) FROM (SELECT user_id FROM user_notes WHERE deleted_at IS NULL UNION ALL SELECT user_id FROM tasks WHERE deleted_at IS NULL) WHERE user_id = ?", userId) });
   const cluster = eigenaar ? clusterHealth.info?.() : undefined;
   if (cluster) punten.push({ id: "backup", soort: "backup", zelf: false, af: cluster.stores.some((s) => s.purpose === "backup") });
   return { owner: eigenaar, bronnen: lijst, punten, vrij: vrij(userId) };

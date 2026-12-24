@@ -57,13 +57,15 @@ export function suggestAddresses(input, { api }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
   const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.innerHTML = `${icoon("vraag")}Vaste antwoorden`; fixed.onclick = sjablonen.show;
   const attach = document.createElement("button"); attach.type = "button"; attach.className = "ghost"; attach.innerHTML = `${icoon("bijlage")}Bijlage`; attach.onclick = () => form.elements.files.click();
-  $("#composeTools").prepend(attach, fixed);
+  const cloud = document.createElement("button"); cloud.type = "button"; cloud.className = "ghost"; cloud.innerHTML = `${icoon("map")}Uit je cloud`;
+  cloud.onclick = () => { const mine = opened; bijlagen().kies((list) => { if (mine === opened && dialog.open) haalOp(list); }); };
+  $("#composeTools").prepend(attach, cloud, fixed);
   let fetching = Promise.resolve(), opened = 0;
   let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
@@ -92,18 +94,25 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   /** De bijlagen van een doorgestuurd bericht: ze staan daarna gewoon tussen je eigen bijlagen, en je kunt ze weghalen. */
   async function fetchAttachments(list, current) {
     say("Bijlagen ophalen…", true);
-    const missed = []; let room = MAX;
+    const missed = []; let room = MAX - savedAttachments.reduce((n, a) => n + sizeOf(a), 0);
     for (const a of list) {
       if (a.size > room) { missed.push(a.filename); continue; }
-      const blob = await fetch(`/api/mail/attachments/${a.id}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+      let naam = a.filename;
+      // Een bewerkte foto komt als een ander soort bestand: de server zegt hoe hij dan heet.
+      const blob = await fetch(a.url ?? `/api/mail/attachments/${a.id}`).then((r) => { const n = a.url && /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("Content-Disposition") ?? "")?.[1]; if (n) naam = decodeURIComponent(n); return r.ok && Number(r.headers.get("Content-Length") ?? 0) <= room ? r.blob() : null; }).catch(() => null);
       if (!current()) return;
-      if (!blob) { missed.push(a.filename); continue; }
-      const part = { filename: a.filename, contentType: a.mime || "application/octet-stream", base64: await base64(blob) || "" };
+      if (!blob || blob.size > room) { missed.push(a.filename); continue; }
+      const part = { filename: naam, contentType: a.mime || "application/octet-stream", base64: await base64(blob) || "" };
       if (!current()) return;
-      room -= blob.size; savedAttachments.push(part); summary(); unsaved = true;
+      room -= blob.size; savedAttachments.push(part); summary(); form.dispatchEvent(new Event("input"));
     }
     if (missed.length) throw new Error(`Niet meegestuurd: ${missed.join(", ")}. Een bericht mag samen 25 MB aan bijlagen hebben. Kies Versturen om het zonder te doen.`);
     say("");
+  }
+  /** Na elkaar, zodat de grens van 25 MB klopt als je er twee keer iets bij kiest. */
+  function haalOp(list) {
+    const mine = opened; fetching = fetching.catch(() => {}).then(() => fetchAttachments(list, () => mine === opened && dialog.open));
+    fetching.catch((err) => { if (mine === opened) say(err.message); });
   }
   async function saveDraft() {
     unsaved = false;
@@ -235,8 +244,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     if (phoneScreen()) metTerugknop(dialog); // schermvullend, dus de terugknop van de telefoon sluit het
     if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
     if (split(form.elements.to.value).length) editor.focus(!pre.draftId); else form.elements.to.focus();
-    const mine = ++opened; fetching = pre.forward?.length ? fetchAttachments(pre.forward, () => mine === opened && dialog.open) : Promise.resolve();
-    fetching.catch((err) => { if (mine === opened) say(err.message); });
+    ++opened; fetching = Promise.resolve(); if (pre.forward?.length) haalOp(pre.forward);
   }
   const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><button class="ghost" data-kind="nieuws">${icoon("mail")}Nieuwsbrieven</button><button class="ghost" data-kind="wegwerp">${icoon("label")}Wegwerpadressen</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind === "nieuws") return nieuwsbrieven().open(); if (kind === "wegwerp") return wegwerp().open(); if (kind) render(kind); };
@@ -244,4 +252,4 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen }) };

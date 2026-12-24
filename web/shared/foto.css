@@ -1,6 +1,8 @@
 /* De foto groot (features/fotokijker.js) en het bewerkscherm (features/fotobewerken.js). */
 .viewer-media img.vast { width: 100%; height: 100%; }
 .vast-fout { padding: 24px; text-align: center; }
+/* Vooraan in de rij: op de telefoon staat de rest buiten beeld, en dan vind je je albums niet. */
+#albumButton { order: -1; }
 #bewerkDlg { height: 100dvh; }
 #bewerkDlg .viewer-bar { padding-top: calc(10px + env(safe-area-inset-top)); }
 .bw-vlak { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }

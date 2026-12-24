@@ -45,5 +45,9 @@
  "{0} mails waren niet te lezen en zijn overgeslagen.": "{0} messages could not be read and were skipped.",
  "Alles ophalen": "Fetch everything",
  "Laatste jaar ophalen": "Fetch last year",
- "Prullenbak en ongewenste mail tellen niet mee.": "Trash and spam are not counted."
+ "Prullenbak en ongewenste mail tellen niet mee.": "Trash and spam are not counted.",
+ "Notities en taken": "Notes and tasks",
+ "Uit Google halen": "Get from Google",
+ "notitie of taak hier": "note or task here",
+ "notities en taken hier": "notes and tasks here"
 }

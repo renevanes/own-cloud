@@ -11,13 +11,16 @@ import { isMediaFile } from "../photos/store.js";
 import { storeRawMessage } from "../mail/store.js";
 import { config } from "../config.js";
 import { importVCards } from "../dav.js";
+import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
 
 export interface ImportProgress {
-  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "foto's" | "klaar";
+  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "foto's" | "klaar";
   file?: string;
   mail: { done: number; added: number; skipped: number; failed: number };
   calendar: { calendars: number; added: number; updated: number };
   contacts?: { added: number; skipped: number; failed: number };
+  notes?: Lijstjes;
+  tasks?: Lijstjes;
   photos: { done: number; added: number; duplicates: number; failed: number };
   log: string[];
 }
@@ -73,7 +76,7 @@ export async function processTakeout(files: { path: string; name: string }[], wo
   const maxExpanded = Math.max(0, Math.min(Number(process.env.EIGEN_MAX_EXPANDED_BYTES ?? 32 * 1024 ** 3), disk.bavail * disk.bsize - 64 * 1024 ** 2));
   let expanded = 0, entries = 0;
   const safeEntry = async (zip: yauzl.ZipFile, entry: yauzl.Entry) => {
-    const limit = /\.ics$/i.test(entry.fileName) ? 10 * 1024 ** 2 : /\.vcf$/i.test(entry.fileName) ? MAX_VCF : /\.json$/i.test(entry.fileName) ? 2 * 1024 ** 2 : maxExpanded;
+    const limit = /\.ics$/i.test(entry.fileName) ? 10 * 1024 ** 2 : /\.vcf$/i.test(entry.fileName) ? MAX_VCF : TAKEN.test(entry.fileName) ? 20 * 1024 ** 2 : /\.json$/i.test(entry.fileName) ? 2 * 1024 ** 2 : maxExpanded;
     let bytes = 0;
     const source = await entryStream(zip, entry);
     const guard = new Transform({ transform(chunk: Buffer, _e, cb) {
@@ -117,6 +120,9 @@ export async function processTakeout(files: { path: string; name: string }[], wo
     c.added += r.added; c.skipped += r.skipped; c.failed += r.failed;
     log(`Contacten uit ${name}: ${r.added} nieuw, ${r.skipped} stonden er al${r.failed ? `, ${r.failed} niet leesbaar` : ""}`);
   };
+
+  const leeg = () => ({ added: 0, skipped: 0, failed: 0 });
+  let plaatjes = 0;
 
   try {
     for (const f of files) {
@@ -177,6 +183,18 @@ export async function processTakeout(files: { path: string; name: string }[], wo
               const chunks: Buffer[] = [];
               for await (const c of await safeEntry(zip, entry)) chunks.push(c as Buffer);
               importContacts(path.basename(name), Buffer.concat(chunks).toString("utf8"));
+            } else if (NOTITIE.test(name) || TAKEN.test(name)) {
+              const taken = TAKEN.test(name), telling = taken ? (p.tasks ??= leeg()) : (p.notes ??= leeg());
+              if (entry.uncompressedSize > (taken ? 20 : 2) * 1024 ** 2) telling.failed++;
+              else {
+                p.phase = "notities"; p.file = undefined;
+                const chunks: Buffer[] = [];
+                for await (const c of await safeEntry(zip, entry)) chunks.push(c as Buffer);
+                (taken ? importTasks : importKeep)(Buffer.concat(chunks).toString("utf8"), userId, telling);
+                if ((telling.added + telling.skipped) % 50 === 0) onUpdate();
+              }
+            } else if (NOTITIE_BIJLAGE.test(name)) {
+              plaatjes++;
             } else {
               const m = PHOTOS_ROOT.exec(name);
               if (m && (isMediaFile(name) || lowerName.endsWith(".json"))) {
@@ -199,6 +217,11 @@ export async function processTakeout(files: { path: string; name: string }[], wo
       });
       if (photoFiles) log(`${photoFiles} foto's/video's uit ${f.name} klaargezet`);
     }
+
+    for (const [wat, t] of [["Notities uit Google Keep", p.notes], ["Taken uit Google Tasks", p.tasks]] as const) {
+      if (t) log(`${wat}: ${t.added} nieuw, ${t.skipped} stonden er al${t.failed ? `, ${t.failed} niet gelukt` : ""}`);
+    }
+    if (plaatjes) log(`Plaatjes en geluid bij notities zijn niet overgenomen: ${plaatjes}. Ze staan nog in je Google-export, in de map Keep.`);
 
     if (fs.readdirSync(photosDir).length) {
       p.phase = "foto's"; p.file = undefined; onUpdate();
