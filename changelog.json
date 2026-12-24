@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.128",
+    "date": "2026-12-24",
+    "changes": [
+      "De app op je telefoon gaat op slot: elke keer als je hem opent, ontgrendel je met je vingerafdruk, je gezicht, of de pincode, het patroon of het wachtwoord van je telefoon",
+      "Bij Instellingen, Telefoon, Slot op de app kies je of dat elke keer moet, pas na een paar minuten weg, of niet"
+    ]
+  },
+  {
     "version": "1.127",
     "date": "2026-12-24",
     "changes": [
