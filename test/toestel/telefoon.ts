@@ -496,8 +496,10 @@ await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en nie
     await typ(); await los();
     await until("op het gevraagde scherm", async () => await page.evaluate(() => location.hash) === "#agenda", 20_000);
     // Afbreken laat je niet binnen, en terug gaat weg uit de app in plaats van langs het slot.
-    await reopen(); await until("op slot", opSlot, 15_000); await sleep(3000); sh("input keyevent KEYCODE_BACK"); await sleep(2000);
-    need(opSlot(), "afbreken liet je binnen"); await until("knop om te ontgrendelen", () => ziet(/^Ontgrendelen$/), 15_000); shot("slot-knop");
+    await reopen(); await until("op slot", opSlot, 15_000); await sleep(3000);
+    // De eerste keer terug sluit alleen het toetsenbord van Android, de volgende breekt af.
+    for (let i = 0; i < 3 && !ziet(/^Ontgrendelen$/); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(2000); }
+    shot("slot-knop"); need(opSlot() && ziet(/^Ontgrendelen$/), "na afbreken geen slot met een knop");
     sh("input keyevent KEYCODE_BACK"); await until("app weg", () => !voorop().includes(PKG), 10_000);
     open(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
     // Een vingerafdruk instellen zoals een mens dat doet, en daarmee ontgrendelen.
