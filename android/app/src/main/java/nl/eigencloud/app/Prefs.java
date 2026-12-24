@@ -25,6 +25,9 @@ final class Prefs {
     static final String PUSH = "push";
     /** Fouten van de app naar je eigen cloud sturen (Foutlogboek). */
     static final String ERRORS = "fouten";
+    /** Het slot op de app ({@link Appslot}), en na hoeveel minuten uit beeld het weer dichtgaat (0: elke keer). */
+    static final String SLOT = "slot";
+    static final String SLOT_NA = "slot.na";
     static final String UPDATES = "updates";
     static final String AUTO_INSTALL = "autoInstall";
     /** Laatst geopende Eigen Cloud Dienst (beheer voor aanbieders). */
@@ -48,7 +51,7 @@ final class Prefs {
     static String presetCloud() { return BuildConfig.CLOUD_URL.isEmpty() ? null : BuildConfig.CLOUD_URL; }
 
     static boolean flag(Context c, String key) {
-        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(NOTIFY_TASKS) || key.equals(ERRORS) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
+        boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(NOTIFY_TASKS) || key.equals(ERRORS) || key.equals(SLOT) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
         return get(c).getBoolean(key, def);
     }
 

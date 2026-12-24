@@ -108,6 +108,13 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
 
+        <!-- Het slot op de app: vingerafdruk, gezicht of schermvergrendeling. Ligt over het scherm waar je was. -->
+        <activity
+            android:name=".SlotActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
+
         <activity
             android:name=".PayActivity"
             android:exported="false"

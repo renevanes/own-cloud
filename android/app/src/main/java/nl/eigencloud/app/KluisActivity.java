@@ -1,6 +1,5 @@
 package nl.eigencloud.app;
 
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -35,7 +34,7 @@ import nl.eigencloud.core.Json;
  * server die is overgenomen kan dus geen andere pagina sturen die je wachtwoord doorgeeft. Deze klasse doet het verkeer met
  * de cloud (alleen /api/kluis, en alles is dan al versleuteld), de vingerafdruk en het bewaren van een bestand op de telefoon.
  */
-public final class KluisActivity extends Activity {
+public final class KluisActivity extends Scherm {
     private static final int REQ_FILES = 1, REQ_SAVE = 2;
     private static final String PAGE = Assets.ORIGIN + "/kluis/";
 

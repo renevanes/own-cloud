@@ -1,7 +1,6 @@
 package nl.eigencloud.app;
 
 import android.accounts.AccountManager;
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -48,7 +47,7 @@ import nl.eigencloud.core.gmail.GmailSync;
  * {@code /gmail/view/<id>} (sanitized HTML, strict Content-Security-Policy: no scripts, remote images only after
  * "Afbeeldingen tonen"). Links open in the browser; mailto: opens a new message here.
  */
-public final class GmailActivity extends Activity {
+public final class GmailActivity extends Scherm {
     static final String EXTRA_OPEN = "gmailOpen";
     private static final int REQ_ACCOUNT = 7231, REQ_FILES = 7232, REQ_SAVE = 7233, REQ_NOTIFY = 7234;
     private static final long MAX_ATTACH = 25L * 1024 * 1024;
