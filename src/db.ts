@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_folder_date ON messages(folder, date DESC);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread_key);
+CREATE INDEX IF NOT EXISTS messages_raw_path ON messages(raw_path); -- is een bestand nog nodig? (removeUnreferencedFiles)
 
 CREATE TABLE IF NOT EXISTS attachments (
   id          INTEGER PRIMARY KEY,
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS attachments (
   size        INTEGER,
   path        TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS attachments_message ON attachments(message_id);
+CREATE INDEX IF NOT EXISTS attachments_path ON attachments(path);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
   subject, from_addr, from_name, body_text, content='messages', content_rowid='id'
