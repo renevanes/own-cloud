@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.123",
+    "date": "2026-12-24",
+    "changes": [
+      "Is er een nieuwer AI-model voor je assistent, dan krijg je daar bericht van en kies je zelf of je overstapt. Je oude model blijft werken tot het nieuwe klaarstaat."
+    ]
+  },
+  {
     "version": "1.122",
     "date": "2026-12-24",
     "changes": [
