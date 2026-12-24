@@ -13,6 +13,7 @@ const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
 const { db } = await import("../../src/db.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
+const { leesNieuwsbrieven } = await import("../../src/mail/nieuwsbrieven.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const app = await buildApp();
 app.post("/__test/reset", async () => {
@@ -38,6 +39,7 @@ app.post<{ Body: { subject: string; to?: string } }>("/__test/mail", async (req)
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
+app.post("/__test/nieuwsbrief", async () => { const id = await storeRawMessage(Buffer.from(["From: Tuinwinkel <nieuws@tuin.test>", "To: owner@browser.test", "Subject: Winteraanbieding", `Message-ID: <nieuws-${Date.now()}@browser.test>`, "List-Unsubscribe: <https://tuin.test/afmelden>", "Content-Type: text/plain", "", "Alles voor de tuin.", ""].join("\r\n"))); await leesNieuwsbrieven(); await leesNieuwsbrieven(); return { id }; });
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
 const { setFaceEngine, drainFaces } = await import("../../src/photos/faces/index.js");

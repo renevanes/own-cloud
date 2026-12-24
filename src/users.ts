@@ -72,6 +72,9 @@ export function hasExtraUsers(): boolean {
   return !!db.prepare(`SELECT 1 FROM users WHERE ${MENS} LIMIT 1`).get();
 }
 
+/** Een wegwerpadres (mail/wegwerp.ts), ook als het uitstaat. */
+export const wegwerpadres = (local: string) => db.prepare("SELECT localpart, user_id, aan FROM wegwerpadressen WHERE localpart = ?").get(local.toLowerCase()) as { localpart: string; user_id: number; aan: number } | undefined;
+
 /**
  * Bij wie hoort een adres? Een extra gebruiker op zijn eigen adres; alles wat verder op onze domeinen binnenkomt
  * gaat zoals altijd naar de eigenaar (catch-all). null = niet aannemen (uitgeschakelde gebruiker of vreemd domein).
@@ -79,6 +82,8 @@ export function hasExtraUsers(): boolean {
 export function recipientUser(address: string): number | null {
   const [local, domain] = address.toLowerCase().trim().split("@");
   if (!local || !domain || !config.mailDomains.includes(domain)) return null;
+  const los = wegwerpadres(local);
+  if (los) return los.aan && getUser(los.user_id)?.status === "active" ? los.user_id : null;
   const r = db.prepare("SELECT id, status FROM users WHERE localpart = ?").get(local.replace(/\+.*$/, "")) as { id: number; status: UserStatus } | undefined;
   if (!r) return OWNER_ID;
   if (r.status === "disabled") return null;
@@ -92,7 +97,7 @@ const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mai
 export function adresFout(localpart: string): string | null {
   if (!LOCALPART.test(localpart)) return "Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje";
   if (RESERVED.has(localpart)) return `${localpart}@${mailDomain()} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.`;
-  if (localpart === ownerUser().localpart || db.prepare("SELECT 1 FROM users WHERE localpart = ?").get(localpart)) return `${localpart}@${mailDomain()} is al in gebruik`;
+  if (localpart === ownerUser().localpart || db.prepare("SELECT 1 FROM users WHERE localpart = ?").get(localpart) || wegwerpadres(localpart)) return `${localpart}@${mailDomain()} is al in gebruik`;
   return null;
 }
 
@@ -139,6 +144,7 @@ export function storageUsage(): Map<number, Usage> {
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(received),0) AS n FROM import_uploads GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM mail_outbox GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   // Dezelfde inhoud op twee plekken telt twee keer: zo is te zien wat elk bestand kost, net als bij Google Drive.
+  for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM file_versions GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM files GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, SUM(n) AS n FROM (SELECT user_id, size AS n FROM kluis_delen UNION ALL SELECT user_id, length(kop) FROM kluis_items) GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const u of out.values()) u.total = u.mail + u.photos + u.files;
@@ -183,6 +189,7 @@ export function deleteUserData(userId: number) {
     ...(db.prepare("SELECT thumb_path AS p FROM photos WHERE user_id = ? AND thumb_path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT raw_path AS p FROM mail_outbox WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM files WHERE user_id = ? AND path IS NOT NULL").all(userId) as { p: string }[]),
+    ...(db.prepare("SELECT path AS p FROM file_versions WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM kluis_delen WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT c.path AS p FROM import_chunks c JOIN import_uploads u ON u.id = c.upload_id WHERE u.user_id = ?").all(userId) as { p: string }[]),
   ].map((r) => r.p);
@@ -196,8 +203,10 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`indeling:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`overzetten_af:${userId}`);
-    for (const table of ["file_links", "album_links", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen"])
+    for (const table of ["file_links", "album_links", "ontvang_links", "file_versions", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "mail_lijst", "mail_afzender", "boekingspaginas", "boekingen", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+    // Blijven bezet en uit: anders kwam de mail voortaan bij de eigenaar.
+    db.prepare("UPDATE wegwerpadressen SET aan = 0, doel = '' WHERE user_id = ?").run(userId);
     // Extra postvakken: een vertrokken lid gaat eruit; blijft er niemand over, dan gaat het postvak naar de eigenaar.
     const boxes = db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(userId) as number[];
     db.prepare("DELETE FROM postvak_leden WHERE user_id = ? OR postvak_id = ?").run(userId, userId);
@@ -228,6 +237,7 @@ export function removeUnreferencedFiles(rels: string[]) {
     !!db.prepare("SELECT 1 FROM attachments WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM mail_outbox WHERE raw_path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM files WHERE path = ? LIMIT 1").get(p) ||
+    !!db.prepare("SELECT 1 FROM file_versions WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM kluis_delen WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM import_chunks WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);

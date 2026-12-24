@@ -53,6 +53,7 @@ export class Mollie {
     return j?._embedded?.mandates ?? [];
   }
   /** `key`: dezelfde terugbetaling nog eens vragen (na een storing) betaalt niet dubbel (Idempotency-Key van Mollie). */
+  getRefund(paymentId: string, id: string) { return this.req("GET", `/payments/${encodeURIComponent(paymentId)}/refunds/${encodeURIComponent(id)}`); }
   createRefund(paymentId: string, body: Record<string, unknown>, key?: string) { return this.req("POST", `/payments/${encodeURIComponent(paymentId)}/refunds`, body, key ? { "idempotency-key": key } : {}); }
 }
 

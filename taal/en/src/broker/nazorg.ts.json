@@ -1,0 +1,9 @@
+{
+ "Je cloud {0} wordt binnenkort gewist": "Your cloud {0} will soon be erased",
+ "Hallo,\n\nJe abonnement voor {0} is afgelopen. We bewaren je gegevens nog tot en met {1}. Daarna wissen we je cloud en kan niemand hem nog terughalen.\n\nWil je iets houden, haal het er dan voor die tijd uit, of stap in de app over naar een andere aanbieder.\n\nGroet,\n{2}": "Hello,\n\nYour subscription for {0} has ended. We keep your data until {1}. After that we erase your cloud and nobody can recover it.\n\nIf you want to keep anything, take it out before then, or switch to another provider in the app.\n\nKind regards,\n{2}",
+ "Op te ruimen: {0}": "To clean up: {0}",
+ "Terugbetaling niet gelukt: {0}": "Refund failed: {0}",
+ "wacht op genoeg saldo bij Mollie. Vul je saldo aan, dan gaat hij vanzelf door": "is waiting for enough balance at Mollie. Top up your balance and it will go through by itself",
+ "is mislukt. Maak het bedrag zelf over aan de klant": "failed. Transfer the amount to the customer yourself",
+ "De terugbetaling {0} van {1} (bestelling {2}) {3}. Bij een herroeping moet het geld binnen 14 dagen terug zijn.": "The refund {0} of {1} (order {2}) {3}. After a withdrawal the money must be returned within 14 days."
+}

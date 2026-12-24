@@ -7,6 +7,7 @@ import { list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { cleanLabel, addLabel, existing } from "./labels.js";
 import { forgetSnooze } from "./snooze.js";
+import { geblokkeerd } from "./nieuwsbrieven.js";
 import type { Folder } from "./store.js";
 
 /**
@@ -50,10 +51,11 @@ function judge(rules: Rule[], f: Facts): Outcome {
 const text = (a: AddressObject | AddressObject[] | undefined) => (Array.isArray(a) ? a : a ? [a] : []).map((x) => x.text).join(", ");
 /** Past de regels van een gebruiker toe op een nieuw bericht. Alleen voor nieuwe mail, niet voor een archief dat binnenkomt. */
 export async function applyRules(raw: Buffer, userId: number): Promise<Outcome> {
-  const rules = rulesOf(userId).filter((r) => r.enabled);
-  if (!rules.length) return { folder: null, labels: [], isRead: false, isStarred: false };
+  const rules = rulesOf(userId).filter((r) => r.enabled), dicht = geblokkeerd(userId);
+  if (!rules.length && !dicht.size) return { folder: null, labels: [], isRead: false, isStarred: false };
   const body = rules.some((r) => r.conditions.some((c) => c.field === "body"));
   const m = await simpleParser(raw, { skipHtmlToText: !body, skipTextToHtml: true, skipImageLinks: true });
+  if (dicht.has((m.from?.value[0]?.address ?? "").toLowerCase())) return { folder: "trash", labels: [], isRead: true, isStarred: false };
   return judge(rules, { from: m.from?.text ?? "", to: [text(m.to), text(m.cc)].filter(Boolean).join(", "), subject: m.subject ?? "", body: m.text ?? "", attachment: m.attachments.length > 0 });
 }
 

@@ -240,6 +240,7 @@ export const BLOB_COLUMNS: Record<string, string[]> = {
   photos: ["path", "thumb_path"],
   mail_outbox: ["raw_path"],
   files: ["path"],
+  file_versions: ["path"],
   import_chunks: ["path"],
   kluis_delen: ["path"],
 };

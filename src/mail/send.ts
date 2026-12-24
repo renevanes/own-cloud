@@ -5,7 +5,7 @@ import nodemailer from "nodemailer";
 import { config } from "../config.js";
 import { storeRawMessage } from "./store.js";
 import { getSetting } from "../db.js";
-import { OWNER_ID, getUser, listUsers } from "../users.js";
+import { OWNER_ID, getUser, listUsers, wegwerpadres } from "../users.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -172,7 +172,7 @@ export async function isLocalRecipient(recipient: string): Promise<boolean> {
   if (gmailMode() === "naast") return false;
   const [local, domainName] = recipient.toLowerCase().split("@");
   const name = local.replace(/\+.*$/, "");
-  return config.mailDomains.includes(domainName) && (!!postvakOpAdres(name) || listUsers().some((u) => u.status !== "disabled" && u.localpart === name));
+  return config.mailDomains.includes(domainName) && (!!wegwerpadres(local)?.aan || !!postvakOpAdres(name) || listUsers().some((u) => u.status !== "disabled" && u.localpart === name));
 }
 
 async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {

@@ -22,6 +22,7 @@ import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCos
 import { registerJuridisch } from "./juridisch.js";
 import type { DienstBackup } from "./backup.js";
 import { bestellenOpen, registerGereed, teLaat, vragenTeLaat } from "./gereed.js";
+import { bewaarTot, opTeRuimen, terugbetalingenVast } from "./nazorg.js";
 import { openIncidenten, registerIncidenten } from "./incidenten.js";
 import { openHerroepingen, registerHerroepen } from "./herroepen.js";
 import { refundPayment } from "./payments.js";
@@ -118,7 +119,7 @@ export function revenueMonths(ctx: Ctx, months: number) {
     const m = get(monthOf(p.paid_at ?? p.updated_at));
     m.incl += cents; m.excl += excl; m.vat += vat; m.count++;
   }
-  for (const r of db.prepare("SELECT amount, created_at FROM refunds").all() as { amount: string; created_at: number }[]) get(monthOf(r.created_at)).refunded += toCents(r.amount);
+  for (const r of db.prepare("SELECT amount, created_at FROM refunds WHERE COALESCE(status, '') NOT IN ('failed','canceled')").all() as { amount: string; created_at: number }[]) get(monthOf(r.created_at)).refunded += toCents(r.amount);
   return [...map].sort((a, b) => b[0].localeCompare(a[0])).slice(0, months)
     .map(([month, x]) => ({ month, incl: fromCents(x.incl), excl: fromCents(x.excl), vat: fromCents(x.vat), refunded: fromCents(x.refunded), net: fromCents(x.incl - x.refunded), count: x.count }));
 }
@@ -246,11 +247,13 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.orders = Object.fromEntries(rows.map((r) => [r.status, r.n]));
       out.statusLabels = STATUS_LABELS;
       out.herroepingen = openHerroepingen(db);
+      out.opTeRuimen = opTeRuimen(ctx).map((o) => ({ orderId: o.id, domain: o.domain, tot: bewaarTot(o) }));
       out.customers = (db.prepare("SELECT COUNT(*) AS n FROM customers").get() as { n: number }).n;
     }
     if (can(s.role, "money")) {
       const month = todayNl().slice(0, 7);
       out.revenueThisMonth = revenue(1).find((r) => r.month === month) ?? { month, incl: "0.00", excl: "0.00", vat: "0.00", refunded: "0.00", net: "0.00", count: 0 };
+      out.terugVast = terugbetalingenVast(ctx);
       out.arrears = (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'payment_problem'").get() as { n: number }).n;
     }
     if (can(s.role, "staff")) out.bestellenOpen = bestellenOpen(ctx);
@@ -386,7 +389,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   }));
 
   // ── Geld ──
-  const refundedCents = (paymentId: string) => (db.prepare("SELECT COALESCE(SUM(CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)), 0) AS c FROM refunds WHERE payment_id = ?").get(paymentId) as { c: number }).c;
+  const refundedCents = (paymentId: string) => (db.prepare("SELECT COALESCE(SUM(CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)), 0) AS c FROM refunds WHERE payment_id = ? AND COALESCE(status, '') NOT IN ('failed','canceled')").get(paymentId) as { c: number }).c;
 
   app.get<{ Querystring: { status?: string; orderId?: string; limit?: string; offset?: string } }>("/v1/admin/payments", admin("money", async (_s, req) => {
     const where: string[] = ["COALESCE(p.kind, 'first') IN ('first','recurring','settle')"];

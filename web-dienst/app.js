@@ -382,10 +382,14 @@ async function overzicht() {
   if (o.incidenten) html += card("#/datalekken", "Datalekken", o.incidenten, "bad");
   if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.teLaat ? "bad" : o.openTickets ? "warn" : "", o.teLaat ? (o.teLaat === 1 ? "1 wacht te lang" : `${o.teLaat} wachten te lang`) : "");
   if (o.herroepingen) html += card("#/herroepingen", "Herroepingen", o.herroepingen, "warn");
+  if (o.terugVast) html += card("#/geld", "Terugbetalen lukt niet", o.terugVast, "bad", "Kijk bij Mollie");
   if (o.unhealthy) html += card("#/klanten?health=problem", "Clouds met een probleem", o.unhealthy.length, o.unhealthy.length ? "bad" : "");
   html += `</div>`;
   if (o.orders) {
     html += `<h2>Klanten per status</h2><div class="cards">${order.filter((s) => o.orders[s]).map((s) => card(`#/klanten?status=${s}`, o.statusLabels[s], o.orders[s])).join("") || `<p class="empty">Nog geen bestellingen.</p>`}</div>`;
+  }
+  if (o.opTeRuimen?.length) {
+    html += `<h2>Op te ruimen</h2><ul class="list" data-per="3">${o.opTeRuimen.map((x) => `<li><a href="#/klant/${esc(x.orderId)}"><span class="title">${esc(x.domain)}</span><span class="sub">Bewaard tot en met ${dateStr(x.tot)}. Zolang de servers draaien, betaal jij ervoor.</span></a></li>`).join("")}</ul>`;
   }
   if (o.unhealthy?.length) {
     html += `<h2>Clouds met een probleem</h2><ul class="list">${o.unhealthy.map((h) => `<li><a href="#/klant/${esc(h.orderId)}"><span class="title">${healthDot(h)}${esc(h.domain)}</span>

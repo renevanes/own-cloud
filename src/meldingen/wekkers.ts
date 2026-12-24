@@ -1,6 +1,6 @@
 import { db } from "../db.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
-import { calendarAccessSql } from "../sharing.js";
+import { calendarAccessSql, takenAccessSql } from "../sharing.js";
 import { keuze, type Instellingen } from "./instellingen.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -50,7 +50,7 @@ export function agendaWekkers(userId: number, i: Instellingen, van: number, tot:
 
 export function takenWekkers(userId: number, van: number, tot: number): Wekker[] {
   const tekst = vertaalBericht(taalVoor(userId), "Herinnering", { los: true });
-  return (db.prepare("SELECT id, title, due, remind_at FROM tasks WHERE user_id = ? AND remind_at >= ? AND remind_at < ? AND done_at IS NULL AND deleted_at IS NULL ORDER BY remind_at, id LIMIT 200")
-    .all(userId, van, tot) as { id: number; title: string; due: string | null; remind_at: number }[])
+  return (db.prepare(`SELECT id, title, due, remind_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND remind_at >= ? AND remind_at < ? AND done_at IS NULL AND deleted_at IS NULL ORDER BY remind_at, id LIMIT 200`)
+    .all(userId, userId, van, tot) as { id: number; title: string; due: string | null; remind_at: number }[])
     .map((t) => ({ begin: t.remind_at, sleutel: `taak:${t.id}:${t.remind_at}`, soort: "taken.herinnering", om: t.remind_at, titel: t.title, tekst, link: `taken/${t.id}`, taak: t.id, datum: t.due }));
 }

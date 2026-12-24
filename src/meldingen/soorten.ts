@@ -54,6 +54,7 @@ registreerSoort({ id: "fotos.toen", onderdeel: "fotos", naam: "Op deze dag", uit
 registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map of bestand." });
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });
+registreerSoort({ id: "delen.ontvangen", onderdeel: "delen", naam: "Iemand stuurt je bestanden", uitleg: "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender." });
 registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt." });
 registreerSoort({ id: "cloud.storing", onderdeel: "cloud", naam: "Je cloud is of was niet bereikbaar", uitleg: "Je telefoon merkt zelf dat je cloud langer dan een half uur niet te bereiken is. Werkt hij weer, dan lees je hoe lang het duurde.", eigenaar: true });
 registreerSoort({ id: "veilig.nieuw", onderdeel: "cloud", naam: "Bericht over je beveiliging", uitleg: "Er is ingelogd op een nieuw apparaat of een nieuwe plek, of je beveiliging is gewijzigd. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true } });

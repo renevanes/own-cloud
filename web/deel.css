@@ -28,3 +28,20 @@ main.album { width: min(100%, 1100px); align-self: start; }
 .album > .foto, .album > video { display: block; max-width: 100%; max-height: 74vh; margin: 10px auto 0; border-radius: var(--radius); }
 .terug { margin: 14px 0 0; }
 @media (max-width: 600px) { body:has(main.album) { padding: 0; place-items: stretch; } main.album { min-height: 100vh; padding: 16px; border: 0; border-radius: 0; box-shadow: none; } }
+/* Bestanden sturen (src/bestanden/ontvangen.ts): per bestand hoe ver het is. */
+#stand li { justify-content: space-between; padding: 10px 0; }
+#stand b { min-width: 0; }
+#stand small { flex: none; max-width: 60%; }
+#stand .fout { color: var(--danger); }
+#klaar { margin-top: 14px; color: var(--text); }
+#klaar.fout { color: var(--danger); }
+button:disabled { opacity: .6; cursor: default; }
+input[type="file"] { padding: 9px; width: 100%; }
+/* De boekingspagina (src/calendar/boeken.ts). */
+.dagen a { flex: 1; padding: 13px 0; }
+.dagen a::first-letter { text-transform: uppercase; }
+.tijden { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.tijden .knop { padding: 12px 0; text-align: center; }
+textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
+button.licht { background: var(--sunk); color: var(--text); }
+.vang { position: absolute; left: -9999px; }

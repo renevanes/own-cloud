@@ -1,0 +1,2 @@
+Bestanden ontvangen van een ander: kies bij een map Delen en dan Bestanden ontvangen. Met die link zet iemand zonder account bestanden in die map, zonder te zien wat erin zit. Jij krijgt een melding.
+In het Engels waren sommige vensters nog Nederlands, zoals Delen, Albums en Een map op je computer. Die zijn nu ook vertaald.

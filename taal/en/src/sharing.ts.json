@@ -11,5 +11,9 @@
  "Niet gevonden": "Not found",
  "{0} doet mee": "{0} joins in",
  "{0} doet niet mee": "{0} does not join in",
- "Onbekend": "Unknown"
+ "Onbekend": "Unknown",
+ "Je servers worden nog bijgewerkt. Takenlijsten delen kan daarna.": "Your servers are still being updated. You can share task lists after that.",
+ "Je servers worden nog bijgewerkt. Notities delen kan daarna.": "Your servers are still being updated. You can share notes after that.",
+ "een takenlijst": "a task list",
+ "een notitie": "a note"
 }

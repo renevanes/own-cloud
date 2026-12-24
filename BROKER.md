@@ -36,9 +36,8 @@ jij ──▶ Openprovider   (domeinnamen, van je reseller-tegoed)
 jij ──▶ deSEC          (gratis; een vrijwillige donatie is netjes)
 ```
 
-Rekenvoorbeeld voor de bundel "Compleet": 2 kleine servers + 1 witness bij Scaleway ≈ € 12–18,
-opslag 100 GB ≈ € 1–2, domein ≈ € 0,60 per maand, mail ≈ € 0. Zet je prijs daar ruim boven: je draagt
-het risico op wanbetaling, de btw en je eigen tijd.
+Wat een klant echt kost, staat bij "Bundels" en in het beheer bij Kosten. Zet je prijs daar ruim boven: je draagt het risico op
+wanbetaling, de btw en je eigen tijd.
 
 ## Veiligheid
 
@@ -1009,7 +1008,8 @@ Controleer met echte (test)accounts vóór je live gaat:
   omschrijving krijgt "vanaf <datum>" erbij omdat Mollie unieke omschrijvingen per klant wil.
 - **Mollie achterstand**: een betaling met `sequenceType: "oneoff"` en `customerId`.
 - **Mollie terugbetalen vanuit het beheer**: `POST /payments/{id}/refunds` met een deelbedrag; de status van de
-  terugbetaling (`pending` → `refunded`) wordt nu niet opgevolgd. Controleer in het Mollie-dashboard.
+  terugbetaling wordt elke zes uur nagekeken (zie "Nazorg").
+- **Mollie terugboeking (storno)**: dat een teruggeboekte betaling `paid` blijft met `amountChargedBack`, en dat de webhook dan komt.
 - **Kosten per serverformaat**: de prijzen in `DEFAULT_COSTS` zijn plaatshouders; zet je echte prijzen in het beheer (Kosten).
 - **Openprovider verhuiscode**: `GET /domains/{id}/authcode` → `data.auth_code`, en als dat niets geeft één keer
   `POST /domains/{id}/authcode/reset`. Gebouwd volgens de documentatie, nog niet met een echt account getest.
@@ -1059,6 +1059,17 @@ bij de ACM en KVK). Zo werkt het (`src/broker/herroepen.ts`, `src/broker/bedenkt
 
 Keuze: de klant krijgt alles terug, ook als er al een domeinnaam is geregistreerd. Kosten inhouden mag alleen onder strenge
 voorwaarden. Na een herroeping ruim je de servers op zoals na opzeggen. Laat de teksten door een jurist nakijken.
+
+## Nazorg
+
+`src/broker/nazorg.ts` en `payments.ts`:
+
+- **Terugboeking (storno)**: laat een klant een incasso terugboeken, dan krijgt hij "Betalingsprobleem", een mail en een
+  openstaand bedrag in de app. Betaalt hij alsnog, dan komt er geen tweede factuur voor dezelfde maand.
+- **Terugbetaling volgen**: bij te weinig saldo laat Mollie een terugbetaling stil wachten. Na drie dagen, of als hij mislukt, krijg
+  je een mail en staat het in het overzicht. Een mislukte terugbetaling kun je opnieuw doen.
+- **Einde**: na de einddatum blijft een cloud 30 dagen draaien, zodat de klant alles kan meenemen. Een week voor het wissen krijgt
+  hij een mail; daarna staat hij bij jou onder **Op te ruimen**. Wissen doe je zelf, want dat kan niet terug.
 
 ## Klaar voor klanten (het slot op bestellen)
 

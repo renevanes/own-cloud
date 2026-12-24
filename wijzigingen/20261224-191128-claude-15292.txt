@@ -1,0 +1,1 @@
+Een hele map in één keer downloaden, als zipbestand. Ook voor wie een link naar een map krijgt.
