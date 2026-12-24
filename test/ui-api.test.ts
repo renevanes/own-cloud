@@ -84,6 +84,10 @@ test("gezondheid: controles met nagebootste DNS, handmatige records, DKIM-sleute
   assert.deepEqual(await mailStatus(), ["fail", "fail", "fail"]);
   db.prepare("UPDATE settings SET value = '' WHERE key = 'mail_relay'").run();
   assert.deepEqual(await mailStatus(), ["skip", "skip", "skip"]);
+  // Naast Gmail: mail loopt nog via Google, dus een ontbrekende DKIM-sleutel is ook dan geen storing.
+  db.prepare("INSERT INTO settings (key, value) VALUES ('gmail_mode', 'naast') ON CONFLICT(key) DO UPDATE SET value = 'naast'").run();
+  assert.deepEqual(await mailStatus(), ["ok", "ok", "skip"]);
+  db.prepare("UPDATE settings SET value = 'uit' WHERE key = 'gmail_mode'").run();
   db.prepare("UPDATE settings SET value = ? WHERE key = 'mail_relay'").run(relayWas); txt["vanes.test"] = set; health.net.resolver.resolveMx = mx;
 
   let h = (await call("GET", "/api/health?fresh=1")).json();

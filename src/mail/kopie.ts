@@ -7,6 +7,7 @@ import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import type { Folder } from "./store.js";
 import { aanbieder } from "./aanbieders.js";
+import { PROEF_UITLEG, proefHoudtMailTegen } from "./bereik.js";
 import { MicrosoftError, microsoftAppId, refreshLogin, type Tokens } from "./microsoft.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { boxDone, connectImap, pullBox, selectable, sinceDays, storageFull, type BoxState } from "./ophalen.js";
@@ -129,6 +130,7 @@ export function friendly(e: unknown, b: Bron): string {
       ? "Microsoft laat je cloud niet bij dit postvak. Klopt het adres, en staat IMAP aan in Outlook op het web (Instellingen → E-mail → Doorsturen en IMAP)?"
       : `${a && a.id !== "anders" ? a.name : "De mailserver"} accepteert dit adres of wachtwoord niet. ${a && a.id !== "anders" ? a.help : ""}`.trim();
   }
+  if (proefHoudtMailTegen(err.code)) return PROEF_UITLEG;
   if (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "ECONNRESET", "CONNECT_TIMEOUT", "EHOSTUNREACH", "ENETUNREACH"].includes(err.code ?? ""))
     return `De mailserver is niet bereikbaar (${err.code}). Het wordt vanzelf opnieuw geprobeerd.`;
   return (err.responseText || err.message || String(e)).slice(0, 300);

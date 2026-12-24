@@ -271,6 +271,14 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     }
   }
 
+  // Naast Gmail komt en gaat mail nog via Google: ook dan is ontbrekende inrichting geen storing.
+  if (d && !auto && trial && (!relay || getSetting("gmail_send") === "1") && !dkimPublic() && by("dns.mx")?.status === "ok") {
+    for (const id of ["dns.dkim", "dns.dmarc", "dns.ptr", "mail.relay"]) {
+      const c = by(id);
+      if (c && c.status !== "ok") { c.status = "skip"; c.detail = "Zolang je Eigen Cloud naast Gmail gebruikt, is dit nog niet nodig. Regel het voordat je overstapt."; delete c.fix; delete c.manual; }
+    }
+  }
+
   // Gmail-koppeling
   const gmail = gmailCheck();
   if (gmail) checks.push(gmail);
