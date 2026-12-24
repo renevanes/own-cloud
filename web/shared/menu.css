@@ -10,6 +10,10 @@
 .menu .val.nieuw { color: var(--danger); }
 .menu > h2 { margin-bottom: 12px; }
 a.tandwiel { color: inherit; text-decoration: none; }
+#dagDoen { flex: none; gap: 6px; padding: 4px 12px; color: var(--accent); text-decoration: none; }
+#dagDoen[hidden] { display: none; }
+.doen-lijst > li { display: flex; align-items: center; }
+.doen-lijst .meer-row { flex: 1; min-width: 0; }
 .side .tandwiel { justify-content: flex-start; }
-@media (max-width: 900px) { .tandwiel:not(.zoek-knop) { display: none; } }
+@media (max-width: 900px) { .tandwiel:not(.zoek-knop) { display: none; } #dagDoen { margin: -9px 0 -9px auto; padding: 4px; } #dagDoen span { display: none; } .dag-kop #dagTitel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 @media (min-width: 901px) { .menu-apps { grid-template-columns: repeat(auto-fill, 92px); } }

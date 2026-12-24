@@ -41,6 +41,8 @@ test("een gezinslid ziet niets van het beheer, ook niet via een oude link", asyn
   for (const sec of ["mijncloud", "mensen", "gebruikers", "clouds", "bewaking", "mail", "gmail", "gezondheid"]) {
     await naar(ander, `instellingen/${sec}`); await expect(ander.locator("#schermTitel"), sec).toHaveText("Meer"); await expect(ander.locator("#meerList"), sec).toBeVisible();
   }
+  await naar(ander, "instellingen/hulp"); await scherm(ander).getByRole("button", { name: "Vraag de eigenaar" }).click();
+  await expect(ander.locator("#composeForm [name=to]")).toHaveValue("owner@browser.test"); await ander.goBack(); await expect(ander.locator("dialog[open]")).toHaveCount(0);
   await naar(ander, "instellingen/hulp"); await scherm(ander).locator('a[href="#instellingen/nieuw"]').click(); await expect(ander.locator("#schermTitel")).toHaveText("Nog een cloud");
   await c.close();
 });
@@ -48,7 +50,7 @@ test("een gezinslid ziet niets van het beheer, ook niet via een oude link", asyn
 test("in de app: een cloud starten en aanbieden staan achteraan, en Mijn dienst alleen bij een aanbieder", async ({ page }) => {
   await alsApp(page, { console: true, dienstOwn: "https://dienst.test" }); await inloggen(page); await naar(page, "instellingen");
   expect(await rijen(page)).toContain("Mijn dienst"); await scherm(page).getByRole("button", { name: "Mijn dienst" }).click();
-  await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await scherm(page).locator(".menu-voet").click();
+  await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await scherm(page).locator(".menu-voet").click(); await expect(page.locator("#schermTitel")).toHaveText("Nog een cloud");
   expect(await rijen(page)).toEqual(["Een andere cloud openen", "Zelf een cloud starten", "Aanbieder worden"]);
   await scherm(page).getByRole("button", { name: "Zelf een cloud starten" }).click();
   expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#aanbieder"], ["openConsole"]]);
@@ -63,4 +65,23 @@ for (const [naam, maat, knop] of [["telefoon", { width: 360, height: 740 }, "#ko
   await naar(page, "instellingen/mailkeuzes"); await scherm(page).locator("a", { hasText: "Mailregels" }).click();
   await expect(page.locator("#tab-mail")).toBeVisible(); await expect(page.locator("dialog[open]")).toBeVisible();
   await page.keyboard.press("Escape"); await naar(page, "vandaag"); await expect(page.locator("#kopTandwiel")).toBeHidden();
+});
+
+test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt haal je eraf", async ({ page }) => {
+  await inloggen(page); await naar(page, "vandaag"); const regel = page.locator("#dagDoen"); await expect(regel).toBeVisible();
+  expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+  await regel.click(); await expect(page.locator("#schermTitel")).toHaveText("Wat moet er nog"); const lijst = scherm(page).locator(".doen-lijst > li"); await expect(lijst.first()).toBeVisible();
+  expect(await page.evaluate(() => [document.documentElement.scrollHeight <= innerHeight * 1.3, document.documentElement.scrollWidth <= innerWidth])).toEqual([true, true]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/doen.png` });
+  const n = await lijst.count(); await lijst.filter({ hasText: "tweede inlogstap" }).locator("[data-weg]").click(); await expect(lijst).toHaveCount(n - 1);
+  await scherm(page).locator("[data-terug]").click(); await expect(lijst).toHaveCount(n);
+  for (let k = await scherm(page).locator("[data-weg]").count(); k > 0; k--) { await scherm(page).locator("[data-weg]").first().click(); await expect(scherm(page).locator("[data-weg]")).toHaveCount(k - 1); }
+  await naar(page, "vandaag"); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vandaag.png` }); await expect(regel).toBeHidden();
+});
+
+test("een klant van een aanbieder: abonnement en hulp openen op de goede plek in Beheer", async ({ page }) => {
+  await alsApp(page, { console: true }); await page.route("**/api/me", async (r) => { const x = await r.fetch(), j = await x.json(); if (j.user) j.user.klant = true; await r.fulfill({ status: x.status(), json: j }); });
+  await inloggen(page); await naar(page, "instellingen/mijncloud"); await scherm(page).getByRole("button", { name: "Abonnement" }).click();
+  await naar(page, "instellingen/hulp"); await scherm(page).getByRole("button", { name: "Vraag je aanbieder" }).click();
+  expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#abonnement"], ["openConsoleAt", "#hulpvraag"]]);
 });

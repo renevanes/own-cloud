@@ -41,10 +41,10 @@ public final class ConsoleActivity extends Scherm {
 
     static void open(Context c) { c.startActivity(new Intent(c, ConsoleActivity.class)); }
 
-    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>" en "#jij" (toch een eigen cloud). */
+    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>", "#jij" (toch een eigen cloud), "#abonnement" en "#hulpvraag". */
     static void open(Context c, String hash) {
         Intent i = new Intent(c, ConsoleActivity.class);
-        if (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij)$")) i.putExtra(EXTRA_HASH, hash);
+        if (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag)$")) i.putExtra(EXTRA_HASH, hash);
         c.startActivity(i);
     }
 
@@ -75,7 +75,7 @@ public final class ConsoleActivity extends Scherm {
         if (b != null) web.restoreState(b);
         else {
             String hash = getIntent().getStringExtra(EXTRA_HASH);
-            web.loadUrl(Assets.ORIGIN + "/index.html" + (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij)$") ? hash : ""));
+            web.loadUrl(Assets.ORIGIN + "/index.html" + (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag)$") ? hash : ""));
         }
     }
 

@@ -1,0 +1,49 @@
+import type { FastifyInstance } from "fastify";
+import { object } from "./apiContract.js";
+import { requireAuth, uid } from "./auth.js";
+import { getSetting, setSetting } from "./db.js";
+import { previousHealth } from "./health.js";
+import { openPunten } from "./overzetten.js";
+import { punten } from "./security/veiligheid.js";
+import { OWNER_ID } from "./users.js";
+
+/**
+ * Wat moet er nog: één lijst met wat er openstaat bij Gezondheid, de Veiligheidscheck en het overstappen. Die schermen blijven de
+ * plek waar je het oplost; hier staat alleen wat er is en waar je heen moet. Wat je niet wilt doen, haal je van de lijst. Een
+ * probleem met je cloud kan er niet af: dat gaat vanzelf weg als het is opgelost.
+ */
+export interface Ding { id: string; soort: "cloud" | "veilig" | "over"; titel: string; uitleg: string; naar: string; /** Van de lijst te halen. */ weg: boolean }
+
+const sleutel = (userId: number) => `doen_weg:${userId}`;
+const weggehaald = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
+
+function alles(userId: number): Ding[] {
+  const uit: Ding[] = [];
+  if (userId === OWNER_ID) {
+    const standen = Object.values(previousHealth()), fout = standen.filter((s) => s === "fail").length, let_op = standen.filter((s) => s === "warn").length;
+    if (fout) uit.push({ id: "cloud:fout", soort: "cloud", titel: fout === 1 ? "Er is één probleem met je cloud" : `Er zijn ${fout} problemen met je cloud`, uitleg: "Bij Gezondheid staat wat er is en wat je eraan doet.", naar: "gezondheid", weg: false });
+    if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
+  }
+  // Wat bij Gezondheid hoort staat hierboven al.
+  for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: true });
+  const over = openPunten(userId);
+  if (over) uit.push({ id: "over", soort: "over", titel: "Overstappen afmaken", uitleg: over === 1 ? "Er staat nog één ding open, zoals oude mail of foto's ophalen." : `Er staan nog ${over} dingen open, zoals oude mail of foto's ophalen.`, naar: "overzetten", weg: true });
+  return uit;
+}
+function lijst(userId: number) {
+  const weg = new Set(weggehaald(userId)), alle = alles(userId), eraf = (d: Ding) => d.weg && weg.has(d.id);
+  return { items: alle.filter((d) => !eraf(d)), eraf: alle.filter(eraf).length };
+}
+
+export function doenRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.get("/api/doen", async (req) => lijst(uid(req)));
+  /** Iets van de lijst halen, of (zonder id) alles wat je eraf haalde weer terugzetten. */
+  app.put<{ Body: { id?: string } }>("/api/doen/weg", { schema: { body: object({ id: { type: "string", pattern: "^[a-z]+(:[a-z]{1,20})?$" } }) } }, async (req, reply) => {
+    const me = uid(req), { id } = req.body, kan = alles(me).filter((d) => d.weg).map((d) => d.id);
+    if (id && !kan.includes(id)) return reply.code(404).send({ error: "Dit staat niet meer op je lijst" });
+    // Wat intussen is opgelost, vergeten we: komt het later terug, dan hoor je het weer.
+    setSetting(sleutel(me), JSON.stringify(id ? [...new Set([...weggehaald(me).filter((x) => kan.includes(x)), id])] : []));
+    return lijst(me);
+  });
+}

@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, cluster (servers in eigen beheer), app, browser, aanbieder
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -50,6 +50,7 @@ export const MENU = {
   ] },
   mijncloud: { naam: "Mijn cloud", onder: "meer", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
     { sec: "kosten", naam: "Kosten", sub: "Wat je cloud kost, met een budget", icoon: "kosten" },
+    { doe: "abonnement", naam: "Abonnement", sub: "Bundel, betalingen en opzeggen", icoon: "bedrijf", als: ["app", "klant"] },
     { sec: "mensen", naam: "Mensen", sub: "Wie erin mag en hoeveel ruimte", icoon: "personen" },
     { sec: "plekken", naam: "Servers en aanbieders", sub: "Waar je cloud draait", icoon: "server" },
     { sec: "onderhoud", naam: "Back-ups en updates", sub: "Testen, bijwerken en laten slapen", icoon: "herhaal" },
@@ -79,8 +80,11 @@ export const MENU = {
     { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },
   ] },
   hulp: { naam: "Hulp", onder: "meer", regels: [
+    { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
     { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },
+    { doe: "vraag", naam: "Vraag de eigenaar", sub: "Een berichtje naar wie de cloud beheert", icoon: "schrijf", als: ["lid"] },
+    { doe: "hulpvraag", naam: "Vraag je aanbieder", sub: "Stel een vraag of lees het antwoord", icoon: "schrijf", als: ["app", "klant"] },
     { doe: "nieuws", naam: "Wat is er nieuw", icoon: "ster", als: ["app"] },
     { sec: "fouten", naam: "Foutlogboek", sub: "Wanneer de app vastliep", icoon: "fout" },
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },

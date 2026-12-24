@@ -25,15 +25,16 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
 
   const DOE = {
     uit: () => logUit(), beheer: () => phone.openConsole(), google: () => phone.openOnPhone("#fotos"), gmail: () => phone.openGmail(), nieuws: () => phone.whatsNew(),
-    aanbieder: () => phone.openConsoleAt("#aanbieder"),
+    aanbieder: () => phone.openConsoleAt("#aanbieder"), abonnement: () => phone.openConsoleAt("#abonnement"), hulpvraag: () => phone.openConsoleAt("#hulpvraag"),
+    vraag: () => delen.mail.open({ to: me().eigenaar.adres, subject: "Vraag over onze cloud" }),
     dienst: () => (info.dienstOwn ? phone.openConsoleAt("#aanbieder") : phone.openDienst(info.dienst)),
     andere: () => { location.href = "https://appassets.androidplatform.net/start.html#keuzes"; },
     // Net als op het startscherm: wie nog geen Beheer heeft, begint meteen bij de eerste stap.
     starten: () => ((!info.console || info.dienstOnly) && phone.openConsoleAt ? phone.openConsoleAt("#jij") : phone.openConsole()),
   };
-  const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", starten: "openConsole" };
+  const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
-    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, app: () => !!phone, browser: () => !phone,
+    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
   const mag = (r) => (r.als ?? []).every((a) => ALS[a]()) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")

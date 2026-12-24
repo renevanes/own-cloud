@@ -2888,12 +2888,19 @@ async function renderWachtwoorden() {
   });
 }
 
+/** Vanuit de cloud zelf (Mijn cloud, Abonnement en Hulp, Vraag je aanbieder) meteen naar de goede plek. */
+function naarAbo() {
+  const hash = location.hash.slice(1), box = $("#abo"); if (!box || !["abonnement", "hulpvraag"].includes(hash)) return;
+  if (hash === "hulpvraag") $("[data-a=help]", box)?.click();
+  box.scrollIntoView({ block: "start" });
+}
+
 async function renderDash() {
   const tel = telefoon();
   root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}<div id="soev"></div>${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
   foldPhone($("#keys"));
   foldPhone($("#kaart"));
-  if (config?.dienst?.orderId) renderAbo(); else renderKosten();
+  if (config?.dienst?.orderId) void renderAbo().then(naarAbo); else renderKosten();
   renderAanbiederTeaser();
   renderTodo();
   let sawLaunching = false, soevNu = "";

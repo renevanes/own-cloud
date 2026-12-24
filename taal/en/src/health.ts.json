@@ -4,7 +4,7 @@
  "DNS-records bijwerken": "Update DNS records",
  "Domein": "Domain",
  "Eigen domein": "Own domain",
- "Er is nog geen e-mailadres met een eigen domein ingesteld (Instellingen → Mail).": "No email address with your own domain is set yet (Settings → Mail).",
+ "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Mailadres en verzenden).": "No email address with your own domain is set yet (My cloud → Email address and sending).",
  "Mail komt bij jou binnen (MX)": "Mail reaches you (MX)",
  "MX wijst al naar mail.{0}, maar de Gmail-koppeling staat nog op 'naast Gmail'. Ben je overgestapt? Zet de koppeling dan op 'Gmail als vangnet'.": "MX already points to mail.{0}, but the Gmail connection is still set to 'alongside Gmail'. Have you switched? Then set the connection to 'Gmail as a safety net'.",
  "Je mail komt nog bij Google binnen en wordt opgehaald (proefperiode)": "Your mail still arrives at Google and is fetched (trial period)",

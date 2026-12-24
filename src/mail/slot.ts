@@ -23,7 +23,7 @@ export function setMailOut(open: boolean) { setSetting("mail_out", open ? "on" :
 export function keepMailOut() { if (getSetting("mail_out") === undefined) setMailOut(mailOutOpen()); }
 
 export function assertMailOut() {
-  if (!mailOutOpen()) throw Object.assign(new Error("Mail naar buiten staat uit. De eigenaar zet dit aan bij Instellingen → Mail."), { statusCode: 403, responseCode: 550 });
+  if (!mailOutOpen()) throw Object.assign(new Error("Mail naar buiten staat uit. De eigenaar zet dit aan bij Mijn cloud → Mailadres en verzenden."), { statusCode: 403, responseCode: 550 });
 }
 
 /** Telt ontvangers buiten de cloud per gebruiker. Staat los van het postvak uit, want daar kun je berichten weghalen. */
