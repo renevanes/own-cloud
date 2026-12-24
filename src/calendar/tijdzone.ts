@@ -30,9 +30,10 @@ export function bekendeZone(tzid: unknown): string | null {
     try { new Intl.DateTimeFormat("en-US", { timeZone: naam }); return naam; } catch { /* volgende */ }
   return null;
 }
-/** De tijdzone die voor dit veld geldt. null: alleen het tijdstip telt (UTC, of een zone die alleen dit bestand kent). */
+/** De tijdzone die voor dit veld geldt. null: alleen het tijdstip telt (een zone die alleen dit bestand kent). */
 export function zoneVan(veld: Veld | null, t: Tijd, zwevend = STANDAARD): string | null {
-  if (t.isDate || t.zone === ICAL.Timezone.utcTimezone) return null;
+  if (t.isDate) return null;
+  if (t.zone === ICAL.Timezone.utcTimezone) return "UTC";
   const tzid = veld?.getParameter("tzid"), zone = bekendeZone(tzid);
   if (zone) return zone;
   return tzid && t.zone && t.zone !== ICAL.Timezone.localTimezone ? null : zwevend;

@@ -159,6 +159,8 @@ test("de tijd van een afspraak schuift nooit, wat een agendabestand ook wel of n
   assert.equal(lees("DTSTART:20260701T070000Z\r\nDURATION:PT90M\r\n").end, zomer + 90 * 6e4, "een duur in plaats van een eind");
   const reeks = lees("DTSTART;TZID=Europe/Amsterdam:20260105T090000\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;TZID=Europe/Amsterdam:20260112T090000\r\n");
   assert.deepEqual(expand(reeks, winter, winter + 15 * DAG).map((e) => e.occurrence_start), [winter, winter + 14 * DAG]); assert.equal(expand(reeks, zomer - 4 * DAG, zomer)[0].occurrence_start, Date.UTC(2026, 5, 29, 7));
+  // Een reeks in UTC blijft op zijn eigen klok, ook als hier de zomertijd ingaat.
+  const utc = lees("DTSTART:20260105T090000Z\r\nRRULE:FREQ=WEEKLY\r\n"); assert.equal(utc.tz, "UTC"); assert.equal(expand(utc, zomer - 4 * DAG, zomer)[0].occurrence_start, Date.UTC(2026, 5, 29, 9));
   // Een bestand dat Amsterdam verkeerd uitlegt, mag dat niet voor iedereen op de server veranderen.
   const fout = "BEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0500\r\nTZOFFSETTO:+0500\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n";
   assert.equal(lees("DTSTART;TZID=Europe/Amsterdam:20260701T090000\r\n", fout).start, zomer);
