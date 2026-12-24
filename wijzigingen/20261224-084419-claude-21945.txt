@@ -1,0 +1,2 @@
+Komt er geen mail uit Gmail binnen omdat je server nog in de proefperiode zit? Dan zegt je cloud dat nu, en wat je eraan doet.
+Geen vals alarm meer over de handtekening op je mail (DKIM) zolang je Eigen Cloud naast Gmail gebruikt.

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import type { ImapFlow } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
 import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
+import { PROEF_UITLEG, proefHoudtMailTegen } from "../mail/bereik.js";
 import { mailSettings } from "../mail/send.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { importIcs } from "../calendar/ics.js";
@@ -139,6 +140,7 @@ export function friendlyError(e: unknown): string {
     return "Gmail geeft per dag een beperkte hoeveelheid mail door, en die is nu op. Het gaat vanzelf verder; bij een groot archief duurt de eerste keer een paar dagen.";
   if (err?.authenticationFailed || /AUTHENTICATIONFAILED|Invalid credentials|authentication failed|LOGIN failed/i.test(text))
     return "Gmail accepteert dit app-wachtwoord niet. Maak een nieuw app-wachtwoord aan op myaccount.google.com/apppasswords en vul het hier in (spaties mogen).";
+  if (proefHoudtMailTegen(err?.code)) return PROEF_UITLEG;
   if (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "ECONNRESET", "CONNECT_TIMEOUT", "EHOSTUNREACH", "ENETUNREACH"].includes(err?.code ?? ""))
     return `Gmail is niet bereikbaar (${err.code}). Controleer de internetverbinding van je server en probeer het later opnieuw.`;
   return (err?.responseText || err?.message || String(e)).slice(0, 300);
