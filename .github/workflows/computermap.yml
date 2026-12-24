@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { naam: Windows 11, machine: windows-11-arm, node: x64 }   # draait de gewone (x64) Node; de map zelf is die van Windows
-          - { naam: Mac, machine: macos-latest, node: arm64 }
+          - { naam: Windows 11, machine: windows-11-arm }
+          - { naam: Mac, machine: macos-latest }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     defaults:
@@ -33,7 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: npm, architecture: "${{ matrix.node }}" }
+        with: { node-version: 22, cache: npm }
+      # De node-gyp die bij npm hoort kent de Visual Studio op deze machine nog niet.
+      - if: runner.os == 'Windows'
+        run: npm install -g node-gyp@latest && echo "npm_config_node_gyp=$(cygpath -m "$(npm root -g)")/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
       - run: npm ci || npm ci
       - name: Certificaat alleen voor deze proef
         run: |
