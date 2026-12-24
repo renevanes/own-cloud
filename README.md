@@ -240,3 +240,14 @@ Zie **[CLUSTER.md](CLUSTER.md)**: Eigen Cloud als cluster over meerdere aanbiede
 - **Live-test bij de aanbieders** — de koppelingen met Hetzner, Scaleway, Exoscale, OVHcloud, AWS, Azure en Google Cloud volgen hun API-documentatie maar zijn nog niet tegen echte accounts gedraaid (zie [PROVIDERS.md](PROVIDERS.md) wat per aanbieder nog onzeker is). De console test inloggen en prijzen ophalen meteen bij het koppelen.
 - **iPhone-app** — nog geen eigen app. Wel een iPhone-profiel (Account → Beveiliging) dat mail, agenda, contacten en de webapp in één keer op een iPhone of iPad zet.
 - **Zoeken op inhoud** — foto's vinden met woorden als strand of verjaardag. Gezichtsherkenning (Foto's → Personen, alleen als je die zelf aanzet, helemaal op je eigen server) en lokale tekstherkenning zijn er al.
+
+## Licentie
+
+Eigen Cloud is vrije software onder de [GNU Affero General Public License, versie 3](LICENSE) (`AGPL-3.0-only`). Je mag het
+gebruiken, bekijken, aanpassen en doorgeven. Geef je een aangepaste versie door, of laat je anderen een aangepaste versie via
+internet gebruiken, dan moet je hun ook de broncode van jouw versie geven, onder dezelfde licentie. Pas dan ook het adres achter
+*Broncode en licentie* (webapp en beheer van de Dienst) aan. Er is geen garantie.
+
+Onderdelen van anderen houden hun eigen licentie: `kern/` is GPL-3.0-or-later (zie [kern/LEESMIJ.md](kern/LEESMIJ.md)), en de
+teksten bij de motor, het lettertype en de pdf-lezer staan in `motor/licenties/`, `web/fonts/OFL.txt` en `web/pdf/LICENSE.txt`.
+De namen en het logo van aanbieders vallen niet onder deze licentie.
