@@ -6,7 +6,8 @@ import { pipeline } from "node:stream/promises";
 import { SMTPServer } from "smtp-server";
 import { config } from "../config.js";
 import { deliverInbound, withEnvelope } from "./inbound.js";
-import { recipientUser } from "../users.js";
+import { recipientUser, wegwerpadres } from "../users.js";
+import { mailOutOpen } from "./slot.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { reserveSpace } from "../work.js";
@@ -51,7 +52,7 @@ export function startSmtpServer() {
         err.responseCode = 550;
         return cb(err);
       }
-      if (recipientUser(address.address) === null) {
+      if (recipientUser(address.address) === null || (!mailOutOpen() && wegwerpadres(address.address.split("@")[0]))) {
         const err = new Error("Dit adres is niet actief") as Error & { responseCode: number };
         err.responseCode = 550;
         return cb(err);

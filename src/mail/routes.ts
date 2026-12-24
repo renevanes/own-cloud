@@ -11,6 +11,8 @@ import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
+import { nieuwsbriefVan } from "./nieuwsbrieven.js";
+import { wegwerpVan } from "./wegwerp.js";
 import { hasOthers } from "./adressen.js";
 import { labelsOf } from "./labels.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
@@ -102,7 +104,7 @@ export function mailRoutes(app: FastifyInstance) {
     delete msg.user_id;
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;
     msg.snoozed_until = db.prepare("SELECT until FROM mail_snooze WHERE message_id = ? AND returned IS NULL").pluck().get(msg.id) ?? null;
-    return { ...msg, is_read: 1, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
+    return { ...msg, ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs), is_read: 1, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
   });
 
   app.patch<{ Params: { id: string }; Body: { folder?: string; is_read?: boolean; is_starred?: boolean } }>("/api/mail/messages/:id", async (req, reply) => {

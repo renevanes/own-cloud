@@ -53,7 +53,7 @@ export function punten(id: number, now = Date.now()): Punt[] {
   const niveau = hostLevel();
   if (niveau !== null) zet(niveau >= HOST_LEVEL ? { id: "server", status: "ok", titel: "De server zelf zit dicht", uitleg: "Versleutelde schijf waar de aanbieder dat kan, niemand kan op afstand inloggen, en updates gaan vanzelf." }
     : { id: "server", status: "warn", titel: "De server heeft nog de oude inrichting", uitleg: "Je cloud is beveiligd, maar een vernieuwde server zit nog dichter. Dat gebeurt als de server een keer vervangen wordt." });
-  const links = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE expires>?) + (SELECT COUNT(*) FROM album_links WHERE expires>?)").pluck().get(now, now) as number;
+  const links = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE expires>?) + (SELECT COUNT(*) FROM album_links WHERE expires>?) + (SELECT COUNT(*) FROM boekingspaginas WHERE aan=1)").pluck().get(now, now) as number;
   zet({ id: "links", status: "ok", titel: linksOn() ? `Delen met een link staat aan${links ? `, ${links} ${links === 1 ? "link werkt" : "links werken"} nu` : ""}` : "Delen met een link staat uit", uitleg: linksOn() ? "Wie zo'n link heeft, kan erbij zonder account." : "Niemand zonder account kan bij je bestanden en foto's." });
   zet({ id: "mailuit", status: "ok", titel: mailOutOpen() ? "Mail naar buiten staat open" : "Mail naar buiten staat dicht", uitleg: mailOutOpen() ? "Met een maximum per uur en per dag, zodat niemand je cloud kan gebruiken voor spam." : "Niemand kan via jouw cloud spam versturen." });
   return uit;

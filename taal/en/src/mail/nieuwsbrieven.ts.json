@@ -1,0 +1,10 @@
+{
+ "Bij dit bericht staat niet hoe je je afmeldt. Je kunt de afzender wel blokkeren.": "This message doesn't say how to unsubscribe. You can block the sender instead.",
+ "List-Unsubscribe=One-Click": "List-Unsubscribe=One-Click",
+ "Afmelden lukte niet bij de afzender. Probeer het later nog eens, of blokkeer de afzender.": "Unsubscribing failed at the sender. Try again later, or block the sender.",
+ "Het adres om je af te melden klopt niet. Je kunt de afzender wel blokkeren.": "The unsubscribe address isn't valid. You can block the sender instead.",
+ "Afmelden kan hier alleen met een mail, en mail naar buiten staat uit. Je kunt de afzender wel blokkeren.": "Unsubscribing here only works by email, and outgoing mail is off. You can block the sender instead.",
+ "Dit bericht heeft geen geldig afzenderadres": "This message has no valid sender address",
+ "Dit ben je zelf": "This is you",
+ "Je kunt hooguit 2000 afzenders blokkeren": "You can block at most 2000 senders"
+}
