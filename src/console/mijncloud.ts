@@ -87,6 +87,17 @@ export function openSleutel(buf: Buffer, wachtwoord: string): string {
   }
 }
 
+/** Een opdracht aan je cloud mag even mislukken (hij heeft het druk of wisselt van server): dan een paar keer opnieuw. Elke opdracht mag dubbel. */
+export function metGeduld(vraag: typeof vraagServer, wachtMs: number, keren = 5): typeof vraagServer {
+  return async (ip, host, pad, body, token) => {
+    for (let i = 1; ; i++) {
+      const a = await vraag(ip, host, pad, body, token);
+      if (pad !== BACKUP_ROUTE || a.status < 500 || i >= keren) return a;
+      await sleep(wachtMs);
+    }
+  };
+}
+
 /** Rechtstreeks naar het IP-adres van de server, met de echte naam en een geldig certificaat (dus zonder op DNS te wachten). */
 export function vraagServer(ip: string, host: string, pad: string, body?: unknown, token?: string): Promise<Antwoord> {
   return new Promise((res, rej) => {
@@ -182,7 +193,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (["formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken"].includes(actie)) throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
-  const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
+  const wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
   const stap = (s: string) => o.log(`✓ ${s}`);
 
   // Vaste naam, los van het adres: zo kan het adres later veranderen.

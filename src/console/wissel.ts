@@ -27,7 +27,7 @@ import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
-import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
@@ -46,7 +46,7 @@ const heeftReserve = async (o: Opties) => {
 /** `null`: je cloud draait niet bij Scaleway en je wisselt niet, dus mijncloud.ts gaat gewoon verder. */
 export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> {
   const naar: Plek | null = actie === "naar-scaleway" ? "scaleway" : actie === "naar-upcloud" ? "upcloud" : null;
-  const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar;
+  const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar;
   const stap = (s: string) => o.log(`✓ ${s}`);
   /** Rechtstreeks en niet via `list`: die slaat een zone met een fout over, en hier moet een fout een fout zijn. */
   const bijScaleway = async (alleenAan = false) => ((await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [])
