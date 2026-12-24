@@ -84,5 +84,5 @@ test("op de computer: een eigen linkerbalk, met de kluis erbij en zoeken eruit",
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('.tabs [data-tab="instellingen"]').click(); await expect(page.locator('#meerList a[href="#meldingen"]')).toBeVisible();
   await page.locator('.tabs [data-tab="kluis"]').click(); await expect(page).toHaveURL(/\/kluis\/$/);
-  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "instellingen"]);
+  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); await expect.poll(() => balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "instellingen"]);
 });
