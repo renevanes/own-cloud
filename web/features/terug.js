@@ -3,7 +3,7 @@ import { phoneScreen } from "./fold.js";
 /**
  * De terugveeg (of terugknop) van de telefoon. De app vraagt hier wat "terug" is (MainActivity, window.__eigenBack), altijd één
  * stap: eerst wat boven het scherm ligt (een venster, het gesprek met de assistent, het mappenmenu, gekozen berichten), dan wat
- * op het scherm open staat (een bericht, een album, een contact), dan het vorige scherm, en als laatste Vandaag.
+ * op het scherm open staat (een bericht, een album, een contact), dan het vorige scherm, en als laatste je beginscherm.
  */
 export function createTerug({ naarScherm }, delen) {
   const $ = (s) => document.querySelector(s), app = $("#app");
@@ -58,7 +58,7 @@ export function createTerug({ naarScherm }, delen) {
     return knop ? () => knop.click() : null;
   }
   function vorigScherm() {
-    const nu = schoon(location.hash), deel = nu.split("/")[0], naar = pad.at(-2) ?? (nu !== deel ? deel : nu !== "vandaag" ? "vandaag" : null);
+    const nu = schoon(location.hash), deel = nu.split("/")[0], begin = delen.indeling.start(), naar = pad.at(-2) ?? (nu !== deel ? deel : nu !== begin ? begin : null);
     return naar === null ? null : () => { pad.pop(); naarScherm(naar); };
   }
 

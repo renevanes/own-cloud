@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="shared/zwevend.css">
   <link rel="stylesheet" href="shared/opstellen.css">
   <link rel="stylesheet" href="shared/ruimte.css">
+  <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/lezen.css">
 </head>
 <body>
@@ -107,12 +108,16 @@
 
     <!-- VANDAAG -->
     <main id="tab-vandaag" class="tab" hidden>
-      <h2 id="dagTitel"></h2>
+      <div class="dag-kop"><h2 id="dagTitel"></h2><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
+      <section data-blok="snel">
       <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <div id="snelUitleg" class="files-busy" hidden></div>
-      <section><div class="zoek-kop"><h3>Agenda</h3><a href="#agenda" data-meer="agenda">Alles</a></div><ul id="dagAgenda" class="file-list"></ul></section>
-      <section><div class="zoek-kop"><h3>Te doen</h3><a href="#taken" data-meer="taken">Alles</a></div><ul id="dagTaken" class="file-list taken"></ul></section>
-      <section><div class="zoek-kop"><h3>Nieuwe mail</h3><a href="#mail" data-meer="mail">Alles</a></div><ul id="dagMail" class="file-list"></ul></section>
+      </section>
+      <section data-blok="agenda"><div class="zoek-kop"><h3>Agenda</h3><a href="#agenda" data-meer="agenda">Alles</a></div><ul id="dagAgenda" class="file-list"></ul></section>
+      <section data-blok="taken"><div class="zoek-kop"><h3>Te doen</h3><a href="#taken" data-meer="taken">Alles</a></div><ul id="dagTaken" class="file-list taken"></ul></section>
+      <section data-blok="mail"><div class="zoek-kop"><h3>Nieuwe mail</h3><a href="#mail" data-meer="mail">Alles</a></div><ul id="dagMail" class="file-list"></ul></section>
+      <section data-blok="notities" hidden><div class="zoek-kop"><h3>Notities</h3><a href="#notities" data-meer="notities">Alles</a></div><ul id="dagNotities" class="file-list"></ul></section>
+      <section data-blok="fotos" hidden><div class="zoek-kop"><h3>Nieuwste foto's</h3><a href="#fotos" data-meer="fotos">Alles</a></div><ul id="dagFotos"></ul></section>
     </main>
 
     <!-- MAIL -->
