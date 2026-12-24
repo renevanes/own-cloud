@@ -2,7 +2,6 @@
  "Import · gebruiker {0} · {1} · {2}": "Import · user {0} · {1} · {2}",
  "Postvak uit · {0} · {1}": "Outbox · {0} · {1}",
  "Er wacht niets.": "Nothing is waiting.",
- "Vrij op deze server: {0} GB.": "Free on this server: {0} GB.",
  "Opslag per persoon": "Storage per person",
  "Limieten gelden voor foto's, bestanden, mail, concepten, postvak uit en tijdelijke uploads. Tijdens verwerken is extra vrije ruimte nodig. Voor één persoon stel je het in bij <a>Gebruikers</a>.": "Limits apply to photos, files, mail, drafts, outbox and temporary uploads. Processing needs extra free space. For one person, set it at <a>Users</a>.",
  "Standaard voor iedereen, in GB (0 = geen limiet)": "Default for everyone, in GB (0 = no limit)",
@@ -23,5 +22,7 @@
  "Hoeveel mag {0} bewaren?": "How much may {0} keep?",
  "Standaard ({0})": "Default ({0})",
  "Geen limiet": "No limit",
- "Is het vol, dan komen er geen nieuwe foto's, bestanden en mail bij. Wat er al staat, blijft staan.": "When it is full, no new photos, files and mail are added. What is already there stays."
+ "Is het vol, dan komen er geen nieuwe foto's, bestanden en mail bij. Wat er al staat, blijft staan.": "When it is full, no new photos, files and mail are added. What is already there stays.",
+ "Limieten en spamcontrole": "Limits and spam check",
+ "Vrij op deze server: {0} GB. Waar de ruimte aan opgaat zie je bij <a>Opslag</a>.": "Free on this server: {0} GB. See where the space goes under <a>Storage</a>."
 }

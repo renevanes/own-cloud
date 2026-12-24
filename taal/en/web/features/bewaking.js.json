@@ -89,5 +89,6 @@
  "kernen": "cores",
  "van {0}": "of {0}",
  "{0} vrij": "{0} free",
- "{0} van {1}": "{0} of {1}"
+ "{0} van {1}": "{0} of {1}",
+ "Limieten en spamcontrole": "Limits and spam check"
 }

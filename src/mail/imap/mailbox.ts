@@ -1,5 +1,5 @@
 import { db } from "../../db.js";
-import type { Folder } from "../store.js";
+import { wisBerichten, type Folder } from "../store.js";
 
 /** Mappen zoals mailprogramma's ze zien. Eigen mappen maken kan (nog) niet. */
 export const MAILBOXES: { name: string; folder: Folder; use?: string }[] = [
@@ -85,10 +85,10 @@ export function moveMessages(userId: number, ids: number[], target: string): Map
 
 /** Weggooien zoals in de app: uit de prullenbak echt weg, anders naar de prullenbak. */
 export function expungeMessages(userId: number, folder: string, ids: number[]) {
+  if (folder === "trash") return wisBerichten(ids.filter((id) => db.prepare("SELECT 1 FROM messages WHERE id=? AND user_id=? AND folder='trash'").get(id, userId)));
   db.transaction(() => {
     for (const id of ids) {
-      if (folder === "trash") db.prepare("DELETE FROM messages WHERE id=? AND user_id=? AND folder='trash'").run(id, userId);
-      else db.prepare("UPDATE messages SET folder='trash' WHERE id=? AND user_id=? AND folder=?").run(id, userId, folder);
+      db.prepare("UPDATE messages SET folder='trash' WHERE id=? AND user_id=? AND folder=?").run(id, userId, folder);
     }
   })();
 }
