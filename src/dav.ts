@@ -316,9 +316,14 @@ export function contactRoutes(app: FastifyInstance) {
     return r.changes ? { ok: true, revision: b.revision + 1 } : reply.code(409).send({ error: "Contact is gewijzigd of bestaat niet meer" });
   });
   app.delete<{ Params: { id: string } }>("/api/contacts/:id", async (req, reply) => {
-    const current = db.prepare("SELECT revision FROM contacts WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { revision: number } | undefined;
+    const current = db.prepare("SELECT revision,vcard FROM contacts WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { revision: number; vcard: string } | undefined;
     if (!current) return reply.code(404).send({ error: "Niet gevonden" });
     checkRevision(req, revisionTag("contact", req.params.id, current.revision));
-    db.prepare("DELETE FROM contacts WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true };
+    db.prepare("DELETE FROM contacts WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true, kaart: current.vcard };
+  });
+  /** Ongedaan maken: de kaart die bij het verwijderen terugkwam weer neerzetten. */
+  app.post<{ Body: { kaart: string } }>("/api/contacts/terugzetten", { schema: { body: object({ kaart: string(256 * 1024) }, ["kaart"]) } }, async (req) => {
+    const id = crypto.randomUUID(), c = parseVCard(req.body.kaart, id);
+    db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); return { id };
   });
 }

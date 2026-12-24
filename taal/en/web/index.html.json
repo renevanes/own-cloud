@@ -124,14 +124,11 @@
  "<b>Je mail naar Eigen Cloud laten komen.</b> Klaar? Kies 'Gmail als vangnet' en sla op. Je MX-record gaat dan naar je eigen server: vanzelf als je DNS gekoppeld is, anders zie je bij <a>Gezondheid</a> wat je moet aanpassen.": "<b>Have your mail come to Eigen Cloud.</b> Ready? Choose 'Gmail as a safety net' and save. Your MX record then points to your own server: by itself if your DNS is connected, otherwise <a>Health</a> shows what you have to change.",
  "<b>Gmail als vangnet houden.</b> Nieuwe mail gaat dan ook naar Gmail, en met je agenda-adres in Google Agenda kun je altijd terug.": "<b>Keep Gmail as a safety net.</b> New mail then also goes to Gmail, and with your calendar address in Google Calendar you can always go back.",
  "Importeren uit Google": "Import from Google",
- "Haal je mail, agenda, contacten en foto's in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.": "Bring over your mail, calendar, contacts and photos in one go. Duplicate messages and photos are skipped, so you can always import again.",
- "Ga naar <a>takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b> en <b>Google Foto's</b>.": "Go to <a>takeout.google.com</a> and choose only <b>Mail</b>, <b>Calendar</b>, <b>Contacts</b> and <b>Google Photos</b>.",
  "Kies <b>.zip</b> en de grootste bestandsgrootte. Google mailt je als de export klaar is.": "Choose <b>.zip</b> and the largest file size. Google emails you when the export is ready.",
  "Download alle zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.": "Download all zip files and drag them below. You don't have to unpack them.",
  "Sleep je Takeout-bestanden hierheen": "Drag your Takeout files here",
  "of klik om ze te kiezen · .zip, .mbox, .eml, .ics of .vcf": "or click to choose them · .zip, .mbox, .eml, .ics or .vcf",
  "Importeren": "Import",
- "Haal mails, afspraken, foto's of bestanden terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.": "Bring back messages, appointments, photos or files you deleted or changed by accident. Your current data stays.",
  "Android-app": "Android app",
  "Met de app gaan je foto's vanzelf naar je cloud, staat je agenda in de agenda-app van je telefoon en krijg je een melding bij nieuwe mail. Zonder Google-diensten. Je kunt er ook je cloud mee opzetten en beheren.": "With the app, your photos go to your cloud by themselves, your calendar is in your phone's calendar app and you are notified of new mail. Without Google services. You can also use it to set up and manage your cloud.",
  "App downloaden (apk)": "Download app (apk)",
@@ -208,5 +205,9 @@
  "2 uur vooraf": "2 hours before",
  "2 dagen vooraf": "2 days before",
  "1 week vooraf": "1 week before",
- "Instellingen van dit scherm": "Settings for this screen"
+ "Instellingen van dit scherm": "Settings for this screen",
+ "Haal je mail, agenda, contacten, foto's, notities en taken in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.": "Move your mail, calendar, contacts, photos, notes and tasks in one go. Duplicate messages and photos are skipped, so you can always import again.",
+ "Ga naar <a>takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b>, <b>Google Foto's</b>, <b>Keep</b> en <b>Taken</b>.": "Go to <a>takeout.google.com</a> and choose only <b>Mail</b>, <b>Calendar</b>, <b>Contacts</b>, <b>Google Photos</b>, <b>Keep</b> and <b>Tasks</b>.",
+ "Haal mails, afspraken, foto's, bestanden, contacten, notities of taken terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.": "Bring back emails, events, photos, files, contacts, notes or tasks that you deleted or changed by accident. Your current data stays in place.",
+ "Adres van je agenda": "Address of your calendar"
 }

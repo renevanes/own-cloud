@@ -9,14 +9,14 @@ import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline }) {
+export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
   const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 340) / 58))) : 100);
-  const url = (f, download) => `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
+  const url = (f, download) => f.adres ? f.adres + (download ? "?download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
   const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
   const size = (n) => (n < 1000 ? `${n} byte${n === 1 ? "" : "s"}` : bytes(n));
@@ -83,10 +83,12 @@ export function createBestanden({ api, esc, me, offline }) {
   }
 
   function actions(f) {
+    if (f.adres) return bijlage(f);
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
       <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
+        f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
@@ -96,6 +98,7 @@ export function createBestanden({ api, esc, me, offline }) {
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share(f);
         if (a === "versions") return versies(f);
+        if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
         if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }
@@ -150,7 +153,7 @@ export function createBestanden({ api, esc, me, offline }) {
     if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
     const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
     bewerken.stop();
-    if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline })) return;
+    if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline || !!f.adres })) return;
     if (/^image/.test(f.soort)) { box.innerHTML = `<img src="${esc(src)}" alt="${esc(f.naam)}">`; $("img", box).onerror = () => failed("Deze afbeelding kan hier niet worden getoond."); }
     else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
     else if (f.soort === "application/pdf") {
@@ -289,4 +292,4 @@ export function createBestanden({ api, esc, me, offline }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), bijlage: (f) => delen.bijlagen.acties(f) }) };

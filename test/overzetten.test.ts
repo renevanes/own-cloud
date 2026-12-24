@@ -66,7 +66,7 @@ test("de lijst: agenda en foto's vink je zelf af, de back-up volgt uit de cloud,
   } finally { delete clusterHealth.info; }
   await good("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-wachtwoord", invite: false });
   const sanne = { authorization: "Bearer " + (await app.inject({ method: "POST", url: "/api/login", payload: { user: "sanne", password: "sanne-wachtwoord" } })).json().token };
-  v = await good("POST", "/api/overzetten/stand", {}, sanne); assert.deepEqual([v.owner, v.bronnen, v.punten.map((p: { id: string }) => p.id), punt(v, "fotos").af], [false, [], ["agenda", "contacten", "fotos", "bestanden"], false]);
+  v = await good("POST", "/api/overzetten/stand", {}, sanne); assert.deepEqual([v.owner, v.bronnen, v.punten.map((p: { id: string }) => p.id), punt(v, "fotos").af], [false, [], ["agenda", "contacten", "fotos", "bestanden", "lijstjes"], false]);
   assert.equal((await call("PUT", "/api/overzetten/af", { id: "mail:gmail", af: true }, sanne)).statusCode, 404);
   assert.equal((await call("POST", "/api/overzetten/stand", {}, {})).statusCode, 401);
 });

@@ -23,6 +23,7 @@ import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
 import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
+import { kaartTekst } from "./contacten/kaart.js";
 import { fotosMet } from "./photos/inhoud/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
@@ -35,6 +36,10 @@ export interface Zoekbron {
 /** Kleine letters en zonder accenten: "cafe" vindt ook "Café". Zo zoekt de mail (FTS) ook. */
 export { plat };
 db.function("plat", { deterministic: true }, (s) => plat(s));
+/** Een telefoonnummer zonder streepjes, haakjes en punten; elk ander woord blijft zoals het is. */
+const kaalNummer = (w: string) => (/^[\d+()./-]{5,}$/.test(w) ? w.replace(/[^\d+]/g, "") || w : w);
+db.function("kaalnummer", { deterministic: true }, (s) => kaalNummer(String(s)));
+db.function("kaarttekst", { deterministic: true }, (s) => plat(kaartTekst(String(s))));
 
 /** Voor de mail zoekt SQLite zelf (FTS); welke bijlage het was, zoeken we er per bericht bij. */
 export function bijlageBij(bericht: number, woorden: string[]): { naam: string; tekst: string } | null {
@@ -64,10 +69,13 @@ const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: s
 });
 
 zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf) {
-  // Een telefoonnummer vind je ook als er streepjes of spaties in staan.
-  const w = perWoord("instr(plat(name || ' ' || COALESCE(email,'') || ' ' || COALESCE(phone,'') || ' ' || replace(replace(COALESCE(phone,''),' ',''),'-','')), ?)", woorden);
-  const r = bladzijde("id, name, email, phone", `FROM contacts WHERE user_id = ? AND ${w.sql}`, [me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
-  return { totaal: r.totaal, items: r.rijen.map((c) => ({ id: c.id, titel: c.name, sub: [c.email, c.phone].filter(Boolean).join(" · ") })) };
+  // Alles op de kaart telt mee: elk nummer en mailadres, adres, bedrijf, groep en notitie.
+  const w = perWoord("instr(kaarttekst(vcard), ?) OR instr(kaarttekst(vcard), kaalnummer(?))", woorden);
+  const r = bladzijde("id, name, email, phone, vcard", `FROM contacts WHERE user_id = ? AND ${w.sql}`, [me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((c) => {
+    const sub = [c.email, c.phone].filter(Boolean).join(" · "), buiten = woorden.find((x) => !plat(`${c.name} ${sub}`).includes(x)), regel = buiten && kaartTekst(c.vcard).split("\n").find((l) => plat(l).includes(buiten) || plat(l).includes(kaalNummer(buiten)));
+    return { id: c.id, titel: c.name, sub, ...(regel ? { tekst: regel.slice(0, 160) } : {}) };
+  }) };
 } });
 
 zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf, k) {

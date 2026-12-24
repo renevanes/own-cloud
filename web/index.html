@@ -449,9 +449,9 @@
       </section>
 
       <section class="settings-sec" data-sec="importeren" hidden>
-        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal je mail, agenda, contacten en foto's in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.</p></header>
+        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal je mail, agenda, contacten, foto's, notities en taken in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.</p></header>
         <ol class="howto">
-          <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b> en <b>Google Foto's</b>.</li>
+          <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b>, <b>Google Foto's</b>, <b>Keep</b> en <b>Taken</b>.</li>
           <li>Kies <b>.zip</b> en de grootste bestandsgrootte. Google mailt je als de export klaar is.</li>
           <li>Download alle zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.</li>
         </ol>
@@ -466,7 +466,7 @@
       </section>
 
       <section class="settings-sec" data-sec="tijdmachine" hidden>
-        <header class="sec-head"><h2>Tijdmachine</h2><p class="muted">Haal mails, afspraken, foto's of bestanden terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.</p></header>
+        <header class="sec-head"><h2>Tijdmachine</h2><p class="muted">Haal mails, afspraken, foto's, bestanden, contacten, notities of taken terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.</p></header>
         <div id="tmBody"></div>
       </section>
 
@@ -491,7 +491,7 @@
           <div>
             <h3>Agenda op je telefoon</h3>
             <p>Scan de code met je telefoon, of voeg het adres toe als agenda-abonnement (op Android met de gratis app ICSx⁵). Je afspraken verschijnen dan in je gewone agenda-app.</p>
-            <div class="copyline"><input id="icalUrl" readonly><button class="ghost" data-copy="icalUrl">Kopiëren</button></div>
+            <div class="copyline"><input id="icalUrl" readonly aria-label="Adres van je agenda"><button class="ghost" data-copy="icalUrl">Kopiëren</button></div>
             <p class="muted"><small>Iedereen met dit adres kan je agenda lezen. Deel het niet.</small></p>
           </div>
           <div class="qr" id="icalQr"></div>

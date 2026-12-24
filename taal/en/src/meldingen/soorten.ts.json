@@ -14,7 +14,6 @@
  "Op deze dag": "On this day",
  "Foto's die je in een eerder jaar op deze dag maakte.": "Photos you took on this day in an earlier year.",
  "Iemand deelt iets met je": "Someone shares something with you",
- "Een agenda, album, map of bestand.": "A calendar, album, folder or file.",
  "Antwoord op wat jij deelt": "Reply to what you share",
  "Iemand neemt je uitnodiging aan of slaat hem af.": "Someone accepts or declines your invitation.",
  "Je deellink is geopend": "Your shared link was opened",
@@ -42,5 +41,6 @@
  "Je cloud": "Your cloud",
  "Nieuwe mail": "New mail",
  "Iemand stuurt je bestanden": "Someone sends you files",
- "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender.": "Through a link you made for this. At most once an hour for each sender."
+ "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender.": "Through a link you made for this. At most once an hour for each sender.",
+ "Een agenda, album, map, bestand, takenlijst of notitie.": "A calendar, album, folder, file, task list or note."
 }

@@ -8,6 +8,7 @@ const VAST = {
   agenda: { titel: "Agenda", naar: "instellingen/importeren", knop: "Agenda ophalen", een: "afspraak hier", meer: "afspraken hier" },
   contacten: { titel: "Contacten", naar: "instellingen/importeren", knop: "Contacten ophalen", een: "contact hier", meer: "contacten hier" },
   fotos: { titel: "Foto's en video's", naar: "instellingen/importeren", knop: "Foto's ophalen", een: "foto hier", meer: "foto's hier" },
+  lijstjes: { titel: "Notities en taken", naar: "instellingen/importeren", knop: "Uit Google halen", een: "notitie of taak hier", meer: "notities en taken hier" },
   bestanden: { titel: "Bestanden", naar: "bestanden", knop: "Bestanden toevoegen", een: "bestand hier", meer: "bestanden hier" },
 };
 const JAREN = 5, ELKE = 4000;

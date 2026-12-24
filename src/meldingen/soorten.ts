@@ -51,7 +51,7 @@ registreerSoort({ id: "agenda.herinnering", onderdeel: "agenda", naam: "Herinner
 registreerSoort({ id: "agenda.dag", onderdeel: "agenda", naam: "Overzicht van je dag", uitleg: "Elke dag je afspraken en taken in één bericht. Is er niets, dan komt er ook niets.", opties: ["tijd"], standaard: { telefoon: false, computer: false, lijst: false } });
 registreerSoort({ id: "taken.herinnering", onderdeel: "taken", naam: "Herinnering aan een taak", uitleg: "Op het moment dat je bij de taak koos.", standaard: { belang: "dringend", altijd: true } });
 registreerSoort({ id: "fotos.toen", onderdeel: "fotos", naam: "Op deze dag", uitleg: "Foto's die je in een eerder jaar op deze dag maakte.", opties: ["tijd"], standaard: { telefoon: false, computer: false, lijst: false, belang: "stil", tijd: "10:00" } });
-registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map of bestand." });
+registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map, bestand, takenlijst of notitie." });
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });
 registreerSoort({ id: "delen.ontvangen", onderdeel: "delen", naam: "Iemand stuurt je bestanden", uitleg: "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender." });

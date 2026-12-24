@@ -10,10 +10,12 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { listChain, restoreFromAny } from "./backup.js";
 import type { ClusterService } from "./service.js";
+import { lijstenTerug, lijstenVerschil, type Gekozen } from "./tijdmachine-lijsten.js";
+import { blocked as takenBlocked } from "../taken/store.js";
 
 /**
  * Tijdmachine: herstel de database van een eerder moment naast de huidige (alleen-lezen),
- * laat zien wat er toen anders was, en zet gekozen mails, afspraken en foto's terug.
+ * laat zien wat er toen anders was, en zet gekozen mails, afspraken, foto's, bestanden, contacten, notities en taken terug.
  * De huidige gegevens blijven staan; terugzetten voegt alleen toe of herstelt.
  */
 export const timeMachine: { svc?: ClusterService } = {};
@@ -67,6 +69,7 @@ function diff(p: Preview) {
         FROM past.files p LEFT JOIN main.files f ON f.id = p.id AND f.user_id = p.user_id
        WHERE p.user_id = ? AND p.is_folder = 0 AND p.deleted_at IS NULL AND (f.id IS NULL OR f.deleted_at IS NOT NULL OR f.sha256 IS NOT p.sha256)
       ORDER BY p.updated DESC LIMIT 500`).all(u) as PastFile[]),
+    ...lijstenVerschil(cur, u),
   }));
 }
 
@@ -102,7 +105,7 @@ export function timeMachineRoutes(app: FastifyInstance) {
     const p: Preview = { id, file, at, created: Date.now(), restoredTo: r.lastTs, userId: uid(req) };
     previews.set(id, p);
     const items = diff(p);
-    return { id, at, restoredTo: r.lastTs, items, counts: { messages: items.messages.length, events: items.events.length, photos: items.photos.length, files: items.files.length } };
+    return { id, at, restoredTo: r.lastTs, items, counts: Object.fromEntries(Object.entries(items).map(([soort, lijst]) => [soort, lijst.length])) };
   });
 
   app.get<{ Params: { id: string; photoId: string } }>("/api/timemachine/:id/photos/:photoId/thumb", async (req, reply) => {
@@ -115,13 +118,14 @@ export function timeMachineRoutes(app: FastifyInstance) {
     return reply.send(fs.createReadStream(path.join(config.dataDir, row.thumb_path)));
   });
 
-  app.post<{ Body: { id: string; messages?: number[]; events?: string[]; photos?: number[]; files?: number[] } }>("/api/timemachine/restore", async (req, reply) => {
+  app.post<{ Body: { id: string; messages?: number[]; events?: string[]; photos?: number[]; files?: number[] } & Gekozen }>("/api/timemachine/restore", async (req, reply) => {
     const p = previews.get(req.body?.id);
     const svc = timeMachine.svc;
     if (!p || !svc || p.userId !== uid(req)) return reply.code(404).send({ error: "Dit voorbeeld is verlopen. Kies het tijdstip opnieuw." });
     const me = p.userId;
     const { messages = [], events = [], photos = [], files = [] } = req.body;
     if (files.length && filesBlocked()) return reply.code(503).send({ error: filesBlocked() });
+    if ((req.body.notes?.length || req.body.tasks?.length) && takenBlocked()) return reply.code(503).send({ error: takenBlocked() });
     const past = new Database(p.file, { readonly: true });
     try {
       // Eerst alle bestanden ophalen (buiten de transactie).
@@ -187,9 +191,9 @@ export function timeMachineRoutes(app: FastifyInstance) {
           else insert("files", { ...row, parent_id: parent, name }, ["id"]);
           b++;
         }
-        return { messages: m, events: e, photos: f, files: b };
+        return { messages: m, events: e, photos: f, files: b, ...lijstenTerug(past, me, req.body) };
       })();
-      svc.event("timemachine", `Teruggezet uit ${new Date(p.at).toLocaleString("nl-NL")}: ${result.messages} mails, ${result.events} afspraken, ${result.photos} foto's, ${result.files} bestanden`);
+      svc.event("timemachine", `Teruggezet uit ${new Date(p.at).toLocaleString("nl-NL")}: ${result.messages} mails, ${result.events} afspraken, ${result.photos} foto's, ${result.files} bestanden, ${result.contacts} contacten, ${result.notes} notities, ${result.tasks} taken`);
       return { ok: true, restored: result, missingFiles: missing.length };
     } finally {
       past.close();

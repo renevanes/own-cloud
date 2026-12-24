@@ -6,6 +6,8 @@ import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
+import { viewType } from "../bestanden/store.js";
+import { isMediaFile } from "../photos/store.js";
 import { ensureLocal, leesLokaal } from "../blobs.js";
 import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -97,7 +99,7 @@ export function mailRoutes(app: FastifyInstance) {
     const msg = db.prepare("SELECT * FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, me) as Record<string, unknown> | undefined;
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
     try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
-    const attachments = db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id);
+    const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { filename: string | null }[]).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();

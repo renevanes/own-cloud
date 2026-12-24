@@ -66,7 +66,7 @@ const fmtTime = (ms) => tijd(ms);
 /** Wie is er ingelogd: { id, name, address, owner }. Alleen de eigenaar beheert servers, domein en gebruikers. */
 let me = null;
 const isOwner = () => !!me?.owner;
-const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
+const features = createFeatures({ api, esc, datum: fmtDate, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   await features.gezin.refresh();
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
@@ -200,6 +200,7 @@ const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "t
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
+  if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
   if (tab === "meldingen") sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
@@ -404,7 +405,7 @@ async function openMessage(id) {
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
-    ${m.attachments.length ? `<div class="atts">${m.attachments.map((a) => `<a href="/api/mail/attachments/${a.id}">${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${Math.ceil(a.size / 1024)} kB</small></a>`).join("")}</div>` : ""}
+    ${features.bijlagen.rij(m)}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
     ${m.body_html
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
@@ -432,7 +433,7 @@ async function openMessage(id) {
     } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
   };
   r.onclick = async (e) => {
-    if (features.afdrukken.tik(e, m, fmtFull)) return;
+    if (features.bijlagen.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
     if (await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
     if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }
@@ -1497,7 +1498,9 @@ function renderImport(st) {
     <div class="counters"><div><b>${p.mail.added}</b>mails${p.mail.skipped ? ` · ${p.mail.skipped} al aanwezig` : ""}</div>
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>
     <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div>${p.contacts ? `
-    <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}</div>
+    <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}${p.notes ? `
+    <div><b>${p.notes.added}</b>notities${p.notes.skipped ? ` · ${p.notes.skipped} al aanwezig` : ""}</div>` : ""}${p.tasks ? `
+    <div><b>${p.tasks.added}</b>taken${p.tasks.skipped ? ` · ${p.tasks.skipped} al aanwezig` : ""}</div>` : ""}</div>
     ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
@@ -1538,14 +1541,15 @@ async function loadTimeMachine() {
 
 function renderTm() {
   const { items, counts, at, id } = tmPreview;
-  const total = counts.messages + counts.events + counts.photos + (counts.files ?? 0);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const out = $("#tmResult");
   if (!total) { out.innerHTML = `<p class="empty-note">Op ${fmtFull(at)} was alles hetzelfde als nu. Er is niets terug te halen.</p>`; return; }
   out.innerHTML = `<p>Op <b>${fmtFull(at)}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.</p>
-    ${items.messages.length ? `<div class="tm-group"><h3>Mails <button type="button" class="ghost" data-all="m">alles</button></h3><ul class="tm-items">${items.messages.map((m) => `<li><label><input type="checkbox" data-m="${m.id}"><span><b>${esc(m.subject)}</b><br><small class="muted">${esc(m.from_name || m.from_addr)} · ${fmtDate(m.date)}</small></span><span class="why">${m.reason}</span></label></li>`).join("")}</ul></div>` : ""}
-    ${items.events.length ? `<div class="tm-group"><h3>Afspraken <button type="button" class="ghost" data-all="e">alles</button></h3><ul class="tm-items">${items.events.map((e) => `<li><label><input type="checkbox" data-e="${esc(e.uid)}"><span><b>${esc(e.title)}</b><br><small class="muted">${e.all_day ? new Date(e.start).toLocaleDateString("nl-NL", { dateStyle: "medium" }) : fmtFull(e.start)}</small></span><span class="why">${e.reason}</span></label></li>`).join("")}</ul></div>` : ""}
-    ${items.photos.length ? `<div class="tm-group"><h3>Foto's <button type="button" class="ghost" data-all="p">alles</button></h3><div class="tm-photos">${items.photos.map((p) => `<label title="${esc(p.filename)} · ${p.reason}"><input type="checkbox" data-p="${p.id}">${p.has_thumb ? `<img loading="lazy" src="/api/timemachine/${id}/photos/${p.id}/thumb" alt="">` : `<small>${esc(p.filename)}</small>`}</label>`).join("")}</div></div>` : ""}
-    ${items.files?.length ? `<div class="tm-group"><h3>Bestanden <button type="button" class="ghost" data-all="b">alles</button></h3><ul class="tm-items">${items.files.map((b) => `<li><label><input type="checkbox" data-b="${b.id}"><span><b>${esc(b.name)}</b><br><small class="muted">${fmtSize(b.size)} · ${fmtDate(b.updated)}</small></span><span class="why">${b.reason}</span></label></li>`).join("")}</ul></div>` : ""}
+    ${items.messages.length ? `<div class="tm-group"><h3>Mails <button type="button" class="ghost" data-all="m">alles</button></h3><ul class="tm-items">${items.messages.map((m) => `<li><label><input type="checkbox" data-m="${m.id}"><span><b>${esc(m.subject)}</b><br><small class="muted">${esc(m.from_name || m.from_addr)} · ${fmtDate(m.date)}</small></span><span class="why">${features.tijdmachine.waarom(m.reason)}</span></label></li>`).join("")}</ul></div>` : ""}
+    ${items.events.length ? `<div class="tm-group"><h3>Afspraken <button type="button" class="ghost" data-all="e">alles</button></h3><ul class="tm-items">${items.events.map((e) => `<li><label><input type="checkbox" data-e="${esc(e.uid)}"><span><b>${esc(e.title)}</b><br><small class="muted">${e.all_day ? new Date(e.start).toLocaleDateString("nl-NL", { dateStyle: "medium" }) : fmtFull(e.start)}</small></span><span class="why">${features.tijdmachine.waarom(e.reason)}</span></label></li>`).join("")}</ul></div>` : ""}
+    ${items.photos.length ? `<div class="tm-group"><h3>Foto's <button type="button" class="ghost" data-all="p">alles</button></h3><div class="tm-photos">${items.photos.map((p) => `<label title="${esc(p.filename)} · ${features.tijdmachine.waarom(p.reason)}"><input type="checkbox" data-p="${p.id}">${p.has_thumb ? `<img loading="lazy" src="/api/timemachine/${id}/photos/${p.id}/thumb" alt="">` : `<small>${esc(p.filename)}</small>`}</label>`).join("")}</div></div>` : ""}
+    ${items.files?.length ? `<div class="tm-group"><h3>Bestanden <button type="button" class="ghost" data-all="b">alles</button></h3><ul class="tm-items">${items.files.map((b) => `<li><label><input type="checkbox" data-b="${b.id}"><span><b>${esc(b.name)}</b><br><small class="muted">${fmtSize(b.size)} · ${fmtDate(b.updated)}</small></span><span class="why">${features.tijdmachine.waarom(b.reason)}</span></label></li>`).join("")}</ul></div>` : ""}
+    ${features.tijdmachine.groepen(items)}
     <div class="tm-actions"><button class="primary" id="tmRestore" disabled>Terugzetten</button><span class="muted" id="tmCount"></span></div>`;
   const update = () => {
     const n = $$("input[type=checkbox]:checked", out).length;
@@ -1560,9 +1564,8 @@ function renderTm() {
       e.target.disabled = true; e.target.textContent = "Bezig…";
       const pick = (k) => $$(`input[data-${k}]:checked`, out).map((x) => x.dataset[k]);
       try {
-        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number) } });
-        const { messages, events, photos, files = 0 } = r.restored;
-        out.innerHTML = `<p class="form-msg ok">Teruggezet: ${messages} mail${messages === 1 ? "" : "s"}, ${events} ${events === 1 ? "afspraak" : "afspraken"}, ${photos} foto${photos === 1 ? "" : "'s"} en ${files === 1 ? "1 bestand" : `${files} bestanden`}.</p>`;
+        const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number), contacts: pick("c"), notes: pick("n").map(Number), tasks: pick("t").map(Number) } });
+        out.innerHTML = `<p class="form-msg ok">${esc(features.tijdmachine.verslag(r.restored))}</p>`;
       } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; alert(err.message); }
     }
   };

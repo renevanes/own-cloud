@@ -45,6 +45,8 @@ import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
 import { postvakRoutes } from "./postvakken/routes.js";
 import { adressenRoutes } from "./mail/adressen.js";
+import { bijlageRoutes } from "./mail/bijlagen.js";
+import { deellinkRoutes } from "./deellinks.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
 import { wegwerpRoutes } from "./mail/wegwerp.js";
@@ -205,7 +207,7 @@ export async function buildApp() {
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s));
-  await app.register(async (s) => adressenRoutes(s));
+  await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
