@@ -167,7 +167,8 @@ export function normalizeCosts(raw: any, base: CostTable): CostTable {
     servers[k] = money(v, k);
   }
   const gb = raw.storageGbMonthly === undefined ? base.storageGbMonthly : money(raw.storageGbMonthly, "Opslag per GB");
-  return { servers, storageGbMonthly: gb };
+  const of = (k: "scalewayServerMonthly" | "customerMonthly", what: string) => (raw[k] === undefined ? base[k] : money(raw[k], what));
+  return { servers, storageGbMonthly: gb, scalewayServerMonthly: of("scalewayServerMonthly", "Per server bij Scaleway"), customerMonthly: of("customerMonthly", "Per klant") };
 }
 
 export function saveCosts(ctx: Ctx, raw: unknown) {

@@ -40,7 +40,7 @@ import nl.eigencloud.core.agenda.AndroidAgenda;
  */
 public final class OnPhoneActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
-    private static final int REQ_PERMS = 1, REQ_ZIPS = 2, REQ_SAVE = 3;
+    private static final int REQ_PERMS = 1, REQ_ZIPS = 2, REQ_SAVE = 3, REQ_WIS = 4;
     private static final ExecutorService WORK = Executors.newFixedThreadPool(2);
 
     private WebView web;
@@ -154,7 +154,7 @@ public final class OnPhoneActivity extends Scherm {
     private void granted(String what) {
         if ("fotos".equals(what) && pendingBackupScope != null) {
             if ("now".equals(pendingBackupScope)) PhotoBackup.startFromNow(this);
-            else for (String k : new String[]{"mark.images.added", "mark.images.id", "mark.video.added", "mark.video.id"}) Prefs.setNum(this, k, 0);
+            else PhotoBackup.startFromAll(this);
             Prefs.setFlag(this, Prefs.BACKUP_PHOTOS, true);
             SyncJob.scheduleMediaTrigger(this);
             SyncJob.runNow(this);
@@ -194,6 +194,11 @@ public final class OnPhoneActivity extends Scherm {
                     event(Json.obj("type", "takeout", "error", e.getMessage()));
                 }
             });
+            return;
+        }
+        if (req == REQ_WIS) {
+            if (result == RESULT_OK) FotoRuimte.vergeet();
+            event(Json.obj("type", "ruimte", "gewist", result == RESULT_OK));
             return;
         }
         if (req == REQ_SAVE) {
@@ -375,7 +380,7 @@ public final class OnPhoneActivity extends Scherm {
             // ── Foto's ──
             case "fotos.status": {
                 Map<String, Object> backup = Json.obj("on", Prefs.flag(c, Prefs.BACKUP_PHOTOS), "permitted", PhotoBackup.permitted(c),
-                        "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null, "last", Prefs.num(c, "backup.last"),
+                        "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null, "last", Prefs.num(c, "backup.last"), "mappenUit", FotoMappen.uit(c).size(),
                         "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
                 return Json.obj("gallery", PhotoLibrary.gallery(c), "backup", backup, "cache", PhotoLibrary.status(c), "takeout", TakeoutRun.status(c),
                         "cloud", Prefs.cloudUrl(c) != null);
@@ -383,6 +388,25 @@ public final class OnPhoneActivity extends Scherm {
             case "fotos.backupOff":
                 Prefs.setFlag(c, Prefs.BACKUP_PHOTOS, false);
                 return Json.obj("ok", true);
+            case "fotos.mappen":
+                return Json.obj("mappen", FotoMappen.lijst(c));
+            case "fotos.map":
+                FotoMappen.zet(c, String.valueOf(str(a, "map")), Json.truthy(a.get("aan")));
+                if (Json.truthy(a.get("aan"))) SyncJob.runNow(c);
+                return Json.obj("ok", true);
+            case "fotos.ruimte":
+                return FotoRuimte.stand();
+            case "fotos.ruimteZoek":
+                FotoRuimte.zoek(c);
+                return FotoRuimte.stand();
+            case "fotos.ruimteWis": {
+                android.app.PendingIntent vraag = FotoRuimte.wis(c);
+                if (vraag == null) { FotoRuimte.vergeet(); throw new IOException("Er is intussen iets veranderd. Zoek opnieuw."); }
+                main.post(() -> {
+                    try { startIntentSenderForResult(vraag.getIntentSender(), REQ_WIS, null, 0, 0, 0); } catch (android.content.IntentSender.SendIntentException e) { event(Json.obj("type", "ruimte", "error", "Android kon het venster niet openen")); }
+                });
+                return Json.obj("ok", true);
+            }
             case "fotos.settings": {
                 if (a.containsKey("on")) OnPhonePrefs.setFlag(c, OnPhonePrefs.PH_CACHE, Json.truthy(a.get("on")));
                 if (a.containsKey("months")) OnPhonePrefs.setInt(c, OnPhonePrefs.PH_MONTHS, (int) Math.max(0, Math.min(120, num(a, "months", 12))));

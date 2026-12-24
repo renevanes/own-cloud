@@ -61,7 +61,7 @@ export function fakeUpstream() {
     let m: RegExpExecArray | null;
     // Mollie
     if (p.startsWith("/mollie/")) {
-      if (c.headers.authorization !== "Bearer test_mollie") return [401, { title: "Unauthorized", detail: "Missing authentication" }];
+      if (!["Bearer test_mollie", "Bearer live_mollie"].includes(String(c.headers.authorization))) return [401, { title: "Unauthorized", detail: "Missing authentication" }];
       const q = p.slice(7);
       if (c.method === "POST" && q === "/customers") { const x = { id: id("cst_"), ...c.body }; st.mollie.customers.push(x); return [201, x]; }
       if (c.method === "POST" && q === "/payments") {
@@ -99,6 +99,7 @@ export function fakeUpstream() {
         const x = { resource: "refund", id: id("re_"), paymentId: m[1], status: "pending", amount: c.body.amount, description: c.body.description };
         st.mollie.refunds.push(x); return [201, x];
       }
+      if (c.method === "GET" && (m = /^\/payments\/([^/]+)\/refunds\/([^/]+)$/.exec(q))) { const x = st.mollie.refunds.find((r) => r.id === m![2] && r.paymentId === m![1]); return x ? [200, x] : [404, { title: "Not Found" }]; }
     }
     // Openprovider
     if (p.startsWith("/op/")) {

@@ -203,7 +203,7 @@ test("aanbieder worden zonder eigen cloud: eigen DNS, Je dienst, hersteltest en 
     const { restoreIfEmpty } = await import("../src/broker/backup.js");
     await restoreIfEmpty(e);
     const cfg = loadConfig(e);
-    const b = await createBroker(cfg);
+    const b = await createBroker(cfg, { zonderSlot: true });
     await b.app.listen({ port: cfg.port, host: "127.0.0.1" });
     brokers.push(b);
     aanbieder.aanbiederNet.reach = () => `http://127.0.0.1:${cfg.port}`;
@@ -377,7 +377,7 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   const U = `http://127.0.0.1:${await up.listening}`;
   const port = await freePort();
   const cfg = loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: `http://127.0.0.1:${port}`, SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`, BROKER_LOOP_MS: "600000" });
-  const b = await createBroker(cfg);
+  const b = await createBroker(cfg, { zonderSlot: true });
   t.after(async () => { await b.close(); await up.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const sizes = await pl.placementSizes(b.ctx);
   assert.deepEqual(sizes.scaleway!["nl-ams-1"].map((s) => s.size), ["STARDUST1-S", "DEV1-S", "DEV1-M", "PLAY2-MICRO"], "live van Scaleway (via SCW_API_URL van de Dienst)");
@@ -392,8 +392,8 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
     { provider: "scaleway", region: "pl-waw-1", size: "STARDUST1-S", country: "PL", kind: "witness" },
   ]);
   const err = (p: unknown) => { try { pl.checkPlacement(p, sizes); return ""; } catch (e) { return (e as Error).message; } };
-  assert.match(err([]), /minstens drie servers/);
-  assert.match(err([ok[0], ok[2]]), /minstens twee servers met gegevens/);
+  assert.match(err([]), /één server met gegevens, of minstens twee/);
+  assert.match(err([ok[0], ok[2]]), /minstens twee met een witness/);
   assert.match(err([ok[0], ok[1]]), /witness/);
   assert.match(err([ok[0], ok[1], { ...ok[2], region: "us-east-1" }]), /Server 3: kies een regio/);
   assert.match(err([ok[0], ok[1], { ...ok[2], size: "GROOT9" }]), /Server 3: formaat GROOT9 bestaat niet in Warschau 1/);
@@ -427,12 +427,12 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   assert.equal(r.json.regions[0].sizes[1].monthly, 6.42);
   r = await api("PUT", "/v1/admin/bundles/compleet", { placement: [ok[0], ok[2]] });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /minstens twee servers met gegevens/);
+  assert.match(r.json.error, /minstens twee met een witness/);
   r = await api("PUT", "/v1/admin/bundles/compleet", { placement: [...ok, { kind: "data", region: "nl-ams-2", size: "PLAY2-MICRO" }], storage: [{ region: "nl-ams", purpose: "replica" }, { region: "pl-waw", purpose: "backup" }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   const bundle = b.ctx.cfg.bundles.find((x) => x.id === "compleet")!;
   assert.deepEqual([bundle.includes.dataServers, bundle.includes.witnesses], [3, 1], "aantallen volgen de servers");
   assert.deepEqual(bundle.storage, [{ region: "nl-ams", purpose: "replica" }, { region: "pl-waw", purpose: "backup" }]);
   assert.equal(b.ctx.cfg.costs.servers["STARDUST1-S"], "0.50", "ontbrekende prijs aangevuld uit de live prijzen");
-  assert.equal(b.ctx.cfg.costs.servers["DEV1-S"], "4.50", "bestaande prijs blijft");
+  assert.equal(b.ctx.cfg.costs.servers["DEV1-S"], "7.31", "bestaande prijs blijft");
 });

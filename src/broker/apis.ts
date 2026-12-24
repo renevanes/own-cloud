@@ -39,7 +39,7 @@ export async function call(service: string, url: string, init: { method?: string
 export class Mollie {
   constructor(private c: BrokerConfig["mollie"]) {}
   private h() { return { authorization: `Bearer ${this.c.apiKey}` }; }
-  req(method: string, p: string, body?: unknown): Promise<any> { return call("Mollie", this.c.url + p, { method, headers: this.h(), body }).then((r) => r.json); }
+  req(method: string, p: string, body?: unknown, headers: Record<string, string> = {}): Promise<any> { return call("Mollie", this.c.url + p, { method, headers: { ...this.h(), ...headers }, body }).then((r) => r.json); }
   createCustomer(name: string, email: string) { return this.req("POST", "/customers", { name, email }); }
   createPayment(body: Record<string, unknown>) { return this.req("POST", "/payments", body); }
   getPayment(id: string) { return this.req("GET", `/payments/${encodeURIComponent(id)}`); }
@@ -52,7 +52,9 @@ export class Mollie {
     const j = await this.req("GET", `/customers/${encodeURIComponent(customerId)}/mandates?limit=250`);
     return j?._embedded?.mandates ?? [];
   }
-  createRefund(paymentId: string, body: Record<string, unknown>) { return this.req("POST", `/payments/${encodeURIComponent(paymentId)}/refunds`, body); }
+  /** `key`: dezelfde terugbetaling nog eens vragen (na een storing) betaalt niet dubbel (Idempotency-Key van Mollie). */
+  getRefund(paymentId: string, id: string) { return this.req("GET", `/payments/${encodeURIComponent(paymentId)}/refunds/${encodeURIComponent(id)}`); }
+  createRefund(paymentId: string, body: Record<string, unknown>, key?: string) { return this.req("POST", `/payments/${encodeURIComponent(paymentId)}/refunds`, body, key ? { "idempotency-key": key } : {}); }
 }
 
 // ───────── Openprovider ─────────

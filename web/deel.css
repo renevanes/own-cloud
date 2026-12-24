@@ -37,3 +37,11 @@ main.album { width: min(100%, 1100px); align-self: start; }
 #klaar.fout { color: var(--danger); }
 button:disabled { opacity: .6; cursor: default; }
 input[type="file"] { padding: 9px; width: 100%; }
+/* De boekingspagina (src/calendar/boeken.ts). */
+.dagen a { flex: 1; padding: 13px 0; }
+.dagen a::first-letter { text-transform: uppercase; }
+.tijden { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.tijden .knop { padding: 12px 0; text-align: center; }
+textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
+button.licht { background: var(--sunk); color: var(--text); }
+.vang { position: absolute; left: -9999px; }

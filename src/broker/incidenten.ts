@@ -1,0 +1,121 @@
+/**
+ * Register van datalekken en beveiligingsproblemen. De AVG (artikel 33 lid 5) vraagt om álle datalekken vast te leggen, ook als
+ * je ze niet meldt. Bij elk incident staat tot wanneer je wat moet melden:
+ * - klanten: binnen 48 uur, zo staat het in de verwerkersovereenkomst (juridisch.ts);
+ * - Autoriteit Persoonsgegevens: binnen 72 uur, als het om gegevens gaat waar de aanbieder zelf verantwoordelijk voor is;
+ * - fout in de app of de software die wordt misbruikt: binnen 24 uur bij het meldpunt van ENISA (Cyber Resilience Act,
+ *   artikel 14, sinds 11-09-2026). Dat geldt voor wie de software uitbrengt.
+ * De Dienst meldt niets vanzelf bij een ander. Een oefening gaat nooit naar klanten.
+ */
+import crypto from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Ctx } from "./context.js";
+import { type CustomerRow, getOrder } from "./db.js";
+import { UserError } from "./billing.js";
+import { type StaffRow, audit, getStaff } from "./staff.js";
+import { createAnnouncement } from "./support.js";
+import { getBrand } from "./brand.js";
+import { mailKlant } from "./mail.js";
+
+const UUR = 60 * 60_000;
+export type Melding = "klanten" | "ap" | "enisa";
+const TERMIJN: Record<Melding, number> = { klanten: 48 * UUR, ap: 72 * UUR, enisa: 24 * UUR };
+const LABEL: Record<Melding, string> = { klanten: "Klanten inlichten", ap: "Melden bij de Autoriteit Persoonsgegevens", enisa: "Melden bij ENISA" };
+
+interface Gedaan { at: number; by: string; note: string; nodig: boolean }
+interface IncidentRow {
+  id: string; titel: string; wat: string; ontdekt_at: number; oefening: number; software: number; order_ids: string | null;
+  meldingen: string; maatregelen: string | null; status: "open" | "afgerond"; created_by: string | null; created_at: number; closed_at: number | null;
+}
+
+export const openIncidenten = (ctx: Ctx) => (ctx.db.prepare("SELECT COUNT(*) AS n FROM incidenten WHERE status = 'open'").get() as { n: number }).n;
+export const geoefend = (ctx: Ctx) => !!ctx.db.prepare("SELECT 1 FROM incidenten WHERE status = 'afgerond'").get();
+
+const tekst = (v: unknown, max: number) => String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
+const soorten = (i: IncidentRow): Melding[] => (i.software ? ["enisa", "klanten", "ap"] : ["klanten", "ap"]);
+
+function view(ctx: Ctx, i: IncidentRow) {
+  const m = JSON.parse(i.meldingen) as Partial<Record<Melding, Gedaan>>;
+  return {
+    id: i.id, titel: i.titel, wat: i.wat, ontdektAt: i.ontdekt_at, oefening: !!i.oefening, software: !!i.software,
+    orderIds: i.order_ids ? (JSON.parse(i.order_ids) as string[]) : null, maatregelen: i.maatregelen, status: i.status, closedAt: i.closed_at,
+    door: i.created_by ? getStaff(ctx, i.created_by)?.email ?? null : null,
+    meldingen: soorten(i).map((k) => ({ soort: k, label: LABEL[k], voor: i.ontdekt_at + TERMIJN[k], gedaan: m[k] ?? null, teLaat: !m[k] && i.status === "open" && Date.now() > i.ontdekt_at + TERMIJN[k] })),
+  };
+}
+
+export function maakIncident(ctx: Ctx, s: StaffRow, body: any): IncidentRow {
+  const titel = tekst(body?.titel, 140), wat = tekst(body?.wat, 5000);
+  if (!titel || wat.length < 10) throw new UserError(400, "Vul een titel in en schrijf op wat er is gebeurd");
+  const ontdekt = body?.ontdektAt ? Number(body.ontdektAt) : Date.now();
+  if (!Number.isFinite(ontdekt) || ontdekt <= 0 || ontdekt > Date.now() + 60_000) throw new UserError(400, "Het moment van ontdekken klopt niet");
+  let orderIds: string[] | null = null;
+  if (Array.isArray(body?.orderIds)) {
+    orderIds = [...new Set(body.orderIds.map(String))] as string[];
+    if (!orderIds.length || orderIds.some((id) => !getOrder(ctx.db, id))) throw new UserError(400, "Kies voor welke klanten dit geldt");
+  }
+  const id = crypto.randomBytes(8).toString("hex");
+  ctx.db.prepare("INSERT INTO incidenten (id, titel, wat, ontdekt_at, oefening, software, order_ids, meldingen, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '{}', 'open', ?, ?)")
+    .run(id, titel, wat, Math.floor(ontdekt), body?.oefening === true ? 1 : 0, body?.software === true ? 1 : 0, orderIds ? JSON.stringify(orderIds) : null, s.id, Date.now());
+  return need(ctx, id);
+}
+const need = (ctx: Ctx, id: string) => {
+  const i = ctx.db.prepare("SELECT * FROM incidenten WHERE id = ?").get(id) as IncidentRow | undefined;
+  if (!i) throw new UserError(404, "Dit incident bestaat niet");
+  return i;
+};
+
+/** Bericht in de app en een mail aan iedereen die het raakt. Geeft hoeveel mails zijn verstuurd. */
+async function lichtKlantenIn(ctx: Ctx, s: StaffRow, i: IncidentRow, bericht: string) {
+  const ids = i.order_ids ? (JSON.parse(i.order_ids) as string[]) : null;
+  createAnnouncement(ctx, s, { title: i.titel, body: bericht, severity: "storing", ...(ids ? { orderIds: ids } : {}) });
+  const klanten = ctx.db.prepare(`SELECT DISTINCT c.* FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.paid_at IS NOT NULL ${ids ? `AND o.id IN (${ids.map(() => "?").join(",")})` : ""}`).all(...(ids ?? [])) as CustomerRow[];
+  const brand = getBrand(ctx), contact = brand.contact.email ?? ctx.cfg.adminEmail;
+  let n = 0;
+  for (const k of klanten) {
+    if (await mailKlant(ctx.mail, k, (vast) => `Belangrijk bericht over je gegevens: ${vast(i.titel)}`,
+      (vast) => `Hallo,\n\n${vast(bericht)}\n\nHeb je vragen? Stel ze in de Eigen Cloud-app onder Hulp${contact ? `, of mail ${vast(contact)}` : ""}.\n\nGroet,\n${vast(brand.name)}`)) n++;
+  }
+  return { klanten: klanten.length, verstuurd: n };
+}
+
+type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: "announcements", fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
+  (req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>;
+
+export function registerIncidenten(app: FastifyInstance, ctx: Ctx, admin: AdminHandler) {
+  app.get("/v1/admin/incidenten", admin("announcements", async () => ({
+    incidenten: (ctx.db.prepare("SELECT * FROM incidenten ORDER BY status = 'afgerond', ontdekt_at DESC LIMIT 200").all() as IncidentRow[]).map((i) => view(ctx, i)),
+  })));
+  app.get<{ Params: { id: string } }>("/v1/admin/incidenten/:id", admin("announcements", async (_s, req) => view(ctx, need(ctx, req.params.id))));
+  app.post<{ Body: any }>("/v1/admin/incidenten", admin("announcements", async (s, req) => {
+    const i = maakIncident(ctx, s, req.body);
+    audit(ctx, s, "incident-nieuw", i.id, { titel: i.titel, oefening: !!i.oefening });
+    return view(ctx, i);
+  }));
+  app.post<{ Params: { id: string }; Body: { soort?: string; nodig?: boolean; note?: string } }>("/v1/admin/incidenten/:id/melding", admin("announcements", async (s, req) => {
+    const i = need(ctx, req.params.id), soort = req.body?.soort as Melding;
+    if (i.status !== "open") throw new UserError(409, "Dit incident is al afgerond");
+    if (!soorten(i).includes(soort)) throw new UserError(400, "Deze melding hoort niet bij dit incident");
+    const m = JSON.parse(i.meldingen) as Partial<Record<Melding, Gedaan>>;
+    if (m[soort]) throw new UserError(409, "Dit is al gedaan");
+    const nodig = req.body?.nodig !== false, note = tekst(req.body?.note, 5000);
+    if (note.length < 10) throw new UserError(400, !nodig ? "Schrijf op waarom melden niet nodig is" : soort === "klanten" ? "Schrijf het bericht voor je klanten" : "Schrijf op wanneer en hoe je het hebt gemeld");
+    // Eerst vastleggen, dan pas versturen: twee keer tikken stuurt dan geen twee mails.
+    m[soort] = { at: Date.now(), by: s.email, note, nodig };
+    ctx.db.prepare("UPDATE incidenten SET meldingen = ? WHERE id = ?").run(JSON.stringify(m), i.id);
+    const verstuurd = soort === "klanten" && nodig && !i.oefening ? await lichtKlantenIn(ctx, s, i, note) : null;
+    audit(ctx, s, `incident-${soort}`, i.id, { nodig, ...verstuurd });
+    return { ...view(ctx, need(ctx, i.id)), verstuurd };
+  }));
+  app.post<{ Params: { id: string }; Body: { maatregelen?: string } }>("/v1/admin/incidenten/:id/afronden", admin("announcements", async (s, req) => {
+    const i = need(ctx, req.params.id);
+    if (i.status !== "open") throw new UserError(409, "Dit incident is al afgerond");
+    const over = view(ctx, i).meldingen.filter((x) => !x.gedaan);
+    if (over.length) throw new UserError(409, `Nog te doen: ${over.map((x) => x.label).join("; ")}`);
+    const maatregelen = tekst(req.body?.maatregelen, 5000);
+    if (maatregelen.length < 10) throw new UserError(400, "Schrijf op wat je hebt gedaan om het op te lossen");
+    ctx.db.prepare("UPDATE incidenten SET status = 'afgerond', maatregelen = ?, closed_at = ? WHERE id = ?").run(maatregelen, Date.now(), i.id);
+    audit(ctx, s, "incident-afgerond", i.id);
+    return view(ctx, need(ctx, i.id));
+  }));
+}

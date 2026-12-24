@@ -35,5 +35,6 @@
  "Je domein staat (nog) niet bij ons geregistreerd. Is de verhuizing al klaar?": "Your domain is not registered with us (yet). Has the transfer finished?",
  "Je hebt al 1 extra gebruiker": "You already have 1 extra user",
  "Je hebt al {0} extra gebruikers": "You already have {0} extra users",
- "SEPA-incasso": "SEPA direct debit"
+ "SEPA-incasso": "SEPA direct debit",
+ "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.": "Moving to a package with one server isn't automatic. Ask under Ask for help and we will change it for you."
 }

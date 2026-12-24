@@ -28,6 +28,12 @@
     }
     if (d.type === "permission") { permMsg = d.granted ? "" : "Zonder toestemming gaat het niet. Je kunt het later nog aanzetten bij de instellingen van de app."; route(); return; }
     if (d.type === "takeout") { takeoutMsg = d.error || (d.cancelled ? "" : "Gekozen. De app doorzoekt nu je bestanden en begint daarna met uploaden."); renderFotos(); return; }
+    if (d.type === "ruimte") {
+      if (d.gewist) { closeSheet(); flash("Van deze telefoon verwijderd. In je cloud staan ze nog."); renderFotos(); }
+      else if (d.error) foutRuimte({ message: d.error });
+      else call("fotos.ruimte").then(toonRuimte).catch(foutRuimte);
+      return;
+    }
     if (d.type === "saved") { flash(d.error ? d.error : "Bewaard als bestand.", !!d.error); return; }
     if (d.type === "changed") refreshQuiet();
   });
@@ -456,12 +462,12 @@
       h += "<p>Geef de app toegang tot je foto's om te zien wat er op de telefoon staat en om ze naar je cloud te zetten.</p>" +
         '<div class="actions"><button class="btn primary" data-act="perm-fotos">Toegang geven</button></div><p class="msg">' + esc(permMsg) + "</p>";
     } else {
-      h += "<p>" + plural(g.images, "foto", "foto's") + " en " + plural(g.videos, "video", "video's") + " (" + bytes(g.bytes) + ") staan op deze telefoon. Die zijn van jou en blijven hier.</p>";
+      h += "<p>" + plural(g.images, "foto", "foto's") + " en " + plural(g.videos, "video", "video's") + " (" + bytes(g.bytes) + ") staan op deze telefoon. Ze blijven hier tot je ze zelf weghaalt.</p>";
     }
     if (s.cloud) {
       if (b.on) {
-        h += '<p class="state' + (b.blocker ? " warn" : " ok") + '">Back-up naar je cloud staat aan' + (b.blocker ? ": " + esc(b.blocker) : "") + (b.pending > 0 ? " · nog " + nf(b.pending) + " te gaan" : " · alles staat erin") + " · laatste " + when(b.last) + "</p>" +
-          '<div class="actions"><button class="btn small" data-act="backup-off">Back-up uitzetten</button></div>';
+        h += '<p class="state' + (b.blocker ? " warn" : " ok") + '">Back-up naar je cloud staat aan' + (b.blocker ? ": " + esc(b.blocker) : "") + (b.pending > 0 ? " · nog " + nf(b.pending) + " te gaan" : " · alles staat erin") + (b.mappenUit ? " · " + plural(b.mappenUit, "map doet niet mee", "mappen doen niet mee") : "") + " · laatste " + when(b.last) + "</p>" +
+          '<div class="actions"><button class="btn small" data-act="mappen">Mappen kiezen</button><button class="btn small" data-act="ruimte">Ruimte vrijmaken</button><button class="btn small" data-act="backup-off">Back-up uitzetten</button></div>';
       } else {
         h += "<p>Nieuwe foto's en video's automatisch naar je cloud, met de plaats waar ze gemaakt zijn. Wat moet er mee?</p>" +
           '<div class="actions"><button class="btn primary" data-backup="all">Alles, ook wat er al op staat</button><button class="btn" data-backup="now">Alleen nieuwe foto\'s</button></div>';
@@ -469,6 +475,50 @@
     }
     h += '<p class="muted small">Google Foto\'s zelf kan deze app niet bijhouden: Google laat sinds 31 maart 2025 geen andere apps meer bij je hele fotobibliotheek (alleen nog bij foto\'s die je per keer kiest). Je oude foto\'s haal je daarom één keer over met Google Takeout, hieronder.</p>';
     $("#fGallery").innerHTML = h;
+  }
+
+  // Welke mappen meegaan naar de cloud (FotoMappen.java).
+  function openMappen() {
+    call("fotos.mappen").then(function (r) {
+      showSheet("Mappen voor de back-up", '<p class="muted small">Haal het vinkje weg bij wat niet naar je cloud hoeft, zoals schermafdrukken. Wat er al in staat, blijft daar.</p><ul class="map-lijst">' + r.mappen.map(function (m) {
+        return '<li><label><input type="checkbox" data-map="' + esc(m.id) + '"' + (m.aan ? " checked" : "") + "><span>" + esc(m.naam || "Zonder naam") + '</span><span class="muted small">' + nf(m.aantal) + "</span></label></li>";
+      }).join("") + '</ul><p class="msg" id="mapMsg"></p><div class="actions"><button class="btn primary" data-act="close">Klaar</button></div>');
+      $("#sheetBody").onclick = function (e) { if (e.target.dataset.act === "close") { closeSheet(); renderFotos(); } };
+      $("#sheetBody").onchange = function (e) {
+        var el = e.target;
+        call("fotos.map", { map: el.dataset.map, aan: el.checked }).catch(function (er) { el.checked = !el.checked; $("#mapMsg").textContent = er.message; });
+      };
+    }).catch(function (e) { flash(e.message, true); });
+  }
+
+  // Wat al veilig in de cloud staat van de telefoon halen (FotoRuimte.java). Android vraagt zelf om toestemming.
+  var ruimteTimer;
+  function openRuimte() {
+    showSheet("Ruimte vrijmaken", '<div id="ruimte"></div><div class="actions"><button class="btn" data-act="close">Sluiten</button></div>');
+    $("#sheetBody").onclick = function (e) {
+      var act = e.target.dataset.act;
+      if (act === "close") { closeSheet(); renderFotos(); }
+      if (act === "ruimte-zoek") call("fotos.ruimteZoek").then(toonRuimte).catch(foutRuimte);
+      if (act === "ruimte-wis") { e.target.disabled = true; call("fotos.ruimteWis").catch(foutRuimte); }
+    };
+    call("fotos.ruimte").then(toonRuimte).catch(foutRuimte);
+  }
+  function foutRuimte(e) { if ($("#ruimte")) $("#ruimte").innerHTML = '<p class="state warn">' + esc(e.message) + '</p><div class="actions"><button class="btn primary" data-act="ruimte-zoek">Opnieuw zoeken</button></div>'; }
+  function toonRuimte(r) {
+    var el = $("#ruimte"), h;
+    clearTimeout(ruimteTimer);
+    if (!el) return;
+    if (!r.kan) h = "<p>Dit kan vanaf Android 11.</p>";
+    else if (r.bezig) {
+      h = "<p>De app vergelijkt elke foto met je cloud. De eerste keer kan dat een paar minuten duren.</p>" +
+        '<div class="progressbar"><span style="width:' + (r.totaal ? Math.round(r.gedaan * 100 / r.totaal) : 0) + '%"></span></div><p class="muted small">' + nf(r.gedaan) + " van " + nf(r.totaal) + "</p>";
+      ruimteTimer = setTimeout(function () { call("fotos.ruimte").then(toonRuimte).catch(foutRuimte); }, 1000);
+    } else if (r.fout) return foutRuimte({ message: r.fout });
+    else if (r.klaar && r.aantal) h = "<p><b>" + plural(r.aantal, "foto of video", "foto's en video's") + " (" + bytes(r.bytes) + ")</b> ouder dan " + r.dagen + " dagen staan veilig in je cloud. Haal je ze van deze telefoon, dan bekijk je ze voortaan in Eigen Cloud.</p>" +
+      '<div class="actions"><button class="btn primary" data-act="ruimte-wis">Van deze telefoon verwijderen</button></div><p class="muted small">Android vraagt het je daarna nog een keer.</p>';
+    else if (r.klaar) h = "<p>Er is nu niets om weg te halen. Alleen foto's ouder dan " + r.dagen + " dagen die precies zo in je cloud staan, tellen mee.</p>" + '<div class="actions"><button class="btn primary" data-act="ruimte-zoek">Opnieuw zoeken</button></div>';
+    else h = "<p>Haal foto's en video's van deze telefoon die al in je cloud staan. De app kijkt eerst of ze daar echt staan, en laat foto's van de laatste " + r.dagen + " dagen altijd staan.</p>" + '<div class="actions"><button class="btn primary" data-act="ruimte-zoek">Zoeken</button></div>';
+    el.innerHTML = h;
   }
 
   function renderTakeout(s) {
@@ -534,6 +584,8 @@
     if (!t) return;
     var act = t.dataset.act;
     if (act === "perm-fotos") call("permission", { what: "fotos" });
+    if (act === "mappen") openMappen();
+    if (act === "ruimte") openRuimte();
     if (act === "backup-off") call("fotos.backupOff").then(renderFotos);
     if (t.dataset.backup) call("permission", { what: "fotos", scope: t.dataset.backup });
     if (act === "open-takeout") call("open.takeout");
@@ -640,7 +692,7 @@
         "<li><b>Uit Google Foto's halen</b><span class=\"size\">" + bytes(s.takeout) + '</span><span class="muted small">voortgang en overzicht van de import; de zips zelf staan in je Downloads</span>' +
         (s.takeout > 0 ? '<div class="actions"><button class="btn small" data-free="takeout">Vrijmaken</button></div>' : "") + "</li>";
       (s.parts || []).forEach(function (p) { h += "<li><b>" + esc(p.name) + '</b><span class="size">' + bytes(p.bytes) + '</span><span class="muted small">Vrijmaken doe je in dat onderdeel.</span></li>'; });
-      if (s.gallery && s.gallery.permitted) h += "<li><b>Galerij van de telefoon</b><span class=\"size\">" + bytes(s.gallery.bytes) + '</span><span class="muted small">' + plural(s.gallery.images, "foto", "foto's") + " en " + plural(s.gallery.videos, "video", "video's") + ". Die beheer je in de galerij-app; deze app verwijdert ze nooit.</span></li>";
+      if (s.gallery && s.gallery.permitted) h += "<li><b>Galerij van de telefoon</b><span class=\"size\">" + bytes(s.gallery.bytes) + '</span><span class="muted small">' + plural(s.gallery.images, "foto", "foto's") + " en " + plural(s.gallery.videos, "video", "video's") + ". Die beheer je in de galerij-app; deze app verwijdert er nooit een zonder het te vragen.</span></li>";
       h += "</ul><p class=\"state\">De app gebruikt in totaal " + bytes(s.app) + ". Vrij op de telefoon: " + bytes(s.free) + ".</p>";
       $("#oList").innerHTML = h;
     }).catch(function (e) { $("#oList").innerHTML = '<p class="state warn">' + esc(e.message) + "</p>"; });

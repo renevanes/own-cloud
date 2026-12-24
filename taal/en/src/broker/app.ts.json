@@ -69,5 +69,6 @@
  "plaats": "town",
  "land": "country",
  "telefoonnummer": "phone number",
- "e-mailadres": "email address"
+ "e-mailadres": "email address",
+ "Ontbinden lukt nu even niet. Probeer het zo opnieuw.": "Withdrawing isn't working right now. Try again in a moment."
 }

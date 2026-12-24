@@ -38,6 +38,8 @@
  "Wachtwoord (mag leeg blijven)": "Password (optional)",
  "Werkt tot {0}": "Works until {0}",
  "Dit staat uit. De eigenaar van de cloud kan het aanzetten.": "This is off. The owner of the cloud can turn it on.",
- "Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.": "This is still off, so nothing ever becomes public by accident. Turn it on once with your password.",
- "Tweede inlogcode (als je die gebruikt)": "Second login code (if you use one)"
+ "Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.": "This is still off, so nothing becomes public by accident. Turn it on once with your password.",
+ "Tweede inlogcode (als je die gebruikt)": "Second login code (if you use one)",
+ "Met iemand in je cloud": "With someone in your cloud",
+ "Hoe lang werkt de link?": "How long does the link work?"
 }

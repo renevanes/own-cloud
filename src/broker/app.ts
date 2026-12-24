@@ -18,6 +18,9 @@ import { type Registrant, parsePhone, readKit, splitDomain, provisionDue, desecF
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
+import { bestellenOpen, bestelSlot } from "./gereed.js";
+import { nazorg } from "./nazorg.js";
+import { herroep, herroepingenBij } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
 import { UserError, billingView, changeBundle, startMandateChange, startSettle, resumeSubscription, domainAuthCode, setExtraUsers } from "./billing.js";
@@ -81,11 +84,11 @@ export interface Broker {
   backup: DienstBackup | null;
 }
 
-export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?: Mailer; restart?: () => void } = {}): Promise<Broker> {
+export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?: Mailer; restart?: () => void; zonderSlot?: boolean } = {}): Promise<Broker> {
   const db = openDb(cfg.dataDir);
   const pending = new Set<Promise<unknown>>();
   const ctx: Ctx = {
-    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: deps.mail ?? makeMailer(cfg),
+    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: deps.mail ?? makeMailer(cfg), zonderSlot: deps.zonderSlot,
     track(p) { pending.add(p); void p.catch((e) => console.error(`[dienst] ${(e as Error).message}`)).finally(() => pending.delete(p)); },
   };
   // Aanbod uit het beheer gaat voor bundles.json; de eerste eigenaar uit BROKER_OWNER_EMAIL.
@@ -247,6 +250,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
+      bestellen: bestellenOpen(ctx),
       brand,
     };
   });
@@ -315,6 +319,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const c = needAuth(req, reply); if (!c) return;
     const b: any = req.body ?? {};
     const bundle = bundleOf(ctx, String(b.bundle ?? ""));
+    const dicht = bestelSlot(ctx, c.email);
+    if (dicht) return httpError(reply, 403, dicht);
     if (!bundle) return httpError(reply, 400, "Kies een bundel");
     if (b.acceptTerms !== true) return httpError(reply, 400, "Ga akkoord met de voorwaarden om te bestellen");
     const mode = b.domain?.mode as DomainMode;
@@ -484,6 +490,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.post("/v1/orders/:id/resume", selfService("resume", "Je abonnement voortzetten lukt nu even niet. Probeer het zo opnieuw.", (o) => resumeSubscription(ctx, o.id)));
   app.post<{ Params: { id: string }; Body: { count?: number } }>("/v1/orders/:id/users", (req, reply) =>
     selfService("users", "Het aantal gebruikers aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => setExtraUsers(ctx, o.id, req.body?.count))(req, reply));
+  app.post<{ Params: { id: string }; Body: { naam?: string } }>("/v1/orders/:id/herroepen", (req, reply) =>
+    selfService("herroepen", "Ontbinden lukt nu even niet. Probeer het zo opnieuw.", (o) => herroep(ctx, o, req.body ?? {}))(req, reply));
   // Overstappen: DNS-zone vrijgeven voor de nieuwe aanbieder, of terughalen als het overstappen misging.
   app.post<{ Params: { id: string }; Body: { overstap?: boolean } }>("/v1/orders/:id/dns-vrijgeven", (req, reply) =>
     selfService("dns-vrijgeven", "Je DNS vrijgeven lukt nu even niet. Probeer het zo opnieuw.", (o) => dnsRelease(ctx, o.id, req.body ?? {}))(req, reply));
@@ -555,7 +563,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
 
   // ── Aanbieder: medewerkers, beheer-API, hulpvragen, berichten, gezondheid ──
   registerStaffAuth(app, ctx, httpError);
-  registerAdmin(app, ctx, httpError);
+  registerAdmin(app, ctx, httpError, backup);
   registerCustomerSupport(app, ctx, httpError, needAuth);
 
   // ── Beheerpagina's (/beheer) ──
@@ -593,6 +601,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       }
       const noSub = db.prepare("SELECT id FROM orders WHERE paid_at IS NOT NULL AND mollie_subscription_id IS NULL AND status NOT IN ('cancelled','awaiting_payment')").all() as { id: string }[];
       for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
+      await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
+      await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
       await provisionDue(ctx);
       await checkHealth(ctx).catch((e) => console.error(`[dienst] gezondheid: ${(e as Error).message}`));
     } finally { looping = false; }

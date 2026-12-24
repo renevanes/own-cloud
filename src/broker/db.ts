@@ -158,6 +158,24 @@ export function openDb(dataDir: string) {
   `);
   if (!(db.prepare("PRAGMA table_info(health)").all() as { name: string }[]).some((c) => c.name === "recovery"))
     db.exec("ALTER TABLE health ADD COLUMN recovery TEXT NOT NULL DEFAULT '{}'");
+  const refundCols = new Set((db.prepare("PRAGMA table_info(refunds)").all() as { name: string }[]).map((c) => c.name));
+  for (const k of ["gekeken_at", "gemeld_at"]) if (!refundCols.has(k)) db.exec(`ALTER TABLE refunds ADD COLUMN ${k} INTEGER`);
+  // Herroepingen binnen de bedenktijd (herroepen.ts).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS herroepingen (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), customer_id TEXT NOT NULL, naam TEXT NOT NULL,
+      email TEXT NOT NULL, via TEXT NOT NULL, op_tijd INTEGER NOT NULL, status TEXT NOT NULL, received_at INTEGER NOT NULL,
+      ack_at INTEGER, tries INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0,
+      processed_at INTEGER, refunded TEXT, note TEXT, staff_id TEXT);
+    CREATE INDEX IF NOT EXISTS herroepingen_order ON herroepingen(order_id);
+  `);
+  // Register van datalekken en beveiligingsproblemen (incidenten.ts).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS incidenten (
+      id TEXT PRIMARY KEY, titel TEXT NOT NULL, wat TEXT NOT NULL, ontdekt_at INTEGER NOT NULL, oefening INTEGER NOT NULL,
+      software INTEGER NOT NULL, order_ids TEXT, meldingen TEXT NOT NULL, maatregelen TEXT, status TEXT NOT NULL,
+      created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
+  `);
   return db;
 }
 

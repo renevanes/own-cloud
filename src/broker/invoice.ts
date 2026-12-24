@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { type OrderRow, type PaymentRow, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl, addMonths } from "./context.js";
 import { readInput } from "./provision.js";
+import { bedenktijdTot } from "./bedenktijd.js";
 import { mailKlant } from "./mail.js";
 import { vertaalOm, vertaalWaarde } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
@@ -116,12 +117,16 @@ function invoiceLine(ctx: Ctx, o: OrderRow, pay: PaymentRow): { description: str
  * Maakt (één keer) de factuur voor een betaalde betaling. Het nummer wordt in dezelfde transactie toegekend
  * als de factuur wordt opgeslagen, dus er ontstaan geen gaten; dezelfde betaling twee keer geeft dezelfde factuur.
  */
-export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: InvoiceRow; created: boolean } {
+export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: InvoiceRow; created: boolean } | null {
   const db = ctx.db;
   const cust = getCustomer(db, o.customer_id)!;
   const reg = readInput(ctx, o).registrant;
   const line = invoiceLine(ctx, o, pay);
-  const incl = toCents(pay.amount ?? o.amount);
+  // Een teruggeboekte betaling had al een factuur: die maand niet nog eens factureren als de klant alsnog betaalt.
+  const covers = pay.kind === "settle" ? (JSON.parse((db.prepare("SELECT covers FROM payments WHERE id = ?").get(pay.id) as { covers: string | null }).covers ?? "[]") as string[]) : [];
+  const al = covers.reduce((n, id) => n + toCents((db.prepare("SELECT amount FROM invoices WHERE payment_id = ?").get(id) as { amount: string } | undefined)?.amount ?? "0"), 0);
+  const incl = toCents(pay.amount ?? o.amount) - al;
+  if (incl <= 0) return null;
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
   const c = ctx.cfg.company;
   const date = todayNl();
@@ -157,11 +162,14 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
 export async function invoicePayment(ctx: Ctx, o: OrderRow, paymentId: string) {
   const pay = ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId) as PaymentRow | undefined;
   if (!pay || pay.status !== "paid" || !["first", "recurring", "settle"].includes(pay.kind ?? "")) return null;
-  const { row, created } = createInvoice(ctx, o, pay);
+  const made = createInvoice(ctx, o, pay);
+  if (!made) return null;
+  const { row, created } = made;
   if (created) {
     const cust = getCustomer(ctx.db, o.customer_id)!;
+    const bedenk = pay.kind === "first" ? `Je kunt je bestelling tot en met ${dateNl(bedenktijdTot(o))} zonder reden ontbinden. Dat doe je in de app, onder Abonnement, of op ${ctx.cfg.publicUrl}/herroepen` : "Vragen over je factuur? Stel ze in de app, onder Hulp vragen.";
     await mailKlant(ctx.mail, cust, `Factuur ${row.number}`,
-      `Hallo,\n\nWe hebben je betaling van ${euro(row.amount)} voor ${o.domain} ontvangen. Dank je wel!\n\nDe factuur (${row.number}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\nGroet,\nEigen Cloud Dienst`);
+      `Hallo,\n\nWe hebben je betaling van ${euro(row.amount)} voor ${o.domain} ontvangen. Dank je wel!\n\nDe factuur (${row.number}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\n${bedenk}\n\nGroet,\nEigen Cloud Dienst`);
   }
   return row;
 }

@@ -1,0 +1,16 @@
+{
+ "nog geen mail": "no mail yet",
+ "staat uit": "off",
+ "Wegwerpadressen": "Disposable addresses",
+ "Er komt nu nog geen mail van buiten op binnen: mail naar buiten staat nog dicht.": "No outside mail arrives on it yet: outgoing mail is still closed.",
+ "Geef een winkel of site een eigen adres. De mail komt in je gewone inbox, en komt er rommel op binnen, dan zet je het uit.{0}": "Give a shop or site its own address. The mail arrives in your normal inbox, and if junk comes in on it, you turn it off.{0}",
+ "Waarvoor? Bijvoorbeeld bol.com": "What for? For example amazon.com",
+ "Waarvoor is het adres": "What the address is for",
+ "Vul dit adres in op de site. Antwoord je op een bericht, dan ziet de ander wel je gewone adres.": "Enter this address on the site. If you reply to a message, the other person does see your normal address.",
+ "Dit adres staat uit. Mail ernaartoe wordt geweigerd.": "This address is off. Mail to it is refused.",
+ "Adres uitzetten": "Turn address off",
+ "Adres kopiëren": "Copy address",
+ ", staat uit": ", off",
+ "Wegwerpadres voor {0}{1}": "Disposable address for {0}{1}",
+ "{0} staat uit. Nieuwe mail wordt geweigerd.": "{0} is off. New mail is refused."
+}
