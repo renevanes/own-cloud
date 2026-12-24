@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.134",
+    "date": "2026-12-24",
+    "changes": [
+      "Je cloud bewaart bestanden die je lang niet opent voortaan goedkoper. Hoe snel dat gaat hoort bij je profiel. Open je zo'n bestand, dan komt het vanzelf terug.",
+      "Bij Profiel zie je onder Oude bestanden waar alles staat en wat het per maand scheelt."
+    ]
+  },
+  {
     "version": "1.133",
     "date": "2026-12-24",
     "changes": [
