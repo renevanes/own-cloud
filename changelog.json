@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.110",
+    "date": "2026-12-24",
+    "changes": [
+      "Een tweede kopie van je hele cloud staat nu bij Scaleway in Parijs, naast die in Amsterdam"
+    ]
+  },
+  {
     "version": "1.109",
     "date": "2026-12-24",
     "changes": [
