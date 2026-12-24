@@ -272,7 +272,7 @@ public final class Admin {
         for (Map<String, Object> sc : storeCfgs) if ("replica".equals(sc.get("purpose"))) { store = Stores.make(sc); break; }
         if (store == null) store = Stores.make(storeCfgs.get(0));
         String key = "bootstrap/" + nodeId + ".enc";
-        CloudInit.Options ud = CloudInit.imageUrls(store, new CloudInit.Options(nodeId, "data", store.presignGet(key, 7200), token));
+        CloudInit.Options ud = CloudInit.imageUrls(store, CloudInit.rustig(c, opts.initialSettings, new CloudInit.Options(nodeId, "data", store.presignGet(key, 7200), token)));
         Provider.ServerInfo info = prov.create(new Provider.CreateSpec(Json.jsString(c.get("cluster")), nodeId, "data", opts.region, opts.size, CloudInit.userData(c, ud)));
 
         Map<String, Object> nodeCfg = Json.copy(c);

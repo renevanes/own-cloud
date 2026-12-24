@@ -290,6 +290,10 @@ public class ConsoleExtrasTest {
             Map<String, Object> init = Console.initialSettings(vc, api.dienstUrl);
             T.eq(cs.get("max_users"), init.get("max_users"), "initialSettings: max_users");
             T.eq(cs.get("dienst_report"), init.get("dienst_report"), "initialSettings: dienst_report");
+            // Een nieuwe klant begint op de versie die al een week goed draait; een bestaande cloud nooit op een oudere.
+            CloudInit.Options nieuw = CloudInit.rustig(vc, init, new CloudInit.Options("n1", "data", "https://s", "t"));
+            T.eq("ghcr.io/renevanes/eigen-cloud:rustig ghcr.io/renevanes/eigen-caddy:rustig", nieuw.appImage + " " + nieuw.caddyImage, "rustige images voor een nieuwe klant");
+            T.eq(null, CloudInit.rustig(vc, null, new CloudInit.Options("n1", "data", "https://s", "t")).appImage, "bestaande cloud: ingestelde images");
             Map<String, Object> bare = Json.copy(vc);
             Json.map(bare, "console").remove("maxUsers");
             Json.map(bare, "console", "dienst").put("applied", false);
