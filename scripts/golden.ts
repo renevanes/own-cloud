@@ -198,6 +198,8 @@ const apiResponses = {
     { name: "cax11", cores: 2, memory: 4, architecture: "arm", deprecation: null, prices: [{ location: "fsn1", price_monthly: { gross: "3.7900" } }] },
     { name: "cpx11", cores: 2, memory: 2, architecture: "x86", prices: [{ location: "fsn1", price_monthly: { gross: "5.1800" } }] },
     { name: "cx53", cores: 16, memory: 32, architecture: "x86", prices: [{ location: "nbg1", price_monthly: { gross: "35.0000" } }] },
+    // Per plek (sinds september 2025): in hel1 nog te bestellen, in fsn1 niet meer, en nbg1 staat er niet bij.
+    { name: "cpx12", cores: 1, memory: 2, architecture: "x86", prices: [{ location: "fsn1", price_monthly: { gross: "2.0000" } }, { location: "hel1", price_monthly: { gross: "2.0000" } }, { location: "nbg1", price_monthly: { gross: "2.0000" } }], locations: [{ name: "fsn1", deprecation: { announced: "2025-10-16T06:00:00Z", unavailable_after: "2025-12-31T23:59:59Z" } }, { name: "hel1", available: false, deprecation: null }] },
     { name: "half", cores: 1, memory: 0.5, architecture: "x86", prices: [{ location: "fsn1", price_monthly: { gross: "1.0000" } }] },
   ] },
   scaleway: { servers: {

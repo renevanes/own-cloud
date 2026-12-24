@@ -78,6 +78,16 @@ export class HetznerDns implements DnsProvider {
   }
 }
 
+/**
+ * Sinds september 2025 staat per plek of een formaat nog te bestellen is (docs.hetzner.cloud/changelog); de prijzen noemen ook
+ * plekken waar dat niet meer kan. `available` telt niet mee: dat is alleen de voorraad van dit moment.
+ */
+const teBestellen = (t: { deprecation?: unknown; locations?: { name: string; deprecation?: unknown }[] }, region: string) => {
+  if (!t.locations) return !t.deprecation;
+  const l = t.locations.find((x) => x.name === region);
+  return !!l && !l.deprecation;
+};
+
 // ───────── Sleutels controleren (alleen lezen) ─────────
 
 const HZ = "https://api.hetzner.cloud/v1";
@@ -133,7 +143,7 @@ export const hetzner: ProviderAdapter = {
     async fetchSizes(cfg, region) {
       const j = await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` });
       return (j.server_types as any[])
-        .filter((t) => !t.deprecation && t.architecture === "x86" && t.prices?.some((p: any) => p.location === region))
+        .filter((t) => teBestellen(t, region) && t.architecture === "x86" && t.prices?.some((p: any) => p.location === region))
         .map((t) => ({ size: t.name, label: `${t.cores} vCPU, ${t.memory} GB`, ramGb: t.memory, cpus: t.cores, monthly: Number(t.prices.find((p: any) => p.location === region).price_monthly.gross) }))
         .sort((a, b) => (a.monthly ?? 0) - (b.monthly ?? 0));
     },
