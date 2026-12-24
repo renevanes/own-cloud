@@ -61,7 +61,8 @@ Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra
 
 Heb je de extra back-up, dan staan je gegevens altijd bij allebei. Je cloud draait op één server, bij één van de twee, en jij kiest
 welke. **naar-scaleway** kijkt eerst of alles in beide opslagplaatsen staat, zet de server bij UpCloud uit, maakt er een in
-Amsterdam bij Scaleway, wacht tot die alles heeft teruggehaald, en haalt daarna de oude server weg. De opslag blijft bij beide staan.
+Amsterdam bij Scaleway en wacht tot die alles heeft teruggehaald. De opslag blijft bij beide staan. De oude server blijft uitgezet
+bewaard en kan geld kosten, tot je **oude-server-weg** kiest of terugwisselt (dan wordt hij vervangen).
 **naar-upcloud** doet hetzelfde de andere kant op. Je bent meestal ongeveer tien minuten weg.
 
 - **DNS**: de nieuwe server heeft een ander IP-adres. Beheer je de DNS zelf, dan pas je na het wisselen het A-record aan. Haalt je
@@ -69,7 +70,7 @@ Amsterdam bij Scaleway, wacht tot die alles heeft teruggehaald, en haalt daarna 
 - **Is UpCloud weg** (account gestopt, opslag verwijderd), dan werkt **naar-scaleway** ook: je cloud komt terug zoals in de laatste kopie.
 - **Mislukt het maken van de nieuwe server**, dan gaat de oude weer aan. Er staan nooit twee servers tegelijk aan, want dan gaan
   wijzigingen verloren. Zet een oude server dus ook niet zelf weer aan.
-- Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten** en de twee wissels. Bijwerken doet je cloud zelf.
+- Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten** en de twee wissels en **oude-server-weg**. Bijwerken doet je cloud zelf.
 - **Aannames**: Amsterdam (`nl-ams-1`), het goedkoopste formaat met 2 GB geheugen, een schijf van 25 GB. Je Scaleway-sleutel blijft in
   GitHub en komt niet op de server.
 - Code: `src/console/wissel.ts`, test: `test/wisselen.test.ts`.

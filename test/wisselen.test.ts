@@ -93,7 +93,8 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   meeste = 0;
   const r = await mijnCloud("naar-scaleway", o);
   assert.equal(r.draait, true);
-  assert.equal(upc.upc.size, 0, "oude server weg");
+  assert.deepEqual([...upc.upc.values()].map((s) => s.state), ["stopped"], "oude server bewaard, en uit");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base, scw.st.servers[0].id, "cluster.json"), "utf8")).providers, {}, "zonder sleutels ruimt je cloud de oude server niet zelf op");
   assert.equal(meeste, 1, "nooit twee servers tegelijk aan");
   assert.equal(scw.st.servers.length, 1);
   assert.equal(scw.st.servers[0].commercial_type, "DEV1-S");
@@ -105,7 +106,9 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   assert.equal((await mijnCloud("naar-scaleway", o)).ip, r.ip, "nog een keer doet niets");
   assert.deepEqual(await mijnCloud("status", o), { domein: "mijn.vanes.nl", draait: true, ip: r.ip });
   for (const actie of ["opzetten", "opnieuw", "vernieuwen", "back-up"] as const) await assert.rejects(mijnCloud(actie, o), /draait nu bij Scaleway/);
-  assert.equal(upc.upc.size, 0, "geen tweede server ernaast");
+  assert.equal(upc.upc.size, 1, "geen tweede server ernaast");
+  await mijnCloud("oude-server-weg", o);
+  assert.deepEqual([upc.upc.size, scw.st.servers.length], [0, 1], "alleen de oude is weg");
 
   // Terug, terwijl de DNS-regel nog naar de oude plek wijst: je cloud draait en je krijgt te horen wat je moet doen.
   await assert.rejects(mijnCloud("naar-upcloud", { ...o, upcloudToken: "fout" }), /401/);
@@ -116,6 +119,9 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   assert.deepEqual(await terug, { domein: "mijn.vanes.nl", draait: false, wachtOpDns: true, ip: upIp() });
   dns = true;
   assert.ok(regels.some((x) => /Nu nog de DNS-regel/.test(x)));
+  assert.deepEqual(scw.st.servers.map((s) => s.state), ["stopped"]);
+  assert.equal((await mijnCloud("status", o)).ip, upIp(), "de oude server bij Scaleway telt niet mee");
+  await mijnCloud("oude-server-weg", o);
   assert.deepEqual([scw.st.servers, scw.st.ips, scw.st.schijven], [[], [], []], "bij Scaleway blijft geen server, adres of schijf achter");
   assert.deepEqual(await titels(upIp()), ["bij Scaleway", "bij UpCloud"]);
   await afspraak(upIp(), "weer bij UpCloud");

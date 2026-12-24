@@ -52,7 +52,7 @@ export async function eigenSleutel(beheer: StoreConfig, log: (s: string) => void
   if (!(await sleutelWerkt(store, wachtMs, 24))) throw new Error("De nieuwe sleutel voor de extra back-up werkt nog niet. Kies het over een paar minuten opnieuw.");
   log("✓ Aparte sleutel voor je cloud gemaakt: die kan lezen en toevoegen, niet wissen");
   return { store, opruimen: async () => {
-    const lijst = await scw("GET", `/iam/v1alpha1/api-keys?application_id=${q(app)}`, geheim);
+    const lijst = await scw("GET", `/iam/v1alpha1/api-keys?bearer_id=${q(app)}&page_size=100`, geheim);
     for (const x of (lijst?.api_keys ?? []) as { access_key: string; application_id?: string }[]) {
       if (x.application_id === app && x.access_key !== store.accessKey) await scw("DELETE", `/iam/v1alpha1/api-keys/${q(x.access_key)}`, geheim);
     }
