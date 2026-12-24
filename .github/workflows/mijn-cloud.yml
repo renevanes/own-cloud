@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, bijwerken, herstarten, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud]
+        options: [status, opzetten, bijwerken, herstarten, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud, overname-proef]
         default: status
       lees_sleutel:
         description: "Bij status: openbare RSA-sleutel om het IP-adres en de punten bij Gezondheid versleuteld te tonen (mag leeg)"

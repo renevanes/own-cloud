@@ -17,11 +17,13 @@ import { ScalewayProvider } from "../cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { getAdapter } from "../cluster/adapters.js";
+import type { HoofdStand } from "../cluster/reserve.js";
 import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { KOPIE, koppelKopie } from "./kopie.js";
+import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
 import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
@@ -31,7 +33,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud"];
+const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -154,6 +156,17 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
       });
       return { domein, draait: true, ip: oudIp! };
+    }
+    if (actie === "overname-proef") {
+      const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
+      const [server] = await bijScaleway();
+      if (!thuis || !ander || !server) throw new Error("Deze proef heeft een hoofdcloud in Amsterdam en een reserve nodig; er is niets veranderd");
+      const opdracht = async (ip: string, hoofd: { id?: string }) => { const a = await vraag(ip, host, BACKUP_ROUTE, { hoofd, proof: adminProof(masterKey, { hoofd }) }).catch(() => null); return a?.status === 200 ? a.json as HoofdStand : null; };
+      await proefOvername({
+        stand: (ip) => opdracht(ip, {}), maakHoofd: async (ip, id) => !!(await opdracht(ip, { id })), leeft, power: (aan) => kant.scaleway.beheer.power(server, aan),
+        hoofd: { id: thuis.id, ip: thuis.ipv4! }, reserve: { id: ander.id, ip: ander.ipv4! }, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000,
+      });
+      return { domein, draait: true, ip: thuis.ipv4! };
     }
     if (actie === "tweede-opslag") {
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");

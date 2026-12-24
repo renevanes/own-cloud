@@ -1,0 +1,11 @@
+{
+ "Nog niet al je servers zijn klaar en bij; er is niets veranderd. Kies 'status'.": "Not all your servers are ready and up to date yet; nothing has changed. Choose 'status'.",
+ "Amsterdam kon de leiding niet krijgen; er is niets uitgezet": "Amsterdam couldn't take the lead; nothing was switched off",
+ "Amsterdam is je hoofdcloud": "Amsterdam is your main cloud",
+ "De reserve nam het niet over. Amsterdam gaat weer aan.": "The reserve didn't take over. Amsterdam is being switched on again.",
+ "De reserve heeft het vanzelf overgenomen, binnen {0} seconden nadat Amsterdam uit moest": "The reserve took over by itself, within {0} seconds after Amsterdam had to go off",
+ "Amsterdam staat weer aan": "Amsterdam is on again",
+ "Amsterdam staat aan, maar is nog niet bij. Je cloud draait op de reserve; kies later 'status'.": "Amsterdam is on, but not up to date yet. Your cloud runs on the reserve; choose 'status' later.",
+ "Amsterdam is weer bij, maar kreeg de leiding niet terug. Je cloud draait op de reserve.": "Amsterdam is up to date again, but didn't get the lead back. Your cloud runs on the reserve.",
+ "Amsterdam is weer je hoofdcloud, en alles is bij": "Amsterdam is your main cloud again, and everything is up to date"
+}
