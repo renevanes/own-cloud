@@ -1,1 +1,0 @@
-Met een reserve kies je zelf welke server je hoofdcloud is: Instellingen, bij je servers, Hoofdcloud maken
