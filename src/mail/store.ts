@@ -50,6 +50,9 @@ function snippetOf(text: string | undefined) {
   return (text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
+/** De naam van een bericht dat zelf geen Message-ID heeft. */
+export const eigenId = (raw: Buffer, key = crypto.createHash("sha256").update(raw).digest("hex")) => `<incoming-${key}@eigen-cloud>`;
+
 /** Bewaart een ruw RFC 822-bericht. Geeft het nieuwe id terug, of null als het al bestond. */
 export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Promise<number | null> {
   const m = await simpleParser(raw, { skipImageLinks: true });
@@ -59,7 +62,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     else throw Object.assign(new Error("Dit account is verwijderd"), { statusCode: 401 });
   }
 
-  const messageId = m.messageId ?? `<incoming-${opts.dedupKey ?? crypto.createHash("sha256").update(raw).digest("hex")}@eigen-cloud>`;
+  const messageId = m.messageId ?? eigenId(raw, opts.dedupKey);
   {
     const exists = db.prepare("SELECT id,raw_path FROM messages WHERE message_id = ? AND user_id = ?").get(messageId, userId) as { id: number; raw_path: string | null } | undefined;
     if (exists) {

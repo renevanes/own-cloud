@@ -12,7 +12,6 @@
  "Mail van elders erbij": "Add mail from elsewhere",
  "Een tweede adres, of een adres dat je samen leest en beantwoordt.": "A second address, or an address you read and answer together.",
  "Familie": "Family",
- "{0} is klaar. Je vindt het bovenaan het mapmenu van Mail.": "{0} is ready. You can find it at the top of the folder menu in Mail.",
  "niemand anders": "nobody else",
  "Samen met {0}.": "Together with {0}.",
  "Meldingen bij nieuwe mail": "Notifications for new mail",
@@ -23,5 +22,12 @@
  "{0} is verwijderd.": "{0} has been deleted.",
  "kopie": "copy",
  "familie": "family",
- "{0} verwijderen": "Delete {0}"
+ "{0} verwijderen": "Delete {0}",
+ "Alles": "All",
+ "Mail van elders staat tussen je eigen mail.": "Mail from elsewhere is mixed in with your own mail.",
+ "Mail van {0} staat tussen je eigen mail.": "Mail from {0} is mixed in with your own mail.",
+ "Apart zetten": "Separate it",
+ "Zo laten": "Leave it like this",
+ "Je mail wordt nu gesplitst. Dat kan een paar minuten duren.": "Your mail is now being split. This can take a few minutes.",
+ "{0} is klaar. Je vindt het bovenaan in Mail.": "{0} is ready. You can find it at the top of Mail."
 }

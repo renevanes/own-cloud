@@ -7,6 +7,7 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@br
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");
+process.env.GMAIL_IMAP_HOST = "127.0.0.1"; process.env.GMAIL_IMAP_PORT = "1"; // nooit naar het echte Gmail
 process.env.MAILKOPIE_TEST_IMAP = postvak.address; process.env.MAILKOPIE_TEST_MICROSOFT = microsoft.url;
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");

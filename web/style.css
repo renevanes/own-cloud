@@ -502,6 +502,17 @@ input[type=search]:focus { background-color: var(--panel); }
 #composeForm textarea { height: min(280px, 36vh); }
 .postvak-keuze { width: 100%; min-height: 42px; margin-bottom: 10px; }
 .vak { display: inline-block; max-width: 40%; padding: 0 7px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; line-height: 1.5; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postvak-balk { display: flex; gap: 6px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
+.postvak-balk > button[data-postvak] { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 200px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--muted); font-size: 13px; }
+.postvak-balk > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postvak-balk > button > b { font-weight: 600; }
+.postvak-balk > [aria-pressed=true] { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+.postvak-balk.voorstel { align-items: center; font-size: 13px; color: var(--muted); }
+.postvak-balk.voorstel .grow { min-width: 0; overflow-wrap: anywhere; }
+.postvak-balk.voorstel button { flex: none; font-size: 13px; }
+.postvak-balk.voorstel [data-apart] { background: var(--accent-soft); color: var(--accent); }
+.postvak-balk[hidden] { display: none; }
+@media (min-width: 901px) { .postvak-balk:not(.voorstel) { display: none; } }
 .van-rij { display: flex; align-items: center; gap: 10px; }
 .van-rij select { flex: 1; min-width: 0; }
 .postvak-adres { display: flex; align-items: center; gap: 6px; }
