@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.106",
+    "date": "2026-12-24",
+    "changes": [
+      "Je kunt je eigen cloud laten wisselen tussen UpCloud en Scaleway. Je gegevens staan bij allebei; jij kiest waar hij draait."
+    ]
+  },
+  {
     "version": "1.105",
     "date": "2026-12-24",
     "changes": [
