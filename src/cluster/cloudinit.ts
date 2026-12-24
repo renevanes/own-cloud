@@ -3,6 +3,12 @@ import { getAdapter } from "./adapters.js";
 import { dnsFields } from "./dns.js";
 
 /**
+ * Zonder SSH-sleutel geeft Hetzner root een wachtwoord dat meteen verlopen is. Dan weigert Ubuntu gebruikers te wijzigen en breekt
+ * apt af bij chrony. Niemand logt met dat wachtwoord in, dus het gaat eraf.
+ */
+const ROOT_WACHTWOORD = `usermod -p '*' root && chage -d "$(date +%F)" root || true`;
+
+/**
  * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen: alleen een tijdelijke download-URL
  * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
  * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
@@ -51,6 +57,7 @@ ${CONTAINER_LOCK}
 # Eigen Cloud — ${opts.kind}-node ${opts.nodeId} (cluster ${c.cluster})
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+${ROOT_WACHTWOORD}
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades
 systemctl enable --now chrony
 ${hostLock()}
@@ -284,6 +291,7 @@ export function dienstUserData(o: DienstInit) {
 # Eigen Cloud Dienst — ${o.host}
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+${ROOT_WACHTWOORD}
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3 unattended-upgrades
 systemctl enable --now chrony
 ${hostLock()}

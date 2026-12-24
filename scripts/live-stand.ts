@@ -14,7 +14,7 @@ try {
   const i = await p.create({ cluster: C, nodeId: "n-proef", kind: "witness", region: "nbg1", size: "cx23", userData: script });
   log("gemaakt");
   let t = "";
-  while (Date.now() - t0 < 240_000 && !/EXIT=/.test(t)) {
+  while (Date.now() - t0 < 170_000 && !/EXIT=/.test(t)) {
     await new Promise((r) => setTimeout(r, 5000));
     t = await fetch(`http://${i.ipv4}:8080/log`, { signal: AbortSignal.timeout(5000) }).then((r) => r.text()).catch(() => t);
   }
