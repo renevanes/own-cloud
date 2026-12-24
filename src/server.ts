@@ -69,6 +69,7 @@ import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
+import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { purgeVersies, versieRoutes } from "./bestanden/versies.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
@@ -217,6 +218,7 @@ export async function buildApp() {
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
+  await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
   await app.register(async (s) => kluisRoutes(s));

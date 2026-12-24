@@ -131,6 +131,7 @@ function technisch(n: Knoop, ouder: Knoop | null, veld: string): boolean {
       if (naam === "setAttribute") return ouder.arguments[0] === n || !/^(title|aria-label|placeholder|alt)$/.test(ouder.arguments[0]?.value ?? "");
       if (naam === "insertAdjacentHTML") return ouder.arguments[0] === n;
       if (/^(add|remove|replace)$/.test(naam) && naamVan(ouder.callee.object) === "classList") return true;
+      if (naam === "open" && n.type === "TemplateLiteral" && n.quasis.some((q: Knoop) => /<[a-z]/i.test(q.value.cooked))) return false; // een venster openen met deze inhoud, geen adres
       return TECHNISCH.test(naam);
     }
   }

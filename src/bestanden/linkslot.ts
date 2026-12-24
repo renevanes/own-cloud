@@ -28,7 +28,7 @@ export function nieuweLink(me: number, vraag: { dagen?: number; wachtwoord?: str
   const created = Date.now(), password = vraag.wachtwoord ?? "";
   if (!linksOn()) throw fout(403, "Delen met een link staat uit.");
   if (password && password.length < 6) throw fout(400, "Kies een wachtwoord van minstens 6 tekens");
-  const aantal = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM album_links WHERE user_id=? AND expires>?)").pluck().get(me, created, me, created) as number;
+  const aantal = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM album_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM ontvang_links WHERE user_id=? AND expires>?)").pluck().get(me, created, me, created, me, created) as number;
   if (aantal >= MAX_LINKS) throw fout(400, `Je hebt al ${MAX_LINKS} links. Trek er eerst een in.`);
   const token = crypto.randomBytes(32).toString("base64url");
   return { id: crypto.randomUUID(), token, hash: sha(token), wachtwoord: password ? hashPassword(password) : null, created, expires: created + (vraag.dagen ?? LINK_DAYS) * 864e5 };
@@ -40,8 +40,8 @@ export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
 export const size = (n: number) => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} kB` : n < 1e9 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : `${(n / 1e9).toFixed(1).replace(".", ",")} GB`);
 const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 export const zegIn = (reply: FastifyReply) => { const taal = taalVan(reply.request); return (s: string) => vertaalBericht(taal, s, { los: true }); };
-/** Zonder scripts: gewone html met een eigen, strenge regel. */
-export const html = (reply: FastifyReply, title: string, body: string, soort = "") => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css"></head><body><main${soort ? ` class="${soort}"` : ""}><img class="logo" src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
+/** Gewone html met een eigen, strenge regel. Zonder scripts, behalve als de pagina er zelf één van ons noemt. */
+export const html = (reply: FastifyReply, title: string, body: string, soort = "", script = "") => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", script ? `${CSP}; script-src 'self'; connect-src 'self'` : CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css">${script ? `<script src="${script}" type="module"></script>` : ""}</head><body><main${soort ? ` class="${soort}"` : ""}><img class="logo" src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
 
 /** Formulieren, foutpagina's en niets bewaren in de browser: voor elke groep pagina's achter een link. */
 export function linkPaginas(app: FastifyInstance) {

@@ -176,9 +176,9 @@ export function destroy(roots: number[]) {
   db.transaction(() => {
     for (const root of roots) {
       const ids = treeIds(root);
-      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
+      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), ontvang = db.prepare("DELETE FROM ontvang_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
       const oud = db.prepare("SELECT path FROM file_versions WHERE file_id=?").pluck(), versies = db.prepare("DELETE FROM file_versions WHERE file_id=?");
-      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); shares.run(id); drop.run(id); }
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); ontvang.run(id); shares.run(id); drop.run(id); }
     }
   })();
   removeUnreferencedFiles(gone);

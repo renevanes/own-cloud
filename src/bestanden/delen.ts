@@ -21,6 +21,7 @@ import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
 import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
 
 export { linksOn, setLinks } from "./linkslot.js";
@@ -51,8 +52,9 @@ export const sharedWith = (user: number, status: "accepted" | "invited") => (db.
   WHERE s.kind='file' AND s.member_id=? AND s.status=? AND f.deleted_at IS NULL ORDER BY f.is_folder DESC, f.name COLLATE NOCASE, f.id`).all(user, status) as (FileRow & { share: string; role: string })[])
   .filter((f) => getUser(f.user_id)?.status === "active");
 
+const nu = () => (linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
 /** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? */
-export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>?").get(id, id, linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
+export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>?").get(id, id, nu(), id, nu());
 
 // ───────── Links ─────────
 
@@ -62,6 +64,7 @@ export function purgeLinks(now = Date.now()) {
   if (!runtime.isLeader() || sharingBlocked()) return;
   db.prepare("DELETE FROM file_links WHERE expires < ?").run(now);
   if (!fotoBlocked()) db.prepare("DELETE FROM album_links WHERE expires < ?").run(now);
+  if (!ontvangBlocked()) db.prepare("DELETE FROM ontvang_links WHERE expires < ?").run(now);
 }
 
 export function delenRoutes(app: FastifyInstance) {
