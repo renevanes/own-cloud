@@ -1,0 +1,1 @@
+De reserve van je cloud kan nu ook bij UpCloud staan, met een kopie van alles daar. Zo blijft je cloud werken als er bij Scaleway een grote storing is.

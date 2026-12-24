@@ -21,6 +21,7 @@ import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifes
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
+import { KOPIE, koppelKopie } from "./kopie.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
 import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
@@ -28,8 +29,16 @@ import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vra
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
-const stad = (region: string | null) => getAdapter("scaleway")!.servers!.regions.find((r) => r.id === region)?.city ?? getAdapter("hetzner")!.servers!.regions.find((r) => r.id === region)?.city ?? "Amsterdam";
+const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
+/** Alles wat met een reserve ernaast nog kan. */
+const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string };
+
+/** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
+const heeftReserve = async (o: Opties) => {
+  const c = (await zoekExtra(o).catch(() => null))?.c, m = c && await readManifest(c).catch(() => null);
+  return !!m && m.nodes.filter((n) => n.status !== "removed").length > 1;
+};
 
 /** `null`: je cloud draait niet bij Scaleway en je wisselt niet, dus mijncloud.ts gaat gewoon verder. */
 export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> {
@@ -46,7 +55,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (actie === "opzetten" || actie === "opnieuw" || actie === "vernieuwen") throw new Error(`Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. ${(e as Error).message}`);
       return null;
     }
-    if (!daar.length && actie !== "oude-server-weg") return null;
+    if (!daar.length && actie !== "oude-server-weg" && !(await heeftReserve(o))) return null;
   }
 
   const project = await scwProject(sleutel.accessKey, sleutel.secretKey);
@@ -64,7 +73,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   if (!manifest || !actief.length) throw new Error("In de kopie staat niet waar je cloud draait. Kies eerst 'back-up'.");
   // Met een reserve telt de server die nu leidt.
   const metReserve = actief.length > 1, hoofd = actief.find((n) => n.id === manifest.leader) ?? actief[0];
-  if (metReserve && !["status", "reserve", "tweede-opslag"].includes(actie)) throw new Error("Je cloud heeft een reserve. Wisselen doe je dan in de app, bij je servers, met 'Hoofdcloud maken'. Er is niets veranderd.");
+  if (metReserve && !MET_RESERVE.includes(actie)) throw new Error("Je cloud heeft een reserve. Wisselen doe je dan in de app, bij je servers, met 'Hoofdcloud maken'. Er is niets veranderd.");
   if (!(hoofd.provider in kant)) throw new Error("Wisselen kan alleen als je cloud bij UpCloud of bij Scaleway draait");
   const van = hoofd.provider as Plek, oudIp = hoofd.ipv4, domein = c.domain!, host = `cloud.${domein}`;
   const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
@@ -82,10 +91,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     return { domein, draait: true };
   }
   if (!naar) {
-    if (van !== "scaleway") throw new Error("Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.");
+    if (van !== "scaleway" && !metReserve) throw new Error("Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.");
     const ok = await leeft(oudIp);
     if (actie === "status") {
-      o.log(`  Je cloud draait bij Scaleway in ${stad(hoofd.region)}`);
+      o.log(`  Je cloud draait bij ${NAAM[van]} in ${stad(hoofd.region)}`);
       for (const n of actief) if (n !== hoofd) o.log(`  ${n.kind === "witness" ? "Getuige" : "Reserve"} in ${stad(n.region)}: ${n.status === "ready" ? "klaar" : "wordt aangesloten"}`);
       o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
       const versie = ok ? (await vraag(oudIp!, host, "/api/login/info").catch(() => null))?.json?.version : null;
@@ -124,12 +133,21 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       stap(`Je server heeft nu ${maat.label} en je cloud draait weer`);
       return { domein, draait: true, ip: oudIp! };
     }
-    if (actie === "reserve") {
+    if (actie === "kopie-upcloud") {
+      if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      await koppelKopie({ c, masterKey, wachtwoord: o.wachtwoord, velden: upVelden, naam: `eigen-cloud-${CLUSTER}`, url: o.opslagUrl, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000 });
+      return { domein, draait: true, ip: oudIp! };
+    }
+    if (actie === "reserve" || actie === "reserve-upcloud") {
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
       if (!c.stores.some((s) => s.name === TWEEDE)) throw new Error("Kies eerst 'tweede-opslag', zodat je gegevens ook in Parijs staan");
+      const bijUpcloud = actie === "reserve-upcloud";
+      // Je cloud ruimt bij UpCloud straks zelf servers op die hij niet kent; een oude haal je dus eerst zelf weg.
+      if (bijUpcloud && !metReserve && (await kant.upcloud.servers()).length) throw new Error("Bij UpCloud staat nog een oude server. Kies eerst 'oude-server-weg'.");
       const [server] = metReserve ? [] : await bijScaleway(true);
       await zetReserveAan({
         c, masterKey, geheim: sleutel.secretKey, project, hoofdRegio: ZONE, size: server ? await kant.scaleway.beheer.size(server) : "",
+        reserve: bijUpcloud ? { provider: "upcloud", region: "de-fra1", velden: upVelden } : { provider: "scaleway", region: "fr-par-1", velden: {} },
         getuige: o.hetznerToken ? { provider: "hetzner", region: "nbg1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
         vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
       });
@@ -154,7 +172,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       let a: Antwoord | null = await koppel();
       if (a.status !== 200) throw new Error(`Koppelen lukte niet (${a.status}). Probeer het over een paar minuten opnieuw.`);
       // Alleen die bij UpCloud; een kopie die je zelf ergens anders hebt, blijft.
-      const oude = c.stores.filter((s) => s.name.startsWith("upcloud-"));
+      const oude = c.stores.filter((s) => s.name.startsWith("upcloud-") && s.name !== KOPIE);
       const eind = Date.now() + (o.maxWachtMs ?? 45 * 60_000);
       const wachten = async (klaar: () => Promise<boolean>) => {
         while (!(await klaar().catch(() => false))) {

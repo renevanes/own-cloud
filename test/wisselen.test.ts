@@ -144,6 +144,14 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   assert.ok(JSON.parse(fs.readFileSync(path.join(base, scw.st.servers[0].id, "cluster.json"), "utf8")).stores.some((s: { name: string }) => s.name === "ander-bedrijf"));
   assert.deepEqual(await titels(r.ip!), ["bij Scaleway", "bij UpCloud"]);
 
+  // Ook een kopie bij UpCloud, in een eigen bucket; 'tweede-opslag' laat die staan en nog eens verandert niets.
+  await mijnCloud("kopie-upcloud", o);
+  const bijUp = upS3.buckets.get("mijn-cloud-kopie")!;
+  assert.ok(db(bijUp) > 0 && bijUp.objects.has(SLEUTEL) && bijUp.objects.has("admin-config.enc"));
+  await mijnCloud("kopie-upcloud", o);
+  await mijnCloud("tweede-opslag", o);
+  assert.deepEqual((await opslag()).sort(), ["ander-bedrijf", "scaleway-fr-par-backup", "scaleway-nl-ams-backup", "upcloud-kopie"]);
+
   // Terug, terwijl de DNS-regel nog naar de oude plek wijst: je cloud draait en je krijgt te horen wat je moet doen.
   await assert.rejects(mijnCloud("naar-upcloud", { ...o, upcloudToken: "fout" }), /401/);
   assert.equal((await mijnCloud("status", o)).draait, true, "met een verkeerde sleutel verandert er niets");
