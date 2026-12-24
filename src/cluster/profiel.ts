@@ -8,7 +8,8 @@
  *   kijk    het nieuwe beleid geldt. Vóór er een dataserver weggaat: de nieuwe hebben alles, elke opslagplaats is bij, een
  *           hersteltest vanaf de opslag is geslaagd, en iedereen heeft het nieuwe adres kunnen ophalen.
  *   weg     oude servers één voor één weghalen; de leider als laatste (die draagt eerst de leiding over).
- * Aan opslag en back-ups komt dit nooit.
+ * Opslag en back-ups verhuizen nooit. Wat wel meteen met het profiel meegaat, is hoe snel bestanden die je niet opent goedkoper
+ * bewaard worden (lagen.ts en verdelen.ts).
  *
  * Instellingen: plaats_voorkeur, plaats_werk (lopend of laatste), plaats_vooraf (aangekondigd), plaats_gemeld, plaats_niet.
  */
@@ -66,7 +67,8 @@ function lees<T>(svc: ClusterService, key: string): T | null {
 const zet = (svc: ClusterService, key: string, v: unknown) => svc.setSettingRaw(key, v === null ? "" : JSON.stringify(v));
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
-export const voorkeur = (svc: ClusterService) => lees<Voorkeur>(svc, "plaats_voorkeur");
+/** Een keuze van vóór de trede `opslag` telt als: alles direct bij de hand. */
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, opslag: v.opslag ?? 0 }; };
 export const werk = (svc: ClusterService) => lees<Werk>(svc, "plaats_werk");
 const bezig = (svc: ClusterService) => { const w = werk(svc); return w && BEZIG.includes(w.fase) ? w : null; };
 
@@ -316,7 +318,7 @@ export const opnieuwAfwegen = () => { bekeken = 0; };
 // ───────── Routes ─────────
 
 const trap = (id: (typeof TREDEN)[number]["id"]) => integer(0, TREDEN.find((t) => t.id === id)!.opties.length - 1);
-const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"),
+const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"),
   max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" } }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
 const VERS = 10 * 60_000;
 
@@ -344,6 +346,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : null },
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
+      verdeling: svc.verdeling,
       adresVanzelf: adresVanzelf(svc), sleutels: new Set(b.lijst.map((k) => k.provider)).size,
     };
   });
@@ -355,7 +358,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {
-    const svc = nodig(), v = req.body;
+    const svc = nodig(), v = { ...req.body, opslag: req.body.opslag ?? voorkeur(svc)?.opslag ?? 0 };
     if (v.zelf && v.max === null) throw fout(400, "Vul eerst in wat je cloud hooguit mag kosten. Zonder grens doet hij niets vanzelf.");
     if (bezig(svc)) throw fout(409, "Je cloud is al aan het verhuizen.");
     svc.db!.transaction(() => {
@@ -363,6 +366,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       zet(svc, "cluster_policy", { ...(lees<Partial<Policy>>(svc, "cluster_policy") ?? {}), ...BACKUP[v.backup] });
       for (const k of ["plaats_vooraf", "plaats_niet", "plaats_gemeld"]) zet(svc, k, null);
     })();
+    svc.verdeelNu();
     svc.event("plaats", "Je profiel is gewijzigd");
     // Wie zelf kiest ziet het advies meteen op het scherm; daar hoeft geen melding over. Vanzelf doen wordt wel eerst aangekondigd.
     bekeken = v.zelf ? 0 : Date.now();

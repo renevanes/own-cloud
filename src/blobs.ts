@@ -25,9 +25,15 @@ export function blobWritten(rel: string) {
 /** Haalt een ontbrekend bestand op (bij een replica of na herstel). Wordt door het cluster ingevuld. */
 export const blobFetcher: { fetch?: (rel: string) => Promise<boolean> } = {};
 
+/** Onthoudt dat dit bestand is gebruikt: wat lang niet open was, mag van de server af (cluster/verdelen.ts). Hooguit eens per uur. */
+function gebruikt(abs: string) {
+  if (!blobFetcher.fetch) return;
+  try { const st = fs.statSync(abs), nu = Date.now(); if (nu - st.atimeMs > 3600e3) fs.utimesSync(abs, nu / 1000, st.mtimeMs / 1000); } catch { /* alleen een hulpmiddel */ }
+}
+
 export async function ensureLocal(p: string): Promise<string | null> {
   const abs = absData(p);
-  if (fs.existsSync(abs)) return abs;
+  if (fs.existsSync(abs)) { gebruikt(abs); return abs; }
   if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) return abs;
   return null;
 }

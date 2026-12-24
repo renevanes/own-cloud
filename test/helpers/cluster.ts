@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 export interface Harness { base: string; cfg: ClusterConfig; first: { http: number; smtp: number; cl: number; dir: string; pid: number } }
 
-export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}): Promise<Harness> {
+export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}, stores?: ClusterConfig["stores"]): Promise<Harness> {
   fs.mkdirSync(base, { recursive: true });
   const [http, smtp, cl] = [await freePort(), await freePort(), await freePort()];
   const dir = path.join(base, "first");
@@ -22,7 +22,7 @@ export async function startFirstNode(base: string, policy: Partial<ClusterConfig
     cluster: "test", nodeId: "n-first", kind: "data", masterKey: randomKeyHex(), clusterPort: 7946,
     advertise: { clusterUrl: `http://127.0.0.1:${cl}`, apiUrl: `http://127.0.0.1:${http}`, ipv4: "127.0.0.1" },
     seeds: [], bootstrapLeader: true, domain: "test.nl",
-    stores: [
+    stores: stores ?? [
       { name: "replica-nl", type: "fs", purpose: "replica", country: "NL", dir: path.join(base, "store-replica") },
       { name: "backup-fi", type: "fs", purpose: "backup", country: "FI", dir: path.join(base, "store-backup") },
     ],

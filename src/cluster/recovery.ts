@@ -5,13 +5,13 @@ import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type Database from "better-sqlite3";
 import { DecryptStream } from "./crypto.js";
-import type { ObjectStore } from "./stores.js";
+import { InArchief, type ObjectStore } from "./stores.js";
 
-export interface BlobProof { total: number; checked: number; bytes: number; missing: number; damaged: number; failures: string[] }
+export interface BlobProof { total: number; checked: number; bytes: number; missing: number; damaged: number; /** Staat in het archief van de aanbieder: het is er, maar nu niet te lezen. */ archief: number; failures: string[] }
 
 /** Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore). */
 export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string): Promise<BlobProof> {
-  const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, failures: [] };
+  const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, archief: 0, failures: [] };
   const seen = new Set<string>();
   const rows = db.prepare(`SELECT raw_path AS p, size, NULL AS hash, 0 AS thumbnail FROM messages WHERE raw_path IS NOT NULL
     UNION ALL SELECT path, size, NULL, 0 FROM attachments
@@ -40,7 +40,8 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       const expected = r.hash ?? (!r.thumbnail ? /([0-9a-f]{64})(?:\.[a-z0-9]+)?$/.exec(r.p)?.[1] : null);
       if ((r.size !== null && bytes !== r.size) || (expected && hash.digest("hex") !== expected)) throw new Error("Inhoud of grootte klopt niet");
       proof.checked++; proof.bytes += bytes;
-    } catch {
+    } catch (e) {
+      if (e instanceof InArchief) { proof.archief++; continue; }
       proof.damaged++; if (proof.failures.length < 20) proof.failures.push(`Beschadigd: ${r.p}`);
     }
   }
