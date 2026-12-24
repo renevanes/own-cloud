@@ -43,7 +43,6 @@
  "Je cloud gaat terug naar hoe het was.": "Your cloud is going back to how it was.",
  "Opgeslagen. Het advies is bijgewerkt.": "Saved. The advice has been updated.",
  "Bezig met uitrekenen…": "Calculating…",
- "Dit profiel kiezen": "Choose this profile",
  "Profiel gekozen. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren.": "Profile chosen. You'll hear a day ahead what your cloud is going to do by itself.",
  "<b>Ongeveer {0} per maand</b>, nu {1}": "<b>About {0} per month</b>, now {1}",
  "Nu doorvoeren?": "Carry out now?",
@@ -66,5 +65,7 @@
  "Nu: {0}": "Now: {0}",
  "Wat dit betekent": "What this means",
  "Oude bestanden en het testen van de back-up gaan meteen in. Je servers veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers only change when you apply the advice.",
- "Welke servers": "Which servers"
+ "Welke servers": "Which servers",
+ "Zelf bijstellen met schuiven": "Adjust it yourself with sliders",
+ "Bijstellen": "Adjust"
 }

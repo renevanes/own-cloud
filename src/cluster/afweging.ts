@@ -27,8 +27,8 @@ export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
   { id: "rust", naam: "Verhuizen", opties: ["Ook voor een klein voordeel", "Alleen als het echt scheelt", "Zo min mogelijk"] },
   { id: "backup", naam: "Back-up testen", opties: ["Elke twee weken", "Elke week", "Elke drie dagen, en vaker een volledige back-up"] },
   { id: "opslag", naam: "Bestanden die je lang niet opent", opties: ["Alles direct bij de hand", "Na een jaar goedkoper bewaren", "Na drie maanden goedkoper bewaren", "Na een maand, en één back-up in het archief"] },
-  { id: "kracht", naam: "Snelheid", opties: ["Gewoon", "Vlot: minstens 2 processors en 4 GB geheugen", "Snel: minstens 4 processors en 8 GB geheugen"] },
-  { id: "ruimte", naam: "Ruimte op je servers", opties: ["Wat er standaard bij zit", "Minstens 80 GB", "Minstens 160 GB"] },
+  { id: "kracht", naam: "Snelheid", opties: ["Gewoon", "Vlot: minstens 2 processors en 4 GB geheugen", "Snel: minstens 4 processors en 8 GB geheugen", "Heel snel: minstens 8 processors en 16 GB geheugen"] },
+  { id: "ruimte", naam: "Ruimte op je servers", opties: ["Wat er standaard bij zit", "Minstens 80 GB", "Minstens 160 GB", "Minstens 320 GB"] },
 ];
 
 export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: boolean; v: Pick<Voorkeur, Trede> }[] = [
@@ -43,8 +43,8 @@ export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: b
 ];
 
 /** Wat een server met je gegevens minstens heeft, per trede van `kracht` en `ruimte` (GB). */
-export const KRACHT = [{ cpus: 0, ram: 0 }, { cpus: 2, ram: 4 }, { cpus: 4, ram: 8 }];
-export const RUIMTE = [0, 80, 160];
+export const KRACHT = [{ cpus: 0, ram: 0 }, { cpus: 2, ram: 4 }, { cpus: 4, ram: 8 }, { cpus: 8, ram: 16 }];
+export const RUIMTE = [0, 80, 160, 320];
 
 /** Wat de trede voor de back-up in het beleid van het cluster betekent. De bewaartijd blijft altijd zoals hij is. */
 export const BACKUP = [{ snapshotEveryHours: 24, drillEveryDays: 14 }, { snapshotEveryHours: 24, drillEveryDays: 7 }, { snapshotEveryHours: 12, drillEveryDays: 3 }];

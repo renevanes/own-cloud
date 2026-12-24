@@ -17,7 +17,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   const wat = (k: any) => gevolgen(k, reken(k)!.servers, { ...regels, opslag: k.opslag }, { servers: staat as never, regels });
   await page.route(/\/api\/cluster\/profiel(\/\w+)?$/, (r) => {
     const url = r.request().url(), body = r.request().method() === "GET" ? null : r.request().postDataJSON();
-    if (url.endsWith("voorbeeld")) return r.fulfill({ json: { plan: reken(body), gevolgen: wat(body) } });
+    if (url.endsWith("voorbeeld")) return r.fulfill({ json: reken(body) ? { plan: reken(body), kort: inHetKort(reken(body)!.servers), gevolgen: wat(body) } : { plan: null, kort: null, gevolgen: null } });
     if (url.endsWith("doen")) { gestuurd.push(body); werk = { fase: "bij", sinds: 1, begonnen: 1, vanzelf: false, fout: null, wacht: null }; return r.fulfill({ json: { ok: true } }); }
     if (body) { if (body.zelf && body.max === null) return r.fulfill({ status: 400, json: { error: "Vul eerst in wat je cloud hooguit mag kosten." } }); v = body; return r.fulfill({ json: { ok: true } }); }
     return r.fulfill({ json: { enabled: true, voorkeur: v, treden: TREDEN, max: v?.max ?? null, plan: v && reken(v), gevolgen: v && wat(v), vooraf: null, werk, terug: false,
@@ -31,7 +31,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   const shot = async (naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(500), await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
   const hoog = () => page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight);
   await expect(root.locator("[data-profiel]")).toHaveCount(8); await expect(root).toContainText("Aanrader");
-  expect(await hoog()).toBeLessThan(1.2); await shot("kiezen");
+  expect(await hoog()).toBeLessThan(1.3); await shot("kiezen");
 
   await root.locator('[data-profiel="gewoon"]').click();
   await expect(dlg).toContainText("Hetzner Cloud, Neurenberg"); await expect(dlg).toContainText("Blijft"); await expect(dlg).toContainText("2 met al je gegevens"); await expect(dlg).toContainText("Nu: 1 server"); await expect(dlg).toContainText("Na drie maanden goedkoper bewaren"); await shot("voorbeeld");
@@ -44,13 +44,30 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await root.locator("input[name=zelf]").check(); await root.locator("#profielZelf button").click(); await expect(root.locator("#profielZelf .error")).toContainText("hooguit"); await shot("vanzelf");
   await root.locator("input[name=max]").fill("45,50"); await root.locator("input[name=zelf]").uncheck(); await root.locator("#profielZelf button").click();
   await expect.poll(() => v.max).toBe(45.5);
-  await root.locator("summary", { hasText: "Zelf bijstellen" }).click(); await shot("bijstellen");
-  await root.locator("select[name=rust]").selectOption("2"); await root.locator("#profielTreden button").click();
+  await root.locator("[data-bijstellen]").click(); const prijs = dlg.locator("[data-prijs]"), schuif = (naam: string) => dlg.locator(`input[name=${naam}]`), tekst = (naam: string) => schuif(naam).locator("xpath=..").locator("b");
+  await expect(schuif("uitval")).toHaveValue("2"); await expect(prijs).toContainText("3 servers, 3 steden"); await shot("bijstellen");
+  expect(await dlg.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThan(10);
+  // Schuiven rekent meteen, maar bewaart niets.
+  await schuif("uitval").fill("0"); await expect(tekst("uitval")).toContainText("Eén server"); await expect(prijs).toContainText("1 server, 1 stad"); expect(v.uitval).toBe(2);
+  await dlg.locator("summary", { hasText: "Wat dit betekent" }).click(); await expect(dlg).toContainText("Even offline");
+  await dlg.locator("[data-standaard]").click(); await expect(schuif("uitval")).toHaveValue("2"); await expect(dlg).toContainText("2 met al je gegevens"); await expect(dlg.locator("[data-standaard]")).toBeHidden();
+  await dlg.locator("summary", { hasText: "Wat dit betekent" }).click();
+  // Slepen, en met de pijltjes.
+  await schuif("uitval").scrollIntoViewIfNeeded(); const vlak = (await schuif("uitval").boundingBox())!, y = vlak.y + vlak.height / 2;
+  await page.mouse.move(vlak.x + vlak.width / 2, y); await page.mouse.down(); await page.mouse.move(vlak.x + 4, y, { steps: 5 }); await page.mouse.up(); await expect(schuif("uitval")).toHaveValue("0");
+  await schuif("uitval").focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await expect(schuif("uitval")).toHaveValue("2");
+  await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await expect(tekst("max")).toContainText("Hooguit € 45,50"); await shot("bijstellen-kosten");
+  await dlg.locator(".seg label", { hasText: "Servers" }).click(); await schuif("kracht").fill("3"); await expect(prijs).toContainText("Dit past niet"); await schuif("kracht").fill("0"); await expect(prijs).toContainText("per maand");
+  await schuif("rust").fill("2"); await shot("bijstellen-servers"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
   await expect(root).toContainText("door jou bijgesteld"); expect([v.rust, v.max]).toEqual([2, 45.5]);
+  // Vanuit een ander profiel beginnen: de schuiven staan dan zoals dat profiel, en er is nog niets gekozen.
+  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator('[data-profiel="ruim"]').click(); await dlg.locator("[data-schuif]").click();
+  await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
+  await root.locator("summary", { hasText: "Advies" }).click();
 
   await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei"); await shot("doorvoeren");
   await dlg.locator("[data-ja]").click(); await expect(root).toContainText("De nieuwe servers worden gemaakt."); expect(gestuurd).toHaveLength(1); expect(gestuurd[0].wat).toContain("+data/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  if (process.env.SCHERM) { werk = null; await page.setViewportSize({ width: 1100, height: 1100 }); await page.reload(); await expect(root.locator("[data-doen]")).toBeVisible(); await shot("computer"); }
+  if (process.env.SCHERM) { werk = null; await page.setViewportSize({ width: 1100, height: 1100 }); await page.reload(); await expect(root.locator("[data-doen]")).toBeVisible(); await shot("computer"); await root.locator("[data-bijstellen]").click(); await expect(dlg.locator("[data-prijs]")).toContainText("per maand"); await shot("computer-schuiven"); }
   expect(errors).toEqual([]);
 });

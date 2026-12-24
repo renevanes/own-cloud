@@ -1,0 +1,14 @@
+{
+ "Zekerheid": "Certainty",
+ "Grens per maand": "Limit per month",
+ "Geen grens": "No limit",
+ "Hooguit {0}": "At most {0}",
+ "Ongeveer {0} per maand": "About {0} per month",
+ "Wat je wilt bijstellen": "What you want to adjust",
+ "Nu {0}. {1}": "Now {0}. {1}",
+ "Dit past niet": "This doesn't fit",
+ "Er is geen enkele server die hieraan voldoet.": "No server meets these choices.",
+ "Verhoog je grens, of kies ruimer.": "Raise your limit, or choose more broadly.",
+ "Uitrekenen lukte niet": "Calculating failed",
+ "Oude bestanden en het testen van de back-up gaan meteen in. Wat er met je servers gebeurt, hoor je een dag van tevoren.": "Old files and backup tests start right away. You hear a day ahead what will happen to your servers."
+}
