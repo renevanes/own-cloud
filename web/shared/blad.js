@@ -3,7 +3,7 @@
  * van formules; grafieken, opmaak, macro's en alles wat we niet kennen blijven staan zoals ze waren.
  */
 import { Zip } from "./zip.js";
-import { Fout, kolomNaam, kolomNr, naarBestand, naarDatum, naarScherm, Onbekend, reken, schuif, vanDatum } from "./formules.js";
+import { controleer, Fout, kolomNaam, kolomNr, naarBestand, naarDatum, naarScherm, Onbekend, reken, schuif, vanDatum } from "./formules.js";
 
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -27,7 +27,7 @@ export function opmaakSoort(code) {
 export function toon(v, o, taal = "nl-NL") {
   if (v === null || v === undefined) return "";
   if (v instanceof Fout) return v.code;
-  if (typeof v === "boolean") return v ? "WAAR" : "ONWAAR";
+  if (typeof v === "boolean") return taal.startsWith("nl") ? (v ? "WAAR" : "ONWAAR") : v ? "TRUE" : "FALSE";
   if (typeof v !== "number") return String(v);
   if (o.soort === "datum" && v >= 0 && v < 2_958_466) {
     const d = naarDatum(v), dag = o.datum ? d.toLocaleDateString(taal, { timeZone: "UTC", ...(o.dag ? { day: o.maandnaam ? "numeric" : "2-digit" } : {}), month: o.maandnaam ? "short" : "2-digit", ...(o.jaar ? { year: "numeric" } : {}) }) : "";
@@ -111,7 +111,7 @@ class Blad {
     if (this.cel(r, k)?.vast) throw new Error("Deze formule hoort bij een groep cellen. Wijzig hem in Excel of LibreOffice.");
     if (!tekst.trim() && !this.cel(r, k)) return;
     let f = null, v = null, stijl;
-    if (/^=./.test(tekst.trim())) { try { f = naarBestand(tekst.trim().slice(1), this.boek.nl); } catch { throw new Error("Deze formule klopt niet."); } }
+    if (/^=./.test(tekst.trim())) { try { f = naarBestand(tekst.trim().slice(1), this.boek.nl); controleer(f); } catch { throw new Error("Deze formule klopt niet, of kennen we hier niet."); } }
     else if (this.stijl(r, k).soort === "tekst") v = tekst || null; else ({ v, stijl } = lezen(tekst, this.boek.nl));
     const cel = this.neem(r, k), oud = kind(cel.el, "f");
     if (oud?.getAttribute("t") === "shared" && oud.textContent) this.losmaken(oud.getAttribute("si"));
@@ -119,7 +119,13 @@ class Blad {
     const o = this.stijl(r, k);
     if (stijl && o.soort !== "tekst" && (o.soort === "gewoon" || (stijl === 14) !== (o.soort === "datum"))) cel.el.setAttribute("s", this.boek.metOpmaak(Number(cel.el.getAttribute("s") ?? 0), stijl));
     this.kols = Math.max(this.kols, k + 1); this.laatste = Math.max(this.laatste, r);
-    this.schrijf(cel); this.gewijzigd = true; this.boek.herreken();
+    this.schrijf(cel); this.gewijzigd = true;
+  }
+  /** Hoe een cel er nu voor staat, om hem later precies zo terug te zetten. */
+  stand(r, k) { const c = this.cel(r, k); return c ? { f: c.f, v: c.v, s: c.el.getAttribute("s") } : { f: null, v: null, s: null }; }
+  herstel(r, k, was) {
+    if (!this.cel(r, k)) return; const c = this.neem(r, k); c.f = was.f; c.v = was.v; if (was.s === null) c.el.removeAttribute("s"); else c.el.setAttribute("s", was.s);
+    this.schrijf(c); this.gewijzigd = true;
   }
   /** De eerste cel van een gedeelde formule verdwijnt: de rest krijgt zijn eigen formule. */
   losmaken(si) { for (const c of this.cellen.values()) { const f = kind(c.el, "f"); if (f?.getAttribute("si") === si) { for (const a of ["t", "si", "ref"]) f.removeAttribute(a); f.textContent = c.f; } } }

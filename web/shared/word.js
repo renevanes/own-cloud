@@ -63,9 +63,11 @@ export class Word {
     vel.replaceChildren(...[...this.lijf.children].filter((c) => c.localName !== "sectPr").map((c) => this.tekenBlok(c)));
     if (this.blok.length > MAX_BLOKKEN) throw new Error("Dit document is te groot om hier te openen. Download het om het te openen.");
     for (const p of vel.querySelectorAll("p[data-n]")) this.afdruk.set(p.dataset.n, this.vinger(p));
-    for (const c of vel.querySelectorAll("td[data-c]")) this.afdruk.set("c" + c.dataset.c, c.innerHTML);
+    for (const c of vel.querySelectorAll("td[data-c]")) this.afdruk.set("c" + c.dataset.c, this.binnen(c));
   }
-  vinger(p) { return [p.dataset.kop ?? "", p.dataset.lijst ?? "", p.dataset.niveau ?? "", p.innerHTML].join("|"); }
+  /** Sommige browsers en uitbreidingen laten een lege style achter; dat is geen wijziging. */
+  binnen(el) { return el.innerHTML.replaceAll(' style=""', ""); }
+  vinger(p) { return [p.dataset.kop ?? "", p.dataset.lijst ?? "", p.dataset.niveau ?? "", this.binnen(p)].join("|"); }
   tekenBlok(el) {
     const n = this.blok.push(el) - 1;
     if (el.localName === "p") return this.tekenAlinea(el, n);
@@ -146,7 +148,7 @@ export class Word {
     for (const r of [...el.children].filter((c) => c.localName === "tr")) {
       const tr = document.createElement("tr"); b.append(tr);
       for (const c of [...r.children].filter((x) => x.localName === "tc")) {
-        const td = document.createElement("td"), pr = kind(c, "tcPr"), over = Number(this.val(kind(pr, "gridSpan")) ?? 1), kleur = this.val(kind(pr, "shd"), "fill"); td.dataset.c = this.cel.push(c) - 1; td.dataset.bewerk = "";
+        const td = document.createElement("td"), pr = kind(c, "tcPr"), over = Number(this.val(kind(pr, "gridSpan")) ?? 1), kleur = this.val(kind(pr, "shd"), "fill"); td.dataset.c = this.cel.push(c) - 1; td.dataset.vak = "";
         if (over > 1) td.colSpan = over; if (/^[0-9a-f]{6}$/i.test(kleur ?? "")) td.style.background = `#${kleur}`;
         td.append(...[...c.children].filter((x) => x.localName !== "tcPr").map((x) => this.tekenBlok(x))); tr.append(td);
       }
@@ -191,7 +193,7 @@ export class Word {
   tabel(t, doc, gebruikt) {
     const el = this.blok[t.dataset.t], nieuw = doc.importNode(el, true), oud = [...el.children].filter((c) => c.localName === "tr"), rijen = [...nieuw.children].filter((c) => c.localName === "tr");
     for (const td of t.querySelectorAll("td[data-c]")) {
-      if (td.closest("table") !== t || td.innerHTML === this.afdruk.get("c" + td.dataset.c)) continue;
+      if (td.closest("table") !== t || this.binnen(td) === this.afdruk.get("c" + td.dataset.c)) continue;
       const bron = this.cel[td.dataset.c], r = oud.indexOf(bron.parentNode), c = [...oud[r].children].indexOf(bron), doel = rijen[r].children[c], pr = kind(doel, "tcPr"), in_ = this.lees(td, doc, gebruikt);
       if (in_.at(-1)?.localName !== "p") in_.push(this.maak("p", {}, doc));
       doel.replaceChildren(...(pr ? [pr] : []), ...in_);
@@ -209,6 +211,8 @@ export class Word {
     if (!zelfdeLijst || (lijst && kop !== was.kop)) {
       kind(pPr, "numPr")?.remove(); num = null;
       if (lijst) num = { soort: lijst, id: vorige?.soort === lijst ? vorige.id : this.nieuweLijst(lijst) };
+      // Komt het lijstteken uit de stijl (List Bullet), dan wordt het een gewone alinea.
+      else if (!kop && this.soort(pPr).lijst) kind(pPr, "pStyle")?.remove();
       if (num || this.soort(pPr).lijst) { const np = this.maak("numPr", {}, doc); np.append(this.maak("ilvl", { val: num ? p.dataset.niveau ?? 0 : 0 }, doc), this.maak("numId", { val: num?.id ?? 0 }, doc)); this.plaats(pPr, np, P_ORDE); }
     }
     if (!lijst) num = null;

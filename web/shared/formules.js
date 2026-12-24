@@ -1,3 +1,4 @@
+// taal: niet vertalen. De Nederlandse namen van functies staan hier naast de Engelse.
 /**
  * Formules in een rekenblad uitrekenen. Alleen wat veel voorkomt; kent hij iets niet, dan zegt hij dat (Onbekend) en blijft de
  * oude uitkomst staan tot Excel of LibreOffice hem uitrekent. In het bestand staan formules in het Engels met komma's; op het
@@ -143,6 +144,7 @@ export function reken(formule, haal, nu = Date.now()) {
       return raak ? raak[kol] ?? 0 : mis(FOUT.leeg);
     },
   };
+  if (formule === null) return Object.keys(FN);
   function doe(n) {
     if ("v" in n) return n.v;
     if (n.cel) return haal(n.cel.blad, n.cel.r, n.cel.k);
@@ -157,4 +159,10 @@ export function reken(formule, haal, nu = Date.now()) {
   }
   try { const v = doe(ontleed(formule)); return v === null ? 0 : typeof v === "number" ? netjes(v) : v; }
   catch (e) { if (e instanceof Klap) return e.fout; if (e instanceof RangeError || e instanceof TypeError) throw new Onbekend(e.message); throw e; }
+}
+const BEKEND = new Set(reken(null));
+/** Klopt een formule en kennen we alles erin? Een kapotte formule maakt het hele bestand onleesbaar voor Excel. */
+export function controleer(f) {
+  const loop = (n) => { if (!n || typeof n !== "object" || n instanceof Fout) return; if (n.fn && !BEKEND.has(n.fn)) throw new Onbekend(n.fn); for (const x of [n.l, n.r, n.x, ...(n.args ?? [])]) loop(x); };
+  loop(ontleed(f));
 }

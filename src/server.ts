@@ -68,6 +68,7 @@ import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
+import { bewerkenRoutes } from "./bestanden/bewerken.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
@@ -214,6 +215,7 @@ export async function buildApp() {
   await app.register(async (s) => zoekRoutes(s));
   await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
+  await app.register(async (s) => bewerkenRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
