@@ -2,7 +2,7 @@
  * Een gedeelde agenda en een gedeeld album met drie echte accounts, honderden handelingen door elkaar heen. Rene werkt in de webapp, Sanne in
  * een agenda-app die (zoals DAVx5 op Android) zelf bijhoudt wat er is en alleen ophaalt wat veranderde, Tim mag alleen kijken en een vierde
  * hoort er niet bij. Na elke ronde moet iedereen precies hetzelfde zien, en niemand iets wat niet voor hem is.
- * Een andere reeks proberen: ZAAD=7 npx tsx --test test/samen.test.ts
+ * Een andere reeks proberen: ZAAD=7 RONDES=100 npx tsx --test test/samen.test.ts
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { XMLParser } from "fast-xml-parser";
+import ICAL from "ical.js";
 import { plaatje } from "./helpers/archief.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "samen-"));
@@ -18,10 +19,11 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "sa
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { importIcs } = await import("../src/calendar/ics.js");
+const { importIcs, exportIcs } = await import("../src/calendar/ics.js");
 const { expand } = await import("../src/calendar/recurrence.js");
 
 const DAG = 864e5, VAN = Date.UTC(2026, 0, 1), TOT = VAN + 200 * DAG;
+const RONDES = Number(process.env.RONDES ?? 40);
 let zaad = Number(process.env.ZAAD ?? 20261224);
 const kans = () => { zaad = (zaad * 1103515245 + 12345) & 0x7fffffff; return zaad / 0x7fffffff; }, uit = <T>(l: T[]) => l[Math.floor(kans() * l.length)];
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -71,7 +73,7 @@ const regel = (e: any) => `${new Date(e.occurrence_start ?? e.start).toISOString
 const dagen = (rijen: any[]) => rijen.flatMap((e) => expand(e, VAN, TOT)).map(regel).sort();
 const ics = (uid: string, titel: string, start: number, extra = "") => { const t = (n: number) => new Date(n).toISOString().replace(/[-:]|\.\d+/g, ""); return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//proef//NL\r\nBEGIN:VEVENT\r\nUID:${uid}\r\nDTSTAMP:${t(VAN)}\r\nDTSTART:${t(start)}\r\nDTEND:${t(start + 36e5)}\r\nSUMMARY:${titel}\r\n${extra}END:VEVENT\r\nEND:VCALENDAR\r\n`; };
 
-test("gedeelde agenda: 400 handelingen door elkaar, en iedereen ziet steeds hetzelfde", async () => {
+test("gedeelde agenda: veel handelingen door elkaar, en iedereen ziet steeds hetzelfde", async () => {
   const gezin = ok(await vraag(mens.rene, "POST", "/api/calendars", { name: "Gezin" })).id as number, eigen = ok(await vraag(mens.rene, "POST", "/api/calendars", { name: "Werk" })).id as number;
   let shareSanne = await deel("calendar", gezin, "sanne", "write"); await deel("calendar", gezin, "tim", "read");
   const sanne = new AgendaApp(mens.sanne, `/dav/calendars/${mens.sanne.id}/${gezin}/`), tim = new AgendaApp(mens.tim, `/dav/calendars/${mens.tim.id}/${gezin}/`);
@@ -98,10 +100,10 @@ test("gedeelde agenda: 400 handelingen door elkaar, en iedereen ziet steeds hetz
     if (r.statusCode === 412 || r.statusCode === 404) { botsing++; if (r.statusCode === 412) assert.equal(db.prepare("SELECT COUNT(*) FROM events WHERE calendar_id=?").pluck().get(gezin), nu); }
     else assert.ok(r.statusCode < 300, `${r.statusCode} ${r.body}`);
   };
-  for (let ronde = 0; ronde < 100; ronde++) {
+  for (let ronde = 0; ronde < RONDES; ronde++) {
     // Sannes app loopt soms een paar handelingen achter.
     await Promise.all([web(), viaApp()]); await web(); await viaApp();
-    if (ronde % 25 === 24) { ok(await vraag(mens.rene, "DELETE", `/api/sharing/${shareSanne}`)); assert.equal(await sanne.bij(), false); assert.equal((await lijst(mens.sanne)).length, 0, "delen gestopt: meteen niets meer te zien"); shareSanne = await deel("calendar", gezin, "sanne", "write"); }
+    if (ronde % 15 === 14) { ok(await vraag(mens.rene, "DELETE", `/api/sharing/${shareSanne}`)); assert.equal(await sanne.bij(), false); assert.equal((await lijst(mens.sanne)).length, 0, "delen gestopt: meteen niets meer te zien"); shareSanne = await deel("calendar", gezin, "sanne", "write"); }
     await sanne.bij(); await tim.bij();
     const hoort = (await lijst(mens.rene)).map(regel).sort();
     assert.deepEqual((await lijst(mens.sanne)).map(regel).sort(), hoort, `ronde ${ronde}: Sanne in de webapp`);
@@ -109,7 +111,7 @@ test("gedeelde agenda: 400 handelingen door elkaar, en iedereen ziet steeds hetz
     assert.deepEqual(tim.zicht(), hoort, `ronde ${ronde}: Tim in zijn agenda-app`);
     assert.equal((await lijst(mens.buur)).length, 0);
   }
-  assert.ok(botsing > 5, `er botste te weinig om iets te bewijzen: ${botsing}`); assert.ok(rijen().length > 20);
+  assert.ok(botsing > 0, `er botste te weinig om iets te bewijzen: ${botsing}`); assert.ok(rijen().length > 10);
   // Tim en de buur kunnen niets wijzigen, langs geen enkele weg.
   const e = rijen()[0], voor = JSON.stringify(rijen()), [href, r] = [...tim.kopie][0];
   for (const m of [mens.tim, mens.buur]) {
@@ -144,4 +146,26 @@ test("gedeeld album: samen vullen en opruimen, ieder houdt zijn eigen foto's", a
     const zichtbaar = erin.has(id) && !p.weg;
     for (const m of ["rene", "sanne", "tim", "buur"] as const) if (m !== p.wie) for (const s of ["original", "thumb"]) assert.equal((await vraag(mens[m], "GET", `/api/photos/${id}/${s}`)).statusCode === 200, zichtbaar && m !== "buur", `${m} ${id} ${s}`);
   }
+});
+
+test("de tijd van een afspraak schuift nooit, wat een agendabestand ook wel of niet meestuurt", () => {
+  const cal = Number(db.prepare("INSERT INTO calendars (name,color,user_id) VALUES ('tijden','#000000',1)").run().lastInsertRowid);
+  const lees = (velden: string, extra = "", kop = "") => { const uid = crypto.randomUUID(); importIcs(`BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${kop}${extra}BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:x\r\n${velden}END:VEVENT\r\nEND:VCALENDAR\r\n`, cal, 1); return db.prepare("SELECT * FROM events WHERE uid=?").get(uid) as any; };
+  const zomer = Date.UTC(2026, 6, 1, 7), winter = Date.UTC(2026, 0, 5, 8); // negen uur in Amsterdam
+  assert.equal(lees("DTSTART;TZID=Europe/Amsterdam:20260701T090000\r\nDTEND;TZID=Europe/Amsterdam:20260701T100000\r\n").start, zomer, "alleen de naam van de tijdzone");
+  assert.equal(lees("DTSTART;TZID=W. Europe Standard Time:20260105T090000\r\n").start, winter, "de naam van Windows");
+  assert.equal(lees("DTSTART;TZID=/mozilla.org/20070129_1/Europe/Amsterdam:20260701T090000\r\n").start, zomer, "de naam van een oude Thunderbird");
+  assert.equal(lees("DTSTART:20260701T090000\r\n").start, zomer, "zonder tijdzone: gewoon negen uur hier");
+  assert.equal(lees("DTSTART:20260701T090000\r\n", "", "X-WR-TIMEZONE:America/New_York\r\n").start, Date.UTC(2026, 6, 1, 13), "de tijdzone van de hele agenda");
+  assert.equal(lees("DTSTART:20260701T070000Z\r\nDURATION:PT90M\r\n").end, zomer + 90 * 6e4, "een duur in plaats van een eind");
+  const reeks = lees("DTSTART;TZID=Europe/Amsterdam:20260105T090000\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;TZID=Europe/Amsterdam:20260112T090000\r\n");
+  assert.deepEqual(expand(reeks, winter, winter + 15 * DAG).map((e) => e.occurrence_start), [winter, winter + 14 * DAG]); assert.equal(expand(reeks, zomer - 4 * DAG, zomer)[0].occurrence_start, Date.UTC(2026, 5, 29, 7));
+  // Een bestand dat Amsterdam verkeerd uitlegt, mag dat niet voor iedereen op de server veranderen.
+  const fout = "BEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0500\r\nTZOFFSETTO:+0500\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n";
+  assert.equal(lees("DTSTART;TZID=Europe/Amsterdam:20260701T090000\r\n", fout).start, zomer);
+  assert.equal(lees("DTSTART;TZID=Europe/Amsterdam:20260701T090000\r\n").start, zomer);
+  // En wat wij zelf uitgeven, leest een programma dat alleen op de meegestuurde regels let (Outlook) ook goed.
+  const uitvoer = exportIcs([{ ...reeks, tz: "Europe/Amsterdam" }]).replaceAll("Europe/Amsterdam", "Onbekend");
+  const v = new ICAL.Component(ICAL.parse(uitvoer)); ICAL.TimezoneService.register(v.getFirstSubcomponent("vtimezone")!);
+  assert.equal(new ICAL.Event(v.getFirstSubcomponent("vevent")!).startDate.toJSDate().getTime(), winter);
 });

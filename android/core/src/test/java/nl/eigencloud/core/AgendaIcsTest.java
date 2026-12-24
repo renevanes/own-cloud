@@ -62,7 +62,7 @@ public class AgendaIcsTest {
             events.add(e);
         }
         String expected = Json.str(g, "ics");
-        T.eq(expected, Ics.write("Werk & privé, thuis", events, false), "Ics.write = exportIcs (byte voor byte)");
+        T.eq(expected, Ics.write("Werk & privé, thuis", events), "Ics.write = exportIcs (byte voor byte)");
 
         Ics.Calendar back = Ics.parse(expected, AMS);
         T.eq("Werk & privé, thuis", back.name, "naam terug");
@@ -70,7 +70,7 @@ public class AgendaIcsTest {
         T.eq(events.size(), back.events.size(), "aantal terug");
         for (int i = 0; i < events.size() && i < back.events.size(); i++) T.eq(events.get(i), back.events.get(i), "terug gelezen: " + events.get(i).uid);
         // Opnieuw schrijven geeft weer precies hetzelfde.
-        T.eq(expected, Ics.write("Werk & privé, thuis", back.events, false), "schrijven(lezen(x)) = x");
+        T.eq(expected, Ics.write("Werk & privé, thuis", back.events), "schrijven(lezen(x)) = x");
     }
 
     static void units() {
@@ -281,7 +281,7 @@ public class AgendaIcsTest {
         e.uid = "tz"; e.title = "Wintertijd"; e.tz = "Europe/Amsterdam"; e.start = ams(2026, 1, 15, 9, 0); e.end = ams(2026, 1, 15, 10, 0);
         String withTz = Ics.write("t", List.of(e));
         T.check(withTz.contains("BEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam"), "VTIMEZONE bij reservekopie");
-        T.check(!Ics.write("t", List.of(e), false).contains("VTIMEZONE"), "zonder VTIMEZONE als exportIcs");
+        T.check(!Ics.write("t", List.of(e), false).contains("VTIMEZONE"), "zonder VTIMEZONE als daarom gevraagd is");
         T.eq(e.start, Ics.parse(withTz.replace("Europe/Amsterdam", "Onbekend/Plaats"), ZoneOffset.UTC).events.get(0).start, "onbekende naam: afwijking uit VTIMEZONE");
         AgendaEvent allDay = new AgendaEvent();
         allDay.uid = "hd"; allDay.title = "Hele dag"; allDay.allDay = true; allDay.tz = "Europe/Amsterdam"; allDay.start = day(2026, 1, 1); allDay.end = day(2026, 1, 2);
