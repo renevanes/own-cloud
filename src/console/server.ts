@@ -1150,7 +1150,7 @@ export async function buildConsole() {
       if (launch && !launch.done) return reply.code(409).send({ error: "Er wordt al gestart" });
       const t = m?.topology?.find((x) => x.kind === "data");
       const first = t ? { provider: t.provider, region: t.region, size: t.size } : c.policy.placement.find((p) => p.kind !== "witness")!;
-      return startLaunch(c, first, (m?.term ?? 0) + 1);
+      return startLaunch(c, first, (m?.term ?? 0) + 1, c.console.opslagNieuw ? { settings: {} } : undefined);
     });
 
     s.post("/api/drill", async () => {
@@ -1253,7 +1253,7 @@ function checklist(c: AdminConfig) {
 }
 
 function recoverySheet(c: AdminConfig, g: string[], check: string) {
-  const store = c.stores[0];
+  const plek = (s: StoreConfig) => { try { return new URL(s.endpoint!).host; } catch { return s.name; } };
   const esc = (s: string) => s.replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[x]!);
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Herstelblad ${esc(c.domain ?? "")}</title>
 <link rel="stylesheet" href="/shared/tokens.css"><style>
@@ -1270,10 +1270,13 @@ ol li{margin:6px 0}.box{background:#e1f2eb;padding:12px 16px;border-radius:6px;m
 <p>Controlegetal: <b>${check}</b></p>
 <div class="box"><b>Bewaar dit blad op twee plekken</b>, bijvoorbeeld thuis in een map met belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
 <h2>Zo haal je alles terug</h2>
-<ol><li>Installeer de Eigen Cloud-beheerconsole op een computer en start hem.</li>
+<ol><li>Installeer de Eigen Cloud-app op een telefoon, of de beheerconsole op een computer. Een ander toestel dan je oude mag.</li>
 <li>Kies <b>Ik heb al een Eigen Cloud</b>.</li>
-<li>Vul deze sleutel in en de gegevens van één opslag${store ? ` (bijvoorbeeld <b>${esc(store.name)}</b>, bucket <b>${esc(store.bucket ?? store.dir ?? "")}</b>)` : ""}.</li>
-<li>Kies <b>Wakker maken</b>. Binnen een kwartier draait je cloud weer.</li></ol>
+<li>Vul deze sleutel in en de toegangssleutel van één opslag. De naam van de bucket hoef je niet te weten.</li>
+<li>Staat er dat je cloud slaapt of niet bereikbaar is? Kies <b>Wakker maken</b>. Meestal draait hij binnen een kwartier weer.</li></ol>
+<p>Hier staan je gegevens:</p>
+<ul>${c.stores.map((s) => `<li><b>${esc(plek(s))}</b>, bucket <b>${esc(s.bucket ?? s.dir ?? "")}</b></li>`).join("")}</ul>
+<p>Heb je de toegangssleutel van je opslag niet meer? Log in bij die aanbieder en maak een nieuwe. Zorg dus dat je daar zonder je oude telefoon kunt inloggen. Heb je een pakket bij een Eigen Cloud Dienst, dan zijn je e-mailadres en de sleutel op dit blad genoeg.</p>
 <button onclick="print()">Afdrukken</button></body></html>`;
 }
 

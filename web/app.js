@@ -1590,7 +1590,7 @@ function renderImport(st) {
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>
     <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div>${p.contacts ? `
     <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}</div>
-    ${p.mislukt?.length ? `<details class="import-mis"><summary>${esc(p.mislukt.length === 1 ? "1 onderdeel ging niet mee" : `${p.mislukt.length} onderdelen gingen niet mee`)}</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
+    ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   if (open) el.querySelector(".import-mis")?.setAttribute("open", "");

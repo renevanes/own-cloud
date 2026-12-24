@@ -262,15 +262,34 @@ public final class Admin {
         return provisionFirstNode(c, opts, prov);
     }
 
+    /**
+     * Where the new server fetches its settings: the first store that accepts something right now, replicas before backups
+     * (startOpslag in admin.ts). Checked before ordering, so no server runs that can reach nothing.
+     */
+    private static ObjectStore startStore(List<Map<String, Object>> stores, String nodeId) throws IOException {
+        List<String> errors = new ArrayList<>();
+        for (boolean replica : new boolean[] {true, false}) for (Map<String, Object> sc : stores) {
+            if ("replica".equals(sc.get("purpose")) != replica) continue;
+            String key = "bootstrap/" + nodeId + ".test";
+            try {
+                ObjectStore s = Stores.make(sc);
+                s.put(key, Bytes.utf8("eigen-cloud"));
+                if (replica) try { s.delete(key); } catch (IOException | RuntimeException ignored) { /* onschuldig */ }
+                return s;
+            } catch (IOException | RuntimeException e) {
+                errors.add(e.getMessage());
+            }
+        }
+        throw new IOException("Geen van je opslagplaatsen is te gebruiken. " + String.join("; ", errors));
+    }
+
     /** Same, with an explicit provider instance (for tests or custom endpoints). */
     public static Provisioned provisionFirstNode(Map<String, Object> c, FirstNode opts, Provider prov) throws IOException {
         String nodeId = "n-" + Bytes.hex(Bytes.random(3));
         String token = Bytes.hex(Bytes.random(32));
         List<Map<String, Object>> storeCfgs = ClusterConfig.stores(c);
         if (storeCfgs.isEmpty()) throw new IOException("Geen opslag ingesteld");
-        ObjectStore store = null;
-        for (Map<String, Object> sc : storeCfgs) if ("replica".equals(sc.get("purpose"))) { store = Stores.make(sc); break; }
-        if (store == null) store = Stores.make(storeCfgs.get(0));
+        ObjectStore store = startStore(storeCfgs, nodeId);
         String key = "bootstrap/" + nodeId + ".enc";
         CloudInit.Options ud = CloudInit.imageUrls(store, new CloudInit.Options(nodeId, "data", store.presignGet(key, 7200), token));
         Provider.ServerInfo info = prov.create(new Provider.CreateSpec(Json.jsString(c.get("cluster")), nodeId, "data", opts.region, opts.size, CloudInit.userData(c, ud)));
@@ -338,13 +357,33 @@ public final class Admin {
     }
 
     /**
+     * The saved key of a store may have been revoked meanwhile; then the key entered during recovery replaces it, and console.opslagNieuw
+     * makes it win over the restored database as well (metNieuweSleutel in admin.ts).
+     */
+    private static Map<String, Object> withNewKey(Map<String, Object> c, Map<String, Object> st) {
+        if ("fs".equals(Json.str(st, "type"))) return c;
+        for (Map<String, Object> old : ClusterConfig.stores(c)) {
+            if ("fs".equals(Json.str(old, "type")) || !String.valueOf(st.get("bucket")).equals(String.valueOf(old.get("bucket"))) || !host(Json.str(old, "endpoint")).equals(host(Json.str(st, "endpoint")))) continue;
+            if (String.valueOf(st.get("accessKey")).equals(String.valueOf(old.get("accessKey"))) && String.valueOf(st.get("secretKey")).equals(String.valueOf(old.get("secretKey")))) return c;
+            try { if (Stores.make(old).getBuffer("admin-config.enc") != null) return c; } catch (IOException | RuntimeException e) { /* de oude werkt niet meer */ }
+            old.put("accessKey", st.get("accessKey"));
+            old.put("secretKey", st.get("secretKey"));
+            Map<String, Object> con = Json.map(c, "console");
+            if (con == null) c.put("console", con = Json.obj());
+            con.put("opslagNieuw", true);
+            return c;
+        }
+        return c;
+    }
+
+    /**
      * Herstellen zonder bucketnaam: alle buckets van de sleutel langs; de eerste met een passende configuratie.
      * Geeft {config, store} terug.
      */
     public static Map<String, Object> findAdminConfig(String masterKeyHex, Map<String, Object> store) throws IOException {
         boolean s3 = !"fs".equals(Json.str(store, "type"));
         String bucket = Json.str(store, "bucket");
-        if (!s3 || (bucket != null && !bucket.isEmpty())) return Json.obj("config", recoverAdminConfig(masterKeyHex, store), "store", store);
+        if (!s3 || (bucket != null && !bucket.isEmpty())) return Json.obj("config", withNewKey(recoverAdminConfig(masterKeyHex, store), store), "store", store);
         Map<String, Object> probe = Json.copy(store);
         probe.put("bucket", "x");
         List<String> buckets = new S3Store(probe).listBuckets();
@@ -354,7 +393,7 @@ public final class Admin {
             Map<String, Object> st = Json.copy(store);
             st.put("bucket", b);
             try {
-                return Json.obj("config", recoverAdminConfig(masterKeyHex, st), "store", st);
+                return Json.obj("config", withNewKey(recoverAdminConfig(masterKeyHex, st), st), "store", st);
             } catch (IOException e) {
                 if (e.getMessage() != null && e.getMessage().contains("past niet")) wrongKey = true;
             }

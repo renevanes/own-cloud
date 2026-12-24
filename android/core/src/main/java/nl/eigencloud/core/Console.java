@@ -218,14 +218,20 @@ public final class Console {
         List<String> g = keyGroups(c);
         String check = keyCheck(c);
         List<Map<String, Object>> stores = ClusterConfig.stores(c);
-        Map<String, Object> store = stores.isEmpty() ? null : stores.get(0);
         String domain = c.get("domain") != null ? Json.jsString(c.get("domain")) : null;
         StringBuilder keys = new StringBuilder();
         for (int i = 0; i < g.size(); i++) keys.append("<div>").append(g.get(i)).append("<small>groep " + (i + 1) + "</small></div>");
-        String storeText = "";
-        if (store != null) {
-            Object b = store.get("bucket") != null ? store.get("bucket") : store.get("dir") != null ? store.get("dir") : "";
-            storeText = " (bijvoorbeeld <b>" + esc(Json.jsString(store.get("name"))) + "</b>, bucket <b>" + esc(Json.jsString(b)) + "</b>)";
+        StringBuilder places = new StringBuilder();
+        for (Map<String, Object> st : stores) {
+            Object b = st.get("bucket") != null ? st.get("bucket") : st.get("dir") != null ? st.get("dir") : "";
+            String place;
+            try {
+                java.net.URL u = new java.net.URL(Json.str(st, "endpoint"));
+                place = u.getHost() + (u.getPort() == -1 || u.getPort() == u.getDefaultPort() ? "" : ":" + u.getPort());
+            } catch (IOException e) {
+                place = Json.jsString(st.get("name"));
+            }
+            places.append("<li><b>").append(esc(place)).append("</b>, bucket <b>").append(esc(Json.jsString(b))).append("</b></li>");
         }
         return "<!doctype html><html lang=\"nl\"><head><meta charset=\"utf-8\"><title>Herstelblad " + esc(domain != null ? domain : "") + "</title>\n"
                 + "<link rel=\"stylesheet\" href=\"/shared/tokens.css\"><style>\n"
@@ -242,10 +248,13 @@ public final class Console {
                 + "<p>Controlegetal: <b>" + check + "</b></p>\n"
                 + "<div class=\"box\"><b>Bewaar dit blad op twee plekken</b>, bijvoorbeeld thuis in een map met belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>\n"
                 + "<h2>Zo haal je alles terug</h2>\n"
-                + "<ol><li>Installeer de Eigen Cloud-beheerconsole op een computer en start hem.</li>\n"
+                + "<ol><li>Installeer de Eigen Cloud-app op een telefoon, of de beheerconsole op een computer. Een ander toestel dan je oude mag.</li>\n"
                 + "<li>Kies <b>Ik heb al een Eigen Cloud</b>.</li>\n"
-                + "<li>Vul deze sleutel in en de gegevens van één opslag" + storeText + ".</li>\n"
-                + "<li>Kies <b>Wakker maken</b>. Binnen een kwartier draait je cloud weer.</li></ol>\n"
+                + "<li>Vul deze sleutel in en de toegangssleutel van één opslag. De naam van de bucket hoef je niet te weten.</li>\n"
+                + "<li>Staat er dat je cloud slaapt of niet bereikbaar is? Kies <b>Wakker maken</b>. Meestal draait hij binnen een kwartier weer.</li></ol>\n"
+                + "<p>Hier staan je gegevens:</p>\n"
+                + "<ul>" + places + "</ul>\n"
+                + "<p>Heb je de toegangssleutel van je opslag niet meer? Log in bij die aanbieder en maak een nieuwe. Zorg dus dat je daar zonder je oude telefoon kunt inloggen. Heb je een pakket bij een Eigen Cloud Dienst, dan zijn je e-mailadres en de sleutel op dit blad genoeg.</p>\n"
                 + "<button onclick=\"print()\">Afdrukken</button></body></html>";
     }
 
