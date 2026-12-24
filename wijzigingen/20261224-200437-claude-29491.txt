@@ -3,3 +3,4 @@ Je cloud terughalen met je herstelsleutel lukt ook als je gewone opslag weg is o
 Een cloud begint nooit meer leeg als de opslag even niet antwoordt
 Afspraken in een agenda verschuiven niet meer een of twee uur als een ander agendaprogramma ze aanpast
 De map op je computer is getest op een echte Mac en een echte Windows-computer
+Een groot mailarchief inlezen gaat veel sneller en wordt niet meer trager naarmate er meer in staat

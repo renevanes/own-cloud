@@ -144,7 +144,8 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
       }).lastInsertRowid,
     );
     // Antwoorden die eerder binnenkwamen dan dit bericht (kopiëren gaat van nieuw naar oud) horen bij hetzelfde gesprek.
-    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND user_id = ?").run(tk, m.messageId, userId);
+    // De plus houdt SQLite bij de index op gesprek; anders loopt het bij elk nieuw bericht de hele mailbox langs.
+    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId);
     blobWritten(rawRel);
     for (const a of atts) {
       addAtt.run(id, a.filename, a.mime, a.size, a.rel);

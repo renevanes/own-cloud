@@ -7,7 +7,7 @@ import { sha, type Foto, type Mailtje } from "./archief.js";
 const eerste = (mis: string[], totaal: number) => (mis.length > 20 ? [...mis.slice(0, 20), `… en nog ${mis.length - 20} van ${totaal}`] : mis);
 
 export async function controleerMail(uniek: Map<string, Mailtje & { nr: number }>): Promise<string[]> {
-  const mis: string[] = [], rij = db.prepare("SELECT id, date, body_text, folder, is_read, labels FROM messages WHERE raw_path LIKE ?");
+  const mis: string[] = [], rij = db.prepare("SELECT id, date, body_text, folder, is_read, labels FROM messages WHERE raw_path=?");
   const paden = new Map((db.prepare("SELECT raw_path, id FROM messages WHERE raw_path IS NOT NULL").all() as { raw_path: string; id: number }[]).map((r) => [path.basename(r.raw_path, ".eml"), r]));
   const bijlage = db.prepare("SELECT COUNT(*) FROM attachments WHERE message_id=?").pluck();
   for (const [hash, m] of uniek) {
