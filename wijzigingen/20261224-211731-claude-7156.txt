@@ -1,4 +1,0 @@
-Het menu Meer is opnieuw ingedeeld en veel korter: bovenaan je apps, daaronder Samen, Instellingen, Mijn cloud en Hulp.
-Alles over het beheer van je cloud (kosten, mensen, servers, back-ups en updates) staat nu bij elkaar in Mijn cloud. Gezinsleden zien dat niet.
-Mail, Agenda en Foto's hebben een eigen tandwiel met de instellingen die daarbij horen.
-Nog een cloud starten of zelf aanbieder worden staat apart, zodat het je niet in de weg zit. Wie aanbieder is, vindt zijn klanten bij Mijn dienst.
