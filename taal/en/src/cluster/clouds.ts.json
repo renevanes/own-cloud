@@ -1,0 +1,13 @@
+{
+ "Deze cloud draait op een eigen server en gebruikt geen sleutels van aanbieders.": "This cloud runs on its own server and doesn't use provider keys.",
+ "Deze aanbieder kun je hier niet instellen.": "You can't set up this provider here.",
+ "De sleutel van deze cloud is van je aanbieder. Die kun je hier niet wijzigen.": "The key for this cloud belongs to your provider. You can't change it here.",
+ "Vul nog in: {0}": "Still to fill in: {0}",
+ "Deze sleutel werkt niet. Er is niets bewaard.": "This key doesn't work. Nothing was saved.",
+ "Je servers bij deze aanbieder zijn niet te bekijken met deze sleutel. Er is niets bewaard.": "This key can't be used to see your servers at this provider. Nothing was saved.",
+ "Bij deze aanbieder staat nog een oude server van je cloud. Met deze sleutel zou je cloud die opruimen. Haal hem eerst zelf weg bij de aanbieder als je hem niet meer nodig hebt. Er is niets bewaard.": "There is still an old server of your cloud at this provider. With this key your cloud would clean it up. Remove it at the provider yourself first if you no longer need it. Nothing was saved.",
+ "{0} is ingesteld": "{0} has been set up",
+ "De sleutel van {0} is vernieuwd": "The key for {0} has been renewed",
+ "Je cloud gebruikt deze aanbieder voor zijn servers. Zonder sleutel kan hij die niet meer beheren.": "Your cloud uses this provider for its servers. Without a key it can no longer manage them.",
+ "De sleutel van {0} is weggehaald": "The key for {0} has been removed"
+}

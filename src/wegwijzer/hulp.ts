@@ -54,7 +54,7 @@ postvak mailbox inbox postbus
 adres e-mailadres mailadres alias
 spam ongewenst junk reclame phishing
 kosten geld prijs budget betalen factuur abonnement
-server hosting aanbieder provider datacenter
+server hosting aanbieder provider datacenter cloud clouds hetzner scaleway upcloud
 storing uitval onbereikbaar bewaking monitoring downtime
 fout fouten foutmelding crash vastgelopen error logboek
 bijwerken update updates versie upgrade
