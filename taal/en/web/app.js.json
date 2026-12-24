@@ -90,7 +90,6 @@
  "Meer": "More",
  "Uploaden… {0}/{1}": "Uploading… {0}/{1}",
  ", {0} stond er al": ", {0} already there",
- "Deze foto definitief verwijderen?": "Permanently delete this photo?",
  "wordt aangemaakt": "being created",
  "wordt verwijderd": "being removed",
  "{0} s geleden": "{0} s ago",
@@ -440,5 +439,6 @@
  "Waar de ruimte aan opgaat, en opruimen": "Where the space goes, and cleaning up",
  "Limieten en spamcontrole": "Limits and spam check",
  "Een nieuwe versie komt vanzelf zodra die een week goed draait.": "A new version comes by itself once it has run well for a week.",
- "Er is nog geen nieuwere versie die een week goed draait.": "There is no newer version yet that has run well for a week."
+ "Er is nog geen nieuwere versie die een week goed draait.": "There is no newer version yet that has run well for a week.",
+ "Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.": "Move this photo to the bin? It stays there for 30 days."
 }

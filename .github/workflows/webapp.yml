@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
-      - run: scripts/ci-pakketten.sh ffmpeg tesseract-ocr tesseract-ocr-eng
+      - run: scripts/ci-pakketten.sh ffmpeg libheif-examples libheif-plugin-libde265 tesseract-ocr tesseract-ocr-eng
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
       - run: npx playwright install --with-deps chromium

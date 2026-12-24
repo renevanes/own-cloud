@@ -59,5 +59,9 @@
  "Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.": "Your servers are still busy with something. Try again in a few minutes.",
  "{0} wordt de hoofdcloud": "{0} is becoming the main cloud",
  "De reserve was nog niet helemaal bij. Er is niets veranderd; probeer het zo nog eens.": "The standby wasn't fully up to date yet. Nothing has changed; try again shortly.",
- "Bestanden worden uit het archief gehaald. Dat kan een paar uur duren.": "Files are being retrieved from the archive. This can take a few hours."
+ "Bestanden worden uit het archief gehaald. Dat kan een paar uur duren.": "Files are being retrieved from the archive. This can take a few hours.",
+ "een wachtend bestand staat niet op de schijf": "a waiting file is not on the disk",
+ "een bestand kon nergens naartoe": "a file could not be stored anywhere",
+ "geen reserve en geen opslag is bij": "no reserve and no storage is up to date",
+ "niet meer de leider": "no longer the leader"
 }

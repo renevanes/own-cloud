@@ -9,6 +9,7 @@ import { authRoutes, requireAuth, requireOwner, tokenFrom, tokenUser } from "./a
 import { mailRoutes } from "./mail/routes.js";
 import { calendarRoutes } from "./calendar/routes.js";
 import { photoRoutes } from "./photos/routes.js";
+import { albumLinkRoutes } from "./photos/albumlink.js";
 import { runtime } from "./cluster/runtime.js";
 import { proxyTo } from "./cluster/proxy.js";
 import { isNotLeader } from "./cluster/fence.js";
@@ -52,6 +53,7 @@ import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
+import { dubbelRoutes } from "./contacten/dubbel.js";
 import { exportRoutes } from "./export.js";
 import { photoToolRoutes, drainMedia } from "./photos/tools.js";
 import { faceRoutes, drainFaces } from "./photos/faces/index.js";
@@ -167,6 +169,7 @@ export async function buildApp() {
   calendarRoutes(app);
   await app.register(async (s) => mailRoutes(s));
   await app.register(async (s) => photoRoutes(s));
+  await app.register(albumLinkRoutes);
   await app.register(async (s) => clusterRoutes(s));
   await app.register(async (s) => settingsRoutes(s));
   await app.register(async (s) => indelingRoutes(s));
@@ -201,6 +204,7 @@ export async function buildApp() {
   await app.register(async (s) => sharingRoutes(s));
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
+  await app.register(async (s) => dubbelRoutes(s));
   await app.register(davRoutes);
   await app.register(async (s) => exportRoutes(s));
   await app.register(async (s) => photoToolRoutes(s));
