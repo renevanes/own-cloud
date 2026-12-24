@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, bijwerken, herstarten, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag]
+        options: [status, opzetten, bijwerken, herstarten, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, reserve]
         default: status
       lees_sleutel:
         description: "Bij status: openbare RSA-sleutel om het IP-adres en de punten bij Gezondheid versleuteld te tonen (mag leeg)"
@@ -38,6 +38,7 @@ jobs:
           CLOUD_WACHTWOORD: ${{ secrets.CLOUD_WACHTWOORD }}
           SCALEWAY_ACCESS_KEY: ${{ secrets.SCALEWAY_ACCESS_KEY }}
           SCALEWAY_SECRET_KEY: ${{ secrets.SCALEWAY_SECRET_KEY }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           CLOUD_DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN || (github.repository == 'renevanes/own-cloud' && 'mijn.esape.nl') || '' }}
           CLOUD_NAAM: ${{ vars.CLOUD_NAAM }}
           CLOUD_REGIO: ${{ vars.CLOUD_REGIO }}

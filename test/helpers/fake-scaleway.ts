@@ -12,10 +12,10 @@ export function fakeScaleway() {
     req.on("end", () => {
       const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.endsWith("/cloud-init") ? JSON.parse(raw) : {};
       const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
-      if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey) return uit(401, {});
+      if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey && !(p.startsWith("/instance/") && st.keys.some((k) => k.secret_key === req.headers["x-auth-token"]))) return uit(401, {});
       if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
       if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
-      const z = "/instance/v1/zones/nl-ams-1";
+      const z = /^\/instance\/v1\/zones\/[a-z]+-[a-z]+-\d/.exec(p)?.[0] ?? "-";
       if (p === `${z}/products/servers`) {
         // Zoals het echte antwoord op 24-12-2026: overal prijs 0, en meer dan 100 formaten.
         const maat = (ncpus: number, gb: number) => ({ ncpus, ram: gb * 1024 ** 3, arch: "x86_64", monthly_price: 0, hourly_price: 0 });
@@ -24,7 +24,7 @@ export function fakeScaleway() {
       }
       if (p === "/product-catalog/v2alpha1/public-catalog/products") return uit(200, { products: Object.entries({ "DEV1-L": 42840000, "DEV1-S": 8980000, "PLAY2-PICO": 14280000 }).map(([offer_id, nanos]) => ({ properties: { instance: { offer_id } }, price: { retail_price: { currency_code: "EUR", units: 0, nanos } }, unit_of_measure: { unit: "hour", size: 1 } })) });
       if (p === "/marketplace/v2/local-images") return uit(200, { local_images: [{ id: "img-1" }] });
-      if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => s.tags.includes(u.searchParams.get("tags"))) });
+      if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => !u.searchParams.has("tags") || s.tags.includes(u.searchParams.get("tags"))) });
       if (p === `${z}/ips`) { const ip = { id: `ip-${++n}`, address: `203.0.113.${n}` }; st.ips.push(ip); return uit(201, { ip }); }
       if (p === `${z}/servers`) {
         if (st.vol) return uit(400, { message: "out of stock" });

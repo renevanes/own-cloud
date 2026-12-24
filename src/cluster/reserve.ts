@@ -1,0 +1,36 @@
+/**
+ * Een reserve aanzetten vanuit "Mijn cloud" (src/console/reserve.ts): de cloud krijgt een eigen sleutel om servers te maken en
+ * hoort waar zijn servers moeten staan. Daarna vult hij zichzelf aan (autoHeal in jobs.ts): een tweede dataserver, en een
+ * getuige die meebeslist wie de hoofdcloud is. Nog eens met dezelfde gegevens verandert niets en laat zien hoe ver het is.
+ */
+import { lastSeq } from "./changelog.js";
+import type { ClusterConfig, Policy } from "./config.js";
+import type { ClusterService } from "./service.js";
+
+export interface ReserveOpdracht {
+  providers: ClusterConfig["providers"];
+  policy: Pick<Policy, "minDataNodes" | "witnesses" | "placement" | "autoReplaceAfterMin">;
+  /** Het echte formaat van de server die er al is; na 'formaat' klopt het register anders niet. */
+  size?: string;
+}
+
+const klopt = (o: ReserveOpdracht) => !!o.providers && typeof o.providers === "object" && !!o.policy && Array.isArray(o.policy.placement)
+  && [1, 2].includes(o.policy.minDataNodes) && [0, 1].includes(o.policy.witnesses) && o.policy.autoReplaceAfterMin > 0
+  && o.policy.placement.every((p) => p.provider in o.providers && !!p.region && !!p.size);
+
+export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
+  if (!svc.raft.isLeader() || !svc.db) throw new Error("Even geduld: het cluster wisselt van leider");
+  if (!klopt(o)) return { ok: false, klaar: false, servers: [], wachten: [] };
+  const providers = { ...svc.cfg.providers, ...o.providers };
+  if (JSON.stringify(providers) !== JSON.stringify(svc.cfg.providers)) await svc.zetBeheer({ providers });
+  const policy = { ...JSON.parse(svc.getSetting("cluster_policy") ?? "{}"), autoHeal: true, minDataNodes: o.policy.minDataNodes, witnesses: o.policy.witnesses, placement: o.policy.placement, autoReplaceAfterMin: o.policy.autoReplaceAfterMin };
+  if (JSON.stringify(policy) !== svc.getSetting("cluster_policy")) svc.setSettingRaw("cluster_policy", JSON.stringify(policy));
+  if (o.size) svc.db.prepare("UPDATE nodes SET size = ?, updated = ? WHERE id = ? AND size IS NOT ?").run(o.size, Date.now(), svc.self.id, o.size);
+
+  const nodes = svc.nodes("status IN ('provisioning','syncing','ready')"), laatste = lastSeq(svc.db);
+  const bij = (id: string) => id === svc.self.id || (svc.raft.peers.get(id)?.ackSeq ?? -1) >= laatste;
+  const klaar = (kind: "data" | "witness") => nodes.filter((n) => n.kind === kind && n.status === "ready" && (kind === "witness" || bij(n.id))).length;
+  const fouten = svc.db.prepare("SELECT COUNT(*) AS n FROM cluster_jobs WHERE type = 'spawn' AND (status = 'failed' OR error IS NOT NULL) AND updated > ?").get(Date.now() - 30 * 60_000) as { n: number };
+  return { ok: true, klaar: klaar("data") >= policy.minDataNodes && klaar("witness") >= policy.witnesses, fouten: fouten.n,
+    servers: nodes.map((n) => ({ kind: n.kind, region: n.region, status: n.status, hoofd: n.id === svc.self.id })) };
+}

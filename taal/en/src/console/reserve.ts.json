@@ -1,0 +1,13 @@
+{
+ "Servers van je eigen cloud": "Servers of your own cloud",
+ "Alleen servers en schijven": "Only servers and disks",
+ "De nieuwe sleutel voor je servers werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.": "The new key for your servers isn't working yet; nothing has changed. Try again in a few minutes.",
+ "De prijzen voor {0} zijn nu niet op te vragen; er is niets veranderd": "The prices for {0} aren't available right now; nothing has changed",
+ "Server": "Server",
+ "Getuige": "Witness",
+ "De gegevens van je cloud konden niet in alle opslagplaatsen worden bewaard. Probeer het opnieuw.": "Your cloud's details couldn't be saved in all storage locations. Try again.",
+ "Je cloud nam de opdracht niet aan ({0}). Probeer het over een paar minuten opnieuw.": "Your cloud didn't accept the request ({0}). Try again in a few minutes.",
+ "Je cloud maakt nu zelf zijn reserve en de getuige; hij blijft gewoon werken": "Your cloud is now creating its own standby and the witness; it keeps working as usual",
+ "De reserve is nog niet klaar; je cloud gaat vanzelf door. Kies over een kwartier 'status'.": "The standby isn't ready yet; your cloud carries on by itself. Choose 'status' in fifteen minutes.",
+ "De reserve heeft alles en neemt het vanzelf over als je hoofdcloud uitvalt": "The standby has everything and takes over by itself if your main cloud goes down"
+}

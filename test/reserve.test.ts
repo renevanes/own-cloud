@@ -1,0 +1,57 @@
+/** Een reserve aanzetten: de cloud zelf (echte processen, lokale aanbieder) en de kant van "Mijn cloud" (nagebootste Scaleway). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { adminProof, BACKUP_ROUTE } from "../src/cluster/admin.js";
+import { DEFAULT_POLICY, keysFor } from "../src/cluster/config.js";
+import type { ReserveOpdracht } from "../src/cluster/reserve.js";
+import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
+import { api, killAll, startFirstNode, waitFor } from "./helpers/cluster.js";
+
+const base = fs.mkdtempSync(path.join(os.tmpdir(), "reserve-"));
+process.env.DATA_DIR = path.join(base, "console");
+
+test("reserve: één server wordt hoofdcloud, reserve en getuige", { skip: process.env.SKIP_CLUSTER === "1", timeout: 180_000 }, async (t) => {
+  const h = await startFirstNode(path.join(base, "cluster"), { minDataNodes: 1, witnesses: 0, placement: [] });
+  t.after(() => killAll(h));
+  const url = `http://127.0.0.1:${h.first.http}`, hoofd = h.cfg.masterKey!;
+  const plek = (region: string, kind: "data" | "witness") => ({ provider: "local", region, size: "s", country: region === "ams" ? "NL" : "DE", kind });
+  const reserve: ReserveOpdracht = { providers: { local: h.cfg.providers.local }, size: "klein", policy: { minDataNodes: 2, witnesses: 1, autoReplaceAfterMin: 1440, placement: [plek("ams", "data"), plek("fra", "data"), plek("fra", "witness")] } };
+  const stuur = (r: unknown, proof = adminProof(hoofd, { reserve: r })) => api(url, BACKUP_ROUTE, { method: "POST", body: { reserve: r, proof } });
+  await waitFor("leider", async () => (await stuur({}).catch(() => null))?.status === 200, 60_000);
+  assert.equal((await stuur(reserve, adminProof("00".repeat(32), { reserve }))).status, 403, "alleen met de hoofdsleutel");
+  assert.equal((await stuur({ ...reserve, policy: { ...reserve.policy, placement: [{ ...plek("ams", "data"), provider: "vreemd" }] } })).json.ok, false, "geen aanbieder zonder sleutel");
+  const eerste = await stuur(reserve);
+  assert.deepEqual([eerste.json.ok, eerste.json.klaar], [true, false]);
+  const klaar = await waitFor("reserve klaar", async () => { const r = await stuur(reserve); return r.json?.klaar && r.json; }, 120_000, 1000);
+  assert.deepEqual(klaar.servers.map((s: { kind: string }) => s.kind).sort(), ["data", "data", "witness"]);
+  assert.equal(klaar.servers.length, 3, "opnieuw vragen maakt geen extra servers");
+});
+
+test("reserve: eigen sleutel voor servers, plaatsen met prijs, en dan de opdracht", async (t) => {
+  const scw = fakeScaleway();
+  process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
+  t.after(async () => { await scw.close(); delete process.env.EIGEN_SCW_API; });
+  const { zetReserveAan } = await import("../src/console/reserve.js");
+  const { verifyAdminProof } = await import("../src/cluster/admin.js");
+  const { FsStore } = await import("../src/cluster/stores.js");
+  const masterKey = "ab".repeat(32), dir = path.join(base, "opslag"), regels: string[] = [], gevraagd: any[] = [];
+  const c = { cluster: "mijn-cloud", masterKey, stores: [{ name: "a", type: "fs", purpose: "backup", dir }], providers: {}, policy: { ...DEFAULT_POLICY, minDataNodes: 1, witnesses: 0 } } as any;
+  const doe = () => zetReserveAan({
+    c, masterKey, geheim: SCW.secretKey, project: "proj-1", hoofdRegio: "nl-ams-1", size: "DEV1-S", getuige: { provider: "scaleway", region: "pl-waw-1", velden: {} },
+    log: (s) => regels.push(s), wachtMs: 1, maxWachtMs: 5000,
+    vraag: async (body: any) => { gevraagd.push(body); return { status: 200, json: { ok: true, klaar: gevraagd.length % 2 === 0 } }; },
+  });
+  await doe();
+  const { reserve, proof } = gevraagd[0];
+  assert.ok(verifyAdminProof(masterKey, { reserve }, proof));
+  assert.deepEqual(reserve.policy.placement.map((p: any) => [p.region, p.size, p.kind]), [["nl-ams-1", "DEV1-S", "data"], ["fr-par-1", "DEV1-S", "data"], ["pl-waw-1", "DEV1-S", "witness"]]);
+  assert.notEqual(reserve.providers.scaleway.secretKey, SCW.secretKey, "de sleutel van de eigenaar komt niet op de server");
+  assert.deepEqual(scw.st.policies[0].rules, [{ permission_set_names: ["InstancesFullAccess", "BlockStorageFullAccess"], project_ids: ["proj-1"] }]);
+  assert.ok(fs.existsSync(path.join(dir, "admin-config.enc")) && new FsStore(c.stores[0]) && keysFor(c).manifest);
+  await doe();
+  assert.equal(scw.st.keys.length, 1, "nog eens: dezelfde sleutel");
+  assert.ok(!regels.join("\n").includes(SCW.secretKey));
+});

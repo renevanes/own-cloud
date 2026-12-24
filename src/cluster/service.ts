@@ -343,9 +343,7 @@ export class ClusterService {
     if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
     if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
       const stores = [...this.cfg.stores.filter((s) => s.name !== store.name), store];
-      this.db.prepare("INSERT INTO settings (key, value) VALUES ('admin_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-        .run(JSON.stringify({ v: Math.max(Date.now(), this.adminV + 1), stores, providers: this.cfg.providers, dns: this.cfg.dns }));
-      await this.applyAdminConfig();
+      await this.zetBeheer({ stores });
       this.manifestDirty = true;
       this.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
     }
@@ -364,12 +362,16 @@ export class ClusterService {
     const vol = this.cfg.stores.filter((s) => s.name !== name && !this.toCheck.has(s.name) && (this.storeProgress.get(s.name) ?? 0) >= lastSeq(this.db!));
     const bestanden = this.blobQueueLength() ? await this.blobsElders(name) : true;
     if (vol.length < 2 || !bestanden || this.fetchQueue.size) return { ok: false };
-    this.db.prepare("INSERT INTO settings (key, value) VALUES ('admin_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .run(JSON.stringify({ v: Math.max(Date.now(), this.adminV + 1), stores: this.cfg.stores.filter((s) => s.name !== name), providers: this.cfg.providers, dns: this.cfg.dns }));
-    await this.applyAdminConfig();
+    await this.zetBeheer({ stores: this.cfg.stores.filter((s) => s.name !== name) });
     this.manifestDirty = true;
     this.event("config", "Een opslagplaats wordt niet meer gebruikt");
     return { ok: true };
+  }
+  /** Opslag, aanbieders of DNS wijzigen, op alle dataservers tegelijk. */
+  async zetBeheer(w: Partial<Pick<ClusterConfig, "stores" | "providers" | "dns">>) {
+    const { stores, providers, dns } = this.cfg;
+    this.setSettingRaw("admin_config", JSON.stringify({ v: Math.max(Date.now(), this.adminV + 1), stores, providers, dns, ...w }));
+    await this.applyAdminConfig();
   }
   /** Staan de wachtende bestanden in alle opslag behalve `name`? Dan wachten ze alleen nog op die ene. */
   private async blobsElders(name: string) {
