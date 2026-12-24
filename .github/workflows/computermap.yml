@@ -3,8 +3,6 @@
 name: Map op je computer
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-3ea99g]
   pull_request:
     paths:
       - "src/bestanden/dav.ts"
