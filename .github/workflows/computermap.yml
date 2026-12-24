@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { naam: Windows 11, machine: windows-11-arm }
-          - { naam: Mac, machine: macos-latest }
+          - { naam: Windows 11, machine: windows-11-arm, node: x64 }   # draait de gewone (x64) Node; de map zelf is die van Windows
+          - { naam: Mac, machine: macos-latest, node: arm64 }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     defaults:
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22, cache: npm, architecture: "${{ matrix.node }}" }
       - run: npm ci || npm ci
       - name: Certificaat alleen voor deze proef
         run: |
