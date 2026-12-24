@@ -149,6 +149,7 @@ const caddyCases = [
   { ...ccBase, dns: [{ type: "scaleway", name: "s", fields: { secretKey: "k", organizationId: "org-1" } }, { type: "hetzner", name: "h", token: "ht" }] },
   { ...ccBase, dns: [{ type: "scaleway", name: "s", fields: { secretKey: "k" } }, { type: "ovh", name: "o", fields: { appKey: "a", appSecret: "s" } }, { type: "desec", name: "d", token: "dt" }] },
   { ...ccBase, dns: [{ type: "exoscale", name: "e", fields: { apiKey: "EXO1", apiSecret: "x" } }] },
+  { ...ccBase, dns: [{ type: "desec", name: "d", token: "dt", alleenAdressen: true }] },
 ] as unknown as ClusterConfig[];
 const caddyOut = caddyCases.map((cfg) => ({ cfg, out: caddyfile(cfg) }));
 

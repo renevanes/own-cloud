@@ -36,7 +36,7 @@ export function ovhSign(appSecret: string, consumerKey: string, method: string, 
   return "$1$" + crypto.createHash("sha1").update([appSecret, consumerKey, method.toUpperCase(), url, body, String(timestamp)].join("+"), "utf8").digest("hex");
 }
 
-type OvhCfg = { appKey: string; appSecret: string; consumerKey: string; projectId?: string; image?: string };
+export type OvhCfg = { appKey: string; appSecret: string; consumerKey: string; projectId?: string; image?: string };
 
 class OvhClient {
   private delta?: number;
@@ -149,6 +149,17 @@ export class OvhDns implements DnsProvider {
   private c: OvhClient;
   constructor(readonly name: string, private cfg: OvhCfg & { zone: string }) {
     this.c = new OvhClient(cfg);
+  }
+  /** Regels erbij zetten en laten staan wat er al is. */
+  async voegToe(sub: string, type: string, values: string[], ttl: number) {
+    const z = `/domain/zone/${encodeURIComponent(this.cfg.zone)}`, er = new Set<string>();
+    for (const id of (await this.c.call("GET", `${z}/record?fieldType=${type}`)).json as number[]) {
+      const r = (await this.c.call("GET", `${z}/record/${id}`)).json;
+      if ((r.subDomain ?? "") === sub) er.add(r.target);
+    }
+    const nieuw = values.filter((v) => !er.has(v));
+    for (const v of nieuw) await this.c.call("POST", `${z}/record`, { fieldType: type, subDomain: sub, target: v, ttl });
+    if (nieuw.length) await this.c.call("POST", `${z}/refresh`);
   }
   async setRecords(sub: string, type: string, values: string[], ttl: number) {
     const z = `/domain/zone/${encodeURIComponent(this.cfg.zone)}`;

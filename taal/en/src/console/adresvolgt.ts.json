@@ -1,0 +1,15 @@
+{
+ "\"v=DMARC1; p=reject\"": "\"v=DMARC1; p=reject\"",
+ "In DNS_OVH horen drie sleutels: application key, application secret en consumer key, in die volgorde": "DNS_OVH needs three keys: application key, application secret and consumer key, in that order",
+ "Je cloud beheert zijn DNS al op een andere manier; er is niets veranderd": "Your cloud already manages its DNS in another way; nothing has changed",
+ "Bij deSEC en OVHcloud staat een eigen stukje DNS voor je cloud klaar": "A separate piece of DNS for your cloud is ready at deSEC and OVHcloud",
+ "eigen cloud": "own cloud",
+ "Je cloud kon de adressen niet bij beide aanbieders zetten. Er verandert niets voor je apparaten.": "Your cloud couldn't set the addresses at both providers. Nothing changes for your devices.",
+ "Je cloud zet zijn adressen nu zelf bij beide aanbieders": "Your cloud now sets its addresses at both providers by itself",
+ "De nameservers van {0} geven nog niet de goede adressen. Probeer het later opnieuw.": "The nameservers of {0} don't give the right addresses yet. Try again later.",
+ "De nameservers van {0} geven de goede adressen": "The nameservers of {0} give the right addresses",
+ "De kopie van je domein staat nog niet bij deSEC": "The copy of your domain isn't at deSEC yet",
+ "Zet bij deSEC ook de nameservers van OVHcloud bij je domein": "Also add OVHcloud's nameservers to your domain at deSEC",
+ "Je domein gebruikt de nieuwe nameservers al; er is niets meer te vergelijken": "Your domain already uses the new nameservers; there is nothing left to compare",
+ "(een nameserver gaf geen antwoord)": "(a nameserver gave no answer)"
+}

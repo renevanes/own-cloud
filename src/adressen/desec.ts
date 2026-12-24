@@ -21,6 +21,8 @@ export class CentralDesec {
     try { await this.req("DELETE", `/domains/${name}/`); return true; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return false; throw e; }
   }
+  /** Alle regels van een zone (tot 500, meer staat deSEC niet toe zonder bladeren). */
+  rrsets(zone: string): Promise<Rrset[]> { return this.req("GET", `/domains/${zone}/rrsets/`); }
   putRrsets(zone: string, rrsets: Rrset[]) { return this.req("PUT", `/domains/${zone}/rrsets/`, rrsets); }
 
   /** Nieuw token zonder beheerrechten. Het geheim (`token`) geeft deSEC maar één keer terug. */
@@ -37,13 +39,13 @@ export class CentralDesec {
 
   /**
    * Token dat alleen in zone `zone` mag schrijven: eerst de standaardregel (alles alleen lezen), dan
-   * schrijven in die ene zone. Lukt een regel niet, dan gaat het token meteen weer weg.
+   * schrijven in die ene zone (of, met `alleen`, enkel die regels). Lukt een regel niet, dan gaat het token meteen weer weg.
    */
-  async scopedToken(zone: string, name: string) {
+  async scopedToken(zone: string, name: string, alleen: { subname: string; type: string }[] = []) {
     const t = await this.createToken(name);
     try {
       await this.addPolicy(t.id, { domain: null, subname: null, type: null, perm_write: false });
-      await this.addPolicy(t.id, { domain: zone, subname: null, type: null, perm_write: true });
+      for (const r of alleen.length ? alleen : [{ subname: null, type: null }]) await this.addPolicy(t.id, { domain: zone, ...r, perm_write: true });
     } catch (e) {
       await this.deleteToken(t.id).catch(() => {});
       throw e;
