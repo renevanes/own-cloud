@@ -19,5 +19,7 @@
  "Opslag per GB": "Storage per GB",
  "1 klant": "1 customer",
  "Deze bundel wordt nog door {0} gebruikt": "This plan is still used by {0}",
- "{0} klanten": "{0} customers"
+ "{0} klanten": "{0} customers",
+ "Per server bij Scaleway": "Per server at Scaleway",
+ "Per klant": "Per customer"
 }

@@ -65,25 +65,49 @@ final class PhotoBackup {
             Prefs.setNum(c, "mark." + kind + ".added", now);
             Prefs.setNum(c, "mark." + kind + ".id", Long.MAX_VALUE);
         }
+        FotoMappen.opnieuw(c, now, Long.MAX_VALUE);
+    }
+
+    /** "Alles": ook wat al op de telefoon staat. */
+    static void startFromAll(Context c) {
+        for (String k : new String[]{"mark.images.added", "mark.images.id", "mark.video.added", "mark.video.id"}) Prefs.setNum(c, k, 0);
+        FotoMappen.opnieuw(c, 0, 0);
     }
 
     static Uri collection(String kind) {
         return kind.equals("video") ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
     }
 
-    private static Cursor query(ContentResolver cr, String kind, long added, long id) {
-        String sel = MediaStore.MediaColumns.DATE_ADDED + " > ? OR (" + MediaStore.MediaColumns.DATE_ADDED + " = ? AND " + MediaStore.MediaColumns._ID + " > ?)";
-        String[] args = {String.valueOf(added), String.valueOf(added), String.valueOf(id == Long.MAX_VALUE ? Long.MAX_VALUE : id)};
-        return cr.query(collection(kind), COLS, sel, args, MediaStore.MediaColumns.DATE_ADDED + " ASC, " + MediaStore.MediaColumns._ID + " ASC");
+    /** Eén ronde langs de galerij: een soort, en eventueel één map die weer aan staat. {@code merk} houdt bij tot waar. */
+    private static final class Ronde {
+        final String kind, merk, map;
+
+        Ronde(String kind, String merk, String map) { this.kind = kind; this.merk = merk; this.map = map; }
+
+        Cursor query(Context c) {
+            long added = Prefs.num(c, merk + ".added"), id = Prefs.num(c, merk + ".id");
+            FotoKeuze k = map == null ? FotoKeuze.gewoon(added, id, FotoMappen.uit(c))
+                    : FotoKeuze.inhalen(map, added, id, Prefs.num(c, "mark." + kind + ".added"), Prefs.num(c, "mark." + kind + ".id"));
+            return c.getContentResolver().query(collection(kind), COLS, k.where, k.args, MediaStore.MediaColumns.DATE_ADDED + " ASC, " + MediaStore.MediaColumns._ID + " ASC");
+        }
+    }
+
+    /** Eerst inhalen (tot het gewone merk), dan pas de gewone ronde, die dat merk opschuift. */
+    private static java.util.List<Ronde> rondes(Context c, java.util.Set<String> inhalen) {
+        java.util.List<Ronde> l = new java.util.ArrayList<>();
+        for (String map : inhalen) for (String kind : kinds(c)) if (canReadKind(c, kind)) l.add(new Ronde(kind, FotoMappen.merk(map, kind), map));
+        for (String kind : kinds(c)) if (canReadKind(c, kind)) l.add(new Ronde(kind, "mark." + kind, null));
+        return l;
     }
 
     /** Aantal nog niet geback-upte foto's en video's. */
-    static int pending(Context c) {
+    static int pending(Context c) { return pending(c, FotoMappen.inhalen(c)); }
+
+    private static int pending(Context c, java.util.Set<String> inhalen) {
         if (!permitted(c)) return -1;
         int n = 0;
-        for (String kind : kinds(c)) {
-            if (!canReadKind(c, kind)) continue;
-            try (Cursor cur = query(c.getContentResolver(), kind, Prefs.num(c, "mark." + kind + ".added"), Prefs.num(c, "mark." + kind + ".id"))) {
+        for (Ronde ronde : rondes(c, inhalen)) {
+            try (Cursor cur = ronde.query(c)) {
                 if (cur != null) n += cur.getCount();
             } catch (RuntimeException e) {
                 // geen toegang
@@ -96,21 +120,27 @@ final class PhotoBackup {
         return Prefs.flag(c, Prefs.BACKUP_VIDEOS) ? new String[]{"images", "video"} : new String[]{"images"};
     }
 
+    /** Staan video's nu uit, dan blijft de map in de lijst: ook die komen mee zodra ze weer aan staan. */
+    private static void klaarMetInhalen(Context c, java.util.Set<String> mappen) {
+        if (kinds(c).length == FotoMappen.SOORTEN.length) for (String map : mappen) FotoMappen.ingehaald(c, map);
+    }
+
     static Result run(Context c, CloudApi api, Cancel cancel) {
         Result res = new Result();
         String why = blocker(c);
         if (why != null) { res.stopped = why; return res; }
-        int total = pending(c);
+        java.util.Set<String> inhalen = FotoMappen.inhalen(c); // wat tijdens deze ronde aan gaat, komt de volgende keer
+        int total = pending(c, inhalen);
         if (total <= 0) return res;
         long deadline = System.currentTimeMillis() + 8 * 60_000; // JobScheduler geeft ongeveer 10 minuten
         int done = 0;
         boolean original = Build.VERSION.SDK_INT >= 29 && c.checkSelfPermission("android.permission.ACCESS_MEDIA_LOCATION") == PackageManager.PERMISSION_GRANTED;
         ContentResolver cr = c.getContentResolver();
         try {
-            for (String kind : kinds(c)) {
-                if (!canReadKind(c, kind)) continue;
-                String markAdded = "mark." + kind + ".added", markId = "mark." + kind + ".id";
-                try (Cursor cur = query(cr, kind, Prefs.num(c, markAdded), Prefs.num(c, markId))) {
+            for (Ronde ronde : rondes(c, inhalen)) {
+                if (ronde.map == null) klaarMetInhalen(c, inhalen);
+                String kind = ronde.kind, markAdded = ronde.merk + ".added", markId = ronde.merk + ".id";
+                try (Cursor cur = ronde.query(c)) {
                     if (cur == null) continue;
                     while (cur.moveToNext()) {
                         if (cancel.cancelled() || System.currentTimeMillis() > deadline) { res.stopped = "later verder"; return res; }

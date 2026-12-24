@@ -90,3 +90,9 @@
 .copies details > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
 .copies li { padding-top: 2px; padding-bottom: 2px; }
 .parts .actions .btn { padding: 6px 12px; }
+
+/* Mappen voor de back-up: de hele regel is de knop. */
+.map-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
+.map-lijst label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; }
+.map-lijst input { flex: none; width: 20px; height: 20px; margin: 0; }
+.map-lijst span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }

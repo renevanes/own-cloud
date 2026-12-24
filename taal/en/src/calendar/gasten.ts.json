@@ -14,5 +14,6 @@
  "{0}, hele dag": "{0}, all day",
  "{0}, {1} tot {2}": "{0}, {1} to {2}",
  "{0} {1} tot {2} {3}": "{0} {1} to {2} {3}",
- "Dit is geen e-mailadres: {0}": "This is not an email address: {0}"
+ "Dit is geen e-mailadres: {0}": "This is not an email address: {0}",
+ "In een agenda die je volgt kun je geen gasten uitnodigen": "You can't invite guests in a calendar you follow"
 }

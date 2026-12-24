@@ -243,6 +243,12 @@ export async function dienstAction(c: AdminConfig, action: "payment-method" | "s
   return dienst(`/v1/orders/${o.id}/${action}`, { token: o.token, base: o.base, body: {} });
 }
 
+/** De overeenkomst ontbinden binnen de bedenktijd (herroepingsknop). */
+export async function dienstHerroepen(c: AdminConfig, naam: string) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/herroepen`, { token: o.token, base: o.base, body: { naam } });
+}
+
 export async function dienstAuthcode(c: AdminConfig) {
   const o = order(c);
   return dienst(`/v1/orders/${o.id}/authcode`, { token: o.token, base: o.base });
@@ -512,7 +518,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null };
 }
 
 export async function dienstInvite(base: string, code: string) {

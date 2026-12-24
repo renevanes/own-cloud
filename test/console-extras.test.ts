@@ -92,7 +92,7 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: "Eigen Cloud Dienst <dienst@dienst.test>",
     BROKER_ADMIN_EMAIL: "beheer@dienst.test", BROKER_LOOP_MS: "20",
-  }));
+  }), { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
 
   process.env.EIGEN_DESEC_URL = `http://127.0.0.1:${await desec.listening}`;
@@ -262,7 +262,12 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     assert.equal(b.canResume, true);
     r = await c("POST", "/api/dienst/resume");
     assert.equal(r.status, 200, r.text);
-    assert.equal((await c("GET", "/api/dienst/billing")).json.status, "ready");
+    b = (await c("GET", "/api/dienst/billing")).json;
+    assert.equal(b.status, "ready");
+    assert.ok(b.herroepen.tot, "bedenktijd loopt nog");
+    r = await c("POST", "/api/dienst/herroepen", { naam: "" });
+    assert.equal(r.status, 400);
+    assert.match(r.json.error, /naam/);
   });
 
   await t.test("aanbieder: lijst, huisstijl, uitnodiging, hulpvragen, berichten, extra gebruikers, gezondheid", async () => {

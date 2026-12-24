@@ -44,7 +44,7 @@ test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afges
     SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
     HETZNER_TOKEN: "dienst-token", HETZNER_API_URL: `${F}/hz`, UPCLOUD_TOKEN: "dienst-token", UPCLOUD_API_URL: `${F}/upc`,
   });
-  const b = await createBroker(cfg);
+  const b = await createBroker(cfg, { zonderSlot: true });
   await b.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await b.close(); await up.close(); await fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ctx = b.ctx;

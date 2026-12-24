@@ -92,8 +92,8 @@ test("instellingen: bovenaan als de naam klopt, met de weg erheen, en voor een a
   const groepen = await zoek("stille uren"), [r] = groepen[0].items; assert.equal(groepen[0].soort, "instellingen");
   assert.deepEqual([r.titel, r.naar], ["Stille uren", "#instellingen/meldingen"]); assert.match(r.sub, /Meldingen/); assert.ok(r.plek.length);
   const en = ok(await app.inject({ url: "/api/zoeken?q=quiet%20hours", headers: { authorization: `Bearer ${owner}`, "accept-language": "en" } })).groepen[0]; assert.equal(en.items[0].titel, "Quiet hours");
-  const van = async (t: string) => (await zoek("server", t, "&soort=instellingen"))[0].totaal as number; // alles geteld, niet één bladzijde
-   assert.ok(await van(owner) > await van(member));
+  const van = async (t: string) => (await zoek("server", t, "&soort=instellingen"))[0].totaal as number; // het totaal: een bladzijde houdt bij 60 op
+  assert.ok(await van(owner) > await van(member));
 });
 
 test("agenda: eerst wat komt, een herhaling met de eerstvolgende keer, daarna wat is geweest; bladeren telt door", async () => {

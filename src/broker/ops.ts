@@ -7,19 +7,23 @@ import { mailKlant, trySend } from "./mail.js";
 import type { ServerProviderId } from "./config.js";
 import { isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
 
-export async function cancelOrder(ctx: Ctx, orderId: string) {
+/** `herroepen`: binnen de bedenktijd ontbonden. Dan stopt het vandaag, ook na een gewone opzegging, en mailt herroepen.ts zelf. */
+export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?: boolean } = {}) {
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
-    if (o.status === "cancelled") return { endsAt: o.ends_at ?? todayNl() };
+    if (o.status === "cancelled") {
+      if (opts.herroepen && (!o.ends_at || o.ends_at > todayNl())) ctx.db.prepare("UPDATE orders SET ends_at = ? WHERE id = ?").run(todayNl(), o.id);
+      return { endsAt: getOrder(ctx.db, orderId)!.ends_at ?? todayNl() };
+    }
     const cust = getCustomer(ctx.db, o.customer_id)!;
     if (o.mollie_subscription_id && cust.mollie_customer_id) {
       try { await ctx.apis.mollie.cancelSubscription(cust.mollie_customer_id, o.mollie_subscription_id); }
       catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
     }
-    const endsAt = o.paid_at ? paidThrough(o.subscription_start) : todayNl();
+    const endsAt = o.paid_at && !opts.herroepen ? paidThrough(o.subscription_start) : todayNl();
     ctx.db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ?, ends_at = ? WHERE id = ?").run(Date.now(), endsAt, o.id);
     event(ctx.db, o.id, "cancelled", { endsAt });
-    if (o.paid_at) {
+    if (o.paid_at && !opts.herroepen) {
       await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd",
         `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${endsAt}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst`);
       await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}. Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`);

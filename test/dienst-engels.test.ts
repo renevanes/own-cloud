@@ -14,7 +14,7 @@ const EN = { "accept-language": "en-GB,en;q=0.9" };
 
 test("Dienst: schermen, fouten en inlogcode volgen de taal van wie kijkt", { timeout: 60_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dienst-engels-")), port = await freePort(), url = `http://127.0.0.1:${port}`;
-  const broker = await createBroker(loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: url, BROKER_LIST_URL: "uit" }));
+  const broker = await createBroker(loadConfig({ BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: url, BROKER_LIST_URL: "uit" }), { zonderSlot: true });
   const mails: { to: string; subject: string; text: string }[] = [];
   broker.ctx.mail = { send: async (to, subject, text) => { mails.push({ to, subject, text }); } };
   await broker.app.listen({ port, host: "127.0.0.1" });

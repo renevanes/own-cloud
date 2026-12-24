@@ -9,6 +9,8 @@ export interface Ctx {
   secrets: Secrets;
   apis: Apis;
   mail: Mailer;
+  /** Alleen in tests: bestellen zonder het slot van gereed.ts. */
+  zonderSlot?: boolean;
   /** Achtergrondwerk bijhouden (zodat tests en afsluiten erop kunnen wachten). */
   track(p: Promise<unknown>): void;
 }

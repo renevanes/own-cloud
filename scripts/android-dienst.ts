@@ -46,7 +46,7 @@ const broker = await createBroker(loadConfig({
   SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
   BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: "Eigen Cloud Dienst <dienst@dienst.test>",
   BROKER_ADMIN_EMAIL: "beheer@dienst.test", BROKER_LOOP_MS: "20", BROKER_FREE_ZONE: "eigencloud.test", BROKER_OWNER_EMAIL: "eigenaar@dienst.test",
-}));
+}), { zonderSlot: true });
 await broker.app.listen({ port, host: "127.0.0.1" });
 
 // Tweede aanbieder voor overstappen: zelfde nep-upstream, eigen deSEC-account en mailserver.
@@ -61,7 +61,7 @@ const brokerB = await createBroker(loadConfig({
   DESEC_TOKEN: "desec-b", DESEC_URL: `${U}/desec`,
   SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
   BROKER_SMTP_URL: `smtp://127.0.0.1:${smtpB.port}`, BROKER_MAIL_FROM: "Dienst B <dienst@b.test>", BROKER_LOOP_MS: "20", BROKER_BRAND_NAME: "Dienst B",
-}));
+}), { zonderSlot: true });
 await brokerB.app.listen({ port: portB, host: "127.0.0.1" });
 brokerB.startLoops();
 // De nep-Scaleway kent ook de projectsleutels uit de pakketten (servers aanmaken en opruimen bij overstappen).

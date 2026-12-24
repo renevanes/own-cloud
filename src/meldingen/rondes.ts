@@ -40,9 +40,9 @@ function agendaRonde(now: number) {
 // ───────── Eén keer per dag ─────────
 
 /** Middernacht van vandaag bij de gebruiker, als wandkloktijd. */
-const wandDag = (now: number, tz: string) => Math.floor(utcToWall(now, tz) / DAY) * DAY;
+export const wandDag = (now: number, tz: string) => Math.floor(utcToWall(now, tz) / DAY) * DAY;
 /** Is het gekozen tijdstip net geweest (hooguit drie uur geleden)? */
-const isTijd = (i: Instellingen, tijd: string, now: number) => {
+export const isTijd = (i: Instellingen, tijd: string, now: number) => {
   const na = now - wallToUtc(wandDag(now, i.tz) + minuten(tijd) * 60_000, i.tz);
   return na >= 0 && na < 3 * HOUR;
 };

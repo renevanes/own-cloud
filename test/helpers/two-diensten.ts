@@ -57,7 +57,7 @@ export async function twoDiensten() {
   await svc.app.listen({ port: adresPort, host: "127.0.0.1" });
   cleanup.push(() => fs.rmSync(adresDir, { recursive: true, force: true }), () => svc.close());
   for (const d of [A, B]) {
-    d.broker = await createBroker(d.cfg);
+    d.broker = await createBroker(d.cfg, { zonderSlot: true });
     await d.broker.app.listen({ port: d.cfg.port, host: "127.0.0.1" });
     d.broker.startLoops();
     cleanup.push(() => d.broker.close());

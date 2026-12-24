@@ -18,6 +18,8 @@ export function resourceOwner(kind: SharedKind, id: unknown): number | null {
 export function resourceAccess(kind: SharedKind, id: unknown, userId: number, write = false) {
   const owner = resourceOwner(kind, id);
   if (owner === null) return false;
+  // Een agenda die iets volgt vult zichzelf: niemand wijzigt daar iets in, ook de eigenaar niet.
+  if (write && kind === "calendar" && db.prepare("SELECT 1 FROM agenda_volgen WHERE calendar_id=?").get(id)) return false;
   if (owner === userId) return true;
   const row = db.prepare("SELECT role FROM resource_shares WHERE kind=? AND resource_id=? AND member_id=? AND status='accepted'").get(kind, id, userId) as { role: string } | undefined;
   return !!row && (!write || row.role === "write");

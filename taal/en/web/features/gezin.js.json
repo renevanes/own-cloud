@@ -33,5 +33,8 @@
  "Dat lukte niet": "That didn't work",
  "foto": "photo",
  "foto's": "photos",
- "{0} toevoegen": "Add {0}"
+ "{0} toevoegen": "Add {0}",
+ "Bijwerken lukt niet": "Updating fails",
+ "Wordt vanzelf bijgehouden": "Updates itself",
+ "De agenda {0} niet meer volgen?": "Stop following the calendar {0}?"
 }

@@ -1716,7 +1716,7 @@ function renderPhone() {
         ${sw("backupWifiOnly", b.wifiOnly, "Alleen via wifi")}
         ${sw("backupChargingOnly", b.chargingOnly, "Alleen tijdens opladen")}
         ${backupLine}
-        <div class="row-actions"><button class="ghost" id="phoneSync">Nu bijwerken</button></div></div>` : ""}
+        <div class="row-actions"><button class="ghost" id="phoneSync">Nu bijwerken</button>${b.mappen && typeof phone.openOnPhone === "function" ? '<button class="ghost" id="phoneMappen">Mappen en ruimte</button>' : ""}</div></div>` : ""}
       <p class="muted"><small>Je kunt ook vanuit de galerij of een andere app <b>Delen → Eigen Cloud</b> kiezen. Met <b>Bestanden in Eigen Cloud</b> gaat elk soort bestand naar Bestanden.</small></p>
     </div>
     <div class="phone-block">
@@ -1781,6 +1781,7 @@ function renderPhone() {
   });
   box.querySelectorAll("[data-scope]").forEach((el) => el.onclick = () => { phoneAskScope = false; phone.backupFrom(el.dataset.scope); phone.set("backupPhotos", true); });
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
+  $("#phoneMappen")?.addEventListener("click", () => phone.openOnPhone("fotos"));
   box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
   $("#phoneConsole").onclick = () => phone.openConsole();
   $("#phoneCheck").onclick = (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); };

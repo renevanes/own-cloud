@@ -49,7 +49,7 @@ test("voorwaarden en privacy van de Dienst: maken, publiceren, links, bericht en
     BROKER_SMTP_URL: "smtp://u:p@smtp.tem.scaleway.com:587", BROKER_HOSTING: "hetzner fsn1",
     BROKER_BACKUP_ENDPOINT: "https://s3.fr-par.scw.cloud", BROKER_BACKUP_BUCKET: "b", BROKER_BACKUP_ACCESS_KEY: "a", BROKER_BACKUP_SECRET_KEY: "s",
   });
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { broker.backup?.stop(); await broker.close().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); });
   const ctx = broker.ctx, db = ctx.db;

@@ -20,7 +20,7 @@ const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR],
-  ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR],
+  ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["agenda_volgen", "'agenda'", EIGENAAR],
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
   ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],

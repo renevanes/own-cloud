@@ -1,6 +1,7 @@
 /** Foto's: op schermformaat, HEIC, bewerken met behoud van het origineel, en een album delen met een link. */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -131,4 +132,16 @@ test("een album delen met een link: alleen eigen foto's uit dat album, zonder pl
   setLinks(false); assert.equal((await open()).statusCode, 404); setLinks(true); assert.equal((await open()).statusCode, 200);
   ok(await call("DELETE", `/api/albums/${album}/links/${linkId}`)); assert.equal((await open()).statusCode, 404);
   ok(await call("DELETE", `/api/albums/${album}`)); assert.equal((await call("GET", slot, undefined, null)).statusCode, 404); assert.equal(db.prepare("SELECT COUNT(*) FROM album_links").pluck().get(), 0);
+});
+
+test("veilig in je cloud: alleen eigen foto's die er echt staan, niet uit de prullenbak en niet als de tweede kopie nog moet komen", async () => {
+  const buf = await tweekleur(900, 600, 21).jpeg().toBuffer(), sha = (b: Buffer) => crypto.createHash("sha256").update(b).digest("hex"), id = await zet(buf, "veilig.jpg"), s = sha(buf), weg = sha(Buffer.from("nooit gezien"));
+  const vraag = async (token = owner) => ok(await call("POST", "/api/photos/aanwezig", { sha256: [weg, s] }, token)).veilig;
+  assert.deepEqual(await vraag(), [s]); assert.deepEqual(await vraag(member), []);
+  const pad = db.prepare("SELECT path FROM photos WHERE id=?").pluck().get(id) as string;
+  db.exec("CREATE TABLE IF NOT EXISTS blob_queue (rel TEXT PRIMARY KEY, added INTEGER)"); db.prepare("INSERT INTO blob_queue VALUES (?, 1)").run(pad);
+  assert.deepEqual(await vraag(), [], "wacht nog op de back-up"); db.exec("DROP TABLE blob_queue"); assert.deepEqual(await vraag(), [s]);
+  ok(await call("DELETE", `/api/photos/${id}`)); assert.deepEqual(await vraag(), []); ok(await call("POST", `/api/photos/${id}/restore`));
+  fs.rmSync(path.join(process.env.DATA_DIR!, pad)); assert.deepEqual(await vraag(), [], "bestand is er niet");
+  ok(await call("POST", "/api/photos/aanwezig", { sha256: ["x"] }), 400);
 });
