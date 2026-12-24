@@ -57,7 +57,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     BROKER_OWNER_EMAIL: "Eigenaar@Dienst.test",
     BROKER_HEALTH_UNHEALTHY_MS: String(UNHEALTHY_MS), BROKER_HEALTH_SILENT_MS: String(SILENT_MS),
   });
-  const broker = await createBroker(cfg);
+  const broker = await createBroker(cfg, { zonderSlot: true });
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); await up.close(); await smtp.close(); if (!process.env.KEEP) fs.rmSync(dir, { recursive: true, force: true }); });
   const db = broker.ctx.db;
@@ -487,14 +487,15 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.deepEqual(r.servers.map((s: any) => [s.zone, s.name, s.state, s.type]).sort(), [["fr-par-1", "anna-w", "stopped", "DEV1-S"], ["nl-ams-1", "anna-1", "running", "DEV1-M"], ["nl-ams-2", "anna-2", "running", "PLAY2-MICRO"]]);
     assert.equal(r.running, 2);
     assert.equal(r.allowed, 4);
-    assert.equal(r.runningCost, "14.00");
-    // Bundel compleet: DEV1-M 8,50 + PLAY2-MICRO 5,50 + DEV1-S 4,50 + 2 × 100 GB × 0,015 = 21,50.
-    assert.equal(r.cost.total, "21.50");
+    assert.equal(r.runningCost, "58.46");
+    // Bundel compleet: DEV1-M 16,44 + PLAY2-MICRO 42,02 + DEV1-S 7,31 + 2 × 100 GB × 0,0168 + 3 × 5,74 (IP en schijf) + 1,35 per klant.
+    assert.equal(r.cost.total, "87.70");
+    assert.equal(r.cost.other, "18.57");
     assert.deepEqual(r.price, { incl: "24.95", excl: "20.62", vat: "4.33" });
-    assert.equal(r.margin, "-0.88");
+    assert.equal(r.margin, "-67.08");
     const all = await ok("GET", "/v1/admin/costs", undefined, { staff: beheer });
     assert.equal(all.orders.length, 2);
-    assert.deepEqual(all.totals, { priceExcl: "41.24", cost: "43.00", margin: "-1.76" });
+    assert.deepEqual(all.totals, { priceExcl: "41.24", cost: "175.40", margin: "-134.16" });
     // Kosten aanpassen in het beheer (in plaats van bundles.json).
     assert.equal((await api("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "9" } }, { staff: fin })).status, 403, "financiën mag het aanbod niet wijzigen");
     assert.match((await api("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "veel" } }, { staff: beheer })).json.error, /bedrag/);
@@ -502,9 +503,9 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.equal(cr.costs.servers["DEV1-M"], "9.00");
     assert.equal(cr.costs.servers["GP1-XS"], undefined, "leeg = weg");
     assert.equal(cr.costs.servers["PRO2-XXS"], "12.50");
-    assert.equal((await ok("GET", "/v1/admin/costs", undefined, { staff: beheer })).totals.cost, "46.00", "marge rekent met de nieuwe kosten");
+    assert.equal((await ok("GET", "/v1/admin/costs", undefined, { staff: beheer })).totals.cost, "161.80", "marge rekent met de nieuwe kosten");
     assert.ok(db.prepare("SELECT 1 FROM settings WHERE key = 'costs'").get(), "opgeslagen in de database");
-    cr = await ok("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "8.50", "GP1-XS": "55.00", "PRO2-XXS": null }, storageGbMonthly: "0.015" }, { staff: beheer });
+    cr = await ok("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "16.44", "PRO2-XXS": null }, storageGbMonthly: "0.0168" }, { staff: beheer });
     assert.equal(cr.costs.servers["PRO2-XXS"], undefined);
     // De bewaker nu laten kijken: 2 draaiende servers, 4 toegestaan.
     assert.equal((await api("POST", "/v1/admin/bewaker", {}, { staff: support })).status, 403);
@@ -531,7 +532,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.deepEqual((await ok("GET", "/v1/info")).bundles.map((b: any) => b.id), ["compleet", "ruim", "gezin"]);
     const list = await ok("GET", "/v1/admin/bundles", undefined, { staff: beheer });
     assert.equal(list.bundles.find((b: any) => b.id === "compleet").orders, 2);
-    assert.equal(list.bundles.find((b: any) => b.id === "compleet").cost.total, "21.50");
+    assert.equal(list.bundles.find((b: any) => b.id === "compleet").cost.total, "87.70");
     r = await api("DELETE", "/v1/admin/bundles/compleet", undefined, { staff: beheer });
     assert.equal(r.status, 400);
     assert.match(r.json.error, /nog door 2 klanten gebruikt/);

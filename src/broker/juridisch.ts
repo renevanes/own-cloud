@@ -13,6 +13,7 @@
  * bewaren na het einde, alleen technische gegevens voor medewerkers, subverwerkers uit de instellingen van deze Dienst.
  * Het is een voorbeeld, geen juridisch advies: het beheer zegt dat er ook bij.
  */
+import { getAfspraken } from "./gereed.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
@@ -136,18 +137,23 @@ footer nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 10px}footer p{mar
 <header><div>${logo}<b>${esc(b.name)}</b></div></header>
 <main>
 ${opts.older ? `<p class="old">Dit is een eerdere versie. <a href="/${kind}">Naar de huidige versie</a></p>\n` : ""}${html}
-<footer>${others.length ? `<nav>${others.join("")}</nav>` : ""}<p>${contact.join(" · ")}</p>${hist.length > 1 ? `<p>Eerdere versies: ${hist.filter((x) => x.version !== doc.version).map((x) => `<a href="/${kind}?versie=${x.version}">versie ${x.version} (${esc(dateNl(x.at))})</a>`).join(", ")}</p>` : ""}</footer>
+<footer><nav>${others.join("")}<a href="/herroepen">Overeenkomst ontbinden</a></nav><p>${contact.join(" · ")}</p>${hist.length > 1 ? `<p>Eerdere versies: ${hist.filter((x) => x.version !== doc.version).map((x) => `<a href="/${kind}?versie=${x.version}">versie ${x.version} (${esc(dateNl(x.at))})</a>`).join(", ")}</p>` : ""}</footer>
 </main></body></html>`;
 }
 
 // ───────── Voorbeeldteksten uit de gegevens van de Dienst ─────────
 
-/** De landen waar de clouds van klanten staan (servers en opslag van alle bundels, Scaleway). */
+/** De plek van een server: elke aanbieder heeft zijn eigen regio's (Scaleway, UpCloud of Hetzner). */
+const serverPlek = (p: { provider: string; region: string }) => getAdapter(p.provider)?.servers?.regions.find((r) => r.id === p.region);
+/** Bedrijven, buiten Scaleway, waar servers van klanten staan. */
+const serverBedrijven = (ctx: Ctx) => [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement.map((p) => p.provider)))].filter((p) => p !== "scaleway");
+
+/** De landen waar de clouds van klanten staan (servers en opslag van alle bundels). */
 function cloudLanden(ctx: Ctx) {
   const scw = getAdapter("scaleway");
   const cc: string[] = [];
   for (const b of ctx.cfg.bundles) {
-    for (const p of b.placement) cc.push(p.country || scw?.servers?.regions.find((r) => r.id === p.region)?.country || "");
+    for (const p of b.placement) cc.push(p.country || serverPlek(p)?.country || "");
     for (const s of b.storage) cc.push(scw?.storage?.regions.find((r) => r.id === s.region)?.country ?? "");
   }
   return [...new Set(cc.filter(Boolean))].map(land);
@@ -156,15 +162,21 @@ function cloudLanden(ctx: Ctx) {
 /** Per bundel: waar de servers, de werkkopie en de back-up staan (in gewone taal). */
 function plekken(ctx: Ctx) {
   const scw = getAdapter("scaleway");
-  const city = (region: string) => scw?.servers?.regions.find((r) => r.id === region)?.city ?? region;
   const store = (region: string) => scw?.storage?.regions.find((r) => r.id === region)?.label ?? region;
   return ctx.cfg.bundles.map((b) => {
     const n = new Map<string, number>();
-    for (const p of b.placement) n.set(city(p.region), (n.get(city(p.region)) ?? 0) + 1);
+    for (const p of b.placement) { const waar = serverPlek(p)?.city ?? p.region; n.set(waar, (n.get(waar) ?? 0) + 1); }
     const servers = opsomming([...n].map(([c, k]) => (k > 1 ? `${c} (${k}×)` : c)));
     const rep = b.storage.find((s) => s.purpose === "replica"), bk = b.storage.find((s) => s.purpose === "backup");
-    return `- **${b.title}**: servers in ${servers}${rep ? `; je gegevens in ${store(rep.region)}` : ""}${bk ? `, de back-up in ${store(bk.region)}` : ""}.`;
+    return `- **${b.title}**: ${b.placement.length === 1 ? "één server" : "servers"} in ${servers}${rep ? `; je gegevens in ${store(rep.region)}` : ""}${bk ? `, de back-up in ${store(bk.region)}` : ""}.`;
   });
+}
+
+/** Wat er gebeurt als een server uitvalt; bij een bundel met één server eerlijk zeggen dat de cloud dan even weg is. */
+function beschikbaar(ctx: Ctx) {
+  const een = ctx.cfg.bundles.filter((b) => b.placement.filter((p) => p.kind === "data").length === 1).map((b) => b.title);
+  if (een.length === ctx.cfg.bundles.length) return "Je cloud draait op één server. Valt die uit, dan is je cloud niet bereikbaar tot hij hersteld is. Je gegevens staan ook in de opslag en in een back-up.";
+  return `Je cloud draait op meerdere servers op verschillende plekken, zodat hij blijft werken als er één uitvalt.${een.length ? ` Dat geldt niet voor ${opsomming(een)}: daar is er één server, en valt die uit, dan is je cloud niet bereikbaar tot hij hersteld is. Je gegevens staan dan nog wel in de opslag en in een back-up.` : ""}`;
 }
 
 /** Wie/wat een S3-endpoint is: de aanbieder uit de registry (met plek), of alleen de hostnaam. */
@@ -193,7 +205,12 @@ export function subverwerkers(ctx: Ctx): Subverwerker[] {
   };
   const scw = getAdapter("scaleway")?.owner ?? "Scaleway SAS (Frankrijk)";
   const landen = cloudLanden(ctx);
-  add(scw, `de servers, de opslag en het versturen van mail van je cloud, in een eigen project per klant${landen.length ? ` (in ${opsomming(landen)})` : ""}`);
+  const anderen = serverBedrijven(ctx), ookScw = ctx.cfg.bundles.some((b) => b.placement.some((p) => p.provider === "scaleway"));
+  add(scw, `${ookScw ? "de servers, de opslag" : "de opslag"} en het versturen van mail van je cloud, in een eigen project per klant${landen.length ? ` (in ${opsomming(landen)})` : ""}`);
+  for (const p of anderen) {
+    const waar = [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement).filter((x) => x.provider === p).map((x) => land(x.country || serverPlek(x)?.country || "")).filter(Boolean))];
+    add(getAdapter(p)?.owner ?? p, `servers van je cloud${waar.length ? ` (in ${opsomming(waar)})` : ""}`);
+  }
   if (cfg.hosting) {
     const a = getAdapter(cfg.hosting.provider);
     const r = a?.servers?.regions.find((x) => x.id === cfg.hosting!.region);
@@ -232,6 +249,8 @@ function gegevens(ctx: Ctx) {
   };
 }
 
+const werkdagen = (n: number) => (n === 1 ? "1 werkdag" : `${n} werkdagen`);
+
 const wieWijZijn = (g: ReturnType<typeof gegevens>) => [
   g.naam, ...g.adres, `KvK-nummer: ${g.kvk}`, ...(g.btw ? [`Btw-nummer: ${g.btw}`] : []), `E-mail: ${g.email}`,
   ...(g.telefoon ? [`Telefoon: ${g.telefoon}`] : []), ...(g.website ? [`Website: ${g.website}`] : []),
@@ -239,7 +258,7 @@ const wieWijZijn = (g: ReturnType<typeof gegevens>) => [
 
 /** Een voorbeeldtekst (Nederlands) uit de gegevens van deze Dienst. */
 export function voorbeeld(ctx: Ctx, kind: Soort): string {
-  const g = gegevens(ctx);
+  const g = gegevens(ctx), af = getAfspraken(ctx);
   const subs = subverwerkers(ctx).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   const landen = cloudLanden(ctx);
   const vat = String(ctx.cfg.vatPercent).replace(".", ",");
@@ -258,7 +277,7 @@ ${wieWijZijn(g)}
 
 ## 2. Wat we leveren
 Met een abonnement regelen wij alles wat je cloud nodig heeft en wat geld kost:
-- een eigen project bij Scaleway, alleen voor jou, met de servers, de opslag en het versturen van mail;
+- de servers, de opslag en het versturen van mail, met een eigen project bij Scaleway alleen voor jou;
 - de DNS van je adres, met DNSSEC;
 ${g.openprovider ? "- als je dat kiest: een domeinnaam op jouw naam (registreren of verhuizen);\n" : ""}${g.gratis ? "- als je dat kiest: een gratis adres, zonder eigen domeinnaam;\n" : ""}- een abonnement en facturen die je zelf beheert in de app.
 
@@ -284,15 +303,28 @@ Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Daa
 Je domeinnaam blijft van jou: in de app vraag je een verhuiscode aan om hem naar een andere partij te verhuizen.${g.gratis ? " Een gratis adres neem je met je overdrachtscode mee naar een andere aanbieder." : ""}
 
 ## 6. Bedenktijd
-Ben je consument, dan mag je binnen 14 dagen na je bestelling zonder opgave van reden afzien van je abonnement. Mail ons daarvoor. We betalen je dan terug wat je betaald hebt, min de kosten van wat we al voor je geregeld hebben (bijvoorbeeld een geregistreerde domeinnaam).
+Ben je consument, dan mag je binnen 14 dagen na je bestelling zonder opgave van reden afzien van je abonnement. Dit heet herroepen of ontbinden. Loopt de termijn af op een zaterdag, zondag of feestdag, dan heb je tot en met de eerstvolgende werkdag.
+
+Zo ontbind je de overeenkomst:
+- in de app, onder Abonnement, met de knop **Hier de overeenkomst ontbinden**;
+- zonder app of account, op ${g.dienst}/herroepen;
+- met een mail naar ${g.email}, bijvoorbeeld met de voorbeeldtekst hieronder.
+
+Je krijgt meteen een bevestiging per mail, met de datum en de tijd. Je cloud stopt en we betalen alles terug wat je voor dit abonnement hebt betaald, zonder kosten in te houden. Dat doen we binnen 14 dagen, op dezelfde manier als je hebt betaald.
+
+We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via ons een domeinnaam geregistreerd, dan blijft die van jou: vraag een verhuiscode aan om hem mee te nemen.
+
+**Voorbeeldtekst.** Aan ${g.naam}, ${g.email}: "Ik deel u mee dat ik onze overeenkomst over het Eigen Cloud-abonnement herroep. Besteld op: (datum). Domeinnaam of bestelnummer: (invullen). Naam: (invullen). Adres: (invullen). Datum: (invullen)."
 
 ## 7. Wat we van jou vragen
 - Bewaar je herstelsleutel goed. Zonder die sleutel kan niemand je gegevens terughalen, ook wij niet.
 - Gebruik je cloud niet voor spam, malware of iets anders wat niet mag. Bij misbruik mogen we je cloud opschorten.
 - Zorg dat je e-mailadres klopt en, als je een domeinnaam via ons hebt, de gegevens van de houder.
 
-## 8. Beschikbaarheid en onderhoud
-We doen ons best om alles goed te laten werken. Je cloud draait op meerdere servers op verschillende plekken, zodat hij blijft werken als er één uitvalt. Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
+## 8. Hulp, beschikbaarheid en onderhoud
+Heb je een vraag, stel hem dan in de app onder Hulp of mail ons. Je krijgt binnen ${werkdagen(af.antwoordDagen)} antwoord. Werkt je cloud niet, dan beginnen we binnen ${werkdagen(af.storingDagen)} aan een oplossing en hoor je van ons hoe het staat.
+
+We doen ons best om alles goed te laten werken. ${beschikbaar(ctx)} Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
 
 ## 9. Aansprakelijkheid
 Zijn wij aansprakelijk voor schade, dan hooguit tot het bedrag dat je ons in de 3 maanden daarvoor betaald hebt. Dat geldt niet bij opzet of grove nalatigheid. We zijn niet aansprakelijk als je je gegevens niet meer kunt openen omdat je je herstelsleutel kwijt bent.
@@ -303,7 +335,10 @@ Hoe we met je persoonsgegevens omgaan, staat in onze privacyverklaring: ${g.url(
 ## 11. Wijzigingen
 We kunnen deze voorwaarden wijzigen. Een belangrijke wijziging melden we vooraf in de app. Ben je het er niet mee eens, dan kun je opzeggen voordat de wijziging ingaat.
 
-## 12. Klachten en geschillen
+## 12. Als wij stoppen
+Stoppen we met deze dienst, dan hoor je dat minstens ${af.stopDagen} dagen vooraf, per mail en in de app. Tot die tijd blijft alles werken, en je kunt je cloud meenemen naar een andere aanbieder of naar je eigen accounts. Wat je hebt betaald voor de tijd daarna, krijg je terug.${af.vervanger ? " Vallen wij onverwacht uit, dan neemt een vaste vervanger het beheer over." : ""}
+
+## 13. Klachten en geschillen
 Heb je een klacht, mail ons dan op ${g.email}. Je krijgt binnen 14 dagen antwoord. Op deze voorwaarden is het Nederlandse recht van toepassing. Komen we er samen niet uit, dan kun je naar de bevoegde rechter.
 `;
   }
@@ -324,6 +359,7 @@ Je mail, agenda en foto's staan in je eigen cloud, versleuteld met jouw hoofdsle
 ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres, telefoon, e-mail), als je via ons een domeinnaam registreert of verhuist. Het register van de extensie vraagt daarom (bij .nl: SIDN). We bewaren ze versleuteld, zolang de domeinnaam via ons loopt.\n" : ""}- **Betalingen**: Mollie verwerkt je betaling. Wij bewaren per betaling het bedrag, de datum, de status en de betaalmethode (bijvoorbeeld de laatste cijfers van je rekening). Facturen bewaren we 7 jaar, omdat de wet dat vraagt.
 - **Je adres en je bestelling**: je domeinnaam of gratis adres, je bundel, de uitnodigingscode waarmee je bestelde, en wat we voor je hebben aangemaakt (zoals je project bij Scaleway). Plus een logboek van wat er met je bestelling gebeurt, zoals betaald of klaargezet.
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
+- **Ontbinden binnen de bedenktijd**: je naam, je e-mailadres, het tijdstip en wat we ermee deden. We bewaren dit bij je facturen, 7 jaar, om te laten zien dat we het goed hebben afgehandeld.
 - **Hulpvragen**: wat je ons vraagt en wat we antwoorden.
 - **IP-adres**: alleen even in het geheugen, om te veel pogingen (misbruik) tegen te houden. We slaan het niet op.
 
@@ -352,7 +388,7 @@ Onze dienst gebruikt geen cookies voor reclame of om je te volgen.
 Als we deze verklaring wijzigen, zie je dat aan de datum en het versienummer bovenaan. Een belangrijke wijziging melden we in de app.
 `;
   }
-  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
+  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   return `# Verwerkersovereenkomst
 
 Deze verwerkersovereenkomst hoort bij de algemene voorwaarden van ${g.naam} ("wij", de verwerker). Hij geldt voor iedereen die bij ons een Eigen Cloud-abonnement heeft ("jij", de verwerkingsverantwoordelijke). Door te bestellen ga je ermee akkoord.
@@ -364,7 +400,7 @@ Jij bepaalt wat er in je cloud staat: mail, agenda, contacten, foto's en andere 
 Alles in je cloud is versleuteld met jouw hoofdsleutel. Die wordt op jouw apparaat gemaakt en komt nooit bij ons. Wij kunnen de inhoud dus niet lezen, gebruiken of aan anderen geven. Onze medewerkers zien alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, het aantal gebruikers en servers, en wat hij kost.
 
 ## 3. Waar de gegevens staan
-Je cloud draait bij Scaleway, in een eigen project alleen voor jou${landen.length ? `, in ${opsomming(landen)}` : ""}:
+Je gegevens staan in een eigen project bij Scaleway, alleen voor jou${serverBedrijven(ctx).length ? `. Servers van je cloud staan ook bij ${opsomming(serverBedrijven(ctx).map((p) => getAdapter(p)?.owner ?? p))}` : ""}${landen.length ? `. Alles staat in ${opsomming(landen)}` : ""}:
 ${plekken(ctx).join("\n")}
 
 Je gegevens gaan niet naar landen buiten de Europese Economische Ruimte.
@@ -377,7 +413,7 @@ Willen we een nieuwe subverwerker inschakelen, dan melden we dat minstens 30 dag
 
 ## 5. Beveiliging
 - Elke klant heeft een eigen project bij Scaleway, met een sleutel die alleen in dat project werkt.
-- Je cloud draait op meerdere servers op verschillende plekken. Er zijn versleutelde back-ups die 30 dagen niet te wissen zijn.
+- ${beschikbaar(ctx)} Er zijn versleutelde back-ups die 30 dagen niet te wissen zijn.
 - De sleutels die wij voor je bewaren staan versleuteld opgeslagen (AES-256-GCM).
 - Medewerkers loggen in met een code per mail én hun vingerafdruk of een authenticator-app. Elke handeling in het beheer komt in een logboek.
 

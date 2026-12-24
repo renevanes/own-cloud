@@ -14,7 +14,6 @@
  "Eigen Cloud {0} — {1}": "Eigen Cloud {0} — {1}",
  "Achterstallige betaling {0}": "Overdue payment {0}",
  "Factuur {0}": "Invoice {0}",
- "Hallo,\n\nWe hebben je betaling van {0} voor {1} ontvangen. Dank je wel!\n\nDe factuur ({2}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nWe have received your payment of {0} for {1}. Thank you!\n\nThe invoice ({2}) is ready for you in the app, under Subscription. You can view and print it there.\n\nKind regards,\nEigen Cloud Service",
  "KvK {0}": "Chamber of Commerce (KvK) {0}",
  "Btw-nummer {0}": "VAT number {0}",
  "Bedrijfsgegevens ontbreken (stel BROKER_COMPANY_* in)": "Company details are missing (set BROKER_COMPANY_*)",
@@ -31,5 +30,7 @@
  "creditcard": "credit card",
  "overboeking": "bank transfer",
  "Betaald op {0} via {1}. Je hoeft niets meer te betalen.": "Paid on {0} via {1}. You do not need to pay anything else.",
- "Betaald op {0}. Je hoeft niets meer te betalen.": "Paid on {0}. You do not need to pay anything else."
+ "Betaald op {0}. Je hoeft niets meer te betalen.": "Paid on {0}. You do not need to pay anything else.",
+ "Vragen over je factuur? Stel ze in de app, onder Hulp vragen.": "Questions about your invoice? Ask them in the app, under Ask for help.",
+ "Hallo,\n\nWe hebben je betaling van {0} voor {1} ontvangen. Dank je wel!\n\nDe factuur ({2}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\n{3}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nWe have received your payment of {0} for {1}. Thank you!\n\nThe invoice ({2}) is ready for you in the app, under Subscription. You can view and print it there.\n\n{3}\n\nKind regards,\nEigen Cloud Service"
 }

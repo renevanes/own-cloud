@@ -772,6 +772,8 @@ public final class ConsoleApi {
             case "POST /api/dienst/cancel":
             case "POST /api/dienst/resume":
                 return ok(Extras.dienstAction(base, c, p.substring("/api/dienst/".length())));
+            case "POST /api/dienst/herroepen":
+                return ok(Extras.dienstHerroepen(base, c, Json.str(b, "naam") == null ? "" : Json.str(b, "naam")));
             case "GET /api/dienst/authcode":
                 return ok(Extras.dienstAuthcode(base, c));
             case "GET /api/dienst/invoice": {

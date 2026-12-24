@@ -72,7 +72,7 @@ export interface ClusterInfo {
   wantWitness: number;
   autoHeal: boolean;
   unreachable: string[];
-  update?: { current?: string; window?: [number, number]; available: string | null; mode: string; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string } | null; running: boolean; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
@@ -351,7 +351,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     else if (u.running) checks.push({ ...base, status: "ok", detail: `Wordt nu bijgewerkt naar ${u.available ?? "de nieuwste versie"}` });
     else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? `; wordt automatisch geïnstalleerd${u.window && u.window[1] - u.window[0] < 24 ? ` tussen ${u.window[0]}:00 en ${u.window[1]}:00` : ", binnen een paar minuten"}` : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });
-    else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
+    else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : u.rustig ? `Je cloud draait versie ${u.current}. Een nieuwe versie komt vanzelf zodra die een week goed draait.` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
   }
   checks.push(...(cluster.costs ?? []));
   return checks;

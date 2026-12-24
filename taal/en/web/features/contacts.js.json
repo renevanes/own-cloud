@@ -8,5 +8,21 @@
  "Dit contact bestaat niet meer.": "This contact no longer exists.",
  "Contact {0} verwijderen?": "Delete contact {0}?",
  "\"contact-{0}-{1}\"": "\"contact-{0}-{1}\"",
- "{0} van {1}": "{0} of {1}"
+ "{0} van {1}": "{0} of {1}",
+ "Thuis": "Home",
+ "Werk": "Work",
+ "Mobiel": "Mobile",
+ "Straat en nummer": "Street and number",
+ "Nog een mailadres": "Another email address",
+ "Nog een nummer": "Another number",
+ "Verjaardag, adres en notitie": "Birthday, address and note",
+ "Verjaardag": "Birthday",
+ "Jaar": "Year",
+ "Jaar, mag leeg blijven": "Year, can stay empty",
+ "Nog een adres": "Another address",
+ "Mailen": "Email",
+ "Bellen": "Call",
+ "Vul bij de verjaardag een dag en een maand in. Het jaar mag leeg blijven.": "Enter a day and a month for the birthday. The year can stay empty.",
+ "Soort mailadres": "Type of email address",
+ "Soort nummer": "Type of number"
 }

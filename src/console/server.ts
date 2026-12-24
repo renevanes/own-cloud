@@ -870,6 +870,9 @@ export async function buildConsole() {
         try { return await extras.dienstAction(cfg(), action); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
       });
     }
+    s.post<{ Body: { naam?: string } }>("/api/dienst/herroepen", async (req, reply) => {
+      try { return await extras.dienstHerroepen(cfg(), req.body?.naam ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
     s.get("/api/dienst/authcode", async (_req, reply) => {
       try { return await extras.dienstAuthcode(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });

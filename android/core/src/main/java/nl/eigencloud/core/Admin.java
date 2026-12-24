@@ -291,7 +291,7 @@ public final class Admin {
         if (storeCfgs.isEmpty()) throw new IOException("Geen opslag ingesteld");
         ObjectStore store = startStore(storeCfgs, nodeId);
         String key = "bootstrap/" + nodeId + ".enc";
-        CloudInit.Options ud = CloudInit.imageUrls(store, new CloudInit.Options(nodeId, "data", store.presignGet(key, 7200), token));
+        CloudInit.Options ud = CloudInit.imageUrls(store, CloudInit.rustig(c, opts.initialSettings, new CloudInit.Options(nodeId, "data", store.presignGet(key, 7200), token)));
         Provider.ServerInfo info = prov.create(new Provider.CreateSpec(Json.jsString(c.get("cluster")), nodeId, "data", opts.region, opts.size, CloudInit.userData(c, ud)));
 
         Map<String, Object> nodeCfg = Json.copy(c);

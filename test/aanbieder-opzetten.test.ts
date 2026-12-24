@@ -317,7 +317,7 @@ test("aanbieder worden: van bedrijfsgegevens tot een draaiende Dienst, vervangen
     const { restoreIfEmpty } = await import("../src/broker/backup.js");
     const restored = await restoreIfEmpty(e);
     const cfg = loadConfig(e);
-    const b = await createBroker(cfg);
+    const b = await createBroker(cfg, { zonderSlot: true });
     await b.app.listen({ port: cfg.port, host: "127.0.0.1" });
     brokers.push(b);
     aanbieder.aanbiederNet.reach = () => `http://127.0.0.1:${cfg.port}`;

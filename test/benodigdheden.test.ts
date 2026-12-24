@@ -327,7 +327,7 @@ test("De Dienst: kan de server bij Openprovider? (alleen met het beheertoken)", 
   const broker = await createBroker(loadConfig({
     BROKER_DATA_DIR: dir, BROKER_SECRET: SECRET, BROKER_PUBLIC_URL: "http://127.0.0.1:1",
     OPENPROVIDER_USERNAME: "vanes", OPENPROVIDER_PASSWORD: "geheim", OPENPROVIDER_URL: `${f.base}/op`, BROKER_LIST_URL: "uit",
-  }));
+  }), { zonderSlot: true });
   t.after(async () => { await broker.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const get = async (auth?: string) => { const r = await broker.app.inject({ method: "GET", url: "/v1/status/check/openprovider", headers: auth ? { authorization: auth } : {} }); return { status: r.statusCode, json: r.json() }; };
   assert.equal((await get()).status, 401);
