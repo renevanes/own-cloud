@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.113",
+    "date": "2026-12-24",
+    "changes": [
+      "Je kunt nu een reserve aanzetten: een tweede server die alles bijhoudt en het vanzelf overneemt als je hoofdcloud uitvalt"
+    ]
+  },
+  {
     "version": "1.112",
     "date": "2026-12-24",
     "changes": [
