@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shared/zwevend.css">
   <link rel="stylesheet" href="shared/opstellen.css">
+  <link rel="stylesheet" href="shared/ruimte.css">
   <link rel="stylesheet" href="shared/lezen.css">
 </head>
 <body>
@@ -205,10 +206,10 @@
     <main id="tab-taken" class="tab" hidden>
       <div class="files-head">
         <h2>Taken</h2>
+        <select id="taskView" aria-label="Welke taken"></select>
         <button type="button" id="taskListEdit" class="ghost icoonknop" aria-label="Lijst wijzigen" hidden><i data-icoon="schrijf"></i></button>
         <button type="button" id="taskListNew" class="ghost" aria-label="Nieuwe lijst"><i data-icoon="plus"></i>Lijst</button>
       </div>
-      <div class="files-tools"><select id="taskView" aria-label="Welke taken"></select></div>
       <form id="taskForm" class="taak-nieuw"><input name="titel" maxlength="500" placeholder="Nieuwe taak" aria-label="Nieuwe taak" autocomplete="off" enterkeyhint="done">
         <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <ul id="taskList" class="file-list taken"></ul>
@@ -575,7 +576,7 @@
     </form>
   </dialog>
 
-  <dialog id="eventDlg" class="dlg">
+  <dialog id="eventDlg" class="dlg vol">
     <form id="eventForm" method="dialog">
       <h3 id="eventDlgTitle">Afspraak</h3>
       <input name="title" placeholder="Titel" required>
@@ -607,9 +608,9 @@
     <div class="viewer-bar">
       <button id="pvPrev" class="ghost icoonknop" aria-label="Vorige foto"><i data-icoon="links"></i></button><span id="pvInfo" class="grow"></span>
       <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><button id="pvAlbum" class="ghost icoonknop" aria-label="In een album zetten"><i data-icoon="map-in"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>
-      <button id="pvNext" class="ghost icoonknop" aria-label="Volgende foto"><i data-icoon="rechts"></i></button><button id="pvClose" class="ghost icoonknop" aria-label="Sluiten"><i data-icoon="sluit"></i></button>
+      <button type="button" id="pvGegevens" class="ghost icoonknop" aria-label="Gegevens van de foto" aria-controls="photoAnnotations" aria-expanded="false"><i data-icoon="info"></i></button><button id="pvNext" class="ghost icoonknop" aria-label="Volgende foto"><i data-icoon="rechts"></i></button><button id="pvClose" class="ghost icoonknop" aria-label="Sluiten"><i data-icoon="sluit"></i></button>
     </div>
-    <div id="pvMedia" class="viewer-media"></div>
+    <div id="pvMedia" class="viewer-media" tabindex="-1" autofocus></div>
     <div id="photoAnnotations" class="photo-annotations"></div>
   </dialog>
 
