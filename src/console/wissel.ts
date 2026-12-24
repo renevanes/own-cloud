@@ -10,18 +10,19 @@
  * uitgezet, dan gaat het niet door. Elke stap kan opnieuw; "naar X" terwijl je cloud al bij X draait, doet niets.
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
+import crypto from "node:crypto";
 import { resolve4 } from "node:dns/promises";
 import { sleep } from "../cluster/adapters/http.js";
 import { ScalewayProvider } from "../cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { getAdapter } from "../cluster/adapters.js";
-import { adminProof, BACKUP_ROUTE, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
+import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { scw, scwProject } from "./extras.js";
-import { EXTRA, SLEUTEL, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
@@ -117,6 +118,44 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       stap(`Je server heeft nu ${maat.label} en je cloud draait weer`);
       return { domein, draait: true, ip: oudIp! };
     }
+    if (actie === "tweede-opslag") {
+      if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      const bucket = TWEEDE_BUCKET + crypto.createHmac("sha256", Buffer.from(masterKey, "hex")).update("tweede-opslag").digest("hex").slice(0, 12);
+      const beheer = tweedeConfig(o, bucket);
+      for (const s of await prepareStore(beheer)) {
+        if (s.ok) continue;
+        if (!/^(Versiebeheer|Onveranderbaar)/.test(s.label)) throw new Error("De opslag bij Scaleway in Parijs werkt niet; er is niets veranderd");
+        o.log(`! ${s.label}: niet gelukt; de opslag werkt wel`);
+      }
+      // Dezelfde sleutel als de opslag in Amsterdam: die kan lezen en toevoegen, niet wissen.
+      const tweede: StoreConfig = { ...beheer, accessKey: extra.accessKey, secretKey: extra.secretKey };
+      if (!(await sleutelWerkt(tweede, wacht, 24))) throw new Error("De sleutel van je cloud werkt niet bij de opslag in Parijs; er is niets veranderd");
+      await makeStore(tweede).put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+      c.stores = [...c.stores.filter((s) => s.name !== TWEEDE), tweede];
+      stap("Opslag klaargezet bij Scaleway in Parijs");
+      const koppel = () => vraag(oudIp!, host, BACKUP_ROUTE, { store: tweede, proof: adminProof(masterKey, tweede) });
+      let a: Antwoord | null = await koppel();
+      if (a.status !== 200) throw new Error(`Koppelen lukte niet (${a.status}). Probeer het over een paar minuten opnieuw.`);
+      const oude = c.stores.filter((s) => s.name !== EXTRA && s.name !== TWEEDE);
+      const eind = Date.now() + (o.maxWachtMs ?? 45 * 60_000);
+      const wachten = async (klaar: () => Promise<boolean>) => {
+        while (!(await klaar().catch(() => false))) {
+          if (Date.now() > eind) throw new Error("Het kopiëren loopt nog; je cloud gaat vanzelf door. Kies later opnieuw 'tweede-opslag'.");
+          await sleep(wacht);
+        }
+      };
+      if (!oude.length) await wachten(async () => (a = await koppel()).status === 200 && !!a.json?.complete);
+      // Eerst moet alles op twee plekken bij Scaleway staan; je cloud weigert het anders zelf.
+      for (const s of oude) await wachten(async () => {
+        const r = await vraag(oudIp!, host, BACKUP_ROUTE, { weg: s.name, proof: adminProof(masterKey, { weg: s.name }) });
+        return r.status === 200 && !!r.json?.ok;
+      });
+      c.stores = [extra, tweede];
+      if ((await saveAdminCopy(c)) < 2) throw new Error("De gegevens van je cloud konden niet in beide opslagplaatsen worden bewaard. Kies opnieuw 'tweede-opslag'.");
+      stap("Alles staat in Amsterdam en in Parijs");
+      if (oude.length) stap("Je cloud gebruikt de opslag bij UpCloud niet meer; daar is niets gewist");
+      return { domein, draait: true, ip: oudIp! };
+    }
     throw new Error(`Je cloud draait nu bij Scaleway; '${actie}' werkt alleen bij UpCloud. Er is niets veranderd.`);
   }
 
@@ -207,7 +246,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
 
   /** De opslag bij Scaleway, en die bij UpCloud als hij werkt. Ga je naar UpCloud en is hij er niet meer, dan komt er een nieuwe. */
   async function opslagplaatsen(): Promise<StoreConfig[]> {
-    const up = c.stores.filter((s) => s.name !== EXTRA), werkt: StoreConfig[] = [];
+    const up = c.stores.filter((s) => s.name !== EXTRA && s.name !== TWEEDE), werkt: StoreConfig[] = [];
     for (const s of up) if (await sleutelWerkt(s, wacht, 3)) werkt.push(s);
     if (!werkt.length && naar === "upcloud") {
       const opslag = new UpCloudOpslag(upVelden, wacht), bucket = `${CLUSTER}-gegevens`;
@@ -217,10 +256,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       const s: StoreConfig = { name: `upcloud-${p.regio}`, type: "s3", purpose: "replica", country: p.land, endpoint: (o.opslagUrl ?? ((a) => `https://${a}`))(p.adres), region: p.regio, bucket, ...(await opslag.nieuweSleutel(p.uuid, "cloud")) };
       if (!(await sleutelWerkt(s, wacht, 24))) throw new Error("De nieuwe opslag bij UpCloud werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.");
       werkt.push(s);
-    } else if (!werkt.length) {
+    } else if (up.length && !werkt.length) {
       if (alAan) throw new Error("De opslag bij UpCloud antwoordt niet, terwijl je cloud nog draait; er is niets veranderd. Probeer het later opnieuw.");
       o.log("! De opslag bij UpCloud antwoordt niet; je cloud gaat verder met alleen de opslag bij Scaleway");
     }
-    return [...werkt, extra];
+    return [...werkt, extra, ...c.stores.filter((s) => s.name === TWEEDE)];
   }
 }

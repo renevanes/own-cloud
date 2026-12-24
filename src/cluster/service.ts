@@ -327,6 +327,34 @@ export class ClusterService {
     const files = this.blobQueueLength();
     return { ok: true, lag, files, complete: lag === 0 && files === 0 && !this.fetchQueue.size && !this.toCheck.has(store.name) };
   }
+
+  /**
+   * Een opslagplaats niet meer gebruiken. Er wordt niets gewist, en het kan alleen als alles al in minstens twee andere staat.
+   */
+  async unlinkStore(name: string) {
+    if (!this.raft.isLeader() || !this.db) throw new Error("Even geduld: het cluster wisselt van leider");
+    if (!this.cfg.stores.some((s) => s.name === name)) return { ok: true };
+    // Een bestand telt pas als het in álle opslag staat; de lijst met wachtende bestanden is dus streng genoeg.
+    const vol = this.cfg.stores.filter((s) => s.name !== name && !this.toCheck.has(s.name) && (this.storeProgress.get(s.name) ?? 0) >= lastSeq(this.db!));
+    const bestanden = this.blobQueueLength() ? await this.blobsElders(name) : true;
+    if (vol.length < 2 || !bestanden || this.fetchQueue.size) return { ok: false };
+    this.db.prepare("INSERT INTO settings (key, value) VALUES ('admin_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(JSON.stringify({ v: Math.max(Date.now(), this.adminV + 1), stores: this.cfg.stores.filter((s) => s.name !== name), providers: this.cfg.providers, dns: this.cfg.dns }));
+    await this.applyAdminConfig();
+    this.manifestDirty = true;
+    this.event("config", "Een opslagplaats wordt niet meer gebruikt");
+    return { ok: true };
+  }
+  /** Staan de wachtende bestanden in alle opslag behalve `name`? Dan wachten ze alleen nog op die ene. */
+  private async blobsElders(name: string) {
+    const rels = (this.db!.prepare("SELECT rel FROM blob_queue LIMIT 201").all() as { rel: string }[]).map((r) => r.rel);
+    if (rels.length > 200) return false;
+    try {
+      for (const s of this.stores) if (s.name !== name) for (const rel of rels) if (!(await s.head(`blobs/${rel}`))) return false;
+      return true;
+    } catch { return false; }
+  }
+
   /** Neemt opslag/aanbieders/DNS uit de (gerepliceerde) beheerconfiguratie over. Draait op elke data-node. */
   async applyAdminConfig() {
     // Wakker worden na overstappen: tot de leider de nieuwe configuratie heeft vastgelegd, geldt die uit het opstarten.
