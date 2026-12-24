@@ -5,6 +5,7 @@ import { phoneScreen } from "./fold.js";
 import { createDelen } from "./delen.js";
 import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
+import { createVersies } from "./versies.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline }) {
@@ -71,6 +72,7 @@ export function createBestanden({ api, esc, me, offline }) {
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
   const share = createDelen({ api, esc, me, dialog, open, changed: () => load() });
+  const versies = createVersies({ api, esc, dialog, open, changed: () => { closeViewer(); load(); } });
   /** Een vraag met één tekstveld. `save` mag een fout geven; die komt onder het veld te staan. */
   function ask(title, label, value, button, save) {
     open(`<form><h3>${esc(title)}</h3><label>${esc(label)}<input name="v" required maxlength="200" autocomplete="off" value="${esc(value)}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">${esc(button)}</button></div></form>`);
@@ -83,15 +85,16 @@ export function createBestanden({ api, esc, me, offline }) {
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
       <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
-        f.isMap ? "" : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
+        f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
         if (a === "rename") return ask("Naam wijzigen", "Nieuwe naam", f.naam, "Opslaan", (naam) => api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { naam } }));
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share(f);
+        if (a === "versions") return versies(f);
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
         if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }

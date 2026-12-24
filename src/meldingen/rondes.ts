@@ -2,7 +2,7 @@
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
-import { calendarAccessSql } from "../sharing.js";
+import { calendarAccessSql, takenAccessSql } from "../sharing.js";
 import { listUsers, OWNER_ID, storageLimit, storageUsage } from "../users.js";
 import type { Check, Status } from "../health.js";
 import { afgehandeld, blocked, KEEP_MS, MAX_ROWS, meld, OPEN_SQL } from "./index.js";
@@ -51,7 +51,7 @@ export function dagOverzicht(userId: number, i: Instellingen, now: number, taal 
   const wand = wandDag(now, i.tz), van = wallToUtc(wand, i.tz), tot = wallToUtc(wand + DAY, i.tz), dag = new Date(wand).toISOString().slice(0, 10);
   const rijen = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND e.start < ? AND (e.rrule IS NOT NULL OR e.end > ?)`).all(userId, userId, tot + DAY, van - DAY) as EventRow[];
   const items = rijen.flatMap((e) => (e.all_day ? expand(e, wand, wand + DAY) : expand(e, Math.max(van, now), tot))).sort((a, b) => b.all_day - a.all_day || a.occurrence_start - b.occurrence_start);
-  const taken = db.prepare("SELECT title FROM tasks WHERE user_id = ? AND due <= ? AND done_at IS NULL AND deleted_at IS NULL ORDER BY due, id").pluck().all(userId, dag) as string[];
+  const taken = db.prepare(`SELECT title FROM tasks t WHERE ${takenAccessSql("t", true)} AND due <= ? AND done_at IS NULL AND deleted_at IS NULL ORDER BY due, id`).pluck().all(userId, userId, dag) as string[];
   if (!items.length && !taken.length) return null;
   const klok = (ms: number) => new Date(ms).toLocaleTimeString(streek(taal), { hour: "numeric", minute: "2-digit", timeZone: i.tz });
   const regels = [...items.map((e) => (e.all_day ? e.title : `${klok(e.occurrence_start)} ${e.title}`)), ...taken];

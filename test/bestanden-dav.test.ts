@@ -53,7 +53,8 @@ test("bewaren, bladeren, verplaatsen, kopiëren en weggooien vanaf de computer",
   await status(201, "PUT", "Werk/~tmp1", { body: "derde" }); await status(204, "MOVE", "Werk/~tmp1", to("Werk/verslag%20%C3%A9%C3%A9n%25.txt"));
   assert.equal((await dav("GET", "Werk/verslag%20%C3%A9%C3%A9n%25.txt")).text, "derde"); assert.deepEqual(await names("Werk/"), ["verslag één%.txt"]);
   assert.equal(db.prepare("SELECT id FROM files WHERE name='verslag één%.txt' AND deleted_at IS NULL").pluck().get(), id);
-  assert.equal(fs.readdirSync(path.join(process.env.DATA_DIR!, "files")).flatMap((d) => fs.readdirSync(path.join(process.env.DATA_DIR!, "files", d))).length, 1, "oude versies blijven niet liggen");
+  assert.equal(fs.readdirSync(path.join(process.env.DATA_DIR!, "files")).flatMap((d) => fs.readdirSync(path.join(process.env.DATA_DIR!, "files", d))).length, 3, "de twee vorige versies blijven bewaard");
+  assert.equal(db.prepare("SELECT COUNT(*) FROM file_versions WHERE file_id=?").pluck().get(id), 2);
 
   await status(201, "COPY", "Werk", to("Kopie")); assert.deepEqual(await names("Kopie/"), ["verslag één%.txt"]); await status(412, "COPY", "Werk", to("Kopie", { overwrite: "F" }));
   await status(409, "MOVE", "Werk", to("Werk/Binnen")); await status(502, "MOVE", "Werk", { headers: { destination: "http://elders.test/dav/files/x" } });

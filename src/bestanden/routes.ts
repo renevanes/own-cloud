@@ -10,6 +10,7 @@ import { sendFileRange } from "../photos/routes.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, TRASH_DAYS, uploadDir, viewType, type FileRow } from "./store.js";
+import { stuurMap } from "./zip.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
 type Sort = keyof typeof SORT;
@@ -92,6 +93,13 @@ export function bestandenRoutes(app: FastifyInstance) {
     const f = allowed(req, req.params.id).file;
     if (f.is_folder) throw fail(400, "Een map kun je niet openen als bestand");
     return sendContent(req, reply, f, !!req.query.download);
+  });
+
+  /** Een hele map als zipbestand. */
+  app.get<{ Params: { id: string } }>("/api/bestanden/:id/zip", async (req, reply) => {
+    const f = allowed(req, req.params.id).file;
+    if (!f.is_folder) throw fail(400, "Dit is geen map");
+    return stuurMap(reply, f, "zip");
   });
 
   app.post<{ Body: { naam: string; map?: number | null; hergebruik?: boolean } }>("/api/bestanden/map", {

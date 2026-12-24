@@ -11,5 +11,7 @@
  "Je hebt te veel notities. Verwijder eerst wat oude notities.": "You have too many notes. Delete some old notes first.",
  "Haal eerst de nieuwste versie op": "Fetch the newest version first",
  "Deze notitie is intussen ergens anders gewijzigd": "This note was changed somewhere else in the meantime",
- "Deze notitie ligt in de prullenbak": "This note is in the bin"
+ "Deze notitie ligt in de prullenbak": "This note is in the bin",
+ "Alleen de eigenaar kan deze lijst wijzigen": "Only the owner can change this list",
+ "Alleen de eigenaar van deze notitie kan dit": "Only the owner of this note can do this"
 }
