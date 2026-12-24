@@ -9,7 +9,7 @@ import android.content.Context;
  */
 public final class Kern {
     /** Versie van de kern: hoofd.minor.patch. Hoofd omhoog = een app moet iets aanpassen. */
-    public static final String VERSIE = "2.9.0";
+    public static final String VERSIE = "2.10.0";
 
     private static volatile String naam;
 

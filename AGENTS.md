@@ -75,7 +75,7 @@ en `kern/OVERSTAPPEN.md`.
   `git clone --depth=1 https://github.com/renevanes/renes-tools /tmp/tools && python3 /tmp/tools/kern/hulp/kopie.py maak .`
   Lees bij een nieuwe kopie `kern/WIJZIGINGEN.md` vanaf de oude versie.
 - De app bouwt `kern/java` mee (`android/app/build.gradle`, `android/compile-check.sh`); het contract vult
-  `android/app/.../App.java` in. Stand (23-12-2026, kern 2.9.0): logboek, draden en `Download` (de nieuwe app ophalen
+  `android/app/.../App.java` in. Stand (24-12-2026, kern 2.10.0): logboek, draden en `Download` (de nieuwe app ophalen
   en na een onderbreking verdergaan, via `AppDownload.java`). Bijwerken loopt nog via de eigen
   `Updater` (GitHub, ghcr.io, eigen cloud); de kern-updater, `WachtzinKluis` en de interface-scripts van de kern worden
   nog niet gebruikt. Waarom niet, en wat daarvoor eerst in de kern moet: het verslag van 21-12-2026

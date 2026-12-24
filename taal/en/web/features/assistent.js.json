@@ -43,7 +43,6 @@
  ", past het best": ", best fit",
  "Te groot voor het geheugen.": "Too large for the memory.",
  "Alleen via wifi ophalen": "Only download on Wi-Fi",
- "Je server heeft {0} GB geheugen. Er staat één model tegelijk op. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.": "Your server has {0} GB of memory. It holds one model at a time. Everyone in your cloud can use it, with only their own data.",
  "Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.": "Your own AI. Questions and answers do not go to any AI service and are not kept.",
  "Wat hij mag lezen": "What it may read",
  "Hoe hij antwoordt": "How it answers",
@@ -57,5 +56,11 @@
  "Aan": "On",
  "Waar zet ik meldingen uit?": "Where do I turn off notifications?",
  "Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.": "Ask about your mail, calendar, files and photos, or about how the app works. The language model runs on your own server or phone. Your questions never go to an AI service.",
- "{0} van {1}": "{0} of {1}"
+ "{0} van {1}": "{0} of {1}",
+ "Nieuwer model voor je cloud": "Newer model for your cloud",
+ "Nieuwer model voor deze telefoon": "Newer model for this phone",
+ "{0}. Je huidige model blijft werken tot het nieuwe klaarstaat.": "{0}. Your current model keeps working until the new one is ready.",
+ "Toch dit model houden": "Keep this model after all",
+ ", in gebruik tot het nieuwe klaarstaat": ", in use until the new one is ready",
+ "Je server heeft {0} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.": "Your server has {0} GB of memory. If you choose another model, the old one keeps working until the new one is ready. Everyone in your cloud can use it, with only their own data."
 }

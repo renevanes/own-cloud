@@ -1,5 +1,15 @@
 # Wijzigingen van de kern
 
+## 2.10.0 (24-12-2026)
+- Eén lijst met AI-modellen voor alle apps (keuze van Rene, 24-12-2026: niet dubbel bijhouden): `ai-modellen.json` (repository,
+  vaste commit, bestand, grootte, SHA-256 en welk model een ouder vervangt) en `hulp/ai_modellen.py` (klopt de lijst, en
+  wekelijks: is er iets nieuwers op Hugging Face; kwam uit `onderhoud-controle.py` van Tools). Naam, uitleg, id en geheugen
+  blijven van de app. Alleen toevoegingen: het contract blijft.
+
+## 2.9.1 (24-12-2026)
+- `LijstPagina.grootte` onthoudt de uitkomst zolang de bewaarde interface-instellingen niet veranderen: die (tot honderden
+  kB JSON) werden bij elke weergave van een lijst in Java opnieuw ontleed. Gedrag gelijk.
+
 ## 2.9.0 (23-12-2026)
 - Downloads gaan verder waar ze gebleven waren (keuze van Rene: één gedeelde downloader voor updates en AI-modellen).
   Nieuw: `Download.haal(url, deel, grootte, max, stap, stop)` (Range, een paar keer opnieuw bij een haperende verbinding,

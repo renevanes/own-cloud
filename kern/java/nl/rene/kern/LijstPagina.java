@@ -37,9 +37,20 @@ public final class LijstPagina {
         return STD;
     }
 
+    /**
+     * Rijen per pagina. De bewaarde interface-instellingen zijn tot honderden kB JSON en dit wordt bij elke weergave
+     * gevraagd (elke zoekletter in een lijst van Java): zolang Android dezelfde tekst teruggeeft (hetzelfde object, de
+     * instellingen veranderden niet), de vorige uitkomst.
+     */
     public static int grootte(Context c) {
-        return grootteUit(c.getSharedPreferences("webstore", Context.MODE_PRIVATE).getString("all", ""));
+        String s = c.getSharedPreferences("webstore", Context.MODE_PRIVATE).getString("all", "");
+        Object[] w = laatst;
+        if (w != null && w[0] == s) return (Integer) w[1];
+        int n = grootteUit(s);
+        laatst = new Object[]{s, n};
+        return n;
     }
+    private static volatile Object[] laatst;
 
     public static int paginas(int totaal, int g) { return Math.max(1, (Math.max(0, totaal) + g - 1) / g); }
 

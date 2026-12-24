@@ -26,7 +26,14 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   // ───────── Waar kan hij nadenken? ─────────
   const telefoon = () => { try { return JSON.parse(app?.aiInfo() ?? "null"); } catch { return null; } };
   const telModel = (t = telefoon()) => t?.kan ? t.modellen.find((m) => m.id === t.gekozen && m.stand === "klaar") ?? t.modellen.find((m) => m.stand === "klaar") : null;
-  const cloudKlaar = () => st.cloud?.cloud.stand === "klaar";
+  const cloudKlaar = () => st.cloud?.cloud.stand === "klaar" || !!st.cloud?.cloud.gebruikt;
+  /** Is er een nieuwer model dan wat er nu antwoordt, en is dat nog niet gekozen? */
+  const opvolger = (lijst, m) => lijst?.find((x) => x.id === m?.opvolger && (x.stand ?? "uit") === "uit");
+  function nieuwer() {
+    const t = telefoon(), c = st.cloud, oud = c?.eigenaar && c.cloud.stand === "klaar" && c.modellen.find((x) => x.id === c.cloud.model.id);
+    return [["telefoon", opvolger(t?.modellen, telModel(t))], ["cloud", opvolger(c?.modellen, oud)]].filter(([, m]) => m)
+      .map(([waar, m]) => `<div class="ai-kaart"><p><b>${waar === "cloud" ? "Nieuwer model voor je cloud" : "Nieuwer model voor deze telefoon"}</b><br><small class="muted">${esc(m.versie)}. Je huidige model blijft werken tot het nieuwe klaarstaat.</small></p><div class="row-actions"><button type="button" class="ghost" data-haal="${waar}" data-model="${esc(m.id)}">Ophalen (${bytes(m.grootte)})</button></div></div>`).join("");
+  }
   const plekken = () => [...(telModel() ? ["telefoon"] : []), ...(cloudKlaar() ? ["cloud"] : [])];
   /** Jouw keuze; anders de telefoon als daar een model staat, want die hoeft niets te delen met je mail en is meestal sneller. */
   const plek = () => { const p = plekken(), wil = localStorage.getItem(BEWAAR); return p.includes(wil) ? wil : p[0] ?? null; };
@@ -41,7 +48,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
 
   function begin() {
     const t = telefoon(), c = st.cloud;
-    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}${nieuwer()}</div>`;
     const m = t?.kan && t.modellen.find((x) => x.id === t.aanrader), s = c?.eigenaar && c.modellen.find((x) => x.id === c.aanrader), loopt = [
       ...(t?.modellen ?? []).filter((x) => ["ophalen", "controle", "wacht"].includes(x.stand)).map((x) => voortgang(NAAM.telefoon, x.deel, telTekst(x))),
       ...(c?.cloud.stand === "ophalen" ? [voortgang(NAAM.cloud, c.cloud.deel, cloudTekst(c.cloud))] : [])];
@@ -168,7 +175,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     const d = b.dataset, nr = Number(d.doe ?? d.pas ?? d.toch), item = st.beurten[nr];
     try {
       if (d.vraag) vraag(d.vraag);
-      else if (d.haal) await haal(d.haal);
+      else if (d.haal) await haal(d.haal, d.model);
       else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; await verlaat(); if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) await wijsAan(r); }
       else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
       else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
@@ -197,11 +204,14 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   function volg() { clearTimeout(timer); if (!bezigMetOphalen() || (!zichtbaar() && !inBeeld())) return; timer = setTimeout(async () => { await laad(); ververs(); }, 2500); }
   window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "aiModel") ververs(); });
 
+  /** Een model met een opvolger verdwijnt uit de lijst, behalve als je het nog hebt of koos. */
+  const teKiezen = (lijst, gekozen) => lijst.filter((m) => !m.opvolger || m.id === gekozen || (m.stand ?? "uit") !== "uit");
+  /** `tijdelijk`: het vorige model, dat antwoordt tot het nieuwe klaarstaat. */
   function modelRegel(m, waar, gekozen) {
     const actief = m.stand === "klaar", loopt = ["ophalen", "controle", "wacht"].includes(m.stand);
-    const doen = loopt ? `<button type="button" class="ghost" data-weg="${waar}:${m.id}">Stoppen</button>` : actief ? `${gekozen ? "" : `<button type="button" class="primary" data-kies="${waar}:${m.id}">Gebruiken</button>`}<button type="button" class="ghost danger" data-weg="${waar}:${m.id}">Verwijderen</button>`
+    const doen = loopt ? `<button type="button" class="ghost" data-weg="${waar}:${m.id}">Stoppen</button>` : m.tijdelijk ? `<button type="button" class="ghost" data-kies="${waar}:${m.id}">Toch dit model houden</button>` : actief ? `${gekozen ? "" : `<button type="button" class="primary" data-kies="${waar}:${m.id}">Gebruiken</button>`}<button type="button" class="ghost danger" data-weg="${waar}:${m.id}">Verwijderen</button>`
       : m.past ? `<button type="button" class="ghost" data-kies="${waar}:${m.id}">${m.stand === "fout" ? "Opnieuw proberen" : `Ophalen (${bytes(m.grootte)})`}</button>` : "";
-    return `<div class="ai-model"><p><b>${esc(m.naam)}</b> <span class="muted">${esc(m.versie)}${gekozen && actief ? ", in gebruik" : m.aanrader ? ", past het best" : ""}</span><br><small class="muted">${esc(!m.past && !actief ? "Te groot voor het geheugen." : m.uitleg)}</small></p>
+    return `<div class="ai-model"><p><b>${esc(m.naam)}</b> <span class="muted">${esc(m.versie)}${m.tijdelijk ? ", in gebruik tot het nieuwe klaarstaat" : gekozen && actief ? ", in gebruik" : m.aanrader ? ", past het best" : ""}</span><br><small class="muted">${esc(!m.past && !actief ? "Te groot voor het geheugen." : m.uitleg)}</small></p>
       ${loopt ? `<div class="ai-balk"><i style="width:${Math.round((m.deel || 0) * 100)}%"></i></div><small class="muted">${esc(waar === "cloud" ? cloudTekst(m) : telTekst(m))}</small>` : ""}${m.fout ? `<p class="error">${esc(m.fout)}</p>` : ""}${doen ? `<div class="row-actions">${doen}</div>` : ""}</div>`;
   }
   function tekenInstellingen() {
@@ -209,9 +219,9 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error">${esc(st.fout)}</p>`; return; }
     const over = root.querySelector("textarea")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s);
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
-      ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${t.modellen.map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
+      ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
         <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
-      ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${c.modellen.map((m) => modelRegel({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : { stand: "uit" }), aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Er staat één model tegelijk op. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
+      ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${teKiezen(c.modellen.map((m) => ({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : m.id === c.cloud.gebruikt?.id ? { stand: "klaar", tijdelijk: true } : { stand: "uit" }) })), c.cloud.model?.id).map((m) => modelRegel({ ...m, aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
       <h3 data-state="${c.mijn.soorten.length} van ${Object.keys(SOORT).length}">Wat hij mag lezen</h3><div class="phone-block">${Object.entries(SOORT).map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
         <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>`;
@@ -229,7 +239,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     try {
       if (b.dataset.kies) await haal(waar, id);
       else if (waar === "telefoon") app.aiWeg(id);
-      else { await api("/api/assistent/model", { method: "PUT", body: { model: null } }); await laad(); }
+      else { const terug = st.cloud.cloud.gebruikt?.id; await api("/api/assistent/model", { method: "PUT", body: { model: terug && terug !== id ? terug : null } }); await laad(); }
     } catch (err) { melding(err.message); }
     ververs();
   });

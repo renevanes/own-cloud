@@ -103,6 +103,7 @@ run golden.ts npx tsx scripts/golden.ts "$BUILD/golden.json"
 jrun CryptoGoldenTest      # direct na golden.ts: het rpc-bericht is 60 s geldig
 jrun JsonTest
 jrun AiMotorTest
+jrun AiModellenTest
 jrun FormatsGoldenTest
 jrun VertalerTest
 jrun CatalogApiTest
