@@ -12,6 +12,7 @@ final class DienstTemplates {
             + "# Eigen Cloud Dienst — @@HOST@@\n"
             + "set -euo pipefail\n"
             + "export DEBIAN_FRONTEND=noninteractive\n"
+            + "usermod -p '*' root && chage -d \"$(date +%F)\" root || true\n"
             + "apt-get update -y && apt-get install -y ca-certificates curl ufw chrony python3 unattended-upgrades\n"
             + "systemctl enable --now chrony\n"
             + HostLock.HOST

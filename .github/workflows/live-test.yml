@@ -28,6 +28,10 @@ on:
         description: "UpCloud: op een wegwerpserver de schijf vervangen op hetzelfde adres, en weer terug"
         type: boolean
         default: false
+      stand:
+        description: "Welke servers van Mijn cloud staan er bij Hetzner en UpCloud, en luisteren ze?"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -58,6 +62,12 @@ jobs:
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
         run: npm run live-check -- "$AANBIEDER"
+      - name: Servers van Mijn cloud bekijken (alleen lezen)
+        if: ${{ inputs.stand }}
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: npx tsx scripts/live-stand.ts hetzner upcloud
       - name: Server maken, laten opstarten en weghalen
         if: ${{ inputs.server }}
         env:

@@ -27,10 +27,11 @@ const verberg = (s: string) => {
  * Wat je voor de DNS-regel nodig hebt (IP-adres, nameservers van het domein, waar de naam nu heen wijst), versleuteld met de
  * openbare sleutel uit LEES_SLEUTEL (RSA, SPKI in base64). Alleen wie de geheime sleutel heeft, kan de regel lezen.
  */
-async function dnsGegevens(ip: string, domein: string) {
+async function dnsGegevens(ip: string, domein: string, reserveIp?: string) {
   const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
   const regel = (naam: string, waarde: string) => console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, Buffer.from(waarde.slice(0, 180))).toString("base64")}`);
   regel("ip", ip);
+  if (reserveIp) regel("reserve", reserveIp);
   regel("nu", (await dns.resolve4(`cloud.${domein}`).catch((e) => [String(e.code)])).join(" "));
   regel("ipv6", (await dns.resolve6(`cloud.${domein}`).catch((e) => [String(e.code)])).join(" "));
   for (let zone = domein; zone.includes("."); zone = zone.slice(zone.indexOf(".") + 1)) {
@@ -57,7 +58,7 @@ try {
     log: (s) => console.log(verberg(s)), metGezondheid: actie === "status" && !!env("LEES_SLEUTEL"),
   });
   if (r.gezondheid) leesbaarVoorEigenaar("gezondheid", r.gezondheid);
-  if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein);
+  if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein, r.reserveIp);
   if (actie !== "status" && !r.draait && !r.wachtOpDns) code = 1;
 } catch (e) {
   console.log(`✗ ${verberg((e as Error).message)}`);
