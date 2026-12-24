@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.135",
+    "date": "2026-12-24",
+    "changes": [
+      "Je cloud pakt oude mail en documenten vanzelf in, zodat ze minder ruimte innemen. Je merkt er bij het openen niets van. Bij Opslag zie je hoeveel het scheelt.",
+      "Een bijlage die je ook in Bestanden bewaart, neemt nog maar één keer ruimte in op je server.",
+      "Resten opruimen werkt nu ook op je reserveserver."
+    ]
+  },
+  {
     "version": "1.134",
     "date": "2026-12-24",
     "changes": [
