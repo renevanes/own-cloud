@@ -276,6 +276,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .files-dlg, #gezinDlg { width: min(440px, 94vw); }
 .files-dlg h3, #gezinDlg h3 { overflow-wrap: anywhere; }
 .clouds-dlg { width: min(560px, 94vw); }
+.pf-gevolg { margin: 6px 0 10px; } .pf-gevolg > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; } .pf-gevolg dt { color: var(--muted); } .pf-gevolg dd { margin: 0; } .pf-gevolg small { display: block; color: var(--muted); }
 .clouds-dlg a, [data-sec="clouds"] p a, [data-sec="profiel"] p a { color: var(--accent); }
 .clouds-stappen { margin: 8px 0 14px; padding-left: 22px; }
 .clouds-stappen li { margin: 8px 0; }

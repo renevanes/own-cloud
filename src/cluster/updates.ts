@@ -9,6 +9,7 @@
  *  - komt een server niet gezond terug, dan zet die zelf de vorige versie terug en stopt de update.
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { request } from "undici";
 import { config } from "../config.js";
@@ -17,7 +18,9 @@ import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 export interface Release { version: string; image: string; caddyImage?: string | null }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number }
+/** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
+export interface Maat { cpus: number; ram: number; schijf?: number }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -35,7 +38,13 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat() };
+}
+
+export function maat(): Maat {
+  let schijf: number | undefined;
+  try { const s = fs.statfsSync(config.dataDir); schijf = Math.round((s.blocks * s.bsize) / 1e9); } catch { /* onbekend */ }
+  return { cpus: os.cpus().length, ram: Math.round((os.totalmem() / 2 ** 30) * 10) / 10, schijf };
 }
 
 /** Zoveel ruimte moet er vrij zijn om een nieuwe versie op te halen; een volle schijf raakt ook de mail en de database. */
@@ -203,7 +212,7 @@ export async function pollNodeInfo(svc: ClusterService) {
     const info = n.id === svc.self.id ? localNodeInfo() : await fetchNodeInfo(svc, n).catch(() => null);
     next[n.id] = info ? { ...info, at: Date.now() } : cur[n.id] ?? { version: "?", updater: false, result: null, at: 0 };
   }
-  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[] }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? []]])));
+  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null]])));
   if (strip(next) !== strip(cur)) setSetting(svc, "node_info", next);
   return next;
 }

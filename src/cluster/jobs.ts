@@ -144,7 +144,7 @@ const STEPS: Record<JobType, Step> = {
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
       const info = await prov.create({
-        cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size,
+        cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}),
         userData: userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store)) }),
       });
       updateNode(svc, n.id, {
@@ -212,7 +212,7 @@ const STEPS: Record<JobType, Step> = {
       if (!n) return { fail: "onbekende node" };
       const to: Placement | null = p.to ?? choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) return { fail: "geen plaatsingsopties in het beleid" };
-      const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country });
+      const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk });
       return { state: { step: "spawning", child } };
     }
     const child = db.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(s.step === "spawning" ? s.child : s.removeJob) as { status: string } | undefined;
@@ -382,7 +382,7 @@ export async function autoHeal(svc: ClusterService) {
       const to = choosePlacement(svc, kind);
       if (!to) continue;
       svc.event("heal", `Er ${want - have === 1 ? "ontbreekt een" : "ontbreken"} ${role(kind)}${want - have === 1 ? "" : "s"}; nieuwe in ${place(to)}`);
-      createJob(svc, "spawn", { kind, provider: to.provider, region: to.region, size: to.size, country: to.country });
+      createJob(svc, "spawn", { kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk });
     }
   }
 }

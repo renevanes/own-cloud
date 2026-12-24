@@ -147,6 +147,7 @@ export const hetzner: ProviderAdapter = {
         .map((t) => ({ size: t.name, label: `${t.cores} vCPU, ${t.memory} GB`, ramGb: t.memory, cpus: t.cores, monthly: Number(t.prices.find((p: any) => p.location === region).price_monthly.gross) }))
         .sort((a, b) => (a.monthly ?? 0) - (b.monthly ?? 0));
     },
+    schijf: { inbegrepen: async (cfg) => Object.fromEntries(((await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` })).server_types as { name: string; disk: number }[]).map((t) => [t.name, t.disk])) },
     check: hetznerCheck,
   },
   storage: {

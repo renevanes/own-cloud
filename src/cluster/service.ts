@@ -937,7 +937,7 @@ export class ClusterService {
         }
         if (job.type === "spawn" && !job.params.provider) {
           const p = choosePlacement(this, (job.params.kind as "data" | "witness") ?? "data");
-          if (p) Object.assign(job.params, { provider: p.provider, region: p.region, size: p.size, country: p.country });
+          if (p) Object.assign(job.params, { provider: p.provider, region: p.region, size: p.size, country: p.country, disk: p.disk });
         }
         return { ok: true, id: createJob(this, job.type, job.params) };
       }
