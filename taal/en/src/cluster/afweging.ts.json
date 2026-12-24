@@ -66,5 +66,7 @@
  "Eén server is kleiner dan je wilt, maar je cloud heeft geen sleutel om hem te vervangen.": "One server is smaller than you want, but your cloud has no key to replace it.",
  "Een reserve in een andere cloud": "A reserve in another cloud",
  "Drie clouds in drie steden": "Three clouds in three cities",
- "Verdeeld over drie clouds van verschillende aanbieders. Valt er een helemaal uit, dan draait de jouwe door.": "Spread over three clouds from different providers. If one fails completely, yours keeps running."
+ "Verdeeld over drie clouds van verschillende aanbieders. Valt er een helemaal uit, dan draait de jouwe door.": "Spread over three clouds from different providers. If one fails completely, yours keeps running.",
+ "Heel snel: minstens 8 processors en 16 GB geheugen": "Very fast: at least 8 processors and 16 GB of memory",
+ "Minstens 320 GB": "At least 320 GB"
 }

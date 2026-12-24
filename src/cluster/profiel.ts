@@ -404,7 +404,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   app.post<{ Body: Voorkeur }>(`${pad}/voorbeeld`, { schema: { body: KEUZE } }, async (req) => {
     const svc = nodig();
     const v = { ...req.body, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, 20 * UUR), plan = await maakPlan(svc, v, b);
-    return { plan, gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v), { servers: b.staat, regels: regels(svc, null) }) };
+    return { plan, kort: plan && inHetKort(plan.servers), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v), { servers: b.staat, regels: regels(svc, null) }) };
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {
