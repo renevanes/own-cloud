@@ -6,6 +6,7 @@ import { object, string } from "../apiContract.js";
 import { boundedWork } from "../work.js";
 import { senderCheckEnabled } from "./afzender.js";
 import { applyRules } from "./regels.js";
+import { deblokkeer } from "./nieuwsbrieven.js";
 import type { Folder, StoreOptions } from "./store.js";
 
 export interface Scan { status: "off" | "ok" | "unavailable"; score: number | null; action: string | null; details: string[] }
@@ -62,6 +63,7 @@ export function filterRoutes(app: FastifyInstance) {
     db.transaction(() => {
       db.prepare("UPDATE messages SET folder=? WHERE id=?").run(folder, msg.id);
       if (!address.includes("@")) return;
+      if (!req.body.spam) deblokkeer(me, address);
       db.prepare("DELETE FROM mail_rules WHERE user_id=? AND field='from' AND lower(pattern)=? AND folder IN ('inbox','spam') AND id NOT IN (SELECT rule_id FROM mail_rule_extra)").run(me, address);
       const count = (db.prepare("SELECT COUNT(*) AS n FROM mail_rules WHERE user_id=?").get(me) as { n: number }).n;
       if (count >= 100) return;

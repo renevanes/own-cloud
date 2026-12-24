@@ -18,7 +18,7 @@ const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
-  ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR],
+  ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["agenda_volgen", "'agenda'", EIGENAAR],
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],

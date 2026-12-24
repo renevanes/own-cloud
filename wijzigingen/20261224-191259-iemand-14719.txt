@@ -1,0 +1,3 @@
+Afmelden voor een nieuwsbrief kan nu met één tik bovenaan het bericht.
+Je kunt een afzender blokkeren. Nieuwe mail van die afzender gaat meteen naar de prullenbak, en je kunt hem altijd weer toelaten.
+In het menu van Mail staat Nieuwsbrieven: een lijst van wie jou het meest schrijft, met afmelden, opruimen en blokkeren.
