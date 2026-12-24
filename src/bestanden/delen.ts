@@ -6,14 +6,11 @@
  * Links: staan uit tot de eigenaar van de cloud ze met zijn wachtwoord aanzet. Van een link bewaren we alleen de hash; hij
  * verloopt altijd en vervalt zodra het bestand weg is of de link wordt ingetrokken.
  */
-import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { db, getSetting, setSetting } from "../db.js";
-import { hashPassword, requireAuth, uid, verifyPassword } from "../auth.js";
+import { db } from "../db.js";
+import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
-import { integer, object, string } from "../apiContract.js";
 import { visitorKey } from "../net.js";
-import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
 import { meld } from "../meldingen/index.js";
@@ -23,10 +20,12 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
+import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { fotoBlocked } from "../photos/bewerken.js";
+
+export { linksOn, setLinks } from "./linkslot.js";
 
 export const DELEN_FEATURE = "bestanden-delen-v1";
-export const LINK_DAYS = 7;
-const MAX_DAYS = 90, MAX_LINKS = 100;
 const sharingBlocked = () => blocked() ?? (runtime.featureMissing(DELEN_FEATURE) ? "Je servers worden nog bijgewerkt. Delen kan zodra alle dataservers de nieuwste versie draaien." : null);
 
 // ───────── Mensen in je cloud ─────────
@@ -57,13 +56,12 @@ export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_sha
 
 // ───────── Links ─────────
 
-interface LinkRow { id: string; user_id: number; file_id: number; token_hash: string; password_hash: string | null; created: number; expires: number; opened: number; last_opened: number | null }
-const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
-export const linksOn = () => getSetting("file_links") === "on";
-export const setLinks = (on: boolean) => setSetting("file_links", on ? "on" : "off");
+interface LinkRow extends Slot { user_id: number; file_id: number; created: number; opened: number; last_opened: number | null }
 
 export function purgeLinks(now = Date.now()) {
-  if (runtime.isLeader() && !sharingBlocked()) db.prepare("DELETE FROM file_links WHERE expires < ?").run(now);
+  if (!runtime.isLeader() || sharingBlocked()) return;
+  db.prepare("DELETE FROM file_links WHERE expires < ?").run(now);
+  if (!fotoBlocked()) db.prepare("DELETE FROM album_links WHERE expires < ?").run(now);
 }
 
 export function delenRoutes(app: FastifyInstance) {
@@ -89,15 +87,11 @@ export function delenRoutes(app: FastifyInstance) {
   });
   /** Het antwoord bevat de link één keer; daarna is hij nergens meer op te vragen (zie ook operations.ts). */
   app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string } }>("/api/bestanden/:id/links", {
-    schema: { body: object({ dagen: integer(1, MAX_DAYS), wachtwoord: string(200) }) },
-  }, async (req, reply) => {
-    const f = mine(req), me = uid(req), now = Date.now(), password = req.body.wachtwoord ?? "";
-    if (!linksOn()) return reply.code(403).send({ error: "Delen met een link staat uit." });
-    if (password && password.length < 6) return reply.code(400).send({ error: "Kies een wachtwoord van minstens 6 tekens" });
-    if ((db.prepare("SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?").pluck().get(me, now) as number) >= MAX_LINKS) return reply.code(400).send({ error: `Je hebt al ${MAX_LINKS} links. Trek er eerst een in.` });
-    const token = crypto.randomBytes(32).toString("base64url"), id = crypto.randomUUID(), expires = now + (req.body.dagen ?? LINK_DAYS) * 864e5;
-    db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(id, me, f.id, sha(token), password ? hashPassword(password) : null, now, expires);
-    return { id, url: `${publicBase(req)}/d/${token}`, verloopt: expires };
+    schema: { body: linkVraag },
+  }, async (req) => {
+    const f = mine(req), l = nieuweLink(uid(req), req.body);
+    db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.wachtwoord, l.created, l.expires);
+    return { id: l.id, url: `${publicBase(req)}/d/${l.token}`, verloopt: l.expires };
   });
   app.delete<{ Params: { id: string; link: string } }>("/api/bestanden/:id/links/:link", async (req, reply) => {
     const r = db.prepare("DELETE FROM file_links WHERE id=? AND file_id=? AND user_id=?").run(req.params.link, mine(req).id, uid(req));
@@ -107,32 +101,8 @@ export function delenRoutes(app: FastifyInstance) {
 
 // ───────── De pagina voor wie de link krijgt ─────────
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const size = (n: number) => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} kB` : n < 1e9 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : `${(n / 1e9).toFixed(1).replace(".", ",")} GB`);
-const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
-const zegIn = (reply: FastifyReply) => { const taal = taalVan(reply.request); return (s: string) => vertaalBericht(taal, s, { los: true }); };
-/** Zonder scripts: gewone html met een eigen, strenge regel. */
-const html = (reply: FastifyReply, title: string, body: string) => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css"></head><body><main><img src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
-
 export async function linkRoutes(app: FastifyInstance) {
-  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_r, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
-  app.setErrorHandler((err, _req, reply) => {
-    const code = (err as { statusCode?: number }).statusCode ?? 500;
-    if (code >= 500) console.error(err);
-    const z = zegIn(reply);
-    return html(reply.code(code), z("Niet beschikbaar"), `<h1>${z("Niet beschikbaar")}</h1><p>${esc(z(code >= 500 ? "Er ging iets mis. Probeer het later opnieuw." : (err as Error).message))}</p>`);
-  });
-  app.addHook("onSend", async (_req, reply, payload) => { reply.header("Cache-Control", "private, no-store"); return payload; });
-
-  const cookieName = (l: LinkRow) => `deel_${l.id.slice(0, 8)}`;
-  const proof = (l: LinkRow, until: number) => `${until}.${crypto.createHmac("sha256", l.password_hash!).update(`deel:${l.id}:${until}`).digest("base64url")}`;
-  const unlocked = (req: FastifyRequest, l: LinkRow) => {
-    if (!l.password_hash) return true;
-    const given = req.cookies[cookieName(l)] ?? "", until = Number(given.split(".")[0]);
-    if (!(until > Date.now())) return false;
-    const a = Buffer.from(given), b = Buffer.from(proof(l, until));
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  };
+  linkPaginas(app);
   /** Onbekend, verlopen, ingetrokken of uitgezet: overal hetzelfde antwoord. */
   const find = (req: FastifyRequest<{ Params: { token: string } }>) => {
     checkRateLimit(`deel:${visitorKey(req.ip)}`, 600);
@@ -147,8 +117,6 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!f || f.deleted_at || f.user_id !== root.user_id || !pathOf(db, f.id).some((p) => p.id === root.id)) throw fail(404, "Dit bestand is er niet meer.");
     return f;
   };
-  const ask = (reply: FastifyReply, wrong = false, z = zegIn(reply)) => html(reply.code(wrong ? 403 : 200), z("Wachtwoord nodig"), `<h1>${z("Wachtwoord nodig")}</h1><p>${z("Vraag het wachtwoord aan degene die je deze link stuurde.")}</p><form method="post"><label>${z("Wachtwoord")}<input type="password" name="wachtwoord" required autofocus autocomplete="off"></label>${wrong ? `<p class="fout" role="alert">${z("Dat wachtwoord klopt niet.")}</p>` : ""}<button>${z("Openen")}</button></form>`);
-
   const page = async (req: FastifyRequest<{ Params: { token: string; id?: string } }>, reply: FastifyReply) => {
     const { link, root } = find(req), z = zegIn(reply);
     if (!unlocked(req, link)) return ask(reply);
@@ -171,12 +139,7 @@ export async function linkRoutes(app: FastifyInstance) {
   app.get("/d/:token/:id", quiet, page);
   app.post<{ Params: { token: string }; Body: { wachtwoord?: string } }>("/d/:token", { ...quiet, bodyLimit: 4096 }, async (req, reply) => {
     const { link } = find(req);
-    if (link.password_hash) {
-      checkRateLimit(`deelslot:${visitorKey(req.ip)}`, 10); checkRateLimit(`deelslot:${link.id}`, 50, 3600_000);
-      if (!verifyPassword(String(req.body?.wachtwoord ?? "").slice(0, 200), link.password_hash)) { strafpunt(req.ip, 1, `link|${link.id}|${req.body?.wachtwoord ?? ""}`); return ask(reply, true); }
-      const until = Math.min(link.expires, Date.now() + 864e5);
-      reply.setCookie(cookieName(link), proof(link, until), { path: `/d/${req.params.token}`, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(until) });
-    }
+    if (!ontgrendel(req, reply, link, `/d/${req.params.token}`)) return ask(reply, true);
     return reply.redirect(`/d/${req.params.token}`, 303);
   });
   app.get<{ Params: { token: string; id: string }; Querystring: { download?: string } }>("/d/:token/:id/inhoud/*", quiet, async (req, reply) => {

@@ -741,13 +741,14 @@ async function verversFotos() {
 function showPhoto(i) {
   if (i < 0 || i >= ph.lijst.length) return;
   ph.index = i;
-  const p = ph.lijst[i], src = `/api/photos/${p.id}/original`;
-  $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
+  const p = ph.lijst[i];
+  features.fotokijker.toon(ph.lijst, i);
   features.photos.annotate(p);
+  $("#pvBewerk").hidden = !!p.is_video;
   $("#pvAlbum").hidden = ph.lijst === ph.items && ph.album?.role === "read";
   $("#pvInfo").textContent = (phoneScreen() ? [new Date(p.taken_at).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }), p.description] : [fmtFull(p.taken_at), p.camera, p.description]).filter(Boolean).join(" · ");
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
-  $("#pvDownload").href = src + "?download=1";
+  $("#pvDownload").href = `/api/photos/${p.id}/download`;
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
   if (ph.lijst === ph.items && i > ph.items.length - 10) loadPhotos();
 }
@@ -796,9 +797,10 @@ $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
 $("#pvNext").onclick = () => showPhoto(ph.index + 1);
 $("#pvClose").onclick = () => $("#photoDlg").close();
 $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
+$("#pvBewerk").onclick = () => features.fotobewerken.open(ph.lijst[ph.index], () => { showPhoto(ph.index); tekenFotos(); });
 $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
-  if (!confirm("Deze foto definitief verwijderen?")) return;
+  if (!confirm("Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.")) return;
   const p = ph.lijst[ph.index];
   await api("/api/photos/" + p.id, { method: "DELETE" });
   $("#photoDlg").close();

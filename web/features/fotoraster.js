@@ -14,9 +14,9 @@ export function tekenRaster(raster, fotos, { esc, leeg }) {
   fotos.forEach((f, i) => {
     const m = maand(f.taken_at);
     if (m !== vorige) neem(`maand ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; return h; });
-    neem([f.id, f.has_thumb, f.is_video, f.is_favorite].join(), () => {
+    neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt].join(), () => {
       const el = document.createElement("div"); el.className = "ph";
-      el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="/api/photos/${f.id}/thumb" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
+      el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
       <span class="badge">${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}</span>`;
       return el;
     }).dataset.i = i;

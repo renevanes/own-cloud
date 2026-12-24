@@ -12,6 +12,7 @@ import { object } from "../../apiContract.js";
 import { ensureLocal } from "../../blobs.js";
 import { runtime } from "../../cluster/runtime.js";
 import { photoAccessSql } from "../../sharing.js";
+import { beeld, fotoRij } from "../beeld.js";
 import { getUser } from "../../users.js";
 import { aan, grootte, haalModel, klaar, MODEL, past, stand, stopOphalen, zet } from "./model.js";
 import { GeenRuimte, model, stopProces, type Kijker } from "./proces.js";
@@ -61,14 +62,14 @@ export async function drainInhoud(budget = 8000): Promise<number> {
     if (!nagebootst) await haalModel();
     if (!bruikbaar() || Date.now() < pauzeTot) return 0;
     const eind = Date.now() + budget;
-    const rijen = db.prepare(`SELECT p.id, p.user_id, p.path, p.thumb_path, p.is_video, p.width, p.height FROM photos p LEFT JOIN foto_inhoud i ON i.photo_id = p.id AND i.model = ?
-      WHERE i.photo_id IS NULL AND p.deleted_at IS NULL ORDER BY p.taken_at DESC LIMIT 60`).all(MODEL.id) as { id: number; user_id: number; path: string; thumb_path: string | null; is_video: number; width: number | null; height: number | null }[];
+    const rijen = db.prepare(`SELECT p.id, p.user_id, p.thumb_path FROM photos p LEFT JOIN foto_inhoud i ON i.photo_id = p.id AND i.model = ?
+      WHERE i.photo_id IS NULL AND p.deleted_at IS NULL ORDER BY p.taken_at DESC LIMIT 60`).all(MODEL.id) as { id: number; user_id: number; thumb_path: string | null }[];
     for (const p of rijen) {
       if (Date.now() > eind || !schrijfbaar() || !aan()) break;
       let v: Float32Array | undefined;
       try {
         // Het voorbeeldplaatje (480 pixels) is groter dan wat het model ziet: sneller dan het origineel, en het werkt ook voor video en HEIC.
-        const bestand = p.thumb_path ? await ensureLocal(p.thumb_path) : p.is_video ? null : await ensureLocal(p.path);
+        const bestand = p.thumb_path ? await ensureLocal(p.thumb_path) : (await beeld(fotoRij(p.id)!, "mini", { zonderBewerking: true }))?.file;
         if (bestand) v = await kijker.foto(bestand);
       } catch (e) { if (e instanceof GeenRuimte) { pauzeTot = Date.now() + 5 * 60_000; break; } }
       if (runtime.enabled && !(await runtime.waitDurable())) break;
