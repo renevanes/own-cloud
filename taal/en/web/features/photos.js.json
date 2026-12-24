@@ -1,6 +1,5 @@
 {
  "Kaart": "Map",
- "Zoek in namen, beschrijving en tekst": "Search names, descriptions and text",
  "Foto's zoeken": "Search photos",
  "Foto's met een tag": "Photos with a tag",
  "Alle tags": "All tags",
@@ -17,5 +16,6 @@
  "Herkende tekst": "Recognised text",
  "Tags, bijvoorbeeld personen (komma's ertussen)": "Tags, for example people (separated by commas)",
  "Tekstherkenning gebeurt op je eigen server.": "Text recognition happens on your own server.",
- "Tags opgeslagen.": "Tags saved."
+ "Tags opgeslagen.": "Tags saved.",
+ "Zoek op wat je ziet, naam of tekst": "Search by what you see, name or text"
 }

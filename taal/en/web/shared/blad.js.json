@@ -1,0 +1,16 @@
+{
+ "dd-mm-yyyy h:mm": "dd-mm-yyyy h:mm",
+ "Dit rekenblad is te groot om hier te openen. Download het om het te openen.": "This spreadsheet is too large to open here. Download it to open it.",
+ "Dit blad is beveiligd.": "This sheet is protected.",
+ "Zo groot kan een rekenblad niet zijn.": "A spreadsheet can't be that large.",
+ "Deze formule hoort bij een groep cellen. Wijzig hem in Excel of LibreOffice.": "This formula belongs to a group of cells. Change it in Excel or LibreOffice.",
+ "Deze formule klopt niet, of kennen we hier niet.": "This formula isn't correct, or isn't supported here.",
+ "Dit is geen Excel-bestand dat we kunnen openen.": "This isn't an Excel file we can open.",
+ "Relationship": "Relationship",
+ "In dit bestand staat geen rekenblad.": "There is no spreadsheet in this file.",
+ "te diep": "te diep",
+ "Override": "Override",
+ "PartName": "PartName",
+ "Target": "Target",
+ "Blad1": "Sheet1"
+}

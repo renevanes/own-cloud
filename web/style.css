@@ -225,6 +225,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .photo-filters { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .photo-filters > * { width: auto; flex: 0 0 auto; border: 1px solid var(--line); font-size: 14px; font-weight: 500; }
 .photo-filters select { max-width: 170px; }
+.foto-zoekregel { flex: 1 0 100%; order: 4; margin: 0; }
 .upload { cursor: pointer; border-radius: 10px; padding: 8px 16px; min-height: 42px; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
 #uploadStatus:empty { display: none; }
 .photo-grid h3 { grid-column: 1 / -1; margin: 16px 0 4px; font-size: 17px; }

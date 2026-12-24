@@ -1,0 +1,7 @@
+{
+ "Deze server heeft te weinig geheugen om foto's op inhoud te doorzoeken": "This server does not have enough memory to search photos by content",
+ "Het zoekmodel kon niet worden opgehaald ({0})": "The search model could not be downloaded ({0})",
+ "Het opgehaalde zoekmodel is niet het goede bestand": "The downloaded search model is not the right file",
+ "Er is te weinig ruimte op de server voor het zoekmodel": "There is not enough space on the server for the search model",
+ "De verbinding viel weg. Over tien minuten proberen we het opnieuw.": "The connection was lost. We will try again in ten minutes."
+}

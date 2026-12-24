@@ -1,0 +1,11 @@
+{
+  "id": "siglip2-b16-256",
+  "naam": "SigLIP 2 B/16 256",
+  "repo": "onnx-community/siglip2-base-patch16-256-ONNX",
+  "commit": "d1114256522a37ffa257a0a58017348ab0058db2",
+  "bestanden": {
+    "beeld": { "pad": "onnx/vision_model_quantized.onnx", "grootte": 94737653, "sha256": "f2eb8ccfa3dc0b3761d9ea9a39554fe0f2be71b247ad7f68a80720ec88895650" },
+    "tekst": { "pad": "onnx/text_model_quantized.onnx", "grootte": 283438275, "sha256": "6f59b39d880c413042314b79302b74d0dd93b273caf8fbfdb1eb2df61a7fefd4" },
+    "woorden": { "pad": "tokenizer.model", "grootte": 4241003, "sha256": "61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2" }
+  }
+}

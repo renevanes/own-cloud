@@ -22,17 +22,26 @@ export function createZoeken({ api, esc, openers }) {
     const p = new URLSearchParams({ q: st.q, aantal: st.soort ? perBlad() : 6 });
     if (st.soort) { p.set("soort", st.soort); p.set("vanaf", st.blad * perBlad()); }
     try {
-      const { groepen } = await api("/api/zoeken?" + p);
+      const { groepen, fotosVolgen } = await api("/api/zoeken?" + p);
       if (mijn !== beurt) return;
       st.groepen = groepen;
       if (!st.soort) st.tellers = groepen.map(({ soort, titel, totaal }) => ({ soort, titel, totaal }));
       const stuk = groepen.filter((g) => g.fout).map((g) => g.titel);
-      teken(stuk.length ? `Zoeken in ${stuk.join(" en ")} lukte nu niet.` : groepen.some((g) => g.totaal) ? "" : `Niets gevonden voor “${st.q}”.`);
+      teken(stuk.length ? `Zoeken in ${stuk.join(" en ")} lukte nu niet.` : groepen.some((g) => g.totaal) ? "" : fotosVolgen ? "Nog even in je foto's kijken…" : `Niets gevonden voor “${st.q}”.`);
+      if (fotosVolgen) fotosErbij(mijn);
     } catch (err) {
       if (mijn !== beurt) return;
       st.groepen = st.tellers = [];
       teken(err.status === 404 ? "Je servers worden nog bijgewerkt. Zoeken in alles kan daarna." : err.message);
     }
+  }
+
+  /** Het zoeken op wat er op een foto staat moest nog op gang komen: de rest staat er al, de foto's komen erbij. */
+  async function fotosErbij(mijn) {
+    const r = await api("/api/zoeken?" + new URLSearchParams({ q: st.q, soort: "fotos", aantal: 6 })).catch(() => null), g = r?.groepen[0];
+    if (mijn !== beurt) return;
+    if (g) { st.groepen = st.groepen.map((x) => (x.soort === "fotos" ? g : x)); st.tellers = st.tellers.map((t) => (t.soort === "fotos" ? { ...t, totaal: g.totaal } : t)); }
+    teken(st.groepen.some((x) => x.totaal) ? "" : `Niets gevonden voor “${st.q}”.`);
   }
 
   const regel = (g, r, i) => {
