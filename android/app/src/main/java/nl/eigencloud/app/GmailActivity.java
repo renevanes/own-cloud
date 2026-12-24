@@ -138,8 +138,7 @@ public final class GmailActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        Assets.terug(web, super::onBackPressed);
     }
 
     @Override

@@ -123,8 +123,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        Assets.terug(web, super::onBackPressed);
     }
 
     /** Je verlaat de app: de widgets op je beginscherm meteen laten kloppen, zonder de agenda's die je hier hebt verborgen. */

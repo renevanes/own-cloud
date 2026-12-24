@@ -60,6 +60,18 @@ final class Assets {
         TYPES.put("txt", "text/plain");
     }
 
+    /**
+     * De terugveeg of terugknop. De pagina doet zelf één stap terug als zij dat kan (window.__eigenBack: "true"), of zegt dat je
+     * bij het begin bent ("false": weg). Kent zij de vraag niet (het inlogscherm, een oudere cloud), dan een pagina terug.
+     */
+    static void terug(WebView web, Runnable weg) {
+        web.evaluateJavascript("window.__eigenBack ? String(window.__eigenBack()) : 'null'", v -> {
+            if ("\"true\"".equals(v)) return;
+            if (!"\"false\"".equals(v) && web.canGoBack()) web.goBack();
+            else weg.run();
+        });
+    }
+
     static WebResourceResponse serve(Context c, Uri u) {
         String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
         if (path.contains("..")) return notFound();

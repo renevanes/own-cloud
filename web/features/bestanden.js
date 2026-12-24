@@ -1,3 +1,4 @@
+import { veegVlak } from "./gebaren.js";
 import { icoon } from "/shared/iconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
@@ -133,6 +134,7 @@ export function createBestanden({ api, esc, me, offline }) {
   window.addEventListener("popstate", () => { if (viewer.open) viewer.close(); });
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });
   viewer.addEventListener("close", () => { shown = null; pdf?.loadingTask.destroy(); pdf = null; $(".viewer-media", viewer).innerHTML = ""; });
+  veegVlak($(".viewer-media", viewer), { omlaag: () => { if ($(".viewer-media > img", viewer)) closeViewer(); } });
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
   async function view(f) {

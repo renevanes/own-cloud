@@ -170,8 +170,8 @@ public final class DienstActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web == null) super.onBackPressed();
+        else Assets.terug(web, super::onBackPressed);
     }
 
     @Override

@@ -180,6 +180,13 @@
   });
   function openDrawer() { $("#drawer").hidden = false; $("#scrim").hidden = false; $("#menuBtn").setAttribute("aria-expanded", "true"); }
   function closeDrawer() { $("#drawer").hidden = true; $("#scrim").hidden = true; $("#menuBtn").setAttribute("aria-expanded", "false"); }
+  /** De terugveeg van de telefoon: eerst wat er open ligt, en een bericht dat je schrijft gaat niet weg zonder te vragen. */
+  window.__eigenBack = () => {
+    if (!$("#drawer").hidden) { closeDrawer(); return true; }
+    if (!$("#read").hidden && !$("#sheet").hidden) { $("#sheet").hidden = true; return true; }
+    if (!$("#compose").hidden) { setTimeout(() => $("#cancelCompose").click()); return true; }
+    return null; // verder gewoon een stap terug in de geschiedenis
+  };
   $("#menuBtn").addEventListener("click", () => ($("#drawer").hidden ? openDrawer() : closeDrawer()));
   $("#scrim").addEventListener("click", closeDrawer);
   $("#toSettings").addEventListener("click", () => { location.hash = "#settings"; });
