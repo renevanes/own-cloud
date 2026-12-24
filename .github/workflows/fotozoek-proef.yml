@@ -1,0 +1,39 @@
+# Meet foto's zoeken op inhoud (src/photos/inhoud) met het echte model: geheugen en snelheid op een server met 1 kern en
+# 2 GB, en hoe goed Nederlandse zoekwoorden werken. Alleen als het rekenwerk of het model wijzigt, en met de hand.
+name: Fotozoek-proef
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths: [src/photos/inhoud/rekenen.ts, src/photos/inhoud/woordstukjes.ts, src/photos/inhoud/model.json, scripts/fotozoek-proef.*, .github/workflows/fotozoek-proef.yml]
+permissions:
+  contents: read
+concurrency:
+  group: fotozoek-proef-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proef:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Model en foto's ophalen
+        run: python3 -I scripts/fotozoek-proef.py
+      - name: Woordstukjes vergelijken met de officiële bibliotheek
+        run: |
+          pip install -q sentencepiece
+          npx tsx scripts/fotozoek-woorden.ts proef/model/woorden.model > proef/onze.json
+          python3 -I - <<'P'
+          import json, sentencepiece
+          s = sentencepiece.SentencePieceProcessor(model_file="proef/model/woorden.model")
+          rijen = json.load(open("proef/onze.json")); fout = [r for r in rijen if s.encode(r["zin"].lower()) != r["ids"]]
+          print(len(rijen), "zinnen,", len(fout), "anders", fout); raise SystemExit(bool(fout))
+          P
+      - name: Kwaliteit
+        run: npx tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json
+      - name: Kleine server, foto's bekijken
+        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json beeld
+      - name: Kleine server, zoeken
+        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json tekst
