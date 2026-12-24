@@ -27,11 +27,12 @@ async function nodigUit(page: Page, recht: string, plek: string, box: string) {
 
 test("samen een boodschappenlijst: delen, aannemen, samen afvinken en ermee stoppen", async ({ page }) => {
   await naar(page, "#taken"); await page.locator("#taskListNew").click(); await page.locator("#taskDlg [name=naam]").fill("Boodschappen"); await page.locator("#taskDlg button.primary").click();
+  await expect(page.locator("#taskView option:checked")).toHaveText("Boodschappen"); await expect(page.locator("#taskDlg")).toBeHidden(); // pas dan staat het invoerveld klaar
   await page.locator("#taskForm input").fill("Melk"); await page.keyboard.press("Enter"); await expect(page.locator("#taskList")).toContainText("Melk");
   await page.locator("#taskListEdit").click(); await page.locator("#taskDlg [data-deel]").click();
   await nodigUit(page, "write", "#taken", "#taskInvites");
   await expect(sanne.locator("#taskList")).toContainText("Melk"); await expect(sanne.locator('#taskView optgroup[label="Met je gedeeld"]')).toContainText("Boodschappen (1)");
-  await sanne.locator("#taskView").selectOption({ label: "Boodschappen (1)" }); await sanne.locator("#taskForm input").fill("Kaas"); await sanne.keyboard.press("Enter"); await expect(sanne.locator("#taskList")).toContainText("Kaas");
+  await sanne.locator("#taskView").selectOption({ label: "Boodschappen (1)" }); await expect(sanne.locator("#taskListEdit")).toBeVisible(); await sanne.locator("#taskForm input").fill("Kaas"); await sanne.keyboard.press("Enter"); await expect(sanne.locator("#taskList")).toContainText("Kaas");
   await expect(page.locator("#taskList")).toContainText("Kaas", { timeout: 15_000 }); // ververst vanzelf
   await sanne.locator("#taskList li", { hasText: "Melk" }).locator("[data-check]").click(); await expect(page.locator("#taskList")).not.toContainText("Melk", { timeout: 15_000 });
   await sanne.locator("#taskListEdit").click(); await expect(sanne.locator("#taskDlg")).toContainText("Deze lijst is van"); 
