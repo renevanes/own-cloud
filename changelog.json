@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.107",
+    "date": "2026-12-24",
+    "changes": [
+      "Wissel je van aanbieder, dan blijft je oude server uitgezet bewaard tot je hem zelf laat weghalen."
+    ]
+  },
+  {
     "version": "1.106",
     "date": "2026-12-24",
     "changes": [
