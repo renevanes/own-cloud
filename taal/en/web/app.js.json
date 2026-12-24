@@ -213,7 +213,6 @@
  "Gmail koppelen": "Connect Gmail",
  "Andere mail kopiëren": "Copy other mail",
  "Microsoft, iCloud, KPN, Ziggo en meer": "Microsoft, iCloud, KPN, Ziggo and more",
- "Opslag en spamcontrole": "Storage and spam check",
  "Tijdmachine": "Time machine",
  "Foutlogboek": "Error log",
  "Wanneer de app vastliep": "When the app crashed",
@@ -437,5 +436,7 @@
  "Knoppen, Vandaag en beginscherm": "Buttons, Today and opening screen",
  "Zuinig, behoudend of extra veilig": "Economical, cautious or extra secure",
  "Wat mist er nog?": "What is still missing?",
- "Wat er binnen is en wat je nog kunt doen": "What has arrived and what is left to do"
+ "Wat er binnen is en wat je nog kunt doen": "What has arrived and what is left to do",
+ "Waar de ruimte aan opgaat, en opruimen": "Where the space goes, and cleaning up",
+ "Limieten en spamcontrole": "Limits and spam check"
 }

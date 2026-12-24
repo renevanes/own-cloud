@@ -72,6 +72,14 @@ app.post("/__test/kosten", async () => {
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.
+// Opslag: een grote mail, een mail in de prullenbak en hetzelfde bestand op twee plekken.
+app.post("/__test/opslag", async () => {
+  const { addFile, createFolder } = await import("../../src/bestanden/store.js"), { createHash } = await import("node:crypto");
+  const zet = (name: string, size: number, vul: string, parent: number | null) => { const f = path.join(tmp, `opslag-${name}`), b = Buffer.alloc(size, vul); fs.writeFileSync(f, b); addFile(f, { owner: 1, parent, name, size, sha256: createHash("sha256").update(b).digest("hex") }); };
+  zet("Offerte.pdf", 2.4e6, "a", null); zet("Offerte kopie.pdf", 2.4e6, "a", createFolder(1, null, "Oud").id); zet("Vakantiefilm.mp4", 38e6, "b", null);
+  await storeRawMessage(Buffer.from(`From: a@outside.test\r\nTo: owner@browser.test\r\nSubject: Oude nieuwsbrief\r\nMessage-ID: <opslag@browser.test>\r\n\r\n${"tekst ".repeat(20000)}`), { folder: "trash" });
+  return { ok: true };
+});
 let herstarts = 0;
 app.post("/__test/bewaking", async () => {
   const b = await import("../../src/bewaking.js"), { config } = await import("../../src/config.js"), { setSetting } = await import("../../src/db.js"), nu = Date.now(), MIN = 60_000;

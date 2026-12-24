@@ -7,6 +7,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { ensureLocal } from "../blobs.js";
+import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
@@ -122,7 +123,7 @@ export function mailRoutes(app: FastifyInstance) {
       db.prepare("UPDATE messages SET folder = 'trash' WHERE id = ?").run(msg.id);
       return { ok: true, movedToTrash: true };
     }
-    db.prepare("DELETE FROM messages WHERE id = ?").run(msg.id);
+    wisBerichten([msg.id]);
     return { ok: true, deleted: true };
   });
 

@@ -5,7 +5,7 @@ import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
-import { getUser } from "../users.js";
+import { getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, relData } from "../blobs.js";
 
 export type Folder = "inbox" | "sent" | "archive" | "trash" | "spam" | "drafts";
@@ -142,4 +142,14 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     return id;
   })();
   } finally { release(); }
+}
+
+/** Definitief weg, met de bestanden op de schijf erbij als geen ander bericht ze gebruikt. In de back-up blijven ze nog bewaard. */
+export function wisBerichten(ids: number[]) {
+  const weg: string[] = [];
+  db.transaction(() => {
+    const raw = db.prepare("SELECT raw_path FROM messages WHERE id = ?").pluck(), atts = db.prepare("SELECT path FROM attachments WHERE message_id = ?").pluck(), del = db.prepare("DELETE FROM messages WHERE id = ?");
+    for (const id of ids) { weg.push((raw.get(id) as string | null) ?? "", ...(atts.all(id) as string[])); del.run(id); }
+  })();
+  removeUnreferencedFiles(weg);
 }
