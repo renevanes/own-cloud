@@ -1,0 +1,33 @@
+/* Een geopend bericht op de telefoon: zo veel mogelijk scherm voor de tekst (features/lezen.js). Op de computer verandert er niets. */
+.lees-kort { display: none; }
+@media (max-width: 900px) {
+  /* De balken boven en onder gaan even weg; Terug staat links bovenin. */
+  #app:has(#tab-mail:not([hidden]).reading) { padding-top: env(safe-area-inset-top); }
+  #app:has(#tab-mail:not([hidden]).reading) :is(.bovenbalk, #healthBanner), #app:has(#tab-mail:not([hidden]).reading) > .topbar { display: none; }
+  body:has(#tab-mail:not([hidden]).reading):not(:has(#aiPaneel:not([hidden]))) #melding { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  /* Het icoon van de assistent blijft, in de hoek waar de balk stond. Onderaan is ruimte om de laatste regel erboven te schuiven. */
+  .ai-zweef #app:has(#tab-mail:not([hidden]).reading) #aiZweef { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .ai-zweef .reader:not(.empty)::after { content: ""; display: block; height: 56px; }
+
+  .reader { padding: 0 14px calc(16px + env(safe-area-inset-bottom)); }
+  .reader .actions { position: sticky; top: 0; z-index: 1; margin: 0 -14px; padding: 2px 6px; background: var(--panel); }
+  .reader h2 { margin: 10px 0 2px; font-size: 18px; line-height: 1.25; }
+  .lees-kort { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; }
+  .lees-kort b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .lees-kort > span:not(.ava) { flex: none; white-space: nowrap; }
+  .lees-kort .ava { flex: none; width: 26px; height: 26px; font-size: 12px; }
+  .lees-kort .ic { margin-left: auto; transform: rotate(90deg); transition: transform .15s; }
+  .lees-kort[aria-expanded=true] .ic { transform: rotate(-90deg); }
+  .reader:not(.meer) :is(.meta, .thread, .labels [data-act=label]), .reader .meta .ava { display: none; }
+  .reader .meta { margin: 0 0 8px; font-size: 13px; }
+  .reader .thread { margin-bottom: 8px; }
+  .reader .labels { margin: 0 0 6px; }
+  .reader:not(.meer) .labels:not(:has([data-weg])) { display: none; }
+  /* Bijlagen op één regel, opzij te schuiven. */
+  .reader .atts { flex-wrap: nowrap; margin: 2px -14px 6px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+  .reader .atts a { flex: none; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reader #imgNote { margin: 2px 0 6px; }
+  /* Een opgemaakte mail loopt van rand tot rand. */
+  .reader iframe { display: block; width: calc(100% + 28px); min-height: 0; margin: 0 -14px; border-width: 1px 0 0; border-radius: 0; }
+  .reader pre { margin: 6px 0 0; }
+}

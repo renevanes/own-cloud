@@ -32,7 +32,7 @@ test("terug sluit eerst wat open staat, dan het vorige scherm, dan Vandaag, en d
   await terug(page); await expect(page.locator("#selectieBalk")).toBeHidden();
   await page.locator("#messages li[data-id]", { hasText: "Hallo daar" }).click(); await expect(page.locator("#reader h2")).toHaveText("Hallo daar");
   // Een venster boven het bericht sluit eerst; het bericht blijft open.
-  await page.locator('#reader [data-act="label"]').click(); await expect(page.locator("#labelDlg")).toBeVisible();
+  await page.locator("#reader .lees-kort").click(); await page.locator('#reader [data-act="label"]').click(); await expect(page.locator("#labelDlg")).toBeVisible();
   await terug(page); await expect(page.locator("#labelDlg")).toBeHidden(); await expect(page.locator("#reader")).toBeVisible();
   await terug(page); await expect(page.locator("#reader")).toBeHidden(); await op(page, "#mail");
   // Meer, een onderdeel, en weer terug naar het begin.
