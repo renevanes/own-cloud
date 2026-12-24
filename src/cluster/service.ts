@@ -143,8 +143,9 @@ export class ClusterService {
   maakHoofd(nodeId: string) {
     const n = this.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === nodeId);
     if (!n) throw new Error("Deze server kan nu niet de hoofdcloud worden");
-    if (n.id === this.self.id) return { ok: true };
+    if (n.id === this.self.id) { this.setSettingRaw(updates.HOOFD, n.id); return { ok: true }; }
     if (this.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) throw new Error("Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.");
+    this.setSettingRaw(updates.HOOFD, n.id); // ook na een update gaat de leiding hierheen terug
     this.event("transfer", `${place(n)} wordt de hoofdcloud`);
     // Pas na het antwoord: tijdens de overdracht mag deze server niets meer opslaan, ook niet dat het verzoek gelukt is.
     setTimeout(() => void this.raft.transferTo(n.id).catch(() => false).then((gelukt) => {

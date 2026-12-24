@@ -30,5 +30,6 @@
  "duurde te lang": "took too long",
  "{0} kwam niet binnen {1} minuten terug met versie {2}": "{0} did not come back within {1} minutes with version {2}",
  "vervangen mislukt": "replacing failed",
- "vervangen van {0} mislukt": "replacing {0} failed"
+ "vervangen van {0} mislukt": "replacing {0} failed",
+ "Je hoofdcloud neemt de leiding weer over": "Your main cloud takes over again"
 }
