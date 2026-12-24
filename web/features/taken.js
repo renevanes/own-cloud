@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
+import { zonderToetsenbord } from "./ruimte.js";
 import { melding } from "./melding.js";
 import { veegbaar } from "./vegen.js";
 
@@ -107,7 +108,7 @@ export function createTaken({ api, esc, changed }) {
     const soort = !t.herinnering ? "" : t.herinnering === vast("dag", t.datum) ? "dag" : t.herinnering === vast("avond", t.datum) ? "avond" : "zelf";
     const lokaal = (ms) => `${dagVan(new Date(ms))}T${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
     const opties = (o, now) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === now ? "selected" : ""}>${l}</option>`).join("");
-    dialog.innerHTML = `<form><h3>${t.id ? "Taak" : "Nieuwe taak"}</h3>
+    dialog.className = "dlg vol"; dialog.innerHTML = `<form><h3>${t.id ? "Taak" : "Nieuwe taak"}</h3>
       <label>Wat wil je doen<input name="titel" required maxlength="500" autocomplete="off" value="${esc(t.titel)}"></label>
       <div class="row taak-rij"><label>Datum<input type="date" name="datum" value="${t.datum ?? ""}"></label><label>Herhalen<select name="herhaal">${opties(HERHAAL, t.herhaal ?? "")}</select></label></div>
       <label>Herinnering<select name="soort">${opties(HERINNER, soort)}</select></label>
@@ -138,11 +139,11 @@ export function createTaken({ api, esc, changed }) {
     $("[data-weg]", form)?.addEventListener("click", async () => {
       dialog.close(); await weg(t);
     });
-    dialog.showModal();
+    dialog.showModal(); if (t.id) zonderToetsenbord(dialog);
   }
 
   function editList(l) {
-    dialog.innerHTML = `<form><h3>${l ? "Lijst wijzigen" : "Nieuwe lijst"}</h3><label>Naam<input name="naam" required maxlength="100" autocomplete="off" value="${esc(l?.naam ?? "")}" placeholder="Boodschappen"></label><p class="error" role="alert"></p>
+    dialog.className = "dlg"; dialog.innerHTML = `<form><h3>${l ? "Lijst wijzigen" : "Nieuwe lijst"}</h3><label>Naam<input name="naam" required maxlength="100" autocomplete="off" value="${esc(l?.naam ?? "")}" placeholder="Boodschappen"></label><p class="error" role="alert"></p>
       <div class="row">${l ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
     const form = $("form", dialog), fout = $(".error", form);
     const open = async (id) => { dialog.close(); await loadLists(); kies.value = String(id); st.page = 0; await load(); };

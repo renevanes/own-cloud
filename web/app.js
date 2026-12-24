@@ -12,6 +12,7 @@ import { suggestAddresses } from "./features/mail.js";
 import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
 import { veegVlak } from "./features/gebaren.js";
+import { zonderToetsenbord } from "./features/ruimte.js";
 import { tekenRaster } from "./features/fotoraster.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { taalVanAccount } from "./features/taal.js";
@@ -545,10 +546,13 @@ async function loadCalendar() {
     $("#calTitle").textContent = days[0].getMonth() === days[6].getMonth() ? `${days[0].getDate()} – ${kort(days[6])}` : `${kort(days[0])} – ${kort(days[6])}`;
     return drawWeek($("#calWeek"), { days, events: cal.events, bounds: dagGrens, tasksOn: (d) => cal.tasks.filter((t) => t.datum === dagVan(d)).length, color, esc, names: dagNamen() });
   }
-  $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
+  $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", ...(phoneScreen() && first.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
   const today = dayKey(new Date());
   let html = dagNamen().map((d) => `<div class="dow">${d}</div>`).join("");
-  for (let i = 0; i < 42; i++) {
+  // Op de telefoon geen laatste week die helemaal van de volgende maand is.
+  const na5 = new Date(start); na5.setDate(start.getDate() + 35);
+  const dagen = phoneScreen() && na5.getMonth() !== first.getMonth() ? 35 : 42;
+  for (let i = 0; i < dagen; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
     const evs = cal.events.filter((e) => dagGrens(e)[0] < de && dagGrens(e)[1] > ds);
@@ -608,7 +612,7 @@ function openEvent(ev, bewaard = null) {
   f.elements.reminder_min.value = ev?.reminder_min ?? "";
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);
-  $("#eventDlg").showModal();
+  $("#eventDlg").showModal(); if (ev?.id) zonderToetsenbord($("#eventDlg"));
 }
 // ───────── Gasten ─────────
 let gasten = { list: [], beurt: 0 };
@@ -769,7 +773,7 @@ function showPhoto(i) {
   $("#pvMedia").innerHTML = p.is_video ? `<video src="${src}" controls autoplay playsinline></video>` : `<img src="${src}" alt="">`;
   features.photos.annotate(p);
   $("#pvAlbum").hidden = ph.lijst === ph.items && ph.album?.role === "read";
-  $("#pvInfo").textContent = `${fmtFull(p.taken_at)}${p.camera ? " · " + p.camera : ""}${p.description ? " · " + p.description : ""}`;
+  $("#pvInfo").textContent = (phoneScreen() ? [new Date(p.taken_at).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }), p.description] : [fmtFull(p.taken_at), p.camera, p.description]).filter(Boolean).join(" · ");
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
   $("#pvDownload").href = src + "?download=1";
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
