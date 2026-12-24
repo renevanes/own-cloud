@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.140",
+    "date": "2026-12-24",
+    "changes": [
+      "Clouds van klanten krijgen een nieuwe versie pas als die een week goed draait. Je eigen cloud blijft meteen bijwerken.",
+      "Wie de app voor het eerst installeert, kiest zelf welke cloud erbij hoort. Een telefoon die al gekoppeld is, blijft gekoppeld.",
+      "Kies zelf welke mappen van je telefoon naar je cloud gaan, bijvoorbeeld geen schermafdrukken. Zet je een map later weer aan, dan komt wat je miste alsnog mee.",
+      "Ruimte vrijmaken op je telefoon: haal foto's en video's weg die al veilig in je cloud staan. De app controleert dat eerst per foto, laat de laatste 30 dagen staan en vraagt het je altijd.",
+      "Klanten van een aanbieder kunnen hun bestelling 14 dagen lang ontbinden met een knop in de app, onder Abonnement, of op een openbare pagina zonder account",
+      "Na het ontbinden stopt het abonnement, gaat het geld vanzelf terug en komt er een bevestiging per mail",
+      "Je kunt nu een agenda volgen, zoals die van je sportclub, school of werk. Hij wordt vanzelf bijgewerkt.",
+      "Ook de schoolvakanties per regio en de feestdagen kun je toevoegen aan je agenda.",
+      "Verjaardagen uit je contacten staan vanzelf in je agenda, met een melding op de dag zelf.",
+      "Aanbieders kunnen een instappakket met één server aanbieden, en zien bij elk pakket wat het echt kost",
+      "Aanbieders: bestellen blijft dicht tot acht punten zijn bewezen, met een scherm dat laat zien wat er nog mist",
+      "Aanbieders: leg vast hoe snel je antwoordt en wie je vervangt, en houd datalekken bij met wat je wanneer moet melden"
+    ]
+  },
+  {
     "version": "1.139",
     "date": "2026-12-24",
     "changes": [
