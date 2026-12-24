@@ -28,10 +28,14 @@
 @media (max-width: 900px) { .contacts.bewerken .contact-dubbel { display: none; } }
 /* Op een breed scherm staat de lijst naast het formulier. */
 @media (min-width: 901px) {
-  #tab-contacten:not([hidden]) { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 40px; align-content: start; }
+  #tab-contacten:not([hidden]) { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr; column-gap: 40px; align-content: start; }
   #tab-contacten > h2, #tab-contacten > .muted { grid-column: 1 / -1; }
-  #tab-contacten > #contactForm { grid-column: 1; grid-row: 3 / span 3; align-content: start; }
+  #tab-contacten > #contactForm { grid-column: 1; grid-row: 3 / span 4; align-content: start; }
   #tab-contacten > #contactMessage { grid-column: 2; grid-row: 3; margin: 0; }
   #tab-contacten > .contact-dubbel { grid-column: 2; grid-row: 4; margin: 0; }
-  #tab-contacten > #contactList { grid-column: 2; grid-row: 5; margin: 0; }
+  #tab-contacten > #contactGroepen { grid-column: 2; grid-row: 5; margin: 0; align-self: start; }
+  #tab-contacten > #contactList { grid-column: 2; grid-row: 6; margin: 0; }
 }
+#contactGroepen[hidden], .contacts.bewerken > #contactGroepen { display: none; }
+#contactGroepen [aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (min-width: 901px) { .contacts.bewerken > #contactGroepen:not([hidden]) { display: flex; } }

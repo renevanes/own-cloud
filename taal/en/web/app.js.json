@@ -66,7 +66,6 @@
  "Afspraak bekijken": "View appointment",
  "Afspraak bewerken": "Edit appointment",
  "Nieuwe afspraak": "New appointment",
- "Aangepast: {0}": "Changed: {0}",
  "komt misschien": "might come",
  "komt niet": "is not coming",
  "nog geen antwoord": "no reply yet",
@@ -77,7 +76,6 @@
  "Niet verstuurd naar {0}, want mail naar buiten staat uit.": "Not sent to {0}, because outgoing mail is turned off.",
  "Niet gelukt voor {0}.": "Failed for {0}.",
  "De gasten krijgen hiervan bericht. Verwijderen?": "The guests will be notified. Delete?",
- "Alleen deze herhaling verwijderen?\n(Annuleren = de hele reeks)": "Delete only this occurrence?\n(Cancel = the whole series)",
  "\"event-{0}-{1}\"": "\"event-{0}-{1}\"",
  "Dit is geen e-mailadres: {0}": "This is not an email address: {0}",
  "De afspraak staat in je agenda. {0}": "The appointment is in your calendar. {0}",
@@ -441,5 +439,6 @@
  "Een nieuwe versie komt vanzelf zodra die een week goed draait.": "A new version comes by itself once it has run well for a week.",
  "Er is nog geen nieuwere versie die een week goed draait.": "There is no newer version yet that has run well for a week.",
  "Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.": "Move this photo to the bin? It stays there for 30 days.",
- "Mappen en ruimte": "Folders and space"
+ "Mappen en ruimte": "Folders and space",
+ "De afspraak is verwijderd.": "The event has been deleted."
 }

@@ -203,5 +203,9 @@
  "Bericht als er iets misgaat, ook per mail": "Message when something goes wrong, also by email",
  "Mag leeg blijven": "Can be left empty",
  "Met de app op je telefoon krijg je al een melding. Wil je ook een mail, kies dan een adres dat niet van deze cloud afhangt, zoals je oude adres. Mail naar buiten moet daarvoor aan staan.": "With the app on your phone you already get a notification. If you also want an email, choose an address that doesn't depend on this cloud, such as your old one. Outgoing mail must be on for that.",
- "Foto bewerken": "Edit photo"
+ "Foto bewerken": "Edit photo",
+ "Elke 2 weken": "Every 2 weeks",
+ "2 uur vooraf": "2 hours before",
+ "2 dagen vooraf": "2 days before",
+ "1 week vooraf": "1 week before"
 }

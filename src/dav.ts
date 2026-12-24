@@ -274,7 +274,7 @@ export async function davRoutes(app: FastifyInstance) {
 
 const waarden = list(object({ waarde: string(320), soort: { enum: [...SOORTEN] } }, ["waarde"]), 30), kort = string(300);
 const contactVelden = { name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100),
-  details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000),
+  details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000), groepen: list(string(60), 20),
     adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) }) };
 const kaartMet = (kaart: string, d?: Partial<Details>) => parseVCard(d ? metDetails(kaart, netteDetails(d)) : kaart);
 /** Wat het scherm stuurt, zonder lege rijen. */
@@ -282,7 +282,8 @@ function netteDetails(d: Partial<Details>): Partial<Details> {
   const rij = (l?: Details["emails"]) => l?.map((w) => ({ waarde: w.waarde.trim(), soort: w.soort ?? "" })).filter((w) => w.waarde);
   if (d.verjaardag && !dagVan(d.verjaardag)) throw Object.assign(new Error("Deze verjaardag bestaat niet"), { statusCode: 400 });
   const leeg = { straat: "", postcode: "", plaats: "", regio: "", land: "", postbus: "", extra: "", soort: "" as const };
-  return { ...d, emails: rij(d.emails), phones: rij(d.phones), adressen: d.adressen?.map((a) => ({ ...leeg, ...a })).filter((a) => Object.entries(a).some(([k, v]) => k !== "soort" && v.trim())) };
+  const groepen = d.groepen && [...new Map(d.groepen.map((g) => g.replace(/[\s,]+/g, " ").trim()).filter(Boolean).map((g) => [g.toLowerCase(), g])).values()];
+  return { ...d, groepen, emails: rij(d.emails), phones: rij(d.phones), adressen: d.adressen?.map((a) => ({ ...leeg, ...a })).filter((a) => Object.entries(a).some(([k, v]) => k !== "soort" && v.trim())) };
 }
 
 export function contactRoutes(app: FastifyInstance) {
