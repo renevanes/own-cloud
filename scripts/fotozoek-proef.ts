@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Rekenaar } from "../src/photos/inhoud/rekenen.js";
+import { naarEngels } from "../src/photos/inhoud/woorden.js";
 
 const [modellen, fotos, antwoorden, wat = "beide"] = process.argv.slice(2);
 const r = new Rekenaar({ beeld: path.join(modellen, "beeld.onnx"), tekst: path.join(modellen, "tekst.onnx"), woorden: path.join(modellen, "woorden.model") });
@@ -27,7 +28,7 @@ if (wat !== "beeld") {
 }
 if (wat === "beide") {
   const punt = (a: Float32Array, b: Float32Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
-  for (const [naam, zin] of [["Nederlands", (nl: string) => nl], ["Nederlands, met 'een foto van'", (nl: string) => `een foto van ${nl}`], ["Engels", (_: string, en: string) => en]] as [string, (nl: string, en: string) => string][]) {
+  for (const [naam, zin] of [["Zoals in de app: Nederlands, omgezet", (nl: string) => naarEngels(nl)], ["Nederlands, niet omgezet", (nl: string) => nl], ["Engels", (_: string, en: string) => en]] as [string, (nl: string, en: string) => string][]) {
     let goed = 0, totaal = 0; const alle: [number, boolean][] = [], slecht: string[] = [];
     for (const [en, nl] of Object.entries(categorieen)) {
       const echt = items.map((i) => i.wat.includes(en)), aantal = echt.filter(Boolean).length; if (aantal < 5) continue;

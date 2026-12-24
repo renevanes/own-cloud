@@ -15,11 +15,13 @@ import { photoAccessSql } from "../../sharing.js";
 import { beeld, fotoRij } from "../beeld.js";
 import { getUser } from "../../users.js";
 import { aan, grootte, haalModel, klaar, MODEL, past, stand, stopOphalen, zet } from "./model.js";
+import { taalVoor } from "../../taal/gebruiker.js";
+import { naarEngels } from "./woorden.js";
 import { GeenRuimte, model, stopProces, type Kijker } from "./proces.js";
 
 export const INHOUD_FEATURE = "foto-inhoud-v1";
 /** Vanaf deze overeenkomst tonen we een foto, gemeten met scripts/fotozoek-proef.ts; en nooit veel zwakker dan de beste. */
-export const GRENS = 0.06, MARGE = 0.045;
+export const GRENS = 0.08, MARGE = 0.045;
 const MAX_RESULTAAT = 500;
 
 let kijker: Kijker = model, nagebootst = false;
@@ -100,7 +102,7 @@ function zinVector(zin: string): Promise<Float32Array | null> {
 export async function fotosMet(me: number, vraag: string): Promise<number[]> {
   const zin = vraag.replace(/\s+/g, " ").trim().slice(0, 200);
   if (zin.length < 3 || !/\p{L}{3}/u.test(zin) || !bruikbaar()) return [];
-  const v = await zinVector(zin.toLowerCase());
+  const v = await zinVector(taalVoor(me) === "en" ? zin.toLowerCase() : naarEngels(zin));
   if (!v) return [];
   const eigenaars = db.prepare(`SELECT DISTINCT p.user_id FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")}`).pluck().all(me, me, me) as number[];
   const raak: [number, number][] = [];

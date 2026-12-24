@@ -17,6 +17,7 @@ const { addPhotoFromFile } = await import("../src/photos/store.js");
 const { drainInhoud, zetKijker } = await import("../src/photos/inhoud/index.js");
 const { haalModel, klaar, bestanden, MODEL, stand, zet } = await import("../src/photos/inhoud/model.js");
 const { GeenRuimte, model: echtModel } = await import("../src/photos/inhoud/proces.js");
+const { naarEngels } = await import("../src/photos/inhoud/woorden.js");
 const { Woordstukjes, LENGTE } = await import("../src/photos/inhoud/woordstukjes.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, lid: string;
@@ -32,7 +33,7 @@ zetKijker({
     const [r, g, b] = (await sharp(bestand).stats()).channels.map((c) => c.mean);
     return r > 150 ? as(1) : b > 150 ? as(2) : g > 150 ? as(3) : Promise.reject(new Error("onleesbaar"));
   },
-  async zin(zin) { zinnen.push(zin); const v = new Float32Array(768); v[zin.includes("strand") ? 1 : zin.includes("taart") ? 2 : 500] = 1; return v; },
+  async zin(zin) { zinnen.push(zin); const v = new Float32Array(768); v[zin.includes("beach") ? 1 : zin.includes("cake") ? 2 : 500] = 1; return v; },
 });
 let n = 0;
 async function foto(kleur: { r: number; g: number; b: number }, userId = 1) {
@@ -64,7 +65,7 @@ test("staat uit tot de eigenaar het aanzet; daarna vind je foto's op wat erop st
   assert.deepEqual(await zoek("IMG_2"), [taart], "op naam blijft werken");
   const groep = (await ok("GET", "/api/zoeken?q=strand")).groepen.find((g: { soort: string }) => g.soort === "fotos");
   assert.deepEqual(groep.items.map((i: { id: number }) => i.id), [strand]);
-  const keer = zinnen.filter((z) => z === "strand").length; await zoek("strand"); assert.equal(zinnen.filter((z) => z === "strand").length, keer, "dezelfde zin rekent hij niet opnieuw uit");
+  const keer = zinnen.filter((z) => z === "beach").length; await zoek("strand"); assert.equal(zinnen.filter((z) => z === "beach").length, keer, "dezelfde zin rekent hij niet opnieuw uit");
   db.prepare("UPDATE photos SET deleted_at = 1 WHERE id = ?").run(strand); assert.deepEqual(await zoek("strand"), []); db.prepare("UPDATE photos SET deleted_at = NULL WHERE id = ?").run(strand);
 });
 
@@ -98,6 +99,10 @@ test("het model: ophalen, een verkeerd bestand weigeren, en opruimen", async () 
     await assert.rejects(echtModel.zin("strand"));
     zet(false); assert.equal(fs.existsSync(bestanden().tekst), false);
   } finally { Object.assign(MODEL.bestanden, oud); srv.closeAllConnections(); srv.close(); }
+});
+
+test("Nederlandse woorden gaan omgezet naar het model, onbekende blijven staan", () => {
+  for (const [nl, en] of Object.entries({ "Een hond op het strand": "a dog on the beach", "rode auto's": "red auto's", "bomen": "tree", "katten": "cats", "huisje": "house", "kerken": "church", "Oma met taart": "grandmother with cake", "stroopwafel": "stroopwafel", "druiven": "grapes", "duiven": "pigeon" })) assert.equal(naarEngels(nl), en.replace("auto's", "car"), nl);
 });
 
 test("woordstukjes: samenvoegen op score, en onbekende tekens als bytes", () => {
