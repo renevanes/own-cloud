@@ -2,7 +2,6 @@
  "Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. {0}": "Can't check whether your cloud is running at Scaleway; nothing has changed. {0}",
  "Bij Scaleway staat nog geen kopie van je cloud. Kies eerst 'back-up'.": "There is no copy of your cloud at Scaleway yet. Choose 'back-up' first.",
  "In de kopie staat niet waar je cloud draait. Kies eerst 'back-up'.": "The copy doesn't say where your cloud is running. Choose 'back-up' first.",
- "Wisselen kan alleen als je cloud op één server draait, bij UpCloud of bij Scaleway": "Switching only works if your cloud runs on one server, at UpCloud or at Scaleway",
  "Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.": "There is a server at Scaleway from a switch that wasn't finished. Choose 'naar-upcloud' or 'naar-scaleway' to finish it.",
  "Je cloud draait gewoon; herstarten is niet nodig.": "Your cloud is running fine; no restart needed.",
  "Server herstart; hij vraagt nu meteen een nieuw certificaat aan": "Server restarted; it is now requesting a new certificate",
@@ -40,5 +39,11 @@
  "Het kopiëren loopt nog; je cloud gaat vanzelf door. Kies later opnieuw 'tweede-opslag'.": "Copying is still in progress; your cloud carries on by itself. Choose 'tweede-opslag' again later.",
  "De gegevens van je cloud konden niet in beide opslagplaatsen worden bewaard. Kies opnieuw 'tweede-opslag'.": "Your cloud's details couldn't be saved in both storage locations. Choose 'tweede-opslag' again.",
  "Alles staat in Amsterdam en in Parijs": "Everything is in Amsterdam and in Paris",
- "Je cloud gebruikt de opslag bij UpCloud niet meer; daar is niets gewist": "Your cloud no longer uses the storage at UpCloud; nothing was deleted there"
+ "Je cloud gebruikt de opslag bij UpCloud niet meer; daar is niets gewist": "Your cloud no longer uses the storage at UpCloud; nothing was deleted there",
+ "Je cloud heeft een reserve. Wisselen doe je dan in de app, bij je servers, met 'Hoofdcloud maken'. Er is niets veranderd.": "Your cloud has a standby. To switch, use 'Make main cloud' in the app, with your servers. Nothing has changed.",
+ "Wisselen kan alleen als je cloud bij UpCloud of bij Scaleway draait": "Switching only works if your cloud runs at UpCloud or Scaleway",
+ "Getuige": "Witness",
+ "Reserve": "Standby",
+ "wordt aangesloten": "being connected",
+ "Kies eerst 'tweede-opslag', zodat je gegevens ook in Parijs staan": "Choose 'tweede-opslag' first, so your data is also in Paris"
 }

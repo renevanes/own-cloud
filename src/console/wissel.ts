@@ -21,12 +21,14 @@ import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifes
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
+import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
 import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
+const stad = (region: string | null) => getAdapter("scaleway")!.servers!.regions.find((r) => r.id === region)?.city ?? getAdapter("hetzner")!.servers!.regions.find((r) => r.id === region)?.city ?? "Amsterdam";
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string };
 
 /** `null`: je cloud draait niet bij Scaleway en je wisselt niet, dus mijncloud.ts gaat gewoon verder. */
@@ -60,8 +62,11 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   const manifest = await readManifest(c);
   const actief = manifest?.nodes.filter((n) => n.status !== "removed") ?? [];
   if (!manifest || !actief.length) throw new Error("In de kopie staat niet waar je cloud draait. Kies eerst 'back-up'.");
-  if (actief.length > 1 || !(actief[0].provider in kant)) throw new Error("Wisselen kan alleen als je cloud op één server draait, bij UpCloud of bij Scaleway");
-  const van = actief[0].provider as Plek, oudIp = actief[0].ipv4, domein = c.domain!, host = `cloud.${domein}`;
+  // Met een reserve telt de server die nu leidt.
+  const metReserve = actief.length > 1, hoofd = actief.find((n) => n.id === manifest.leader) ?? actief[0];
+  if (metReserve && !["status", "reserve", "tweede-opslag"].includes(actie)) throw new Error("Je cloud heeft een reserve. Wisselen doe je dan in de app, bij je servers, met 'Hoofdcloud maken'. Er is niets veranderd.");
+  if (!(hoofd.provider in kant)) throw new Error("Wisselen kan alleen als je cloud bij UpCloud of bij Scaleway draait");
+  const van = hoofd.provider as Plek, oudIp = hoofd.ipv4, domein = c.domain!, host = `cloud.${domein}`;
   const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
   const dnsKlopt = async (ip: string) => (await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])).includes(ip);
   const dnsUitleg = () => {
@@ -80,7 +85,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     if (van !== "scaleway") throw new Error("Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.");
     const ok = await leeft(oudIp);
     if (actie === "status") {
-      o.log("  Je cloud draait bij Scaleway in Amsterdam");
+      o.log(`  Je cloud draait bij Scaleway in ${stad(hoofd.region)}`);
+      for (const n of actief) if (n !== hoofd) o.log(`  ${n.kind === "witness" ? "Getuige" : "Reserve"} in ${stad(n.region)}: ${n.status === "ready" ? "klaar" : "wordt aangesloten"}`);
       o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
       const versie = ok ? (await vraag(oudIp!, host, "/api/login/info").catch(() => null))?.json?.version : null;
       if (versie) o.log(`  Versie ${versie}`);
@@ -116,6 +122,17 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         await sleep(wacht);
       }
       stap(`Je server heeft nu ${maat.label} en je cloud draait weer`);
+      return { domein, draait: true, ip: oudIp! };
+    }
+    if (actie === "reserve") {
+      if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      if (!c.stores.some((s) => s.name === TWEEDE)) throw new Error("Kies eerst 'tweede-opslag', zodat je gegevens ook in Parijs staan");
+      const [server] = metReserve ? [] : await bijScaleway(true);
+      await zetReserveAan({
+        c, masterKey, geheim: sleutel.secretKey, project, hoofdRegio: ZONE, size: server ? await kant.scaleway.beheer.size(server) : "",
+        getuige: o.hetznerToken ? { provider: "hetzner", region: "nbg1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
+        vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
+      });
       return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "tweede-opslag") {

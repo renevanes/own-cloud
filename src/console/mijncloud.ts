@@ -30,7 +30,7 @@ import { scwKeys } from "./extras.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "reserve";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -39,6 +39,8 @@ export interface Opties {
   wachtwoord: string;
   /** Sleutel bij Scaleway voor de extra back-up, los van UpCloud. */
   backup?: { accessKey: string; secretKey: string };
+  /** Leeg: de getuige van je reserve komt bij Scaleway in Warschau, anders bij Hetzner. */
+  hetznerToken?: string;
   /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC. */
   domein?: string;
   /** Deel vóór de @ van je adres. */
@@ -174,8 +176,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
-  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
-  if (actie === "formaat" || actie === "tweede-opslag") throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
+  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "reserve"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
+  if (actie === "formaat" || actie === "tweede-opslag" || actie === "reserve") throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
   const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
