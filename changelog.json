@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.129",
+    "date": "2026-12-24",
+    "changes": [
+      "De opdrachten van Mijn cloud in GitHub stoppen niet meer als een download even hapert."
+    ]
+  },
+  {
     "version": "1.128",
     "date": "2026-12-24",
     "changes": [
