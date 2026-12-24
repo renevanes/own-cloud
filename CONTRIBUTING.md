@@ -22,6 +22,9 @@ Mensen en agents (Claude, OpenAI Codex, …) werken hier tegelijk; de afspraken 
 De beheerders van de repository beoordelen elk voorstel. Wat zij samenvoegen, komt in de volgende versie bij iedereen:
 de app werkt zichzelf bij en clouds en diensten volgen met de rollende updates.
 
+Je bijdrage valt onder dezelfde licentie als de rest: [AGPL-3.0](LICENSE). Stuur alleen werk in dat je zelf mag weggeven, en
+noem bij code of beeld van een ander de bron en de licentie.
+
 ## Op de lijst van aanbieders
 
 Draai je een Eigen Cloud Dienst (opgezet in de app met **Aanbieder worden**), dan zet je jezelf op de lijst vanuit de app:

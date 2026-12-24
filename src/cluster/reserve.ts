@@ -5,6 +5,7 @@
  */
 import { lastSeq } from "./changelog.js";
 import type { ClusterConfig, Policy } from "./config.js";
+import { geenLeider } from "./fence.js";
 import type { ClusterService } from "./service.js";
 import { HOOFD } from "./updates.js";
 
@@ -20,7 +21,7 @@ const klopt = (o: ReserveOpdracht) => !!o.providers && typeof o.providers === "o
   && o.policy.placement.every((p) => p.provider in o.providers && !!p.region && !!p.size);
 
 export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
-  if (!svc.raft.isLeader() || !svc.db) throw new Error("Even geduld: het cluster wisselt van leider");
+  if (!svc.raft.isLeader() || !svc.db) throw geenLeider();
   if (!klopt(o)) return { ok: false, klaar: false, servers: [], wachten: [] };
   const providers = { ...svc.cfg.providers, ...o.providers };
   if (JSON.stringify(providers) !== JSON.stringify(svc.cfg.providers)) await svc.zetBeheer({ providers });
@@ -44,7 +45,7 @@ export interface HoofdStand { hoofd: string; servers: { id: string; kind: string
 
 /** Zonder `nodeId` alleen kijken wie de hoofdcloud is en of iedereen bij is; met `nodeId` wordt die server de hoofdcloud. */
 export function hoofdStand(svc: ClusterService, nodeId?: string): HoofdStand {
-  if (!svc.raft.isLeader() || !svc.db) throw new Error("Even geduld: het cluster wisselt van leider");
+  if (!svc.raft.isLeader() || !svc.db) throw geenLeider();
   if (nodeId) svc.maakHoofd(nodeId);
   const laatste = lastSeq(svc.db);
   return { hoofd: svc.self.id, servers: svc.nodes("status IN ('provisioning','syncing','ready')").map((n) => ({ id: n.id, kind: n.kind, status: n.status, bij: n.id === svc.self.id || (svc.raft.peers.get(n.id)?.ackSeq ?? -1) >= laatste })) };

@@ -22,7 +22,7 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/models ./models
-COPY package.json ./
+COPY package.json LICENSE ./
 # De AI-motor voor de assistent (motor/LEESMIJ.md); het model zelf haalt de server pas op als je hem aanzet
 COPY motor ./motor
 COPY kern/ai-modellen.json ./kern/

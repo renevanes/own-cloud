@@ -1,0 +1,2 @@
+Eigen Cloud heeft nu een licentie: AGPL-3.0. Iedereen mag de code gebruiken en aanpassen, maar wie een aangepaste versie aanbiedt, moet zijn code ook delen. Onder Meer staat een link naar de broncode.
+De standaardprijzen van de Eigen Cloud Dienst zijn € 17,95 (Klein), € 34,95 (Compleet) en € 69,95 (Ruim) per maand, inclusief btw. Bestellen kan nog niet.

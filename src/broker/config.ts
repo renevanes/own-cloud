@@ -115,13 +115,13 @@ export const DEFAULT_LIST_URL = "https://raw.githubusercontent.com/renevanes/own
 /** Namen die niet als gratis adres uitgedeeld worden (van de dienst zelf, of verwarrend). */
 export const RESERVED_LABELS = new Set(["www", "mail", "cloud", "api", "dienst", "admin", "beheer", "app", "ns1", "ns2", "smtp", "imap", "_acme", "status", "help", "support", "info", "test"]);
 
-/** Voorbeeldbundels. De prijzen zijn plaatshouders: stel ze zelf in via bundles.json. */
+/** Standaardbundels, met de prijzen die Rene koos (24-12-2026). Een andere aanbieder past ze aan in het beheer of via bundles.json. */
 export const DEFAULT_BUNDLES: Bundle[] = [
   {
     id: "compleet",
     title: "Compleet",
     description: "Twee servers met al je gegevens en een kleine witness, 100 GB opslag, je eigen domein, DNS en verzending van mail.",
-    monthly: { currency: "EUR", value: "24.95" },
+    monthly: { currency: "EUR", value: "34.95" },
     includes: { dataServers: 2, witnesses: 1, storageGb: 100, mail: true, domain: true, users: 2 },
     extraUserMonthly: { currency: "EUR", value: "2.50" },
     placement: [
@@ -135,7 +135,7 @@ export const DEFAULT_BUNDLES: Bundle[] = [
     id: "ruim",
     title: "Ruim",
     description: "Drie servers met al je gegevens verspreid over twee landen, een witness in een derde land en 500 GB opslag. Plus domein, DNS en mail.",
-    monthly: { currency: "EUR", value: "39.95" },
+    monthly: { currency: "EUR", value: "69.95" },
     includes: { dataServers: 3, witnesses: 1, storageGb: 500, mail: true, domain: true, users: 5 },
     extraUserMonthly: { currency: "EUR", value: "2.00" },
     placement: [
@@ -184,7 +184,7 @@ export function normalizeBundle(b: any, where = "bundel"): Bundle {
 
 /**
  * Het instappakket en de grotere bundels als de Dienst een Hetzner-token heeft: servers bij Hetzner, opslag en mail bij
- * Scaleway. Bij de prijzen van Scaleway kost zo'n zelfde bundel het dubbele of meer. Ook deze verkoopprijzen zijn plaatshouders.
+ * Scaleway. Bij de prijzen van Scaleway kost zo'n zelfde bundel het dubbele of meer.
  */
 export const HETZNER_BUNDLES: Bundle[] = [
   {

@@ -31,6 +31,8 @@ p.lead { color: var(--muted); margin: 0 0 20px; max-width: 60ch; }
 .nav .count.warn { background: var(--warn); }
 main { padding: 22px 28px 80px; min-width: 0; outline: none; }
 main:focus-visible { outline: none; }
+.broncode { grid-column: -2; padding: 0 24px 24px; font-size: 13px; }
+.broncode a { color: var(--muted); }
 .shell.solo { grid-template-columns: 1fr; }
 
 /* Knoppen en velden */

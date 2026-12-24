@@ -9,6 +9,8 @@ button.versie:hover { color: var(--text); background: none; }
 .versie-login { margin: 0; text-align: center; }
 .versie-voet { margin: 10px 0 0; text-align: center; }
 .versie-voet .versie { min-height: 40px; padding: 4px 14px; }
+.broncode { margin: 0; text-align: center; font-size: 12px; }
+.broncode a { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; color: var(--muted); }
 .versie-balk { flex: none; width: 100%; margin: -10px 0; text-align: center; font-size: 11px; }
 .versie-balk.nieuw { color: var(--accent); }
 .versie-balk.nieuw::after { content: none; }
