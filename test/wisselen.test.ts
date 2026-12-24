@@ -11,17 +11,19 @@ import path from "node:path";
 import { fakeS3 } from "./helpers/fake-s3.js";
 import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
 import { fakeServers } from "./helpers/fake-servers.js";
+import { adminProof, BACKUP_ROUTE, recoverAdminConfig } from "../src/cluster/admin.js";
+import { makeStore } from "../src/cluster/stores.js";
 import { api, freePort, waitFor } from "./helpers/cluster.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "wisselen-"));
 process.env.DATA_DIR = path.join(base, "console");
-const { mijnCloud } = await import("../src/console/mijncloud.js");
+const { mijnCloud, openSleutel, SLEUTEL, extraConfig } = await import("../src/console/mijncloud.js");
 const WW = "een-heel-lang-wachtwoord";
 
 test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {
-  const upS3 = fakeS3(), scwS3 = fakeS3(), scw = fakeScaleway();
-  const upUrl = `http://127.0.0.1:${await upS3.listening}`, scwUrl = `http://127.0.0.1:${await scwS3.listening}`;
+  const upS3 = fakeS3(), scwS3 = fakeS3(), parijsS3 = fakeS3(), scw = fakeScaleway();
+  const upUrl = `http://127.0.0.1:${await upS3.listening}`, scwUrl = `http://127.0.0.1:${await scwS3.listening}`, parijsUrl = `http://127.0.0.1:${await parijsS3.listening}`;
   const upc = fakeServers("up-tok", { bucket: (b) => upS3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }) });
   process.env.EIGEN_UPCLOUD_API = `http://127.0.0.1:${await upc.listening}/upc`;
   process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
@@ -59,7 +61,7 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   t.after(async () => {
     clearInterval(wachter);
     for (const id of [...kinderen.keys()]) stop(id);
-    await upS3.close(); await scwS3.close(); await upc.close(); await scw.close();
+    await upS3.close(); await scwS3.close(); await parijsS3.close(); await upc.close(); await scw.close();
     delete process.env.EIGEN_UPCLOUD_API; delete process.env.EIGEN_SCW_API;
     fs.rmSync(base, { recursive: true, force: true });
   });
@@ -69,7 +71,7 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   let dns = true;
   const o = {
     upcloudToken: "up-tok", wachtwoord: WW, domein: "mijn.vanes.nl", wachtMs: 200, maxWachtMs: 90_000, log: (s: string) => { regels.push(s); },
-    opslagUrl: () => upUrl, backupUrl: scwUrl, webserver: async () => true, backup: SCW, zoekAdres: async () => (dns ? [] : ["192.0.2.1"]),
+    opslagUrl: () => upUrl, backupUrl: scwUrl, tweedeUrl: parijsUrl, webserver: async () => true, backup: SCW, zoekAdres: async () => (dns ? [] : ["192.0.2.1"]),
     vraag: async (ip: string, _host: string, pad: string, body?: unknown, token?: string) => { if (!dns) throw new Error("geen certificaat"); return api(url(ip), pad, { method: body ? "POST" : "GET", body, token }); },
   };
   const upIp = () => [...upc.upc.values()][0].ip_addresses.ip_address[0].address as string;
@@ -118,6 +120,21 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   assert.deepEqual(await titels(r.ip!), ["bij Scaleway", "bij UpCloud"]);
   await mijnCloud("oude-server-weg", o);
   assert.deepEqual([upc.upc.size, scw.st.servers.length], [0, 1], "alleen de oude is weg");
+
+  // Een tweede opslag in Parijs in plaats van die bij UpCloud: alles staat er, en bij UpCloud wordt niets gewist.
+  const bak = [...scwS3.buckets.keys()][0], upVoor = [...upS3.buckets.get("mijn-cloud-gegevens")!.objects.keys()].length;
+  const hoofd = openSleutel((await makeStore(extraConfig({ ...o, backup: SCW }, bak)).getBuffer(SLEUTEL))!, WW), opslag = async () => (await recoverAdminConfig(hoofd, extraConfig({ ...o, backup: SCW }, bak))).stores.map((s) => s.name);
+  const upNaam = (await opslag()).find((n) => n.startsWith("upcloud"))!;
+  const los = (weg: string) => api(url(r.ip!), BACKUP_ROUTE, { method: "POST", body: { weg, proof: adminProof(hoofd, { weg }) } });
+  assert.deepEqual((await los(upNaam)).json, { ok: false }, "nooit terug naar één opslagplaats");
+  assert.equal((await api(url(r.ip!), BACKUP_ROUTE, { method: "POST", body: { weg: upNaam, proof: adminProof(hoofd, { weg: "iets" }) } })).status, 403);
+  await mijnCloud("tweede-opslag", o);
+  assert.deepEqual(await opslag(), ["scaleway-nl-ams-backup", "scaleway-fr-par-backup"]);
+  const parijs = [...parijsS3.buckets.values()][0], db = (x: { objects: Map<string, unknown> }) => [...x.objects.keys()].filter((k) => k.startsWith("db/snapshots/")).length;
+  assert.ok(db(parijs) > 0 && parijs.objects.has(SLEUTEL) && parijs.objects.has("admin-config.enc"));
+  assert.ok(upS3.buckets.get("mijn-cloud-gegevens")!.objects.size >= upVoor);
+  await mijnCloud("tweede-opslag", o);
+  assert.deepEqual(await titels(r.ip!), ["bij Scaleway", "bij UpCloud"]);
 
   // Terug, terwijl de DNS-regel nog naar de oude plek wijst: je cloud draait en je krijgt te horen wat je moet doen.
   await assert.rejects(mijnCloud("naar-upcloud", { ...o, upcloudToken: "fout" }), /401/);

@@ -30,7 +30,7 @@ import { scwKeys } from "./extras.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -50,6 +50,7 @@ export interface Opties {
   /** Voor tests. */
   opslagUrl?: (adres: string) => string;
   backupUrl?: string;
+  tweedeUrl?: string;
   vraag?: (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<Antwoord>;
   webserver?: (ip: string, host: string) => Promise<boolean>;
   zoekAdres?: (host: string) => Promise<string[]>;
@@ -60,6 +61,8 @@ export interface Opties {
 export const SLEUTEL = "beheer/sleutel.json";
 /** De extra back-up: Scaleway in Amsterdam, een ander bedrijf dan UpCloud. De naam begint met de aanbieder, voor de kosten in de app. */
 export const EXTRA = "scaleway-nl-ams-backup", EXTRA_BUCKET = "eigen-cloud-backup-", EXTRA_REGIO = "nl-ams";
+/** De tweede opslag bij Scaleway, in een ander land. Een eigen begin van de naam: zo ziet `zoekExtra` hem nooit voor de eerste aan. */
+export const TWEEDE = "scaleway-fr-par-backup", TWEEDE_BUCKET = "eigen-cloud-tweede-", TWEEDE_REGIO = "fr-par";
 const PROEF = "herstelproef";
 /** Zo heet de schijf van vóór 'vernieuwen' bij UpCloud, tot 'oude-schijf-weg' hem weghaalt. */
 const OUDE_SCHIJF = "mijn-cloud oude schijf";
@@ -139,6 +142,10 @@ export function extraConfig(o: Opties, bucket: string): StoreConfig {
   return { name: EXTRA, type: "s3", purpose: "backup", country: "NL", endpoint: o.backupUrl ?? `https://s3.${EXTRA_REGIO}.scw.cloud`, region: EXTRA_REGIO, bucket, accessKey: o.backup!.accessKey, secretKey: o.backup!.secretKey };
 }
 
+export function tweedeConfig(o: Opties, bucket: string): StoreConfig {
+  return { ...extraConfig(o, bucket), name: TWEEDE, country: "FR", endpoint: o.tweedeUrl ?? `https://s3.${TWEEDE_REGIO}.scw.cloud`, region: TWEEDE_REGIO };
+}
+
 /** Sleutel en configuratie uit een extra back-up, of null als die er niet (helemaal) in staan. */
 async function leesExtra(o: Opties, st: StoreConfig): Promise<{ masterKey: string; c: AdminConfig } | null> {
   const s = makeStore(st), buf = await s.getBuffer(SLEUTEL);
@@ -167,7 +174,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
-  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
+  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
+  if (actie === "formaat" || actie === "tweede-opslag") throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
   const wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
@@ -213,7 +221,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const gevonden = await zoekExtra(o);
       if (gevonden) {
         ({ masterKey, c } = gevonden);
-        c.stores = [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud")), ...c.stores.filter((s) => s.name === EXTRA)];
+        c.stores = [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud")), ...c.stores.filter((s) => s.purpose === "backup")];
         await store.put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
         uitExtra = true;
         stap("Je cloud gevonden in de extra back-up; hij komt daaruit terug");

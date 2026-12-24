@@ -53,5 +53,6 @@
  "Melding sturen mislukt: {0}": "Sending the notification failed: {0}",
  "aanbieder antwoordt {0}": "provider answers {0}",
  "Vergeten server {0} bij {1} verwijderd (kosten)": "Forgotten server {0} at {1} removed (costs)",
- "Opruimen bij {0} mislukt: {1}": "Cleaning up at {0} failed: {1}"
+ "Opruimen bij {0} mislukt: {1}": "Cleaning up at {0} failed: {1}",
+ "Een opslagplaats wordt niet meer gebruikt": "A storage location is no longer used"
 }
