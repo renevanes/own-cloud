@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.136",
+    "date": "2026-12-24",
+    "changes": [
+      "Bij Profiel kies je nu ook hoe snel je servers zijn en hoeveel ruimte ze hebben. Er zijn twee profielen bij: Snel en Veel ruimte.",
+      "Elk profiel laat zien wat het betekent: hoeveel servers, steden, clouds en back-ups, hoe vaak de back-up getest wordt en wat er gebeurt als er iets uitvalt, met erbij hoe het nu is."
+    ]
+  },
+  {
     "version": "1.135",
     "date": "2026-12-24",
     "changes": [
