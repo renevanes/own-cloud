@@ -5,7 +5,8 @@ import { db, getSetting } from "../db.js";
 import { persoon, requireAuth, uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
-import { importIcs, timeToMs } from "../calendar/ics.js";
+import { importIcs } from "../calendar/ics.js";
+import { bekendeZone, STANDAARD, tijdstip } from "../calendar/tijdzone.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { calendarAccessSql } from "../sharing.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
@@ -50,13 +51,14 @@ export function parseInvite(text: string): Invite | null {
     const main = events.find((v) => !v.getFirstProperty("recurrence-id")) ?? events[0];
     const ev = new ICAL.Event(main);
     if (!ev.startDate) return null;
-    const allDay = ev.startDate.isDate, start = timeToMs(ev.startDate);
+    const zwevend = bekendeZone(root.getFirstPropertyValue("x-wr-timezone")) ?? STANDAARD, veld = (n: string) => ev.component.getFirstProperty(n);
+    const allDay = ev.startDate.isDate, start = tijdstip(veld("dtstart"), ev.startDate, zwevend);
     const organizer = main.getFirstProperty("organizer");
     return {
-      root, events, cancel: method === "CANCEL", uid, recurrence: ev.recurrenceId ? String(timeToMs(ev.recurrenceId)) : "",
+      root, events, cancel: method === "CANCEL", uid, recurrence: ev.recurrenceId ? String(tijdstip(veld("recurrence-id"), ev.recurrenceId, zwevend)) : "",
       sequence: Number(main.getFirstPropertyValue("sequence") ?? 0) || 0,
       title: (ev.summary || "(zonder titel)").slice(0, 1000), location: (ev.location || "").slice(0, 1000),
-      start, end: ev.endDate ? timeToMs(ev.endDate) : start + (allDay ? 864e5 : 3600e3), allDay,
+      start, end: ev.endDate ? tijdstip(veld("dtend") ?? veld("dtstart"), ev.endDate, zwevend) : start + (allDay ? 864e5 : 3600e3), allDay,
       rrule: main.getFirstPropertyValue("rrule")?.toString() ?? null,
       organizer: { name: String(organizer?.getParameter("cn") ?? "").slice(0, 200), address: bare(organizer?.getFirstValue()) },
     };

@@ -16,12 +16,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { deriveKey, openJson, randomKeyHex, sealJson } from "./crypto.js";
+import { openJson, randomKeyHex } from "./crypto.js";
 import { DEFAULT_POLICY, keysFor, loadClusterConfig, writeClusterConfig, type ClusterConfig } from "./config.js";
+import { provisionFirstNode } from "./admin.js";
 import { makeStore } from "./stores.js";
 import { restoreFromStore, restoreFromAny, listChain } from "./backup.js";
 import { makeProvider } from "./providers.js";
-import { imageUrls, userData } from "./cloudinit.js";
 
 const cfgFile = process.env.EIGEN_CONFIG ?? "eigen.json";
 const [cmd, ...args] = process.argv.slice(2);
@@ -130,23 +130,9 @@ async function main() {
       const pos = args.filter((a) => !a.startsWith("--"));
       const [provider = first?.provider, region = first?.region, size = first?.size] = pos;
       if (!provider || !region || !size) throw new Error("Geef aanbieder, regio en grootte op: eigen wake hetzner fsn1 cx23");
-      const keys = keysFor(c);
-      const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
-      const token = crypto.randomBytes(32).toString("hex");
-      const store = c.stores.map(makeStore).find((s) => s.purpose === "replica")!;
-      const key = `bootstrap/${nodeId}.enc`;
-      const prov = makeProvider(provider, c.providers[provider]);
-      console.log(`⏰ Wekken: ${nodeId} bij ${provider}/${region} (${size})…`);
-      const info = await prov.create({ cluster: c.cluster, nodeId, kind: "data", region, size, userData: userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...(await imageUrls(store)) }) });
-      const nodeCfg: ClusterConfig = {
-        ...c, nodeId, kind: "data", bootstrapLeader: true, bootstrapTerm: (m?.term ?? 0) + 1, joinToken: undefined, seeds: [],
-        advertise: { clusterUrl: info.clusterUrl ?? `http://${info.ipv4}:${c.clusterPort}`, apiUrl: info.apiUrl ?? `https://${info.ipv4}`, ipv4: info.ipv4, ipv6: info.ipv6 },
-        selfInfo: { provider, region, size, serverId: info.serverId, country: info.country ?? prov.country(region) },
-      };
-      await store.put(key, sealJson(deriveKey(Buffer.from(token, "hex"), "bootstrap"), nodeCfg, "bootstrap"));
-      if (c.domain && prov.setPtr) await prov.setPtr(info, `mail.${c.domain}`).catch(() => {});
+      console.log(`⏰ Wekken bij ${provider}/${region} (${size})…`);
+      const { info } = await provisionFirstNode(c, { provider, region, size, term: (m?.term ?? 0) + 1 });
       console.log(`✅ Server ${info.serverId} (${info.ipv4}) start op, herstelt de data en vult het cluster daarna zelf aan volgens het beleid.`);
-      void keys;
       break;
     }
     case "restore": {

@@ -16,5 +16,7 @@
  "Onveranderbaar: 30 dagen niet te wissen (object-lock)": "Immutable: cannot be erased for 30 days (object lock)",
  "Niet ondersteund door deze opslag; back-ups worden alsnog nooit door Eigen Cloud verwijderd": "Not supported by this storage; even so, Eigen Cloud never deletes backups",
  "teruglezen gaf iets anders": "reading it back gave something else",
- "Schrijven en teruglezen": "Write and read back"
+ "Schrijven en teruglezen": "Write and read back",
+ "Geen opslag ingesteld": "No storage set up",
+ "Geen van je opslagplaatsen is te gebruiken. {0}": "None of your storage locations can be used. {0}"
 }

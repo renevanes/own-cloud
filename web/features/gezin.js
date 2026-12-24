@@ -80,7 +80,8 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
-      if (a === "nu") return attempt(async () => { await volgen.nu(c); const all = await api("/api/calendars"); calendar(all.find((x) => x.id === c.id), all); });
+      // Is het venster intussen dicht, dan springt het niet weer open.
+      if (a === "nu") return attempt(async () => { const lijst = $("ul"); await volgen.nu(c); const all = await api("/api/calendars"); if (dialog.open && lijst.isConnected) calendar(all.find((x) => x.id === c.id), all); });
       if (a === "edit") return calendarForm(c);
       if (a === "leave") return attempt(async () => { await api(`/api/sharing/${c.shareId}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
       if (confirm(volgt ? `De agenda ${c.name} niet meer volgen?` : `De agenda ${c.name} met alle afspraken erin verwijderen?${c.shared ? "\n\nOok de mensen met wie je hem deelt, zijn hem dan kwijt." : ""}`)) attempt(async () => { await api(`/api/calendars/${c.id}`, { method: "DELETE" }); await reloadShared(); await calendars(); });

@@ -41,8 +41,8 @@ public final class Ics {
 
     /**
      * Eén agenda als .ics-tekst (CRLF, gevouwen regels), zoals {@code exportIcs(events, name)}. Met
-     * {@code timezones} komen er VTIMEZONE-blokken bij: zonder die blokken leest ical.js (de import van de cloud)
-     * een tijd met TZID als "zwevend" en verschuift hij met de tijdzone van de server.
+     * {@code timezones} komen er VTIMEZONE-blokken bij, zoals de cloud dat ook doet: Outlook en oudere versies van de cloud
+     * lezen een tijd met alleen een TZID anders verkeerd.
      */
     public static String write(String name, List<AgendaEvent> events, boolean timezones) {
         List<String> lines = new ArrayList<>();

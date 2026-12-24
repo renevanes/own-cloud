@@ -1083,6 +1083,7 @@ public final class ConsoleApi {
                 if (man != null && !"asleep".equals(man.get("state")) && !Admin.probeCluster(c, man).isEmpty()) return err(409, "Je cloud is al wakker");
                 if (launching()) return err(409, "Er wordt al gestart");
                 Admin.FirstNode first = Console.wakeTarget(c, man);
+                if (Json.truthy(Json.path(c, "console", "opslagNieuw"))) first.adminOverride = Json.obj("settings", Json.obj());
                 return ok(startLaunch(c, first, man == null ? 1 : Console.wakeTerm(man)));
             }
             default:

@@ -10,7 +10,13 @@ test("feestdagen volgen, bekijken zonder te wijzigen, en weer stoppen", async ({
   await expect(dlg.locator(".error")).toContainText("niet via internet"); await dlg.locator("[data-close]").first().click();
   await page.locator("#dayList [data-agendas]").click(); await dlg.locator("[data-volgen]").click(); await dlg.locator('[data-act="feestdagen"]').click();
   await expect(dlg.locator(".agenda-keuze", { hasText: "Feestdagen" })).toBeVisible(); await expect(dlg).toContainText("Wordt vanzelf bijgehouden");
-  await dlg.getByLabel("Meer over Feestdagen").click(); await expect(dlg).toContainText("Bijgewerkt op"); await dlg.locator('[data-act="nu"]').click(); await expect(dlg).toContainText("Bijgewerkt op"); await dlg.locator("[data-close]").first().click();
+  await dlg.getByLabel("Meer over Feestdagen").click(); await expect(dlg).toContainText("Bijgewerkt op");
+  // Sluiten terwijl het bijwerken nog loopt: het venster springt daarna niet weer open.
+  await page.evaluate(() => { const w = window as any, echt = w.fetch; w.fetch = async (u: string, o: unknown) => { if (/agenda-volgen.*nu$/.test(u)) await new Promise((r) => { w.verder = r; }); return echt(u, o); }; });
+  await dlg.locator('[data-act="nu"]').click(); await page.waitForFunction(() => !!(window as any).verder); await dlg.locator("[data-close]").first().click(); await expect(dlg).toBeHidden();
+  // Eerst haalt de agenda alles opnieuw op, daarna het venster zelf.
+  let keer = 0; page.on("response", (r) => { if (r.url().endsWith("/api/calendars")) keer++; });
+  await page.evaluate(() => (window as any).verder()); await expect.poll(() => keer).toBeGreaterThan(1); await page.waitForTimeout(200); await expect(dlg).toBeHidden();
   // Naar 1 januari van volgend jaar: de feestdag staat er, en is alleen te bekijken.
   for (let m = new Date().getMonth(); m < 12; m++) await page.locator("#calNext").click();
   await page.locator("#calGrid .ev", { hasText: "Nieuwjaarsdag" }).click(); await page.locator("#dayList .item", { hasText: "Nieuwjaarsdag" }).click();

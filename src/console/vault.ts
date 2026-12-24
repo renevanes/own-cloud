@@ -10,6 +10,8 @@ import type { ClusterConfig } from "../cluster/config.js";
  */
 
 export interface ConsoleState {
+  /** Bij het herstellen kwam er een nieuwe opslagsleutel; die gaat bij het wekken vóór wat in de back-up staat. */
+  opslagNieuw?: boolean;
   step: string;
   done: boolean;
   keyConfirmed: boolean;

@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
 import { keysFor, type ClusterConfig, type Member } from "./config.js";
 import { makeProvider } from "./providers.js";
-import { makeStore, S3Store, type StoreConfig } from "./stores.js";
+import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rustigeImages } from "./rustig.js";
 import { rpc } from "./transport.js";
@@ -98,11 +98,25 @@ export async function sendJob(c: ClusterConfig, leaderUrl: string, type: string,
   return rpc<{ ok: boolean; id?: string; error?: string }>(keysFor(c).cluster, leaderUrl, { type: "adminJob", job: payload, proof: adminProof(c.masterKey!, payload) }, 5000);
 }
 
+/**
+ * Waar de nieuwe server zijn instellingen ophaalt: de eerste opslag die nu echt iets aanneemt, de gewone vóór de reserve. Is de aanbieder
+ * van de gewone opslag weg, dan kan het dus nog. Dit gaat vooraf aan het bestellen, zodat er nooit een server draait die nergens bij kan.
+ */
+async function startOpslag(c: ClusterConfig, nodeId: string): Promise<ObjectStore> {
+  if (!c.stores.length) throw new Error("Geen opslag ingesteld");
+  const fouten: string[] = [];
+  for (const s of c.stores.map(makeStore).sort((a, b) => Number(b.purpose === "replica") - Number(a.purpose === "replica"))) {
+    const key = `bootstrap/${nodeId}.test`;
+    try { await s.put(key, Buffer.from("eigen-cloud")); if (s.purpose === "replica") await s.delete(key).catch(() => {}); return s; } catch (e) { fouten.push((e as Error).message); }
+  }
+  throw new Error(`Geen van je opslagplaatsen is te gebruiken. ${fouten.join("; ")}`);
+}
+
 /** Start de eerste node van een (nieuw of slapend) cluster. */
 export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: { settings: Record<string, string> } }) {
   const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
   const token = crypto.randomBytes(32).toString("hex");
-  const store = c.stores.map(makeStore).find((s) => s.purpose === "replica") ?? makeStore(c.stores[0]);
+  const store = await startOpslag(c, nodeId);
   const key = `bootstrap/${nodeId}.enc`;
   const prov = makeProvider(opts.provider, c.providers[opts.provider] ?? {}); // met `vernieuw` hoeft de sleutel niet in de configuratie
   const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...rustigeImages(c.image, opts.initialSettings), ...(await imageUrls(store)) });
@@ -144,18 +158,33 @@ export async function recoverAdminConfig(masterKeyHex: string, store: StoreConfi
 }
 
 /**
+ * De bewaarde sleutel van een opslag kan intussen ingetrokken zijn; op het herstelblad staat dan dat je een nieuwe maakt. Werkt de oude niet
+ * meer, dan komt de nieuwe ervoor in de plaats, en `opslagNieuw` zegt dat die ook vóór de teruggezette gegevens gaat (adminOverride).
+ */
+async function metNieuweSleutel(c: ClusterConfig, st: StoreConfig): Promise<ClusterConfig> {
+  if (st.type !== "s3") return c;
+  const zelfde = (a?: string) => { try { return new URL(a!).host; } catch { return a; } };
+  const oud = c.stores.find((s) => s.type === "s3" && s.bucket === st.bucket && zelfde(s.endpoint) === zelfde(st.endpoint));
+  if (!oud || (oud.accessKey === st.accessKey && oud.secretKey === st.secretKey)) return c;
+  if (await makeStore(oud).getBuffer("admin-config.enc").then((b) => !!b, () => false)) return c;
+  Object.assign(oud, { accessKey: st.accessKey, secretKey: st.secretKey });
+  const m = c as { console?: { opslagNieuw?: boolean } }; m.console = { ...m.console, opslagNieuw: true };
+  return c;
+}
+
+/**
  * Herstellen als je de bucketnaam niet (meer) weet: alle buckets van de sleutel langslopen en de eerste met een
  * configuratie die bij deze sleutel past nemen. Geeft de configuratie en de gevonden opslag terug.
  */
 export async function findAdminConfig(masterKeyHex: string, store: StoreConfig): Promise<{ config: ClusterConfig; store: StoreConfig }> {
-  if (store.type !== "s3" || store.bucket) return { config: await recoverAdminConfig(masterKeyHex, store), store };
+  if (store.type !== "s3" || store.bucket) return { config: await metNieuweSleutel(await recoverAdminConfig(masterKeyHex, store), store), store };
   const buckets = await (makeStore({ ...store, bucket: "x" }) as S3Store).listBuckets();
   if (!buckets.length) throw new Error("Met deze sleutel zijn geen buckets te zien");
   let wrongKey = false;
   for (const bucket of buckets) {
     try {
       const st = { ...store, bucket };
-      return { config: await recoverAdminConfig(masterKeyHex, st), store: st };
+      return { config: await metNieuweSleutel(await recoverAdminConfig(masterKeyHex, st), st), store: st };
     } catch (e) { if (/past niet/.test((e as Error).message)) wrongKey = true; }
   }
   throw new Error(wrongKey ? "Deze herstelsleutel past niet bij de opslag" : "In geen van de buckets staat een Eigen Cloud-configuratie");

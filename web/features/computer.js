@@ -4,7 +4,7 @@ export function openComputer({ api, esc, dialog, open }) {
   const system = /Mac/.test(navigator.userAgent) ? "mac" : /Linux/.test(navigator.userAgent) ? "linux" : "windows";
   const HOW = {
     windows: { name: "Windows", steps: ["Open Verkenner en klik met rechts op Deze pc.", "Kies Netwerkverbinding maken en plak het adres bij Map.", "Vink Verbinding maken met andere referenties aan en vul naam en wachtwoord in."], tip: "Windows opent zo bestanden tot 50 MB; grotere haal je op in de app. Komt er geen verbinding? Start dan de Windows-service WebClient." },
-    mac: { name: "Mac", steps: ["Open Finder en kies Ga, Verbind met server.", "Plak het adres en klik Verbind.", "Vul naam en wachtwoord in en laat je Mac ze bewaren."] },
+    mac: { name: "Mac", steps: ["Open Finder en kies Ga, Verbind met server.", "Plak het adres en klik Verbind.", "Vul naam en wachtwoord in en laat je Mac ze bewaren."], tip: "Kopieer je oude bestanden, dan geeft een Mac hun datum niet door. Upload ze in de app als je die wilt houden." },
     linux: { name: "Linux", address: folder.replace(/^http/, "dav"), steps: ["Open Bestanden en kies Andere locaties.", "Plak het adres bij Verbinden met server.", "Vul naam en wachtwoord in."] },
   };
   open(`<h3>Een map op je computer</h3><p>Je bestanden staan dan in een gewone map op je Windows-computer, Mac of Linux. Daarvoor krijg je een apart wachtwoord, dat alleen bij je bestanden kan.</p>

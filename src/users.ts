@@ -141,7 +141,8 @@ export function storageUsage(): Map<number, Usage> {
   for (const r of db.prepare("SELECT m.user_id, COALESCE(SUM(a.size), 0) AS n FROM attachments a JOIN messages m ON m.id = a.message_id GROUP BY m.user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size), 0) AS n FROM photos GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).photos += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(length(CAST(mail AS BLOB))),0) AS n FROM mail_drafts GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
-  for (const r of db.prepare("SELECT user_id, COALESCE(SUM(received),0) AS n FROM import_uploads GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
+  // Terwijl een import loopt telt wat eruit komt, niet ook nog het archief zelf: anders past een groot archief pas in een dubbel zo groot account.
+  for (const r of db.prepare("SELECT user_id, COALESCE(SUM(received),0) AS n FROM import_uploads u WHERE NOT EXISTS (SELECT 1 FROM import_jobs j WHERE j.status='running' AND instr(j.uploads, u.id)) GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM mail_outbox GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   // Dezelfde inhoud op twee plekken telt twee keer: zo is te zien wat elk bestand kost, net als bij Google Drive.
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM file_versions GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;

@@ -5,6 +5,7 @@ import { eigenId, storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
 import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
+import { storageFull } from "../work.js";
 
 /**
  * Mail uit een ander postvak kopiëren (eenrichtings, via IMAP). Gedeeld door de Gmail-koppeling (src/gmail/sync.ts) en
@@ -55,7 +56,7 @@ export interface PullOptions {
 }
 
 export const bracket = (id: string | undefined | null) => (id ? (id.startsWith("<") ? id : `<${id}>`) : null);
-export const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
+export { storageFull };
 const labelsOf = (o: PullOptions, m: FetchMessageObject) => [...new Set([...(m.labels ?? []), ...(o.ownLabel ? [o.ownLabel] : [])])];
 /** Het begin van de dag, zoveel dagen terug. */
 export const sinceDays = (days: number) => { const d = new Date(Date.now() - days * 864e5); d.setUTCHours(0, 0, 0, 0); return d.getTime(); };
@@ -155,7 +156,11 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
   };
   for await (const m of client.fetch(head.join(","), { uid: true, size: true, envelope: true }, { uid: true })) {
     const id = bracket(m.envelope?.messageId);
-    info.set(m.uid, { size: m.size ?? 0, here: id ? staatEr(id) : undefined, zonderId: !id });
+    let here = id ? staatEr(id) : undefined;
+    // Zelfde nummer maar een ander moment: misschien een ander bericht. Dat ziet storeRawMessage aan de inhoud.
+    const at = m.envelope?.date ? new Date(m.envelope.date).getTime() : 0;
+    if (here !== undefined && at && Math.abs((db.prepare("SELECT date FROM messages WHERE id = ?").pluck().get(here) as number) - at) > 1000) here = undefined;
+    info.set(m.uid, { size: m.size ?? 0, here, zonderId: !id });
   }
   let bytes = 0, n = 0;
   const wanted: number[] = [];
@@ -167,10 +172,16 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
     wanted.push(head[n]);
   }
   const msgs = new Map<number, FetchMessageObject>();
-  if (wanted.length) for await (const m of client.fetch(wanted.join(","), { uid: true, source: true, flags: true, labels: !!o.gmailLabels }, { uid: true })) msgs.set(m.uid, m);
+  if (wanted.length) for await (const m of client.fetch(wanted.join(","), { uid: true, source: true, flags: true, internalDate: true, labels: !!o.gmailLabels }, { uid: true })) msgs.set(m.uid, m);
   try {
     for (const uid of head.slice(0, n)) {
-      const m = msgs.get(uid), here = info.get(uid)?.here;
+      const here = info.get(uid)?.here;
+      let m = msgs.get(uid);
+      // Wel in de lijst, maar de inhoud kwam niet mee: nog één keer apart vragen, en anders melden in plaats van stil overslaan.
+      if (!m?.source && here === undefined && info.has(uid)) {
+        m = (await client.fetchOne(String(uid), { uid: true, source: true, flags: true, internalDate: true, labels: !!o.gmailLabels }, { uid: true })) || undefined;
+        if (!m?.source && (await client.search({ uid: String(uid) }, { uid: true }) || []).length) { o.counts.failed++; console.error(`mail kopiëren: bericht uid ${uid} heeft geen inhoud`); }
+      }
       if (here !== undefined) { if (fresh) o.known?.(here); }
       // Zonder Message-ID is een bericht pas aan de inhoud te herkennen.
       else if (m?.source && info.get(uid)?.zonderId && staatEr(eigenId(m.source)) !== undefined) { /* staat er al, of is nu verhuisd */ }
@@ -180,7 +191,7 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
           const rule = !archive && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, into) : null;
           const folder = rule?.folder ?? place.folder ?? "inbox";
-          const id = await storeRawMessage(m.source, { ...place, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
+          const id = await storeRawMessage(m.source, { ...place, datum: m.internalDate ? new Date(m.internalDate).getTime() : undefined, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
             isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
           if (id) o.counts.imported++;
           // Het andere postvak heeft de afzender al gecontroleerd voordat dit in de inbox kwam.

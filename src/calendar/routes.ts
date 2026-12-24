@@ -86,7 +86,7 @@ export function calendarRoutes(app: FastifyInstance) {
       const from = Number(req.query.from), to = Number(req.query.to);
       if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return reply.code(400).send({ error: "Geef from en to (unix ms)" });
       if (to - from > 400 * 864e5) return reply.code(400).send({ error: "Periode te lang (max. ruim een jaar)" });
-      const rows = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND ((rrule IS NULL AND start < ? AND end > ?) OR (rrule IS NOT NULL AND start < ?))`).all(uid(req), uid(req), to, from, to) as EventRow[];
+      const rows = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND ((rrule IS NULL AND start < ? AND MAX(end, start + 1) > ?) OR (rrule IS NOT NULL AND start < ?))`).all(uid(req), uid(req), to, from, to) as EventRow[];
       const q = req.query.q?.toLowerCase();
       return rows
         .filter((e) => !q || `${e.title} ${e.location ?? ""} ${e.description ?? ""}`.toLowerCase().includes(q))

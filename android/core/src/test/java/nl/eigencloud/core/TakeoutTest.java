@@ -101,7 +101,11 @@ public class TakeoutTest {
         T.eq(null, TakeoutSidecar.album("Photos from 2019"), "jaarmap is geen album");
         T.eq(null, TakeoutSidecar.album("Foto's van 2021"), "jaarmap (NL)");
         T.eq(null, TakeoutSidecar.album("Google Photos"), "hoofdmap");
-        T.check(TakeoutSidecar.skipFolder("Prullenbak") && TakeoutSidecar.skipFolder("Archive") && !TakeoutSidecar.skipFolder("Album"), "prullenbak/archief overslaan");
+        T.eq(null, TakeoutSidecar.album("Archief"), "archief is geen album");
+        T.eq("Feest... 2015/a..jpg", TakeoutSidecar.photosRel("Takeout/Google Foto's/Feest... 2015/a..jpg"), "puntjes in een naam mogen");
+        T.eq("Feest: 2015?", TakeoutSidecar.albumTitle("Feest_ 2015_/metadata.json", "{\"title\":\"Feest: 2015?\"}"), "echte albumnaam");
+        T.eq(null, TakeoutSidecar.albumTitle("x/a.jpg.json", "{\"title\":\"a.jpg\"}"), "alleen uit metadata.json");
+        T.check(TakeoutSidecar.inTrash("Prullenbak/a.jpg") && !TakeoutSidecar.inTrash("Archive/a.jpg") && !TakeoutSidecar.inTrash("Album/bin"), "alleen de prullenbak overslaan");
         T.check(TakeoutSidecar.isMedia("A.HEIC") && TakeoutSidecar.isMedia("v.MTS") && !TakeoutSidecar.isMedia("a.json") && !TakeoutSidecar.isMedia("x.html"), "media herkennen");
         T.eq("video/quicktime", TakeoutSidecar.mime("b.MOV"), "mime");
     }
