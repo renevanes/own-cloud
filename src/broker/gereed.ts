@@ -12,6 +12,7 @@ import { UserError } from "./billing.js";
 import { currentDoc, SOORTEN } from "./juridisch.js";
 import { getBrand } from "./brand.js";
 import { type StaffRow, audit } from "./staff.js";
+import { issueCode } from "./codes.js";
 import { vrijeDag } from "./bedenktijd.js";
 import { geoefend } from "./incidenten.js";
 import type { DienstBackup } from "./backup.js";
@@ -142,6 +143,14 @@ export function registerGereed(app: FastifyInstance, ctx: Ctx, admin: AdminHandl
     const a = saveAfspraken(ctx, req.body);
     audit(ctx, s, "afspraken-change", null, { antwoordDagen: a.antwoordDagen, storingDagen: a.storingDagen, stopDagen: a.stopDagen });
     return view();
+  }));
+  /**
+   * Een inlogcode voor een proefbestelling, op het scherm in plaats van per mail: zo kun je de klantweg nalopen zolang de Dienst
+   * nog geen mail verstuurt. Alleen voor het eigen adres van de eigenaar, die hier al met een tweede stap is ingelogd.
+   */
+  app.post("/v1/admin/gereed/code", admin("staff", async (s) => {
+    audit(ctx, s, "proef-code");
+    return { email: s.email, code: issueCode(ctx.db, ctx.secrets, s.email) };
   }));
   app.post<{ Params: { id: string }; Body: { klaar?: boolean; bewijs?: string } }>("/v1/admin/gereed/punt/:id", admin("staff", async (s, req) => {
     const p = view().punten.find((x) => x.id === req.params.id);

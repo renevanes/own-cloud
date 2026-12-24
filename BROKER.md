@@ -1069,7 +1069,8 @@ back-up) rekent hij uit; de rest tekent de eigenaar af met één zin bewijs. Pas
 openzetten. Dichtzetten kan altijd; bestaande klanten merken dat niet. Met een proefsleutel van Mollie (`test_…`) blijft het
 altijd dicht.
 
-**Proefbestelling**: log in de app bij de Dienst in met het e-mailadres van een medewerker. Die mag bestellen terwijl het slot
+**Proefbestelling**: log in de app bij de Dienst in met het e-mailadres van een medewerker. Verstuurt de Dienst nog geen mail, dan
+geeft het beheer de eigenaar een inlogcode op het scherm (bij het punt "De hele weg van een klant"). Die mag bestellen terwijl het slot
 dicht is. Let op: ook met proefbetalingen maakt de Dienst een echt project, echte servers en echte DNS aan, en die kosten geld.
 Zeg op en ruim op als je klaar bent.
 

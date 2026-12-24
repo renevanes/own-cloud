@@ -62,6 +62,10 @@ test("klaar voor klanten", { timeout: 60_000 }, async (t) => {
     assert.equal(r.status, 403);
     assert.match(r.json.error, /nog niet bestellen/);
     assert.equal(up.calls.filter((c) => c.path.startsWith("/mollie")).length, 0, "Mollie is niet gebeld");
+    assert.equal((await call("POST", "/v1/admin/gereed/code", beheer, {})).status, 403);
+    const code = (await call("POST", "/v1/admin/gereed/code", eigenaar, {})).json;
+    const in_ = await call("POST", "/v1/auth/verify", "", { email: code.email, code: code.code });
+    assert.equal(in_.status, 200, "inloggen als klant zonder mail");
     const p = await bestel(proef.auth, "proef.test");
     assert.equal(p.status, 200, JSON.stringify(p.json));
     assert.ok(p.json.checkoutUrl);
