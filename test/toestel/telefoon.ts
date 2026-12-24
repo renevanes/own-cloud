@@ -465,6 +465,8 @@ voor(3);
 await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
   // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
   sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);
+  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app.
+  sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
   const [b, h] = /(\d+)x(\d+)/.exec(sh("wm size"))!.slice(1).map(Number);
   const terug = async () => { sh(`input swipe 2 ${Math.round(h / 2)} ${Math.round(b * 0.6)} ${Math.round(h / 2)} 200`); await sleep(1200); };
   const hash = () => page.evaluate(() => location.hash), voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
