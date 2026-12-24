@@ -163,6 +163,20 @@ public final class CloudInit {
                 + "\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n\treverse_proxy 127.0.0.1:3000\n}\n";
     }
 
+    /** Eerste server van een nieuwe klant: de versie die al een week goed draait (rustigeImages in updates.ts). */
+    public static Options rustig(Map<String, Object> c, Map<String, Object> settings, Options into) {
+        String app = rustigeRef(Json.str(c, "image", "ref")), caddy = rustigeRef(Json.str(c, "image", "caddyRef"));
+        if (settings == null || !Json.truthy(settings.get("dienst_report")) || app == null || caddy == null) return into;
+        into.appImage = app;
+        into.caddyImage = caddy;
+        return into;
+    }
+
+    private static String rustigeRef(String ref) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([a-z0-9.-]+\\.[a-z]{2,}(?::\\d+)?/[a-z0-9._/-]+?)(?::[A-Za-z0-9._-]+)?(?:@sha256:[0-9a-f]{64})?").matcher(ref == null ? "" : ref);
+        return m.matches() ? m.group(1) + ":rustig" : null;
+    }
+
     /** Temporary download links for the images in your own storage (if they are there). Keys: imageUrl, caddyUrl. */
     public static Options imageUrls(ObjectStore store, Options into) {
         if (headQuiet(store, "images/eigen-cloud.tar.gz")) into.imageUrl = store.presignGet("images/eigen-cloud.tar.gz", 7200);

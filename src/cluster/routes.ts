@@ -140,7 +140,7 @@ export function clusterRoutes(app: FastifyInstance) {
     if (b.now) {
       if (updates.openUpdateJob(svc)) return reply.code(409).send({ error: "Er loopt al een update" });
       const rel = updates.updateAvailable(svc);
-      if (!rel) return reply.code(400).send({ error: svc.getSetting("release_error") || "Je servers draaien al de nieuwste versie" });
+      if (!rel) return reply.code(400).send({ error: svc.getSetting("release_error") || (updates.rustigeLijn(svc) ? "Je servers draaien al de nieuwste versie die een week goed draait" : "Je servers draaien al de nieuwste versie") });
       set("update_failed", "");
       createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null });
     }

@@ -1,0 +1,47 @@
+# Rustige updates voor klanten. De cloud van de eigenaar neemt elke versie meteen; clouds bij een aanbieder volgen de naam
+# "rustig" op ghcr.io (src/cluster/updates.ts). Deze taak zet die naam elke dag op de nieuwste versie die een week goed draait.
+# Zit er een ernstige fout in een versie die al uit is? Zet hem in rustig.json bij "tegenhouden", en de herstelversie zo nodig
+# bij "meteen" (uitleg: BROKER.md, "Rustige updates"). Alleen rustig.json wijzigen maakt geen nieuwe versie.
+name: Rustige versie
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [main]
+    paths: [rustig.json]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: rustige-versie
+  cancel-in-progress: false
+jobs:
+  rustig:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2
+      - name: Kiezen en uitgeven
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN || (github.repository == 'renevanes/own-cloud' && 'mijn.esape.nl') || '' }}
+        run: |
+          set -euo pipefail
+          NAAM="ghcr.io/${{ github.repository_owner }}"
+          echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          : > regels.txt
+          for P in 1 2 3 4 5; do gh api "repos/${{ github.repository }}/releases?per_page=100&page=$P" --jq '.[] | {tag_name, published_at, draft, prerelease}' >> regels.txt; done
+          python3 -c 'import json;print(json.dumps([json.loads(r) for r in open("regels.txt") if r.strip()]))' > uitgaven.json
+          PROEF=$(curl -fsS --retry 3 --max-time 20 "https://cloud.$DOMEIN/api/login/info" 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin).get("version") or "")' || true)
+          versie() { python3 -c 'import sys,json;print(json.load(sys.stdin)["annotations"]["org.opencontainers.image.version"])'; }
+          HUIDIG=$(oras manifest fetch "$NAAM/eigen-cloud:rustig" 2>/dev/null | versie 2>/dev/null || true)
+          V=$(python3 scripts/rustig.py uitgaven.json rustig.json "$PROEF" "$HUIDIG")
+          if [ -z "$V" ]; then echo "::notice::Rustig blijft ${HUIDIG:-nog leeg}; de proefcloud draait ${PROEF:-onbekend}."; exit 0; fi
+          # Een versie van vóór de rustige lijn zou meteen doorgaan naar de nieuwste.
+          if ! gh api "repos/${{ github.repository }}/contents/rustig.json?ref=v$V" >/dev/null 2>&1; then echo "::notice::Versie $V kent de rustige lijn nog niet."; exit 0; fi
+          for P in eigen-caddy eigen-cloud; do [ "$(oras manifest fetch "$NAAM/$P:v$V" | versie)" = "$V" ]; done
+          for P in eigen-caddy eigen-cloud; do oras tag "$NAAM/$P:v$V" rustig; done
+          echo "::notice::Klanten krijgen nu versie $V (was ${HUIDIG:-leeg})."
