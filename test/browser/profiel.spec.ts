@@ -36,7 +36,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   expect(v.uitval).toBe(2); expect(v.opslag).toBe(2); expect(gestuurd).toEqual([]);
   await expect(root.locator("[data-doen]")).toBeVisible(); expect(await hoog()).toBeLessThan(1.3); await shot("advies");
 
-  await root.locator("summary", { hasText: "Oude bestanden" }).click(); await expect(root).toContainText("312 grote bestanden"); await expect(root).toContainText("€ 0,22"); expect(await hoog()).toBeLessThan(1.3); await shot("oude-bestanden");
+  await root.locator("summary", { hasText: "Oude bestanden" }).click(); await expect(root).toContainText("312 grote bestanden"); await expect(root).toContainText("€ 0,22"); await expect(root.locator("[data-doen]")).toBeHidden(); await expect.poll(hoog).toBeLessThan(1.3); await shot("oude-bestanden");
   await root.locator("summary", { hasText: "Vanzelf doorvoeren" }).click();
   await root.locator("input[name=zelf]").check(); await root.locator("#profielZelf button").click(); await expect(root.locator("#profielZelf .error")).toContainText("hooguit"); await shot("vanzelf");
   await root.locator("input[name=max]").fill("45,50"); await root.locator("input[name=zelf]").uncheck(); await root.locator("#profielZelf button").click();
