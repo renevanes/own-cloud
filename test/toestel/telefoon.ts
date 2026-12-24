@@ -461,6 +461,25 @@ await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen
   }
 });
 
+voor(3);
+await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
+  // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
+  sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);
+  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app.
+  sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
+  const [b, h] = /(\d+)x(\d+)/.exec(sh("wm size"))!.slice(1).map(Number);
+  const terug = async () => { sh(`input swipe 2 ${Math.round(h / 2)} ${Math.round(b * 0.6)} ${Math.round(h / 2)} 200`); await sleep(1200); };
+  const hash = () => page.evaluate(() => location.hash), voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
+  await page.locator('.tabs [data-tab="agenda"]').click(); await page.locator("#newEvent").click(); await page.locator("#eventDlg[open]").waitFor();
+  await until("toetsenbord en venster weg", async () => { if (await page.locator("#eventDlg[open]").count()) { await terug(); return false; } return true; }, 15_000);
+  need(await hash() === "#agenda", "na het venster: " + await hash());
+  await page.locator('.tabs [data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
+  await terug(); need(await hash() === "#instellingen", "na Weergave: " + await hash());
+  await terug(); need(await hash() === "#vandaag", "na Meer: " + await hash());
+  need(voorop().includes(PKG), "de app ging te vroeg weg");
+  await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
+});
+
 voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();

@@ -1,0 +1,78 @@
+import { phoneScreen } from "./fold.js";
+
+/**
+ * De terugveeg (of terugknop) van de telefoon. De app vraagt hier wat "terug" is (MainActivity, window.__eigenBack), altijd één
+ * stap: eerst wat boven het scherm ligt (een venster, het gesprek met de assistent, het mappenmenu, gekozen berichten), dan wat
+ * op het scherm open staat (een bericht, een album, een contact), dan het vorige scherm, en als laatste Vandaag.
+ */
+export function createTerug({ naarScherm }, delen) {
+  const $ = (s) => document.querySelector(s), app = $("#app");
+  /** De schermen waarlangs je hier kwam, het huidige als laatste. Een knop in de balk begint opnieuw. */
+  const pad = [];
+  /** De open vensters in volgorde, en de velden waarin je iets typte sinds hun venster open ging. */
+  const vensters = new Set(), getypt = new Set();
+  let wacht = false;
+
+  // Een melding of taak in het adres opent iets; terug hoort dan naar de lijst te gaan en niet nog eens te openen.
+  const schoon = (h) => h.replace(/^#/, "").replace(/^(meldingen|taken)\/.*/, "$1").replace(/^instellingen\/meer$/, "instellingen");
+  function open(hash) {
+    const h = schoon(hash), i = pad.lastIndexOf(h);
+    if (i < 0) pad.push(h); else pad.length = i + 1;
+  }
+  $(".tabs").addEventListener("click", (e) => { if (e.target.closest("[data-tab]")) pad.length = 0; }, true);
+  // Een nieuwe notitie krijgt pas bij het bewaren haar eigen adres: onthoud waar je echt vandaan komt.
+  addEventListener("hashchange", (e) => { const oud = schoon(new URL(e.oldURL).hash); if (pad.length && oud.split("/")[0] === pad.at(-1).split("/")[0]) pad[pad.length - 1] = oud; });
+
+  const vergeet = (in_) => { for (const el of getypt) if (!el.isConnected || in_.contains(el)) getypt.delete(el); };
+  new MutationObserver((lijst) => {
+    for (const { target } of lijst) if (target.tagName === "DIALOG") { vensters.delete(target); if (target.open) { vensters.add(target); vergeet(target); } }
+  }).observe(document.body, { subtree: true, attributeFilter: ["open"] });
+  document.addEventListener("input", (e) => { if (e.target.matches?.("textarea, select, input:not([type=search], [type=checkbox], [type=radio], [type=file])")) getypt.add(e.target); }, true);
+  document.addEventListener("reset", (e) => vergeet(e.target), true);
+
+  /** Een nieuw bericht wordt vanzelf een concept en scannen vraagt het zelf; verder gaat er niets weg wat je typte zonder te vragen. */
+  const mag = (deel) => ["composeDlg", "scanDlg"].includes(deel.id) || ![...getypt].some((el) => deel.contains(el) && el.value.trim())
+    || confirm("Wat je hebt ingevuld is nog niet bewaard. Toch sluiten?");
+
+  function sluit(dlg) {
+    if (!mag(dlg)) return;
+    const s = history.state;
+    if (s && (s.venster === dlg.id || s.bestand && dlg.id === "fileViewer" || s.scan && dlg.id === "scanDlg")) {
+      // Dit venster heeft een eigen stap in de geschiedenis. Tot die terug is telt een tweede veeg niet mee.
+      wacht = true; const klaar = () => { wacht = false; };
+      addEventListener("popstate", klaar, { once: true }); setTimeout(klaar, 600);
+      history.back();
+    } else if (dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
+  }
+
+  const zichtbaar = (el) => (el && !el.disabled && el.offsetParent ? el : null);
+  /** Wat er op dit scherm zelf open staat, of null. */
+  function opScherm() {
+    if (!$("#aiPaneel").hidden) return () => $("#aiPaneel .ai-sluit").click();
+    if (zichtbaar($("#tab-mail")) && $(".side.open")) return () => $(".side.open").classList.remove("open");
+    if (zichtbaar($("#selectieBalk"))) return () => delen.selectie.start();
+    const contact = phoneScreen() && zichtbaar($("#tab-contacten.bewerken #contactForm [type=reset]"));
+    if (contact) return () => { if (mag(contact.form)) contact.click(); };
+    const prullenbak = location.hash === "#notities" && zichtbaar($("#notesUp"));
+    const knop = zichtbaar($("#tab-mail.reading #reader [data-act=back]")) ?? zichtbaar($("#albumBar [data-album=terug]")) ?? prullenbak;
+    return knop ? () => knop.click() : null;
+  }
+  function vorigScherm() {
+    const nu = schoon(location.hash), deel = nu.split("/")[0], naar = pad.at(-2) ?? (nu !== deel ? deel : nu !== "vandaag" ? "vandaag" : null);
+    return naar === null ? null : () => { pad.pop(); naarScherm(naar); };
+  }
+
+  /** true = er gaat één stap terug, false = je bent bij het begin en de app gaat naar de achtergrond, null = nog niet ingelogd. */
+  window.__eigenBack = () => {
+    if (app.hidden) return null;
+    if (wacht) return true;
+    const dlg = [...vensters].reverse().find((d) => d.open && d.isConnected), stap = dlg ? () => sluit(dlg) : opScherm() ?? vorigScherm();
+    // Eerst antwoorden: een vraag op het scherm houdt de app anders op. Een tweede veeg voor die tijd is er één te veel.
+    if (stap) { wacht = true; setTimeout(() => { wacht = false; stap(); }); }
+    return !!stap;
+  };
+  return { open };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createTerug };

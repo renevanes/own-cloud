@@ -11,6 +11,7 @@ import { melding } from "./features/melding.js";
 import { suggestAddresses } from "./features/mail.js";
 import { drawWeek, timeAt } from "./features/week.js";
 import { veegbaar } from "./features/vegen.js";
+import { veegVlak } from "./features/gebaren.js";
 import { tekenRaster } from "./features/fotoraster.js";
 import { passkeySupported, loginWithPasskey } from "./features/passkey.js";
 import { taalVanAccount } from "./features/taal.js";
@@ -69,7 +70,7 @@ const features = createFeatures({ api, esc, me: () => me, openers: { mail: zoekM
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
 }, openAlbum: (id) => showAlbum(id), photosChanged: () => verversFotos(), ververs: { mail: verversMail, agenda: verversAgenda, fotos: verversFotos }, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
-  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
+  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
@@ -233,6 +234,7 @@ function switchTab(target) {
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
+  features.terug.open(location.hash);
   if (!loaded[tab]) {
     loaded[tab] = true;
     // Alleen deze onderdelen laden iets de eerste keer dat je ze opent; de rest doet dat elke keer in show().
@@ -698,6 +700,7 @@ async function initAgenda() {
   const blader = (n) => { if (cal.week) cal.selected = new Date(cal.selected.getFullYear(), cal.selected.getMonth(), cal.selected.getDate() + 7 * n); else cal.month.setMonth(cal.month.getMonth() + n); loadCalendar(); };
   $("#calPrev").onclick = () => blader(-1);
   $("#calNext").onclick = () => blader(1);
+  for (const vlak of ["#calGrid", "#calWeek"]) veegVlak($(vlak), { links: () => blader(1), rechts: () => blader(-1) });
   $("#calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.selected = n; loadCalendar(); };
   $("#newEvent").onclick = async () => { await agendas.catch(() => {}); openEvent(); };
   $("#calList").onclick = features.gezin.calendars;
@@ -815,7 +818,7 @@ async function uploadFiles(files) {
 // De knoppen van het fotovenster: ook nodig als je een foto opent vanuit zoeken.
 $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
 $("#pvNext").onclick = () => showPhoto(ph.index + 1);
-$("#pvClose").onclick = () => { $("#pvMedia").innerHTML = ""; $("#photoDlg").close(); };
+$("#pvClose").onclick = () => $("#photoDlg").close();
 $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
 $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
@@ -831,9 +834,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") showPhoto(ph.index - 1);
   if (e.key === "ArrowRight") showPhoto(ph.index + 1);
 });
-let touchX = 0;
-$("#pvMedia").addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
-$("#pvMedia").addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 60) showPhoto(ph.index + (dx < 0 ? 1 : -1)); });
+veegVlak($("#pvMedia"), { links: () => showPhoto(ph.index + 1), rechts: () => showPhoto(ph.index - 1), omlaag: () => $("#pvClose").click() });
+$("#photoDlg").addEventListener("close", () => { $("#pvMedia").innerHTML = ""; }); // ook met de terugknop: een filmpje speelt niet door
 
 async function initPhotos() {
   features.photos.tags(); features.photos.onSearch(() => loadPhotos(true));

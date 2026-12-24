@@ -345,6 +345,8 @@ async function start() {
 }
 
 window.addEventListener("hashchange", () => { if (me) route(); });
+/** De terugveeg in de app sluit eerst een open venster; anders gaat hij gewoon een pagina terug. */
+window.__eigenBack = () => { const d = $("dialog[open]"); if (!d) return null; d.close(); return true; };
 
 async function route() {
   // "#klanten" (zonder schuine streep) werkt ook: dat maakt de console in de app.

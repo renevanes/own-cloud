@@ -1,0 +1,3 @@
+Terugvegen (of de terugknop) werkt nu overal in de app: het sluit eerst wat open staat, zoals een bericht, foto of venster, en gaat daarna naar het vorige scherm. De app sluit pas vanaf Vandaag.
+Wat je typt gaat daarbij niet verloren: een mail wordt een concept, en bij een afspraak of taak vraagt de app het eerst.
+Trek een lijst omlaag om te verversen, veeg opzij om door de agenda te bladeren, en veeg een foto omlaag om hem te sluiten.
