@@ -6,6 +6,7 @@
 import { getAdapter } from "./adapters.js";
 import type { DnsConfig } from "./config.js";
 import type { ClusterService } from "./service.js";
+import { geenLeider } from "./fence.js";
 
 /** Kort, zodat een server die weg is ook snel uit het geheugen van telefoons en providers is. */
 const TTL = 60;
@@ -27,7 +28,7 @@ const klopt = (dns: unknown, domein?: string): dns is DnsConfig[] => Array.isArr
   && dns.every((d) => d && typeof d.name === "string" && d.zone === domein && d.alleenAdressen === true && !d.file && !d.api && !!getAdapter(d.type)?.dns);
 
 export async function zetDns(svc: ClusterService, dns: unknown) {
-  if (!svc.raft.isLeader() || !svc.db) throw new Error("Even geduld: het cluster wisselt van leider");
+  if (!svc.raft.isLeader() || !svc.db) throw geenLeider();
   if (!klopt(dns, svc.cfg.domain)) return { ok: false, adressen: [] };
   if (JSON.stringify(dns) !== JSON.stringify(svc.cfg.dns)) {
     await svc.zetBeheer({ dns });

@@ -10,6 +10,7 @@ import { accessiblePhoto, resourceAccess, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
+import { fotosMet } from "./inhoud/index.js";
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
@@ -48,7 +49,7 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.before) { where.push("(taken_at < ? OR (taken_at = ? AND id < ?))"); params.push(Number(q.before), Number(q.before), Number(q.beforeId ?? 1e15)); }
     if (q.favorites) where.push("is_favorite = 1");
     if (q.videos) where.push("is_video = 1");
-    if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?))"); const like = `%${q.q}%`; params.push(like, like, like, like); }
+    if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?) OR id IN (SELECT value FROM json_each(?)))"); const like = `%${q.q}%`; params.push(like, like, like, like, JSON.stringify(await fotosMet(uid(req), q.q))); }
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
     return db.prepare(`SELECT ${LIST_COLS} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);

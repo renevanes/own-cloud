@@ -593,19 +593,20 @@ de console zegt dat (`wijzigingen: "opnieuw"`). Het adres, `BROKER_SECRET` en de
 
 ## Bundels (`bundles.json`)
 
-Staat er geen `<datamap>/bundles.json`, dan gelden voorbeeldbundels. **De verkoopprijzen zijn plaatshouders: stel ze zelf in.**
+Staat er geen `<datamap>/bundles.json`, dan gelden voorbeeldbundels. De verkoopprijzen koos Rene op 24-12-2026;
+wie zelf een Dienst draait, past ze aan in het beheer of in dit bestand.
 Heeft de Dienst een `HETZNER_TOKEN`, dan staan de servers bij Hetzner en is er ook een instappakket met één server.
-Zonder dat token staat alles bij Scaleway, en dat kost meer dan deze prijzen opbrengen. Geschatte kosten per klant per maand,
+Zonder dat token staat alles bij Scaleway, en dan leveren Compleet en Ruim verlies op. Geschatte kosten per klant per maand,
 excl. btw, met de prijzen van 1 januari 2027 (bronnen en rekenwijze bij `DEFAULT_COSTS` in `src/broker/config.ts`):
 
 | Pakket | Servers | Verkoopprijs nu (excl. btw) | Kosten met Hetzner | Kosten met alleen Scaleway |
 |---|---|---|---|---|
 | Klein | 1 | € 17,95 (€ 14,83) | € 10,70 | niet in het aanbod |
-| Compleet | 2 en een witness | € 24,95 (€ 20,62) | € 22,68 | € 87,70 |
-| Ruim | 3 en een witness | € 39,95 (€ 33,02) | € 49,17 | € 123,32 |
+| Compleet | 2 en een witness | € 34,95 (€ 28,88) | € 22,68 | € 87,70 |
+| Ruim | 3 en een witness | € 69,95 (€ 57,81) | € 49,17 | € 123,32 |
 
-Jouw eigen tijd, de server van de Dienst en terugbetalingen zitten daar niet in. **Compleet en Ruim leveren met deze prijzen dus
-verlies op.** Klein heeft geen reserve: valt de server uit, dan is de cloud weg tot hij hersteld is; dat staat in de
+Jouw eigen tijd, de server van de Dienst en terugbetalingen zitten daar niet in. Met Hetzner blijft er dus per
+klant per maand ongeveer € 4,13 (Klein), € 6,20 (Compleet) of € 8,64 (Ruim) over. Klein heeft geen reserve: valt de server uit, dan is de cloud weg tot hij hersteld is; dat staat in de
 omschrijving en in de voorbeeldvoorwaarden. Van een groter pakket naar Klein gaat niet vanzelf (de cloud haalt zelf geen
 servers weg); een klant vraagt dat via *Hulp vragen*. Formaat van het bestand:
 
@@ -615,7 +616,7 @@ servers weg); een klant vraagt dat via *Hulp vragen*. Formaat van het bestand:
     "id": "compleet",
     "title": "Compleet",
     "description": "Twee servers, een witness, 100 GB opslag, domein, DNS en mail.",
-    "monthly": { "currency": "EUR", "value": "24.95" },
+    "monthly": { "currency": "EUR", "value": "34.95" },
     "includes": { "dataServers": 2, "witnesses": 1, "storageGb": 100, "mail": true, "domain": true },
     "placement": [
       { "provider": "scaleway", "region": "nl-ams-1", "size": "DEV1-M", "country": "NL", "kind": "data" },
@@ -765,7 +766,7 @@ EC-2026-0001") en bekijkt of print de factuur in de app.
   betaling binnenkwam bij de dienst.
 - **Btw**: de bedragen zijn inclusief btw. De dienst rekent terug: bedrag excl. btw = incl. / (1 + btw%),
   afgerond op centen; het btw-bedrag is het verschil, zodat excl. + btw altijd precies het betaalde bedrag is.
-  Bijvoorbeeld € 24,95 = € 20,62 + € 4,33 btw (21%).
+  Bijvoorbeeld € 34,95 = € 28,88 + € 6,07 btw (21%).
 - **Inhoud**: jouw bedrijfsgegevens (`BROKER_COMPANY_*`), de gegevens van de klant (naam, bedrijf en adres van
   de domeinhouder als die er is, plus het e-mailadres), de omschrijving met de periode (bijv. "10 oktober –
   9 november 2026"), excl./btw/incl. en "Betaald op … via …".

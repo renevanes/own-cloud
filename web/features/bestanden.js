@@ -5,6 +5,7 @@ import { phoneScreen } from "./fold.js";
 import { createDelen } from "./delen.js";
 import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
+import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
@@ -129,24 +130,27 @@ export function createBestanden({ api, esc, me, offline }) {
   // ───────── Bekijken ─────────
 
   const viewer = document.createElement("dialog"); viewer.className = "viewer"; viewer.id = "fileViewer";
-  viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name"></span><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
+  viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name"></span><button type="button" class="ghost" data-bewerk hidden></button><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
   document.body.append(viewer);
   let shown = null, pdf = null;
   // De terugknop van de telefoon sluit eerst het bestand, daarna pas de map.
   function closeViewer() { if (viewer.open) history.back(); }
-  window.addEventListener("popstate", () => { if (viewer.open) viewer.close(); });
+  const bewerken = createBewerken({ api, esc, viewer, sluit: closeViewer, klaar: () => load() });
+  window.addEventListener("popstate", () => { if (viewer.open && !bewerken.houTegen()) viewer.close(); });
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });
-  viewer.addEventListener("close", () => { shown = null; pdf?.loadingTask.destroy(); pdf = null; $(".viewer-media", viewer).innerHTML = ""; });
+  viewer.addEventListener("close", () => { shown = null; bewerken.stop(); pdf?.loadingTask.destroy(); pdf = null; $(".viewer-media", viewer).innerHTML = ""; });
   veegVlak($(".viewer-media", viewer), { omlaag: () => { if ($(".viewer-media > img", viewer)) closeViewer(); } });
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
-  async function view(f) {
+  async function view(f, meteen = false) {
     const box = $(".viewer-media", viewer), src = url(f);
     shown = f; $(".files-name", viewer).textContent = f.naam;
     const dl = $("[data-download]", viewer); dl.href = url(f, true); dl.download = f.naam;
     box.className = "viewer-media";
     if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
     const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
+    bewerken.stop();
+    if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline })) return;
     if (/^image/.test(f.soort)) { box.innerHTML = `<img src="${esc(src)}" alt="${esc(f.naam)}">`; $("img", box).onerror = () => failed("Deze afbeelding kan hier niet worden getoond."); }
     else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
     else if (f.soort === "application/pdf") {
@@ -251,7 +255,7 @@ export function createBestanden({ api, esc, me, offline }) {
   // ───────── Knoppen ─────────
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
-  $("#filesNew").onclick = () => ask("Nieuwe map", "Naam", "", "Maken", (naam) => api("/api/bestanden/map", { method: "POST", body: { naam, map: st.map } }));
+  $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
   const scannen = createScannen({ esc, map: () => st.map, klaar({ naam }) {
     busy.hidden = false; busy.innerHTML = `<span class="grow">${esc(naam)} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; }; const dit = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === dit) busy.hidden = true; }, 10_000);

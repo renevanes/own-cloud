@@ -703,7 +703,7 @@ function haalFotos(last, limit = 150) {
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
   return api("/api/photos?" + p);
 }
-const tekenFotos = () => tekenRaster($("#photoGrid"), ph.items, { esc, leeg: ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." });
+const tekenFotos = () => tekenRaster($("#photoGrid"), ph.items, { esc, leeg: ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." });
 
 async function loadPhotos(reset = false) {
   if (!reset && (ph.loading || ph.done)) return;
@@ -1046,7 +1046,7 @@ function renderMeer() {
     if (!list) return "";
     return phoneScreen() ? `<details class="fold meer-fold"><summary>${esc(title)}</summary><ul class="meer-group">${list}</ul></details>` : `<h2>${esc(title)}</h2><ul class="meer-group">${list}</ul>`;
   };
-  const SEC_ICON = { meldingen: "bel", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", overzetten: "taken", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", profiel: "aanuit", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "aanuit", opslaggebruik: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
+  const SEC_ICON = { meldingen: "bel", fotozoeken: "zoek", telefoon: "telefoon", delen: "delen", importeren: "ophalen", mailstart: "verhuis", overzetten: "taken", gebruikers: "personen", kosten: "kosten", bewaking: "gezond", soevereiniteit: "wereld", clouds: "server", profiel: "aanuit", beveiliging: "slot", veiligheid: "slot", weergave: "weergave", indeling: "overzicht", mailgemak: "schrijf", postvakken: "mail", mail: "mail", gmail: "wissel", mailkopie: "mail", opslag: "aanuit", opslaggebruik: "opslag", tijdmachine: "klok", offline: "offline", gegevens: "pakket" };
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
@@ -1082,6 +1082,7 @@ function renderMeer() {
       sec("importeren", "Overstappen van Google", "Mail, agenda, contacten en foto's ophalen"),
       owner ? sec("gebruikers", "Gebruikers") : "",
       sec("opslaggebruik", "Opslag", "Waar de ruimte aan opgaat, en opruimen"),
+      sec("fotozoeken", "Foto's zoeken op inhoud", "Zoeken op wat je op een foto ziet"),
       owner ? sec("bewaking", "Bewaking en beheer", "Drukte, onderbrekingen en onderhoud") : "",
       me?.costs ? sec("kosten", "Kosten", owner ? "Wat je cloud kost, met een budget" : "Jouw deel van de cloud") : "",
       owner ? sec("clouds", "Mijn clouds", "Welke je gebruikt en hoe je er een instelt") : "",

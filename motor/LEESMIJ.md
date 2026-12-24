@@ -29,3 +29,10 @@ AI-proef. Een model met `zelfKiezen` raadt de app nooit zelf aan.
 `SHA256SUMS` samen in één wijziging.
 
 Voor tests: `EIGEN_AI_MOTOR` (ander programma) en `EIGEN_AI_BRON` (andere plek dan huggingface.co).
+
+## Foto's zoeken op inhoud
+
+`fotozoeken.json` is het model achter het zoeken in foto's (`src/photos/inhoud`); de workflow **Fotozoek-proef** meet het met echte
+foto's en op een server van 1 kern en 700 MB. Neem de kleine versie (`quantized`): de andere passen niet op 2 GB. Die kleine versie is
+zwak in Nederlands, daarom zet `src/photos/inhoud/woorden.ts` gewone woorden eerst om naar Engels. Een ander model krijgt een eigen
+`id`; de foto's worden dan vanzelf opnieuw bekeken.

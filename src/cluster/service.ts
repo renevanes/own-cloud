@@ -22,7 +22,7 @@ import { caddyfile } from "./cloudinit.js";
 import { runtime } from "./runtime.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { verifyAdminProof } from "./admin.js";
-import { isNotLeader } from "./fence.js";
+import { geenLeider, isNotLeader } from "./fence.js";
 import * as health from "../health.js";
 import { place, role } from "./places.js";
 import { gmailHooks, tickGmail } from "../gmail/sync.js";
@@ -356,7 +356,7 @@ export class ClusterService {
    * gegevens: dan verandert er niets en zie je alleen hoe ver de back-up is.
    */
   async linkBackup(store: StoreConfig) {
-    if (!this.raft.isLeader() || !this.db) throw new Error("Even geduld: het cluster wisselt van leider");
+    if (!this.raft.isLeader() || !this.db) throw geenLeider();
     const cur = this.cfg.stores.find((s) => s.name === store.name);
     if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
     if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
@@ -374,7 +374,7 @@ export class ClusterService {
    * Een opslagplaats niet meer gebruiken. Er wordt niets gewist, en het kan alleen als alles al in minstens twee andere staat.
    */
   async unlinkStore(name: string) {
-    if (!this.raft.isLeader() || !this.db) throw new Error("Even geduld: het cluster wisselt van leider");
+    if (!this.raft.isLeader() || !this.db) throw geenLeider();
     if (!this.cfg.stores.some((s) => s.name === name)) return { ok: true };
     // Een bestand telt pas als het in álle opslag staat; de lijst met wachtende bestanden is dus streng genoeg.
     const vol = this.cfg.stores.filter((s) => s.name !== name && !this.toCheck.has(s.name) && (this.storeProgress.get(s.name) ?? 0) >= lastSeq(this.db!));

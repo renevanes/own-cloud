@@ -90,7 +90,7 @@ test("voorwaarden en privacy van de Dienst: maken, publiceren, links, bericht en
     assert.equal(r.status, 200, r.text);
     const av: string = r.json.body;
     for (const want of ["# Algemene voorwaarden van Van Es Diensten B.V.", "Blaak 10\n3011 TA Rotterdam", "KvK-nummer: 12345678", "Btw-nummer: NL001234567B01", "E-mail: hallo@vanes.test", "Telefoon: +31 10 1234567",
-      "- **Compleet**: € 24,95 per maand.", "2 gebruikers inbegrepen, extra gebruiker € 2,50 per maand", "- **Ruim**: € 39,95 per maand.", "inclusief 21% btw",
+      "- **Compleet**: € 34,95 per maand.", "2 gebruikers inbegrepen, extra gebruiker € 2,50 per maand", "- **Ruim**: € 69,95 per maand.", "inclusief 21% btw",
       "elke maand opzegbaar", "nog 30 dagen", "terugdraaien", "verhuiscode", "overdrachtscode", "14 dagen", `${PUBLIC}/privacy`, `${PUBLIC}/verwerkersovereenkomst`])
       assert.ok(av.includes(want), `voorwaarden bevatten ${want}`);
     assert.ok(!av.includes("[vul in"), "alles is ingevuld");

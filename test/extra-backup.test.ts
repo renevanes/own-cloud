@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { BACKUP_ROUTE } from "../src/cluster/admin.js";
+import { geenLeider, isNotLeader } from "../src/cluster/fence.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
 import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
 import { fakeServers } from "./helpers/fake-servers.js";
@@ -19,7 +20,7 @@ import { api, freePort, waitFor } from "./helpers/cluster.js";
 const root = path.resolve(import.meta.dirname, "..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "extra-backup-"));
 process.env.DATA_DIR = path.join(base, "console");
-const { mijnCloud } = await import("../src/console/mijncloud.js");
+const { metGeduld, mijnCloud } = await import("../src/console/mijncloud.js");
 const WW = "een-heel-lang-wachtwoord";
 
 test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { skip: process.env.SKIP_CLUSTER === "1", timeout: 240_000 }, async (t) => {
@@ -63,7 +64,12 @@ test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { sk
   const o = {
     upcloudToken: "up-tok", wachtwoord: WW, domein: "mijn.vanes.nl", wachtMs: 200, maxWachtMs: 90_000, log: (s: string) => { regels.push(s); },
     opslagUrl: () => upUrl, backupUrl: scwUrl, webserver: async () => false,
-    vraag: async (ip: string, _host: string, pad: string, body?: unknown, token?: string) => api(url(ip), pad, { method: body ? "POST" : "GET", body, token }),
+    vraag: async (ip: string, _host: string, pad: string, body?: unknown, token?: string) => {
+      const a = await api(url(ip), pad, { method: body ? "POST" : "GET", body, token });
+      // Een fout van de server is anders niet te verklaren: zijn logboek verdwijnt met de tijdelijke map.
+      if (a.status >= 500) for (const id of kinderen.keys()) console.error(`${pad}: ${a.status}\n${fs.readFileSync(path.join(base, id, "log"), "utf8").slice(-2000)}`);
+      return a;
+    },
   };
   const met = { ...o, backup: SCW };
   const cloud = () => { const s = [...upc.upc.values()].find((x) => x.labels.label.some((l: any) => l.value === "mijn-cloud")); return { uuid: s.uuid as string, url: url(s.ip_addresses.ip_address[0].address) }; };
@@ -174,4 +180,15 @@ test("extra back-up: zonder rechten voor een aparte sleutel gebruikt de cloud de
   const beheer = { name: "x", type: "s3" as const, purpose: "backup" as const, endpoint: `http://127.0.0.1:${await s3.listening}`, region: "nl-ams", bucket: "b", ...SCW };
   assert.deepEqual((await eigenSleutel(beheer, (r) => { regels.push(r); }, 1)).store, beheer);
   assert.match(regels.join("\n"), /gebruikt nu jouw sleutel/);
+});
+
+test("een opdracht aan je cloud krijgt een paar kansen als hij even van leider wisselt", async () => {
+  const antwoorden = [503, 500, 200]; let keren = 0;
+  const vraag = metGeduld(async () => ({ status: antwoorden[keren++] ?? 500, json: null }), 1);
+  assert.equal((await vraag("ip", "host", BACKUP_ROUTE, {})).status, 200);
+  assert.equal((await vraag("ip", "host", BACKUP_ROUTE, {})).status, 500, "blijft het fout, dan hoor je dat");
+  assert.equal(keren, 8);
+  assert.equal((await vraag("ip", "host", "/api/login", {})).status, 500);
+  assert.equal(keren, 9, "andere vragen gaan maar één keer");
+  assert.ok(isNotLeader(geenLeider()), "de server antwoordt dan met 503 in plaats van 500");
 });

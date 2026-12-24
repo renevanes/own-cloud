@@ -354,7 +354,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.equal(ov.orders.ready, 2);
     const ovFin = await ok("GET", "/v1/admin/overview", undefined, { staff: fin });
     assert.equal(ovFin.openTickets, undefined);
-    assert.equal(ovFin.revenueThisMonth.incl, "49.90");
+    assert.equal(ovFin.revenueThisMonth.incl, "69.90");
   });
 
   await t.test("klanten: zoeken, filteren, details", async () => {
@@ -415,7 +415,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.equal(r.payments.length, 2);
     const pA = r.payments.find((p: any) => p.orderId === orderA);
     firstPaymentA = pA.id;
-    assert.deepEqual([pA.status, pA.kind, pA.amount, pA.refundable, pA.email], ["paid", "first", "24.95", "24.95", "anna@klant.test"]);
+    assert.deepEqual([pA.status, pA.kind, pA.amount, pA.refundable, pA.email], ["paid", "first", "34.95", "34.95", "anna@klant.test"]);
     assert.match(pA.invoice.number, /^EC-\d{4}-000\d$/);
     const inv = await ok("GET", `/v1/admin/invoices?orderId=${orderA}`, undefined, { staff: fin });
     assert.equal(inv.invoices.length, 1);
@@ -431,9 +431,9 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.equal(r.json.refund.amount, "5.00");
     const call = up.calls.filter((c) => c.method === "POST" && c.path === `/mollie/payments/${pA.id}/refunds`).at(-1)!;
     assert.deepEqual(call.body, { amount: { currency: "EUR", value: "5.00" }, description: "Excuus voor de storing" });
-    r = await api("POST", `/v1/admin/payments/${pA.id}/refund`, { amount: "20.00" }, { staff: fin });
+    r = await api("POST", `/v1/admin/payments/${pA.id}/refund`, { amount: "30.00" }, { staff: fin });
     assert.equal(r.status, 409);
-    assert.match(r.json.error, /hooguit 19\.95/);
+    assert.match(r.json.error, /hooguit 29\.95/);
     assert.equal((await api("POST", `/v1/admin/payments/${pA.id}/refund`, { amount: "nul" }, { staff: fin })).status, 400);
     up.st.mollie.failRefund = true;
     r = await api("POST", `/v1/admin/payments/${pA.id}/refund`, {}, { staff: owner });
@@ -441,22 +441,22 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.match(r.json.error, /Mollie/);
     up.st.mollie.failRefund = false;
     r = await api("POST", `/v1/admin/payments/${pA.id}/refund`, {}, { staff: owner });
-    assert.equal(r.json.refund.amount, "19.95");
+    assert.equal(r.json.refund.amount, "29.95");
     assert.equal((await api("POST", `/v1/admin/payments/${pA.id}/refund`, {}, { staff: owner })).status, 409, "alles is al terug");
     assert.equal((await api("POST", "/v1/admin/payments/tr_bestaatniet/refund", {}, { staff: owner })).status, 404);
 
     const rev = await ok("GET", "/v1/admin/revenue", undefined, { staff: fin });
     const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit" }).format(new Date());
     assert.equal(rev.vatPercent, 21);
-    assert.deepEqual(rev.months[0], { month, incl: "49.90", excl: "41.24", vat: "8.66", refunded: "24.95", net: "24.95", count: 2 });
+    assert.deepEqual(rev.months[0], { month, incl: "69.90", excl: "57.76", vat: "12.14", refunded: "34.95", net: "34.95", count: 2 });
 
     // Mislukte incasso bij bestelling B → achterstand.
     const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderB) as any;
     const cust = db.prepare("SELECT mollie_customer_id FROM customers WHERE id = ?").get(o.customer_id) as any;
-    up.st.mollie.payments.set("tr_fail1", { id: "tr_fail1", status: "failed", sequenceType: "recurring", subscriptionId: o.mollie_subscription_id, customerId: cust.mollie_customer_id, amount: { currency: "EUR", value: "24.95" }, createdAt: new Date().toISOString() });
+    up.st.mollie.payments.set("tr_fail1", { id: "tr_fail1", status: "failed", sequenceType: "recurring", subscriptionId: o.mollie_subscription_id, customerId: cust.mollie_customer_id, amount: { currency: "EUR", value: "34.95" }, createdAt: new Date().toISOString() });
     await webhook("tr_fail1");
     const ar = await ok("GET", "/v1/admin/arrears", undefined, { staff: fin });
-    assert.deepEqual(ar.orders.map((x: any) => [x.id, x.outstanding, x.failedPayments.length]), [[orderB, "24.95", 1]]);
+    assert.deepEqual(ar.orders.map((x: any) => [x.id, x.outstanding, x.failedPayments.length]), [[orderB, "34.95", 1]]);
     assert.equal((await ok("GET", "/v1/admin/overview", undefined, { staff: owner })).arrears, 1);
     // Buiten de app om betaald (overschrijving): afboeken in het beheer, zonder database.
     assert.equal((await ok("GET", `/v1/admin/orders/${orderB}`, undefined, { staff: beheer })).actions.afboeken, true);
@@ -471,7 +471,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     // Gratis adres teruggeven kan alleen bij een gratis adres van de adressendienst.
     assert.equal((await api("POST", `/v1/admin/orders/${orderB}/adres-vrijgeven`, {}, { staff: beheer })).status, 409);
     // Weer in orde (volgende incasso gelukt) voor de rest van de test.
-    up.st.mollie.payments.set("tr_ok1", { id: "tr_ok1", status: "paid", sequenceType: "recurring", subscriptionId: o.mollie_subscription_id, customerId: cust.mollie_customer_id, amount: { currency: "EUR", value: "24.95" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString() });
+    up.st.mollie.payments.set("tr_ok1", { id: "tr_ok1", status: "paid", sequenceType: "recurring", subscriptionId: o.mollie_subscription_id, customerId: cust.mollie_customer_id, amount: { currency: "EUR", value: "34.95" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString() });
     await webhook("tr_ok1");
     assert.equal((db.prepare("SELECT status FROM orders WHERE id = ?").get(orderB) as any).status, "ready");
   });
@@ -491,11 +491,11 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     // Bundel compleet: DEV1-M 16,44 + PLAY2-MICRO 42,02 + DEV1-S 7,31 + 2 × 100 GB × 0,0168 + 3 × 5,74 (IP en schijf) + 1,35 per klant.
     assert.equal(r.cost.total, "87.70");
     assert.equal(r.cost.other, "18.57");
-    assert.deepEqual(r.price, { incl: "24.95", excl: "20.62", vat: "4.33" });
-    assert.equal(r.margin, "-67.08");
+    assert.deepEqual(r.price, { incl: "34.95", excl: "28.88", vat: "6.07" });
+    assert.equal(r.margin, "-58.82");
     const all = await ok("GET", "/v1/admin/costs", undefined, { staff: beheer });
     assert.equal(all.orders.length, 2);
-    assert.deepEqual(all.totals, { priceExcl: "41.24", cost: "175.40", margin: "-134.16" });
+    assert.deepEqual(all.totals, { priceExcl: "57.76", cost: "175.40", margin: "-117.64" });
     // Kosten aanpassen in het beheer (in plaats van bundles.json).
     assert.equal((await api("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "9" } }, { staff: fin })).status, 403, "financiën mag het aanbod niet wijzigen");
     assert.match((await api("PUT", "/v1/admin/costs", { servers: { "DEV1-M": "veel" } }, { staff: beheer })).json.error, /bedrag/);
@@ -524,7 +524,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.deepEqual([c.monthly.value, c.includes.users, c.extraUserMonthly.value], ["29.95", 3, "3.00"]);
     assert.ok(db.prepare("SELECT 1 FROM settings WHERE key = 'bundles'").get(), "opgeslagen in de database");
     // Bestaande bestelling houdt zijn bedrag.
-    assert.equal((await ok("GET", `/v1/orders/${orderA}/billing`, undefined, { bearer: tokA })).bundle.monthly.value, "24.95");
+    assert.equal((await ok("GET", `/v1/orders/${orderA}/billing`, undefined, { bearer: tokA })).bundle.monthly.value, "34.95");
     // Nieuwe bundel toevoegen en weer weghalen; een gebruikte bundel kan niet weg.
     r = await api("PUT", "/v1/admin/bundles/gezin", { title: "Gezin", monthly: { value: "49.95" }, includes: { users: 6, storageGb: 1000 }, placement: cfg.bundles[1].placement, storage: cfg.bundles[1].storage }, { staff: owner });
     assert.equal(r.status, 200, r.text);
@@ -558,7 +558,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     // Bundel wisselen neemt de extra gebruikers mee (tegen de prijs van de nieuwe bundel).
     r = await api("POST", `/v1/orders/${orderA}/bundle`, { bundle: "ruim" }, { bearer: tokA });
     assert.equal(r.status, 200, r.text);
-    assert.deepEqual(r.json.amount, { currency: "EUR", value: "43.95" });
+    assert.deepEqual(r.json.amount, { currency: "EUR", value: "73.95" });
     assert.equal((await ok("GET", `/v1/orders/${orderA}/kit`, undefined, { bearer: tokA })).users, 7);
     // Een bundel zonder prijs per extra gebruiker: niets bij te kopen.
     await ok("PUT", "/v1/admin/bundles/ruim", { extraUserMonthly: null }, { staff: beheer });
@@ -799,7 +799,7 @@ test("Eigen Cloud Dienst: beheer door de aanbieder", { timeout: 90_000 }, async 
     assert.ok(has("staff-remove", OWNER, SUPPORT));
     assert.ok(has("order-cleanup", BEHEER, orderB));
     const refund = r.entries.find((e: any) => e.action === "refund");
-    assert.deepEqual([refund.detail.amount, refund.detail.orderId], ["19.95", orderA]);
+    assert.deepEqual([refund.detail.amount, refund.detail.orderId], ["29.95", orderA]);
     assert.ok(r.entries.every((e: any) => typeof e.at === "number"));
     const page = await ok("GET", `/v1/admin/audit?limit=2&before=${r.entries[1].id}`, undefined, { staff: owner });
     assert.equal(page.entries[0].id, r.entries[2].id);

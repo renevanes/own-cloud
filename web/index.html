@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="shared/foto.css">
   <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/lezen.css">
+  <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/contacten.css">
   <link rel="stylesheet" href="shared/boeken.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
@@ -196,7 +197,7 @@
         <button type="button" id="filesComputer" class="ghost" aria-label="Op je computer"><i data-icoon="computer"></i><span>Op je computer</span></button>
         <button type="button" id="filesTrash" class="ghost icoonknop" aria-label="Prullenbak"><i data-icoon="prullenbak"></i></button>
         <button type="button" id="filesEmpty" class="ghost danger" hidden>Legen</button>
-        <button type="button" id="filesNew" class="ghost" aria-label="Nieuwe map"><i data-icoon="map-erbij"></i><span>Nieuwe map</span></button>
+        <button type="button" id="filesNew" class="ghost" aria-label="Nieuw"><i data-icoon="plus"></i><span>Nieuw</span></button>
         <button type="button" id="filesScan" class="ghost" aria-label="Papier scannen"><i data-icoon="scan"></i><span>Scannen</span></button>
         <label class="primary upload" id="filesUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="filesInput" multiple hidden aria-label="Bestanden uploaden"></label>
       </div>
@@ -316,7 +317,7 @@
     <main id="tab-instellingen" class="tab settings" hidden>
       <!-- De lijst onder Meer (in app.js: renderMeer). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
       <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i>Meer</a>
-      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p></section>
+      <section class="settings-sec meer" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mail</a>

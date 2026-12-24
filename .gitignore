@@ -18,3 +18,4 @@ test-results/
 /models/*.onnx
 toestel-uitvoer/
 .proef
+/proef/
