@@ -12,6 +12,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -41,6 +43,7 @@ public final class MainActivity extends Scherm {
     private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
 
     private WebView web;
+    private WebView vel; // vasthouden tot het afdrukken klaar is
     private final Handler main = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> fileCallback;
     /** Waar de camera de foto neerzet, zolang hij open is. */
@@ -126,6 +129,20 @@ public final class MainActivity extends Scherm {
     }
 
     /** Je verlaat de app: de widgets op je beginscherm meteen laten kloppen, zonder de agenda's die je hier hebt verborgen. */
+    private void drukAf(String titel, String html) {
+        vel = new WebView(this);
+        vel.getSettings().setBlockNetworkLoads(true);
+        vel.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+
+            @Override public void onPageFinished(WebView v, String url) {
+                getSystemService(PrintManager.class).print(titel, v.createPrintDocumentAdapter(titel),
+                        new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+            }
+        });
+        vel.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    }
+
     private void widgets() {
         String at = web.getUrl();
         if (at != null && Prefs.cloudUrl(this) != null && isCloud(Uri.parse(at)))
@@ -500,6 +517,14 @@ public final class MainActivity extends Scherm {
         public void widget(String soort) {
             if (!trusted()) return;
             main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+        }
+
+        /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */
+        @JavascriptInterface
+        public void printHtml(String titel, String html) {
+            if (!trusted() || html == null) return;
+            String naam = titel == null || titel.trim().isEmpty() ? "Eigen Cloud" : titel;
+            main.post(() -> drukAf(naam, html));
         }
 
         @JavascriptInterface

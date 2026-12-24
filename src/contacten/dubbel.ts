@@ -62,8 +62,9 @@ export function voegKaarten(kaarten: string[]): string {
     adressen: uniek(d.flatMap((x) => x.adressen), (a) => woorden([a.straat, a.postcode, a.plaats].join(" ")).join("")),
     verjaardag: d.map((x) => x.verjaardag).find((v) => v && !v.startsWith("--")) ?? eerste((x) => x.verjaardag), bedrijf: eerste((x) => x.bedrijf),
     notitie: uniek(d.map((x) => x.notitie.trim()).filter(Boolean), (n) => n).join("\n\n"),
+    groepen: uniek(d.flatMap((x) => x.groepen), (g) => g.toLowerCase()),
   };
-  const regels = regelsVan(metDetails(kaarten[0], samen)), ZELF = new Set(["", "BEGIN", "END", "VERSION", "UID", "FN", "N", "REV", "PRODID", "EMAIL", "TEL", "ADR", "BDAY", "ORG", "NOTE", "X-ABLABEL", "X-ABADR"]);
+  const regels = regelsVan(metDetails(kaarten[0], samen)), ZELF = new Set(["", "BEGIN", "END", "VERSION", "UID", "FN", "N", "REV", "PRODID", "EMAIL", "TEL", "ADR", "BDAY", "ORG", "NOTE", "CATEGORIES", "X-ABLABEL", "X-ABADR"]);
   const heeft = new Set(regels.map((r) => `${r.naam}:${r.waarde}`)), namen = new Set(regels.map((r) => r.naam)), erbij: { rauw: string }[] = [];
   for (const kaart of kaarten.slice(1)) for (const r of regelsVan(kaart)) {
     if (ZELF.has(r.naam) || heeft.has(`${r.naam}:${r.waarde}`) || ["PHOTO", "GENDER", "KIND"].includes(r.naam) && namen.has(r.naam)) continue;

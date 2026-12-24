@@ -71,3 +71,12 @@ test("samenvoegen houdt alles, en is terug te draaien", async () => {
   ok(await call("POST", "/api/contact-dubbel/apart", { ids: weer })); assert.deepEqual(await groepen(), []);
   ok(await call("POST", "/api/contact-dubbel/samen", { ids: [weer[0], "bestaat-niet"] }), 409);
 });
+
+test("groepen: op de kaart, bij samenvoegen, en om in één keer te mailen", async () => {
+  schoon(); importVCards([kaart("FN:Anna", "EMAIL:anna@x.test", "CATEGORIES:myContacts,Familie"), kaart("FN:Bram", "EMAIL:bram@x.test")].join(""), 1);
+  const bram = (await alle()).find((c: any) => c.name === "Bram"), anna = (await alle()).find((c: any) => c.name === "Anna"); assert.deepEqual(anna.details.groepen, ["Familie"], "wat Google er zelf op zet, tonen we niet");
+  ok(await call("PUT", `/api/contacts/${bram.id}`, { name: "Bram", details: { ...bram.details, groepen: ["familie", " Sport, club ", "sport club", ""] }, revision: 1 }));
+  assert.deepEqual(ok(await call("GET", "/api/mail/groepen")), [{ naam: "Familie", adressen: ["Anna <anna@x.test>", "Bram <bram@x.test>"] }, { naam: "sport club", adressen: ["Bram <bram@x.test>"] }]);
+  ok(await call("PUT", `/api/contacts/${anna.id}`, { name: "Anna", details: { ...anna.details, groepen: [] }, revision: 1 })); assert.match(db.prepare("SELECT vcard FROM contacts WHERE name='Anna'").pluck().get() as string, /^CATEGORIES:myContacts\r$/m);
+  schoon();
+});

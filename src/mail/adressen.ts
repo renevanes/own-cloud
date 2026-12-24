@@ -7,6 +7,7 @@ import { leesLokaal } from "../blobs.js";
 import { OWNER_ID, getUser, recipientUser, wegwerpadres } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
 import { ROBOT } from "./away.js";
+import { detailsVan } from "../contacten/kaart.js";
 import { senderFor } from "./send.js";
 
 /** Aan wie een antwoord gaat, en welke adressen je tijdens het typen krijgt aangeboden. */
@@ -78,9 +79,18 @@ export function suggest(userId: number, q: string, limit = 6, person = userId): 
   return unique([...contacts, ...sent, ...received]).filter((a) => !mine(a.address) || contacts.includes(a)).slice(0, limit).map(formatAddress);
 }
 
+/** De groepen uit je contacten, met van iedereen het eerste adres: zo mail je een hele groep in één keer. */
+export function groepen(person: number): { naam: string; adressen: string[] }[] {
+  const uit = new Map<string, { naam: string; adressen: string[] }>();
+  for (const c of db.prepare("SELECT name, email AS address, vcard FROM contacts WHERE user_id=? AND email != '' AND vcard LIKE '%CATEGORIES%' ORDER BY name COLLATE NOCASE").all(person) as (Addr & { vcard: string })[])
+    for (const naam of detailsVan(c.vcard).groepen) { const k = naam.toLowerCase(), g = uit.get(k) ?? { naam, adressen: [] }; g.adressen.push(formatAddress(c)); uit.set(k, g); }
+  return [...uit.values()].sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
+}
+
 export function adressenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get<{ Querystring: { q: string } }>("/api/mail/addresses", { schema: { querystring: object({ q: string(200) }, ["q"]) } }, async (req) => suggest(uid(req), req.query.q, 6, persoon(req)));
+  app.get("/api/mail/groepen", async (req) => groepen(persoon(req)));
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/recipients", async (req, reply) => {
     const me = uid(req);
     const m = db.prepare("SELECT from_addr, from_name, to_addrs, cc_addrs, raw_path FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as Row | undefined;

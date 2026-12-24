@@ -7,5 +7,6 @@
  "Periode te lang (max. ruim een jaar)": "Period too long (a little over a year at most)",
  "Titel, start en eind zijn verplicht": "Title, start and end are required",
  "Deze agenda kan je niet wijzigen": "You cannot change this calendar",
- "Eind moet na start liggen": "The end must be after the start"
+ "Eind moet na start liggen": "The end must be after the start",
+ "Ongeldig tijdstip": "Invalid time"
 }
