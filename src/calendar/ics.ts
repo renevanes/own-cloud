@@ -153,6 +153,7 @@ function dateStamp(ms: number) {
 
 export function exportIcs(events: EventRow[], name = "Eigen Agenda"): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//eigen-cloud//NL", `X-WR-CALNAME:${esc(name)}`, "CALSCALE:GREGORIAN"];
+  const keren = new Set(events.map((e) => e.uid));
   for (const e of events) {
     const [uid, rec] = e.uid.split("#");
     lines.push("BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${utcStamp(e.updated ?? e.start)}`);
@@ -167,7 +168,8 @@ export function exportIcs(events: EventRow[], name = "Eigen Agenda"): string {
     if (e.description) lines.push(`DESCRIPTION:${esc(e.description)}`);
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
     if (e.rrule) lines.push(`RRULE:${e.rrule}`);
-    for (const x of JSON.parse(e.exdates || "[]") as number[]) lines.push(e.all_day ? `EXDATE;VALUE=DATE:${dateStamp(x)}` : `EXDATE:${utcStamp(x)}`);
+    // Een keer die apart gewijzigd is, staat er als eigen afspraak bij: die is niet weg.
+    for (const x of JSON.parse(e.exdates || "[]") as number[]) if (!keren.has(`${e.uid}#${x}`)) lines.push(e.all_day ? `EXDATE;VALUE=DATE:${dateStamp(x)}` : `EXDATE:${utcStamp(x)}`);
     if (e.reminder_min != null) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(e.title)}`, `TRIGGER:-PT${e.reminder_min}M`, "END:VALARM");
     lines.push("END:VEVENT");
   }
