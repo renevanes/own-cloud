@@ -31,7 +31,7 @@ export function createClouds({ api, esc, section, me }) {
       ${groep("Nog niet ingesteld", rest.filter((c) => c.servers.length))}
       ${groep("Alleen voor je adres", rest.filter((c) => !c.servers.length))}
       <p class="muted" data-nofold>Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.</p>
-      <p data-nofold>${actief ? `<a href="#nodes">Waar draait je cloud</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
+      <p data-nofold>${actief ? `<a href="#nodes">Waar draait je cloud</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
     foldSections(root, fold);
     root.querySelectorAll("[data-cloud]").forEach((b) => { b.onclick = () => open(clouds.find((c) => c.id === b.dataset.cloud)); });
   }

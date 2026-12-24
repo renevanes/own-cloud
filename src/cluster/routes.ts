@@ -10,6 +10,7 @@ import { stelReserveIn, type ReserveOpdracht } from "./reserve.js";
 import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
 import { cloudRoutes } from "./clouds.js";
+import { profielRoutes } from "./profiel.js";
 
 let svc: ClusterService | null = null;
 export function setClusterService(s: ClusterService) {
@@ -39,6 +40,7 @@ export function clusterRoutes(app: FastifyInstance) {
   });
 
   cloudRoutes(app, () => svc);
+  profielRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
   app.get("/api/cluster/local", async () => (svc ? { enabled: true, ...svc.raft.status() } : { enabled: false }));

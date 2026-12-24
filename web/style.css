@@ -290,7 +290,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .files-dlg, #gezinDlg { width: min(440px, 94vw); }
 .files-dlg h3, #gezinDlg h3 { overflow-wrap: anywhere; }
 .clouds-dlg { width: min(560px, 94vw); }
-.clouds-dlg a, [data-sec="clouds"] p a { color: var(--accent); }
+.clouds-dlg a, [data-sec="clouds"] p a, [data-sec="profiel"] p a { color: var(--accent); }
 .clouds-stappen { margin: 8px 0 14px; padding-left: 22px; }
 .clouds-stappen li { margin: 8px 0; }
 .files-dlg .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }

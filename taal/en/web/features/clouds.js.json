@@ -10,7 +10,6 @@
  "Klaar om te gebruiken": "Ready to use",
  "Nog niet ingesteld": "Not set up yet",
  "Alleen voor je adres": "Only for your address",
- "<a>Waar draait je cloud</a> ·": "<a>Where your cloud runs</a> ·",
  "Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.": "Your cloud can't see a key you keep somewhere else, such as in GitHub.",
  "{0}<a>Kosten</a> · <a>Soevereiniteit</a>": "{0}<a>Costs</a> · <a>Sovereignty</a>",
  "De sleutel van deze cloud is van je aanbieder. Je hoeft hier niets in te stellen.": "The key for this cloud belongs to your provider. You don't need to set anything up here.",
@@ -31,5 +30,6 @@
  "De sleutel is weggehaald.": "The key has been removed.",
  "Dit ziet alleen de eigenaar van deze cloud.": "Only the owner of this cloud can see this.",
  "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien.": "Enter the key below. Your cloud stores it and never shows it again.",
- "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in.": "Your cloud can no longer sign in with this key. Enter a new one."
+ "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in.": "Your cloud can no longer sign in with this key. Enter a new one.",
+ "<a>Waar draait je cloud</a> · <a>Profiel</a> ·": "<a>Where your cloud runs</a> · <a>Profile</a> ·"
 }
