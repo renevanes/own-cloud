@@ -18,5 +18,6 @@
  "Tweede inlogcode (als je die gebruikt)": "Second login code (if you use one)",
  "Koppel de map": "Connect the folder",
  "Soort computer": "Type of computer",
- "Dit wachtwoord zie je maar één keer. Intrekken kan bij Beveiliging. {0}": "You only see this password once. You can revoke it under Security. {0}"
+ "Dit wachtwoord zie je maar één keer. Intrekken kan bij Beveiliging. {0}": "You only see this password once. You can revoke it under Security. {0}",
+ "Kopieer je oude bestanden, dan geeft een Mac hun datum niet door. Upload ze in de app als je die wilt houden.": "When you copy old files, a Mac does not pass on their dates. Upload them in the app if you want to keep those."
 }

@@ -52,10 +52,10 @@ export interface Occurrence extends Omit<EventRow, "exdates"> { occurrence_start
  * ook na de overgang naar wintertijd om 09:00 blijft.
  */
 export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
-  const dur = ev.end - ev.start;
+  const dur = ev.end - ev.start, zicht = Math.max(dur, 1); // een afspraak zonder duur valt ook op het randje van een dag nog in beeld
   const { exdates, ...base } = ev;
   if (!ev.rrule) {
-    return ev.start < to && ev.end > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: ev.end, recurring: false }] : [];
+    return ev.start < to && Math.max(ev.end, ev.start + 1) > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: ev.end, recurring: false }] : [];
   }
   const tz = ev.all_day ? "UTC" : ev.tz || "Europe/Amsterdam";
   validateRecurrence(ev.rrule, tz);
@@ -69,6 +69,6 @@ export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
   return rule
     .between(wallFrom, wallTo, true, (_date, count) => count < 10000)
     .map((d) => wallToUtc(d.getTime(), tz))
-    .filter((s) => !ex.has(s) && s < to && s + dur > from)
+    .filter((s) => !ex.has(s) && s < to && s + zicht > from)
     .map((s) => ({ ...base, occurrence_start: s, occurrence_end: s + dur, recurring: true }));
 }

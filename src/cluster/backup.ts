@@ -101,7 +101,7 @@ async function readSegment(store: ObjectStore, dbKey: Buffer, ref: SegmentRef): 
   return entries;
 }
 
-export interface RestoreResult { seq: number; term: number; snapshot: string; snapshotSeq: number; applied: number; lastTs: number | null }
+export interface RestoreResult { seq: number; term: number; snapshot: string; snapshotSeq: number; applied: number; lastTs: number | null; /** Opslag die geen antwoord gaf; die kan nieuwer zijn. */ errors?: string[] }
 
 /**
  * Herstelt de database uit één opslag naar `dest`.
@@ -208,11 +208,13 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
       } catch (e) { errors.push(`${store.name}: ${(e as Error).message}`); }
     }
     if (errors.length) console.warn("Herstel: " + errors.join("; "));
+    // "Er is geen back-up" mag alleen als elke opslag dat zelf zei. Anders begint een nieuwe server leeg terwijl alles er nog staat.
+    if (!best && errors.length) throw new Error(`Een back-up is nu niet te lezen. ${errors.join("; ")}`);
     if (!best) return null;
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dest + suffix, { force: true });
     fs.renameSync(best.file, dest);
     const { file: _file, ...result } = best;
-    return result;
+    return errors.length ? { ...result, errors } : result;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

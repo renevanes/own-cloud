@@ -11,8 +11,8 @@ type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objec
 export function fakeS3() {
   const buckets = new Map<string, Bucket>();
   let n = 0;
-  /** `hangt`: geen antwoord geven, zoals bij een storing. */
-  const st = { hangt: false };
+  /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken. */
+  const st = { hangt: false, ingetrokken: new Set<string>() };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -24,6 +24,8 @@ export function fakeS3() {
       const body = Buffer.concat(chunks);
       const send = (s: number, xml = "") => { res.writeHead(s, { "content-type": "application/xml" }); res.end(xml); };
       const err = (s: number, code: string) => send(s, `<Error><Code>${code}</Code></Error>`);
+      const wie = /Credential=([^/]+)/.exec(`${req.headers.authorization ?? ""} ${u.searchParams.get("X-Amz-Credential") ? `Credential=${u.searchParams.get("X-Amz-Credential")}` : ""}`)?.[1];
+      if (wie && st.ingetrokken.has(wie)) return err(403, "InvalidAccessKeyId");
       if (!bucketName) return send(200, `<ListAllMyBucketsResult><Buckets>${[...buckets.keys()].map((b) => `<Bucket><Name>${b}</Name></Bucket>`).join("")}</Buckets></ListAllMyBucketsResult>`);
       const b = buckets.get(bucketName);
       if (!key) {

@@ -51,9 +51,12 @@ if (mode === "maak") {
   // Takeout: welke JSON hoort bij welke foto (zelfde regels op de telefoon als in de cloud).
   const jsons = ["a.jpg.json", "b.jpg.supplemental-metadata.json", "c.jpg(2).json", "d.jpg.supplemental-metadata.json", "IMG_20190101_120000.jpg.supplemental-meta.json",
     "PXL_20230615_101010123.NIGHT.jpg.supplemen.json", "Screenshot_20200202-101112_WhatsAp.json", "Screenshot_2020-02-02-10-1.json", "foto.json", "IMG_1.jpg.json",
-    "IMG_1-edited.jpg.json", "kort.j.json", "e.mp4.supplemental-metadata(1).json", "Vakantie (1).jpg.json", "x.HEIC.json", "metadata.json"];
+    "IMG_1-edited.jpg.json", "kort.j.json", "e.mp4.supplemental-metadata(1).json", "Vakantie (1).jpg.json", "x.HEIC.json", "metadata.json",
+    // Nieuwe namen van Google: het volgnummer staat helemaal achteraan, ook als de naam is ingekort.
+    "IMG_7.jpg.supplemental-metadata.json", "IMG_7.jpg.supplemental-metadata(1).json", "PXL_20240102_030405678.PORTRAIT.jpg.suppl(2).json", "IMG_8.HEIC.supplemental-metadata(3).json", "f.jpg.s.json"];
   const media = ["/x/a.jpg", "b.jpg", "c(2).jpg", "d-bewerkt.jpg", "d-edited.jpg", "IMG_20190101_120000.jpg", "PXL_20230615_101010123.NIGHT.jpg", "Screenshot_20200202-101112_WhatsApp.jpg",
-    "Screenshot_2020-02-02-10-11-12.png", "foto.jpg", "IMG_1.jpg", "IMG_1-edited.jpg", "kort.jpg", "e(1).mp4", "e.mp4", "Vakantie (1).jpg", "x.HEIC", "geen.jpg", "a(1).jpg"];
+    "Screenshot_2020-02-02-10-11-12.png", "foto.jpg", "IMG_1.jpg", "IMG_1-edited.jpg", "kort.jpg", "e(1).mp4", "e.mp4", "Vakantie (1).jpg", "x.HEIC", "geen.jpg", "a(1).jpg",
+    "IMG_7.jpg", "IMG_7(1).jpg", "IMG_7-edited(1).jpg", "IMG_7(2).jpg", "PXL_20240102_030405678.PORTRAIT(2).jpg", "PXL_20240102_030405678.PORTRAIT.jpg", "IMG_8(3).MP4", "IMG_8.MP4", "x.MOV", "f.jpg"];
   const sidecars = media.map((m) => ({ media: m, json: findSidecar(m, jsons) ?? null }));
   fs.writeFileSync(target, JSON.stringify({ events, ics, sidecars: { jsons, cases: sidecars } }, null, 1));
   done();

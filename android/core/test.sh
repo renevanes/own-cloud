@@ -84,6 +84,9 @@ CLUSTER_HELPER=$!
 
 wait_for 30 port_open "$MOTO_PORT" || { echo "FAIL moto_server start niet"; cat "$BUILD/moto.log"; exit 1; }
 wait_for 60 test -s "$BUILD/smtp-info.json" || { echo "FAIL smtp-server start niet"; cat "$BUILD/smtp.log"; exit 1; }
+rm -f "$BUILD/herstel-info.json"
+MOTO_URL="http://127.0.0.1:$MOTO_PORT" setsid npx tsx scripts/android-herstel.ts "$BUILD/herstel-info.json" >"$BUILD/herstel.log" 2>&1 &
+GROUPS_STARTED+=($!)
 echo "   moto op :$MOTO_PORT, smtp $(cat "$BUILD/smtp-info.json" | head -c 60)…"
 
 FAILED=0
@@ -163,6 +166,14 @@ if wait_for 180 test -s "$BUILD/cluster-info.json"; then
 else
   echo "   cluster-node niet gestart:"; tail -40 "$BUILD/cluster.log"
   RESULTS+=("FAIL ClusterRpcTest"); echo "FAIL ClusterRpcTest"; FAILED=1
+fi
+
+echo "== Wachten op de cloud die straks kwijt is"
+if wait_for 180 test -s "$BUILD/herstel-info.json"; then
+  jrun HerstelTest HERSTEL_INFO="$BUILD/herstel-info.json"
+else
+  echo "   decor niet klaar:"; tail -40 "$BUILD/herstel.log"
+  RESULTS+=("FAIL HerstelTest"); echo "FAIL HerstelTest"; FAILED=1
 fi
 
 echo

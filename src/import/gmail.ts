@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { storeRawMessage, type Folder, type StoreOptions } from "../mail/store.js";
 import { config } from "../config.js";
+import { stoptImport } from "./photos.js";
 
 const SYSTEM_LABELS = new Set(["inbox", "opened", "unread", "sent", "starred", "important", "archived", "spam", "trash", "drafts", "draft", "chat", "postvak in", "verzonden", "gelezen", "ongelezen", "met ster", "belangrijk", "gearchiveerd", "prullenbak", "concepten"]);
 
@@ -57,28 +58,36 @@ export function gmailLabelListToOptions(input: string[]): StoreOptions {
   };
 }
 
+/** De datum in de scheidingsregel van een mbox: "From 123@xxx Mon Jan 01 00:00:00 +0000 2024". */
+function datumVanRegel(line: string): number | undefined {
+  const m = /(\w{3}) +(\d{1,2}) +(\d{1,2}:\d{2}(?::\d{2})?)(?: +([+-]\d{4}|[A-Z]{2,4}))? +(\d{4})(?: +([+-]\d{4}))?\s*$/.exec(line), at = m ? Date.parse(`${m[2]} ${m[1]} ${m[5]} ${m[3]} ${m[4] ?? m[6] ?? "+0000"}`) : NaN;
+  return isNaN(at) ? undefined : at;
+}
+export interface MboxBericht { raw: Buffer; datum?: number }
+
 /** Splitst een (Google Takeout) mbox-bestand stream-gewijs in losse berichten. */
-export async function* readMbox(file: string, tooLarge: () => void = () => {}): AsyncGenerator<Buffer> {
+export async function* readMbox(bron: string | AsyncIterable<Buffer>, tooLarge: (kop: string) => void = () => {}): AsyncGenerator<MboxBericht> {
   const fromLine = /^From \S+ .*\d{4}\s*$/;
   let current: Buffer[] = [];
   let leftover: Buffer = Buffer.alloc(0);
   let started = false;
   let bytes = 0;
+  let datum: number | undefined;
   let skipping = false; // dit bericht is te groot: overslaan tot het volgende, de rest van je archief gaat gewoon mee
-  const drop = () => { if (!skipping) { skipping = true; current = []; bytes = 0; tooLarge(); } };
+  const drop = () => { if (!skipping) { const kop = Buffer.concat(current.slice(0, 200)).toString("utf8"); skipping = true; current = []; bytes = 0; tooLarge(kop); } };
 
   const flush = function* () {
     if (current.length) {
       let msg = Buffer.concat(current);
       // mboxrd: ">From " aan het begin van een regel was geëscaped.
-      if (msg.includes("\n>From ")) msg = Buffer.from(msg.toString("latin1").replace(/^>(>*From )/gm, "$1"), "latin1");
-      yield msg;
+      if (msg.includes("\n>From ") || msg.includes("\n>>")) msg = Buffer.from(msg.toString("latin1").replace(/^>(>*From )/gm, "$1"), "latin1");
+      yield { raw: msg, datum };
     }
     current = [];
     bytes = 0;
   };
 
-  for await (const chunk of fs.createReadStream(file, { highWaterMark: 1 << 20 })) {
+  for await (const chunk of typeof bron === "string" ? fs.createReadStream(bron, { highWaterMark: 1 << 20 }) : bron) {
     let buf: Buffer = leftover.length ? Buffer.concat([leftover, chunk as Buffer]) : (chunk as Buffer);
     let pos = 0;
     let nl: number;
@@ -86,7 +95,7 @@ export async function* readMbox(file: string, tooLarge: () => void = () => {}): 
       const line = buf.subarray(pos, nl + 1);
       if (line[0] === 0x46 /* F */ && fromLine.test(line.toString("latin1").trimEnd())) {
         yield* flush();
-        started = true; skipping = false;
+        started = true; skipping = false; datum = datumVanRegel(line.toString("latin1"));
       } else if (started && !skipping) {
         bytes += line.length;
         if (bytes > config.maxMessageBytes) drop();
@@ -102,18 +111,26 @@ export async function* readMbox(file: string, tooLarge: () => void = () => {}): 
   yield* flush();
 }
 
-export async function importGmailMbox(file: string, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false, mapnaam?: string) {
+/** Hoe je een bericht herkent dat niet mee kon. */
+export function noemBericht(kop: string): string {
+  const veld = (naam: string) => decodeWords(new RegExp(`^${naam}:[ \\t]*(.*(?:\\r?\\n[ \\t]+.*)*)`, "im").exec(kop)?.[1].replace(/\r?\n[ \t]+/g, " ") ?? "").trim().slice(0, 80);
+  return `Mail "${veld("Subject")}" van ${veld("From") || "onbekend"}${veld("Date") ? `, ${veld("Date")}` : ""}`;
+}
+
+export async function importGmailMbox(bron: string | AsyncIterable<Buffer>, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false, mapnaam?: string, mislukt: (wat: string) => void = () => {}) {
   const stats = { done: 0, added: 0, skipped: 0, failed: 0 };
-  for await (const raw of readMbox(file, () => { stats.failed++; stats.done++; })) {
+  for await (const { raw, datum } of readMbox(bron, (kop) => { stats.failed++; stats.done++; mislukt(`${noemBericht(kop)}: te groot`); })) {
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
     try {
-      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId });
+      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId, datum });
       id ? stats.added++ : stats.skipped++;
     } catch (e) {
-      stats.failed++;
+      // Schijf vol, limiet bereikt of een andere server aan het werk: stoppen en later verder, anders ontbreekt de rest stil.
+      if (stoptImport(e)) throw e;
+      stats.failed++; mislukt(`${noemBericht(raw.subarray(0, 64 * 1024).toString("utf8"))}: ${(e as Error).message.slice(0, 120)}`);
     }
     stats.done++;
-    if (onProgress && stats.done % 250 === 0) onProgress(stats);
+    if (onProgress && stats.done % 50 === 0) onProgress(stats);
   }
   return stats;
 }

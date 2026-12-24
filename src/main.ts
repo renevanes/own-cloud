@@ -65,12 +65,15 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     console.warn(`📦 Database zonder clustergegevens${hasData ? " (met data)" : ""} apart gezet in ${dir}; herstellen uit back-up`);
   }
   for (let attempt = 1; ; attempt++) {
-    const r = await restoreFromAny(stores, keys.db!, dbFile).catch((e) => { console.error("Herstel mislukt:", e.message); return null; });
+    const r = await restoreFromAny(stores, keys.db!, dbFile).catch((e) => { console.error("Herstel mislukt:", e.message); return undefined; });
+    // Een opslag gaf even geen antwoord en kan nieuwer zijn dan wat we nu hebben: een halve minuut volhouden, dan verder met wat er is.
+    if (r?.errors && attempt < 10) { await new Promise((res) => setTimeout(res, 3000)); continue; }
     if (r) {
       console.log(`♻️  Hersteld uit ${r.store}: snapshot ${r.snapshot} + ${r.applied} wijzigingen → seq ${r.seq}`);
       break;
     }
-    if (cfg.bootstrapLeader) { console.log("Geen back-up gevonden: nieuw, leeg cluster."); break; }
+    // Alleen leeg beginnen als elke opslag zegt dat er niets is; geen antwoord is iets anders (undefined): dan wachten we.
+    if (cfg.bootstrapLeader && r === null) { console.log("Geen back-up gevonden: nieuw, leeg cluster."); break; }
     if (attempt % 10 === 1) console.log("Wachten op een snapshot in de opslag…");
     await new Promise((res) => setTimeout(res, 3000));
   }

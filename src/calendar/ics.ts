@@ -3,33 +3,9 @@ import ICAL from "ical.js";
 import { db } from "../db.js";
 import { config } from "../config.js";
 import { utcToWall, validateRecurrence, type EventRow } from "./recurrence.js";
+import { bekendeZone, STANDAARD, tijdstip, vtimezone, zoneVan } from "./tijdzone.js";
 
 type ICALTime = InstanceType<typeof ICAL.Time>;
-
-export function timeToMs(t: ICALTime): number {
-  if (t.isDate) return Date.UTC(t.year, t.month - 1, t.day);
-  return t.toJSDate().getTime();
-}
-
-/** Outlook en Exchange gebruiken de namen van Windows. De tijden zelf komen uit het bestand; de naam is nodig voor herhalingen. */
-const WINDOWS_ZONES: Record<string, string> = {
-  "W. Europe Standard Time": "Europe/Berlin", "Romance Standard Time": "Europe/Paris", "Central Europe Standard Time": "Europe/Budapest",
-  "Central European Standard Time": "Europe/Warsaw", "GMT Standard Time": "Europe/London", "Greenwich Standard Time": "Atlantic/Reykjavik",
-  "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kiev", "GTB Standard Time": "Europe/Bucharest",
-  "Turkey Standard Time": "Europe/Istanbul", "Russian Standard Time": "Europe/Moscow", "Israel Standard Time": "Asia/Jerusalem",
-  "South Africa Standard Time": "Africa/Johannesburg", "Morocco Standard Time": "Africa/Casablanca", "Arabian Standard Time": "Asia/Dubai",
-  "India Standard Time": "Asia/Kolkata", "SE Asia Standard Time": "Asia/Bangkok", "Singapore Standard Time": "Asia/Singapore",
-  "China Standard Time": "Asia/Shanghai", "Tokyo Standard Time": "Asia/Tokyo", "AUS Eastern Standard Time": "Australia/Sydney",
-  "New Zealand Standard Time": "Pacific/Auckland", "Eastern Standard Time": "America/New_York", "Central Standard Time": "America/Chicago",
-  "Mountain Standard Time": "America/Denver", "Pacific Standard Time": "America/Los_Angeles", "Atlantic Standard Time": "America/Halifax",
-  "E. South America Standard Time": "America/Sao_Paulo", "SA Western Standard Time": "America/La_Paz",
-};
-/** Een tijdzone die we kennen, of null: dan telt alleen het tijdstip zelf. */
-function knownZone(tzid: string | undefined): string | null {
-  if (!tzid || tzid === "floating") return null;
-  const name = WINDOWS_ZONES[tzid] ?? tzid;
-  try { new Intl.DateTimeFormat("en-US", { timeZone: name }); return name; } catch { return null; }
-}
 
 export interface ImportResult { added: number; updated: number; skipped: number }
 
@@ -46,6 +22,9 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
     try { ICAL.TimezoneService.register(vtz); } catch { /* al geregistreerd */ }
   }
 
+  const zwevend = bekendeZone(root.getFirstPropertyValue("x-wr-timezone")) ?? STANDAARD;
+  const rec = (v: ICAL.Component, t: ICALTime) => tijdstip(v.getFirstProperty("recurrence-id"), t, zwevend);
+
   const result: ImportResult = { added: 0, updated: 0, skipped: 0 };
   const overrides: { masterUid: string; recurrenceMs: number }[] = [];
 
@@ -59,7 +38,7 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
   // Eerst weten welke keren van een reeks apart staan: dan klopt de reeks meteen, en verandert hij niet bij elke ronde.
   const apart = new Map<string, number[]>();
   if (opts.volgt) for (const v of root.getAllSubcomponents("vevent")) try {
-    const ev = new ICAL.Event(v); if (ev.recurrenceId) apart.set(ev.uid, [...(apart.get(ev.uid) ?? []), timeToMs(ev.recurrenceId)]);
+    const ev = new ICAL.Event(v); if (ev.recurrenceId) apart.set(ev.uid, [...(apart.get(ev.uid) ?? []), rec(v, ev.recurrenceId)]);
   } catch { /* hieronder overgeslagen */ }
   const velden = ["title", "description", "location", "start", "end", "all_day", "tz", "rrule", "exdates", "reminder_min"] as const;
 
@@ -71,13 +50,14 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
         if (v.getFirstPropertyValue("status") === "CANCELLED" && !ev.recurrenceId) { result.skipped++; continue; }
 
         const allDay = ev.startDate.isDate;
-        const start = timeToMs(ev.startDate);
-        const end = ev.endDate ? timeToMs(ev.endDate) : start + (allDay ? 864e5 : 3600e3);
-        const tzid = allDay ? null : knownZone(ev.startDate.zone?.tzid);
+        const begin = v.getFirstProperty("dtstart"), eind = v.getFirstProperty("dtend"), start = tijdstip(begin, ev.startDate, zwevend);
+        // Zonder eindtijd telt ev.endDate de duur bij het begin op, in dezelfde tijdzone als het begin.
+        const end = !ev.endDate ? start + (allDay ? 864e5 : 3600e3) : tijdstip(eind ?? begin, ev.endDate, zwevend);
+        const tzid = zoneVan(begin, ev.startDate, zwevend);
 
         const recur = v.getFirstPropertyValue("rrule") as { toString(): string } | null;
         const exdates: number[] = [];
-        for (const p of v.getAllProperties("exdate")) for (const val of p.getValues() as ICALTime[]) exdates.push(timeToMs(val));
+        for (const p of v.getAllProperties("exdate")) for (const val of p.getValues() as ICALTime[]) exdates.push(tijdstip(p, val, zwevend));
 
         let reminder: number | null = null;
         validateRecurrence(recur && !ev.recurrenceId ? recur.toString() : null, tzid);
@@ -91,7 +71,7 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
           if (!ev.recurrenceId) exdates.splice(0, exdates.length, ...new Set([...exdates, ...(apart.get(ev.uid) ?? [])]));
         }
         if (ev.recurrenceId) {
-          const recMs = timeToMs(ev.recurrenceId);
+          const recMs = rec(v, ev.recurrenceId);
           if (!opts.volgt) overrides.push({ masterUid: uid, recurrenceMs: recMs });
           uid = `${uid}#${recMs}`;
           if (v.getFirstPropertyValue("status") === "CANCELLED") { result.skipped++; continue; }
@@ -153,6 +133,7 @@ function dateStamp(ms: number) {
 
 export function exportIcs(events: EventRow[], name = "Eigen Agenda"): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//eigen-cloud//NL", `X-WR-CALNAME:${esc(name)}`, "CALSCALE:GREGORIAN"];
+  for (const tz of [...new Set(events.filter((e) => !e.all_day && e.tz).map((e) => e.tz!))].sort()) lines.push(...vtimezone(tz));
   const keren = new Set(events.map((e) => e.uid));
   for (const e of events) {
     const [uid, rec] = e.uid.split("#");

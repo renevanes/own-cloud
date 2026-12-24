@@ -1,12 +1,12 @@
 {
  "Geïmporteerd": "Imported",
- "Uitgepakt bestand is te groot voor de beschikbare ruimte": "Unpacked file is too big for the available space",
- "Agendabestand is te groot": "Calendar file is too big",
- "Contactenbestand is te groot": "Contacts file is too big",
- "Te veel bestanden in het archief": "Too many files in the archive",
  ", {0} mislukt": ", {0} failed",
  ", {0} niet leesbaar": ", {0} not readable",
- "Notities uit Google Keep": "Notes from Google Keep",
- "Taken uit Google Tasks": "Tasks from Google Tasks",
- ", {0} niet gelukt": ", {0} failed"
+ "… en nog meer": "… and more",
+ "te groot": "too large",
+ "beschadigd in de zip": "damaged in the zip",
+ ", {0} niet gelukt": ", {0} failed",
+ "Het archief pakt veel groter uit dan normaal; de import is gestopt": "The archive unpacks to far more than normal; the import has stopped",
+ "{0}: beschadigd of niet compleet. Download dit bestand opnieuw en zet het er nog eens in.": "{0}: damaged or incomplete. Download this file again and add it once more.",
+ "te kort bestand": "file too short"
 }

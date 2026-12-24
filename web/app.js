@@ -1586,6 +1586,7 @@ function pollImport() {
 function renderImport(st) {
   const p = st.progress, el = $("#importProgress");
   if (!p) return;
+  const open = !!el.querySelector(".import-mis[open]");
   el.hidden = false;
   const phase = st.error ? `Gestopt: ${st.error}` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
@@ -1595,8 +1596,10 @@ function renderImport(st) {
     <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}${p.notes ? `
     <div><b>${p.notes.added}</b>notities${p.notes.skipped ? ` · ${p.notes.skipped} al aanwezig` : ""}</div>` : ""}${p.tasks ? `
     <div><b>${p.tasks.added}</b>taken${p.tasks.skipped ? ` · ${p.tasks.skipped} al aanwezig` : ""}</div>` : ""}</div>
+    ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
+  if (open) el.querySelector(".import-mis")?.setAttribute("open", "");
   el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });
   if (st.running && !importTimer) pollImport();
 }

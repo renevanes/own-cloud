@@ -18,6 +18,8 @@ export interface StoreOptions {
   /** Van wie is dit bericht (standaard de eigenaar). */
   userId?: number;
   dedupKey?: string;
+  /** Wanneer het bericht binnenkwam volgens het archief of het andere postvak; telt als het zelf geen leesbare datum heeft. */
+  datum?: number;
   reserved?: boolean;
   inbound?: boolean;
 }
@@ -50,6 +52,7 @@ function snippetOf(text: string | undefined) {
   return (text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
+const GEEN_ONDERWERP = "(geen onderwerp)";
 /** De naam van een bericht dat zelf geen Message-ID heeft. */
 export const eigenId = (raw: Buffer, key = crypto.createHash("sha256").update(raw).digest("hex")) => `<incoming-${key}@eigen-cloud>`;
 
@@ -62,9 +65,17 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     else throw Object.assign(new Error("Dit account is verwijderd"), { statusCode: 401 });
   }
 
-  const messageId = m.messageId ?? eigenId(raw, opts.dedupKey);
+  // Een onleesbare datum maakt de lezer stil tot "nu".
+  const kopDatum = m.headerLines.find((h) => h.key === "date")?.line.replace(/^date:\s*/i, "").replace(/\s+/g, " ").trim(), eigenDatum = kopDatum && !isNaN(Date.parse(kopDatum)) ? m.date?.getTime() : undefined;
+  let messageId = m.messageId ?? eigenId(raw, opts.dedupKey);
   {
-    const exists = db.prepare("SELECT id,raw_path FROM messages WHERE message_id = ? AND user_id = ?").get(messageId, userId) as { id: number; raw_path: string | null } | undefined;
+    const zoek = db.prepare("SELECT id,raw_path,date,subject,body_text FROM messages WHERE message_id = ? AND user_id = ?");
+    type Rij = { id: number; raw_path: string | null; date: number; subject: string | null; body_text: string | null };
+    let exists = zoek.get(messageId, userId) as Rij | undefined;
+    // Sommige afzenders geven elk bericht hetzelfde nummer. Ander moment én andere tekst = een ander bericht, dat we niet mogen weglaten.
+    if (exists && eigenDatum !== undefined && exists.date !== eigenDatum && (exists.subject !== (m.subject ?? GEEN_ONDERWERP) || (exists.body_text ?? "") !== (m.text ?? ""))) {
+      messageId = eigenId(raw); exists = zoek.get(messageId, userId) as Rij | undefined;
+    }
     if (exists) {
       const sha = crypto.createHash("sha256").update(raw).digest("hex");
       if (exists.raw_path?.endsWith(sha + ".eml")) {
@@ -88,7 +99,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
   fsyncFile(rawPath);
 
   const from = addrs(m.from)[0];
-  const date = m.date?.getTime() ?? Date.now();
+  const date = eigenDatum ?? opts.datum ?? m.date?.getTime() ?? Date.now();
 
   // Bijlagen eerst naar schijf, daarna alles in één transactie in de database.
   const atts = m.attachments.map((att) => {
@@ -120,7 +131,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
         from_name: from?.name ?? null,
         to_addrs: JSON.stringify(addrs(m.to)),
         cc_addrs: JSON.stringify(addrs(m.cc)),
-        subject: m.subject ?? "(geen onderwerp)",
+        subject: m.subject ?? GEEN_ONDERWERP,
         snippet: snippetOf(m.text),
         body_text: m.text ?? null,
         body_html: typeof m.html === "string" ? m.html : null,
@@ -133,7 +144,8 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
       }).lastInsertRowid,
     );
     // Antwoorden die eerder binnenkwamen dan dit bericht (kopiëren gaat van nieuw naar oud) horen bij hetzelfde gesprek.
-    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND user_id = ?").run(tk, m.messageId, userId);
+    // De plus houdt SQLite bij de index op gesprek; anders loopt het bij elk nieuw bericht de hele mailbox langs.
+    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId);
     blobWritten(rawRel);
     for (const a of atts) {
       addAtt.run(id, a.filename, a.mime, a.size, a.rel);

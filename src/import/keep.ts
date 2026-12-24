@@ -16,11 +16,11 @@ const tekst = (v: unknown, max: number) => (typeof v === "string" ? v.normalize(
 const lijst = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === "object") : []);
 const usec = (v: unknown) => { const n = Math.floor(Number(v) / 1000); return n > 0 && n < 7_258_118_400_000 ? n : null; };
 const iso = (v: unknown) => { const n = typeof v === "string" ? Date.parse(v) : NaN; return n > 0 ? n : null; };
-const lees = (json: string): Json => { const j = JSON.parse(json); if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("onleesbaar"); return j; };
+const lees = (json: string): Json => { let j; try { j = JSON.parse(json); } catch { /* zie hieronder */ } if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("niet leesbaar"); return j; };
 const aantal = (table: string, u: number) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id = ?`).pluck().get(u) as number;
 
 export function importKeep(json: string, u: number, uit: Lijstjes) {
-  let n: Json; try { n = lees(json); } catch { uit.failed++; return; }
+  const n = lees(json);
   if (n.isTrashed === true) return;
   const punten = lijst(n.listContent).map((i) => `${i.isChecked === true ? "☑" : "☐"} ${tekst(i.text, 5000)}`);
   const labels = lijst(n.labels).map((l) => tekst(l.name, 100).trim()).filter(Boolean).map((l) => `#${l.replace(/\s+/g, "-")}`);
@@ -31,7 +31,7 @@ export function importKeep(json: string, u: number, uit: Lijstjes) {
   body = body.slice(0, 200_000);
   const title = tekst(n.title, 500).replace(/\s+/g, " ").trim();
   if (!title && !body.trim()) return;
-  if (blocked()) { uit.failed++; return; }
+  if (blocked()) throw new Error(blocked()!);
   const updated = usec(n.userEditedTimestampUsec), created = usec(n.createdTimestampUsec) ?? updated;
   const er = created ? db.prepare("SELECT 1 FROM user_notes WHERE user_id = ? AND created = ?").get(u, created) : db.prepare("SELECT 1 FROM user_notes WHERE user_id = ? AND title = ? AND body = ?").get(u, title, body);
   if (er) { uit.skipped++; return; }
@@ -43,8 +43,8 @@ export function importKeep(json: string, u: number, uit: Lijstjes) {
 
 /** De eigen eerste lijst van Google wordt "Mijn taken"; andere lijsten houden hun naam. Af blijft af. */
 export function importTasks(json: string, u: number, uit: Lijstjes) {
-  let j: Json; try { j = lees(json); } catch { uit.failed++; return; }
-  if (blocked()) { uit.failed++; return; }
+  const j = lees(json);
+  if (blocked()) throw new Error(blocked()!);
   db.transaction(() => {
     let ruimte = MAX_TASKS - aantal("tasks", u);
     lijst(j.items).forEach((l, i) => {

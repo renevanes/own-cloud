@@ -2,7 +2,7 @@ import { meld } from "../meldingen/index.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
@@ -11,7 +11,7 @@ import { db } from "../db.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
-import { newProgress, processTakeout, type ImportProgress } from "./takeout.js";
+import { newProgress, processTakeout, type Bron, type ImportProgress } from "./takeout.js";
 import { object, integer } from "../apiContract.js";
 
 type Upload = { id: string; user_id: number; name: string; size: number; received: number; created: number };
@@ -45,22 +45,29 @@ async function adoptLegacy(user: number) {
     }
   }
 }
-async function assemble(u: Upload) {
-  const dest = path.join(dir(u.user_id), `${u.id}.assembled`);
-  const chunks = db.prepare("SELECT * FROM import_chunks WHERE upload_id=? ORDER BY offset").all(u.id) as { offset: number; path: string; size: number; sha256: string }[];
-  fs.writeFileSync(dest, "", { mode: 0o600 });
-  try {
+/**
+ * Een upload lezen zonder hem eerst aan elkaar te plakken: dat scheelt bij een groot archief de helft van de schijf. Elk blok wordt
+ * één keer per import nagekeken.
+ */
+function bronVan(u: Upload): Bron {
+  const chunks = db.prepare("SELECT * FROM import_chunks WHERE upload_id=? ORDER BY offset").all(u.id) as { offset: number; path: string; size: number; sha256: string }[], goed = new Set<number>();
   let offset = 0;
-  for (const chunk of chunks) {
-    if (chunk.offset !== offset) throw new Error("Er ontbreekt een uploadblok; upload opnieuw vanaf de aangegeven positie");
-    const file = await ensureLocal(chunk.path); if (!file) throw new Error("Wachten op een uploadblok uit de opslag");
-    const h = crypto.createHash("sha256"); let bytes = 0;
-    for await (const b of fs.createReadStream(file)) { h.update(b); bytes += (b as Buffer).length; }
-    if (bytes !== chunk.size || h.digest("hex") !== chunk.sha256) throw new Error("Een uploadblok is beschadigd");
-    await pipeline(fs.createReadStream(file), fs.createWriteStream(dest, { flags: "a" })); offset += bytes;
-  }
-  if (offset !== u.size) throw new Error("Upload is nog niet compleet"); fsyncFile(dest); return dest;
-  } catch (e) { fs.rmSync(dest, { force: true }); throw e; }
+  for (const c of chunks) { if (c.offset !== offset) throw new Error("Er ontbreekt een uploadblok; upload opnieuw vanaf de aangegeven positie"); offset += c.size; }
+  if (offset !== u.size) throw new Error("Upload is nog niet compleet");
+  const blok = async (c: (typeof chunks)[number]) => {
+    const file = await ensureLocal(c.path); if (!file) throw new Error("Wachten op een uploadblok uit de opslag");
+    if (!goed.has(c.offset)) {
+      const h = crypto.createHash("sha256"); let bytes = 0;
+      for await (const b of fs.createReadStream(file)) { h.update(b); bytes += (b as Buffer).length; }
+      if (bytes !== c.size || h.digest("hex") !== c.sha256) throw new Error("Een uploadblok is beschadigd");
+      goed.add(c.offset);
+    }
+    return file;
+  };
+  return { name: u.name, size: u.size, lees: (start, end) => Readable.from((async function* () {
+    for (const c of chunks) if (c.offset < end && c.offset + c.size > start)
+      yield* fs.createReadStream(await blok(c), { start: Math.max(0, start - c.offset), end: Math.min(c.size, end - c.offset) - 1 });
+  })(), { objectMode: false }) };
 }
 export async function runImport(id: string) {
   if (active.has(id)) return active.get(id);
@@ -76,8 +83,6 @@ export async function runImport(id: string) {
       db.prepare("UPDATE import_jobs SET status='paused',error='Een bronupload ontbreekt of is niet compleet',updated=? WHERE id=?").run(Date.now(), id); return;
     }
     const chosen = sources as Upload[];
-    let release: () => unknown = () => {};
-    const files: { path: string; name: string }[] = [];
     let progress: ImportProgress = newProgress();
     let lastCheckpoint = 0;
     const checkpoint = () => {
@@ -87,10 +92,8 @@ export async function runImport(id: string) {
       db.prepare("UPDATE import_jobs SET progress=?,updated=? WHERE id=?").run(JSON.stringify(progress), Date.now(), id); lastCheckpoint = Date.now();
     };
     try {
-      release = reserveSpace(row.user_id, Math.ceil(chosen.reduce((n, x) => n + x.size, 0) * 1.2));
       db.prepare("UPDATE import_jobs SET status='running',error=NULL,updated=? WHERE id=?").run(Date.now(), id);
-      for (const u of chosen) files.push({ path: await assemble(u), name: u.name });
-      await processTakeout(files, dir(row.user_id), progress, checkpoint, row.user_id, { preserveAfter: row.created, cancelled: () => !job(id) || !!job(id)?.cancelled || getUser(row.user_id)?.status !== "active" || !runtime.isLeader() });
+      await processTakeout(chosen.map(bronVan), dir(row.user_id), progress, checkpoint, row.user_id, { preserveAfter: row.created, cancelled: () => !job(id) || !!job(id)?.cancelled || getUser(row.user_id)?.status !== "active" || !runtime.isLeader() });
       if (runtime.enabled && !(await runtime.waitDurable())) throw new Error("Wachten op een veilige kopie; probeer de import opnieuw");
       const obsolete = (db.prepare("SELECT path FROM import_chunks WHERE upload_id IN (SELECT id FROM import_uploads WHERE user_id=?)").all(row.user_id) as { path: string }[]).map((r) => r.path);
       db.transaction(() => {
@@ -98,7 +101,7 @@ export async function runImport(id: string) {
         for (const u of chosen) db.prepare("DELETE FROM import_uploads WHERE id=? AND user_id=?").run(u.id, row.user_id);
       })();
       removeUnreferencedFiles(obsolete);
-      meld(row.user_id, "cloud.import", { titel: "Je gegevens staan in je cloud", tekst: "De import is klaar.", link: "instellingen/importeren", sleutel: `import:${id}:klaar` });
+      meld(row.user_id, "cloud.import", { titel: "Je gegevens staan in je cloud", tekst: progress.mislukt?.length ? `De import is klaar, maar ${progress.mislukt.length} dingen gingen niet mee. Kijk bij Importeren welke.` : "De import is klaar.", link: "instellingen/importeren", sleutel: `import:${id}:klaar` });
       for (const u of chosen) for (const suffix of [".json", ".part"]) fs.rmSync(path.join(dir(row.user_id), u.id + suffix), { force: true });
     } catch (e) {
       if (!runtime.isLeader()) return;
@@ -106,7 +109,7 @@ export async function runImport(id: string) {
       db.prepare("UPDATE import_jobs SET status=?,progress=?,error=?,updated=?,finished=? WHERE id=?")
         .run(error === "IMPORT_CANCELLED" ? "cancelled" : "paused", JSON.stringify(progress), error === "IMPORT_CANCELLED" ? "Import gestopt; wat al binnen is blijft bewaard" : error, Date.now(), error === "IMPORT_CANCELLED" ? Date.now() : null, id);
       if (error !== "IMPORT_CANCELLED") meld(row.user_id, "cloud.import", { titel: "De import is gestopt", tekst: error, link: "instellingen/importeren" });
-    } finally { release(); for (const f of files) fs.rmSync(f.path, { force: true }); }
+    }
   });
   active.set(id, promise);
   try { await promise; } finally { active.delete(id); }

@@ -117,6 +117,7 @@ public final class TakeoutImport {
         Scan s = new Scan();
         // map (pad binnen Google Foto's) → JSON-naam → gegevens; over alle zips heen
         Map<String, Map<String, TakeoutSidecar.Meta>> jsons = new HashMap<>();
+        Map<String, String> albums = new HashMap<>();
         List<Item> media = new ArrayList<>();
         for (int si = 0; si < sources.size(); si++) {
             Source src = sources.get(si);
@@ -133,11 +134,13 @@ public final class TakeoutImport {
                         continue;
                     }
                     if (lower.endsWith(".json")) {
-                        if (e.size > 2 * 1024 * 1024) continue;
+                        if (e.size > 10 * 1024 * 1024) continue;
                         s.jsonFiles++;
                         TakeoutSidecar.Meta meta;
                         try (InputStream in = zip.open(e)) {
-                            meta = TakeoutSidecar.parse(Bytes.utf8(Bytes.readAll(in)));
+                            String text = Bytes.utf8(Bytes.readAll(in)), title = TakeoutSidecar.albumTitle(rel, text);
+                            if (title != null) { albums.put(dir(rel), title); continue; }
+                            meta = TakeoutSidecar.parse(text);
                         } catch (IOException ex) {
                             meta = null;
                         }
@@ -146,7 +149,7 @@ public final class TakeoutImport {
                     }
                     if (!TakeoutSidecar.isMedia(rel)) continue;
                     String folder = TakeoutSidecar.folder(rel);
-                    if (TakeoutSidecar.skipFolder(folder)) { s.skipped++; continue; }
+                    if (TakeoutSidecar.inTrash(rel)) { s.skipped++; continue; }
                     Item it = new Item();
                     it.source = si;
                     it.entry = e.index;
@@ -160,10 +163,12 @@ public final class TakeoutImport {
                 }
             }
         }
+        Map<String, TakeoutSidecar.Finder> finders = new HashMap<>();
         for (Item it : media) {
+            if (it.album != null && albums.containsKey(dir(it.rel))) it.album = albums.get(dir(it.rel));
             Map<String, TakeoutSidecar.Meta> here = jsons.get(dir(it.rel));
             if (here != null) {
-                String side = TakeoutSidecar.find(it.name, new ArrayList<>(here.keySet()));
+                String side = finders.computeIfAbsent(dir(it.rel), k -> new TakeoutSidecar.Finder(here.keySet())).find(it.name);
                 if (side != null) { it.meta = here.get(side); s.withMeta++; }
             }
             s.bytes += it.size;
