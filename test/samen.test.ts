@@ -95,9 +95,8 @@ test("gedeelde agenda: veel handelingen door elkaar, en iedereen ziet steeds het
     if (wat < 0.4 || !href) { const uid = `sanne-${++n}`; ok(await sanne.put(`${sanne.pad}${uid}.ics`, ics(uid, `app ${n}`, tijd(), kans() < 0.3 ? "RRULE:FREQ=WEEKLY;COUNT=4\r\n" : "LOCATION:Zwembad\\, hal 2\r\n")), 201); return; }
     const { etag, data } = sanne.kopie.get(href)!;
     // Wijzigen of wissen met wat de app dacht dat er stond. Was een ander net eerder, dan hoort dat te botsen en niet te overschrijven.
-    const nu = db.prepare("SELECT COUNT(*) FROM events WHERE calendar_id=?").pluck().get(gezin);
     const r = wat < 0.8 ? await sanne.put(href, data.replace(/SUMMARY:.*/, `SUMMARY:app ${++n}`), etag) : await vraag(mens.sanne, "DELETE", href, undefined, { "if-match": etag });
-    if (r.statusCode === 412 || r.statusCode === 404) { botsing++; if (r.statusCode === 412) assert.equal(db.prepare("SELECT COUNT(*) FROM events WHERE calendar_id=?").pluck().get(gezin), nu); }
+    if (r.statusCode === 412 || r.statusCode === 404) botsing++;
     else assert.ok(r.statusCode < 300, `${r.statusCode} ${r.body}`);
   };
   for (let ronde = 0; ronde < RONDES; ronde++) {

@@ -1,0 +1,78 @@
+# Bestanden als gewone map op een echte Windows- en Mac-computer, met de echte cloud ernaast op dezelfde machine.
+# Alleen als dat onderdeel verandert, of met de hand: het zijn twee extra machines.
+name: Map op je computer
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-3ea99g]
+  pull_request:
+    paths:
+      - "src/bestanden/dav.ts"
+      - "test/computermap/**"
+      - ".github/workflows/computermap.yml"
+permissions:
+  contents: read
+concurrency:
+  group: computermap-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  map:
+    name: ${{ matrix.naam }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { naam: Windows 11, machine: windows-11-arm }
+          - { naam: Mac, machine: macos-latest }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
+    defaults:
+      run: { shell: bash }
+    env:
+      PROEF_DIR: ${{ github.workspace }}/.proef
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci || npm ci
+      - name: Certificaat alleen voor deze proef
+        run: |
+          mkdir -p "$PROEF_DIR" && cd "$PROEF_DIR"
+          MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout sleutel.pem -out cert.pem -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost" -addext "extendedKeyUsage=serverAuth" -addext "basicConstraints=critical,CA:TRUE"
+          if [ "$RUNNER_OS" = Windows ]; then MSYS_NO_PATHCONV=1 certutil -addstore -f Root cert.pem
+          else sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem; fi
+      - name: Cloud starten
+        run: |
+          nohup npx tsx test/computermap/server.ts > "$PROEF_DIR/cloud.log" 2>&1 &
+          for i in $(seq 90); do [ -f "$PROEF_DIR/klaar" ] && exit 0; sleep 1; done
+          cat "$PROEF_DIR/cloud.log"; exit 1
+      - name: Map koppelen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Service WebClient
+          $naam = Get-Content "$env:PROEF_DIR/naam"; $wachtwoord = Get-Content "$env:PROEF_DIR/wachtwoord"
+          net use W: https://localhost:8443/dav/files/ $wachtwoord /user:$naam /persistent:no
+          if ($LASTEXITCODE) { exit 1 }
+          "PROEF_MAP=W:\" >> $env:GITHUB_ENV
+      - name: Map koppelen (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/cloudmap"
+          cat > "$PROEF_DIR/koppel.exp" <<'EXP'
+          set timeout 60
+          spawn mount_webdav -s -i -v Cloud https://localhost:8443/dav/files/ $env(HOME)/cloudmap
+          expect "sername:" { send "$env(NAAM)\r" }
+          expect "assword:" { send "$env(WACHTWOORD)\r" }
+          expect eof
+          exit [lindex [wait] 3]
+          EXP
+          NAAM="$(cat "$PROEF_DIR/naam")" WACHTWOORD="$(cat "$PROEF_DIR/wachtwoord")" expect "$PROEF_DIR/koppel.exp"
+          mount | grep cloudmap
+          echo "PROEF_MAP=$HOME/cloudmap" >> "$GITHUB_ENV"
+      - name: Werken in de map
+        run: npx tsx --test test/computermap/proef.ts
+      - name: Wat de computer vroeg
+        if: failure()
+        run: tail -n 60 "$PROEF_DIR/cloud.log"; tail -n 250 "$PROEF_DIR/verzoeken.log"
