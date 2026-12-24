@@ -68,6 +68,7 @@ import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
+import { purgeVersies, versieRoutes } from "./bestanden/versies.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
 import { kijker, wijzers } from "./wegwijzer/index.js";
@@ -210,6 +211,7 @@ export async function buildApp() {
   await app.register(async (s) => zoekRoutes(s));
   await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
+  await app.register(async (s) => versieRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
@@ -240,7 +242,7 @@ export async function buildApp() {
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

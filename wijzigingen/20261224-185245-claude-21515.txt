@@ -1,0 +1,1 @@
+Oude versies van een bestand: verandert een bestand, dan blijft de vorige versie 30 dagen bewaard. Bij de drie puntjes in Bestanden bekijk je ze, zet je er een terug of upload je een nieuwe versie.

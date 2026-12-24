@@ -14,6 +14,7 @@ import { blobWritten, relData } from "../blobs.js";
 import { fsyncFile } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
+import { vervang } from "./versies.js";
 
 export const BESTANDEN_FEATURE = "bestanden-v1";
 export const TRASH_DAYS = 30;
@@ -89,10 +90,11 @@ export function createFolder(owner: number, parent: number | null, input: string
 
 /**
  * Zet een ontvangen bestand (al op schijf, met bekende hash) in een map. Staat er al iets met die naam:
- * dezelfde inhoud = niets doen; anders krijgt het nieuwe een volgnummer, of (replace) komt de inhoud ervoor in de plaats.
+ * dezelfde inhoud = niets doen; anders krijgt het nieuwe een volgnummer, of (replace) komt de inhoud ervoor in de plaats en wordt
+ * de vorige een oude versie (versies.ts). Met "zelfde" niet: dan is het hetzelfde, alleen beter doorzoekbaar.
  * Alles hierin gebeurt in één keer, zodat opruimen nooit tussen het bestand en zijn rij door kan komen.
  */
-export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number }, replace = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
+export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number }, replace: boolean | "zelfde" = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
   const { owner, parent, size, sha256 } = meta;
   if (getUser(owner)?.status !== "active") throw fail(401, "Dit account is niet meer actief");
   liveFolder(owner, parent);
@@ -106,17 +108,18 @@ export function addFile(tmp: string, meta: { owner: number; parent: number | nul
   else { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.renameSync(tmp, dest); }
   fsyncFile(dest);
   const now = Date.now(), updated = meta.updated && meta.updated > 0 && meta.updated <= now ? Math.round(meta.updated) : now;
+  let weg: string[] = [];
   const id = db.transaction(() => {
     blobWritten(rel);
     if (existing && replace) {
-      db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(size, sha256, rel, updated, existing.id);
+      weg = vervang(existing, () => db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(size, sha256, rel, updated, existing.id), replace === true);
       return existing.id;
     }
     return Number(db.prepare("INSERT INTO files (user_id, parent_id, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?)")
       .run(owner, parent, freeName(owner, parent, name), size, sha256, rel, now, updated).lastInsertRowid);
   })();
-  if (existing && replace && existing.path) removeUnreferencedFiles([existing.path]);
-  return { file: getFile(id)!, duplicate: false, replaced: !!existing && replace };
+  removeUnreferencedFiles(weg);
+  return { file: getFile(id)!, duplicate: false, replaced: !!existing && !!replace };
 }
 
 export function change(file: FileRow, to: { name?: string; parent?: number | null }): FileRow {
@@ -134,8 +137,7 @@ export function change(file: FileRow, to: { name?: string; parent?: number | nul
 
 /** Nieuwe inhoud in een bestaand bestand: het nummer blijft, en daarmee delen, links en offline kopieën. */
 export function overwrite(file: FileRow, from: FileRow) {
-  db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(from.size, from.sha256, from.path, from.updated, file.id);
-  if (file.path && file.path !== from.path) removeUnreferencedFiles([file.path]);
+  removeUnreferencedFiles(vervang(file, () => db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(from.size, from.sha256, from.path, from.updated, file.id), file.sha256 !== from.sha256));
 }
 
 /** Kopie met alles erin (depth 0 = alleen de map zelf). De inhoud op schijf wordt gedeeld, die staat er al. */
@@ -175,7 +177,8 @@ export function destroy(roots: number[]) {
     for (const root of roots) {
       const ids = treeIds(root);
       const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
-      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); links.run(id); shares.run(id); drop.run(id); }
+      const oud = db.prepare("SELECT path FROM file_versions WHERE file_id=?").pluck(), versies = db.prepare("DELETE FROM file_versions WHERE file_id=?");
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); shares.run(id); drop.run(id); }
     }
   })();
   removeUnreferencedFiles(gone);

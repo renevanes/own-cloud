@@ -56,5 +56,7 @@
  "Ligt in de prullenbak.": "It's in the trash.",
  "Bezig met meten…": "Measuring…",
  "Je cloud pakt oude mail en documenten vanzelf in. Dat scheelt nu {0}.": "Your cloud packs old mail and documents by itself. That now saves {0}.",
- "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0}": "This is on your server's disk. The percentage is the share of what is in use.{0}"
+ "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0}": "This is on your server's disk. The percentage is the share of what is in use.{0}",
+ "Oude versies van bestanden": "Old versions of files",
+ "Wil je alle oude versies van je bestanden wissen? Je bestanden zelf blijven staan.": "Do you want to erase all old versions of your files? The files themselves stay."
 }

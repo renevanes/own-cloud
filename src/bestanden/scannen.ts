@@ -180,7 +180,7 @@ async function herken(k: Klus) {
     const nu = getFile(k.file_id);
     if (!runtime.isLeader() || !nu || nu.deleted_at || nu.sha256 !== k.sha256 || getUser(nu.user_id)?.status !== "active") return;
     db.transaction(() => {
-      addFile(uit.pdf, { owner: nu.user_id, parent: nu.parent_id, name: nu.name, size: inhoud.length, sha256, updated: nu.updated }, true);
+      addFile(uit.pdf, { owner: nu.user_id, parent: nu.parent_id, name: nu.name, size: inhoud.length, sha256, updated: nu.updated }, "zelfde");
       db.prepare("UPDATE file_text SET status='done', text=?, sha256=?, updated=? WHERE file_id=?").run(uit.tekst, sha256, Date.now(), k.file_id);
     })();
   } catch (e) {
