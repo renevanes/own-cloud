@@ -896,7 +896,7 @@ async function loadCluster() {
   const priced = active.filter((n) => n.monthly_cost != null);
   $("#clusterSummary").innerHTML = [
     `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "Slaapt" : "Wakker"}</span>`,
-    `<span class="pill">Leider: <b>${esc(c.nodes.find((n) => n.isLeader)?.place ?? c.leader)}</b></span>`,
+    `<span class="pill">Hoofdcloud: <b>${esc(c.nodes.find((n) => n.isLeader)?.place ?? c.leader)}</b></span>`,
     `<span class="pill">${data} ${data === 1 ? "dataserver" : "dataservers"}${witness ? `, ${witness} ${witness === 1 ? "witness" : "witnesses"}` : ""}</span>`,
     `<span class="pill">${countries.map((x) => FLAGS[x] || x).join(" ")} ${countries.length} ${countries.length === 1 ? "land" : "landen"}</span>`,
     // Niet elke aanbieder geeft een prijs door; dan geen € 0,00 beweren.
@@ -910,14 +910,14 @@ async function loadCluster() {
   if ($("#nodeMap")) $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
   $("#nodeCards").innerHTML = active.map((n) => {
     const stale = n.status === "ready" && !n.isSelf && n.lastContact && Date.now() - n.lastContact > 15000;
-    const roleText = n.kind === "witness" ? "Witness · beslist mee bij storingen" : n.isLeader ? "Dataserver · leidt nu" : "Dataserver · houdt alles bij";
+    const roleText = n.kind === "witness" ? "Witness · beslist mee bij storingen" : n.isLeader ? "Hoofdcloud" : "Reserve · houdt alles bij en neemt het over bij een storing";
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
       <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><span class="name">${esc(n.place || n.id)}</span></div>
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
         ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
       <div class="tech">${esc(n.id)} · ${esc(n.size ?? "")}${n.ipv4 ? " · " + esc(n.ipv4) : ""}${c.update?.nodes?.[n.id]?.version ? " · versie " + esc(c.update.nodes[n.id].version) : ""}</div>
       ${n.mailPortsClosed ? `<p class="warn-text"><small>Mailprogramma's (zoals Thunderbird of Outlook) kunnen deze server niet bereiken: de firewall van deze oudere server laat poort 993 en 465 nog niet door. Vernieuwen zet een nieuwe server op dezelfde plek, met die poorten open; je gegevens gaan vanzelf mee.</small></p>` : ""}
-      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}<button class="ghost" data-move="${n.id}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
+      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}${n.kind === "data" && !n.isLeader && !stale ? `<button class="ghost" data-hoofd="${n.id}">${icoon("server")}Hoofdcloud maken</button>` : ""}<button class="ghost" data-move="${n.id}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}
     </div>`;
   }).join("");
 
@@ -986,7 +986,14 @@ async function initNodes() {
     if (confirm("Cluster laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake")) startJob("sleep");
   };
   $("#nodeCards").onclick = async (e) => {
-    const mv = e.target.closest("[data-move]")?.dataset.move, rm = e.target.closest("[data-remove]")?.dataset.remove, rn = e.target.closest("[data-renew]")?.dataset.renew;
+    const mv = e.target.closest("[data-move]")?.dataset.move, rm = e.target.closest("[data-remove]")?.dataset.remove, rn = e.target.closest("[data-renew]")?.dataset.renew, hf = e.target.closest("[data-hoofd]")?.dataset.hoofd;
+    if (hf) {
+      const n = cluster.nodes.find((x) => x.id === hf);
+      if (n && confirm(`${n.place || hf} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.`)) {
+        try { await api("/api/cluster/hoofd", { method: "POST", body: { nodeId: hf } }); } catch (err) { alert(err.message); }
+        setTimeout(() => loadCluster().catch(() => {}), 5000);
+      }
+    }
     if (rn) {
       const n = cluster.nodes.find((x) => x.id === rn);
       if (n && confirm(`${rn} vernieuwen?\n\nEr komt een nieuwe server op dezelfde plek (${n.provider} / ${n.region}). Die haalt de gegevens op en neemt het over; daarna verdwijnt de oude. Dat duurt meestal een paar minuten.`))

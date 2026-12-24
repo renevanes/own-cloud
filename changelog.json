@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.111",
+    "date": "2026-12-24",
+    "changes": [
+      "Met een reserve kies je zelf welke server je hoofdcloud is: Instellingen, bij je servers, Hoofdcloud maken"
+    ]
+  },
+  {
     "version": "1.110",
     "date": "2026-12-24",
     "changes": [

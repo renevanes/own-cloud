@@ -463,8 +463,14 @@ os.replace(tmp, req)
 PY`;
 }
 
-/** Caddyfile met DNS-01 (werkt ook als cloud.<domein> naar meerdere servers wijst). */
-export function caddyfile(c: ClusterConfig): string | null {
+/**
+ * Caddyfile met DNS-01 (werkt ook als cloud.<domein> naar meerdere servers wijst).
+ *
+ * Zonder DNS-koppeling haalt Caddy het certificaat op via poort 80. Met twee dataservers achter één naam kan die vraag bij de
+ * verkeerde server uitkomen; die geeft hem dan door aan `andere` (hun IPv4-adressen). Caddy beantwoordt zijn eigen vragen
+ * altijd eerst zelf, en een doorgegeven vraag gaat nooit nog een keer door.
+ */
+export function caddyfile(c: ClusterConfig, andere: string[] = []): string | null {
   if (!c.domain) return null;
   // De eerste DNS-koppeling waarvan de adapter een Caddy-module heeft (deSEC, Hetzner, Scaleway, OVHcloud) én waarvoor
   // de velden compleet zijn. Anders (bijv. Exoscale): geen DNS-01, Caddy valt terug op HTTP-01 (zie PROVIDERS.md).
@@ -479,8 +485,10 @@ export function caddyfile(c: ClusterConfig): string | null {
       : mod({ token: String(x.token), ...dnsFields(x) });
     if (x.api || line) { d = x; dnsLine = line; break; }
   }
-  const tls = d && dnsLine ? `\ttls {\n\t\t${dnsLine}\n\t}\n` : "";
-  return `{\n\temail postmaster@${c.domain}\n}\ncloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n\treverse_proxy 127.0.0.1:3000\n}\n`;
+  const samen = !(d && dnsLine) && andere.length > 0;
+  const tls = d && dnsLine ? `\ttls {\n\t\t${dnsLine}\n\t}\n` : samen ? "\ttls {\n\t\tissuer acme {\n\t\t\tdisable_tlsalpn_challenge\n\t\t}\n\t}\n" : "";
+  const door = samen ? `http://cloud.${c.domain}, http://mail.${c.domain} {\n\t@door {\n\t\tpath /.well-known/acme-challenge/*\n\t\tnot header X-Eigen-Door *\n\t}\n\thandle @door {\n\t\treverse_proxy ${andere.map((ip) => `${ip}:80`).join(" ")} {\n\t\t\theader_up X-Eigen-Door 1\n\t\t}\n\t}\n\thandle /.well-known/acme-challenge/* {\n\t\trespond 404\n\t}\n\thandle {\n\t\tredir https://{host}{uri} permanent\n\t}\n}\n` : "";
+  return `{\n\temail postmaster@${c.domain}\n}\n${door}cloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n\treverse_proxy 127.0.0.1:3000\n}\n`;
 }
 
 /** Tijdelijke download-links voor de images in je eigen opslag (als ze daar staan). */
