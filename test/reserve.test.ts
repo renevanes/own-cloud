@@ -29,6 +29,13 @@ test("reserve: één server wordt hoofdcloud, reserve en getuige", { skip: proce
   const klaar = await waitFor("reserve klaar", async () => { const r = await stuur(reserve); return r.json?.klaar && r.json; }, 120_000, 1000);
   assert.deepEqual(klaar.servers.map((s: { kind: string }) => s.kind).sort(), ["data", "data", "witness"]);
   assert.equal(klaar.servers.length, 3, "opnieuw vragen maakt geen extra servers");
+
+  // Van hoofdcloud wisselen met een ondertekende opdracht, zoals 'overname-proef' doet.
+  const hoofdOpdracht = (x: { id?: string }, proof = adminProof(hoofd, { hoofd: x })) => api(url, BACKUP_ROUTE, { method: "POST", body: { hoofd: x, proof } });
+  assert.equal((await hoofdOpdracht({}, adminProof("00".repeat(32), { hoofd: {} }))).status, 403);
+  const stand = (await hoofdOpdracht({})).json, ander = stand.servers.find((s: any) => s.kind === "data" && s.id !== stand.hoofd);
+  assert.ok(ander.bij);
+  await waitFor("andere hoofdcloud", async () => { const r = await hoofdOpdracht({}).catch(() => null); if (r?.json?.hoofd === ander.id) return true; if (r?.status === 200) await hoofdOpdracht({ id: ander.id }).catch(() => null); return false; }, 60_000, 2000);
 });
 
 test("reserve: eigen sleutel voor servers, plaatsen met prijs, en dan de opdracht", async (t) => {

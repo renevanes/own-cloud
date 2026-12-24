@@ -39,3 +39,13 @@ export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
   return { ok: true, klaar: klaar("data") >= policy.minDataNodes && klaar("witness") >= policy.witnesses, fouten: fouten.n,
     servers: nodes.map((n) => ({ kind: n.kind, region: n.region, status: n.status, hoofd: n.id === svc.self.id })) };
 }
+
+export interface HoofdStand { hoofd: string; servers: { id: string; kind: string; status: string; bij: boolean }[] }
+
+/** Zonder `nodeId` alleen kijken wie de hoofdcloud is en of iedereen bij is; met `nodeId` wordt die server de hoofdcloud. */
+export function hoofdStand(svc: ClusterService, nodeId?: string): HoofdStand {
+  if (!svc.raft.isLeader() || !svc.db) throw new Error("Even geduld: het cluster wisselt van leider");
+  if (nodeId) svc.maakHoofd(nodeId);
+  const laatste = lastSeq(svc.db);
+  return { hoofd: svc.self.id, servers: svc.nodes("status IN ('provisioning','syncing','ready')").map((n) => ({ id: n.id, kind: n.kind, status: n.status, bij: n.id === svc.self.id || (svc.raft.peers.get(n.id)?.ackSeq ?? -1) >= laatste })) };
+}
