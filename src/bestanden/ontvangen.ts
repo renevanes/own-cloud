@@ -145,7 +145,7 @@ export async function ontvangPaginas(app: FastifyInstance) {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     if (!aantal) throw fail(400, "Kies eerst een bestand");
     // Pas "gelukt" zeggen als er een tweede kopie is. Opnieuw sturen kan altijd: hetzelfde bestand komt er geen twee keer in.
-    for (const tot = Date.now() + 45_000; !(await runtime.waitDurable());) {
+    for (const tot = Date.now() + 25_000; !(await runtime.waitDurable());) {
       if (Date.now() >= tot) throw fail(503, "Je bestanden zijn nog niet veilig bewaard. Stuur ze zo nog een keer.");
       await new Promise((r) => setTimeout(r, 500));
     }
