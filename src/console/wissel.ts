@@ -136,7 +136,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       const koppel = () => vraag(oudIp!, host, BACKUP_ROUTE, { store: tweede, proof: adminProof(masterKey, tweede) });
       let a: Antwoord | null = await koppel();
       if (a.status !== 200) throw new Error(`Koppelen lukte niet (${a.status}). Probeer het over een paar minuten opnieuw.`);
-      const oude = c.stores.filter((s) => s.name !== EXTRA && s.name !== TWEEDE);
+      // Alleen die bij UpCloud; een kopie die je zelf ergens anders hebt, blijft.
+      const oude = c.stores.filter((s) => s.name.startsWith("upcloud-"));
       const eind = Date.now() + (o.maxWachtMs ?? 45 * 60_000);
       const wachten = async (klaar: () => Promise<boolean>) => {
         while (!(await klaar().catch(() => false))) {
@@ -150,8 +151,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         const r = await vraag(oudIp!, host, BACKUP_ROUTE, { weg: s.name, proof: adminProof(masterKey, { weg: s.name }) });
         return r.status === 200 && !!r.json?.ok;
       });
-      c.stores = [extra, tweede];
-      if ((await saveAdminCopy(c)) < 2) throw new Error("De gegevens van je cloud konden niet in beide opslagplaatsen worden bewaard. Kies opnieuw 'tweede-opslag'.");
+      c.stores = c.stores.filter((s) => !oude.includes(s));
+      if ((await saveAdminCopy(c)) < c.stores.length) throw new Error("De gegevens van je cloud konden niet in beide opslagplaatsen worden bewaard. Kies opnieuw 'tweede-opslag'.");
       stap("Alles staat in Amsterdam en in Parijs");
       if (oude.length) stap("Je cloud gebruikt de opslag bij UpCloud niet meer; daar is niets gewist");
       return { domein, draait: true, ip: oudIp! };
@@ -246,7 +247,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
 
   /** De opslag bij Scaleway, en die bij UpCloud als hij werkt. Ga je naar UpCloud en is hij er niet meer, dan komt er een nieuwe. */
   async function opslagplaatsen(): Promise<StoreConfig[]> {
-    const up = c.stores.filter((s) => s.name !== EXTRA && s.name !== TWEEDE), werkt: StoreConfig[] = [];
+    const up = c.stores.filter((s) => s.name.startsWith("upcloud-")), werkt: StoreConfig[] = [];
     for (const s of up) if (await sleutelWerkt(s, wacht, 3)) werkt.push(s);
     if (!werkt.length && naar === "upcloud") {
       const opslag = new UpCloudOpslag(upVelden, wacht), bucket = `${CLUSTER}-gegevens`;
@@ -260,6 +261,6 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (alAan) throw new Error("De opslag bij UpCloud antwoordt niet, terwijl je cloud nog draait; er is niets veranderd. Probeer het later opnieuw.");
       o.log("! De opslag bij UpCloud antwoordt niet; je cloud gaat verder met alleen de opslag bij Scaleway");
     }
-    return [...werkt, extra, ...c.stores.filter((s) => s.name === TWEEDE)];
+    return [...werkt, extra, ...c.stores.filter((s) => s.name !== EXTRA && !up.includes(s))];
   }
 }

@@ -11,7 +11,7 @@ import path from "node:path";
 import { fakeS3 } from "./helpers/fake-s3.js";
 import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
 import { fakeServers } from "./helpers/fake-servers.js";
-import { adminProof, BACKUP_ROUTE, recoverAdminConfig } from "../src/cluster/admin.js";
+import { adminProof, BACKUP_ROUTE, recoverAdminConfig, saveAdminCopy } from "../src/cluster/admin.js";
 import { makeStore } from "../src/cluster/stores.js";
 import { api, freePort, waitFor } from "./helpers/cluster.js";
 
@@ -133,7 +133,15 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   const parijs = [...parijsS3.buckets.values()][0], db = (x: { objects: Map<string, unknown> }) => [...x.objects.keys()].filter((k) => k.startsWith("db/snapshots/")).length;
   assert.ok(db(parijs) > 0 && parijs.objects.has(SLEUTEL) && parijs.objects.has("admin-config.enc"));
   assert.ok(upS3.buckets.get("mijn-cloud-gegevens")!.objects.size >= upVoor);
+  // Een kopie die je zelf bij een ander bedrijf hebt, blijft gekoppeld.
+  parijsS3.buckets.set("elders", { lock: false, versioning: false, retentionDays: 0, objects: new Map() });
+  const conf = await recoverAdminConfig(hoofd, extraConfig({ ...o, backup: SCW }, bak));
+  const elders = { ...conf.stores[1], name: "ander-bedrijf", bucket: "elders" };
+  assert.equal((await api(url(r.ip!), BACKUP_ROUTE, { method: "POST", body: { store: elders, proof: adminProof(hoofd, elders) } })).status, 200);
+  await saveAdminCopy({ ...conf, stores: [...conf.stores, elders] });
   await mijnCloud("tweede-opslag", o);
+  assert.deepEqual((await opslag()).sort(), ["ander-bedrijf", "scaleway-fr-par-backup", "scaleway-nl-ams-backup"]);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(base, scw.st.servers[0].id, "cluster.json"), "utf8")).stores.some((s: { name: string }) => s.name === "ander-bedrijf"));
   assert.deepEqual(await titels(r.ip!), ["bij Scaleway", "bij UpCloud"]);
 
   // Terug, terwijl de DNS-regel nog naar de oude plek wijst: je cloud draait en je krijgt te horen wat je moet doen.
