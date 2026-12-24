@@ -4,6 +4,7 @@
  *  2. Nieuwe cloudserver (BOOTSTRAP_URL + JOIN_TOKEN): haalt versleutelde configuratie op, herstelt data, sluit aan.
  *  3. Clusternode (cluster.json aanwezig): data-node of witness.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -131,6 +132,8 @@ async function main() {
   for (const [k, v] of Object.entries(cfg.appEnv)) process.env[k] ??= v;
 
   if (cfg.kind === "witness") {
+    // Een getuige kent de hoofdsleutel niet en heeft geen sessies, maar config.ts weigert in productie te starten zonder dit geheim.
+    process.env.SESSION_SECRET ||= crypto.randomBytes(32).toString("hex");
     const { ClusterService } = await import("./cluster/service.js");
     const svc = new ClusterService(cfg, cfgFile, DATA_DIR);
     await svc.start();
