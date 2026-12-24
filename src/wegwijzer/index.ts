@@ -27,7 +27,7 @@ export interface Wijzer {
   uitleg: string; als: Als[];
 }
 interface Woorden { titel: Set<string>; plek: Set<string>; uitleg: Set<string> }
-export interface Kijker { eigenaar: boolean; kosten: boolean; app: boolean; taal: string }
+export interface Kijker { eigenaar: boolean; kosten: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
   return { eigenaar, kosten: eigenaar || getSetting("cost_show_users") === "1", app: !!o.app, taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };

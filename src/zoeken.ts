@@ -23,6 +23,7 @@ import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
 import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
+import { fotosMet } from "./photos/inhoud/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
@@ -131,7 +132,7 @@ zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorde
   }) };
 } });
 
-zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
   // Naam, beschrijving en camera; tags en herkende tekst; de naam van een persoon (alleen je eigen gezichten) of van een album.
   const w = perWoord(`instr(plat(COALESCE(p.filename,'') || ' ' || COALESCE(p.description,'') || ' ' || COALESCE(p.camera,'')), ?)
     OR p.id IN (SELECT photo_id FROM photo_tags WHERE instr(plat(tag), ?))
@@ -140,7 +141,7 @@ zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aan
     OR p.id IN (SELECT ap.photo_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE instr(plat(a.name), ?) AND (a.user_id = :me OR EXISTS (
       SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = :me AND s.status='accepted')))`.replaceAll(":me", String(Number(me))), woorden);
   const r = bladzijde("p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb",
-    `FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND ${w.sql}`, [me, me, me, ...w.params], "p.taken_at DESC, p.id DESC", aantal, vanaf);
+    `FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND ((${w.sql}) OR p.id IN (SELECT value FROM json_each(?)))`, [me, me, me, ...w.params, JSON.stringify(k.fotos ?? [])], "p.taken_at DESC, p.id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((p) => ({ ...p, titel: p.description || p.filename, datum: p.taken_at })) };
 } });
 
@@ -165,11 +166,18 @@ export function zoekRoutes(app: FastifyInstance) {
     // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
     const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
     if (woorden.join("").length < 2) return { groepen: [] };
+    // Het zoekmodel voor foto's moet soms eerst laden. In de lijst met alles wachten we daar niet op: het scherm vraagt de foto's dan apart.
+    let fotosVolgen = false;
+    if (!alleen || alleen === "fotos") {
+      const raak = fotosMet(me, req.query.q).catch(() => []);
+      k.fotos = alleen ? await raak : await Promise.race([raak, new Promise<undefined>((klaar) => { setTimeout(klaar, 600, undefined).unref(); })]);
+      fotosVolgen = !k.fotos;
+    }
     const groepen = bronnen.filter((b) => !alleen || b.soort === alleen).map(({ soort, titel, icoon, zoek }) => {
       try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0, k)) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
       catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }
     });
-    return { groepen: groepen.sort((a, b) => Number(!!(b as { voorop?: boolean }).voorop) - Number(!!(a as { voorop?: boolean }).voorop)).map((g) => ({ ...g, voorop: undefined })) };
+    return { groepen: groepen.sort((a, b) => Number(!!(b as { voorop?: boolean }).voorop) - Number(!!(a as { voorop?: boolean }).voorop)).map((g) => ({ ...g, voorop: undefined })), ...(fotosVolgen ? { fotosVolgen } : {}) };
   });
 }

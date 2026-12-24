@@ -12,7 +12,7 @@ type Sessie = import("onnxruntime-node").InferenceSession;
 export interface Bestanden { beeld: string; tekst: string; woorden: string }
 export class Rekenaar {
   private ort?: Ort; private beeld?: Sessie; private tekst?: Sessie; private woorden?: Woordstukjes;
-  constructor(private readonly bestanden: Bestanden) {}
+  constructor(private readonly bestanden: Bestanden, private readonly maat = MAAT) {}
 
   private async open(bestand: string): Promise<Sessie> {
     if (!this.ort) { const m = await import("onnxruntime-node"); this.ort = ((m as { default?: Ort }).default ?? m) as Ort; }
@@ -39,11 +39,11 @@ export class Rekenaar {
 
   async foto(bestand: string): Promise<Float32Array> {
     const { data } = await sharp(bestand, { failOn: "none", limitInputPixels: 100_000_000, sequentialRead: true }).rotate()
-      .resize(MAAT, MAAT, { fit: "fill", kernel: "linear" }).flatten({ background: "#ffffff" }).toColourspace("srgb").raw().toBuffer({ resolveWithObject: true });
-    const vlak = MAAT * MAAT, invoer = new Float32Array(3 * vlak);
+      .resize(this.maat, this.maat, { fit: "fill", kernel: "linear" }).flatten({ background: "#ffffff" }).toColourspace("srgb").raw().toBuffer({ resolveWithObject: true });
+    const vlak = this.maat * this.maat, invoer = new Float32Array(3 * vlak);
     for (let i = 0; i < vlak; i++) for (let k = 0; k < 3; k++) invoer[k * vlak + i] = data[i * 3 + k] / 127.5 - 1;
     const s = await this.neem("beeld");
-    return this.draai(s, new this.ort!.Tensor("float32", invoer, [1, 3, MAAT, MAAT]));
+    return this.draai(s, new this.ort!.Tensor("float32", invoer, [1, 3, this.maat, this.maat]));
   }
 
   async zin(zin: string): Promise<Float32Array> {

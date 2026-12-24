@@ -1,0 +1,22 @@
+name: Tijdelijk
+on: { pull_request: { paths: [scripts/tijdelijk*, .github/workflows/tijdelijk.yml] } }
+permissions: { contents: read }
+jobs:
+  reken:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { m: ["patch32-256", "patch16-224", "patch16-256"] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: |
+          mkdir -p uit "proef/${{ matrix.m }}"; python3 -I scripts/tijdelijk.py & cd "proef/${{ matrix.m }}"; B="https://huggingface.co/onnx-community/siglip2-base-${{ matrix.m }}-ONNX/resolve/main"
+          curl -fsSL "https://huggingface.co/api/models/onnx-community/siglip2-base-${{ matrix.m }}-ONNX" | python3 -c 'import json,sys; print("commit", json.load(sys.stdin)["sha"])'
+          curl -fsSL -o beeld.onnx "$B/onnx/vision_model_quantized.onnx" & curl -fsSL -o tekst.onnx "$B/onnx/text_model_quantized.onnx" & curl -fsSL -o vol.onnx "$B/onnx/text_model.onnx" & curl -fsSL -o woorden.model "$B/tokenizer.model" & wait; ls -l; sha256sum *
+      - run: |
+          for d in 0 1 2 3; do (time npx tsx scripts/tijdelijk.ts "${{ matrix.m }}" beeld $d) & done; wait
+          npx tsx scripts/tijdelijk.ts "${{ matrix.m }}" tekst; npx tsx scripts/tijdelijk.ts "${{ matrix.m }}" vol; cp proef/fotos.json uit/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: "uit-${{ matrix.m }}", path: uit }

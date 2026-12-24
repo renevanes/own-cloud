@@ -1,0 +1,13 @@
+{
+ "Foto's zoeken op inhoud": "Search photos by content",
+ "Het zoekmodel wordt opgehaald, {0}%.": "Downloading the search model, {0}%.",
+ "{0} van je {1} foto's zijn bekeken. Dit gaat vanzelf verder.": "{0} of your {1} photos have been looked at. This continues by itself.",
+ "Al je foto's zijn bekeken.": "All your photos have been looked at.",
+ "Je kunt ook zoeken op wat er op je foto's staat, zoals strand of taart.": "You can also search for what is in your photos, such as beach or cake.",
+ "Je servers worden nog bijgewerkt. Dit kan daarna.": "Your servers are still being updated. This will be possible afterwards.",
+ "De eigenaar van deze cloud kan dit aanzetten.": "The owner of this cloud can turn this on.",
+ "Deze server heeft hier te weinig geheugen voor.": "This server does not have enough memory for this.",
+ "Je cloud haalt eerst een zoekmodel op ({0}). Daarna bekijkt hij op de achtergrond al je foto's.": "Your cloud first downloads a search model ({0}). After that it looks at all your photos in the background.",
+ "Zet je het uit, dan wissen we het zoekmodel en wat het van je foto's onthield. Je foto's blijven staan.": "If you turn it off, we delete the search model and what it remembered about your photos. Your photos stay.",
+ "Zoek bij Foto's op wat je ziet, zoals strand, taart of rode fiets. Je cloud bekijkt je foto's zelf; ze gaan nergens anders heen. Personen herkennen is iets anders: dat zet je aan bij Foto's, Personen.": "In Photos, search for what you see, such as beach, cake or red bicycle. Your cloud looks at your photos itself; they go nowhere else. Recognising people is something else: turn that on under Photos, People."
+}

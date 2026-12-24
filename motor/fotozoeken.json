@@ -1,4 +1,5 @@
 {
+  "id": "siglip2-b32-256",
   "naam": "SigLIP 2 B/32 256",
   "repo": "onnx-community/siglip2-base-patch32-256-ONNX",
   "commit": "7efccb86b5b6601bfe9e14326e1c11b40b68d44c",

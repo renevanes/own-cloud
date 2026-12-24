@@ -16,7 +16,7 @@ def haal(url):
     raise fout
 
 os.makedirs("proef/model", exist_ok=True); os.makedirs("proef/fotos", exist_ok=True)
-m = json.load(open("src/photos/inhoud/model.json"))
+m = json.load(open("motor/fotozoeken.json"))
 for naam, b in m["bestanden"].items():
     inhoud = haal(f"https://huggingface.co/{m['repo']}/resolve/{m['commit']}/{b['pad']}")
     echt = hashlib.sha256(inhoud).hexdigest(); print(naam, len(inhoud), echt)
