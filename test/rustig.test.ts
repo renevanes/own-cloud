@@ -6,7 +6,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { checkForUpdates, latestKnown, rustigeImages, updateSummary } from "../src/cluster/updates.js";
+import { checkForUpdates, latestKnown, updateSummary } from "../src/cluster/updates.js";
+import { rustigeImages } from "../src/cluster/rustig.js";
 import type { ClusterService } from "../src/cluster/service.js";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rustig-"));

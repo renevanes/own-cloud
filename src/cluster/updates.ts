@@ -16,6 +16,8 @@ import path from "node:path";
 import { request } from "undici";
 import { config } from "../config.js";
 import { VERSION, compareVersions } from "../version.js";
+import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
+export { parseRef, rustigeLijn };
 import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
@@ -75,11 +77,6 @@ const ACCEPT = [
 ].join(", ");
 
 /** "ghcr.io/renevanes/eigen-cloud:latest" → registry, repository, tag. */
-export function parseRef(ref: string) {
-  const m = /^([a-z0-9.-]+\.[a-z]{2,}(?::\d+)?)\/([a-z0-9._/-]+?)(?::([A-Za-z0-9._-]+))?(?:@(sha256:[0-9a-f]{64}))?$/.exec(ref);
-  if (!m) return null;
-  return { registry: m[1], repo: m[2], tag: m[3] ?? "latest", digest: m[4] ?? null };
-}
 
 async function registryGet(url: string, accept: string, token: { v?: string }): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
   for (let i = 0; i < 2; i++) {
@@ -130,18 +127,6 @@ export async function resolveImage(ref: string): Promise<{ pinned: string; versi
     try { version = (JSON.parse(cfg.body) as { config?: { Labels?: Record<string, string> } }).config?.Labels?.["org.opencontainers.image.version"] ?? null; } catch { /* geen labels */ }
   }
   return { pinned: `${p.registry}/${p.repo}@${digest}`, version };
-}
-
-/** De naam in de registry van de versie die al een week goed draait. */
-export const RUSTIG = "rustig";
-/** Een cloud die bij een aanbieder hoort, wacht tot een versie een week goed draait. */
-export const rustigeLijn = (svc: ClusterService) => !!svc.getSetting("dienst_report");
-
-/** De images voor de eerste server van een nieuwe klant. Bij een bestaande cloud niet: die kan al een nieuwere versie draaien. */
-export function rustigeImages(image: { ref?: string; caddyRef?: string }, settings?: Record<string, string>) {
-  const app = parseRef(image.ref ?? ""), caddy = parseRef(image.caddyRef ?? "");
-  if (!settings?.dienst_report || !app || !caddy) return {};
-  return { appImage: `${app.registry}/${app.repo}:${RUSTIG}`, caddyImage: `${caddy.registry}/${caddy.repo}:${RUSTIG}` };
 }
 
 /** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. */

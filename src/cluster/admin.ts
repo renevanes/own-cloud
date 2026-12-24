@@ -8,7 +8,7 @@ import { keysFor, type ClusterConfig, type Member } from "./config.js";
 import { makeProvider } from "./providers.js";
 import { makeStore, S3Store, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
-import { rustigeImages } from "./updates.js";
+import { rustigeImages } from "./rustig.js";
 import { rpc } from "./transport.js";
 import type { ServerInfo } from "./adapters/types.js";
 import { parseBudget, serverPrices } from "./costs.js";
