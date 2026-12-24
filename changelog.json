@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.142",
+    "date": "2026-12-24",
+    "changes": [
+      "Bij een afspraak die zich herhaalt kies je bij wijzigen en verwijderen: alleen deze keer, deze en alle volgende, of de hele reeks. Verwijderen kun je ongedaan maken.",
+      "Een herhaling kan stoppen op een dag die je kiest, en er is een keuze voor elke 2 weken. Bij herinneringen kun je uit meer tijden kiezen.",
+      "Zoeken in mail met filters: op afzender, periode, bijlage, ongelezen of ster.",
+      "Een mail afdrukken of als pdf bewaren.",
+      "Contacten in groepen zetten, zoals Familie, en zo'n groep in één keer mailen."
+    ]
+  },
+  {
     "version": "1.141",
     "date": "2026-12-24",
     "changes": [
