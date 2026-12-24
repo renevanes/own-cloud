@@ -9,7 +9,7 @@ export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.
 
 export class ScalewayProvider implements Provider {
   readonly name = "scaleway";
-  constructor(private cfg: { secretKey: string; projectId: string; imageLabel?: string }) {}
+  constructor(private cfg: { secretKey: string; projectId: string; imageLabel?: string; disk?: string }) {}
   private h(ct = "application/json") {
     return { "x-auth-token": this.cfg.secretKey, "content-type": ct };
   }
@@ -35,6 +35,8 @@ export class ScalewayProvider implements Provider {
         body: JSON.stringify({
           name: `${s.cluster}-${s.nodeId}`, commercial_type: s.size, image: await this.image(zone), project: this.cfg.projectId,
           public_ips: [ip.id], tags: [`cluster=${s.cluster}`, `node=${s.nodeId}`, `kind=${s.kind}`],
+          // `disk` in GB; zonder deze keuze bepaalt Scaleway de grootte.
+          ...(this.cfg.disk ? { volumes: { 0: { size: Number(this.cfg.disk) * 1e9, volume_type: "sbs_volume" } } } : {}),
         }),
       });
       const id = json.server.id as string;
@@ -48,7 +50,12 @@ export class ScalewayProvider implements Provider {
   }
   async destroy(serverId: string) {
     const [zone, id, ipId] = serverId.split("/");
-    await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "terminate" }), okStatus: [404] });
+    // 'terminate' laat schijven van Block Storage staan (en die kosten geld): eerst onthouden, straks zelf weghalen.
+    const { json } = await api(`${this.base(zone)}/servers/${id}`, { headers: this.h(), okStatus: [404] });
+    const schijven = Object.values((json.server?.volumes ?? {}) as Record<string, { id: string; volume_type: string }>).filter((v) => v.volume_type === "sbs_volume").map((v) => v.id);
+    // Een server die uit staat, kan alleen worden gewist.
+    if (json.server?.state === "stopped") await api(`${this.base(zone)}/servers/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] });
+    else await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "terminate" }), okStatus: [404] });
     if (ipId) {
       // IP komt pas vrij als de server weg is.
       for (let i = 0; i < 30; i++) {
@@ -57,6 +64,30 @@ export class ScalewayProvider implements Provider {
         await new Promise((res) => setTimeout(res, 5000));
       }
     }
+    for (const schijf of schijven) {
+      // Zolang de server nog bezig is met weggaan, zit de schijf vast. Mag de sleutel dit niet (403), dan blijft hij staan.
+      for (let i = 0; i < 30; i++) {
+        const r = await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${schijf}`, { method: "DELETE", headers: this.h(), okStatus: [403, 404, 409, 412] });
+        if (r.status < 300 || r.status === 403 || r.status === 404) break;
+        await new Promise((res) => setTimeout(res, 5000));
+      }
+    }
+  }
+  /** Uit en weer aan, met dezelfde schijf en hetzelfde IP-adres. */
+  async restart(serverId: string) {
+    const [zone, id] = serverId.split("/");
+    await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "reboot" }) });
+  }
+  /** Uitzetten of aanzetten, en wachten tot het zover is. */
+  async power(serverId: string, on: boolean) {
+    const [zone, id] = serverId.split("/"), want = on ? "running" : "stopped";
+    for (let i = 0; i < 100; i++) {
+      const state = (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server?.state;
+      if (state === want) return;
+      if (state === (on ? "stopped" : "running")) await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: on ? "poweron" : "poweroff" }), okStatus: [400, 409] });
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+    throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
   }
   async clearUserData(serverId: string) {
     const [zone, id] = serverId.split("/");

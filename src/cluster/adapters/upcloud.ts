@@ -145,7 +145,7 @@ export class UpCloudProvider implements Provider {
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
   /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */
-  private async power(uuid: string, on: boolean) {
+  async power(uuid: string, on: boolean) {
     const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";
     for (let i = 0; i < 200; i++) {
       const state = (await api(url, { headers: this.h() })).json.server?.state;

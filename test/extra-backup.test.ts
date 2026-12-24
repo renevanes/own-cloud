@@ -7,12 +7,12 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { BACKUP_ROUTE } from "../src/cluster/admin.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
+import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
 import { fakeServers } from "./helpers/fake-servers.js";
 import { api, freePort, waitFor } from "./helpers/cluster.js";
 
@@ -21,35 +21,6 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), "extra-backup-"));
 process.env.DATA_DIR = path.join(base, "console");
 const { mijnCloud } = await import("../src/console/mijncloud.js");
 const WW = "een-heel-lang-wachtwoord";
-const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-2222-3333-4444-555555555555" };
-
-/** Alleen wat de extra back-up gebruikt van de API van Scaleway. */
-function fakeScaleway() {
-  const st = { apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
-  const server = http.createServer((req, res) => {
-    let raw = "";
-    req.on("data", (d) => { raw += d; });
-    req.on("end", () => {
-      const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw ? JSON.parse(raw) : {};
-      const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
-      if (req.headers["x-auth-token"] !== SCW.secretKey) return uit(401, {});
-      if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
-      if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
-      if (st.weiger) return uit(403, { message: "insufficient permissions" });
-      if (p === "/iam/v1alpha1/applications") { if (req.method === "GET") return uit(200, { applications: st.apps }); const x = { id: "app-1", ...b }; st.apps.push(x); return uit(200, x); }
-      if (p === "/iam/v1alpha1/policies") { if (req.method === "GET") return uit(200, { policies: st.policies }); const x = { id: "pol-1", ...b }; st.policies.push(x); return uit(200, x); }
-      if (p === "/iam/v1alpha1/api-keys") {
-        if (req.method === "GET") return uit(200, { api_keys: st.keys });
-        const x = { access_key: `SCWCLOUD${String(st.keys.length + 1).padStart(12, "0")}`, secret_key: "99999999-2222-3333-4444-555555555555", ...b }; st.keys.push(x); return uit(200, x);
-      }
-      const m = /^\/iam\/v1alpha1\/api-keys\/(.+)$/.exec(p);
-      if (m && req.method === "DELETE") { st.keys = st.keys.filter((k) => k.access_key !== m[1]); res.writeHead(204); return res.end(); }
-      return uit(404, {});
-    });
-  });
-  const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { st, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
-}
 
 test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { skip: process.env.SKIP_CLUSTER === "1", timeout: 240_000 }, async (t) => {
   const upS3 = fakeS3(), scw = fakeS3();

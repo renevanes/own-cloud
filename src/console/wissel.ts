@@ -1,0 +1,202 @@
+/**
+ * Twee aanbieders voor "Mijn cloud": UpCloud en Scaleway. Je gegevens staan altijd in de opslag van allebei; je cloud draait
+ * op één server, bij één van de twee. 'naar-scaleway' en 'naar-upcloud' zetten hem over:
+ *
+ *   alles in beide opslagplaatsen → oude server uit → nieuwe server haalt alles terug → oude server weg
+ *
+ * Er zijn nooit twee servers tegelijk aan: twee leiders zouden elkaars wijzigingen ongeldig maken. Kan de oude niet worden
+ * uitgezet, dan gaat het niet door. Elke stap kan opnieuw; "naar X" terwijl je cloud al bij X draait, doet niets.
+ * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
+ */
+import { resolve4 } from "node:dns/promises";
+import { sleep } from "../cluster/adapters/http.js";
+import { ScalewayProvider } from "../cluster/adapters/scaleway.js";
+import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
+import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
+import { getAdapter } from "../cluster/adapters.js";
+import { adminProof, BACKUP_ROUTE, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
+import { makeStore, type StoreConfig } from "../cluster/stores.js";
+import { pickSize } from "./catalog.js";
+import { sleutelWerkt } from "./extraopslag.js";
+import { scw, scwProject } from "./extras.js";
+import { EXTRA, SLEUTEL, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+
+type Plek = "upcloud" | "scaleway";
+const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
+const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
+type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string };
+
+/** `null`: je cloud draait niet bij Scaleway en je wisselt niet, dus mijncloud.ts gaat gewoon verder. */
+export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> {
+  const naar: Plek | null = actie === "naar-scaleway" ? "scaleway" : actie === "naar-upcloud" ? "upcloud" : null;
+  const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = o.vraag ?? vraagServer, webserver = o.webserver ?? webserverKlaar;
+  const stap = (s: string) => o.log(`✓ ${s}`);
+  /** Rechtstreeks en niet via `list`: die slaat een zone met een fout over, en hier moet een fout een fout zijn. */
+  const bijScaleway = async () => ((await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [])
+    .map((s: { id: string; public_ips?: { id: string }[] }) => `${ZONE}/${s.id}/${s.public_ips?.[0]?.id ?? ""}`) as string[];
+  if (!naar) {
+    // Alleen kijken of er bij Scaleway iets draait. Is Scaleway er even niet, dan mag er bij UpCloud niets nieuws beginnen.
+    let daar: string[];
+    try { daar = await bijScaleway(); } catch (e) {
+      if (actie === "opzetten" || actie === "opnieuw" || actie === "vernieuwen") throw new Error(`Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. ${(e as Error).message}`);
+      return null;
+    }
+    if (!daar.length) return null;
+  }
+
+  const project = await scwProject(sleutel.accessKey, sleutel.secretKey);
+  const upVelden = { token: o.upcloudToken, disk: "50" }, scwVelden = { secretKey: sleutel.secretKey, projectId: project, disk: "25" };
+  const kant = {
+    upcloud: { velden: upVelden as Record<string, string>, regio: o.regio || "nl-ams1", beheer: new UpCloudProvider(upVelden), servers: async () => (await new UpCloudProvider(upVelden).list(CLUSTER)).map((s) => s.serverId) },
+    scaleway: { velden: scwVelden as Record<string, string>, regio: ZONE, beheer: new ScalewayProvider(scwVelden), servers: bijScaleway },
+  };
+
+  const gevonden = await zoekExtra(o);
+  if (!gevonden) throw new Error("Bij Scaleway staat nog geen kopie van je cloud. Kies eerst 'back-up'.");
+  const { masterKey, c } = gevonden, extra = c.stores.find((s) => s.name === EXTRA)!;
+  const manifest = await readManifest(c);
+  const actief = manifest?.nodes.filter((n) => n.status !== "removed") ?? [];
+  if (!manifest || !actief.length) throw new Error("In de kopie staat niet waar je cloud draait. Kies eerst 'back-up'.");
+  if (actief.length > 1 || !(actief[0].provider in kant)) throw new Error("Wisselen kan alleen als je cloud op één server draait, bij UpCloud of bij Scaleway");
+  const van = actief[0].provider as Plek, oudIp = actief[0].ipv4, domein = c.domain!, host = `cloud.${domein}`;
+  const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
+  const dnsKlopt = async (ip: string) => (await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])).includes(ip);
+  const dnsUitleg = () => {
+    o.log(`○ Nu nog de DNS-regel: laat het A-record *.<domein van je cloud> naar je server bij ${NAAM[naar ?? van]} wijzen. Het adres staat daar bij Servers of Instances.`);
+    o.log("  Je cloud haalt daarna zelf zijn certificaat op. Duurt dat lang, kies dan 'herstarten'.");
+  };
+
+  if (!naar) {
+    if (van !== "scaleway") throw new Error("Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.");
+    const ok = await leeft(oudIp);
+    if (actie === "status") {
+      o.log("  Je cloud draait bij Scaleway in Amsterdam");
+      o.log(`  Laatste back-up: ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
+      const versie = ok ? (await vraag(oudIp!, host, "/api/login/info").catch(() => null))?.json?.version : null;
+      if (versie) o.log(`  Versie ${versie}`);
+      if (ok) o.log("✓ Je cloud draait");
+      else if (oudIp && await webserver(oudIp, host)) { if (await dnsKlopt(oudIp)) o.log("○ De DNS-regel klopt, maar het certificaat is er nog niet. Met 'herstarten' gaat dat meteen."); else dnsUitleg(); }
+      else o.log("✗ Je server antwoordt niet. Kies 'naar-scaleway' om hem te vervangen, of 'naar-upcloud'.");
+      return { domein, draait: ok, ...(oudIp ? { ip: oudIp } : {}) };
+    }
+    if (actie === "herstarten") {
+      if (ok) throw new Error("Je cloud draait gewoon; herstarten is niet nodig.");
+      if (!c.dns.length && !(await dnsKlopt(oudIp!))) { dnsUitleg(); return { domein, draait: false, wachtOpDns: true, ip: oudIp! }; }
+      for (const s of await bijScaleway()) await kant.scaleway.beheer.restart(s);
+      stap("Server herstart; hij vraagt nu meteen een nieuw certificaat aan");
+      const eind = Date.now() + (o.maxWachtMs ?? 15 * 60_000);
+      while (!(await leeft(oudIp))) {
+        if (Date.now() > eind) throw new Error("Je server is herstart, maar je cloud antwoordt nog niet met een geldig certificaat. Kies over een half uur 'status'.");
+        await sleep(wacht);
+      }
+      stap("Je cloud antwoordt, met een geldig certificaat");
+      return { domein, draait: true, ip: oudIp! };
+    }
+    throw new Error(`Je cloud draait nu bij Scaleway; '${actie}' werkt alleen bij UpCloud. Er is niets veranderd.`);
+  }
+
+  // ───────── Wisselen ─────────
+  const oud = kant[van], nieuw = kant[naar], alAan = await leeft(oudIp);
+  if (van === naar && alAan) { stap(`Je cloud draait al bij ${NAAM[naar]}`); return { domein, draait: true, ip: oudIp! }; }
+
+  // Eerst alles nakijken wat kan misgaan, terwijl je cloud nog draait.
+  const maat = pickSize(await getAdapter(naar)!.servers!.fetchSizes(nieuw.velden, nieuw.regio), "data");
+  if (!maat) throw new Error(`${NAAM[naar]} heeft geen geschikt formaat voor de server; er is niets veranderd`);
+  stap(`Ingelogd bij ${NAAM[naar]}`);
+  let oudeServers: string[] | null = null;
+  try { oudeServers = await oud.servers(); } catch (e) {
+    // Is het account opgeheven, dan is de server er ook niet meer. Bij elke andere fout kan hij nog draaien.
+    if (alAan || !(/→ 40[13] /.test((e as Error).message) || [401, 403].includes((e as { status?: number }).status ?? 0))) throw new Error(`Bij ${NAAM[van]} is niet na te gaan of je oude server uit is; er is niets veranderd. Probeer het later opnieuw.`);
+    o.log(`! ${NAAM[van]} laat ons niet meer binnen en je cloud antwoordt daar niet; we gaan verder met de kopie`);
+  }
+  c.stores = await opslagplaatsen();
+
+  if (alAan) {
+    o.log("  Nakijken of alles in beide opslagplaatsen staat");
+    const koppel = () => vraag(oudIp!, host, BACKUP_ROUTE, { store: extra, proof: adminProof(masterKey, extra) }).catch(() => null);
+    const eind = Date.now() + (o.maxWachtMs ?? 45 * 60_000);
+    for (let a: Antwoord | null = await koppel(); !(a?.status === 200 && a.json?.complete); a = await koppel()) {
+      if (Date.now() > eind) throw new Error("Nog niet alles staat bij Scaleway; er is niets veranderd. Probeer het later opnieuw.");
+      await sleep(wacht);
+    }
+    stap("Alles staat in beide opslagplaatsen");
+  } else o.log(`! Je cloud antwoordt nu niet. Hij komt terug zoals hij was op ${new Date(manifest.updated).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}`);
+
+  // Wat er op de nieuwe plek nog staat, is van een eerdere wissel die niet af kwam; je cloud draait daar niet.
+  if (van !== naar) for (const s of await nieuw.servers()) await nieuw.beheer.destroy(s);
+  o.log("  Je cloud gaat nu uit; meestal is hij binnen tien minuten terug");
+  for (const s of oudeServers ?? []) await oud.beheer.power(s, false);
+  if (oudeServers?.length) stap(`De server bij ${NAAM[van]} staat uit`);
+
+  let gestart: Awaited<ReturnType<typeof provisionFirstNode>>;
+  try {
+    // De laatste stand van vóór het uitzetten.
+    const laatste = await readManifest(c) ?? manifest;
+    c.providers = { ...c.providers, upcloud: { ...c.providers.upcloud, ...upVelden } };
+    // Zonder sleutel van Scaleway in de configuratie: die komt dus nooit op je server.
+    delete c.providers.scaleway;
+    c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio), kind: "data" }] };
+    gestart = await provisionFirstNode(c, {
+      provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio),
+      // Ruim boven de oude termijn, zodat wijzigingen van de oude server nooit voorgaan.
+      term: laatste.term + 20, adminOverride: { settings: {} },
+      vernieuw: (nodeId, script) => nieuw.beheer.create({ cluster: CLUSTER, nodeId, kind: "data", region: nieuw.regio, size: maat.size, userData: script }),
+    });
+  } catch (e) {
+    // De nieuwe server heeft zijn configuratie nog niet en kan dus niets geschreven hebben: de oude mag weer aan.
+    // Alleen als zeker is dat hij weg is; anders zouden er toch twee aan kunnen staan.
+    try { for (const s of await nieuw.servers()) if (!oudeServers?.includes(s)) await nieuw.beheer.destroy(s); } catch {
+      throw new Error(`Bij ${NAAM[naar]} ging iets mis en de nieuwe server is niet weg te halen. Je cloud staat uit; je gegevens staan veilig in de opslag. Kies opnieuw 'naar-${naar}' of 'naar-${van}'.`);
+    }
+    for (const s of oudeServers ?? []) await oud.beheer.power(s, true);
+    throw new Error(`Bij ${NAAM[naar]} lukte het maken van de server niet${oudeServers?.length ? `; je cloud start weer bij ${NAAM[van]}` : ""}. ${(e as Error).message}`);
+  }
+  const ip = gestart.info.ipv4;
+  if (!ip) throw new Error("De server kreeg geen IP-adres");
+  c.console.firstLaunch = { at: Date.now(), nodeId: gestart.nodeId, provider: naar, region: nieuw.regio, clusterUrl: gestart.clusterUrl, apiUrl: `https://${ip}` };
+  await saveAdminCopy(c);
+  for (const s of c.stores) await makeStore(s).put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord)).catch(() => {});
+  stap(`Server gemaakt bij ${NAAM[naar]} (${maat.label})`);
+
+  // De nieuwe server schrijft pas in het register als hij alles heeft teruggehaald en leidt. Dat is het bewijs, ook zonder certificaat.
+  const eind = Date.now() + (o.maxWachtMs ?? 25 * 60_000);
+  for (;;) {
+    const m = await readManifest(c).catch(() => null);
+    if (m?.nodes.some((n) => n.id === gestart.nodeId) && m.lastSeq >= manifest.lastSeq) break;
+    if (Date.now() > eind) throw new Error(`De server bij ${NAAM[naar]} is gemaakt maar meldt zich nog niet. Kies over een kwartier opnieuw 'naar-${naar}'. Je gegevens staan veilig in de opslag.`);
+    await sleep(wacht);
+  }
+  stap(`Je cloud draait bij ${NAAM[naar]} en heeft alles teruggehaald`);
+  if (naar === "scaleway") await kant.scaleway.beheer.clearUserData(gestart.info.serverId).catch(() => {});
+  let weg = !!oudeServers;
+  for (const s of oudeServers ?? []) await oud.beheer.destroy(s).catch(() => { weg = false; });
+  if (weg && oudeServers!.length) stap(`De oude server bij ${NAAM[van]} is weg; de opslag daar blijft`);
+  else if (!weg && oudeServers) o.log(`! De oude server bij ${NAAM[van]} staat uit, maar kon niet worden weggehaald. Haal hem daar zelf weg, want hij kost geld.`);
+
+  if (!c.dns.length && !(await dnsKlopt(ip)) && !(await leeft(ip))) { dnsUitleg(); return { domein, draait: false, wachtOpDns: true, ip }; }
+  while (!(await leeft(ip))) {
+    if (Date.now() > eind) { o.log("○ Het certificaat is er nog niet. Kies over een kwartier 'status'."); return { domein, draait: false, wachtOpDns: true, ip }; }
+    await sleep(wacht);
+  }
+  stap("Je cloud antwoordt, met een geldig certificaat");
+  return { domein, draait: true, ip };
+
+  /** De opslag bij Scaleway, en die bij UpCloud als hij werkt. Ga je naar UpCloud en is hij er niet meer, dan komt er een nieuwe. */
+  async function opslagplaatsen(): Promise<StoreConfig[]> {
+    const up = c.stores.filter((s) => s.name !== EXTRA), werkt: StoreConfig[] = [];
+    for (const s of up) if (await sleutelWerkt(s, wacht, 3)) werkt.push(s);
+    if (!werkt.length && naar === "upcloud") {
+      const opslag = new UpCloudOpslag(upVelden, wacht), bucket = `${CLUSTER}-gegevens`;
+      o.log("  Opslag klaarzetten bij UpCloud (dat kan een halfuur duren)");
+      const p = await opslag.zorgVoor(`eigen-cloud-${CLUSTER}`);
+      await opslag.zorgVoorBucket(p.uuid, bucket);
+      const s: StoreConfig = { name: `upcloud-${p.regio}`, type: "s3", purpose: "replica", country: p.land, endpoint: (o.opslagUrl ?? ((a) => `https://${a}`))(p.adres), region: p.regio, bucket, ...(await opslag.nieuweSleutel(p.uuid, "cloud")) };
+      if (!(await sleutelWerkt(s, wacht, 24))) throw new Error("De nieuwe opslag bij UpCloud werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.");
+      werkt.push(s);
+    } else if (!werkt.length) {
+      if (alAan) throw new Error("De opslag bij UpCloud antwoordt niet, terwijl je cloud nog draait; er is niets veranderd. Probeer het later opnieuw.");
+      o.log("! De opslag bij UpCloud antwoordt niet; je cloud gaat verder met alleen de opslag bij Scaleway");
+    }
+    return [...werkt, extra];
+  }
+}

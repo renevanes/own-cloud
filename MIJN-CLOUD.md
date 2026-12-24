@@ -31,6 +31,7 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   **oude-schijf-weg** kiest. Lukt het vervangen niet, dan gaat de oude schijf er vanzelf weer in.
 - **opnieuw**: vervangt een server die niet meer antwoordt, of zet de cloud op een ander adres.
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
+- **naar-scaleway** en **naar-upcloud**: zet je cloud over naar de andere aanbieder, zie [Wisselen](#wisselen-tussen-upcloud-en-scaleway).
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
 
 ## Extra back-up en hersteltest
@@ -55,6 +56,23 @@ meestal een kwartier en kost een paar cent. Zelf controleert je cloud elke week 
 
 Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra back-up. Daarvoor zijn dezelfde secrets nodig, en een
 `UPCLOUD_TOKEN` van een (nieuw) account.
+
+## Wisselen tussen UpCloud en Scaleway
+
+Heb je de extra back-up, dan staan je gegevens altijd bij allebei. Je cloud draait op één server, bij één van de twee, en jij kiest
+welke. **naar-scaleway** kijkt eerst of alles in beide opslagplaatsen staat, zet de server bij UpCloud uit, maakt er een in
+Amsterdam bij Scaleway, wacht tot die alles heeft teruggehaald, en haalt daarna de oude server weg. De opslag blijft bij beide staan.
+**naar-upcloud** doet hetzelfde de andere kant op. Je bent meestal ongeveer tien minuten weg.
+
+- **DNS**: de nieuwe server heeft een ander IP-adres. Beheer je de DNS zelf, dan pas je na het wisselen het A-record aan. Haalt je
+  cloud daarna niet snel een certificaat op, kies dan **herstarten**.
+- **Is UpCloud weg** (account gestopt, opslag verwijderd), dan werkt **naar-scaleway** ook: je cloud komt terug zoals in de laatste kopie.
+- **Mislukt het maken van de nieuwe server**, dan gaat de oude weer aan. Er staan nooit twee servers tegelijk aan, want dan gaan
+  wijzigingen verloren. Zet een oude server dus ook niet zelf weer aan.
+- Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten** en de twee wissels. Bijwerken doet je cloud zelf.
+- **Aannames**: Amsterdam (`nl-ams-1`), het goedkoopste formaat met 2 GB geheugen, een schijf van 25 GB. Je Scaleway-sleutel blijft in
+  GitHub en komt niet op de server.
+- Code: `src/console/wissel.ts`, test: `test/wisselen.test.ts`.
 
 ## Het adres
 

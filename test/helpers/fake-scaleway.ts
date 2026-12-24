@@ -1,0 +1,61 @@
+import http from "node:http";
+
+export const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-2222-3333-4444-555555555555" };
+
+/** Alleen wat Mijn cloud gebruikt van de API van Scaleway: sleutels, projecten en servers met hun IP-adres en schijf. */
+export function fakeScaleway() {
+  let n = 0;
+  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (d) => { raw += d; });
+    req.on("end", () => {
+      const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.endsWith("/cloud-init") ? JSON.parse(raw) : {};
+      const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
+      if (req.headers["x-auth-token"] !== SCW.secretKey) return uit(401, {});
+      if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
+      if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
+      const z = "/instance/v1/zones/nl-ams-1";
+      if (p === `${z}/products/servers`) return uit(200, { servers: { "PLAY2-PICO": { ncpus: 1, ram: 2 * 1024 ** 3, arch: "x86_64", monthly_price: 10.4 }, "DEV1-S": { ncpus: 2, ram: 2 * 1024 ** 3, arch: "x86_64", monthly_price: 6.6 } } });
+      if (p === "/marketplace/v2/local-images") return uit(200, { local_images: [{ id: "img-1" }] });
+      if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => s.tags.includes(u.searchParams.get("tags"))) });
+      if (p === `${z}/ips`) { const ip = { id: `ip-${++n}`, address: `203.0.113.${n}` }; st.ips.push(ip); return uit(201, { ip }); }
+      if (p === `${z}/servers`) {
+        if (st.vol) return uit(400, { message: "out of stock" });
+        const schijf = `schijf-${++n}`; st.schijven.push(schijf);
+        const s = { id: `srv-${n}`, state: "stopped", ...b, public_ips: st.ips.filter((i) => b.public_ips.includes(i.id)), volumes: { 0: { id: schijf, ...b.volumes[0] } } };
+        st.servers.push(s); return uit(201, { server: s });
+      }
+      const sm = /^\/instance\/v1\/zones\/nl-ams-1\/servers\/([^/]+)(\/.*)?$/.exec(p);
+      if (sm) {
+        const s = st.servers.find((x) => x.id === sm[1]);
+        if (!s) return uit(404, {});
+        if (sm[2] === "/user_data/cloud-init") { s.user_data = req.method === "DELETE" ? null : raw; res.writeHead(204); return res.end(); }
+        if (!sm[2] && req.method === "GET") return uit(200, { server: s });
+        if (!sm[2] || b.action === "terminate") {
+          if (b.action === "terminate" && s.state !== "running") return uit(400, { message: "instance should be running" });
+          st.servers = st.servers.filter((x) => x !== s); return uit(202, {});
+        }
+        if (b.action === "reboot") s.herstart = (s.herstart ?? 0) + 1;
+        else s.state = b.action === "poweron" ? "running" : "stopped";
+        return uit(202, {});
+      }
+      const im = /\/ips\/([^/]+)$/.exec(p);
+      if (im) { st.ips = st.ips.filter((i) => i.id !== im[1]); res.writeHead(204); return res.end(); }
+      const vm = /^\/block\/v1\/zones\/nl-ams-1\/volumes\/([^/]+)$/.exec(p);
+      if (vm) { st.schijven = st.schijven.filter((x) => x !== vm[1]); res.writeHead(204); return res.end(); }
+      if (st.weiger) return uit(403, { message: "insufficient permissions" });
+      if (p === "/iam/v1alpha1/applications") { if (req.method === "GET") return uit(200, { applications: st.apps }); const x = { id: "app-1", ...b }; st.apps.push(x); return uit(200, x); }
+      if (p === "/iam/v1alpha1/policies") { if (req.method === "GET") return uit(200, { policies: st.policies }); const x = { id: "pol-1", ...b }; st.policies.push(x); return uit(200, x); }
+      if (p === "/iam/v1alpha1/api-keys") {
+        if (req.method === "GET") return uit(200, { api_keys: st.keys });
+        const x = { access_key: `SCWCLOUD${String(st.keys.length + 1).padStart(12, "0")}`, secret_key: "99999999-2222-3333-4444-555555555555", ...b }; st.keys.push(x); return uit(200, x);
+      }
+      const m = /^\/iam\/v1alpha1\/api-keys\/(.+)$/.exec(p);
+      if (m && req.method === "DELETE") { st.keys = st.keys.filter((k) => k.access_key !== m[1]); res.writeHead(204); return res.end(); }
+      return uit(404, {});
+    });
+  });
+  const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
+  return { st, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+}

@@ -98,10 +98,14 @@ public class ProvidersTest {
         // destroy: terminate, then release IP with retry on 409
         api.reset();
         final int[] attempts = {0};
-        api.json("^POST .*/servers/srv-1/action$", 202, Json.obj())
+        api.json("^GET .*/servers/srv-1$", 200, Json.obj("server", Json.obj("state", "running", "volumes", Json.obj("0", Json.obj("id", "vol-1", "volume_type", "sbs_volume"), "1", Json.obj("id", "vol-2", "volume_type", "l_ssd")))))
+                .json("^POST .*/servers/srv-1/action$", 202, Json.obj())
+                .on("^DELETE .*/block/v1/zones/nl-ams-1/volumes/vol-1$", c -> new FakeApi.Reply(204, "", "application/json"))
                 .on("^DELETE .*/ips/ip-1$", c -> new FakeApi.Reply(++attempts[0] < 3 ? 409 : 204, "", "application/json"));
         p.retryDelay(1).destroy("nl-ams-1/srv-1/ip-1");
-        T.eq("{\"action\":\"terminate\"}", api.calls.get(0).rawBody, "Scaleway terminate");
+        T.eq("{\"action\":\"terminate\"}", api.calls.get(1).rawBody, "Scaleway terminate");
+        T.check(api.find("^DELETE .*/block/v1/zones/nl-ams-1/volumes/vol-1$") != null, "Scaleway block volume is deleted");
+        T.check(api.find("^DELETE .*/volumes/vol-2$") == null, "Scaleway local volume goes with the server");
         T.eq(3, attempts[0], "Scaleway IP release retried until free");
 
         // list over all zones; failing zones are skipped

@@ -103,7 +103,7 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
   const token = crypto.randomBytes(32).toString("hex");
   const store = c.stores.map(makeStore).find((s) => s.purpose === "replica") ?? makeStore(c.stores[0]);
   const key = `bootstrap/${nodeId}.enc`;
-  const prov = makeProvider(opts.provider, c.providers[opts.provider]);
+  const prov = makeProvider(opts.provider, c.providers[opts.provider] ?? {}); // met `vernieuw` hoeft de sleutel niet in de configuratie
   const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...(await imageUrls(store)) });
   // `vernieuw`: geen nieuwe server, maar een bestaande opnieuw inrichten (die houdt dan zijn IP-adres).
   const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, userData: script });
