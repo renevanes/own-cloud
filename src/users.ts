@@ -189,6 +189,7 @@ export function deleteUserData(userId: number) {
   const counts = db.transaction(() => {
     db.prepare("DELETE FROM resource_shares WHERE owner_id = ? OR member_id = ?").run(userId, userId);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`storage_limit:${userId}`);
+    db.prepare("DELETE FROM settings WHERE key = ?").run(`contacten_apart:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`assistent_mijn:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`cost_budget:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
