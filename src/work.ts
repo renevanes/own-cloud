@@ -64,16 +64,16 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
 
 /**
  * Ontvangen bestand naar schijf, met de ruimte vooraf gereserveerd en de grootte begrensd. Roep daarna altijd release() aan.
- * Meer dan twee tegelijk wachten op elkaar.
+ * Meer dan twee tegelijk wachten op elkaar; met een eigen `rij` houden bezoekers de uploads van de gebruikers zelf niet op.
  */
-export async function spoolUpload(source: Readable, file: string, userId: number) {
-  const maximum = Number(process.env.EIGEN_MAX_UPLOAD_BYTES ?? 8 * 1024 ** 3);
+export async function spoolUpload(source: Readable, file: string, userId: number, { maximum: hooguit = Infinity, rij = "uploads", teGroot = "Bestand is te groot" } = {}) {
+  const maximum = Math.min(hooguit, Number(process.env.EIGEN_MAX_UPLOAD_BYTES ?? 8 * 1024 ** 3));
   const release = reserveSpace(userId, 0), hash = crypto.createHash("sha256");
   let size = 0, reserved = 0;
   const budget = new Transform({ transform(chunk, _encoding, callback) {
     try {
       size += chunk.length;
-      if (size > maximum) throw Object.assign(new Error("Bestand is te groot"), { statusCode: 413 });
+      if (size > maximum) throw Object.assign(new Error(teGroot), { statusCode: 413 });
       if (size > reserved) {
         reserved = Math.min(maximum, size + 1024 ** 2);
         try { release.resize(reserved); } catch { reserved = size; release.resize(reserved); }
@@ -83,7 +83,7 @@ export async function spoolUpload(source: Readable, file: string, userId: number
     } catch (e) { callback(e as Error); }
   } });
   try {
-    await boundedWork("uploads", 2, () => pipeline(source, budget, fs.createWriteStream(file)));
+    await boundedWork(rij, 2, () => pipeline(source, budget, fs.createWriteStream(file)));
     if ((source as { truncated?: boolean }).truncated) throw Object.assign(new Error("Bestand is te groot"), { statusCode: 413 });
   } catch (e) { release(); throw e; }
   return { size, sha256: hash.digest("hex"), release };

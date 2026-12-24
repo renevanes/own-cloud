@@ -5,5 +5,6 @@
  "Je mag hier alleen kijken": "You can only view here",
  "Een map kun je niet openen als bestand": "You cannot open a folder as a file",
  "Verplaatsen kan alleen binnen de gedeelde map": "You can only move things within the shared folder",
- "Dit zit in een map in de prullenbak": "This is inside a folder in the bin"
+ "Dit zit in een map in de prullenbak": "This is inside a folder in the bin",
+ "Dit is geen map": "This is not a folder"
 }

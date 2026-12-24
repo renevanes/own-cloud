@@ -158,6 +158,8 @@ export function openDb(dataDir: string) {
   `);
   if (!(db.prepare("PRAGMA table_info(health)").all() as { name: string }[]).some((c) => c.name === "recovery"))
     db.exec("ALTER TABLE health ADD COLUMN recovery TEXT NOT NULL DEFAULT '{}'");
+  const refundCols = new Set((db.prepare("PRAGMA table_info(refunds)").all() as { name: string }[]).map((c) => c.name));
+  for (const k of ["gekeken_at", "gemeld_at"]) if (!refundCols.has(k)) db.exec(`ALTER TABLE refunds ADD COLUMN ${k} INTEGER`);
   // Herroepingen binnen de bedenktijd (herroepen.ts).
   db.exec(`
     CREATE TABLE IF NOT EXISTS herroepingen (

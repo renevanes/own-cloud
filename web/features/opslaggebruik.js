@@ -6,7 +6,7 @@ import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 
 const NAAM = {
-  mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], kluis: ["Kluis", ""],
+  mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""],
   import: ["Overstappen", "Opgestuurde bestanden die nog verwerkt worden"], weg: ["Prullenbak en spam", "Kun je hieronder legen"],
   database: ["Database", "Tekst van je mail, agenda, taken, contacten en de zoekindex"], app: ["De applicatie zelf", "Eigen Cloud met alles voor video, pdf en tekstherkenning"],
   assistent: ["Assistent", "Het taalmodel op je server"], tijdelijk: ["Tijdelijk", "Werkruimte en voorbeelden van foto's, ruimt zichzelf op"], resten: ["Resten", "Hoort nergens meer bij, kan weg"], oud: ["Oude databases", "Bewaard na een overname"],
@@ -15,6 +15,7 @@ const NAAM = {
 const OPRUIMEN = {
   mailprullenbak: ["Prullenbak van je mail", "Wil je de prullenbak van je mail definitief legen?"], spam: ["Spam", "Wil je alle spam definitief wissen?"],
   fotoprullenbak: ["Prullenbak van je foto's", "Wil je de foto's en video's in de prullenbak definitief wissen?"], bestandenprullenbak: ["Prullenbak van Bestanden", "Wil je de prullenbak van Bestanden definitief legen?"],
+  bestandsversies: ["Oude versies van bestanden", "Wil je alle oude versies van je bestanden wissen? Je bestanden zelf blijven staan."],
   resten: ["Resten op de server", "Dit zijn bestanden van mail en foto's die al gewist zijn. Wil je ze van de server halen?"],
   oud: ["Oude databases", "Deze zijn bewaard toen een andere server het overnam, langer dan een maand geleden. Wil je ze wissen?"],
 };

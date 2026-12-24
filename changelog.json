@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.143",
+    "date": "2026-12-24",
+    "changes": [
+      "Oude versies van een bestand: verandert een bestand, dan blijft de vorige versie 30 dagen bewaard. Bij de drie puntjes in Bestanden bekijk je ze, zet je er een terug of upload je een nieuwe versie.",
+      "Takenlijsten en notities delen met iemand in je cloud: samen een boodschappenlijst afvinken of samen in een notitie schrijven. Je kiest of de ander alleen kijkt of mee mag doen.",
+      "Bestanden ontvangen van een ander: kies bij een map Delen en dan Bestanden ontvangen. Met die link zet iemand zonder account bestanden in die map, zonder te zien wat erin zit. Jij krijgt een melding.",
+      "In het Engels waren sommige vensters nog Nederlands, zoals Delen, Albums en Een map op je computer. Die zijn nu ook vertaald.",
+      "Een hele map in één keer downloaden, als zipbestand. Ook voor wie een link naar een map krijgt."
+    ]
+  },
+  {
+    "version": "1.142",
+    "date": "2026-12-24",
+    "changes": [
+      "Bij een afspraak die zich herhaalt kies je bij wijzigen en verwijderen: alleen deze keer, deze en alle volgende, of de hele reeks. Verwijderen kun je ongedaan maken.",
+      "Een herhaling kan stoppen op een dag die je kiest, en er is een keuze voor elke 2 weken. Bij herinneringen kun je uit meer tijden kiezen.",
+      "Zoeken in mail met filters: op afzender, periode, bijlage, ongelezen of ster.",
+      "Een mail afdrukken of als pdf bewaren.",
+      "Contacten in groepen zetten, zoals Familie, en zo'n groep in één keer mailen."
+    ]
+  },
+  {
+    "version": "1.141",
+    "date": "2026-12-24",
+    "changes": [
+      "Afmelden voor een nieuwsbrief kan nu met één tik bovenaan het bericht.",
+      "Je kunt een afzender blokkeren. Nieuwe mail van die afzender gaat meteen naar de prullenbak, en je kunt hem altijd weer toelaten.",
+      "In het menu van Mail staat Nieuwsbrieven: een lijst van wie jou het meest schrijft, met afmelden, opruimen en blokkeren.",
+      "Laat anderen zelf een vrij moment in je agenda kiezen. Je maakt een boekingspagina bij Agenda's en stuurt de link door; van je agenda is alleen te zien wanneer je kunt.",
+      "In het Engels zijn nu ook de vensters voor delen, albums en agenda's helemaal vertaald.",
+      "Maak in Mail een wegwerpadres voor een winkel of site. De mail komt in je gewone inbox, en komt er rommel op binnen, dan zet je dat ene adres uit.",
+      "Aanbieders: een teruggeboekte betaling en een terugbetaling die blijft hangen vallen nu op, en klanten horen een week vooraf dat hun cloud wordt gewist"
+    ]
+  },
+  {
     "version": "1.140",
     "date": "2026-12-24",
     "changes": [

@@ -61,6 +61,8 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
   const p = await ctx.apis.mollie.getPayment(paymentId);
   const order = findOrder(ctx, p);
   if (!order) { event(ctx.db, null, "webhook-unknown", { id: paymentId }); return; }
+  // Een teruggeboekte betaling (storno) houdt bij Mollie de status "paid"; alleen amountChargedBack verraadt het.
+  if (p.status === "paid" && Number(p.amountChargedBack?.value) > 0) p.status = "charged_back";
   const cust = getCustomer(ctx.db, order.customer_id)!;
   if (p.customerId && cust.mollie_customer_id && p.customerId !== cust.mollie_customer_id) { event(ctx.db, order.id, "webhook-mismatch", { id: paymentId }); return; }
 
@@ -91,12 +93,13 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
         await invoicePayment(ctx, getOrder(ctx.db, o.id)!, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
         try { await ensureSubscription(ctx, o.id); }
         catch (e) { event(ctx.db, o.id, "subscription-error", (e as Error).message); } // de achtergrondlus probeert het opnieuw
+        await weerInOrde(ctx, o);
         startProvisioning = ["paid", "provisioning"].includes(getOrder(ctx.db, o.id)!.status);
-      }
+      } else if (p.status === "charged_back") await nietBetaald(ctx, o, p);
       return;
     }
     if (kind === "mandate") { if (p.status === "paid") await mandatePaid(ctx, o, p); return; }
-    if (kind === "settle") { if (p.status === "paid") await settlePaid(ctx, o, p); return; }
+    if (kind === "settle") { if (p.status === "paid") await settlePaid(ctx, o, p); else if (p.status === "charged_back") await nietBetaald(ctx, o, p); return; }
     if (kind !== "recurring") { event(ctx.db, o.id, "webhook-other", { id: p.id, status: p.status }); return; }
     // Maandelijkse incasso
     if (p.status === "paid") {
@@ -104,18 +107,38 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
       if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
       await invoicePayment(ctx, o, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
     } else if (FAILED.includes(p.status)) {
-      event(ctx.db, o.id, "recurring-failed", { id: p.id, status: p.status });
-      if (["ready", "provisioning", "paid"].includes(o.status)) {
-        setStatus(ctx.db, o.id, "payment_problem", "De maandelijkse incasso is niet gelukt");
-        await mailKlant(ctx.mail, cust, "Je betaling voor Eigen Cloud is niet gelukt",
-          `Hallo,\n\nDe maandelijkse incasso voor ${o.domain} is niet gelukt. Je cloud blijft gewoon werken.\n\nJe kunt het bedrag zelf betalen in de app, onder Abonnement. Daar kun je ook je betaalmethode wijzigen. Lukt dat niet? Neem dan contact met ons op.\n\nGroet,\nEigen Cloud Dienst`);
-        await trySend(ctx.mail, ctx.cfg.adminEmail, `Incasso mislukt: ${o.domain}`,
-          `Betaling ${p.id} (${p.status}) voor bestelling ${o.id} (${o.domain}, ${cust.email}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten ${o.id}`);
-      }
+      await nietBetaald(ctx, o, p);
     }
   });
   if (startProvisioning) await provisionOrder(ctx, order.id);
 }
+
+/** Een incasso is mislukt of een betaling is teruggeboekt: de klant kan het zelf betalen, de cloud blijft werken. */
+async function nietBetaald(ctx: Ctx, o: OrderRow, p: any) {
+  const storno = p.status === "charged_back", cust = getCustomer(ctx.db, o.customer_id)!;
+  const al = !!ctx.db.prepare("SELECT 1 FROM events WHERE order_id = ? AND kind = 'chargeback' AND detail LIKE ?").get(o.id, `%${p.id}%`);
+  if (storno && !al) event(ctx.db, o.id, "chargeback", { id: p.id });
+  if (!storno) event(ctx.db, o.id, "recurring-failed", { id: p.id, status: p.status });
+  const loopt = ["ready", "provisioning", "paid"].includes(o.status);
+  if (loopt) {
+    setStatus(ctx.db, o.id, "payment_problem", storno ? "Een betaling is teruggeboekt" : "De maandelijkse incasso is niet gelukt");
+    const zelf = "Je kunt het bedrag zelf betalen in de app, onder Abonnement. Daar kun je ook je betaalmethode wijzigen. Lukt dat niet? Neem dan contact met ons op.";
+    await mailKlant(ctx.mail, cust, storno ? "Je betaling voor Eigen Cloud is teruggeboekt" : "Je betaling voor Eigen Cloud is niet gelukt",
+      storno ? `Hallo,\n\nEen betaling voor ${o.domain} is teruggeboekt. Je cloud blijft gewoon werken.\n\n${zelf}\n\nWilde je stoppen? Zeg dan op in de app, onder Abonnement.\n\nGroet,\nEigen Cloud Dienst`
+        : `Hallo,\n\nDe maandelijkse incasso voor ${o.domain} is niet gelukt. Je cloud blijft gewoon werken.\n\n${zelf}\n\nGroet,\nEigen Cloud Dienst`);
+  }
+  if (loopt || (storno && !al)) await trySend(ctx.mail, ctx.cfg.adminEmail, `${storno ? "Betaling teruggeboekt" : "Incasso mislukt"}: ${o.domain}`,
+    `Betaling ${p.id} (${p.status}) voor bestelling ${o.id} (${o.domain}, ${cust.email}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten ${o.id}`);
+}
+
+/** Een terugboeking is weer ongedaan gemaakt en er staat niets meer open: weer "klaar". */
+async function weerInOrde(ctx: Ctx, o: OrderRow) {
+  if (o.status === "payment_problem" && !openstaand(ctx, o.id).length) setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+}
+
+/** Wat nog betaald moet worden: mislukte incasso's en teruggeboekte betalingen. */
+export const openstaand = (ctx: Ctx, orderId: string) => ctx.db.prepare(`SELECT * FROM payments WHERE order_id = ? AND settled_by IS NULL
+  AND ((kind = 'recurring' AND status IN (${FAILED.map(() => "?").join(",")})) OR (kind IN ('first','settle') AND status = 'charged_back')) ORDER BY created_at`).all(orderId, ...FAILED) as PaymentRow[];
 
 const isDone = (ctx: Ctx, id: string) => !!(ctx.db.prepare("SELECT done_at FROM payments WHERE id = ?").get(id) as { done_at: number | null } | undefined)?.done_at;
 const markDone = (ctx: Ctx, id: string) => ctx.db.prepare("UPDATE payments SET done_at = ? WHERE id = ?").run(Date.now(), id);
@@ -161,7 +184,7 @@ async function settlePaid(ctx: Ctx, o: OrderRow, p: any) {
 
 /** Wat er van een betaling nog terug kan (centen). */
 export function refundLeft(ctx: Ctx, p: PaymentRow) {
-  const terug = (ctx.db.prepare("SELECT COALESCE(SUM(CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)), 0) AS c FROM refunds WHERE payment_id = ?").get(p.id) as { c: number }).c;
+  const terug = (ctx.db.prepare("SELECT COALESCE(SUM(CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)), 0) AS c FROM refunds WHERE payment_id = ? AND COALESCE(status, '') NOT IN ('failed','canceled')").get(p.id) as { c: number }).c;
   return toCents(p.amount ?? "0") - terug;
 }
 

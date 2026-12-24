@@ -13,6 +13,7 @@ import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { isShared } from "../bestanden/delen.js";
 import { blocked, destroy, fail, getFile, pathOf, trash } from "../bestanden/store.js";
+import { wisVersies } from "../bestanden/versies.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
 import { wisBerichten } from "../mail/store.js";
@@ -51,7 +52,9 @@ export function vanPersoon(me: number) {
   const opruimen = [
     { id: "mailprullenbak", ...plus(mailWeg, extraWeg) }, { id: "spam", ...plus(spam, extraSpam) }, { id: "fotoprullenbak", ...fotoWeg }, { id: "bestandenprullenbak", ...bestandWeg },
   ];
-  delen.push({ id: "weg", bytes: opruimen.reduce((n, o) => n + o.bytes, 0), aantal: opruimen.reduce((n, o) => n + o.aantal, 0) });
+  const versies = som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM file_versions WHERE user_id = ?", me);
+  delen.push({ id: "versies", ...versies }, { id: "weg", bytes: opruimen.reduce((n, o) => n + o.bytes, 0), aantal: opruimen.reduce((n, o) => n + o.aantal, 0) });
+  opruimen.push({ id: "bestandsversies", ...versies });
   return { delen, opruimen };
 }
 
@@ -109,7 +112,7 @@ export function opslagRoutes(app: FastifyInstance) {
   const ALLEEN_EIGENAAR = ["resten", "oud"];
   /** Definitief weg. Het scherm vraagt eerst of je het zeker weet. */
   app.post<{ Body: { wat: string } }>("/api/opslag/opruimen", {
-    schema: { body: object({ wat: { enum: ["mailprullenbak", "spam", "fotoprullenbak", "bestandenprullenbak", ...ALLEEN_EIGENAAR] } }, ["wat"]) },
+    schema: { body: object({ wat: { enum: ["mailprullenbak", "spam", "fotoprullenbak", "bestandenprullenbak", "bestandsversies", ...ALLEEN_EIGENAAR] } }, ["wat"]) },
   }, async (req) => {
     const me = uid(req), { wat } = req.body;
     if (ALLEEN_EIGENAAR.includes(wat) && !eigenaar(req)) throw fail(403, "Dit kan alleen de eigenaar");
@@ -117,6 +120,7 @@ export function opslagRoutes(app: FastifyInstance) {
     if (wat === "oud") { const l = oudeDatabases(); for (const o of l) fs.rmSync(o.map, { recursive: true, force: true }); vergeet(); return { ok: true, bytes: l.reduce((n, o) => n + o.bytes, 0) }; }
     const bytes = vanPersoon(me).opruimen.find((o) => o.id === wat)!.bytes;
     if (wat === "bestandenprullenbak") destroy(db.prepare("SELECT id FROM files WHERE user_id = ? AND trash_root = id").pluck().all(me) as number[]);
+    else if (wat === "bestandsversies") wisVersies(me);
     else if (wat === "fotoprullenbak") wisFotos(db.prepare("SELECT id FROM photos WHERE user_id = ? AND deleted_at IS NOT NULL").pluck().all(me) as number[]);
     else {
       const ids = mijnPostvakken(me), map = wat === "spam" ? "spam" : "trash", rij = db.prepare(`SELECT id FROM messages WHERE folder = ? AND user_id IN (${vraag(ids.length)}) LIMIT 200`).pluck();

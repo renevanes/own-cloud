@@ -7,6 +7,7 @@ import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
 import { exportIcs, importIcs } from "./ics.js";
 import { cancelGuests } from "./gasten.js";
+import { verwijderDeel } from "./reeks.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
@@ -137,21 +138,16 @@ export function calendarRoutes(app: FastifyInstance) {
       return { ok: true, updated };
     });
 
-    /** Verwijdert een hele reeks, of met ?occurrence=<ms> alleen één herhaling. */
-    api.delete<{ Params: { id: string }; Querystring: { occurrence?: string } }>("/api/events/:id", async (req, reply) => {
-      const cur = db.prepare("SELECT * FROM events WHERE id = ?").get(req.params.id) as EventRow | undefined;
+    /** Verwijdert een hele reeks, of met ?occurrence=<ms> alleen één herhaling; met &deel=volgend ook alle keren erna. `was` is om terug te zetten. */
+    api.delete<{ Params: { id: string }; Querystring: { occurrence?: string; deel?: string } }>("/api/events/:id", async (req, reply) => {
+      const cur = db.prepare("SELECT * FROM events WHERE id = ?").get(req.params.id) as (EventRow & { user_id: number }) | undefined;
       if (!cur || !resourceAccess("calendar", cur.calendar_id, uid(req), true)) return reply.code(404).send({ error: "Niet gevonden" });
       checkRevision(req, revisionTag("event", cur.id, cur.updated ?? 0));
-      if (req.query.occurrence && cur.rrule) {
-        const ex = JSON.parse(cur.exdates) as number[];
-        ex.push(Number(req.query.occurrence));
-        db.prepare("UPDATE events SET exdates = ?, updated = ? WHERE id = ?").run(JSON.stringify(ex), Math.max(Date.now(), (cur.updated ?? 0) + 1), cur.id);
-        return { ok: true, occurrenceRemoved: true };
-      }
-      const cancel = cancelGuests(cur, uid(req));
-      db.prepare("DELETE FROM events WHERE id = ?").run(cur.id);
-      await cancel().catch((e) => console.error("gasten afzeggen:", (e as Error).message));
-      return { ok: true };
+      const keer = cur.rrule && req.query.occurrence ? Number(req.query.occurrence) : undefined, deel = keer === undefined ? "alles" : req.query.deel === "volgend" ? "volgend" : "een";
+      if (keer !== undefined && !Number.isSafeInteger(keer)) return reply.code(400).send({ error: "Ongeldig tijdstip" });
+      const cancel = deel === "alles" || (deel === "volgend" && keer! <= cur.start) ? cancelGuests(cur, uid(req)) : null, was = verwijderDeel(cur, keer, deel);
+      await cancel?.().catch((e) => console.error("gasten afzeggen:", (e as Error).message));
+      return { ok: true, was, ...(cancel ? {} : { occurrenceRemoved: true }) };
     });
 
     api.post<{ Body: { ics: string; calendar_id?: number } }>("/api/calendar/import", async (req) => {

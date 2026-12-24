@@ -4,7 +4,7 @@
  * Inloggen kan alleen met een app-wachtwoord met het recht "bestanden". Bovenaan staan je eigen mappen en bestanden, plus de
  * map "Gedeeld met mij" als iemand iets met je deelt; de rechten zijn dezelfde als in de app (access() in delen.ts).
  * Verwijderen op de computer = prullenbak in de app. Een bestand opnieuw bewaren vervangt de inhoud en houdt zijn nummer,
- * zodat delen en links blijven werken; een eerdere versie zet je terug met de tijdmachine.
+ * zodat delen en links blijven werken; wat er eerst in stond blijft als oude versie bewaard (versies.ts).
  */
 import crypto from "node:crypto";
 import fs from "node:fs";

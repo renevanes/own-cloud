@@ -536,5 +536,9 @@
  "Vastgelegd": "Recorded",
  "Verstuurt je Dienst nog geen mail? Vul in de app je adres {0} in, tik op Stuur de code en haal de code daarna hier op.": "Is your service not sending mail yet? Enter your address {0} in the app, tap Send the code and then get the code here.",
  "Inlogcode voor een proefbestelling": "Sign-in code for a test order",
- "Je code is {0}, 15 minuten geldig.": "Your code is {0}, valid for 15 minutes."
+ "Je code is {0}, 15 minuten geldig.": "Your code is {0}, valid for 15 minutes.",
+ "Terugbetalen lukt niet": "Refund not working",
+ "Kijk bij Mollie": "Check at Mollie",
+ "Bewaard tot en met {0}. Zolang de servers draaien, betaal jij ervoor.": "Kept until {0}. You pay for the servers as long as they run.",
+ "Op te ruimen": "To clean up"
 }
