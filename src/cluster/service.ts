@@ -33,6 +33,7 @@ import { pollMailPorts } from "./mailports.js";
 import { firewallRound, firewalls, protectable } from "./firewall.js";
 import { estimate, serverPrice, storeOfferId } from "./costs.js";
 import type { AccountCosts } from "./adapters/types.js";
+import { pakUit, staatHier } from "../ingepakt.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { profielRonde } from "./profiel.js";
@@ -203,7 +204,7 @@ export class ClusterService {
       const p = req.query.p;
       if (!this.keys.blobs || !verifyGet(this.keys.cluster, p, req.query.t) || p.includes("..")) return reply.code(401).send();
       const abs = path.join(this.dataDir, p);
-      if (!fs.existsSync(abs)) return reply.code(404).send();
+      if (!(await pakUit(abs))) return reply.code(404).send();
       reply.header("content-type", "application/octet-stream");
       return reply.send(fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs)));
     });
@@ -225,7 +226,7 @@ export class ClusterService {
       for (const rel of pending) {
         if (this.safeBlobs.has(rel)) continue;
         const abs = path.join(this.dataDir, rel);
-        if (!fs.existsSync(abs)) return false;
+        if (!(await pakUit(abs))) return false;
         let copied = false;
         for (const store of this.stores) {
           try {
@@ -629,7 +630,7 @@ export class ClusterService {
     }
     await Promise.all(rows.map(async ({ rel }) => {
       const abs = path.join(this.dataDir, rel);
-      if (!fs.existsSync(abs)) {
+      if (!(await pakUit(abs))) {
         if (this.referencedBlobs().includes(rel)) {
           this.fetchQueue.add(rel);
           if (this.due(`missing:${rel}`, 3600_000)) this.event("store", "Een lokaal bestand ontbreekt; herstel uit een andere kopie wordt geprobeerd", "warn");
@@ -692,7 +693,7 @@ export class ClusterService {
   }
 
   private onEntryApplied(e: Entry) {
-    for (const rel of blobRefs(e)) if (!this.elders.has(rel) && !fs.existsSync(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
+    for (const rel of blobRefs(e)) if (!this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
   }
 
   referencedBlobs(): string[] {
@@ -709,7 +710,7 @@ export class ClusterService {
 
   /** Na herstel: alle ontbrekende bestanden op de achtergrond ophalen. */
   private async scanMissingBlobs() {
-    const mist = this.referencedBlobs().filter((rel) => !this.elders.has(rel) && !fs.existsSync(path.join(this.dataDir, rel)));
+    const mist = this.referencedBlobs().filter((rel) => !this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel)));
     const t = tempo(this);
     // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
     const l = t && mist.length ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
@@ -753,7 +754,7 @@ export class ClusterService {
 
   private async doFetchBlob(rel: string): Promise<boolean> {
     const abs = path.join(this.dataDir, rel);
-    if (fs.existsSync(abs)) return true;
+    if (await pakUit(abs)) return true;
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const tmp = `${abs}.${crypto.randomBytes(4).toString("hex")}.part`;
     const sources: (() => Promise<NodeJS.ReadableStream | null>)[] = [];
@@ -807,7 +808,7 @@ export class ClusterService {
       let n = 0;
       // Een bestand dat niet meer op de server staat: eerst ophalen, daarna gaat het vanzelf naar deze opslag.
       for (const r of refs) if (!have.has(r) && this.elders.has(r)) { this.fetchQueue.add(r); n++; }
-      else if (!have.has(r) && fs.existsSync(path.join(this.dataDir, r))) {
+      else if (!have.has(r) && staatHier(path.join(this.dataDir, r))) {
         ins.run(r, Date.now()); n++;
         if ([...lists.values()].some((l) => l.has(r))) this.safeBlobs.add(r);
       }

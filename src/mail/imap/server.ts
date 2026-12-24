@@ -5,7 +5,7 @@ import { db } from "../../db.js";
 import { config } from "../../config.js";
 import { runtime } from "../../cluster/runtime.js";
 import { isNotLeader } from "../../cluster/fence.js";
-import { ensureLocal } from "../../blobs.js";
+import { leesLokaal } from "../../blobs.js";
 import { geblokkeerd, strafpunt } from "../../security/blokkade.js";
 import { perBezoeker } from "../../security/verbindingen.js";
 import { checkRateLimit } from "../../security/rateLimit.js";
@@ -138,7 +138,7 @@ interface Loaded { raw: Buffer; root: Part }
 
 async function loadRaw(userId: number, r: Row): Promise<Loaded> {
   let raw: Buffer | null = null;
-  if (r.raw_path) { const file = await ensureLocal(r.raw_path); if (file) raw = fs.readFileSync(file); }
+  if (r.raw_path) raw = await leesLokaal(r.raw_path);
   if (!raw) {
     // Geen origineel meer (oude import): maak een eenvoudig tekstbericht uit wat we wel weten.
     const m = db.prepare("SELECT message_id, from_addr, from_name, subject, body_text, date FROM messages WHERE id=? AND user_id=?").get(r.id, userId) as any;

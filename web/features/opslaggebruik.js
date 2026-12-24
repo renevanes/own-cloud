@@ -65,7 +65,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
   function teken() {
     const eigen = o.delen.reduce((n, d) => n + d.bytes, 0), kan = o.opruimen.reduce((n, x) => n + x.bytes, 0);
     root.innerHTML = `<h2>Opslag</h2>${kop()}
-      ${o.schijf ? `<h3>Waar het aan opgaat</h3>${balken(o.schijf.delen)}<p class="muted">Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.</p>` : ""}
+      ${o.schijf ? `<h3>Waar het aan opgaat</h3>${balken(o.schijf.delen)}<p class="muted">Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.${o.schijf.gespaard >= 1e6 ? ` Je cloud pakt oude mail en documenten vanzelf in. Dat scheelt nu ${bytes(o.schijf.gespaard)}.` : ""}</p>` : ""}
       <h3 ${o.schijf ? `data-state="${bytes(eigen)}"` : ""}>${o.schijf ? "Wat jij bewaart" : "Waar het aan opgaat"}</h3>${o.delen.length ? balken(o.delen) : `<p class="muted">Je hebt nog niets bewaard.</p>`}
       <h3 data-state="${bytes(kan)}">Opruimen</h3>${opruimen()}
       <h3 data-state="${bytes(o.dubbel.bytes)}">Dubbele bestanden</h3>${dubbelen()}

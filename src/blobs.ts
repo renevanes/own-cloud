@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
 import { db } from "./db.js";
+import { geopend, kijkHier, leesHier, pakUit } from "./ingepakt.js";
 
 /**
  * Bestanden (mail, bijlagen, foto's, thumbnails) worden relatief t.o.v. DATA_DIR opgeslagen,
@@ -25,15 +26,21 @@ export function blobWritten(rel: string) {
 /** Haalt een ontbrekend bestand op (bij een replica of na herstel). Wordt door het cluster ingevuld. */
 export const blobFetcher: { fetch?: (rel: string) => Promise<boolean> } = {};
 
-/** Onthoudt dat dit bestand is gebruikt: wat lang niet open was, mag van de server af (cluster/verdelen.ts). Hooguit eens per uur. */
+/** Onthoudt dat dit bestand is gebruikt: wat lang niet open was, mag van de server af (cluster/verdelen.ts) of wordt ingepakt (opslag/inpakken.ts). Hooguit eens per uur. */
 function gebruikt(abs: string) {
-  if (!blobFetcher.fetch) return;
   try { const st = fs.statSync(abs), nu = Date.now(); if (nu - st.atimeMs > 3600e3) fs.utimesSync(abs, nu / 1000, st.mtimeMs / 1000); } catch { /* alleen een hulpmiddel */ }
 }
 
 export async function ensureLocal(p: string): Promise<string | null> {
   const abs = absData(p);
-  if (fs.existsSync(abs)) { gebruikt(abs); return abs; }
+  if (await pakUit(abs)) { gebruikt(abs); geopend(abs); return abs; }
   if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) return abs;
   return null;
+}
+/** De hele inhoud in het geheugen, voor wie geen bestand nodig heeft. Ingepakte mail blijft zo ingepakt op de schijf. */
+export async function leesLokaal(p: string): Promise<Buffer | null> {
+  const abs = absData(p), hier = kijkHier(abs), inhoud = hier && (await leesHier(abs));
+  if (inhoud) { gebruikt(hier.file); return inhoud; }
+  const file = await ensureLocal(p);
+  return file ? fs.readFileSync(file) : null;
 }

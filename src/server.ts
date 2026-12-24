@@ -57,6 +57,7 @@ import { photoToolRoutes, drainMedia } from "./photos/tools.js";
 import { faceRoutes, drainFaces } from "./photos/faces/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { opslagRoutes } from "./opslag/index.js";
+import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
@@ -225,6 +226,7 @@ export async function buildApp() {
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
   meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
+  const stopInpakken = startInpakken(); app.addHook("onClose", async () => stopInpakken());
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
   const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);

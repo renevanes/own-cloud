@@ -6,7 +6,7 @@ import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
-import { ensureLocal } from "../blobs.js";
+import { ensureLocal, leesLokaal } from "../blobs.js";
 import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
@@ -139,11 +139,11 @@ export function mailRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/raw", async (req, reply) => {
     const m = db.prepare("SELECT raw_path FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, uid(req)) as { raw_path: string } | undefined;
-    const file = m?.raw_path ? await ensureLocal(m.raw_path) : null;
-    if (!file) return reply.code(404).send({ error: "Niet gevonden" });
+    const raw = m?.raw_path ? await leesLokaal(m.raw_path) : null;
+    if (!raw) return reply.code(404).send({ error: "Niet gevonden" });
     reply.header("Content-Type", "message/rfc822");
     reply.header("Content-Disposition", `attachment; filename="bericht-${req.params.id}.eml"`);
-    return reply.send(fs.createReadStream(file));
+    return reply.send(raw);
   });
 
   type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
