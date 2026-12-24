@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.112",
+    "date": "2026-12-24",
+    "changes": [
+      "Een extra kopie bij een ander bedrijf blijft staan als je wisselt of je opslag aanpast"
+    ]
+  },
+  {
     "version": "1.111",
     "date": "2026-12-24",
     "changes": [
