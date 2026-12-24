@@ -94,9 +94,13 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
   await dlg.locator("[name=wachtwoord]").fill("zomer2026"); await dlg.getByText("Link maken").click();
   const url = await dlg.locator("input[readonly]").inputValue(); expect(url).toMatch(/\/d\/[\w-]{43}$/);
 
+  await dlg.locator("[data-close]").first().click(); await page.getByLabel("Meer voor Vakantie").click();
+  const [eigen] = await Promise.all([page.waitForEvent("download"), dlg.getByText("Alles downloaden").click()]); expect(eigen.suggestedFilename()).toBe("Vakantie.zip"); expect(await eigen.failure()).toBeNull();
   const guest = await (await browser.newContext()).newPage(); await guest.goto(url);
   await guest.locator("input[type=password]").fill("zomer2026"); await guest.getByRole("button", { name: "Openen" }).click();
-  await expect(guest.locator("h1")).toHaveText("Vakantie"); await guest.getByText("route.txt").click(); await expect(guest.locator("body")).toContainText("naar het zuiden");
+  await expect(guest.locator("h1")).toHaveText("Vakantie"); 
+  const [zip] = await Promise.all([guest.waitForEvent("download"), guest.getByText("Alles downloaden").click()]); expect(zip.suggestedFilename()).toBe("Vakantie.zip"); expect(await zip.failure()).toBeNull();
+  await guest.getByText("route.txt").click(); await expect(guest.locator("body")).toContainText("naar het zuiden");
 
   const other = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await other.goto("/");
   await other.evaluate(async () => { const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "sanne", password: "sanne-password" }) }); if (!r.ok) throw new Error(await r.text()); });
