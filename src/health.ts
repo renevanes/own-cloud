@@ -8,6 +8,7 @@ import { db, getSetting, setSetting } from "./db.js";
 import { mailSettings, ownAddress } from "./mail/send.js";
 import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
+import { bereikCheck } from "./meldingen/bereik.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -286,9 +287,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   if (kopie) checks.push(kopie);
 
   // Meldingen
-  const alert = getSetting("alert_email");
-  checks.push({ id: "alerts", group: "Meldingen", title: "Meldingen bij problemen", status: alert ? "ok" : "warn",
-    detail: alert ? `Naar ${alert}` : "Geen adres ingesteld: je hoort het niet als er iets misgaat" });
+  checks.push(bereikCheck());
 
   // Schijf
   try {

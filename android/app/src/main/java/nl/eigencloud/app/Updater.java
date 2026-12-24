@@ -235,7 +235,7 @@ final class Updater {
     private static UpdateStand stand;
     private static long getoond;
 
-    /** Nieuwe stand (null: niet meer bezig): in de melding en, als de app open staat, in de balk bovenaan. */
+    /** Nieuwe stand (null: niet meer bezig): in de melding en, als de app open staat, in de strook onderin. */
     private static synchronized void toon(Context c, UpdateStand s) {
         long nu = android.os.SystemClock.elapsedRealtime();
         if (s != null && !s.tonen(stand, nu - getoond)) return;
@@ -277,6 +277,11 @@ final class Updater {
     static boolean magVerder(Context c) {
         long t = Prefs.num(c, "update.verder"), nu = System.currentTimeMillis();
         return t != 0 && (nu >= t || t - nu > VERDER_NA); // of de klok is teruggezet
+    }
+
+    /** Er is al een nieuwere versie gevonden (ook door de knop of door je cloud), en die is nog niet geprobeerd. */
+    static boolean staatKlaar(Context c) {
+        return Prefs.str(c, "update.version") != null && Prefs.str(c, "update.installing") == null && Prefs.str(c, "update.error") == null;
     }
 
     /** Stopt vanzelf downloaden als de telefoon onderweg op mobiele data overgaat; zonder netwerk wacht de download zelf even. */
@@ -346,7 +351,8 @@ final class Updater {
     /** Vanuit de achtergrondtaak: hooguit elke 3 uur kijken (eerder als een download onderbroken is), en via wifi meteen installeren. */
     static void periodic(Context c, BooleanSupplier gestopt) {
         if (!Prefs.flag(c, Prefs.UPDATES)) return;
-        if (System.currentTimeMillis() - Prefs.num(c, "update.checked") < 3 * 3_600_000L && !magVerder(c)) return;
+        boolean vanzelf = staatKlaar(c) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c) && !c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
+        if (System.currentTimeMillis() - Prefs.num(c, "update.checked") < 3 * 3_600_000L && !magVerder(c) && !vanzelf) return;
         try {
             Release r = check(c);
             if (r == null) return;

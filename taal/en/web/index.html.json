@@ -80,9 +80,6 @@
  "Je adres, uitgaande mail en waar meldingen heen gaan.": "Your address, outgoing mail and where notifications go.",
  "Je verstuurt nu via Gmail. Wil je weer je eigen instellingen hieronder gebruiken? Zet dan bij <a>Gmail</a> het versturen via Gmail uit.": "You are now sending via Gmail. Do you want to use your own settings below again? Then turn off sending via Gmail at <a>Gmail</a>.",
  "Je e-mailadres": "Your email address",
- "Meldingen bij problemen naar": "Notify about problems at",
- "een adres buiten je eigen domein": "an address outside your own domain",
- "Gebruik een adres dat niet van deze cloud afhangt, zodat een melding ook aankomt als je mail stuk is.": "Use an address that does not depend on this cloud, so a notification still arrives when your mail is broken.",
  "Mail naar buiten": "Outgoing mail",
  "Je wachtwoord": "Your password",
  "Inlogcode (als je die gebruikt)": "Sign-in code (if you use one)",
@@ -201,5 +198,9 @@
  "Zoek in je mail, agenda, taken, notities, contacten, foto's en bestanden tegelijk, en in alle instellingen. Ook in wat anderen met je delen.": "Search your mail, calendar, tasks, notes, contacts, photos and files at once, and all settings. Also what others share with you.",
  "Gegevens van de foto": "Photo details",
  "Vandaag aanpassen": "Customise Today",
- "Nieuwste foto's": "Latest photos"
+ "Nieuwste foto's": "Latest photos",
+ "Terug naar Meer": "Back to More",
+ "Bericht als er iets misgaat, ook per mail": "Message when something goes wrong, also by email",
+ "Mag leeg blijven": "Can be left empty",
+ "Met de app op je telefoon krijg je al een melding. Wil je ook een mail, kies dan een adres dat niet van deze cloud afhangt, zoals je oude adres. Mail naar buiten moet daarvoor aan staan.": "With the app on your phone you already get a notification. If you also want an email, choose an address that doesn't depend on this cloud, such as your old one. Outgoing mail must be on for that."
 }

@@ -32,7 +32,7 @@ final class UpdateCheck {
             return;
         }
         if (!Prefs.flag(a, Prefs.UPDATES) || busy) return;
-        if (System.currentTimeMillis() - Prefs.num(a, "update.checked") < EVERY && !Updater.magVerder(a)) {
+        if (System.currentTimeMillis() - Prefs.num(a, "update.checked") < EVERY && !Updater.magVerder(a) && !(Updater.staatKlaar(a) && vanzelf(a))) {
             String v = Prefs.str(a, "update.version");
             if (v != null && Prefs.str(a, "update.installing") == null) offer(a, v);
             return;
@@ -42,8 +42,7 @@ final class UpdateCheck {
             try {
                 Updater.Release r = Updater.check(a);
                 if (r == null) return;
-                boolean metered = a.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
-                if (Prefs.flag(a, Prefs.AUTO_INSTALL) && Updater.canInstall(a) && !metered) {
+                if (vanzelf(a)) {
                     MAIN.post(() -> Toast.makeText(a, Taal.t(a, "Eigen Cloud wordt bijgewerkt naar versie " + r.version), Toast.LENGTH_LONG).show());
                     Updater.install(a, r, Updater.alleenWifi(a));
                 } else {
@@ -59,6 +58,11 @@ final class UpdateCheck {
         }, "update-check").start();
     }
 
+    /** Mag een nieuwe versie nu zonder te vragen worden geïnstalleerd? */
+    private static boolean vanzelf(Activity a) {
+        return Prefs.flag(a, Prefs.AUTO_INSTALL) && Updater.canInstall(a) && !a.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
+    }
+
     static void paused(Activity a) {
         if (visible.get() == a) visible.clear();
     }
@@ -66,6 +70,8 @@ final class UpdateCheck {
     /** Dialoog met een knop Bijwerken (wat er nieuw is staat er bewust niet bij: dat toont WhatsNew na de update); "Later" vraagt het pas de volgende dag weer. */
     private static void offer(Activity a, String version) {
         if (a.isFinishing() || visible.get() != a) return;
+        // In je cloud staat het al onderin beeld, met één knop (web/features/bijwerken.js). Dan geen tweede vraag eroverheen.
+        if (a instanceof MainActivity && ((MainActivity) a).updateKlaar(version)) return;
         String later = Prefs.str(a, "update.later");
         if (later != null && later.startsWith(version + "@") && System.currentTimeMillis() - Long.parseLong(later.substring(version.length() + 1)) < 20 * 3_600_000L) return;
         String msg = "Er is een nieuwe versie van Eigen Cloud.";

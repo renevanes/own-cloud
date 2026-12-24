@@ -82,51 +82,20 @@ $("#appHere").hidden = !canOpenApp;
 $("#appScan").hidden = canOpenApp;
 $("#appQr").hidden = canOpenApp;
 
-// ───────────── Versie van de cloud en van de app ─────────────
-/** Overal in beeld welke versie de cloud draait. Is hij bijgewerkt terwijl deze pagina open stond, dan ververst een tik de pagina. */
-let versieGeladen = null, versieNu = null, appVersie = null;
-function toonVersie(v) {
-  toonAppVersie();
-  if (!v) return;
-  versieGeladen ??= v; versieNu = v;
-  const nieuw = v !== versieGeladen;
-  $$("[data-versie]").forEach((el) => {
-    el.hidden = false;
-    el.classList.toggle("nieuw", nieuw);
-    el.innerHTML = `<span>${appVersie ? "Cloud" : "Cloudversie"}</span> <b>${esc(v)}</b>${nieuw ? " <span>Vernieuwen</span>" : ""}`;
-    el.title = nieuw ? "Je cloud is bijgewerkt. Vernieuw de pagina." : `Je cloud draait versie ${v}`;
-  });
-}
-/** In de app staat de versie van de app ernaast. Gekleurd: er staat een nieuwere klaar. Een tik opent het blok App. */
-function toonAppVersie() {
-  let i = null;
-  try { i = JSON.parse(window.EigenPhone?.info() ?? "null"); } catch { /* geen of een oudere app */ }
-  if (!i?.version) return;
-  appVersie = i.version;
-  const klaar = i.updates?.status?.available;
-  $$("[data-appversie]").forEach((el) => {
-    el.hidden = false;
-    el.classList.toggle("nieuw", !!klaar);
-    el.innerHTML = `<span>App</span> <b>${esc(i.version)}</b>`;
-    el.title = `De app op deze telefoon is versie ${i.version}.${klaar ? ` Versie ${klaar} staat klaar.` : ""}`;
-  });
-}
-$$("button[data-appversie]").forEach((b) => (b.onclick = () => {
-  phoneFold.open = "App";
-  if (location.hash === "#instellingen/telefoon") renderPhone(); else location.hash = "instellingen/telefoon";
-}));
+// ───────────── Versie van de cloud en van de app (features/bijwerken.js) ─────────────
 let snelKijken;
 const kijkVersie = async () => {
   if (document.hidden) return;
   const i = await fetch("/api/login/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (i) toonVersie(i.version); else toonAppVersie();
+  features.bijwerken.versie(i?.version);
   clearTimeout(snelKijken);
   if (features.bijwerken.cloud(i)) snelKijken = setTimeout(kijkVersie, 5000);
 };
 setInterval(kijkVersie, 60_000);
 document.addEventListener("visibilitychange", kijkVersie);
-$$("button[data-versie]").forEach((b) => (b.onclick = () => {
-  if (versieNu !== versieGeladen) return location.reload();
+// Een tik op de versie: in de app het blok App, anders waar de software van je cloud staat.
+$$("button[data-versies]").forEach((b) => (b.onclick = () => {
+  if (phone) { phoneFold.open = "App"; location.hash = "instellingen/telefoon"; return; }
   if ($('[data-tab="nodes"]').hidden) { location.hash = isOwner() ? "instellingen/gezondheid" : "instellingen"; return; }
   location.hash = "nodes";
   setTimeout(() => $("#software").scrollIntoView({ block: "start" }), 400);
@@ -138,7 +107,7 @@ async function showLogin() {
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
-  toonVersie(info.version);
+  features.bijwerken.versie(info.version);
   $("#passkeyLogin").hidden = !passkeySupported();
   $("#telefoonLogin").hidden = !info.telefoon || !!window.EigenPhone; // in de app zelf heb je geen ander scherm
   $("#loginUser").hidden = !info.multiUser;
@@ -152,7 +121,7 @@ window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" &
 let booted = false;
 async function boot() {
   let r;
-  try { r = await api("/api/me"); me = r.user; toonVersie(r.version); kijkVersie(); } catch { return showLogin(); }
+  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch { return showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
@@ -245,6 +214,7 @@ function switchTab(target) {
   }
   features.verversen.open(tab);
   if (tab === "instellingen") showSettings(sub || "meer");
+  features.bovenbalk.open(tab);
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#belKnop").classList.toggle("active", tab === "meldingen");
   $("#assistentKnop").classList.toggle("active", tab === "assistent");
@@ -1076,10 +1046,10 @@ function renderMeer() {
   const sec = (id, label, sub) => (has(id) ? row(label, { href: `#instellingen/${id}`, sub, icon: SEC_ICON[id] }) : "");
   let status = "";
   if (owner) {
-    const sm = healthData?.summary;
+    const sm = healthData?.summary, mis = (healthData?.checks ?? []).filter((c) => c.status === "fail" || c.status === "warn").map((c) => c.title);
     const cls = !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok";
     const text = !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? watErIs(sm) : "Alles werkt goed";
-    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>Mail, agenda, foto's, bestanden, back-ups en servers</small></span>${icoon("rechts", "chev")}</a>`;
+    status = `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(text)}</b><small>${esc(mis.length && mis.length < 3 ? mis.join(", ") : "Mail, agenda, foto's, bestanden, back-ups en servers")}</small></span>${icoon("rechts", "chev")}</a>`;
   }
   let p = {};
   if (app) { try { p = JSON.parse(phone.info()) || {}; } catch { p = {}; } }
@@ -1694,7 +1664,7 @@ if (phone && typeof phone.openOnPhone === "function") {
 if (phone) {
   document.documentElement.classList.add("in-app");
   window.addEventListener("eigenphone", (e) => {
-    if (e.detail?.type === "updateStand") return; // de balk bovenaan (features/bijwerken.js)
+    if (e.detail?.type === "updateStand") return; // de strook onderin (features/bijwerken.js)
     if (e.detail?.type === "update") phoneUpdateMsg = e.detail.error ?? (e.detail.installing ? `Versie ${e.detail.installing} wordt opgehaald en geïnstalleerd…` : e.detail.available ? "" : "Je hebt de nieuwste versie.");
     if (!$("#phoneApp").closest(".settings-sec").hidden) renderPhone();
   });
@@ -1775,7 +1745,7 @@ function renderPhone() {
     </div>
     <div class="phone-block">
       <h3>App</h3>
-      <p>Versie van de app: <b>${esc(i.version)}</b>${versieNu ? `<br>Versie van je cloud: <b>${esc(versieNu)}</b>` : ""}</p>
+      <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
       ${sw("updates", i.updates.on, "Automatisch bijwerken", "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.")}
       ${i.updates.on ? `<div class="phone-sub">
