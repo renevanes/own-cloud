@@ -54,5 +54,9 @@
  "aanbieder antwoordt {0}": "provider answers {0}",
  "Vergeten server {0} bij {1} verwijderd (kosten)": "Forgotten server {0} at {1} removed (costs)",
  "Opruimen bij {0} mislukt: {1}": "Cleaning up at {0} failed: {1}",
- "Een opslagplaats wordt niet meer gebruikt": "A storage location is no longer used"
+ "Een opslagplaats wordt niet meer gebruikt": "A storage location is no longer used",
+ "Deze server kan nu niet de hoofdcloud worden": "This server can't become the main cloud right now",
+ "Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.": "Your servers are still busy with something. Try again in a few minutes.",
+ "{0} wordt de hoofdcloud": "{0} is becoming the main cloud",
+ "De reserve was nog niet helemaal bij. Er is niets veranderd; probeer het zo nog eens.": "The standby wasn't fully up to date yet. Nothing has changed; try again shortly."
 }

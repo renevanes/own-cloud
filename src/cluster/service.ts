@@ -105,8 +105,7 @@ export class ClusterService {
         setLease: (u) => setLease(db, u),
         ensureSequence: (s) => ensureSequence(db, s),
       };
-      const caddy = caddyfile(this.cfg);
-      if (caddy) fs.writeFileSync(path.join(this.dataDir, "Caddyfile"), caddy, { mode: 0o600 });
+      this.schrijfCaddy();
     }
 
     this.raft = new RaftNode(this.self, this.keys.cluster, path.join(this.dataDir, "cluster-state.json"), log, {
@@ -125,6 +124,32 @@ export class ClusterService {
     setInterval(() => void this.loop(), 1000);
     if (this.cfg.joinToken) void this.joinLoop();
     if (this.db) setTimeout(() => this.scanMissingBlobs(), 2000);
+  }
+
+  /**
+   * De webserver kent de andere dataservers, zodat elke server zijn eigen certificaat kan ophalen (zie `caddyfile`). Hij
+   * herlaadt vanzelf als het bestand verandert. Wie er even niet is, blijft staan: dat is precies wanneer je dit nodig hebt.
+   */
+  private schrijfCaddy() {
+    const andere = (this.raft?.members ?? this.cfg.seeds).filter((m) => m.kind === "data" && m.id !== this.self.id)
+      .map((m) => /^https?:\/\/(\d+(?:\.\d+){3})(?::\d+)?$/.exec(m.apiUrl ?? "")?.[1]).filter((ip): ip is string => !!ip).sort();
+    const nieuw = caddyfile(this.cfg, andere), bestand = path.join(this.dataDir, "Caddyfile");
+    if (!nieuw || (fs.existsSync(bestand) && fs.readFileSync(bestand, "utf8") === nieuw)) return;
+    fs.writeFileSync(bestand, nieuw, { mode: 0o600 });
+  }
+
+  /** Een andere dataserver de hoofdcloud maken. Die neemt pas over als hij alles heeft; tot dan verandert er niets. */
+  maakHoofd(nodeId: string) {
+    const n = this.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === nodeId);
+    if (!n) throw new Error("Deze server kan nu niet de hoofdcloud worden");
+    if (n.id === this.self.id) return { ok: true };
+    if (this.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) throw new Error("Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.");
+    this.event("transfer", `${place(n)} wordt de hoofdcloud`);
+    // Pas na het antwoord: tijdens de overdracht mag deze server niets meer opslaan, ook niet dat het verzoek gelukt is.
+    setTimeout(() => void this.raft.transferTo(n.id).catch(() => false).then((gelukt) => {
+      if (!gelukt && this.raft.isLeader()) this.event("transfer", "De reserve was nog niet helemaal bij. Er is niets veranderd; probeer het zo nog eens.", "warn");
+    }).catch((e) => console.error("wisselen:", (e as Error).message)), 1000);
+    return { ok: true };
   }
 
   private wireRuntime() {
@@ -292,6 +317,7 @@ export class ClusterService {
     try {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.applyAdminConfig().catch((e) => console.error("config:", e.message));
+        if (this.due("caddy", 10_000)) this.schrijfCaddy();
         await this.flushSpool().catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
         else await this.fetchSome();
@@ -1197,12 +1223,14 @@ export class ClusterService {
 
   private async cleanupZombies() {
     const known = perServer(this.nodes("1=1"));
+    // Ook op naam: schrijft een aanbieder het nummer van een server een keer anders, dan is hij nog steeds van ons.
+    const levend = new Set(this.nodes("1=1").filter((n) => !dood(n)).map((n) => n.id));
     for (const name of Object.keys(this.cfg.providers)) {
       try {
         const p = this.provider(name);
         for (const s of await p.list(this.cfg.cluster)) {
           const n = known.get(s.serverId);
-          if (n && !dood(n)) continue;
+          if ((n && !dood(n)) || levend.has(s.nodeId)) continue;
           const age = n ? Date.now() - n.updated : Infinity;
           const pendingRow = this.db!.prepare("SELECT updated FROM nodes WHERE id = ? AND status = 'provisioning'").get(s.nodeId) as { updated: number } | undefined;
           if (pendingRow && Date.now() - pendingRow.updated < 30 * 60_000) continue;

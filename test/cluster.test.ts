@@ -312,6 +312,20 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     }, 60_000, 1000);
   });
 
+  await t.test("10c. wisselen: de reserve wordt de hoofdcloud, en de oude de reserve", async () => {
+    const oud = await findLeader(h, token);
+    const hoofd = (nodeId: string) => api(oud.api_url, "/api/cluster/hoofd", { method: "POST", token, body: { nodeId } });
+    const nodes = (await api(oud.api_url, "/api/cluster/status", { token })).json.nodes as { id: string; kind: string; status: string }[];
+    const reserve = nodes.find((n) => n.kind === "data" && n.status === "ready" && n.id !== oud.id)!;
+    assert.equal((await hoofd(nodes.find((n) => n.kind === "witness" && n.status === "ready")!.id)).status, 409, "een getuige heeft geen gegevens");
+    await waitFor("wissel", async () => (await hoofd(reserve.id)).status === 200, 60_000, 1000);
+    await waitFor("de reserve leidt", async () => (await findLeader(h, token)).id === reserve.id, 30_000, 500);
+    await waitFor("beide nog klaar, en alles er", async () => {
+      const r = await api(oud.api_url, `/api/events?from=${start - 864e5}&to=${start + 864e5}`, { token }).catch(() => null);
+      return r?.status === 200 && r.json.some((e: { title: string }) => e.title === "Na verhuizing");
+    }, 20_000);
+  });
+
   await t.test("11. slapen: alles weggeschreven, alle servers weg, manifest 'asleep'", async () => {
     const leader = await findLeader(h, token);
     const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "sleep" } });

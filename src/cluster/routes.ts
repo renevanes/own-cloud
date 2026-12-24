@@ -98,6 +98,12 @@ export function clusterRoutes(app: FastifyInstance) {
     return { id: createJob(svc, type, params) };
   });
 
+  /** Wisselen: een reserve de hoofdcloud maken. */
+  app.post<{ Body: { nodeId?: string } }>("/api/cluster/hoofd", async (req, reply) => {
+    if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
+    try { return svc.maakHoofd(String(req.body?.nodeId ?? "")); } catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
+  });
+
   app.put<{ Body: Record<string, unknown> }>("/api/cluster/policy", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
     const allowed = ["minDataNodes", "witnesses", "autoHeal", "autoReplaceAfterMin", "placement", "snapshotEveryHours", "retentionDays", "drillEveryDays"];

@@ -104,7 +104,6 @@
  "Acties": "Actions",
  "Slaapt": "Asleep",
  "Wakker": "Awake",
- "Leider:": "Leader:",
  "{0}{1} / maand": "{0}{1} / month",
  "{0} bestanden wachten op upload": "{0} files waiting to upload",
  "Oudste upload: {0}": "Oldest upload: {0}",
@@ -112,8 +111,6 @@
  "Volledig herstel {0}{1}": "Full restore {0}{1}",
  "{0}: {1} bestanden gecontroleerd, {2} ontbreken, {3} beschadigd · {4} ms": "{0}: {1} files checked, {2} missing, {3} damaged · {4} ms",
  "Witness · beslist mee bij storingen": "Witness · has a vote during outages",
- "Dataserver · leidt nu": "Data server · leading now",
- "Dataserver · houdt alles bij": "Data server · keeps everything",
  "{0} per maand ·": "{0} per month ·",
  "nu (deze server)": "now (this server)",
  "· {0} wijzigingen achter": "· {0} changes behind",
@@ -431,5 +428,10 @@
  "1 bestand": "1 file",
  "{0} bestanden": "{0} files",
  "Wachtwoord, telefoon, passkeys, tweede stap": "Password, phone, passkeys, second step",
- "Versie {0} wordt opgehaald en geïnstalleerd…": "Downloading and installing version {0}…"
+ "Versie {0} wordt opgehaald en geïnstalleerd…": "Downloading and installing version {0}…",
+ "Hoofdcloud:": "Main cloud:",
+ "Hoofdcloud": "Main cloud",
+ "Reserve · houdt alles bij en neemt het over bij een storing": "Standby · keeps everything up to date and takes over if there's an outage",
+ "Hoofdcloud maken": "Make main cloud",
+ "{0} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.": "Make {0} the main cloud?\n\nYour cloud will be unavailable for a few seconds. The current main cloud becomes the standby."
 }
