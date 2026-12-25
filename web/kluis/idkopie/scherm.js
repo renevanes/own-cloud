@@ -4,6 +4,7 @@
  */
 import { stam } from "../stam/scherm.js";
 import { naamVan } from "../stam/schema.js";
+import { daarna } from "./daarna.js";
 import { NAMEN, pasfoto, soortVan, vlak, voorstellen } from "./velden.js";
 
 const MAX_BLADEN = 4, DOELEN = ["Hotel of vakantiehuis", "Huur van een woning", "Nieuwe werkgever", "Huur van een auto", "Telefoonabonnement"];
@@ -16,7 +17,7 @@ function maak(k) {
     const docs = stam(k, "identiteit").map((d) => ({ d, fotos: k.items().filter((f) => f.bij === d.id && f.kant).sort((a, b) => (a.kant === "achter") - (b.kant === "achter")) })).filter((x) => x.fotos.length);
     main.innerHTML = `${kop("Kopie van ID-bewijs")}<p class="muted">Maak onleesbaar wat een ander niet nodig heeft, en zet erop voor wie de kopie is.</p><ul class="lijst">${docs.slice(0, 5).map(({ d, fotos }) => `<li><button type="button" class="regel" data-doc="${d.id}"><span class="tegel">${icoon("kaartje")}</span><span><b>${esc(naamVan(d, k.item))}</b><small>${fotos.length === 1 ? "1 foto in je kluis" : `${fotos.length} foto’s in je kluis`}</small></span></button></li>`).join("")}
       ${k.inApp ? `<li><button type="button" class="regel" id="camera"><span class="tegel">${icoon("camera")}</span><span><b>Foto maken</b></span></button></li>` : ""}<li><button type="button" class="regel" id="kiesfoto"><span class="tegel">${icoon("foto")}</span><span><b>Foto’s of pdf kiezen</b><small>Voorkant en achterkant samen kan ook</small></span></button></li></ul><p class="fout" id="zeg" role="status">${esc(fout)}</p>`;
-    $("#terug").onclick = () => k.naar(""); const kies = async (o) => { const f = await k.kiesBestand(o); if (f.length) laad(f, ""); };
+    $("#terug").onclick = () => k.naar(daarna.af()); const kies = async (o) => { const f = await k.kiesBestand(o); if (f.length) laad(f, ""); };
     if ($("#camera")) $("#camera").onclick = () => kies({ soorten: "image/*", camera: true }); $("#kiesfoto").onclick = () => kies({ soorten: "image/*,application/pdf", meer: true });
     main.querySelectorAll("[data-doc]").forEach((b) => (b.onclick = async () => { const { d, fotos } = docs.find((x) => x.d.id === b.dataset.doc); $("#zeg").textContent = "Openen…"; try { laad(await Promise.all(fotos.map((f) => k.haal(f))), d.velden.documentsoort, fotos.map((f) => f.kant)); } catch (err) { begin(err.message); } }));
   }
@@ -37,7 +38,7 @@ function maak(k) {
         } catch (err) { if (mijn !== ronde) return; b.gemist = true; }
         if (mijn !== ronde) return; const p = $("progress"); if (p) p.value = 5 + (++klaar / bladen.length) * 95;
       }
-      lezer.klaar(); werk = { bladen, nu: 0, voor: "", doel: "", merk: "" }; naar("blad");
+      lezer.klaar(); werk = { bladen, nu: 0, voor: daarna.nu()?.voor ?? "", doel: daarna.nu()?.doel ?? "", merk: "" }; naar("blad");
     } catch (err) { if (mijn === ronde) { leeg(); begin(err.message); } }
   }
   async function uitPdf(f) {
@@ -86,8 +87,8 @@ function maak(k) {
     if (!werk?.merk) return naar(); const w = werk, { maakPdf, tekenKopie } = await import("./maken.js"), doeken = w.bladen.map((b) => tekenKopie(b.doek, b.vlakken, w.merk)), bestand = `ID-kopie ${w.voor}`.replace(/[\\/:*?"<>|]/g, " ");
     main.innerHTML = `${kop("Zo ziet de kopie eruit")}<div class="vel kopie"></div><p class="fout" id="zeg" role="status"></p><div class="onder"><button type="button" id="buiten">${k.inApp ? "Op deze telefoon" : "Downloaden"}</button><button type="button" class="primary" id="bewaar">In je kluis</button></div>`; $(".kopie").append(...doeken); $("#terug").onclick = () => naar("voor");
     $("#buiten").onclick = async () => { try { if (await k.bewaarBuiten(`${bestand}.pdf`, await maakPdf(doeken))) $("#zeg").textContent = "Bewaard. Je kunt hem nu versturen."; } catch (err) { $("#zeg").textContent = err.message; } };
-    $("#bewaar").onclick = async (e) => { e.currentTarget.disabled = true; try { await k.bewaarBestand(await maakPdf(doeken), `${bestand}.pdf`); leeg(); k.naar(""); } catch (err) { if ($("#zeg")) { $("#zeg").textContent = err.message; $("#bewaar").disabled = false; } } };
+    $("#bewaar").onclick = async (e) => { e.currentTarget.disabled = true; try { const i = await k.bewaarBestand(await maakPdf(doeken), `${bestand}.pdf`); leeg(); k.naar(daarna.af(i)); } catch (err) { if ($("#zeg")) { $("#zeg").textContent = err.message; $("#bewaar").disabled = false; } } };
   }
-  return { toon: ([a]) => (a === "blad" ? blad() : a === "voor" ? voor() : a === "klaar" ? klaar() : begin()), weg: () => { lezer?.klaar(); }, dicht: leeg };
+  return { toon: ([a]) => (a === "blad" ? blad() : a === "voor" ? voor() : a === "klaar" ? klaar() : begin()), weg: () => { lezer?.klaar(); }, dicht() { daarna.af(); leeg(); } };
 }
 export const deel = { id: "id-kopie", naam: "ID-kopie", icoon: "kaartje", onderdeel: "id-kopie", maak };
