@@ -46,17 +46,25 @@ async function vraag(kop: Record<string, string>, naam: string, url: string, bod
   const t = performance.now(), r = await fetch(adres + url, { method: body ? "POST" : "GET", headers: { ...kop, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); await r.arrayBuffer();
   if (!r.ok) fouten.push(`${naam}: ${r.status}`); else (tijden.get(naam) ?? tijden.set(naam, []).get(naam)!).push(performance.now() - t);
 }
+/** Eerst één vraag tegelijk: wat kost elke vraag op zich? */
+const vragen = (id: number, n: number): [string, string, unknown?][] => [["is er iets nieuws", "/api/stand"], ["mail", "/api/mail/messages?folder=inbox"], ["agenda (maand)", `/api/events?from=${nu - 15 * DAG}&to=${nu + 15 * DAG}`], ["team vandaag", "/api/team"],
+  ["taken op mijn naam", "/api/taken?voor=mij"], ["moment zoeken met acht mensen", `/api/agenda/samen/momenten?mensen=${ids.filter((x) => x !== id).slice(n % 40, (n % 40) + 8).join()}&van=${nu}&tot=${nu + 14 * DAG}&duur=60`], ["mededelingen", "/api/team/mededelingen"],
+  ["afspraak maken", "/api/events", { title: "Nieuw", start: nu + DAG, end: nu + DAG + 3600e3 }], ["zoeken", "/api/zoeken?q=afspraak"]];
+function toon(kop: string): number {
+  let traag = 0; console.log(`\n${kop}`);
+  for (const [naam, t] of [...tijden].sort()) { t.sort((a, b) => a - b); const p = (q: number) => t[Math.min(t.length - 1, Math.floor(t.length * q))]; traag = Math.max(traag, p(0.95)); console.log(`${naam.padEnd(32)} ${String(t.length).padStart(5)}x  helft ${p(0.5).toFixed(0).padStart(5)} ms  95% ${p(0.95).toFixed(0).padStart(5)} ms`); }
+  tijden.clear(); return traag;
+}
+for (let i = 0; i < 6; i++) for (const [naam, url, body] of vragen(ids[i + 1], i)) await vraag({ authorization: `Bearer ${createToken(getUser(ids[i + 1])!)}` }, naam, url, body);
+toon("Eén tegelijk");
 const eind = Date.now() + seconden * 1000, wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Iemand die flink doorwerkt: elke seconde iets anders openen, terwijl de app op de achtergrond vraagt of er iets nieuws is. */
 await Promise.all(ids.map(async (id, n) => {
-  const kop = { authorization: `Bearer ${createToken(getUser(id)!)}` }, collegas = ids.filter((x) => x !== id).slice(n % 40, (n % 40) + 8).join();
-  const doe: [string, string, unknown?][] = [["is er iets nieuws", "/api/stand"], ["mail", "/api/mail/messages?folder=inbox"], ["agenda (maand)", `/api/events?from=${nu - 15 * DAG}&to=${nu + 15 * DAG}`], ["team vandaag", "/api/team"],
-    ["taken op mijn naam", "/api/taken?voor=mij"], ["moment zoeken met acht mensen", `/api/agenda/samen/momenten?mensen=${collegas}&van=${nu}&tot=${nu + 14 * DAG}&duur=60`], ["mededelingen", "/api/team/mededelingen"], ["afspraak maken", "/api/events", { title: "Nieuw", start: nu + DAG, end: nu + DAG + 3600e3 }], ["zoeken", "/api/zoeken?q=afspraak"]];
+  const kop = { authorization: `Bearer ${createToken(getUser(id)!)}` }, doe = vragen(id, n);
   await wacht(n * (1000 / ids.length));
   for (let i = n; Date.now() < eind; i++) { const [naam, url, body] = doe[i % doe.length], t = Date.now(); await vraag(kop, naam, url, body); await wacht(Math.max(0, 1000 - (Date.now() - t))); }
 }));
-let traag = 0;
-for (const [naam, t] of [...tijden].sort()) { t.sort((a, b) => a - b); const p = (q: number) => t[Math.min(t.length - 1, Math.floor(t.length * q))]; traag = Math.max(traag, p(0.95)); console.log(`${naam.padEnd(32)} ${String(t.length).padStart(5)}x  helft ${p(0.5).toFixed(0).padStart(5)} ms  95% ${p(0.95).toFixed(0).padStart(5)} ms`); }
+const traag = toon("Iedereen tegelijk");
 await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true });
 if (fouten.length) console.error(`Mislukt: ${[...new Set(fouten)].join(", ")}`);
 if (fouten.length || traag > GRENS) { console.error("Niet goed genoeg."); process.exit(1); }
