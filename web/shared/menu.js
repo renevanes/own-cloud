@@ -45,6 +45,7 @@ export const MENU = {
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
+    { sec: "automatisch", naam: "Automatisch", sub: "Als dit gebeurt, doe dan dat", icoon: "herhaal" },
     { sec: "verbinden", naam: "Koppelen en uitbreiden", sub: "Andere diensten en programma's", icoon: "stekker" },
     { sec: "bewaren", naam: "Opslag en gegevens", sub: "Opruimen, terughalen en meenemen", icoon: "opslag" },
     { sec: "overstap", naam: "Overstappen", sub: "Alles van Google of een ander hierheen", icoon: "verhuis" },
