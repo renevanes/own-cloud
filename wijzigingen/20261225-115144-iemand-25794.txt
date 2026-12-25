@@ -1,3 +1,0 @@
-Maak van een notitie een afvinklijstje: plak je boodschappen, vink af, en laat het lijstje elke dag, week of maand vanzelf weer opengaan. Je kunt er ook een herinnering van maken.
-Je agenda kan nu ook als lijst van de komende twee weken, en in de maand staan de weeknummers.
-Zeg je tegen de assistent 'onthoud dat ik geen vlees eet', dan weet hij dat de volgende keer nog. Je kunt het altijd weer laten vergeten.
