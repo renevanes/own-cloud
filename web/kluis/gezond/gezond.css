@@ -1,4 +1,5 @@
 /* Check-in, CPAP en Slaappraat in de kluis. */
+body { grid-template-columns: minmax(0, 1fr); } dialog form { grid-template-columns: minmax(0, 1fr); }
 .gz { display: grid; gap: 12px; align-content: start; }
 .gz-kaart { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
 .gz-kaart h2 { margin: 0; font-size: 17px; } .gz-kaart p { margin: 0; }
@@ -17,3 +18,4 @@
 .gz-check { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); }
 .gz-nacht { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 24px; background: #000; color: #6d7471; text-align: center; } .gz-nacht p { margin: 0; } .gz-nacht button { background: #151918; color: #8d9692; }
 .gz-klok { font-size: 64px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; } .gz-meter { width: 160px; height: 4px; border-radius: 2px; background: #1c211f; overflow: hidden; } .gz-meter i { display: block; height: 100%; width: 0; background: #4d6f61; }
+.icoonknop.danger { background: none; }

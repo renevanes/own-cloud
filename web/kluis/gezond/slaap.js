@@ -12,7 +12,7 @@ const HZ = 16_000, MAX_UREN = 12, MAX_GELUID = 45 * 60_000, DAG = 864e5;
 function maak(k) {
   const { main, $, esc, knop, icoon } = k, opslag = vast(k, "slaappraat", "Slaappraat: instellingen", { gevoelig: 2, bewaar: 14 });
   const nachten = () => k.items().filter((i) => i.soort === "slaappraat" && i.wat === "nacht").sort((a, b) => b.begin - a.begin), inhoud = ({ id, versie, delen, weg, ...over }) => over;
-  const naam = (n) => { const d = new Date(n.begin - 6 * 36e5); return `Nacht van ${d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}`; }, stukjes = (n) => Object.entries(n.stukjes).map(([t, s]) => ({ t: Number(t), ...s })).sort((a, b) => a.t - b.t);
+  const naam = (n) => { const d = new Date(n.begin - 6 * 36e5); return `Nacht van ${d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" })}`; }, stukjes = (n) => Object.entries(n.stukjes).map(([t, s]) => ({ t: Number(t), ...s })).sort((a, b) => a.t - b.t);
   let bezig = null, bericht = "", speler = null; const geluid = new Map();
 
   // ───────── Luisteren ─────────
