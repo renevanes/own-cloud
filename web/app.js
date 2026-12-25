@@ -196,12 +196,12 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
-const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "nodes", "instellingen", "zoeken", "assistent", "deel"];
+const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "thuis", "nodes", "instellingen", "zoeken", "assistent", "deel"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
-  if (tab === "meldingen" || tab === "deel") sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  if (["meldingen", "thuis", "deel"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
@@ -224,7 +224,7 @@ function switchTab(target) {
   if (tab === "zoeken") features.zoeken.show();
   if (tab === "deel") return features.uitbreidingen.show(sub);
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
-  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent"].includes(tab)) return features[tab].show(sub);
+  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "thuis"].includes(tab)) return features[tab].show(sub);
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
 // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).

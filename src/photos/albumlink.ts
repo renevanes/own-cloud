@@ -22,6 +22,7 @@ import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink,
 import { beeld, schoneVideo, type FotoRij } from "./beeld.js";
 import { fotoBlocked } from "./bewerken.js";
 import { sendFileRange } from "./routes.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 const PER_PAGINA = 120;
 interface LinkRow extends Slot { user_id: number; album_id: number; created: number; opened: number; last_opened: number | null }
@@ -51,7 +52,7 @@ function beheer(app: FastifyInstance) {
   }));
   /** Het antwoord bevat de link één keer; daarna is hij nergens meer op te vragen (zie ook operations.ts). */
   app.post<Vraag>("/api/albums/:id/links", { schema: { body: linkVraag } }, async (req) => {
-    const album = mijn(req), l = nieuweLink(uid(req), req.body);
+    const album = mijn(req); const l = nieuweLink(uid(req), req.body); magDelen(uid(req), `album:${album}`, db.prepare("SELECT name FROM albums WHERE id=?").pluck().get(album) as string);
     db.prepare("INSERT INTO album_links (id, user_id, album_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), album, l.hash, l.wachtwoord, l.created, l.expires);
     return { id: l.id, url: `${publicBase(req)}/d/album/${l.token}`, verloopt: l.expires };
   });

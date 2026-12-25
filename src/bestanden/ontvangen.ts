@@ -23,6 +23,7 @@ import { getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
 import { esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
 import { addFile, blocked, childByName, cleanName, createFolder, fail, getFile, uploadDir, type FileRow } from "./store.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export const ONTVANG_FEATURE = "ontvangen-v1";
 const GB = 1e9, RUIMTE = [1, 5, 20], MAX_AANTAL = 1000;
@@ -50,7 +51,7 @@ export function ontvangRoutes(app: FastifyInstance) {
   }));
   /** Het antwoord bevat de link één keer; daarna is hij nergens meer op te vragen (zie ook operations.ts). */
   app.post<Vraag>("/api/bestanden/:id/ontvangen", { schema: { body: object({ dagen: linkVraag.properties.dagen, gb: integer(1, RUIMTE.at(-1)!) }) } }, async (req) => {
-    const f = mijn(req), l = nieuweLink(uid(req), { dagen: req.body.dagen });
+    const f = mijn(req); const l = nieuweLink(uid(req), { dagen: req.body.dagen }); magDelen(uid(req), `ontvangen:${f.id}`, f.name);
     db.prepare("INSERT INTO ontvang_links (id, user_id, file_id, token_hash, created, expires, max_bytes) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.created, l.expires, (req.body.gb ?? RUIMTE[1]) * GB);
     return { id: l.id, url: `${publicBase(req)}/d/ontvang/${l.token}`, verloopt: l.expires };
   });

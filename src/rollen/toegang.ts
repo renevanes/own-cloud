@@ -9,6 +9,7 @@ import { integer, object } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
+import { ontkoppel, schermen } from "../gezin/keuken.js";
 import { openVoorNabestaanden, opId, stop as stopNabestaande } from "../nabestaanden/index.js";
 import { delingId, delingenVan, uitGroep } from "../groepen/delen.js";
 import { alleGroepen, groepenVan, ledenVan } from "../groepen/index.js";
@@ -30,6 +31,7 @@ export function overzicht(nu = Date.now()) {
   const links = [
     ...Object.entries(LINKS).flatMap(([soort, tabel]) => (db.prepare(`SELECT id, user_id, expires FROM ${tabel} WHERE expires > ? ORDER BY expires`).all(nu) as { id: string; user_id: number; expires: number }[]).map((l) => ({ soort, id: l.id, van: naam(l.user_id), tot: l.expires as number | null }))),
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
+    ...schermen().map((s) => ({ soort: "keuken", id: s.id, van: naam(s.user_id), tot: null })),
     ...openVoorNabestaanden(nu).map((n) => ({ soort: "nabestaande", id: n.id, van: naam(n.user_id), tot: n.tot })),
   ];
   return {
@@ -73,6 +75,7 @@ export function toegangRoutes(app: FastifyInstance) {
     const { soort, id } = req.params, me = uid(req);
     let van: number | undefined, detail = soort;
     if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; } }
+    else if (soort === "keuken") van = ontkoppel(id)?.door;
     else if (soort === "nabestaande") { const n = opId(id); if (n?.vanaf) { stopNabestaande(n); van = n.user_id; } }
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }

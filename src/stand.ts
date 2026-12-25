@@ -29,9 +29,12 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
+  ...["boodschappen", "boodschap_eerder", "recepten", "weekmenu", "klusjes", "klus_gedaan", "zakgeld", "zakgeld_vast", "prikbord", "gezin_gegevens"].map((t): [string, string, string] => [t, "'thuis'", EIGENAAR]), // van de groep
+  ["kind_vragen", "'thuis'", EIGENAAR, "groep_id FROM groep_leden WHERE user_id = {rij}.user_id"], ["kinderen", "'thuis'", EIGENAAR],
+  ["groep_leden", "'thuis'", "{rij}.groep_id"],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
+const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "thuis"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 
@@ -53,6 +56,7 @@ function installeer() {
 /** Van wie deze persoon in dit onderdeel iets ziet: zichzelf, wie iets met hem deelt, en de postvakken waar hij in mag. */
 function wieTellen(onderdeel: Onderdeel, ik: number): number[] {
   if (onderdeel === "mail") return [ik, ...db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(ik) as number[]];
+  if (onderdeel === "thuis") return [ik, ...db.prepare("SELECT groep_id FROM groep_leden WHERE user_id = ?").pluck().all(ik) as number[]];
   const soort = GEDEELD[onderdeel];
   return soort ? [ik, ...db.prepare("SELECT DISTINCT owner_id FROM resource_shares WHERE kind = ? AND member_id = ? AND status = 'accepted'").pluck().all(soort, ik) as number[]] : [ik];
 }

@@ -54,6 +54,14 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  // Gezin: van de gezinnen waar je in zit. Wat alleen voor ouders is, krijgt alleen een ouder mee, en een kind alleen het eigen zakgeld.
+  familyGroceries: "SELECT b.user_id AS gezin,b.naam,b.aantal,b.gang,b.af FROM boodschappen b JOIN groep_leden l ON l.groep_id=b.user_id WHERE l.user_id=?",
+  familyRecipes: "SELECT r.* FROM recepten r JOIN groep_leden l ON l.groep_id=r.user_id WHERE l.user_id=?",
+  familyMeals: "SELECT w.* FROM weekmenu w JOIN groep_leden l ON l.groep_id=w.user_id WHERE l.user_id=?",
+  familyChores: "SELECT k.* FROM klusjes k JOIN groep_leden l ON l.groep_id=k.user_id WHERE l.user_id=?",
+  pocketMoney: "SELECT z.* FROM zakgeld z JOIN groep_leden l ON l.groep_id=z.user_id WHERE l.user_id=? AND (l.beheer=1 OR z.wie=l.user_id)",
+  familyBoard: "SELECT p.* FROM prikbord p JOIN groep_leden l ON l.groep_id=p.user_id WHERE l.user_id=?",
+  familyDetails: "SELECT g.* FROM gezin_gegevens g JOIN groep_leden l ON l.groep_id=g.user_id WHERE l.user_id=? AND (l.beheer=1 OR g.ouders=0)",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",

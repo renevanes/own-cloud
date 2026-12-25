@@ -86,5 +86,7 @@
  "eigen postvak": "own mailbox",
  "{0} maakte de groep {1}": "{0} created the group {1}",
  "{0} wijzigde wie in de groep {1} zit": "{0} changed who is in the group {1}",
- "{0} verwijderde de groep {1}": "{0} deleted the group {1}"
+ "{0} verwijderde de groep {1}": "{0} deleted the group {1}",
+ "een keukenscherm": "a kitchen screen",
+ "{0} koppelde een keukenscherm aan {1}": "{0} linked a kitchen screen to {1}"
 }

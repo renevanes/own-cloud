@@ -702,11 +702,12 @@ export class ClusterService {
 
   referencedBlobs(): string[] {
     const db = this.db!;
+    const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path FROM mail_wacht" : ""; // een oudere leider of back-up heeft die nog niet
     const rows = db.prepare(`
       SELECT raw_path AS p FROM messages WHERE raw_path IS NOT NULL
       UNION ALL SELECT path FROM attachments
       UNION ALL SELECT path FROM photos UNION ALL SELECT thumb_path FROM photos WHERE thumb_path IS NOT NULL
-      UNION ALL SELECT raw_path FROM mail_outbox UNION ALL SELECT path FROM import_chunks
+      UNION ALL SELECT raw_path FROM mail_outbox ${wacht} UNION ALL SELECT path FROM import_chunks
       UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM file_versions
       UNION ALL SELECT path FROM files WHERE path IS NOT NULL`).all() as { p: string }[];
     return rows.map((r) => r.p).filter((p) => p && !path.isAbsolute(p));
