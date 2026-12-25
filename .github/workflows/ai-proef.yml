@@ -5,7 +5,7 @@ name: AI-proef
 on:
   workflow_dispatch: {}
   pull_request:
-    paths: [motor/**, "!motor/fotozoeken.json", kern/ai-modellen.json, .github/workflows/ai-proef.yml]
+    paths: [motor/**, "!motor/fotozoeken.json", "!motor/uitschrijven.json", "!motor/*whisper*", "!motor/linux-*/whisper", "!motor/LEESMIJ.md", kern/ai-modellen.json, .github/workflows/ai-proef.yml]
 permissions:
   contents: read
 concurrency:

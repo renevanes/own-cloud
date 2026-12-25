@@ -2,7 +2,7 @@
 # Bouwt het spraakprogramma voor Gesprekken uitschrijven (src/persoonlijk/uitschrijven): whisper-cli van whisper.cpp, volledig
 # statisch, voor gewone servers (x86_64) en arm-servers, met zig. Overgenomen uit René Tools (tools/whisper-build.sh).
 # Gebruik: motor/bouw-whisper.sh        Vereist: pip install ziglang==0.17.1 ; cmake ; ninja ; git
-# Zet de uitkomst in motor/linux-x64/whisper en motor/linux-arm64/whisper en werkt motor/SHA256SUMS bij.
+# Zet de uitkomst in motor/linux-x64/whisper en motor/linux-arm64/whisper en werkt motor/whisper.sha256 bij.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ZIG_VERSION="0.17.1"   # dezelfde vaste versie als in bouw.sh
@@ -42,4 +42,4 @@ bouw() { # doel in motor/, zig-doel, vlaggen voor cmake
 ARCH="generic+v8_2a+dotprod+fullfp16"
 bouw linux-arm64 aarch64-linux-musl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_FLAGS="-mcpu=$ARCH" -DCMAKE_CXX_FLAGS="-mcpu=$ARCH"
 bouw linux-x64 x86_64-linux-musl -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
-cd "$HERE" && sha256sum jni/arm64-v8a/libllm.so linux-x64/llm linux-x64/whisper linux-arm64/whisper > SHA256SUMS && cat SHA256SUMS
+cd "$HERE" && sha256sum linux-x64/whisper linux-arm64/whisper > whisper.sha256 && cat whisper.sha256

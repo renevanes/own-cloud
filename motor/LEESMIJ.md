@@ -36,3 +36,12 @@ Voor tests: `EIGEN_AI_MOTOR` (ander programma) en `EIGEN_AI_BRON` (andere plek d
 foto's en op een server van 1 kern en 700 MB. Neem de kleine versie (`quantized`): de andere passen niet op 2 GB. Die kleine versie is
 zwak in Nederlands, daarom zet `src/photos/inhoud/woorden.ts` gewone woorden eerst om naar Engels. Een ander model krijgt een eigen
 `id`; de foto's worden dan vanzelf opnieuw bekeken.
+
+## Gesprekken uitschrijven
+
+`uitschrijven.json` zijn de spraakmodellen achter `src/persoonlijk/uitschrijven`: Whisper van OpenAI, omgezet voor
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT, dezelfde tekst als `licenties/llama.cpp.txt`). `bouw-whisper.sh` bouwt het programma
+daarvoor, `linux-x64/whisper` en `linux-arm64/whisper`, met de controlegetallen in `whisper.sha256`. Alleen de server gebruikt het; het gaat
+niet mee in de app. De workflow **Uitschrijf-proef** meet snelheid, geheugen en fouten met Nederlandse spraak.
+
+Voor tests: `EIGEN_SPRAAK_MOTOR` (ander programma).

@@ -42,7 +42,7 @@ export async function schrijfUit(o: { wav: string; model: string; taal: string; 
     try { os.setPriority(p.pid, 15); } catch { /* mag niet: dan zonder */ }
     try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
   }
-  p.stderr!.setEncoding("utf8").on("data", (s: string) => { const m = [...s.matchAll(/progress\s*=\s*(\d+)%/g)].at(-1); if (m) o.voortgang(Number(m[1]) / 100); });
+  p.stderr!.setEncoding("utf8").on("data", (s: string) => { const m = [...s.matchAll(/progress\s*=\s*(\d+)%/g)].at(-1); if (m) o.voortgang(Math.min(1, Number(m[1]) / 100)); });
   const klok = setTimeout(() => p.kill("SIGKILL"), 20 * 60_000 + o.duur * 25);
   try {
     const code = await new Promise<number | null>((klaar, fout) => { p.on("error", fout); p.on("close", klaar); });
