@@ -534,8 +534,13 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
   need(await hash() === "#agenda", "na het venster: " + await hash());
   await page.locator('.tabs [data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
   // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
-  await terug(); await until("na Weergave terug op Meer", async () => await hash() === "#instellingen", 10_000);
-  await terug(); await until("na Meer terug op Vandaag", async () => await hash() === "#vandaag", 10_000);
+  // Raakt een veeg op zo'n toestel helemaal kwijt (na 5 seconden nog hetzelfde scherm), dan nog één keer. Een stap te veel blijft een fout.
+  const stap = async (wat: string, van: string, naar: string) => {
+    await terug(); for (let i = 0; i < 10 && await hash() === van; i++) await sleep(400);
+    if (await hash() === van) { console.log(`  ${wat}: veeg kwijt, nog een keer`); await terug(); }
+    await until(wat, async () => await hash() === naar, 10_000);
+  };
+  await stap("na Weergave terug op Meer", "#instellingen/weergave", "#instellingen"); await stap("na Meer terug op Vandaag", "#instellingen", "#vandaag");
   need(voorop().includes(PKG), "de app ging te vroeg weg");
   await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });

@@ -21,11 +21,13 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { fsyncFile, reserveSpace } from "../work.js";
 
 export const APPBACKUPS_FEATURE = "appbackups-v1";
+FEATURES.push(APPBACKUPS_FEATURE); // hier en niet in de lijst zelf: daar botst elke nieuwe regel met die van een ander
 export const BEWAAR_DAGEN = 30;
 /** Hoe groot een deel is; het laatste is kleiner. De app gebruikt dezelfde maat (Bewaarplek.DEEL). */
 export const DEEL = 4 * 1024 ** 2;

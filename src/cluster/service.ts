@@ -1247,7 +1247,25 @@ export class ClusterService {
       }
     }
     await this.reportToDienst(checks).catch((e) => console.error("dienst-melding:", (e as Error).message));
+    if (this.due("gebruikscijfers", 6 * 3600e3)) await this.stuurCijfers().catch((e) => console.error("gebruikscijfers:", (e as Error).message));
     return checks;
+  }
+
+  /** Welke functies gebruikt worden, van wie dat zelf aanzette: één optelling per afgelopen maand (src/cijfers). */
+  private async stuurCijfers() {
+    const r = this.dienst(), { verstuurVerslag } = await import("../cijfers/index.js");
+    await verstuurVerslag(r && (async (v) => {
+      const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/gebruik`, { method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(v), headersTimeout: 15_000, bodyTimeout: 15_000 });
+      await res.body.dump(); return res.statusCode;
+    }));
+  }
+  /** Bij welke aanbieder deze cloud hoort, en met welke toegang. */
+  private dienst(): { url: string; orderId: string; token: string } | null {
+    const raw = this.getSetting("dienst_report");
+    if (!raw) return null;
+    let r: { url: string; orderId: string; token: string };
+    try { r = JSON.parse(raw); } catch { return null; }
+    return /^https?:\/\//.test(r.url ?? "") && /^[A-Za-z0-9_-]{4,64}$/.test(r.orderId ?? "") && /^[0-9a-f]{64}$/i.test(r.token ?? "") ? r : null;
   }
 
   /**
@@ -1255,11 +1273,8 @@ export class ClusterService {
    * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
    */
   async reportToDienst(checks: health.Check[]) {
-    const raw = this.getSetting("dienst_report");
-    if (!raw) return;
-    let r: { url: string; orderId: string; token: string };
-    try { r = JSON.parse(raw); } catch { return; }
-    if (!/^https?:\/\//.test(r.url ?? "") || !/^[A-Za-z0-9_-]{4,64}$/.test(r.orderId ?? "") || !/^[0-9a-f]{64}$/i.test(r.token ?? "")) return;
+    const r = this.dienst();
+    if (!r) return;
     const { countUsers, storageUsage } = await import("../users.js");
     let storageUsedBytes = 0;
     for (const u of storageUsage().values()) storageUsedBytes += u.total;
