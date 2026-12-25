@@ -7,6 +7,8 @@ import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
 import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
+import { NAAR_PDF } from "/shared/pdftekst.js";
+import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
@@ -89,6 +91,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
       <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
+        f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
@@ -99,6 +102,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         if (a === "share") return share(f);
         if (a === "versions") return versies(f);
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
+        if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
         if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }
@@ -162,6 +166,12 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
     } else if (f.soort === "text/plain" && f.grootte < 1e6) {
       try { const r = await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); }
       catch { failed("Dit bestand kon niet worden opgehaald."); }
+    } else if (LEESBAAR.test(f.naam) && f.grootte < 40e6) {
+      box.textContent = "Laden…";
+      try {
+        const r = await fetch(src); if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald."); const d = await leesDocument(await r.arrayBuffer(), f.naam); if (shown !== f) return;
+        box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild);
+      } catch (err) { failed(err.message); }
     } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
   }
 

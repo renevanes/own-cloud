@@ -90,7 +90,7 @@ test("migratie: alles van de bestaande cloud is van de eigenaar; oude sessie, wa
   // Oude sessie (token zonder gebruiker) = eigenaar
   const me = await call(owner, "GET", "/api/me");
   assert.equal(me.statusCode, 200);
-  assert.deepEqual(me.json().user, { id: 1, name: "Rene", address: "rene@vanes.test", owner: true, costs: true, logboek: true, gebruik: null, cijfers: false, onderdelen: [], uitbreidingen: [], uitbreidbaar: false, groepen: [], klant: false, sessionGeneration: 0, cloudInstance: me.json().user.cloudInstance });
+  assert.deepEqual(me.json().user, { id: 1, name: "Rene", address: "rene@vanes.test", owner: true, costs: true, logboek: true, gebruik: null, cijfers: false, onderdelen: [], uitbreidingen: [], uitbreidbaar: true, groepen: [], klant: false, sessionGeneration: 0, cloudInstance: me.json().user.cloudInstance });
   assert.match(me.json().user.cloudInstance, /^[0-9a-f]{32}$/);
   assert.equal((await call(owner, "GET", "/api/mail/messages?folder=inbox")).json()[0].subject, "Geheim van de eigenaar");
   // Inloggen met alleen het wachtwoord, zoals voorheen
