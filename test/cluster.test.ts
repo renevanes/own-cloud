@@ -125,7 +125,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     await new Promise((r) => setTimeout(r, 50));
     eventCreatedAt = Date.now();
     await new Promise((r) => setTimeout(r, 50));
-    const r = await api(follower.api_url, "/api/events", { method: "POST", token, body: { title: "Tandarts", start, end: start + 3600e3 } });
+    const r = await bevestigd(h, follower, "/api/events", token, { title: "Tandarts", start, end: start + 3600e3 });
     assert.equal(r.status, 200, r.text);
     // Semi-synchroon: na het antwoord staat het al op de volger
     const onFollower = readDb(nodeDirs(h)[follower.id], (db) => db.prepare("SELECT title FROM events WHERE title = 'Tandarts'").get());

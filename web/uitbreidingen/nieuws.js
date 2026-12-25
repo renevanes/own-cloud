@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { artikelTekst, taalVan, zinnenVan } from "/shared/leesartikel.js";
 import { chips, deelScherm, leeg } from "/shared/deelscherm.js";
 import { beeldVak } from "/shared/speler.js";
 import { voorlezer } from "/shared/voorlezen.js";
@@ -42,9 +43,7 @@ export function createNieuws(kit) {
     return `<form class="nieuws-erbij"><input name="url" placeholder="Adres van een andere site" aria-label="Adres van een andere site" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="primary">Volgen</button></form>
       <ul class="file-list">${b.deze.join("")}</ul>${b.knoppen}<div class="row-actions nieuws-onder"><button type="button" class="ghost" data-doe="opml">Lijst overnemen</button>${r.bronnen.length ? '<a class="btn ghost" href="/api/nieuws/opml" download="nieuws.opml">Lijst downloaden</a>' : ""}</div>`;
   }
-  const tekstVan = (b) => b.tekst.map((x) => (x.s === "h" ? `<h3>${esc(x.t)}</h3>` : `<p>${esc(x.t)}</p>`)).join("") || '<p class="muted">De site geeft hier alleen de titel.</p>';
-  /** Engels of Nederlands? De gewone woordjes verraden het. */
-  const taalVan = (b) => { const t = ` ${b.titel} ${b.tekst.map((x) => x.t).join(" ")} `.toLowerCase(), n = (r) => (t.match(r) ?? []).length; return n(/ (?:the|and|of|is|was|with) /g) > n(/ (?:de|het|een|en|van|met) /g) ? "en" : "nl"; };
+  const tekstVan = (b) => artikelTekst(esc, b.tekst) || '<p class="muted">De site geeft hier alleen de titel.</p>';
   const plek = () => st.items.findIndex((x) => x.id === st.deze?.id);
   async function bericht(id) {
     let b = await api(`/api/nieuws/${id}`);
@@ -81,9 +80,9 @@ export function createNieuws(kit) {
     /** De titel en dan de tekst. Nog een keer tikken pauzeert. */
     voor: () => {
       if (st.leest === st.deze.id && stem.bezig()) return stem.leest() ? stem.pauze() : stem.speel();
-      const b = st.deze, los = (t) => t.match(/[^.!?]+[.!?]*["”']?\s*/g) ?? [t], knop = (n) => { const k = $('[data-doe="voor"]'); if (k && st.deze?.id === b.id) k.innerHTML = `${icoon(n ? "pauze" : "voorlezen")}${n ? "Pauzeren" : "Voorlezen"}`; }, weg = () => { st.leest = 0; knop(false); };
+      const b = st.deze, knop = (n) => { const k = $('[data-doe="voor"]'); if (k && st.deze?.id === b.id) k.innerHTML = `${icoon(n ? "pauze" : "voorlezen")}${n ? "Pauzeren" : "Voorlezen"}`; }, weg = () => { st.leest = 0; knop(false); };
       st.leest = b.id;
-      return stem.start({ zinnen: [b.titel, ...b.tekst.flatMap((x) => los(x.t))].filter((t) => /[\p{L}\p{N}]/u.test(t)).map((t) => ({ t: t.trim().slice(0, 3000) })), taal: taalVan(b), titel: b.titel, sub: b.bron, bij: (_, leest) => knop(leest), klaar: weg, gestopt: weg, fout: (t) => { weg(); melding(t); } });
+      return stem.start({ zinnen: zinnenVan(b), taal: taalVan(b), titel: b.titel, sub: b.bron, bij: (_, leest) => knop(leest), klaar: weg, gestopt: weg, fout: (t) => { weg(); melding(t); } });
     },
     heel: async () => { await zet(`/${st.deze.id}/heel`, "POST"); await teken(); },
     opml: async () => { const f = await ds.kiesBestand(".opml,.xml,text/xml,text/x-opml"), r = await zet("/opml", "POST", { opml: await f.text() }); melding(r.nieuw ? `${r.nieuw} sites erbij. Het nieuws komt er zo aan.` : "Je volgt deze sites al."); await teken(); },

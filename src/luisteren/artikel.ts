@@ -21,8 +21,12 @@ function uitGegevens(html: string): Blok[] {
 }
 function uitPagina(html: string): Blok[] {
   const delen = [...html.matchAll(/<article\b/gi)].slice(0, 30).map((m) => { const e = html.indexOf("</article", m.index); return html.slice(m.index, e < 0 ? undefined : e); });
-  const main = /<main\b/i.exec(html); if (!delen.length && main) { const e = html.indexOf("</main", main.index); delen.push(html.slice(main.index, e < 0 ? undefined : e)); }
-  const beste = delen.map((d) => blokken(d.replace(/<header\b[\s\S]{0,20000}?<\/header>/gi, ""))).reduce((a, b) => (lengte(b) > lengte(a) ? b : a), [] as Blok[]);
+  const tekst = (d: string) => blokken(d.replace(/<header\b[\s\S]{0,20000}?<\/header>/gi, ""));
+  let beste = delen.map(tekst).reduce((a, b) => (lengte(b) > lengte(a) ? b : a), [] as Blok[]);
+  // Zonder artikel, of met alleen korte kaartjes naar andere pagina's: het hoofddeel. Heeft de pagina dat ook niet, dan alles.
+  const main = /<main\b/i.exec(html);
+  if (main && lengte(beste) < 600) { const e = html.indexOf("</main", main.index), m = tekst(html.slice(main.index, e < 0 ? undefined : e)); if (!delen.length || lengte(m) > 3 * lengte(beste)) beste = m; }
+  else if (!delen.length) { const b = html.search(/<body\b/i); if (b >= 0) beste = tekst(html.slice(b)); }
   // Losse woorden zoals "Delen" en "Lees ook" horen niet bij het verhaal.
   return beste.filter((b) => b.s === "h" ? b.t.length > 3 && !/^(lees ook|meer over|gerelateerd|deel dit|reacties|related|share)/i.test(b.t) : b.t.length > 40 || /[.!?…"”']$/.test(b.t) && b.t.length > 15);
 }
@@ -32,7 +36,7 @@ export function artikelUit(html: string): Blok[] { const a = uitGegevens(html), 
 export function kopVan(html: string, adres: string) {
   const kop = html.slice(0, 400_000), meta = new Map<string, string>();
   for (const m of kop.matchAll(/<meta\b([^<>]{1,3000})>/gi)) { const naam = (kenmerk(m[1], "property") || kenmerk(m[1], "name")).toLowerCase(); if (naam && !meta.has(naam)) meta.set(naam, kenmerk(m[1], "content")); }
-  return { titel: regel(meta.get("og:title") || /<title[^<>]*>([^<]{1,500})/i.exec(kop)?.[1] || ""), tekst: kap(regel(meta.get("og:description") || meta.get("description") || "", 1000), 1000), beeld: webadres(meta.get("og:image") || meta.get("twitter:image") || "", adres), datum: Date.parse(meta.get("article:published_time") ?? "") || 0 };
+  return { maker: /^https?:/i.test(meta.get("author") ?? "") ? "" : regel(meta.get("author") ?? "", 120), titel: regel(meta.get("og:title") || /<title[^<>]*>([^<]{1,500})/i.exec(kop)?.[1] || ""), tekst: kap(regel(meta.get("og:description") || meta.get("description") || "", 1000), 1000), beeld: webadres(meta.get("og:image") || meta.get("twitter:image") || "", adres), datum: Date.parse(meta.get("article:published_time") ?? "") || 0 };
 }
 /** Een lijst met pagina's (sitemap) van een site zonder feed. */
 export const uitSitemap = (xml: string) => [...xml.matchAll(/<url>([\s\S]{1,5000}?)<\/url>/gi)].slice(0, 20_000).map((m) => ({ link: webadres(tekens(/<loc>\s*([^<]{1,2000}?)\s*<\/loc>/i.exec(m[1])?.[1] ?? "")), datum: Date.parse(/<lastmod>\s*([^<]{4,40}?)\s*<\/lastmod>/i.exec(m[1])?.[1] ?? "") || 0 })).filter((x) => x.link);
