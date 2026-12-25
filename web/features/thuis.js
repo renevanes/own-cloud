@@ -1,5 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { tijd } from "/shared/weergave.js";
+import { bytes, tijd } from "/shared/weergave.js";
 import { euro, leesEuro } from "/shared/werkgetallen.js";
 import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
@@ -45,7 +45,7 @@ export function createThuis({ api, esc, agenda, me }) {
       const er = !!st.g.gezin;
       for (const b of balk.children) { b.setAttribute("aria-pressed", String(b.dataset.deel === (ONDER[hier] ?? hier))); if (b.dataset.deel === "boodschappen" && st.g.boodschappen !== undefined) b.dataset.aantal = st.g.boodschappen || ""; }
       balk.hidden = !er || !!ONDER[hier]; terug.hidden = !ONDER[hier]; keuzeKnop.hidden = !er || !(hier === "boodschappen" || hier === "week");
-      plusKnop.hidden = !er || hier === "boodschappen" || hier === "eten" || hier === "leden" || hier === "zakgeld" && !st.g.ouder || hier === "klusjes" && !st.g.ouder;
+      plusKnop.hidden = !er || hier === "boodschappen" || hier === "eten" || hier === "leden" && !me().owner || hier === "zakgeld" && !st.g.ouder || hier === "klusjes" && !st.g.ouder;
       if (!er) { titel.textContent = "Gezin"; vak.innerHTML = me().owner ? `${leeg("personen", "Je hebt nog geen gezin. Maak er een en kies wie erbij hoort.")}<div class="row-actions"><button type="button" class="primary" data-doe="maakgezin">Gezin maken</button></div>` : leeg("personen", "Je zit nog niet in een gezin. De eigenaar van deze cloud kan een gezin maken en jou erbij zetten."); return; }
       const html = await SCHERM[hier](); if (mij !== beurt) return;
       titel.textContent = hier === "week" ? st.g.gezin.naam : { recepten: "Recepten", zakgeld: "Zakgeld", gegevens: "Belangrijke gegevens", leden: "Wie hoort erbij" }[hier] ?? st.g.gezin.naam;
@@ -76,7 +76,7 @@ export function createThuis({ api, esc, agenda, me }) {
       <ul class="file-list thuis-week">${g.dagen.map(dagRegel).join("")}</ul>
       ${nuOp ? `<ul class="file-list">${straks ? rij('data-doe="jarigen"', `${esc(straks.naam)} is jarig`, `${hoofdletter(dagTekst(straks.dag))}${straks.wordt ? ` · wordt ${straks.wordt}` : ""}${g.jarig.length > 1 ? ` · en nog ${g.jarig.length - 1}` : ""}`, "", "ster") : ""}
       ${klusjes.length ? rij('data-ga="klusjes"', klusjes.length === 1 ? esc(klusjes[0].naam) : `${klusjes.length} klusjes te doen`, klusjes.length === 1 ? "Klusje voor vandaag" : "", "", "taken") : ""}
-      ${g.vragen ? rij('data-ga="leden"', g.vragen === 1 ? "Een vraag van je kind" : `${g.vragen} vragen van je kinderen`, "Mailen met iemand of iets delen", "", "vraag") : ""}
+      ${g.vragen ? rij('data-ga="leden"', g.vragen === 1 ? "Een vraag van je kind" : `${g.vragen} vragen van je kinderen`, "Er staat iets klaar om goed te keuren", "", "vraag") : ""}
       ${g.wacht ? rij('data-ga="klusjes"', g.wacht === 1 ? "Eén klusje goedkeuren" : `${g.wacht} klusjes goedkeuren`, "", "", "vink") : ""}</ul>` : ""}`;
   }
 
@@ -277,20 +277,22 @@ export function createThuis({ api, esc, agenda, me }) {
   // ───────── Wie hoort erbij, en de afspraken met een kind ─────────
   const NIVEAU = { jong: ["Jong", "Tot een jaar of twaalf. Mailen kan met het gezin en met wie jij goedkeurt."], opgroeiend: ["Opgroeiend", "Vanaf een jaar of twaalf. Mailen kan met iedereen."], vrij: ["Vrij", "Je kind beslist alles zelf."] };
   const DEEL = { bestand: "Een link naar een bestand of map", ontvangen: "Bestanden ontvangen van buiten", album: "Een link naar een album", boeken: "Een pagina waar anderen een afspraak maken" };
-  const vraagTekst = (v) => (v.soort === "adres" ? [esc(v.naam || v.wat), [v.naam ? esc(v.wat) : "Wil hiermee mailen", v.wacht ? (v.wacht === 1 ? "1 bericht wacht" : `${v.wacht} berichten wachten`) : ""].filter(Boolean).join(" · ")] : [esc(v.naam) || DEEL[v.wat], v.naam ? DEEL[v.wat] : "Buiten de cloud"]);
+  const vraagTekst = (v) => (v.soort === "adres" ? [esc(v.naam || v.wat), [v.naam ? esc(v.wat) : "Wil hiermee mailen", v.wacht ? (v.wacht === 1 ? "1 bericht wacht" : `${v.wacht} berichten wachten`) : ""].filter(Boolean).join(" · ")] : v.soort === "onderdeel" ? [esc(v.naam), "Wil dit onderdeel gebruiken"] : [esc(v.naam) || DEEL[v.wat], v.naam ? DEEL[v.wat] : "Buiten de cloud"]);
   const afsprakenKort = (a) => (a ? [NIVEAU[a.niveau][0], a.stil ? `stil van ${a.stil.van} tot ${a.stil.tot}` : ""].filter(Boolean).join(" · ") : "Geen afspraken");
   async function leden() {
     const l = await haal("/api/gezin/leden"); st.mensen = l.leden;
     const ik = l.leden.find((x) => x.id === l.ik), vragen = l.ouder ? l.leden.flatMap((x) => (x.id === l.ik ? [] : (x.vragen ?? []).map((v) => ({ ...v, van: x.naam })))) : []; st.vragen = vragen;
     return `${vragen.length ? `<section class="thuis-wacht"><h3>Mag dit?</h3><ul class="file-list">${vragen.slice(0, 5).map((v, i) => { const [kop, sub] = vraagTekst(v); return `<li><span class="file-row"><span class="grow"><b>${esc(v.van)}: ${kop}</b><small>${sub}</small></span></span><button type="button" class="ghost icoonknop" data-vraag="${i}" data-goed="" aria-label="Nee">${icoon("sluit")}</button><button type="button" class="primary icoonknop" data-vraag="${i}" data-goed="1" aria-label="Ja">${icoon("vink")}</button></li>`; }).join("")}</ul>${vragen.length > 5 ? `<p class="muted">En nog ${vragen.length - 5} hierna.</p>` : ""}</section>` : ""}
       <ul class="file-list">${l.leden.map((x, i) => (l.ouder && !x.ouder && !x.eigenaar ? rij(`data-lid="${i}"`, esc(x.naam), afsprakenKort(x.afspraken), icoon("rechts", "chev")) : `<li class="thuis-regel">${bol(x.id)}<span class="grow"><b>${esc(x.naam)}</b><small>${x.ouder ? "Ouder" : x.id === l.ik ? "Jij" : ""}</small></span></li>`)).join("")}</ul>
-      ${l.ouder ? `<ul class="file-list">${rij('data-doe="schermen"', "Keukenscherm", "Een tablet aan de muur met de dag van jullie gezin", icoon("rechts", "chev"), "computer")}</ul>` : ""}${ik.afspraken ? mijnAfspraken(ik) : ""}`;
+      ${l.ouder ? `<ul class="file-list">${rij('data-doe="schermen"', "Keukenscherm", "Een tablet aan de muur met de dag van jullie gezin", icoon("rechts", "chev"), "computer")}${rij('data-doe="ruimte"', "Ruimte en kosten", "Hoeveel ieder bewaart", icoon("rechts", "chev"), "opslag")}</ul>` : ""}${ik.afspraken ? mijnAfspraken(ik) : ""}`;
   }
   /** Wat een kind zelf ziet: dezelfde afspraken als de ouder, in gewone woorden. */
-  function mijnAfspraken({ afspraken: a, vragen }) {
+  function mijnAfspraken({ afspraken: a, vragen, delen = [] }) {
+    const uit = delen.filter((d) => !d.mag), ander = vragen.filter((v) => v.soort !== "onderdeel"), gevraagd = (d) => vragen.some((v) => v.soort === "onderdeel" && v.wat === d.id);
     const punt = (ic, t) => `<li class="thuis-regel">${icoon(ic)}<span class="grow">${t}</span></li>`;
     return `<h3 class="thuis-kop">Jouw afspraken</h3><ul class="file-list thuis-afspraken">${punt("mail", a.mail === "goed" ? "Je mailt met je gezin en met wie een ouder goedkeurt." : "Je mailt met wie je wilt.")}${punt("delen", a.buiten === "vragen" ? "Voor delen buiten de cloud vraag je het eerst." : "Je mag delen buiten de cloud.")}${a.stil ? punt("maan", `Je krijgt geen meldingen van ${a.stil.van} tot ${a.stil.tot}.`) : ""}${punt("slot", "Je ouders zien met wie je wilt mailen, maar niet wat je schrijft.")}</ul>
-      ${vragen.length ? `<h3 class="thuis-kop">Gevraagd</h3><ul class="file-list">${vragen.slice(0, 5).map((v) => { const [kop, sub] = vraagTekst(v); return `<li class="thuis-regel"><span class="grow"><b>${kop}</b><small>${sub}</small></span></li>`; }).join("")}</ul>` : ""}`;
+      ${uit.length ? `<h3 class="thuis-kop">Staat nog uit</h3><ul class="file-list">${uit.map((d) => `<li class="thuis-regel"><span class="grow"><b>${esc(d.naam)}</b></span>${gevraagd(d) ? '<small>Gevraagd</small>' : `<button type="button" class="ghost" data-vraagom="${esc(d.id)}">Vragen</button>`}</li>`).join("")}</ul>` : ""}
+      ${ander.length ? `<h3 class="thuis-kop">Gevraagd</h3><ul class="file-list">${ander.slice(0, 5).map((v) => { const [kop, sub] = vraagTekst(v); return `<li class="thuis-regel"><span class="grow"><b>${kop}</b><small>${sub}</small></span></li>`; }).join("")}</ul>` : ""}`;
   }
   async function schermen(lijst) {
     const l = lijst ?? await haal("/api/gezin/schermen");
@@ -299,6 +301,26 @@ export function createThuis({ api, esc, agenda, me }) {
     });
     const ul = $("ul", dlg); if (ul) ul.onclick = (e) => { const b = e.target.closest("[data-los]"); if (b) probeer(async () => schermen(await stuur(`/api/gezin/schermen/${b.dataset.los}`, "DELETE"))); };
     zonderToetsenbord(dlg);
+  }
+  /** Alleen de eigenaar van de cloud: account, plek in het gezin en afspraken in één keer. */
+  function kindErbij() {
+    const na = me().address.split("@")[1], maakAdres = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
+    const woord = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("").replace(/(.{4})(?=.)/g, "$1-");
+    const form = venster(`<h3>Kind toevoegen</h3><label>Naam<input name="naam" required maxlength="60" autocomplete="off"></label><label>Mailadres<span class="row"><input name="adres" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" class="grow"><span class="muted">@${esc(na)}</span></span></label><label>Wachtwoord<input name="woord" required minlength="10" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" value="${woord}"></label>
+      <div class="seg">${Object.entries(NIVEAU).map(([id, [l]]) => `<label><input type="radio" name="niveau" value="${id}" ${id === "jong" ? "checked" : ""}>${l}</label>`).join("")}</div><p class="muted" data-uitleg></p>`, {
+      knop: "Toevoegen", bewaar: async (f) => {
+        const wat = { naam: f.naam.value.trim(), adres: f.adres.value.trim(), woord: f.woord.value, niveau: f.niveau.value };
+        const { user } = await api("/api/users", { method: "POST", body: { name: wat.naam, localpart: wat.adres, password: wat.woord, groepen: [st.g.gezin.id] } });
+        let mis = ""; if (wat.niveau !== "vrij") try { await stuur(`/api/gezin/leden/${user.id}/afspraken`, "PUT", { niveau: wat.niveau }); } catch (err) { mis = err.message; }
+        return () => venster(`<h3>${esc(user.name)} hoort erbij</h3><p>Hiermee logt ${esc(user.name)} in:</p><p><b>${esc(user.address)}</b><br><b>${esc(wat.woord)}</b></p><p class="muted">Schrijf het wachtwoord over. Later is het niet meer te zien.</p>${mis ? `<p class="error">De afspraken zijn nog niet gemaakt: ${esc(mis)} Tik op de naam om het nog eens te doen.</p>` : ""}`);
+      },
+    }), f = form.elements; let zelf = false;
+    f.adres.oninput = () => { zelf = true; }; f.naam.oninput = () => { if (!zelf) f.adres.value = maakAdres(f.naam.value); };
+    const bij = () => { $("[data-uitleg]", form).textContent = NIVEAU[f.niveau.value][1]; }; for (const r of form.querySelectorAll("[name=niveau]")) r.onchange = bij; bij();
+  }
+  async function ruimte() {
+    const { mensen, compleet } = await haal("/api/gezin/ruimte"), top = Math.max(1, ...mensen.map((x) => x.bytes));
+    venster(`<h3>Ruimte en kosten</h3><ul class="file-list">${mensen.map((x) => `<li class="thuis-regel">${bol(x.id)}<span class="grow"><b>${esc(x.naam)}</b><progress max="${top}" value="${x.bytes}" aria-hidden="true"></progress><small>Foto's ${bytes(x.fotos)} · Mail ${bytes(x.mail)} · Bestanden ${bytes(x.bestanden)}</small></span><span class="thuis-geld"><b>${bytes(x.bytes)}</b>${!x.bedrag ? "" : `<small>${euro(Math.round(x.bedrag * 100))} per maand</small>`}</span></li>`).join("")}</ul>${compleet ? "" : '<p class="muted">Van een deel van de cloud is de prijs onbekend. Dat telt niet mee.</p>'}`);
   }
   function kindVenster(k) {
     const a = k.afspraken, nu = a?.niveau ?? "vrij", uit = { jong: { mail: "goed", van: "19:30" }, opgroeiend: { mail: "iedereen", van: "21:30" } };
@@ -344,7 +366,7 @@ export function createThuis({ api, esc, agenda, me }) {
   const nieuweAfspraak = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return agenda.nieuw({ title: "", start: d.getTime(), end: d.getTime() + 36e5 }, () => teken()); };
   const SCHERM = { week, boodschappen, eten, recepten, klusjes, zakgeld, prikbord, gegevens, leden };
   const DOE = {
-    klaar: async () => { for (const [id, af] of Object.entries(wachtrij())) await geefDoor(id, af); const l = await stuur("/api/gezin/boodschappen/klaar", "POST"); beurt++; st.lijst = l; bewaar(plank(), l); zet(lijstHtml()); }, menulijst: () => menulijst(), ophalen, receptnieuw: () => receptVenster(), alleklusjes, afspraak: nieuweAfspraak, briefje: () => briefVenster(), leden: () => ga("leden"), schermen: () => schermen(), maakgezin: () => { location.hash = "instellingen/groepen"; },
+    klaar: async () => { for (const [id, af] of Object.entries(wachtrij())) await geefDoor(id, af); const l = await stuur("/api/gezin/boodschappen/klaar", "POST"); beurt++; st.lijst = l; bewaar(plank(), l); zet(lijstHtml()); }, menulijst: () => menulijst(), ophalen, receptnieuw: () => receptVenster(), alleklusjes, afspraak: nieuweAfspraak, briefje: () => briefVenster(), leden: () => ga("leden"), schermen: () => schermen(), kind: kindErbij, ruimte, maakgezin: () => { location.hash = "instellingen/groepen"; },
     receptlijst: () => menulijst(st.recept.id), receptwijzig: () => receptVenster(st.recept),
     receptdag: async () => { const w = await haal("/api/gezin/weekmenu"), r = st.recept; venster(`<h3>${esc(r.naam)}</h3><ul class="file-list">${w.dagen.map((d) => rij(`data-zet="${d.dag}"`, hoofdletter(dagTekst(d.dag)), d.naam ? `Nu: ${esc(d.naam)}` : "Nog niets gekozen")).join("")}</ul>`); $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-zet]"); if (b) probeer(async () => { await stuur(`/api/gezin/weekmenu/${b.dataset.zet}`, "PUT", { recept: r.id }); dlg.close(); zeg("Het staat op het menu."); }); }; },
     jarigen: () => venster(`<h3>Jarig binnenkort</h3><ul class="file-list">${st.g.jarig.slice(0, 12).map((j) => `<li class="thuis-regel"><span class="grow"><b>${esc(j.naam)}</b><small>${hoofdletter(dagTekst(j.dag))}</small></span>${j.wordt ? `<span>wordt ${j.wordt}</span>` : ""}</li>`).join("")}</ul>`),
@@ -354,7 +376,7 @@ export function createThuis({ api, esc, agenda, me }) {
   terug.onclick = () => ga(st.sub ? st.deel : ONDER[st.deel]);
   plusKnop.onclick = () => ({
     week: () => lijstVenster("Toevoegen", [['data-doe="afspraak"', "Afspraak", "agenda"], ['data-doe="briefje"', "Briefje op het prikbord", "vast"]]), recepten: () => lijstVenster("Recept toevoegen", [['data-doe="ophalen"', "Van een website", "wereld"], ['data-doe="receptnieuw"', "Zelf schrijven", "schrijf"]]),
-    klusjes: () => klusVenster(), prikbord: () => briefVenster(), gegevens: () => gegevenVenster(), zakgeld: () => (st.geld?.mensen.length === 1 ? bijVenster(st.geld.mensen[0], 1) : zeg("Tik op een naam om er iets bij te zetten.")),
+    leden: kindErbij, klusjes: () => klusVenster(), prikbord: () => briefVenster(), gegevens: () => gegevenVenster(), zakgeld: () => (st.geld?.mensen.length === 1 ? bijVenster(st.geld.mensen[0], 1) : zeg("Tik op een naam om er iets bij te zetten.")),
   })[st.deel]?.();
   keuzeKnop.onclick = () => (st.deel === "boodschappen" ? st.lijst && gangenVenster() : st.g.gezinnen.length > 1 ? lijstVenster("Gezin", [['data-doe="leden"', "Wie hoort erbij", "personen"], ...st.g.gezinnen.map((g) => [`data-gezin="${g.id}"`, esc(g.naam), "huis"])]) : ga("leden"));
   vak.onsubmit = (e) => { if (e.target.id !== "boodschapErbij") return; e.preventDefault(); const veld = $("#boodschapTekst"), t = veld.value; probeer(async () => { veld.value = ""; try { await erbij(t); } catch (err) { $("#boodschapTekst").value = t; throw err; } }); };
@@ -378,6 +400,7 @@ export function createThuis({ api, esc, agenda, me }) {
     if (d.keur) { const w = st.klus.wacht[d.keur]; return probeer(async () => { await stuur(`/api/gezin/klusjes/${w.id}/keur`, "POST", { dag: w.dag, goed: !!d.goed }); await teken(); }); }
     if (d.lid) return kindVenster(st.mensen[d.lid]);
     if (d.vraag) return probeer(async () => { await stuur(`/api/gezin/vragen/${st.vragen[d.vraag].id}`, "POST", { goed: !!d.goed }); await teken(); });
+    if (d.vraagom) return probeer(async () => { await stuur("/api/gezin/vragen", "POST", { deel: d.vraagom }); zeg("We hebben het je ouders gevraagd."); await teken(); });
     if (d.boek) return probeer(() => boekVenster(st.geld.mensen[d.boek]));
     if (d.brief) return briefVenster(st.prik.briefjes[d.brief]);
     if (d.gegeven) return gegevenVenster(st.geg[d.gegeven]);
@@ -386,13 +409,14 @@ export function createThuis({ api, esc, agenda, me }) {
 
   return {
     ververs: teken,
-    /** #thuis, #thuis/boodschappen, of #thuis/recepten/<id>. */
+    /** #thuis, #thuis/boodschappen, of #thuis/recepten/<id>; uit de zoekbalk met @<gezin> erachter als het niet je eerste gezin is. */
     async show(pad = "") {
-      const [a, sub = ""] = pad.split("/"); if (dlg.open) dlg.close();
+      const [a, ding = ""] = pad.split("/"), [sub, gezin] = ding.split("@"); if (dlg.open) dlg.close();
+      if (Number(gezin) && Number(gezin) !== st.gezin) { st.gezin = Number(gezin); st.g = null; st.wie = null; }
       if (a !== st.deel) { st.blad = 0; st.zoek = ""; vak.innerHTML = ""; }
       st.deel = DELEN[a] || ONDER[a] ? a : "week"; st.sub = sub;
       if (st.deel === "week") { st.van = dagVan(new Date()); st.open = null; } if (st.deel === "klusjes") st.dag = dagVan(new Date()); if (st.deel === "eten") st.eten = dagVan(new Date());
-      await teken();
+      await teken(); const g = a === "gegevens" && sub && st.geg?.find((x) => x.id === sub); if (g) gegevenVenster(g);
     },
   };
 }

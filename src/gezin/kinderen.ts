@@ -31,10 +31,10 @@ export const NIVEAUS = {
 } as const;
 type Niveau = keyof typeof NIVEAUS;
 export interface Regels { user_id: number; niveau: Niveau; mail: "goed" | "iedereen"; buiten: "vragen" | "mag"; stil_aan: number; stil_van: string; stil_tot: string; geboren: string | null }
-interface Vraag { id: string; user_id: number; soort: "adres" | "delen"; wat: string; naam: string; stand: "open" | "goed" | "nee"; at: number }
+interface Vraag { id: string; user_id: number; soort: "adres" | "delen" | "onderdeel"; wat: string; naam: string; stand: "open" | "goed" | "nee"; at: number }
 
 registreerVertrek({ id: "kinderen", naam: "Afspraken van een kind", tabellen: ["kinderen", "kind_vragen", "kind_onderdelen", "mail_wacht"], eigen: true });
-registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen of iets delen buiten de cloud." });
+registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen, iets delen buiten de cloud of een onderdeel gebruiken." });
 registreerSoort({ id: "gezin.antwoord", onderdeel: "gezin", naam: "Antwoord van je ouders", uitleg: "Je ouders gaven antwoord op je vraag, of veranderden een afspraak." });
 
 /** De ouders van iemand: wie het gezin beheert waar die persoon gewoon lid van is. */
@@ -65,7 +65,7 @@ export function vraag(kind: number, soort: Vraag["soort"], wat: string, naam: st
   if (!al && (db.prepare("SELECT COUNT(*) FROM kind_vragen WHERE user_id=? AND stand='open'").pluck().get(kind) as number) >= MAX_VRAGEN) return;
   db.prepare("INSERT INTO kind_vragen VALUES (?,?,?,?,?,'open',?) ON CONFLICT(user_id,soort,wat) DO UPDATE SET stand='open', naam=excluded.naam, at=excluded.at").run(crypto.randomUUID(), kind, soort, wat, netjes(naam, 200), now);
   const wie = getUser(kind)?.name ?? "";
-  for (const o of oudersVan(kind)) meld(o, "gezin.vraag", { titel: soort === "adres" ? `${wie} wil met iemand mailen` : `${wie} wil iets delen buiten de cloud`, link: "thuis/leden", sleutel: `kind:${kind}:${soort}:${wat}:${dagVan(now)}` });
+  for (const o of oudersVan(kind)) meld(o, "gezin.vraag", { titel: soort === "adres" ? `${wie} wil met iemand mailen` : soort === "onderdeel" ? `${wie} wil een onderdeel gebruiken` : `${wie} wil iets delen buiten de cloud`, link: "thuis/leden", sleutel: `kind:${kind}:${soort}:${wat}:${dagVan(now)}` });
 }
 
 // ───────── Mail ─────────
@@ -130,12 +130,12 @@ export function magDelen(wie: number, wat: string, naam: string) {
 }
 
 /** Sleutels, seintjes, apps en koppelingen sturen zelf gegevens naar buiten. Per keer vragen past daar niet bij: het mag, of het mag niet. */
-const NAAR_BUITEN = new Set(["/api/sleutels", "/api/seintjes", "/api/koppelingen", "/api/apps", "/api/gasten", "/api/meekijken"]);
+const NAAR_BUITEN = new Set(["/api/sleutels", "/api/seintjes", "/api/koppelingen", "/api/apps", "/api/gasten", "/api/meekijken", "/api/spotify/koppel", "/api/offertes/:id/klaar", "/api/klanten/:id/briefjes"]);
 export function installKindgrens(app: FastifyInstance) {
   app.addHook("preHandler", async (req) => {
     if (req.method !== "POST" || !NAAR_BUITEN.has(req.routeOptions.url ?? "")) return;
     const wie = tokenUser(tokenFrom(req));
-    if (wie !== null && regelsVan(wie)?.buiten === "vragen") throw fout(403, "Iets van buiten koppelen mag nog niet volgens de afspraken met je ouders. Vraag of ze die veranderen.");
+    if (wie !== null && regelsVan(wie)?.buiten === "vragen") throw fout(403, "Iets naar buiten sturen of koppelen mag nog niet volgens de afspraken met je ouders. Vraag of ze die veranderen.");
   });
 }
 
@@ -188,6 +188,7 @@ export function kindRoutes(app: FastifyInstance) {
     db.prepare(`INSERT INTO kinderen VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET niveau=excluded.niveau, mail=excluded.mail, buiten=excluded.buiten, stil_aan=excluded.stil_aan, stil_van=excluded.stil_van, stil_tot=excluded.stil_tot, geboren=excluded.geboren, door=excluded.door`)
       .run(id, b.niveau, b.mail ?? basis.mail, b.buiten ?? basis.buiten, stil.stil_aan, stil.stil_van, stil.stil_tot, b.geboren === undefined ? oud?.geboren ?? null : b.geboren, Date.now(), t.ik);
     for (const [deel, mag] of Object.entries(b.delen ?? {})) db.prepare(mag ? "DELETE FROM kind_onderdelen WHERE user_id=? AND deel=?" : "INSERT OR IGNORE INTO kind_onderdelen VALUES (?,?)").run(id, deel);
+    for (const [deel, mag] of Object.entries(b.delen ?? {})) if (mag) db.prepare("DELETE FROM kind_vragen WHERE user_id=? AND soort='onderdeel' AND wat=?").run(id, deel);
     meld(id, "gezin.antwoord", { titel: "Je ouders hebben jullie afspraken aangepast", link: "thuis/leden" });
     if ((b.mail ?? basis.mail) !== "goed") await laatDoor(id);
     return toon(id);
@@ -205,12 +206,22 @@ export function kindRoutes(app: FastifyInstance) {
     db.prepare("INSERT INTO kind_vragen VALUES (?,?,'adres',?,'','goed',?) ON CONFLICT(user_id,soort,wat) DO UPDATE SET stand='goed', at=excluded.at").run(crypto.randomUUID(), id, adres, Date.now());
     await laatDoor(id, adres); return { goed: vragenVan(id, "goed"), nee: vragenVan(id, "nee") };
   });
+  /** Een kind vraagt om een onderdeel dat een ouder uitzette. */
+  app.post<{ Body: { deel: string } }>("/api/gezin/vragen", { schema: { body: object({ deel: string(40) }, ["deel"]) } }, async (req) => {
+    eis(); const t = thuis(req), { deel } = req.body, d = regelsVan(t.ik) && delenVoor(t.ik).find((x) => x.id === deel);
+    if (!d || d.mag) throw fout(404, "Dit staat niet uit");
+    vraag(t.ik, "onderdeel", deel, d.naam);
+    if (stand(t.ik, "onderdeel", deel)?.stand === "nee") throw fout(409, "Je ouders zeiden pas nog nee. Een week later kun je het opnieuw vragen.");
+    return { vragen: vragenVan(t.ik, "open") };
+  });
   /** Het antwoord op een vraag; ook later nog om te draaien. */
   app.post<{ Params: { id: string }; Body: { goed: boolean } }>("/api/gezin/vragen/:id", { schema: { body: object({ goed: { type: "boolean" } }, ["goed"]) } }, async (req) => {
     eis(); const t = ouder(req), v = db.prepare("SELECT * FROM kind_vragen WHERE id=?").get(req.params.id) as Vraag | undefined; if (!v || !t.leden.some((l) => l.id === v.user_id && !l.ouder)) throw fout(404, "Deze vraag bestaat niet meer");
     const { goed } = req.body; db.prepare("UPDATE kind_vragen SET stand=?, at=? WHERE id=?").run(goed ? "goed" : "nee", Date.now(), v.id);
     const over = v.soort === "adres" ? v.wat : v.naam;
     if (v.stand !== (goed ? "goed" : "nee")) meld(v.user_id, "gezin.antwoord", { titel: goed ? `Het mag: ${over}` : `Dit mag nu niet: ${over}`, link: "thuis/leden" });
+    // Een ja zet het onderdeel aan. De vraag gaat weg, zodat het kind het opnieuw kan vragen als het later weer uit gaat.
+    if (v.soort === "onderdeel" && goed) db.transaction(() => { db.prepare("DELETE FROM kind_onderdelen WHERE user_id=? AND deel=?").run(v.user_id, v.wat); db.prepare("DELETE FROM kind_vragen WHERE id=?").run(v.id); })();
     if (v.soort === "adres") { if (goed) await laatDoor(v.user_id, v.wat); else gooiWeg("user_id=? AND van=?", v.user_id, v.wat); }
     return { ok: true };
   });

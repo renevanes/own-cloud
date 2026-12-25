@@ -48,7 +48,7 @@ export const posten = () => json<Post[]>("cost_items", []);
 const perMaand = (p: Post) => (p.per === "jaar" ? p.bedrag / 12 : p.bedrag);
 export const totaalBudget = () => parseBudget(getSetting("cost_budget") ?? getSetting("budget_month") ?? "");
 export const eigenBudget = (id: number) => parseBudget(getSetting(`cost_budget:${id}`) ?? "");
-const gebruikersZien = () => getSetting("cost_show_users") === "1";
+export const gebruikersZien = () => getSetting("cost_show_users") === "1";
 
 export type Niveau = "geen" | "ok" | "bijna" | "over";
 export function niveau(bedrag: number, budget: number | null): Niveau {
@@ -118,6 +118,12 @@ export function kostenControles(o: Overzicht): Check[] {
     add("costs.users", "Gebruikers binnen hun budget", te.length ? "warn" : "ok", te.length ? te.map((u) => `${u.name}: ${euro(u.totaal)} per maand, budget ${euro(u.budget!)}`).join("; ") : "Iedereen blijft binnen het budget");
   }
   return out;
+}
+
+/** Wat ieders deel per maand kost, zonder er opnieuw om te vragen bij de aanbieders. */
+export async function kostenPerPersoon() {
+  const o = overzicht((await kostenBron.stand?.(false)) ?? null);
+  return { compleet: o.compleet, bedrag: new Map(o.gebruikers.map((u) => [u.id, u.totaal])) };
 }
 
 let bewaard = 0;
