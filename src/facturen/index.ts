@@ -17,7 +17,7 @@ import { parseDay } from "../taken/store.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { getUser } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
-import { fail, werkSetup } from "../werk/basis.js";
+import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
@@ -126,9 +126,9 @@ interface Bron { sleutel: string; soort: "uur" | "rit" | "bon"; ding: string; da
 const PER = { uur: 60, rit: 1000, bon: 1 };
 /** Alles van deze klant dat nog op geen factuur staat, tot en met die dag. */
 function openBron(me: number, klant: string, tot: string, ritten: boolean, taal: "nl" | "en", samen: Bedrijf["samen"]): Bron[] {
-  const uren = db.prepare(`SELECT u.id, u.dag, u.minuten, u.tekst, u.tarief, p.naam AS project FROM uren u LEFT JOIN klant_projecten p ON p.id = u.project_id WHERE u.user_id = ? AND u.klant_id = ? AND u.declarabel = 1 AND u.gefactureerd IS NULL AND u.dag <= ? ORDER BY u.dag, u.gemaakt`).all(me, klant, tot) as { id: string; dag: string; minuten: number; tekst: string; tarief: number | null; project: string | null }[];
+  const uren = db.prepare(`SELECT uren.id, uren.dag, uren.minuten, uren.tekst, uren.tarief, p.naam AS project, s.soort FROM uren LEFT JOIN klant_projecten p ON p.id = uren.project_id LEFT JOIN uren_soort s ON s.uren_id = uren.id WHERE uren.user_id = ? AND uren.klant_id = ? AND ${OPEN_UREN} AND uren.dag <= ? ORDER BY uren.dag, uren.gemaakt`).all(me, klant, tot) as { id: string; dag: string; minuten: number; tekst: string; tarief: number | null; project: string | null; soort: string | null }[];
   const uit: Bron[] = uren.map((u) => {
-    const wat = [u.project, samen === "totaal" ? "" : u.tekst].filter(Boolean).join(": ") || WERK[taal];
+    const wat = [u.project, u.soort === "reis" ? WERK.reistijd[taal] : "", samen === "totaal" ? "" : u.tekst].filter(Boolean).join(": ") || WERK[taal];
     return { sleutel: samen === "regel" ? u.id : `${wat}|${u.tarief ?? 0}`, soort: "uur", ding: u.id, dag: u.dag, tekst: samen === "regel" ? `${Number(u.dag.slice(8))}-${Number(u.dag.slice(5, 7))} ${wat}` : wat, aantal: u.minuten, eenheid: "uur", prijs: u.tarief ?? 0 };
   });
   if (ritten) for (const r of db.prepare("SELECT * FROM ritten r WHERE user_id = ? AND klant_id = ? AND dag <= ? AND NOT EXISTS (SELECT 1 FROM factuur_bron b WHERE b.soort = 'rit' AND b.ding = r.id) ORDER BY dag, gemaakt").all(me, klant, tot) as { id: string; dag: string; meters: number; retour: number; tarief: number }[])

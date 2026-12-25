@@ -4,10 +4,10 @@
  * Van een offerte maak je met één tik een factuur of een project.
  */
 import crypto from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { esc, html, linkPaginas, linksOn, zegIn } from "../bestanden/linkslot.js";
+import { linksOn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema } from "../facturen/index.js";
@@ -15,15 +15,13 @@ import { mailVan } from "../facturen/opmaak.js";
 import { dagErbij, HEEL, nummerVan, telOp, type Aan, type Bedrijf, type Regel, type Stuk } from "../facturen/rekenen.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
-import { visitorKey } from "../net.js";
-import { checkRateLimit } from "../security/rateLimit.js";
 import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
-import { streek, taalVan } from "../taal/index.js";
 import { parseDay } from "../taken/store.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { akkoordPagina, stuurPdf, type Voorgelegd } from "../werk/akkoord.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { klantVan } from "../werk/klanten.js";
 import { plat, zoekbron } from "../zoeken.js";
@@ -125,47 +123,22 @@ function beheer(app: FastifyInstance) {
     return { project: id, naam };
   });
   app.get<Id & { Querystring: { download?: string } }>("/api/offertes/:id/pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
-    const r = rijVan(uid(req), req.params.id); return stuurPdf(reply, r, !!req.query.download);
+    const r = rijVan(uid(req), req.params.id); return stuurPdf(reply, pdfMet(stukVan(r), r.maker), r.nummer ?? "offerte", !!req.query.download);
   });
 }
-const stuurPdf = (reply: FastifyReply, r: Rij, download: boolean) => reply.type("application/pdf").header("Content-Disposition", `${download ? "attachment" : "inline"}; filename="${r.nummer ?? "offerte"}.pdf"`).header("Cache-Control", "private, no-store").send(pdfMet(stukVan(r), r.maker));
 
 // ───────── Voor je klant ─────────
 
-const schoon = (s: unknown, max: number) => String(s ?? "").replace(/[\0-\x09\x0b-\x1f\x7f]/g, " ").trim().slice(0, max);
-function pagina(app: FastifyInstance) {
-  linkPaginas(app);
-  type Vraag = { Params: { token: string }; Body: { naam?: string; bericht?: string; antwoord?: string; website?: string } };
-  const quiet = { logLevel: "silent" as const };
-  const vind = (req: FastifyRequest<Vraag>) => {
-    checkRateLimit(`offerte:${visitorKey(req.ip)}`, 120);
-    const r = /^[\w-]{32}$/.test(req.params.token) ? db.prepare("SELECT * FROM offertes WHERE token = ?").get(req.params.token) as Rij | undefined : undefined;
-    if (!r || r.status === "concept" || !linksOn() || getUser(r.user_id)?.status !== "active" || !onderdeelAan("werk", r.user_id)) throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
-    return r;
-  };
-  app.get<Vraag>("/d/offerte/:token", quiet, async (req, reply) => {
-    const r = vind(req), s = stukVan(r), z = zegIn(reply), taal = streek(taalVan(req)), pad = `/d/offerte/${r.token}`, geld = (c: number) => (c / 100).toLocaleString(taal, { style: "currency", currency: "EUR" }), dagTekst = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(taal, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-    const kop = `<h1>${z("Offerte")} ${esc(r.nummer)}</h1><p>${z("Van")} ${esc(s.bedrijf.naam)}, ${z("voor")} ${esc(s.aan.naam)}</p><p><b>${esc(geld(r.incl))}</b> ${r.btw ? z("met btw") : ""}<br>${z(`Geldig tot en met ${dagTekst(r.geldig_tot!)}`)}</p><p class="knoppen"><a class="knop licht" href="${pad}/offerte.pdf">${z("Offerte bekijken")}</a></p>`;
-    if (r.status !== "open") return html(reply, r.nummer!, `${kop}<p>${r.status === "akkoord" ? z("Je bent akkoord gegaan met deze offerte.") : z("Deze offerte is afgewezen.")}</p>`);
-    if (r.geldig_tot! < vandaag()) return html(reply, r.nummer!, `${kop}<p class="fout">${z("Deze offerte is verlopen. Vraag een nieuwe aan.")}</p>`);
-    return html(reply, r.nummer!, `${kop}<form method="post" action="${pad}"><label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Opmerking (mag leeg blijven)")}<textarea name="bericht" maxlength="1000" rows="3"></textarea></label>
-      <label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button name="antwoord" value="ja">${z("Ik ga akkoord")}</button> <button name="antwoord" value="nee" class="licht">${z("Nee, bedankt")}</button></form>`);
-  });
-  app.get<Vraag>("/d/offerte/:token/offerte.pdf", quiet, async (req, reply) => stuurPdf(reply, vind(req), false));
-  app.post<Vraag>("/d/offerte/:token", { ...quiet, bodyLimit: 8192 }, async (req, reply) => {
-    const r = vind(req), b = req.body ?? {}, naam = schoon(b.naam, 100).replace(/\s+/g, " "); if (dicht()) throw fail(503, "Dit is niet gelukt. Probeer het opnieuw.");
-    if (b.website || !["ja", "nee"].includes(b.antwoord ?? "")) throw fail(400, "Dit is niet gelukt. Probeer het opnieuw.");
-    if (!naam) throw fail(400, "Vul je naam in.");
-    checkRateLimit(`offerte-antwoord:${visitorKey(req.ip)}`, 10, 3600_000);
-    const ja = b.antwoord === "ja", bericht = schoon(b.bericht, 1000);
-    // Eén antwoord telt; tegelijk of nog eens sturen verandert niets.
-    if (r.geldig_tot! >= vandaag() && db.prepare("UPDATE offertes SET status=?, door=?, bericht=?, antwoord=?, gewijzigd=? WHERE id=? AND status='open' AND token=?").run(ja ? "akkoord" : "nee", naam, bericht, Date.now(), Date.now(), r.id, r.token).changes) {
-      const taal = taalVoor(r.user_id); meld(r.user_id, "werk.offerte", { titel: vertaalBericht(taal, ja ? "Akkoord op je offerte" : "Je offerte is afgewezen", { los: true }), tekst: `${naam}, ${r.nummer}`, vertaald: true, link: `werk/offerte/${r.id}`, sleutel: `offerte:${r.id}:${r.token!.slice(0, 8)}` });
-      if (runtime.enabled && !(await runtime.waitDurable())) throw fail(503, "We konden dit nog niet zeker opslaan. Open de link over een minuut nog eens.");
-    }
-    return reply.redirect(`/d/offerte/${r.token}`, 303);
-  });
-}
+const pagina = (app: FastifyInstance) => akkoordPagina<Voorgelegd & { r: Rij; s: Stuk }>(app, {
+  pad: "offerte", bestand: "offerte", dicht: () => !!dicht(),
+  vind(token) { const r = db.prepare("SELECT * FROM offertes WHERE token = ?").get(token) as Rij | undefined; return r && r.status !== "concept" ? { eigenaar: r.user_id, titel: r.nummer!, status: r.status, verlopen: r.geldig_tot! < vandaag(), pdf: () => pdfMet(stukVan(r), r.maker), r, s: stukVan(r) } : undefined; },
+  kop: ({ r, s }, z, h) => `<h1>${z("Offerte")} ${h.esc(r.nummer)}</h1><p>${z("Van")} ${h.esc(s.bedrijf.naam)}, ${z("voor")} ${h.esc(s.aan.naam)}</p><p><b>${h.esc(h.geld(r.incl))}</b> ${r.btw ? z("met btw") : ""}<br>${z(`Geldig tot en met ${h.dag(r.geldig_tot!)}`)}</p>`,
+  tekst: { bekijk: "Offerte bekijken", akkoord: "Je bent akkoord gegaan met deze offerte.", nee: "Deze offerte is afgewezen.", verlopen: "Deze offerte is verlopen. Vraag een nieuwe aan." },
+  bewaar({ r }, token, a) {
+    if (!db.prepare("UPDATE offertes SET status=?, door=?, bericht=?, antwoord=?, gewijzigd=? WHERE id=? AND status='open' AND token=?").run(a.ja ? "akkoord" : "nee", a.naam, a.bericht, Date.now(), Date.now(), r.id, token).changes) return;
+    const taal = taalVoor(r.user_id); meld(r.user_id, "werk.offerte", { titel: vertaalBericht(taal, a.ja ? "Akkoord op je offerte" : "Je offerte is afgewezen", { los: true }), tekst: `${a.naam}, ${r.nummer}`, vertaald: true, link: `werk/offerte/${r.id}`, sleutel: `offerte:${r.id}:${token.slice(0, 8)}` });
+  },
+});
 
 zoekbron({ soort: "offertes", titel: "Offertes", icoon: "tekst", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };

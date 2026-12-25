@@ -14,8 +14,16 @@ import { takenAccessSql } from "../sharing.js";
 import { checkZone, formatDay, parseDay } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
-import { csv, fail, keuzesVan, werkSetup, zetKeuzes, type WerkKeuzes } from "./basis.js";
+import { dek } from "./afspraken.js";
+import { csv, fail, keuzesVan, OPEN_UREN, werkSetup, zetKeuzes, type WerkKeuzes } from "./basis.js";
 import { alleKlanten, klantAfspraken, klantVan, projectVan } from "./klanten.js";
+
+/** werk mag op een factuur; reis ook, tegen je eigen reistarief; admin en werving zijn voor jezelf, maar tellen wel mee voor je jaardoel. */
+export const UREN_SOORTEN = ["werk", "reis", "admin", "werving"] as const;
+export type UrenSoort = (typeof UREN_SOORTEN)[number];
+const soortVan = (id: string) => (db.prepare("SELECT soort FROM uren_soort WHERE uren_id = ?").pluck().get(id) as UrenSoort | undefined) ?? "werk";
+const zetSoort = (r: { id: string; user_id: number }, s: UrenSoort) => { if (s === "werk") db.prepare("DELETE FROM uren_soort WHERE uren_id = ?").run(r.id); else db.prepare("INSERT INTO uren_soort (uren_id,user_id,soort) VALUES (?,?,?) ON CONFLICT(uren_id) DO UPDATE SET soort=excluded.soort").run(r.id, r.user_id, s); };
+const eigen = (s: UrenSoort) => s === "admin" || s === "werving";
 
 const DAG = 864e5, MIN = 60_000, MAX_DAG = 1440;
 interface UrenRij { id: string; user_id: number; klant_id: string | null; project_id: string | null; dag: string; minuten: number; tekst: string; declarabel: number; tarief: number | null; gefactureerd: number | null; bron: string | null; gemaakt: number }
@@ -26,26 +34,28 @@ const bedrag = (r: Pick<UrenRij, "minuten" | "tarief" | "declarabel">) => (r.dec
 const ritMeters = (r: RitRij) => r.meters * (r.retour ? 2 : 1), ritBedrag = (r: RitRij) => Math.round((ritMeters(r) * r.tarief) / 1000);
 /** Op welke factuur staat dit? Uren kunnen ook alleen klaargezet zijn voor een boekhouding ergens anders; dan is er geen. */
 const opFactuur = (soort: "uur" | "rit", id: string) => (db.prepare("SELECT factuur_id FROM factuur_bron WHERE soort = ? AND ding = ?").pluck().get(soort, id) as string | undefined) ?? null;
-const view = (r: UrenRij) => ({ id: r.id, klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, tarief: r.tarief, bedrag: bedrag(r), gefactureerd: r.gefactureerd, factuur: r.gefactureerd ? opFactuur("uur", r.id) : null });
+const view = (r: UrenRij) => ({ id: r.id, klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, tarief: r.tarief, bedrag: bedrag(r), soort: soortVan(r.id), afspraak: (db.prepare("SELECT afspraak_id FROM uren_dekking WHERE uren_id = ?").pluck().get(r.id) as string | undefined) ?? null, gefactureerd: r.gefactureerd, factuur: r.gefactureerd ? opFactuur("uur", r.id) : null });
 const ritView = (r: RitRij) => ({ id: r.id, klant: r.klant_id, dag: r.dag, van: r.van, naar: r.naar, meters: r.meters, retour: !!r.retour, tekst: r.tekst, tarief: r.tarief, bedrag: ritBedrag(r), factuur: opFactuur("rit", r.id) });
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, uuidLeeg = { ...uuid, type: ["string", "null"] }, ja = { type: "boolean" };
-type UrenBody = { klant?: string | null; project?: string | null; dag?: string; minuten?: number; tekst?: string; declarabel?: boolean; bron?: string };
-const urenBody = { klant: uuidLeeg, project: uuidLeeg, dag, minuten: integer(1, MAX_DAG), tekst: string(2000), declarabel: ja, bron: { type: "string", pattern: "^(agenda:\\d{1,15}@\\d{1,15}|taak:\\d{1,15})$" } };
+type UrenBody = { klant?: string | null; project?: string | null; dag?: string; minuten?: number; tekst?: string; declarabel?: boolean; soort?: UrenSoort; bron?: string };
+const urenBody = { klant: uuidLeeg, project: uuidLeeg, dag, minuten: integer(1, MAX_DAG), tekst: string(2000), declarabel: ja, soort: { enum: UREN_SOORTEN }, bron: { type: "string", pattern: "^(agenda:\\d{1,15}@\\d{1,15}|taak:\\d{1,15})$" } };
 type RitBody = { klant?: string | null; dag?: string; van?: string; naar?: string; meters?: number; retour?: boolean; tekst?: string };
 const ritBody = { klant: uuidLeeg, dag, van: string(200), naar: string(200), meters: integer(100, 5_000_000), retour: ja, tekst: string(500) };
 
 /** Klopt het project bij de klant, en welk tarief geldt er? Project gaat voor klant, klant voor je gewone tarief. */
-function bij(me: number, klantId: string | null, projectId: string | null) {
+function bij(me: number, klantId: string | null, projectId: string | null, soort: UrenSoort = "werk") {
   const p = projectId ? projectVan(me, projectId) : null, k = klantId || p ? klantVan(me, klantId ?? p!.klant_id) : null;
   if (p && p.klant_id !== k!.id) throw fail(400, "Dit project hoort bij een andere klant");
-  return { klant: k?.id ?? null, project: p?.id ?? null, tarief: p?.tarief ?? k?.tarief ?? (keuzesVan(me).tarief || null) };
+  const vol = p?.tarief ?? k?.tarief ?? (keuzesVan(me).tarief || null);
+  return { klant: k?.id ?? null, project: p?.id ?? null, tarief: soort === "reis" && vol !== null ? Math.round((vol * keuzesVan(me).reis) / 100) : vol };
 }
 export function voegUren(me: number, b: UrenBody): UrenRij {
-  const x = bij(me, b.klant ?? null, b.project ?? null), nu = Date.now(), id = crypto.randomUUID(); parseDay(b.dag!);
+  const soort = b.soort ?? "werk", x = bij(me, b.klant ?? null, b.project ?? null, soort), nu = Date.now(), id = crypto.randomUUID(); parseDay(b.dag!);
   if (b.bron && db.prepare("SELECT 1 FROM uren WHERE user_id = ? AND bron = ?").get(me, b.bron)) throw fail(409, "Deze uren staan er al");
   db.prepare("INSERT INTO uren (id,user_id,klant_id,project_id,dag,minuten,tekst,declarabel,tarief,bron,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run(id, me, x.klant, x.project, b.dag, b.minuten, (b.tekst ?? "").trim(), (b.declarabel ?? !!x.klant) ? 1 : 0, x.tarief, b.bron ?? null, nu, nu);
+    .run(id, me, x.klant, x.project, b.dag, b.minuten, (b.tekst ?? "").trim(), !eigen(soort) && (b.declarabel ?? !!x.klant) ? 1 : 0, x.tarief, b.bron ?? null, nu, nu);
+  zetSoort({ id, user_id: me }, soort); if (x.klant) dek(me, x.klant);
   return urenVan(me, id);
 }
 const urenVan = (me: number, id: string): UrenRij => { const r = db.prepare("SELECT * FROM uren WHERE id = ? AND user_id = ?").get(id, me) as UrenRij | undefined; if (!r) throw fail(404, "Deze uren bestaan niet meer"); return r; };
@@ -73,23 +83,40 @@ export function urenRoutes(app: FastifyInstance) {
   };
 
   app.get<{ Querystring: { van?: string; tot?: string; klant?: string; open?: string; vanaf?: number; aantal?: number } }>("/api/uren", { schema: { querystring: object({ ...periode, open: string(1), vanaf: integer(0), aantal: integer(1, 500) }) } }, async (req) => {
-    const w = waar(uid(req), req.query), sql = `FROM uren WHERE ${w.sql}${req.query.open ? " AND declarabel = 1 AND gefactureerd IS NULL" : ""}`;
+    const w = waar(uid(req), req.query), sql = `FROM uren WHERE ${w.sql}${req.query.open ? ` AND ${OPEN_UREN}` : ""}`;
     const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(minuten),0) AS minuten, COALESCE(SUM(CASE WHEN declarabel = 1 THEN minuten ELSE 0 END),0) AS declarabel ${sql}`).get(...w.p) as { n: number; minuten: number; declarabel: number };
     const rijen = db.prepare(`SELECT * ${sql} ORDER BY dag DESC, gemaakt DESC, id LIMIT ? OFFSET ?`).all(...w.p, req.query.aantal ?? 200, req.query.vanaf ?? 0) as UrenRij[];
     return { totaal: t.n, minuten: t.minuten, declarabel: t.declarabel, items: rijen.map(view) };
   });
   app.post<{ Body: UrenBody }>("/api/uren", { schema: { body: object(urenBody, ["dag", "minuten"]) } }, async (req) => view(voegUren(uid(req), req.body)));
   app.patch<Id & { Body: UrenBody }>("/api/uren/:id", { schema: { body: object(Object.fromEntries(Object.entries(urenBody).filter(([k]) => k !== "bron"))) } }, async (req) => {
-    const me = uid(req), r = urenVan(me, req.params.id), b = req.body; if (r.gefactureerd) throw fail(409, VAST);
-    const ander = b.klant !== undefined || b.project !== undefined, x = ander ? bij(me, b.klant === undefined ? r.klant_id : b.klant, b.project === undefined ? (b.klant === undefined ? r.project_id : null) : b.project) : null;
+    const me = uid(req), r = urenVan(me, req.params.id), b = req.body, oud = soortVan(r.id), soort = b.soort ?? oud; if (r.gefactureerd) throw fail(409, VAST);
+    const ander = b.klant !== undefined || b.project !== undefined || (b.soort !== undefined && b.soort !== oud), x = ander ? bij(me, b.klant === undefined ? r.klant_id : b.klant, b.project === undefined ? (b.klant === undefined ? r.project_id : null) : b.project, soort) : null;
     if (b.dag) parseDay(b.dag);
     // Zelfde klant en project: dan blijft ook het tarief van toen staan.
-    const zelfde = !x || x.klant === r.klant_id && x.project === r.project_id;
+    const zelfde = !x || x.klant === r.klant_id && x.project === r.project_id && soort === oud;
     db.prepare("UPDATE uren SET klant_id=?, project_id=?, dag=?, minuten=?, tekst=?, declarabel=?, tarief=?, gewijzigd=? WHERE id=?")
-      .run(zelfde ? r.klant_id : x!.klant, zelfde ? r.project_id : x!.project, b.dag ?? r.dag, b.minuten ?? r.minuten, b.tekst?.trim() ?? r.tekst, (b.declarabel ?? !!r.declarabel) ? 1 : 0, zelfde ? r.tarief : x!.tarief, Date.now(), r.id);
-    return view(urenVan(me, r.id));
+      .run(zelfde ? r.klant_id : x!.klant, zelfde ? r.project_id : x!.project, b.dag ?? r.dag, b.minuten ?? r.minuten, b.tekst?.trim() ?? r.tekst, !eigen(soort) && (b.declarabel ?? (eigen(oud) ? !!(zelfde ? r.klant_id : x!.klant) : !!r.declarabel)) ? 1 : 0, zelfde ? r.tarief : x!.tarief, Date.now(), r.id);
+    zetSoort(r, soort); const na = urenVan(me, r.id); for (const k of new Set([r.klant_id, na.klant_id])) if (k) dek(me, k);
+    return view(na);
   });
-  app.delete<Id>("/api/uren/:id", async (req) => { const r = urenVan(uid(req), req.params.id); if (r.gefactureerd) throw fail(409, VAST); db.prepare("DELETE FROM uren WHERE id = ?").run(r.id); return { ok: true, terug: { klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, ...(r.bron ? { bron: r.bron } : {}) } }; });
+  app.delete<Id>("/api/uren/:id", async (req) => { const r = urenVan(uid(req), req.params.id); if (r.gefactureerd) throw fail(409, VAST); const soort = soortVan(r.id); zetSoort(r, "werk"); db.prepare("DELETE FROM uren WHERE id = ?").run(r.id); if (r.klant_id) dek(r.user_id, r.klant_id); return { ok: true, terug: { ...(soort === "werk" ? {} : { soort }), klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, ...(r.bron ? { bron: r.bron } : {}) } }; });
+
+  // ───────── Weekstaat ─────────
+  /** Een hele week in één keer. Een vak zonder `id` is nieuw; met `minuten` 0 gaat het weg. Alles of niets. */
+  type Vak = UrenBody & { id?: string; dag: string; minuten: number };
+  app.put<{ Body: { items: Vak[] } }>("/api/uren/week", { schema: { body: object({ items: list(object({ id: uuid, klant: uuidLeeg, project: uuidLeeg, dag, minuten: integer(0, MAX_DAG), tekst: string(2000), soort: { enum: UREN_SOORTEN } }, ["dag", "minuten"]), 300) }, ["items"]) } }, async (req) => {
+    const me = uid(req);
+    db.transaction(() => {
+      for (const { id, ...v } of req.body.items) {
+        if (!id) { if (v.minuten) voegUren(me, v); continue; }
+        const r = urenVan(me, id); if (r.gefactureerd) throw fail(409, VAST);
+        if (v.minuten) db.prepare("UPDATE uren SET minuten = ?, gewijzigd = ? WHERE id = ?").run(v.minuten, Date.now(), id); else { zetSoort(r, "werk"); db.prepare("DELETE FROM uren WHERE id = ?").run(id); }
+        if (r.klant_id) dek(me, r.klant_id);
+      }
+    })();
+    return { ok: true };
+  });
 
   // ───────── Voorstellen uit agenda en taken ─────────
   app.get<{ Querystring: { van: string; tot: string; tz?: string } }>("/api/uren/voorstellen", { schema: { querystring: object({ van: dag, tot: dag, tz: string(100) }, ["van", "tot"]) } }, async (req) => {
@@ -125,7 +152,7 @@ export function urenRoutes(app: FastifyInstance) {
   app.post<{ Body: { klant: string; tot?: string; ids?: string[] } }>("/api/uren/afrekenen", { schema: { body: object({ klant: uuid, tot: dag, ids: list(uuid, 2000) }, ["klant"]) } }, async (req) => {
     const me = uid(req), k = klantVan(me, req.body.klant), ids = req.body.ids && new Set(req.body.ids);
     return db.transaction(() => {
-      const rijen = (db.prepare("SELECT * FROM uren WHERE user_id = ? AND klant_id = ? AND declarabel = 1 AND gefactureerd IS NULL AND dag <= ? ORDER BY dag, gemaakt").all(me, k.id, req.body.tot ?? "9999-12-31") as UrenRij[]).filter((r) => !ids || ids.has(r.id));
+      const rijen = (db.prepare(`SELECT * FROM uren WHERE user_id = ? AND klant_id = ? AND ${OPEN_UREN} AND dag <= ? ORDER BY dag, gemaakt`).all(me, k.id, req.body.tot ?? "9999-12-31") as UrenRij[]).filter((r) => !ids || ids.has(r.id));
       if (!rijen.length) throw fail(409, "Er staan geen open uren meer voor deze klant");
       const laatste = db.prepare("SELECT COALESCE(MAX(gefactureerd),0) FROM uren WHERE user_id = ?").pluck().get(me) as number, moment = Math.max(Date.now(), laatste + 1), zet = db.prepare("UPDATE uren SET gefactureerd = ? WHERE id = ?");
       for (const r of rijen) zet.run(moment, r.id);
@@ -178,9 +205,9 @@ export function urenRoutes(app: FastifyInstance) {
       let k = per.get(r.klant_id); if (!k) per.set(r.klant_id, (k = { klant: r.klant_id, minuten: 0, declarabel: 0, bedrag: 0 }));
       for (const doel of [maanden[Number(r.dag.slice(5, 7)) - 1], k]) { doel.minuten += r.minuten; if (r.declarabel) doel.declarabel += r.minuten; doel.bedrag += bedrag(r); }
     }
-    const open = db.prepare("SELECT * FROM uren WHERE user_id = ? AND declarabel = 1 AND gefactureerd IS NULL").all(me) as UrenRij[];
+    const open = db.prepare(`SELECT * FROM uren WHERE user_id = ? AND ${OPEN_UREN}`).all(me) as UrenRij[];
     return { minuten: rijen.reduce((n, r) => n + r.minuten, 0), doel: keuzesVan(me).jaardoel, maanden, klanten: [...per.values()].sort((a, b) => b.minuten - a.minuten),
       open: { minuten: open.reduce((n, r) => n + r.minuten, 0), bedrag: open.reduce((n, r) => n + bedrag(r), 0) }, ritten: { meters: ritten.reduce((n, r) => n + ritMeters(r), 0), bedrag: ritten.reduce((n, r) => n + ritBedrag(r), 0) } };
   });
-  app.put<{ Body: Partial<WerkKeuzes> }>("/api/uren/keuzes", { schema: { body: object({ tarief: integer(0, 10_000_000), km: integer(0, 1000), jaardoel: integer(0, 8784), afronden: { enum: [1, 5, 6, 10, 15, 30] } }) } }, async (req) => zetKeuzes(uid(req), req.body));
+  app.put<{ Body: Partial<WerkKeuzes> }>("/api/uren/keuzes", { schema: { body: object({ tarief: integer(0, 10_000_000), km: integer(0, 1000), jaardoel: integer(0, 8784), afronden: { enum: [1, 5, 6, 10, 15, 30] }, reis: integer(0, 100) }) } }, async (req) => zetKeuzes(uid(req), req.body));
 }

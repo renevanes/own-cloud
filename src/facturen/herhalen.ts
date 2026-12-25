@@ -53,6 +53,12 @@ export function herhaalRonde(nu = Date.now()) {
   }
 }
 
+type Nieuw = { klant: string; regels: Regel[]; elke: Elke; volgende: string; kenmerk?: string; tekst?: string; uren?: boolean };
+export function herhaal(me: number, b: Nieuw): string {
+  const id = crypto.randomUUID(), nu = Date.now(); klantVan(me, b.klant); parseDay(b.volgende); if (!b.regels.length && !b.uren) throw fail(400, "Er staat nog niets op deze factuur");
+  db.prepare("INSERT INTO factuur_herhalen (id,user_id,klant_id,regels,kenmerk,tekst,elke,dag,volgende,uren,aan,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)").run(id, me, b.klant, JSON.stringify(b.regels.map(({ bron: _, ...r }) => r)), b.kenmerk ?? "", b.tekst ?? "", b.elke, Number(b.volgende.slice(8)), b.volgende, b.uren ? 1 : 0, nu, nu); return id;
+}
+
 const dagSchema = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, ja = { type: "boolean" }, geld = integer(0, 1e9);
 type Id = { Params: { id: string } };
 type Herhaal = { klant: string; regels: Regel[]; kenmerk: string; tekst: string; elke: Elke; volgende: string; uren: boolean; aan: boolean };
@@ -64,9 +70,8 @@ export function herhaalRoutes(app: FastifyInstance) {
   const toon = (r: Rij) => { const regels = JSON.parse(r.regels) as Regel[]; return { id: r.id, klant: r.klant_id, regels, kenmerk: r.kenmerk, tekst: r.tekst, elke: r.elke, volgende: r.volgende, uren: !!r.uren, aan: !!r.aan, excl: telOp(regels).excl }; };
   const velden = { regels: list(regelSchema, 500), kenmerk: string(200), tekst: string(4000), elke: { enum: Object.keys(MAANDEN) }, volgende: dagSchema, uren: ja, aan: ja };
   app.get("/api/facturen-herhalen", async (req) => ({ items: (db.prepare("SELECT * FROM factuur_herhalen WHERE user_id = ? ORDER BY aan DESC, volgende").all(uid(req)) as Rij[]).map(toon) }));
-  app.post<{ Body: Partial<Herhaal> & Pick<Herhaal, "klant" | "regels" | "elke" | "volgende"> }>("/api/facturen-herhalen", { schema: { body: object({ ...velden, klant: uuid }, ["klant", "regels", "elke", "volgende"]) } }, async (req) => {
-    const me = uid(req), b = req.body, id = crypto.randomUUID(), nu = Date.now(); klantVan(me, b.klant); parseDay(b.volgende); if (!b.regels.length && !b.uren) throw fail(400, "Er staat nog niets op deze factuur");
-    db.prepare("INSERT INTO factuur_herhalen (id,user_id,klant_id,regels,kenmerk,tekst,elke,dag,volgende,uren,aan,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)").run(id, me, b.klant, JSON.stringify(b.regels.map(({ bron: _, ...r }) => r)), b.kenmerk ?? "", b.tekst ?? "", b.elke, Number(b.volgende.slice(8)), b.volgende, b.uren ? 1 : 0, nu, nu); return toon(mijn(me, id));
+  app.post<{ Body: Nieuw }>("/api/facturen-herhalen", { schema: { body: object({ ...velden, klant: uuid }, ["klant", "regels", "elke", "volgende"]) } }, async (req) => {
+    const me = uid(req); return toon(mijn(me, herhaal(me, req.body)));
   });
   app.patch<Id & { Body: Partial<Herhaal> }>("/api/facturen-herhalen/:id", { schema: { body: object(velden) } }, async (req) => {
     const me = uid(req), r = mijn(me, req.params.id), b = req.body; if (b.volgende) parseDay(b.volgende);

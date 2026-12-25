@@ -22,7 +22,7 @@ import { getUser, listUsers } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
-import { blocked, fail, werkSetup } from "./basis.js";
+import { blocked, fail, werkSetup, OPEN_UREN } from "./basis.js";
 
 const DAG = 864e5, MAX_KLANTEN = 5000;
 export const STATUS = ["nieuw", "actief", "archief"] as const;
@@ -161,7 +161,7 @@ export const vergeetRonde = () => gekeken.clear();
 
 // ───────── Wat het scherm krijgt ─────────
 
-const openMinuten = (me: number) => new Map((db.prepare("SELECT klant_id, SUM(minuten) AS n FROM uren WHERE user_id = ? AND declarabel = 1 AND gefactureerd IS NULL AND klant_id IS NOT NULL GROUP BY klant_id").all(me) as { klant_id: string; n: number }[]).map((r) => [r.klant_id, r.n]));
+const openMinuten = (me: number) => new Map((db.prepare(`SELECT klant_id, SUM(minuten) AS n FROM uren WHERE user_id = ? AND ${OPEN_UREN} AND klant_id IS NOT NULL GROUP BY klant_id`).all(me) as { klant_id: string; n: number }[]).map((r) => [r.klant_id, r.n]));
 export const klantView = (k: KlantRij) => ({
   id: k.id, naam: k.naam, soort: k.soort, status: k.status, adressen: adressenVan(k), telefoon: k.telefoon, plaats: k.plaats, kvk: k.kvk, btw: k.btw, nummer: k.nummer,
   tarief: k.tarief, notitie: k.notitie, map: k.map_id, contactDagen: k.contact_dagen,
@@ -251,7 +251,7 @@ export function klantRoutes(app: FastifyInstance) {
     const k = van(req);
     if (db.prepare("SELECT 1 FROM uren WHERE klant_id = ? UNION SELECT 1 FROM ritten WHERE klant_id = ? UNION SELECT 1 FROM facturen WHERE klant_id = ? UNION SELECT 1 FROM offertes WHERE klant_id = ? LIMIT 1").get(k.id, k.id, k.id, k.id)) throw fail(409, "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.");
     db.transaction(() => {
-      for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur", "factuur_herhalen", "inkoop_door"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
+      for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur", "factuur_herhalen", "inkoop_door", "klant_afspraken", "uren_dekking", "urenbriefjes"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
       db.prepare("UPDATE uren_klok SET klant_id = NULL, project_id = NULL WHERE klant_id = ?").run(k.id);
       db.prepare("DELETE FROM klanten WHERE id = ?").run(k.id);
     })();

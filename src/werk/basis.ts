@@ -12,7 +12,7 @@ export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(WERK_FEATURE) ? "Je servers worden nog bijgewerkt. Klanten en uren kunnen zodra alle dataservers de nieuwste versie draaien." : null);
 
 registreerOnderdeel({ id: "werk", naam: "Klanten en uren", uitleg: "Per klant alle mail en afspraken, een stopwatch, uren en ritten.", voor: ["zelfstandige", "bedrijf"] });
-registreerVertrek({ id: "werk", naam: "Klanten en uren", tabellen: ["klanten", "klant_projecten", "klant_contact", "klant_koppelingen", "uren", "ritten"],
+registreerVertrek({ id: "werk", naam: "Klanten en uren", tabellen: ["klanten", "klant_projecten", "klant_contact", "klant_koppelingen", "uren", "ritten", "uren_soort", "klant_afspraken", "uren_dekking", "urenbriefjes"],
   // Schreven ze allebei uren bij dezelfde afspraak, dan blijven beide regels staan; alleen de verwijzing gaat eraf.
   overdragen: (van, naar) => { db.prepare("UPDATE uren SET bron = NULL WHERE user_id = ? AND bron IN (SELECT bron FROM uren WHERE user_id = ?)").run(van, naar); } });
 registreerVertrek({ id: "werk-eigen", naam: "Stopwatch en instellingen van Werk", eigen: true, tabellen: ["uren_klok", "uren_overslaan"], wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(`werk:${wie}`); } });
@@ -27,10 +27,13 @@ export function werkSetup(app: FastifyInstance) {
   });
 }
 
-/** tarief en km in centen; jaardoel in uren; afronden in minuten. */
-export interface WerkKeuzes { tarief: number; km: number; jaardoel: number; afronden: number }
+/** Uren die nog op een factuur kunnen: niet al gedaan, en niet inbegrepen in een vaste afspraak (src/werk/afspraken.ts). */
+export const OPEN_UREN = "declarabel = 1 AND gefactureerd IS NULL AND NOT EXISTS (SELECT 1 FROM uren_dekking d WHERE d.uren_id = uren.id)";
+
+/** reis: hoeveel procent van je tarief reistijd kost. tarief en km in centen; jaardoel in uren; afronden in minuten. */
+export interface WerkKeuzes { tarief: number; km: number; jaardoel: number; afronden: number; reis: number }
 /** 1.225 uur is het urencriterium, 25 cent per kilometer het onbelaste bedrag voor 2026 en 2027 (Belastingdienst). */
-export const STANDAARD: WerkKeuzes = { tarief: 0, km: 25, jaardoel: 1225, afronden: 5 };
+export const STANDAARD: WerkKeuzes = { tarief: 0, km: 25, jaardoel: 1225, afronden: 5, reis: 100 };
 export const keuzesVan = (me: number): WerkKeuzes => { try { return { ...STANDAARD, ...JSON.parse(getSetting(`werk:${me}`) ?? "{}") }; } catch { return STANDAARD; } };
 export const zetKeuzes = (me: number, k: Partial<WerkKeuzes>) => { setSetting(`werk:${me}`, JSON.stringify({ ...keuzesVan(me), ...k })); return keuzesVan(me); };
 

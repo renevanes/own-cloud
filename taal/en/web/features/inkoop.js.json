@@ -78,5 +78,14 @@
   "Op de factuur": "On the invoice",
   "Bedrag zonder btw": "Amount excluding VAT",
   "Hij komt vanzelf op de volgende factuur voor deze klant.": "It goes on the next invoice for this client by itself.",
-  "Niet doorberekenen": "Don't pass on"
+  "Niet doorberekenen": "Don't pass on",
+  "Abonnementen": "Subscriptions",
+  "per kwartaal": "per quarter",
+  "per jaar": "per year",
+  "Nog geen vaste facturen gevonden. Stuurt een leverancier er drie met steeds dezelfde tussenpoos, dan staat hij hier vanzelf.": "No regular invoices found yet. When a supplier sends three at the same interval, it appears here by itself.",
+  "Laatste factuur ontbreekt": "Latest invoice is missing",
+  "Duurder, was {0}": "More expensive, was {0}",
+  "Volgende rond {0}": "Next around {0}",
+  "Geen abonnement meer": "No longer a subscription",
+  "{0} staat niet meer bij je abonnementen.": "{0} is no longer in your subscriptions."
 }

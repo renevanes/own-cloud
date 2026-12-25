@@ -153,5 +153,11 @@
   "{0} facturen van leveranciers": "{0} invoices from suppliers",
   "Bon of factuur van een ander": "Receipt or invoice from someone else",
   "Leveranciers": "Suppliers",
-  "Offerte": "Quote"
+  "Offerte": "Quote",
+  "Vaste afspraak": "Fixed agreement",
+  "Urenbriefjes": "Timesheets",
+  "Hoort bij een vaste afspraak": "Covered by a fixed agreement",
+  "Hele week invullen": "Fill in the whole week",
+  "Soort uren": "Type of hours",
+  "Reistijd, in procent van je uurtarief": "Travel time, as a percentage of your hourly rate"
 }

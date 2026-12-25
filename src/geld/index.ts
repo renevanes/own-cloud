@@ -18,7 +18,7 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
 import { listUsers } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { fail, werkSetup } from "../werk/basis.js";
+import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { plat } from "../zoeken.js";
 import { leesAfschrift, type BankRegel } from "./bank.js";
 import { btwOverzicht, kwartaalVan, periode, vorig } from "./btw.js";
@@ -116,7 +116,7 @@ export function geldRonde(nu = Date.now()) {
     const k = huidigKwartaal(me, dag), p = periode(k.jaar, k.kwartaal);
     if (p.tot < dag && !bedrijfVan(me).kor) for (const [vanaf, s] of [[erbij(p.tot, 5), "eerst"], [erbij(p.voor, -5), "laatst"]]) if (dag >= vanaf) meld(me, "werk.btw", { titel: zeg("Btw-aangifte doen"), tekst: zeg(`De bedragen over kwartaal ${k.kwartaal} staan klaar.`), vertaald: true, link: "werk/btw", sleutel: `btw:${k.jaar}-${k.kwartaal}:${s}` }, nu);
     if (d >= 8 && d <= 20) {
-      const n = db.prepare("SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND declarabel = 1 AND gefactureerd IS NULL AND dag < ? AND dag >= ?").pluck().get(me, `${dag.slice(0, 8)}01`, erbij(dag, -90)) as number;
+      const n = db.prepare(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND ${OPEN_UREN} AND dag < ? AND dag >= ?`).pluck().get(me, `${dag.slice(0, 8)}01`, erbij(dag, -90)) as number;
       if (n) meld(me, "werk.factureren", { titel: zeg("Uren van vorige maand"), tekst: zeg("Er staan nog uren open die op een factuur kunnen."), vertaald: true, link: "werk/facturen", sleutel: `factureren:${dag.slice(0, 7)}` }, nu);
     }
   }

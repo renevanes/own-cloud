@@ -97,6 +97,9 @@ import { contactRonde, klantRoutes } from "./werk/klanten.js";
 import { urenRoutes } from "./werk/uren.js";
 import { factuurRoutes } from "./facturen/index.js";
 import { herhaalRonde, herhaalRoutes } from "./facturen/herhalen.js";
+import { abonnementRonde, abonnementRoutes } from "./inkoop/abonnementen.js";
+import { afsprakenRoutes } from "./werk/afspraken.js";
+import { briefjeRoutes } from "./werk/briefje.js";
 import { offerteRoutes } from "./offertes/index.js";
 import { geldRonde, geldRoutes } from "./geld/index.js";
 import { drainInkoop, inkoopRoutes } from "./inkoop/index.js";
@@ -259,7 +262,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
-  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s));
+  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s));
   await app.register(async (s) => kluisRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
@@ -291,7 +294,7 @@ export async function buildApp() {
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); contactRonde(); geldRonde(); herhaalRonde(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); contactRonde(); geldRonde(); herhaalRonde(); abonnementRonde(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

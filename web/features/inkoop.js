@@ -26,7 +26,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     const kijk = s.nieuw ? rij(`data-inkoop="${w.items[0].id}"`, s.nieuw === 1 ? "Eén factuur nakijken" : `${s.nieuw} facturen nakijken`, "Klopt het, dan bewaren we hem voor je administratie", "", "let-op") : "", lezen = s.lezen ? `<p class="muted werk-kort">${s.lezen === 1 ? "Eén bestand wordt nog gelezen." : `${s.lezen} bestanden worden nog gelezen.`}</p>` : "";
     if (!s.goed && !s.nieuw) return `${lezen}${leeg("bon", l.keuzes.mail ? "Nog geen facturen van leveranciers. Komt er een in je mail, dan zie je hem hier." : "Laat Eigen Cloud de facturen uit je mail halen, of maak een foto van een bon.", `${l.keuzes.mail ? "" : '<button type="button" class="primary" data-idoe="mailaan">Uit mijn mail halen</button>'}<button type="button" class="${l.keuzes.mail ? "primary" : "ghost"}" data-idoe="erbij">Factuur of bon toevoegen</button>`)}${s.over ? '<div class="row-actions"><button type="button" class="ghost" data-idoe="over">Overgeslagen</button></div>' : ""}`;
     return `${lezen}<ul class="file-list" id="inkoopLijst">${kijk}${l.items.map(regel).join("")}</ul>${pager}
-      <div class="row-actions">${s.over ? `<button type="button" class="ghost" data-idoe="over">Overgeslagen</button>` : ""}${s.goed ? `<button type="button" class="ghost" data-idoe="mee">Downloaden</button>` : ""}</div>`;
+      <div class="row-actions">${s.over ? `<button type="button" class="ghost" data-idoe="over">Overgeslagen</button>` : ""}${s.goed ? `<button type="button" class="ghost" data-idoe="mee">Downloaden</button><button type="button" class="ghost" data-idoe="abonnementen">Abonnementen</button>` : ""}</div>`;
   }
 
   // ───────── Nakijken ─────────
@@ -89,8 +89,14 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     venster(`<h3>Downloaden voor je boekhouding</h3><ul class="file-list">${knop(vorig[0], vorig[1], "Vorig kwartaal")}${knop(nu.getFullYear(), kw, "Dit kwartaal")}${knop(nu.getFullYear(), 0, "Dit jaar")}</ul><p class="muted">Een lijst voor Excel. De facturen zelf staan in Bestanden, in de map Administratie.</p>`);
   }
 
+  async function abonnementen() {
+    const { items, perJaar } = await api(`/api/abonnementen?vandaag=${vandaag()}`), per = { maand: "per maand", kwartaal: "per kwartaal", jaar: "per jaar" };
+    if (!items.length) return venster(`<h3>Abonnementen</h3><p>Nog geen vaste facturen gevonden. Stuurt een leverancier er drie met steeds dezelfde tussenpoos, dan staat hij hier vanzelf.</p>`);
+    venster(`<h3>Abonnementen</h3><p class="werk-som"><b>${euro(perJaar)}</b><span>per jaar</span></p><ul class="file-list werk-voorstel">${items.map((a, i) => `<li><button type="button" class="file-row" data-ab="${i}"><span class="grow"><b>${esc(a.naam)}</b><small>${a.mist ? "Laatste factuur ontbreekt" : a.duurder ? `Duurder, was ${bedrag(a.vorige, a.valuta)}` : `Volgende rond ${dagTekst(a.volgende)}`}</small></span><span class="werk-getal">${bedrag(a.bedrag, a.valuta)}<small>${per[a.ritme]}</small></span></button><button type="button" class="ghost icoonknop" data-los="${i}" aria-label="Geen abonnement meer">${icoon("sluit")}</button></li>`).join("")}</ul>`, { vol: items.length > 6 });
+    $(".werk-voorstel", dlg).onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.ab) { dlg.close(); return ga(`inkoop/${items[b.dataset.ab].factuur}`); } const a = items[b.dataset.los], zet = (los) => api(`/api/abonnementen/${a.leverancier}`, { method: "PUT", body: { los } }); dlg.close(); probeer(async () => { await zet(true); zeg(`${a.naam} staat niet meer bij je abonnementen.`, () => zet(false)); }); };
+  }
   const DOE = {
-    erbij, mee, over: () => { mijn.over = true; mijn.blad = 0; return teken(); }, lijst: () => { mijn.over = false; mijn.blad = 0; return teken(); }, mailaan: async () => { await api("/api/inkoop/keuzes", { method: "PUT", body: { mail: true } }); zeg("We zoeken in je mail. Dat duurt even."); await teken(); },
+    erbij, mee, abonnementen, over: () => { mijn.over = true; mijn.blad = 0; return teken(); }, lijst: () => { mijn.over = false; mijn.blad = 0; return teken(); }, mailaan: async () => { await api("/api/inkoop/keuzes", { method: "PUT", body: { mail: true } }); zeg("We zoeken in je mail. Dat duurt even."); await teken(); },
     bekijk: () => { const r = mijn.r, s = r.naam.split(".").pop().toLowerCase(); return delen.bestanden.view({ id: adres(r), naam: r.naam, soort: s === "pdf" ? "application/pdf" : s === "png" ? "image/png" : /^jpe?g$/.test(s) ? "image/jpeg" : "", grootte: 0, isMap: false, adres: adres(r) }); },
     geen: async () => { const r = mijn.r; await api(`/api/inkoop/${r.id}/geen`, { method: "POST", body: { leer: !r.dubbel } }); zeg("Overgeslagen.", async () => { await api(`/api/inkoop/${r.id}/terug`, { method: "POST", body: {} }); ga(`inkoop/${r.id}`); }); verder(r); },
     betaald: async () => { await api(`/api/inkoop/${mijn.r.id}`, { method: "PATCH", body: { betaald: mijn.r.betaald ? null : vandaag() } }); await teken(); },
@@ -105,7 +111,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     weg: () => { const r = mijn.r; venster(`<h3>Factuur weghalen?</h3><p>Een factuur van je bedrijf moet je zeven jaar bewaren, en een van een pand tien jaar. Haal hem alleen weg als hij hier niet hoort.</p><p class="muted">Het bestand gaat naar de prullenbak.</p>`, { wegTekst: "Toch weghalen", daarna: async () => {}, weg: async () => { await api(`/api/inkoop/${r.id}`, { method: "DELETE" }); return () => { zeg("Weggehaald."); ga("inkoop"); }; } }); },
   };
   return {
-    lijst, scherm, erbij, instellen,
+    lijst, scherm, erbij, instellen, abonnementen,
     /** Ben je iets aan het invullen, dan tekenen we het scherm niet vanzelf opnieuw. */
     bezig: () => mijn.vuil && !!$("#inkoopForm"),
     tik(d) { if (d.idoe) probeer(() => DOE[d.idoe]()); else if (d.inkoop) ga(`inkoop/${d.inkoop}`); else if (d.iblad) { mijn.blad += Number(d.iblad); teken(); } else return false; return true; },
