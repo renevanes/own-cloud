@@ -22,7 +22,7 @@ const lijst = (w: Record<string, { size: number; klasse?: string; at?: number }>
 test("elke trede heeft een tempo, en een zuiniger profiel is nooit trager", () => {
   assert.equal(TEMPO.length, TREDEN.find((t) => t.id === "opslag")!.opties.length);
   const van = (id: string) => PROFIELEN.find((p) => p.id === id)!.v.opslag;
-  assert.ok(van("zuinig") > van("gewoon") && van("gewoon") > van("behoudend") && van("behoudend") > van("altijd"));
+  assert.ok(van("zuinig") > van("gewoon") && van("gewoon") > van("veilig") && van("veilig") > van("altijd"));
   assert.equal(TEMPO[van("altijd")], null);
 });
 

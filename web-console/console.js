@@ -634,8 +634,8 @@ async function go(step) {
 }
 
 function renderStep(id) {
-  const fn = ({ jij: stepJij, sleutel: () => stepKey(), regelen: stepRegelen, opslag: stepStores, servers: stepServers, domein: stepDns, mail: stepMail, starten: stepLaunch, klaar: renderDash })[id] ?? stepKey;
-  fn();
+  const fn = new Map(Object.entries({ jij: stepJij, sleutel: () => stepKey(), regelen: stepRegelen, opslag: stepStores, servers: stepServers, domein: stepDns, mail: stepMail, starten: stepLaunch, klaar: renderDash })).get(id);
+  if (typeof fn === "function") fn(); else stepKey();
 }
 
 /**
@@ -2225,8 +2225,8 @@ async function renderHub(hash, msg) {
     } catch (err) { hubMsg(err.message); }
   });
   const pane = $("#hubPane");
-  const fn = { overzicht: hubOverzicht, nodig: hubNodig, bedrijf: hubBedrijf, accounts: hubAccounts, adressendienst: hubAdressen, voorwaarden: hubVoorwaarden, lijst: hubLijst, server: hubServer, kosten: hubKosten, updates: hubUpdates }[cur] ?? hubOverzicht;
-  fn(pane, a);
+  const fn = new Map(Object.entries({ overzicht: hubOverzicht, nodig: hubNodig, bedrijf: hubBedrijf, accounts: hubAccounts, adressendienst: hubAdressen, voorwaarden: hubVoorwaarden, lijst: hubLijst, server: hubServer, kosten: hubKosten, updates: hubUpdates })).get(cur);
+  if (typeof fn === "function") fn(pane, a); else hubOverzicht(pane, a);
   // Op de telefoon: het gekozen onderdeel in beeld schuiven.
   root.querySelector(".hubitem.now")?.scrollIntoView?.({ block: "nearest", inline: "center" });
 }

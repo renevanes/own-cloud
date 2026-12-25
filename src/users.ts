@@ -92,7 +92,7 @@ export function recipientUser(address: string): number | null {
   if (!config.mailDomains.includes(domain)) return null; // op een extra domein alleen adressen die bestaan
   const los = wegwerpadres(local);
   if (los) return los.aan && getUser(los.user_id)?.status === "active" ? los.user_id : null;
-  const r = db.prepare("SELECT id, status FROM users WHERE localpart = ?").get(local.replace(/\+.*$/, "")) as { id: number; status: UserStatus } | undefined;
+  const r = db.prepare("SELECT id, status FROM users WHERE localpart = ?").get(local.split("+")[0]) as { id: number; status: UserStatus } | undefined;
   if (!r) return OWNER_ID;
   if (r.status === "disabled") return null;
   return r.id;

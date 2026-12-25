@@ -18,7 +18,7 @@ export const onsDomein = (domein: string) => config.mailDomains.includes(domein.
 export function wieHeeft(adres: string): number | undefined {
   const [local, domein] = adres.trim().toLowerCase().split("@");
   if (!local || !domein || !onsDomein(domein)) return undefined;
-  return db.prepare("SELECT user_id FROM adressen WHERE adres=?").pluck().get(`${local.replace(/\+.*$/, "")}@${domein}`) as number | undefined;
+  return db.prepare("SELECT user_id FROM adressen WHERE adres=?").pluck().get(`${local.split("+")[0]}@${domein}`) as number | undefined;
 }
 /** Extra adressen van een persoon of postvak die nu werken. */
 export const extraAdressen = (id: number) => (db.prepare("SELECT adres FROM adressen WHERE user_id=? ORDER BY gemaakt, adres").pluck().all(id) as string[]).filter((a) => onsDomein(a.split("@")[1]));

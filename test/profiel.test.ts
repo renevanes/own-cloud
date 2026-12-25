@@ -37,7 +37,7 @@ test("elk profiel kiest iets anders", () => {
   const nu = [server("n1", "data", "scaleway", "Amsterdam")], doe = (id: string, w = {}) => weeg(keuze(id, w), aanbod(alles), nu, 1)!;
   assert.deepEqual(kort(doe("zuinig").servers), ["data Azure Dublin"], "zuinig: de goedkoopste, wie het ook is");
   assert.equal(doe("zuinig").bedrag, 4);
-  for (const id of ["voordelig", "gewoon", "behoudend", "altijd"]) assert.ok(!doe(id).servers.some((s) => s.provider === "azure"), id);
+  for (const id of ["voordelig", "gewoon", "altijd"]) assert.ok(!doe(id).servers.some((s) => s.provider === "azure"), id);
   assert.equal(doe("voordelig").niveau >= 1, true);
   assert.ok(doe("voordelig").bedrag < doe("gewoon").bedrag);
   assert.ok(doe("veilig").servers.every((s) => s.provider === "scaleway"));
@@ -48,7 +48,7 @@ test("elk profiel kiest iets anders", () => {
 
 test("wat goed staat blijft staan, en er wordt niet heen en weer verhuisd", () => {
   const nu = [server("n1", "data", "upcloud", "Amsterdam"), server("n2", "data", "scaleway", "Parijs"), server("n3", "witness", "hetzner", "Neurenberg")];
-  const p = weeg(keuze("behoudend"), aanbod(alles), nu, 0)!;
+  const p = weeg(keuze("gewoon", { rust: 2 }), aanbod(alles), nu, 0)!;
   assert.equal(kenmerk(p), "", "drie euro voordeel is geen verhuizing waard");
   assert.match(p.waarom[0], /beste plek/);
   // Bij elk profiel: voer het advies uit en vraag opnieuw. Dan is er niets meer te doen, ook als de prijs een beetje beweegt.
@@ -113,6 +113,14 @@ test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onb
   assert.equal(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 60, 80), null, "groter dan inbegrepen kost extra; niet aanbieden");
   assert.deepEqual(schijfBij({}, {}, 40, 0), { gb: 40, extra: 0 }); assert.equal(schijfBij({}, {}, 40, 80), null);
   assert.deepEqual(schijfBij(undefined, {}, undefined, 0), { extra: 0 });
+});
+
+test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", async () => {
+  await import("../src/server.js");
+  const { voorkeur } = await import("../src/cluster/profiel.js");
+  const oud = { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1, max: 30, zelf: true };
+  const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: "behoudend", ...oud }) } as never);
+  assert.deepEqual(v, { profiel: "gewoon", ...oud, kracht: 0, ruimte: 0 });
 });
 
 test("gevolgen in het Engels, ook de korte", () => {
