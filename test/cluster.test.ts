@@ -73,7 +73,8 @@ async function findLeader(h: Harness, token: string): Promise<NodeRow> {
 async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body?: unknown, wat: { method?: string; headers?: Record<string, string> } = {}) {
   return waitFor(`bevestiging van ${pad}`, async () => {
     const r = await api(n.api_url, pad, { method: "POST", token, body, ...wat });
-    if (!r.json?.uncertain) return r;
+    // Op een drukke machine kan de leider even kwijt zijn dat hij het is (CLUSTER_FAST rekent in tienden van seconden): dan is er niets gewijzigd.
+    if (!r.json?.uncertain && !(r.status === 503 && /wisselt van leider/.test(r.json?.error))) return r;
     const log = path.join(path.dirname(nodeDirs(h)[n.id]), "node.log");
     console.log(`${pad}: opnieuw sturen.`, fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter((l) => l.includes("[bevestigen]")).slice(-3).join(" | ") : "");
     return null;
@@ -272,13 +273,13 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     const tandarts = evs.find((e: { title: string }) => e.title === "Tandarts");
     const photo = (await api(leader.api_url, "/api/photos", { token })).json[0];
     // Bestanden: een document in een map, dat daarna echt weg is (map verwijderd en prullenbak geleegd).
-    const folder = (await api(leader.api_url, "/api/bestanden/map", { method: "POST", token, body: { naam: "Belangrijk" } })).json;
+    const folder = (await bevestigd(h, leader, "/api/bestanden/map", token, { naam: "Belangrijk" })).json;
     const fd = new FormData(); fd.append("file", new Blob(["het testament"]), "testament.txt");
     const up = await (await fetch(`${leader.api_url}/api/bestanden/upload?map=${folder.id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd })).json() as { id: number }[];
-    const contact = (await api(leader.api_url, "/api/contacts", { method: "POST", token, body: { name: "Loodgieter Jansen", phone: "010-7654321" } })).json;
-    const lijst = (await api(leader.api_url, "/api/taken/lijsten", { method: "POST", token, body: { naam: "Klussen" } })).json;
-    const taak = (await api(leader.api_url, "/api/taken", { method: "POST", token, body: { titel: "Kraan maken", lijst: lijst.id } })).json;
-    const notitie = (await api(leader.api_url, "/api/notities", { method: "POST", token, body: { titel: "Wifi", tekst: "eerste versie" } })).json;
+    const contact = (await bevestigd(h, leader, "/api/contacts", token, { name: "Loodgieter Jansen", phone: "010-7654321" })).json;
+    const lijst = (await bevestigd(h, leader, "/api/taken/lijsten", token, { naam: "Klussen" })).json;
+    const taak = (await bevestigd(h, leader, "/api/taken", token, { titel: "Kraan maken", lijst: lijst.id })).json;
+    const notitie = (await bevestigd(h, leader, "/api/notities", token, { titel: "Wifi", tekst: "eerste versie" })).json;
     await new Promise((r) => setTimeout(r, 1500)); // zeker na de laatste wijziging
     const before = Date.now();
     await new Promise((r) => setTimeout(r, 1500));
