@@ -78,6 +78,10 @@ function pdfVan(r: Rij) {
   return maakPdf(s, l && { jpeg: Buffer.from(l.jpeg, "base64"), breed: l.breed, hoog: l.hoog });
 }
 
+/** Voor de bewaarmap (src/inkoop). */
+export const pdfVoor = (me: number, id: string) => pdfVan(factuurVan(me, id));
+export const xmlVoor = (me: number, id: string) => { const r = factuurVan(me, id); return Buffer.from(maakUbl(stukVan(r), pdfVan(r))); };
+
 /** Wat er nog ontbreekt volgens de factuureisen van de Belastingdienst (`fouten`), en waar je nog even naar wilt kijken (`let`). */
 export function controle(s: Stuk) {
   const fouten: { waar: "bedrijf" | "klant" | "factuur"; tekst: string }[] = [], letOp: string[] = [], { bedrijf: b, aan: a } = s, t = telOp(s.regels, b.kor);

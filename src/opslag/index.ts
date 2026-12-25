@@ -19,6 +19,7 @@ import { db, setSetting } from "../db.js";
 import { wisBerichten } from "../mail/store.js";
 import { allePostvakken, mijnPostvakken } from "../postvakken/toegang.js";
 import { listUsers, OWNER_ID, removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
+import { vastTot } from "../bestanden/bewaard.js";
 import { VEEG } from "./inpakken.js";
 import { oudeDatabases, schijf, vergeet, wisResten } from "./schijf.js";
 
@@ -65,8 +66,8 @@ export function dubbel(me: number) {
   const groepen = new Map<string, typeof rijen>();
   for (const r of rijen) { const g = groepen.get(r.sha256); if (g) g.push(r); else groepen.set(r.sha256, [r]); }
   return [...groepen.values()].map((g) => {
-    const gedeeld = new Set(g.filter((r) => isShared(r.id)).map((r) => r.id)), houd = g.find((r) => gedeeld.has(r.id)) ?? g[0];
-    return { sha256: g[0].sha256, size: g[0].size, houd, weg: g.filter((r) => r !== houd && !gedeeld.has(r.id)) };
+    const gedeeld = new Set(g.filter((r) => isShared(r.id)).map((r) => r.id)), houd = g.find((r) => gedeeld.has(r.id)) ?? g[0]; // wat vastligt in de bewaarmap (bestanden/bewaard.ts) blijft altijd staan
+    return { sha256: g[0].sha256, size: g[0].size, houd, weg: g.filter((r) => r !== houd && !gedeeld.has(r.id) && !vastTot(r.id)) };
   }).filter((g) => g.weg.length).sort((a, b) => b.size * b.weg.length - a.size * a.weg.length);
 }
 

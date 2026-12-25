@@ -94,6 +94,7 @@ import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { contactRonde, klantRoutes } from "./werk/klanten.js";
 import { urenRoutes } from "./werk/uren.js";
 import { factuurRoutes } from "./facturen/index.js";
+import { drainInkoop, inkoopRoutes } from "./inkoop/index.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -252,7 +253,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
-  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s));
+  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s));
   await app.register(async (s) => kluisRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
@@ -276,7 +277,9 @@ export async function buildApp() {
   const scanTimer = setInterval(() => void drainScans().catch((e) => console.error("scans:", (e as Error).message)), 10_000);
   scanTimer.unref(); app.addHook("onClose", async () => { clearInterval(scanTimer); });
   const documentTimer = setInterval(() => void drainDocumenten().catch((e) => console.error("documenten:", (e as Error).message)), 10_000);
+  const inkoopTimer = setInterval(() => void drainInkoop().catch((e) => console.error("inkoop:", (e as Error).message)), 15_000);
   documentTimer.unref(); app.addHook("onClose", async () => { clearInterval(documentTimer); });
+  inkoopTimer.unref(); app.addHook("onClose", async () => { clearInterval(inkoopTimer); });
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
   const wijzerTimer = setTimeout(() => { try { wijzers(kijker(1)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });

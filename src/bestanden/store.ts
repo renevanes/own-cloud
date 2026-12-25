@@ -15,6 +15,7 @@ import { fsyncFile } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
 import { vervang } from "./versies.js";
+import { magWeg } from "./bewaard.js";
 
 export const BESTANDEN_FEATURE = "bestanden-v1";
 export const TRASH_DAYS = 30;
@@ -155,6 +156,7 @@ export function copyTree(file: FileRow, owner: number, parent: number | null, na
 export const treeSize = (id: number) => db.prepare(`${TREE} SELECT COALESCE(SUM(size), 0) FROM files WHERE deleted_at IS NULL AND id IN (SELECT id FROM tree)`).pluck().get(id) as number;
 
 export function trash(file: FileRow) {
+  magWeg(file);
   db.prepare(`${TREE} UPDATE files SET deleted_at=?, trash_root=? WHERE deleted_at IS NULL AND id IN (SELECT id FROM tree)`).run(file.id, Date.now(), file.id);
 }
 
