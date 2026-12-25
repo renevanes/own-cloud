@@ -16,6 +16,6 @@ final class AiSpraakTest {
         try { AiSpraak.versta(bin, hier, new File("stuk"), toon, "nl", 2); T.check(false, "fout gemeld"); }
         catch (IOException e) { T.check(e.getMessage().contains("lukte niet"), "uitleg: " + e.getMessage()); }
         T.eq("Ja. Ja. Nee.", AiSpraak.opschonen("Ja.\nJa.\nJa.\nBedankt voor het kijken!\nNee."), "herhaling");
-        T.eq(512, AiSpraak.venster(3), "kort"); T.eq(756, AiSpraak.venster(10), "langer"); T.eq(0, AiSpraak.venster(25), "alles");
+        T.eq(512, AiSpraak.venster(3, 190_000_000), "kort"); T.eq(756, AiSpraak.venster(10, 190_000_000), "langer"); T.eq(0, AiSpraak.venster(25, 190_000_000), "alles"); T.eq(0, AiSpraak.venster(3, 60_000_000), "klein model");
     }
 }

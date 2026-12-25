@@ -64,15 +64,17 @@ export async function schrijfUit(o: { wav: string; model: string; taal: string; 
 /**
  * Hoeveel van zijn venster van 30 seconden het model bekijkt (1500 = alles). Een ingesproken vraag duurt een paar seconden; de rest is
  * stilte die wel rekentijd kost. Met ruimte over, want te krap laat het model woorden verzinnen (gemeten met Uitschrijf-proef).
+ * Het kleinste model krijgt altijd alles: dat verstaat met een deel 29% van de woorden verkeerd in plaats van 9%, en is al snel genoeg.
  */
-export const venster = (seconden: number) => (seconden > 20 ? 0 : Math.max(512, Math.ceil(seconden * 50) + 256));
+const KLEIN = 100e6;
+export const venster = (seconden: number, modelGrootte: number) => (seconden > 20 || modelGrootte < KLEIN ? 0 : Math.max(512, Math.ceil(seconden * 50) + 256));
 
 /**
  * Eén ingesproken vraag naar tekst, voor de assistent. Er komt niets op schijf: het geluid gaat erin via stdin en de tekst komt terug
  * via stdout (met `-otxt`: bij geluid uit stdin zwijgt whisper-cli anders). `pcm` is kaal geluid: 16.000 metingen per seconde, mono, 16 bits.
  */
 export async function verstaVraag(o: { pcm: Buffer; model: string; taal: string; signaal?: AbortSignal; kernen?: number; venster?: number }): Promise<string> {
-  const seconden = o.pcm.length / 32_000, kernen = o.kernen ?? Math.max(1, Math.min(8, os.availableParallelism() - 1)), ac = o.venster ?? venster(seconden);
+  const seconden = o.pcm.length / 32_000, kernen = o.kernen ?? Math.max(1, Math.min(8, os.availableParallelism() - 1)), ac = o.venster ?? venster(seconden, fs.statSync(o.model).size);
   const p = spawn(programma(), ["-m", o.model, "-f", "-", "-l", o.taal, "-t", String(kernen), "-mc", "0", "-np", "-nt", "-otxt", ...(ac ? ["-ac", String(ac)] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" }, signal: o.signaal, killSignal: "SIGKILL" });
   if (p.pid) {
     try { os.setPriority(p.pid, 5); } catch { /* mag niet: dan zonder */ }
