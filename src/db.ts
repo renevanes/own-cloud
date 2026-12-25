@@ -92,6 +92,9 @@ CREATE TABLE IF NOT EXISTS events (
   updated      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_range ON events(start, end);
+-- Zien wanneer iemand bezet is, ook met tienduizenden afspraken (src/calendar/bezet.ts)
+CREATE INDEX IF NOT EXISTS events_agenda_eind ON events(calendar_id, end) WHERE rrule IS NULL;
+CREATE INDEX IF NOT EXISTS events_agenda_reeks ON events(calendar_id, start) WHERE rrule IS NOT NULL;
 
 -- ───────────── Foto's ─────────────
 CREATE TABLE IF NOT EXISTS photos (

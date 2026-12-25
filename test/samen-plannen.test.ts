@@ -85,3 +85,9 @@ test("alleen de eigenaar beheert ruimtes; verwijderen laat de afspraken staan", 
   assert.equal(db.prepare("SELECT COUNT(*) FROM events").pluck().get(), n); assert.equal(db.prepare("SELECT COUNT(*) FROM event_ruimtes WHERE ruimte_id = ?").pluck().get(zaal), 0);
   ok(await call("DELETE", `/api/users/${sanneId}`, { confirm: "sanne" })); assert.equal(db.prepare("SELECT COUNT(*) FROM settings WHERE key = ?").pluck().get(`beleid:mij:${sanneId}`), 0);
 });
+
+test("zien wie bezet is gebruikt een eigen index, dus een volle agenda maakt het niet traag", () => {
+  const plan = (sql: string) => JSON.stringify(db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(1, 1));
+  assert.match(plan("SELECT * FROM events WHERE calendar_id = ? AND rrule IS NULL AND end > ?"), /events_agenda_eind/);
+  assert.match(plan("SELECT * FROM events WHERE calendar_id = ? AND rrule IS NOT NULL AND start < ?"), /events_agenda_reeks/);
+});
