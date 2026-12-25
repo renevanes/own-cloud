@@ -22,6 +22,7 @@
     "mijn-cloud": "tsx scripts/mijn-cloud.ts",
     "app": "tsx scripts/app.ts",
     "taal": "tsx scripts/taal.ts",
+    "site": "tsx scripts/site.ts",
     "test:browser": "playwright test"
   },
   "keywords": [],
