@@ -24,7 +24,7 @@ const getal = (n) => Number(n).toLocaleString("nl-NL");
 const deel = (n, van) => { const p = van > 0 ? (n / van) * 100 : 0; return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`; };
 const PER_KEER = 6;
 
-export function createOpslaggebruik({ api, esc, section, openers, melding, reloadMail, photosChanged }) {
+export function createOpslaggebruik({ api, esc, section, openers, melding, reloadMail, photosChanged, houdBij }) {
   const root = section("opslaggebruik", "Opslag"), fold = { open: "Waar het aan opgaat" };
   let o = null, groot = null, dubbel = null, toon = PER_KEER, beurt = 0;
   const $ = (s) => root.querySelector(s);
@@ -114,6 +114,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
       groot = g.items; dubbel = d.groepen; teken();
     } catch (err) { if (mijn === beurt) root.innerHTML = `<h2>Opslag</h2><p class="error">${esc(err.message)}</p>`; }
   }
+  houdBij("opslaggebruik", (knop) => (knop ? laad(true) : false)); // meten kost werk: alleen als je erom vraagt
   return { show: (naam) => { if (naam !== "opslaggebruik") return; toon = PER_KEER; if (!o) root.innerHTML = `<h2>Opslag</h2><p class="muted">Bezig met meten…</p>`; laad(); } };
 }
 

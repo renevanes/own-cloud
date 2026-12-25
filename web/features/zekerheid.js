@@ -26,7 +26,7 @@ const uniek = (l) => [...new Set(l.filter(Boolean))];
  * Waar je gegevens staan: op welke plekken, wat er gebeurt als er een wegvalt, en wat die plekken nog wel met elkaar delen. Voor
  * iedereen in de cloud, in gewone taal. Het oordeel komt uit vaste regels (src/zekerheid/plekken.ts) en noemt ook wat niet sterk is.
  */
-export function createZekerheid({ api, esc, section, me }) {
+export function createZekerheid({ api, esc, section, me, houdBij }) {
   const root = section("zekerheid", "Waar alles staat"), fold = {}, stijl = document.createElement("style");
   stijl.textContent = SOEV_CSS + MAP_CSS + CSS; document.head.append(stijl); koppelSoev(root);
   const rij = (kop, sub, rechts = "") => `<li><div><span class="sv-naam"><b>${kop}</b><small>${sub}</small></span>${rechts}</div></li>`;
@@ -104,6 +104,7 @@ export function createZekerheid({ api, esc, section, me }) {
     if (!root.innerHTML) root.innerHTML = `<h2>Waar alles staat</h2><p class="muted">Ophalen…</p>`;
     try { const z = await api("/api/zekerheid"); if (z.cluster) teken(z); else los(); } catch (e) { root.innerHTML = `<h2>Waar alles staat</h2><p class="error">${esc(e.message)}</p>`; }
   }
+  houdBij("zekerheid", (knop) => (knop ? render() : false));
   return { show: (naam) => (naam === "zekerheid" ? render() : undefined) };
 }
 

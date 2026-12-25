@@ -12,7 +12,7 @@ const dag = (t) => new Date(t).toLocaleDateString("nl-NL", { day: "numeric", mon
 const groot = (b) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB`);
 
 /** Kopie thuis: je NAS haalt zelf een versleutelde kopie op (src/zekerheid/thuiskopie.ts). Het wachtwoord zie je één keer. */
-export function createThuiskopie({ api, esc, section }) {
+export function createThuiskopie({ api, esc, section, houdBij }) {
   const root = section("thuiskopie", "Kopie thuis"), fold = {};
 
   const stand = (s) => (!s.aan ? "" : s.verlopen ? `<p class="error">Je NAS kan er niet meer bij. Maak hieronder een nieuw wachtwoord en vul dat in op je NAS.</p>`
@@ -63,6 +63,7 @@ export function createThuiskopie({ api, esc, section }) {
   async function render() {
     try { teken(await api("/api/thuiskopie")); } catch (e) { root.innerHTML = `<h2>Kopie thuis</h2><p class="error">${esc(e.message)}</p>`; }
   }
+  houdBij("thuiskopie", (knop) => (knop ? render() : false));
   return { show: (naam) => (naam === "thuiskopie" ? render() : undefined) };
 }
 

@@ -11,7 +11,7 @@ import { boxDone, type BoxState } from "./ophalen.js";
  * ophalen. Alleen datum en grootte worden gevraagd, nooit de mail zelf. Alles staat onder één sleutel in settings.
  */
 export interface Jaar { jaar: number; totaal: number; hier: number }
-export interface Telling { at: number; address: string; totaal: number; hier: number; /** Wat er nog bij zou komen. */ bytes: number; jaren: Jaar[]; /** Was het ophalen klaar toen we telden? */ klaar: boolean; /** De periode en map van toen. */ keus: string }
+export interface Telling { at: number; address: string; totaal: number; hier: number; /** Wat er nog bij zou komen. */ bytes: number; jaren: Jaar[]; /** Was het ophalen klaar toen we telden? */ klaar: boolean; /** De periode en map van toen. */ keus: string; /** Hoeveel er toen al was opgehaald; wat er daarna bij komt telt het scherm erbij op. */ opgehaald?: number }
 type Bak = { totaal: number; hier: number; bytes: number };
 
 const KEY = "overzetten_telling", VERS_MS = 10 * 60_000, FOUT_MS = 60_000;
@@ -90,6 +90,7 @@ export function telZoNodig(id: string, address: string): Promise<void> | null {
   // Gmail wil ons even niet: niet nog eens aankloppen.
   if (((id === "gmail" ? readStatus() : stand(id)).pauseUntil ?? 0) > nu) return null;
   bezig.add(id);
+  const opgehaaldBij = (id === "gmail" ? readStatus() : stand(id)).counts.imported;
   return boundedWork("telling", 1, async () => {
     const geteld = id === "gmail" ? await gmail() : await ander(id);
     // Weggehaald of een ander adres terwijl we telden: dan klopt dit niet meer.
@@ -104,7 +105,7 @@ export function telZoNodig(id: string, address: string): Promise<void> | null {
     }).filter((j) => j.totaal).sort((a, b) => b.jaar - a.jaar);
     const som = (k: "totaal" | "hier") => jaren.reduce((n, j) => n + j[k], 0);
     const rest = Object.fromEntries(Object.entries(alle()).filter(([k]) => k === "gmail" || bron(k)));
-    setSetting(KEY, JSON.stringify({ ...rest, [id]: { at: Date.now(), address, totaal: som("totaal"), hier: som("hier"), bytes: Math.max(0, Math.round(bytes)), jaren, klaar, keus } satisfies Telling }));
+    setSetting(KEY, JSON.stringify({ ...rest, [id]: { at: Date.now(), address, totaal: som("totaal"), hier: som("hier"), bytes: Math.max(0, Math.round(bytes)), jaren, klaar, keus, opgehaald: opgehaaldBij } satisfies Telling }));
     fouten.delete(id);
   }).catch((e) => {
     if (isNotLeader(e)) return;

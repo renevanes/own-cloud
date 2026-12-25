@@ -2,8 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
-import { gebruikOpen } from "./gebruik/index.js";
 import { previousHealth } from "./health.js";
+import { nogOpen } from "./inrichten/index.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
 import { aanvraagLoopt } from "./nabestaanden/index.js";
@@ -15,7 +15,7 @@ import { vertrekOpen } from "./vertrek/overdracht.js";
  * plek waar je het oplost; hier staat alleen wat er is en waar je heen moet. Wat je niet wilt doen, haal je van de lijst. Een
  * probleem met je cloud kan er niet af: dat gaat vanzelf weg als het is opgelost.
  */
-export interface Ding { id: string; soort: "cloud" | "veilig" | "over"; titel: string; uitleg: string; naar: string; /** Van de lijst te halen. */ weg: boolean }
+export interface Ding { id: string; soort: "cloud" | "veilig" | "over" | "mij"; titel: string; uitleg: string; naar: string; /** Van de lijst te halen. */ weg: boolean }
 
 const sleutel = (userId: number) => `doen_weg:${userId}`;
 const weggehaald = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
@@ -28,7 +28,8 @@ function alles(userId: number): Ding[] {
     if (fout) uit.push({ id: "cloud:fout", soort: "cloud", titel: fout === 1 ? "Er is één probleem met je cloud" : `Er zijn ${fout} problemen met je cloud`, uitleg: "Bij Gezondheid staat wat er is en wat je eraan doet.", naar: "gezondheid", weg: false });
     if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
   }
-  if (userId === OWNER_ID && gebruikOpen()) uit.push({ id: "cloud:gebruik", soort: "cloud", titel: "Kies waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", naar: "gebruik", weg: true });
+  const kiezen = nogOpen(userId);
+  if (kiezen) uit.push({ id: "mij:inrichten", soort: "mij", titel: "Stel je werkomgeving in", uitleg: kiezen === 1 ? "Nog één keuze, al ingevuld." : `Nog ${kiezen} keuzes, al ingevuld.`, naar: "inrichten", weg: true });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
