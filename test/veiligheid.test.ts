@@ -139,7 +139,7 @@ test("het logboek blijft klein en een aanvaller duwt je eigen regels er niet uit
 test("beveiligingskoppen, en namen van apparaten", async () => {
   const h = (await vraag("GET", "/")).headers;
   assert.equal(h["cross-origin-opener-policy"], "same-origin");
-  assert.match(String(h["permissions-policy"]), /geolocation=\(\)/);
+  assert.match(String(h["permissions-policy"]), /camera=\(\), microphone=\(self\), geolocation=\(self\)/);
   assert.equal(apparaat(CHROME), "Chrome op Windows"); assert.equal(apparaat(`Passkey · ${FIREFOX}`), "Firefox op Linux"); assert.equal(apparaat(undefined), "Onbekend apparaat");
   assert.equal(apparaat("Eigen Cloud <script>"), "Eigen Cloud script");
 });

@@ -102,6 +102,7 @@ import { purgeVersies, versieRoutes } from "./bestanden/versies.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
 import { kijker, wijzers } from "./wegwijzer/index.js";
+import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { appbackupRoutes, purgeAppbackups } from "./appbackups/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
@@ -185,9 +186,10 @@ export async function buildApp() {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("X-Frame-Options", "SAMEORIGIN");
-    // Andere sites kunnen het venster van je cloud niet besturen, en je cloud vraagt nooit om camera, microfoon of locatie.
+    // Andere sites kunnen het venster van je cloud niet besturen, en je cloud vraagt nooit om de camera. Microfoon en plek mag alleen de eigen
+    // pagina vragen, voor uitbreidingen als Mijn auto; je toestel vraagt het je dan zelf nog.
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
-    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()");
+    reply.header("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()");
     // Een privécloud hoort niet in zoekmachines; en eenmaal via HTTPS bezocht, altijd via HTTPS.
     reply.header("X-Robots-Tag", "noindex, nofollow");
     if (process.env.NODE_ENV === "production") reply.header("Strict-Transport-Security", "max-age=31536000");
@@ -276,6 +278,7 @@ export async function buildApp() {
   await app.register(async (s) => notitieRoutes(s));
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
+  await app.register(persoonlijkRoutes); persoonlijkRondes(app);
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();

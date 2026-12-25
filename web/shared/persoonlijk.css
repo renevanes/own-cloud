@@ -1,0 +1,22 @@
+/* Schermen van de persoonlijke onderdelen (web/shared/persoonlijk.js). */
+.ps { max-width: 760px; margin: 0 auto; }
+.ps-delen { display: flex; gap: 6px; margin: 0 0 10px; overflow-x: auto; scrollbar-width: none; }
+.ps-delen button { background: var(--sunk); min-height: 38px; padding: 6px 14px; border-radius: 19px; white-space: nowrap; flex: none; }
+.ps-delen button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.ps .file-list li.gelezen b { color: var(--muted); font-weight: 400; }
+.ps .file-row b.vol, .ps .file-row small.vol { white-space: normal; }
+.ps-kaart { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); margin-bottom: 12px; display: grid; gap: 10px; }
+.ps-kaart > p { margin: 0; } .ps-kaart h3 { margin: 0; font-size: 18px; }
+.ps-groot { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ps-cijfers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px 14px; margin: 0; }
+.ps-cijfers dt { color: var(--muted); font-size: 13px; } .ps-cijfers dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ps-lijn { width: 100%; height: auto; max-height: 40vh; background: var(--sunk); border-radius: 12px; }
+.ps-lijn path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.ps-stappen { list-style: none; margin: 0; padding: 0; max-height: 34vh; overflow: auto; } .ps-stappen li { padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; font-size: 14px; } .ps-stappen li:last-child { border: 0; } .ps-stappen small { display: block; color: var(--muted); }
+.ps-oordeel { border-left: 4px solid var(--line); } .ps-oordeel.hoog { border-left-color: var(--danger); } .ps-oordeel.midden { border-left-color: var(--warn); } .ps-oordeel.geen, .ps-oordeel.laag { border-left-color: var(--accent); }
+.ps-bezig { justify-items: center; text-align: center; padding: 28px 16px; }
+.ps-puls { width: 74px; height: 74px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; animation: ps-puls 1.4s ease-in-out infinite; }
+@keyframes ps-puls { 50% { transform: scale(1.12); } } @media (prefers-reduced-motion: reduce) { .ps-puls { animation: none; } }
+.ps-bron { font-size: 13px; color: var(--muted); margin: 10px 0 0; } .ps-bron a { color: inherit; }
+.ps textarea { width: 100%; }
+.dlg .danger { color: var(--danger); }

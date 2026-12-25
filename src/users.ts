@@ -156,7 +156,7 @@ export function storageUsage(): Map<number, Usage> {
   // Dezelfde inhoud op twee plekken telt twee keer: zo is te zien wat elk bestand kost, net als bij Google Drive.
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM file_versions GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM files GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
-  for (const r of db.prepare("SELECT user_id, SUM(n) AS n FROM (SELECT user_id, size AS n FROM kluis_delen UNION ALL SELECT user_id, length(kop) FROM kluis_items) GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
+  for (const r of db.prepare("SELECT user_id, SUM(n) AS n FROM (SELECT user_id, size AS n FROM kluis_delen UNION ALL SELECT user_id, length(kop) FROM kluis_items UNION ALL SELECT user_id, length(kort) + length(data) FROM persoonlijk) GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, SUM(size) AS n FROM appbackup_delen GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const u of out.values()) u.total = u.mail + u.photos + u.files;
   return out;

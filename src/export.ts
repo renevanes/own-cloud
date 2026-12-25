@@ -61,6 +61,7 @@ const selections = {
   radioStations: "SELECT naam,url,site,soort,land,volgorde,laatst FROM radio_zenders WHERE user_id=?",
   podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
   podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
+  personal: "SELECT id,deel,soort,sleutel,moment,kort,data,gemaakt FROM persoonlijk WHERE user_id=? AND soort<>'sleutel' ORDER BY deel,soort,moment",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",

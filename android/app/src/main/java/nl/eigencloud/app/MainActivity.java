@@ -16,7 +16,9 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -312,7 +314,13 @@ public final class MainActivity extends Scherm {
         }
     }
 
+    private final Toestemming toestemming = new Toestemming(this, this::isCloud);
+
     private final class Chrome extends WebChromeClient {
+        @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
+        @Override public void onPermissionRequestCanceled(PermissionRequest r) { main.post(() -> toestemming.ingetrokken(r)); }
+        @Override public void onGeolocationPermissionsShowPrompt(String van, GeolocationPermissions.Callback cb) { toestemming.vraag(van, cb); }
+
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
@@ -419,7 +427,7 @@ public final class MainActivity extends Scherm {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
-        if (req != REQ_PERMS || pendingFlag == null) return;
+        if (toestemming.antwoord(req) || req != REQ_PERMS || pendingFlag == null) return;
         String flag = pendingFlag;
         pendingFlag = null;
         boolean ok = granted(permissionsFor(flag));

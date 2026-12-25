@@ -1,0 +1,19 @@
+{
+ "Gesprekken uitschrijven": "Transcribe conversations",
+ "Maakt van een opname tekst, op je eigen server.": "Turns a recording into text, on your own server.",
+ "Een gesprek is uitgeschreven": "A conversation has been transcribed",
+ "De tekst van je opname staat klaar.": "The text of your recording is ready.",
+ "De server is intussen gewisseld. Probeer het opnieuw.": "The server has changed in the meantime. Try again.",
+ "Het uitschrijven lukte niet. Probeer het opnieuw.": "Transcribing failed. Try again.",
+ "Je gesprek is uitgeschreven": "Your conversation has been transcribed",
+ "Dit kan alleen de eigenaar van deze cloud": "Only the owner of this cloud can do this",
+ "Deze opname bestaat niet meer": "This recording no longer exists",
+ "Je hebt te veel gesprekken. Verwijder eerst wat oude.": "You have too many conversations. Delete some old ones first.",
+ "Het spraakmodel staat nog niet klaar": "The speech model is not ready yet",
+ "Dit is geen geluid": "This is not audio",
+ "Dit gesprek staat al in de rij": "This conversation is already in the queue",
+ "Deze opname duurt langer dan vier uur. Knip hem eerst in stukken.": "This recording is longer than four hours. Cut it into pieces first.",
+ "Er staan al veel gesprekken in de rij. Probeer het straks opnieuw.": "There are already many conversations in the queue. Try again later.",
+ "Er is te weinig ruimte op de server": "There is not enough space on the server",
+ "Het sturen liep vast. Probeer het opnieuw.": "Sending got stuck. Try again."
+}
