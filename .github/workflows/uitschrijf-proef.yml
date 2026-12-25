@@ -29,7 +29,7 @@ jobs:
         run: cd spraak && sha256sum -c SHA256SUMS
       - name: Modellen en stem ophalen
         run: |
-          python3 -m venv proef-py && proef-py/bin/pip install -q piper-tts==1.4.1
+          python3 -m venv proef-py && proef-py/bin/pip install -q piper-tts==1.4.1 pathvalidate==3.3.1
           command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
           proef-py/bin/python -I scripts/uitschrijf-proef.py ${{ matrix.modellen }}
       - name: Uitschrijven, met 1 kern (klein) en 2 kernen
