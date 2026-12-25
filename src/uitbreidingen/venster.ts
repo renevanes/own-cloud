@@ -31,4 +31,9 @@ const STIJL = `:root{--cloud-background:#fff;--cloud-text:#111;--cloud-muted:#66
 
 /** Niets van buiten, geen netwerk, geen formulieren naar elders. Ook als iemand dit adres los opent blijft het een afgesloten bladzijde. */
 export const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; webrtc 'block'; sandbox allow-scripts allow-forms";
+/**
+ * Gaat een bladzijde naar een ander adres, dan zoekt Chromium daar alvast contact mee vóór de regels hierboven nee zeggen. In de naam van dat
+ * adres past informatie. Met deze kop blijft ook dat contact dicht (gemeten met Chrome 159); een browser die hem niet kent, slaat hem over.
+ */
+export const GEEN_VERBINDING = "()";
 export const pagina = (html: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${STIJL}</style><script>${BRUG}</script>${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;

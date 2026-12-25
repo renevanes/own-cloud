@@ -92,6 +92,8 @@ export function createUitbreidingen({ api, esc, section, me }) {
     const frame = document.createElement("iframe");
     // Zonder allow-same-origin: het venster heeft geen toegang tot dit scherm, cookies of opslag.
     frame.setAttribute("sandbox", "allow-scripts allow-forms"); frame.setAttribute("referrerpolicy", "no-referrer"); frame.title = u.naam; frame.src = `/api/uitbreidingen/${u.nr}/venster`;
+    // Een tweede keer laden betekent dat ze naar een ander adres probeerde te gaan. Dat lukt niet, en dan hoeft ze ook niet open te blijven.
+    let geladen = false; frame.onload = () => { if (geladen) { venster.close(); teken("Deze uitbreiding probeerde naar een ander adres te gaan en is gesloten."); } geladen = true; };
     venster.append(frame); bezig = { u, frame }; venster.showModal();
   }
   venster.addEventListener("close", () => { bezig = null; venster.innerHTML = ""; });

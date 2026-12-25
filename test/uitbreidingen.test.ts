@@ -52,7 +52,7 @@ test("toevoegen laat zien wat het wil, en daarna kan het alleen wat je toestond"
   assert.equal((await call("GET", "/api/v1/me", undefined, 200, token, als)).key_name, "Proef");
 
   const v = await call("GET", `/api/uitbreidingen/${nr}/venster`), csp = v.headers["content-security-policy"] as string;
-  assert.match(csp, /sandbox allow-scripts allow-forms$/); assert.match(csp, /default-src 'none'/); assert.match(csp, /connect-src 'none'/); assert.ok(!/allow-same-origin|https?:/.test(csp)); assert.ok(v.body.includes("Hallo"));
+  assert.match(csp, /sandbox allow-scripts allow-forms$/); assert.match(csp, /default-src 'none'/); assert.match(csp, /connect-src 'none'/); assert.ok(!/allow-same-origin|https?:/.test(csp)); assert.equal(v.headers["connection-allowlist"], "()"); assert.ok(v.body.includes("Hallo"));
   await call("GET", `/api/uitbreidingen/${nr}/venster`, undefined, 404, bram);
 });
 

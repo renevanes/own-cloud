@@ -31,5 +31,6 @@
  "Iedereen in je cloud kan dit nu toevoegen.": "Everyone in your cloud can now add this.",
  "Deze uitbreiding verwijderen? Wat ze zelf bewaarde gaat ook weg.": "Remove this extension? What it saved itself is removed too.",
  "Jij kunt altijd alles toevoegen. Dit geldt voor de anderen in je cloud.": "You can always add anything. This applies to the others in your cloud.",
- "De inhoud van cloud.fetch moet tekst zijn": "The body of cloud.fetch must be text"
+ "De inhoud van cloud.fetch moet tekst zijn": "The body of cloud.fetch must be text",
+ "Deze uitbreiding probeerde naar een ander adres te gaan en is gesloten.": "This extension tried to go to another address and was closed."
 }

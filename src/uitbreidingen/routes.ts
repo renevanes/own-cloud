@@ -10,7 +10,7 @@ import { OWNER_ID } from "../users.js";
 import { stuur, veiligAdres } from "../veiligophalen.js";
 import { bekijk, beleid, blocked, fout, haalWeg, lijst, metGeheim, open, pakket, rechtenVan, vanMij, voegToe, vulGeheimen, werkBij, zetInLijst, type Pakket } from "./index.js";
 import { inTaal, MAX_BESTAND } from "./manifest.js";
-import { CSP, pagina } from "./venster.js";
+import { CSP, GEEN_VERBINDING, pagina } from "./venster.js";
 
 type Met = FastifyRequest<{ Params: { id: string } }>;
 const MAX_SLEUTELS = 500, MAX_WAARDE = 64 * 1024, MAX_OPSLAG = 1024 * 1024, MAX_ANTWOORD = 5 * 1024 * 1024;
@@ -66,7 +66,7 @@ export function uitbreidingRoutes(app: FastifyInstance) {
 
   // ───────── Terwijl ze open is ─────────
 
-  app.get("/api/uitbreidingen/:id/venster", async (req: Met, reply) => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).header("X-DNS-Prefetch-Control", "off").send(pagina(open(uid(req), req.params.id).p.html)));
+  app.get("/api/uitbreidingen/:id/venster", async (req: Met, reply) => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", CSP).header("Connection-Allowlist", GEEN_VERBINDING).header("X-DNS-Prefetch-Control", "off").send(pagina(open(uid(req), req.params.id).p.html)));
 
   /** Een verzoek naar buiten, voor een uitbreiding. Alleen naar een adres uit haar lijst; wat er terugkomt gaat zonder cookies naar het venster. */
   app.post<{ Params: { id: string }; Body: { url: string; method?: string; headers?: Record<string, string>; body?: string } }>("/api/uitbreidingen/:id/haal", {
