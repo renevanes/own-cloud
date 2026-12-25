@@ -82,3 +82,8 @@ test("een ander kan er niet bij, en een code komt alleen uit mail van de website
   await doe("PATCH", `${B}/${w.id}`, { code: "zelf" }); assert.equal((await doe("GET", url)).code, null);
   assert.equal(codeUit("Bel 0201234567 of ga naar de site"), null);
 });
+
+test("woorden op een knop: gewone woorden mogen, een patroon dat kan vastlopen niet", async () => {
+  await maak({ naam: "Knoppen", knoppen: "download|\\bpdf\\b|\\.pdf|bekijk factuur" });
+  for (const knoppen of ["(a+)+$", "factuur(", "a||b", "[a-z]*"]) assert.equal((await call("POST", B, { naam: "X", adres: "mijn.voorbeeld.nl", knoppen })).statusCode, 400, knoppen);
+});

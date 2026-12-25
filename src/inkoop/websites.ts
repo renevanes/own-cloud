@@ -57,8 +57,9 @@ export function domeinGoed(s: string): string {
   const h = new URL(adresGoed(s)).hostname, d = hoofddomein(h);
   if (GEDEELD.includes(d) || TWEE.test(d)) throw fail(400, "Op dit adres heeft iedereen een eigen website. Vul het volledige adres in."); return d;
 }
-/** Een patroon komt in de app terecht; een kapot patroon merk je dan pas daar. */
-const patroonGoed = (s: string) => { try { new RegExp(s, "i"); } catch { throw fail(400, "De tekst op de knop klopt niet. Zet woorden naast elkaar met een streepje ertussen: factuur|download"); } return s; };
+/** Een patroon komt in de app terecht. Alleen woorden met een streepje ertussen (en \b en \. uit de voorbeelden): dat kan nooit kapot of traag zijn. */
+const PATROON = /^(?:[\p{L}\p{N} '-]|\\[b.])+(?:\|(?:[\p{L}\p{N} '-]|\\[b.])+)*$/u;
+const patroonGoed = (s: string) => { if (!PATROON.test(s)) throw fail(400, "De tekst op de knop klopt niet. Zet woorden naast elkaar met een streepje ertussen: factuur|download"); return s; };
 function opzetGoed(o: Opzet): Opzet {
   const adres = adresGoed(o.adres), eigen = domeinGoed(adres);
   return { ...o, adres, facturen: o.facturen ? adresGoed(o.facturen) : "", domeinen: [...new Set(o.domeinen.map((d) => d.trim()).filter(Boolean).map(domeinGoed))].filter((d) => d !== eigen), menu: patroonGoed(o.menu), knoppen: patroonGoed(o.knoppen), meer: patroonGoed(o.meer) };
@@ -117,11 +118,11 @@ export function websiteRoutes(app: FastifyInstance) {
     const me = uid(req), nu = Date.now(); if ((db.prepare("SELECT COUNT(*) FROM inkoop_websites WHERE user_id = ?").pluck().get(me) as number) >= 50) throw fail(400, "Je hebt al 50 websites. Haal er eerst een weg.");
     const r = zet({ id: crypto.randomUUID(), user_id: me, naam: "", opzet: JSON.stringify(STANDAARD), schema: "maand", dag: 5, vanaf: `${dagVan(nu).slice(0, 4)}-01-01`, gehad: "[]", geprobeerd: null, gelukt: null, reden: "", nieuw: 0, volledig: 0, gemaakt: nu, gewijzigd: nu }, req.body);
     if (!r.naam) throw fail(400, "Vul in van wie de website is.");
-    db.prepare("INSERT INTO inkoop_websites (id,user_id,naam,opzet,schema,dag,vanaf,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(r.id, me, r.naam, r.opzet, r.schema, r.dag, r.vanaf, nu, nu); return uit(r);
+    db.prepare("INSERT INTO inkoop_websites (id,user_id,naam,opzet,schema,dag,vanaf,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(r.id, me, r.naam, r.opzet, r.schema, r.dag, r.vanaf, nu, nu); return uit(rijVan(me, r.id));
   });
   app.patch<Id & { Body: Velden }>("/api/inkoop-websites/:id", { schema: { body: object(velden) } }, async (req) => {
     const r = zet(rijVan(uid(req), req.params.id), req.body);
-    db.prepare("UPDATE inkoop_websites SET naam=?, opzet=?, schema=?, dag=?, vanaf=?, gehad=?, volledig=?, gewijzigd=? WHERE id=?").run(r.naam, r.opzet, r.schema, r.dag, r.vanaf, r.gehad, r.volledig, r.gewijzigd, r.id); return uit(r);
+    db.prepare("UPDATE inkoop_websites SET naam=?, opzet=?, schema=?, dag=?, vanaf=?, gehad=?, volledig=?, gewijzigd=? WHERE id=?").run(r.naam, r.opzet, r.schema, r.dag, r.vanaf, r.gehad, r.volledig, r.gewijzigd, r.id); return uit(rijVan(r.user_id, r.id));
   });
   /** De facturen zelf blijven staan. */
   app.delete<Id>("/api/inkoop-websites/:id", async (req) => { const r = rijVan(uid(req), req.params.id); db.prepare("DELETE FROM inkoop_websites WHERE id = ?").run(r.id); return { ok: true }; });
