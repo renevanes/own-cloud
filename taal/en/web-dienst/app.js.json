@@ -557,5 +557,14 @@
  "Ook op de openbare storingspagina": "Also on the public status page",
  "Iedereen kan op <a>{0}</a> zien of er een storing is, ook als de eigen cloud niet werkt.": "Anyone can see at <a>{0}</a> whether there is an outage, even when their own cloud is down.",
  "Een pagina zonder inloggen waar klanten zien of er een storing of onderhoud is, ook als hun eigen cloud niet werkt. Alleen berichten aan alle klanten komen erop, en je kiest het per bericht.": "A page without signing in where customers see whether there is an outage or maintenance, even when their own cloud is down. Only messages to all customers appear there, and you choose it per message.",
- "Openbare storingspagina": "Public status page"
+ "Openbare storingspagina": "Public status page",
+ "Wederverkoper": "Reseller",
+ "Wederverkoper toegevoegd": "Reseller added",
+ "Wederverkoper gewijzigd": "Reseller changed",
+ "Klanten van wederverkoper gekozen": "Reseller's customers chosen",
+ "Aandeel als betaald vastgelegd": "Share recorded as paid",
+ "Hulpvraag doorgezet": "Support question passed on",
+ "Wederverkopers": "Resellers",
+ "Mijn klanten": "My customers",
+ "Mijn aandeel": "My share"
 }

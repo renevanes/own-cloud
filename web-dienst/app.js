@@ -7,6 +7,8 @@ import { volgKnoppen } from "./knopiconen.js";
 import { TALEN } from "./shared/talen.js";
 import { clouds, klantWerk } from "./clouds.js";
 import { hulpvragen, hulpvraag, antwoorden } from "./hulp.js";
+import { wederverkopers, wederverkoper } from "./wederverkopers.js";
+import { eigen, eigenKlant, eigenVragen, eigenVraag, eigenUitnodigingen, eigenBerichten, eigenAandeel } from "./eigen.js";
 vulIconen();
 volgKnoppen();
 
@@ -37,7 +39,7 @@ const bytes = (n) => {
 const STATUS_CLASS = { ready: "ok", awaiting_payment: "", paid: "", provisioning: "", failed: "bad", payment_problem: "warn", cancelled: "", suspended: "warn" };
 const statusChip = (status, label) => `<span class="chip ${STATUS_CLASS[status] ?? ""}">${esc(label ?? status)}</span>`;
 const healthDot = (h) => (!h ? `<span class="dot" title="Nog geen melding"></span>` : h.flagged ? `<span class="dot bad" title="Probleem"></span>` : h.healthy ? `<span class="dot ok" title="Gezond"></span>` : `<span class="dot warn" title="Niet gezond"></span>`);
-const ROLE_LABELS = { eigenaar: "Eigenaar", beheer: "Beheer", support: "Support", financien: "Financiën" };
+const ROLE_LABELS = { eigenaar: "Eigenaar", beheer: "Beheer", support: "Support", financien: "Financiën", wederverkoper: "Wederverkoper" };
 const ROLE_TEXT = {
   eigenaar: "Alles, ook medewerkers, huisstijl en het logboek.",
   beheer: "Klanten en clouds, aanbod, uitnodigingen, berichten en hulpvragen.",
@@ -61,6 +63,7 @@ const AUDIT = {
   "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
   "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
   "antwoord-bewaard": "Vast antwoord bewaard", "antwoord-weg": "Vast antwoord verwijderd", storingspagina: "Storingspagina aan of uit gezet",
+  "wederverkoper-nieuw": "Wederverkoper toegevoegd", "wederverkoper-wijzig": "Wederverkoper gewijzigd", "wederverkoper-clouds": "Klanten van wederverkoper gekozen", "wederverkoper-betaald": "Aandeel als betaald vastgelegd", "ticket-doorgezet": "Hulpvraag doorgezet",
   "juridisch-change": "Voorwaarden of privacy gepubliceerd",
 };
 
@@ -312,7 +315,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -320,6 +323,7 @@ const PAGES = [
   { id: "overzicht", label: "Overzicht", icon: "overzicht", perm: "announcements.read" },
   { id: "clouds", label: "Alle clouds", icon: "server", perm: "health" },
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
+  { id: "wederverkopers", label: "Wederverkopers", icon: "personen", perm: "wederverkoop" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
   { id: "herroepingen", label: "Herroepingen", icon: "terug", perm: "customers.read", count: "herroepingen" },
   { id: "datalekken", label: "Datalekken", icon: "vraag", perm: "announcements", count: "incidenten" },
@@ -335,10 +339,15 @@ const PAGES = [
   { id: "gereed", label: "Klaar voor klanten", icon: "lijst", perm: "staff" },
   { id: "lijst", label: "Op de lijst", icon: "lijst", perm: "brand" },
   { id: "adressen", label: "Adressendienst", icon: "wereld", perm: "adressen", when: () => !!me?.adressendienst },
+  { id: "eigen", label: "Mijn klanten", icon: "persoon", perm: "eigen" },
+  { id: "eigen-vragen", label: "Hulpvragen", icon: "vraag", perm: "eigen" },
+  { id: "eigen-uitnodigingen", label: "Uitnodigingen", icon: "kaartje", perm: "eigen" },
+  { id: "eigen-berichten", label: "Berichten", icon: "bericht", perm: "eigen" },
+  { id: "eigen-aandeel", label: "Mijn aandeel", icon: "euro", perm: "eigen" },
 ];
 let counts = {};
 function renderNav(current) {
-  const parent = { klant: "klanten", hulpvraag: "hulpvragen", antwoorden: "hulpvragen", datalek: "datalekken" }[current] ?? current;
+  const parent = { klant: "klanten", hulpvraag: "hulpvragen", antwoorden: "hulpvragen", wederverkoper: "wederverkopers", "eigen-klant": "eigen", "eigen-vraag": "eigen-vragen", datalek: "datalekken" }[current] ?? current;
   $("#nav").innerHTML = PAGES.filter((p) => can(p.perm) && (!p.when || p.when())).map((p) =>
     `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${icoon(p.icon)}<span class="grow">${esc(p.label)}</span>${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
 }
@@ -360,8 +369,9 @@ window.__eigenBack = () => { const d = $("dialog[open]"); if (!d) return null; d
 async function route() {
   // "#klanten" (zonder schuine streep) werkt ook: dat maakt de console in de app.
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
-  const [page = "overzicht", arg] = pageOf(location.hash) ?? [];
-  const known = { overzicht, clouds: () => clouds(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  let [page = "overzicht", arg] = pageOf(location.hash) ?? [];
+  if (page === "overzicht" && can("eigen")) page = "eigen"; // een wederverkoper begint bij zijn eigen klanten
+  const known = { overzicht, clouds: () => clouds(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -370,6 +380,8 @@ async function route() {
   root.focus({ preventScroll: true });
 }
 const rerender = () => route();
+/** De pagina's van een wederverkoper. */
+const EIGEN = Object.fromEntries(Object.entries({ eigen, "eigen-klant": eigenKlant, "eigen-vragen": eigenVragen, "eigen-vraag": eigenVraag, "eigen-uitnodigingen": eigenUitnodigingen, "eigen-berichten": eigenBerichten, "eigen-aandeel": eigenAandeel }).map(([id, f]) => [id, (arg) => f(gereedschap, arg)]));
 /** Voor de pagina's in een eigen bestand. */
 const gereedschap = { $, $$, esc, root, api, can, busy, toast, confirmDlg, formDlg, formObj, euro, dt, bytes, icoon, monthName, rerender, me: () => me };
 

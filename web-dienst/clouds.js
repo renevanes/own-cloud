@@ -1,6 +1,6 @@
 // Alle klantclouds op één scherm, klantgroepen, en het blokje groep en notities op de pagina van een klant.
 
-const REGEL = (g, c) => {
+export const cloudRegel = (g, c, href = `#/klant/${c.id}`) => {
   const { esc, dt, bytes, euro, can } = g;
   const feiten = [
     c.groep && esc(c.groep.naam), esc(c.bundle),
@@ -9,7 +9,7 @@ const REGEL = (g, c) => {
     c.gezondPct !== null && `${c.gezondPct.toLocaleString("nl-NL")}% gezond`,
     can("costs") && c.marge !== undefined && c.marge !== null && `marge ${euro(c.marge)}`,
   ].filter(Boolean);
-  return `<li><a href="#/klant/${esc(c.id)}"><span class="title"><span class="dot ${c.gezond === null ? "" : c.gezond ? "ok" : "bad"}" title="${c.gezond === null ? "Nog geen melding" : c.gezond ? "Gezond" : "Probleem"}"></span>${esc(c.domain)}</span>
+  return `<li><a href="${esc(href)}"><span class="title"><span class="dot ${c.gezond === null ? "" : c.gezond ? "ok" : "bad"}" title="${c.gezond === null ? "Nog geen melding" : c.gezond ? "Gezond" : "Probleem"}"></span>${esc(c.domain)}</span>
     <span class="sub">${feiten.join(" · ")}${c.redenen.length ? `<br>${c.redenen.map((r) => esc(r.uitleg)).join("; ")}` : ""}</span>
     <span class="end">${c.vertrek ? `<span class="chip bad">Kan vertrekken</span>` : c.redenen.length ? `<span class="chip warn">Let op</span>` : ""}<small class="muted">${c.gemeldAt ? dt(c.gemeldAt) : "Nog geen melding"}</small></span></a></li>`;
 };
@@ -32,7 +32,7 @@ export async function clouds(g) {
       ${kaart("Opslag in gebruik", bytes(r.samen.opslag))}</div>
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l, n]) => `<a href="${naar(k)}"${k === toon ? ' aria-current="page"' : ""}>${l} (${n})</a>`).join("")}</nav>
     ${r.groepen.length ? `<label>Klantgroep<select id="groep"><option value="">Alle groepen</option>${r.groepen.map((x) => `<option value="${esc(x.id)}"${x.id === groep ? " selected" : ""}>${esc(x.naam)}</option>`).join("")}<option value="geen"${groep === "geen" ? " selected" : ""}>Zonder groep</option></select></label>` : ""}
-    <ul class="list" style="margin-top:12px">${lijst.map((c) => REGEL(g, c)).join("") || `<li class="empty">${r.clouds.length ? "Hier is niets dat aandacht vraagt." : "Nog geen lopende clouds."}</li>`}</ul>
+    <ul class="list" style="margin-top:12px">${lijst.map((c) => cloudRegel(g, c)).join("") || `<li class="empty">${r.clouds.length ? "Hier is niets dat aandacht vraagt." : "Nog geen lopende clouds."}</li>`}</ul>
     <h2>Klantgroepen</h2><p class="hint">Voor een bericht aan een deel van je klanten, of om ze apart te bekijken. Een cloud zit in één groep.</p>
     <ul class="list">${r.groepen.map((x) => `<li><div class="item"><span class="title">${esc(x.naam)}</span><span class="sub">${x.clouds === 1 ? "1 cloud" : `${x.clouds} clouds`}</span>
       ${doe ? `<span class="end"><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-vul="${esc(x.id)}">Clouds kiezen</button><button class="btn small" data-naam="${esc(x.id)}">Hernoemen</button><button class="btn small danger" data-weg="${esc(x.id)}">Verwijderen</button></span></span>` : ""}</div></li>`).join("") || `<li class="empty">Nog geen groepen.</li>`}</ul>

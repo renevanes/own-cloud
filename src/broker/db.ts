@@ -3,6 +3,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { seal, open } from "../cluster/crypto.js";
 import { werkplekTabellen } from "./werkplek/tabellen.js";
+import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
 
 export type OrderStatus = "awaiting_payment" | "paid" | "provisioning" | "ready" | "failed" | "payment_problem" | "cancelled" | "suspended";
 /** sub = gratis adres onder de zone van de dienst (naam.<BROKER_FREE_ZONE>). */
@@ -178,6 +179,7 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
+  wederverkoopTabellen(db);
   return db;
 }
 
