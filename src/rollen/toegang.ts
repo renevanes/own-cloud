@@ -9,6 +9,8 @@ import { integer, object } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
+import { delingId, delingenVan, uitGroep } from "../groepen/delen.js";
+import { alleGroepen, groepenVan, ledenVan } from "../groepen/index.js";
 import { stopEen } from "../sharing.js";
 import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
 import { sleutelsVan } from "../platform/sleutels.js";
@@ -33,9 +35,11 @@ export function overzicht(nu = Date.now()) {
     // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
     gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
       .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
-    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name) })),
-    delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
-      .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
+    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
+    groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
+    delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false })),
+      ...(db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
+        .filter((s) => !uitGroep(s.id)).map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" }))],
     links, linksAan: linksOn(),
     // Andere programma's waar mensen met hun account van deze cloud inloggen (src/inloggen/programmas.ts); intrekken staat bij Inloggen.
     programmas: db.prepare("SELECT id, naam FROM oidc_programmas WHERE aan = 1 ORDER BY naam COLLATE NOCASE").all() as { id: string; naam: string }[],

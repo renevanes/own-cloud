@@ -92,5 +92,11 @@
  "een app": "an app",
  "Apps": "Apps",
  "{0} voegde app {1} toe": "{0} added app {1}",
- "{0} haalde app {1} weg": "{0} removed app {1}"
+ "{0} haalde app {1} weg": "{0} removed app {1}",
+ "in groep {0}": "in group {0}",
+ "samen: {0}": "together: {0}",
+ "eigen postvak": "own mailbox",
+ "{0} maakte de groep {1}": "{0} created the group {1}",
+ "{0} wijzigde wie in de groep {1} zit": "{0} changed who is in the group {1}",
+ "{0} verwijderde de groep {1}": "{0} deleted the group {1}"
 }

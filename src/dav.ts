@@ -10,7 +10,7 @@ import { getUser } from "./users.js";
 import { visitorKey } from "./net.js";
 import { strafpunt } from "./security/blokkade.js";
 import { checkRateLimit } from "./security/rateLimit.js";
-import { resourceAccess, resourceOwner } from "./sharing.js";
+import { resourceAccess, resourceOwner, stopDelen } from "./sharing.js";
 import { exportIcs, importIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { expand } from "./calendar/recurrence.js";
@@ -202,7 +202,7 @@ export async function davRoutes(app: FastifyInstance) {
         if (resourceOwner("calendar", cal) !== user.id) return reply.code(403).send();
         const count = (db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id=? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(user.id) as { n: number }).n;
         if (count < 2) return reply.code(409).send("Je laatste agenda kan niet worden verwijderd");
-        db.transaction(() => { db.prepare("DELETE FROM resource_shares WHERE kind='calendar' AND resource_id=?").run(cal); db.prepare("DELETE FROM calendars WHERE id=?").run(cal); })();
+        db.transaction(() => { stopDelen("calendar", Number(cal)); db.prepare("DELETE FROM calendars WHERE id=?").run(cal); })();
         return reply.code(204).send();
       }
       if (!["PROPFIND", "REPORT"].includes(req.method)) return reply.code(405).send();

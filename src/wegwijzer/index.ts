@@ -98,6 +98,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], p = sec ? rij.get(sec) : undefined;
     if (sec === "kosten") return ["kosten"]; // een gezinslid vindt zijn deel bij zijn account
     if (sec === "toegang" || sec === "logboek") return ["logboek"]; // een controleur ook
+    if (sec === "groepen") return []; // iedereen ziet zijn eigen groepen
     return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
 
