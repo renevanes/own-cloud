@@ -29,7 +29,7 @@ function alles(userId: number): Ding[] {
     if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
   }
   const kiezen = nogOpen(userId);
-  if (kiezen) uit.push({ id: "mij:inrichten", soort: "mij", titel: "Stel je werkomgeving in", uitleg: kiezen === 1 ? "Nog één keuze. Er is al iets voor je ingevuld." : `Nog ${kiezen} keuzes. Alles is al voor je ingevuld.`, naar: "inrichten", weg: true });
+  if (kiezen) uit.push({ id: "mij:inrichten", soort: "mij", titel: "Stel je werkomgeving in", uitleg: kiezen === 1 ? "Nog één keuze, al ingevuld." : `Nog ${kiezen} keuzes, al ingevuld.`, naar: "inrichten", weg: true });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });

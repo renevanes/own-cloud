@@ -13,6 +13,6 @@
   "{0} vraagt toegang als nabestaande": "{0} is asking for access as next of kin",
   "Ben je er nog? Zeg dat dan, anders gaat de toegang vanzelf open.": "Are you still here? Then say so, otherwise access opens by itself.",
   "Stel je werkomgeving in": "Set up your workspace",
-  "Nog één keuze. Er is al iets voor je ingevuld.": "One choice left. Something is already filled in for you.",
-  "Nog {0} keuzes. Alles is al voor je ingevuld.": "{0} choices left. Everything is already filled in for you."
+  "Nog één keuze, al ingevuld.": "One choice left, already filled in.",
+  "Nog {0} keuzes, al ingevuld.": "{0} choices left, already filled in."
 }

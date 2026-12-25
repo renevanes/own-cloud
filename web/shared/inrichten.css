@@ -5,7 +5,7 @@
 [data-sec="inrichten"] div.meer-row:hover { background: none; }
 .stel-stand { display: flex; align-items: center; gap: 12px; margin: 0 4px; font-size: 13.5px; color: var(--muted); }
 .stel-stand progress { flex: 1; height: 8px; accent-color: var(--accent); }
-#dagInrichten { display: flex; flex: none; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; margin-bottom: 10px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+#dagInrichten { display: flex; flex: none; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; margin-bottom: 8px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 #dagInrichten[hidden] { display: none; }
 #dagInrichten a { display: grid; flex: 1; min-width: 0; color: var(--text); text-decoration: none; line-height: 1.35; }
 #dagInrichten small { color: var(--muted); font-size: 13px; }
