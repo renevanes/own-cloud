@@ -2,9 +2,11 @@
  * Het koppelvlak voor andere programma's: /api/v1. Wat er kan staat in punten.ts; hier staat wie erbij mag en hoe een verzoek loopt.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { tokenFrom, tokenUser } from "../auth.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { strafpunt } from "../security/blokkade.js";
+import { alsSleutel } from "../uitbreidingen/index.js";
 import { openBinnen } from "./binnen.js";
 import { bladzijde, omschrijving, status } from "./openapi.js";
 import { fout, PUNTEN, type Obj } from "./punten.js";
@@ -18,7 +20,12 @@ registreerSoort({ id: "cloud.programma", onderdeel: "cloud", naam: "Een programm
 const PER_MINUUT = 300;
 /** Wie is dit, en mag dit? Alles onder /api/v1 gaat hierlangs. */
 export type Wie = (req: FastifyRequest) => Sleutel | null;
-const wieMetSleutel: Wie = (req) => vindSleutel(req.headers.authorization?.replace(/^Bearer /, ""));
+const wieMetSleutel: Wie = (req) => {
+  // Het scherm vraagt iets namens een uitbreiding die open is: ingelogd als jezelf, maar met alleen de rechten van die uitbreiding.
+  const nr = req.headers["x-uitbreiding"], me = typeof nr === "string" ? tokenUser(tokenFrom(req)) : null;
+  if (typeof nr === "string") return me === null ? null : alsSleutel(me, nr);
+  return vindSleutel(req.headers.authorization?.replace(/^Bearer /, ""));
+};
 
 export function apiRoutes(app: FastifyInstance) {
   const tijdelijk = async <T>(userId: number, doe: (token: string) => Promise<T>) => { const b = openBinnen(userId); try { return await doe(b.token); } finally { b.dicht(); } };
@@ -90,7 +97,7 @@ function stuurDoor(app: FastifyInstance, req: FastifyRequest, reply: FastifyRepl
   reply.raw.once("close", b.dicht);
   req.raw.url = url;
   req.raw.headers.authorization = `Bearer ${b.token}`;
-  delete req.raw.headers.cookie;
+  delete req.raw.headers.cookie; delete req.raw.headers["x-uitbreiding"];
   reply.hijack();
   app.routing(req.raw, reply.raw);
   return reply;
