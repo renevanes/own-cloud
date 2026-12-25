@@ -1,7 +1,7 @@
 /* Offline data is explicit, account-scoped, bounded, and cleared on sign-out or session invalidation. */
 // Welke bestanden de app zonder verbinding nodig heeft (SHELL) en de naam van die verzameling (PUBLIC) zet de server
 // hierboven, uit de bestanden zelf (src/webschil.ts). Niet met de hand bijhouden.
-const { naam: PUBLIC, bestanden: SHELL } = self.EIGEN_SCHIL;
+const { naam: PUBLIC, bestanden: SHELL, uitbreidingen: UITBREIDINGEN } = self.EIGEN_SCHIL;
 const PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/aanvulling.js", "/pdf/worker.js", "/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
@@ -23,6 +23,14 @@ async function clear() {
   for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
 }
 const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
+/** Uitbreidingen: alleen bewaren wat voor deze gebruiker aan staat (web/features/uitbreidingen.js). Een nieuwe versie haalt ze opnieuw op. */
+const bewaarUitbreidingen = async (ids) => {
+  const c = await caches.open(PUBLIC), hebben = new Set((await c.keys()).map((r) => new URL(r.url).pathname)), nodig = ids.flatMap((id) => UITBREIDINGEN[id] ?? []);
+  await c.addAll(nodig.filter((f) => !hebben.has(f)));
+  // Een pdf-onderdeel tekent en schrijft met wat er al in /pdf/ staat.
+  if (ids.includes("pdf")) await c.addAll([...PDF, "/pdf/pdf-lib.min.mjs"].filter((f) => !hebben.has(f)));
+  for (const f of hebben) if (f.startsWith("/uitbreidingen/") && !nodig.includes(f)) await c.delete(f);
+};
 const kept = async () => (await table("meta", "get", "files")) ?? [];
 async function online(c) {
   const me = await (await caches.open(PRIVATE + c.identity)).match("/api/me");
@@ -243,7 +251,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
-  else if (request.method === "GET" && (SHELL.includes(url.pathname) || url.pathname.startsWith("/fonts/") || PDF.includes(url.pathname))) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true }) ?? Response.error()));
+  else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true }) ?? Response.error()));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });
 self.addEventListener("message", (event) => {
@@ -262,6 +270,7 @@ self.addEventListener("message", (event) => {
         value = { ok: true };
       } else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
       else if (message.type === "push-aan") { await table("meta", "put", message.push, "push"); value = { ok: true }; }
+      else if (message.type === "uitbreidingen") { await bewaarUitbreidingen(message.ids); value = { ok: true }; }
       else if (message.type === "keep-start") value = await keepStart(message.file);
       else if (message.type === "keep-done") { await keepDone(message.file, message.identity); value = { ok: true }; }
       else if (message.type === "keep-drop") { await drop(message.id); value = { ok: true }; }

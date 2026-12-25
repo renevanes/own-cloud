@@ -102,7 +102,7 @@ test("het logboek blijft klein, en wacht tot elke server het kent", async () => 
 test("soort gebruik zet onderdelen aan; wat je zelf koos blijft staan", async () => {
   registreerOnderdeel({ id: "proef-klanten", naam: "Klanten", uitleg: "Proef", voor: ["zelfstandige", "bedrijf"] }); assert.throws(() => registreerOnderdeel({ id: "proef-klanten", naam: "", uitleg: "", voor: [] }));
   const aan = async () => ok(await call("GET", "/api/me", undefined, tim)).user.onderdelen.includes("proef-klanten");
-  const deur = async () => { let code = 200; await requireOnderdeel("proef-klanten")({} as any, { code: (c: number) => { code = c; return { send: () => {} }; } } as any); return code; };
+  const deur = async () => { let code = 200; await requireOnderdeel("proef-klanten")({ userId: 1 } as any, { code: (c: number) => { code = c; return { send: () => {} }; } } as any); return code; };
   assert.equal(await aan(), false); assert.equal(await deur(), 404);
   const vraag = async (t: string) => ok(await call("GET", "/api/doen", undefined, t)).items.some((d: any) => d.id === "cloud:gebruik"); assert.deepEqual([await vraag(owner), await vraag(tim)], [true, false]);
   ok(await call("PUT", "/api/gebruik", { soort: "zelfstandige" }, tim), 403);

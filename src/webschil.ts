@@ -10,7 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
 
 const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg"];
-const LIJST = "/features/lijst.js";
+const LIJST = "/features/lijst.js", UIT = "/uitbreidingen/";
 
 export function webSchil(root: string, taal = BASIS) {
   const map = (naam: string, soort: RegExp) => fs.readdirSync(path.join(root, naam)).filter((f) => soort.test(f)).sort().map((f) => `/${naam}/${f}`);
@@ -23,9 +23,14 @@ export function webSchil(root: string, taal = BASIS) {
     .map((f) => { const naam = path.basename(f, ".js"); return `export { onderdeel as ${naam} } from "./${naam}.js";\n`; }).join("");
   const inhoud = new Map<string, Buffer | string>([...VAST, ...features, ...map("shared", /\.(js|css)$/), ...map("fonts", /\.woff2$/)].map((f) => [f, lees(f)]));
   inhoud.set(LIJST, lijst);
+  // Uitbreidingen laden pas als ze aan staan (web/features/uitbreidingen.js); per onderdeel staat hier wat er dan bewaard wordt.
+  const extra = !fs.existsSync(path.join(root, UIT)) ? [] : (fs.readdirSync(path.join(root, UIT), { recursive: true }) as string[]).map((f) => UIT + f.replaceAll(path.sep, "/"))
+    .filter((f) => /\.(js|css|json|wasm)$/.test(f)).sort();
+  const uitbreidingen: Record<string, string[]> = {};
+  for (const f of extra) (uitbreidingen[/^[a-z-]+/.exec(f.slice(UIT.length))?.[0] ?? ""] ??= []).push(f);
   const hash = crypto.createHash("sha256");
-  for (const [naam, data] of inhoud) hash.update(`${naam}\0${data.length}\0`).update(data);
-  const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()] };
+  for (const [naam, data] of [...inhoud, ...extra.map((f) => [f, lees(f)] as const)]) hash.update(`${naam}\0${data.length}\0`).update(data);
+  const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()], uitbreidingen };
   return { lijst, schil, sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${lees("/sw.js")}` };
 }
 
