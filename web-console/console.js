@@ -776,7 +776,7 @@ async function stepRegelen() {
       <p class="muted" style="margin:0 0 12px">Geen account en geen sleutels: servers en opslag in Europa, ${info.freeZone ? `een gratis adres (naam.${esc(info.freeZone)}) of je eigen domein` : "je domein"}, DNS en mail. Eén bedrag per maand, betalen met iDEAL, maandelijks opzegbaar. Je kunt later alles meenemen naar je eigen accounts.</p>
       <div class="presets">${info.bundles.map((b) => `<button class="preset" data-bundle="${esc(b.id)}">
         <b>${esc(b.title)}</b><span class="price">${eurStr(b.monthly)} per maand</span><p>${esc(b.description)}</p>
-        <p><small>${b.includes.dataServers === 1 ? "1 server" : `${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness`} · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p></button>`).join("")}</div>
+        <p><small>${b.includes.dataServers === 1 ? "1 server" : `${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness`} · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p>${b.nietErbij?.length ? `<p><small>Zonder ${esc(b.nietErbij.join(", "))}</small></p>` : ""}</button>`).join("")}</div>
     </section>` : !usable.length && waiting.length ? `<p class="note">${esc(waiting.map((a) => a.naam).join(", "))} ${waiting.length === 1 ? "is" : "zijn"} nog niet beschikbaar. Regel het voorlopig zelf hieronder; overstappen naar een aanbieder kan later altijd.</p>`
     : state.dienst ? `<p class="note warn">De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.</p>` : "";
   const quickOpen = q || !info;
@@ -1598,7 +1598,7 @@ async function renderAbo(msg) {
     }
     if (a === "overstap") return overstapKiezen(box);
     if (a === "bundle") {
-      extra.innerHTML = `<form class="fields" id="bf"><fieldset class="radios">${b.bundles.map((x) => `<label class="check"><input type="radio" name="bundle" value="${esc(x.id)}" ${x.current ? "checked" : ""}> ${esc(x.title)} — ${eurStr(x.monthly)} per maand${x.current ? " (nu)" : ""}</label>`).join("")}</fieldset>
+      extra.innerHTML = `<form class="fields" id="bf"><fieldset class="radios">${b.bundles.map((x) => `<label class="check"><input type="radio" name="bundle" value="${esc(x.id)}" ${x.current ? "checked" : ""}> ${esc(x.title)} — ${eurStr(x.monthly)} per maand${x.current ? " (nu)" : ""}${x.nietErbij?.length ? ` <small>Zonder ${esc(x.nietErbij.join(", "))}</small>` : ""}</label>`).join("")}</fieldset>
         <p class="muted" style="margin:0"><small>Meer servers kun je meteen gebruiken; het nieuwe bedrag geldt vanaf de volgende betaling.</small></p>
         <div><button class="btn primary">Pakket wijzigen</button></div></form>`;
       $("#bf").onsubmit = async (ev) => {

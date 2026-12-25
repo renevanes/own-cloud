@@ -34,6 +34,7 @@ import { groepRoutes } from "./groepen/routes.js";
 import { gebruikRoutes } from "./gebruik/index.js";
 import { uitbreidingRoutes } from "./gebruik/uitbreidingen.js";
 import { toegangRoutes } from "./rollen/toegang.js";
+import { meekijkRoutes } from "./meekijken/index.js";
 import { installCloudlog } from "./rollen/logboek.js";
 import { bewakingRoutes, installBewaking } from "./bewaking.js";
 import { installApiSchemas, ownerOnly } from "./apiContract.js";
@@ -253,7 +254,7 @@ export async function buildApp() {
   await app.register(async (s) => gastenRoutes(s));
   await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => reeksRoutes(s));
-  await app.register(async (s) => boekenRoutes(s));
+  await app.register(async (s) => boekenRoutes(s)); await app.register(async (s) => meekijkRoutes(s));
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));

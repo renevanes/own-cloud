@@ -91,5 +91,12 @@
   "{0} gaf {1} het adres {2}": "{0} gave {1} the address {2}",
   "{0} haalde het adres {1} weg": "{0} removed the address {1}",
   "{0} wijzigde een regel van de groep {1}": "{0} changed a rule of the group {1}",
-  "{0} wijzigde een regel van de cloud": "{0} changed a rule of the cloud"
+  "{0} wijzigde een regel van de cloud": "{0} changed a rule of the cloud",
+  "de eigen cloud, om mee te kijken": "their own cloud, to look along",
+  "{0} kijkt mee bij {1}": "{0} is looking along with {1}",
+  "{0} laat iemand meekijken": "{0} lets someone look along",
+  "Je aanbieder wijzigde de regels of het pakket van deze cloud": "Your provider changed the rules or the plan of this cloud",
+  "{0} begon met meekijken bij {1}": "{0} started looking along with {1}",
+  "{0} stopte het meekijken": "{0} stopped looking along",
+  "{0} was klaar met meekijken bij {1}": "{0} finished looking along with {1}"
 }

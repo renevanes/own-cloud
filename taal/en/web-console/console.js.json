@@ -358,7 +358,6 @@
  "Extra gebruikers bovenop de {0} in je pakket": "Extra users on top of the {0} in your plan",
  "{0} per extra gebruiker per maand. Je kunt ze meteen toevoegen in je cloud (Instellingen → Gebruikers).": "{0} per extra user a month. You can add them right away in your cloud (Settings → Users).",
  "Je cloud heeft nu ruimte voor {0} gebruikers.": "Your cloud now has room for {0} users.",
- "{0} — {1} per maand{2}": "{0} — {1} a month{2}",
  "Meer servers kun je meteen gebruiken; het nieuwe bedrag geldt vanaf de volgende betaling.": "You can use more servers right away; the new amount applies from the next payment.",
  "Pakket wijzigen": "Change plan",
  "Gewijzigd naar {0}; het nieuwe bedrag geldt vanaf {1}. Je cloud past het aantal servers zelf aan.": "Changed to {0}; the new amount applies from {1}. Your cloud adjusts the number of servers itself.",
@@ -920,5 +919,7 @@
  "Je kunt hier nog niet bestellen. We maken eerst alles goed af.": "You cannot order here yet. We are finishing everything properly first.",
  "Je krijgt binnen 1 werkdag antwoord.": "You will get a reply within 1 working day.",
  "Je krijgt binnen {0} werkdagen antwoord.": "You will get a reply within {0} working days.",
- "{0} helpt je.{1}{2}": "{0} helps you.{1}{2}"
+ "{0} helpt je.{1}{2}": "{0} helps you.{1}{2}",
+ "Zonder {0}": "Without {0}",
+ "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}"
 }

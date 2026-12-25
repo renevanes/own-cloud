@@ -1,5 +1,6 @@
 // Het beheer zoals een wederverkoper het ziet: alleen zijn eigen klanten, hun vragen, uitnodigingen, berichten en zijn aandeel.
 import { cloudRegel } from "./clouds.js";
+import { meekijkBlok, meekijkKnop } from "./meekijken.js";
 import { koppelCsv, maandLijst, pct } from "./wederverkopers.js";
 
 const VRAAG_KLEUR = { open: "warn", answered: "ok", closed: "" };
@@ -28,7 +29,8 @@ export async function eigenKlant(g, id) {
       ${rij("Laatste melding", h ? dt(h.reportedAt) : "Nog geen melding")}${rij("Laatste 30 dagen", c?.gezondPct != null ? `${c.gezondPct.toLocaleString("nl-NL")}% gezond` : null)}</dl>
     ${h?.problems.length ? `<h2>Wat er mis is</h2><ul class="list">${h.problems.map((p) => `<li><div class="item"><span class="sub">${esc(p)}</span></div></li>`).join("")}</ul>` : ""}
     ${o.vragen.length ? `<h2>Hulpvragen</h2><ul class="list">${o.vragen.map((t) => `<li><a href="#/eigen-vraag/${esc(t.id)}"><span class="title">${esc(t.subject)}</span></a></li>`).join("")}</ul>` : ""}
-    <p class="hint">Je ziet alleen hoe de cloud draait. Wat iemand erin bewaart, kan niemand hier zien.</p>`;
+    ${meekijkBlok(o.meekijken)}<p class="hint">Je ziet alleen hoe de cloud draait. Wat iemand erin bewaart, kan niemand hier zien.</p>`;
+  meekijkKnop(g, root, `/v1/admin/eigen/klant/${encodeURIComponent(id)}/meekijken`);
 }
 
 export async function eigenVragen(g) {

@@ -1273,8 +1273,8 @@ export class ClusterService {
    * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
    */
   async reportToDienst(checks: health.Check[]) {
-    const r = this.dienst();
-    if (!r) return;
+    const regels = await import("../beleid/dienst.js"), r = this.dienst();
+    if (!r) { if (!this.getSetting("dienst_report")) regels.wisRegels(); return; }
     const { countUsers, storageUsage } = await import("../users.js");
     let storageUsedBytes = 0;
     for (const u of storageUsage().values()) storageUsedBytes += u.total;
@@ -1282,13 +1282,14 @@ export class ClusterService {
     const body = {
       version: VERSION(), healthy: bad.length === 0, problems: bad.map((c) => c.title).slice(0, 20), storageUsedBytes, users: countUsers(),
       nodes: this.nodes().map((n) => ({ id: n.id, region: n.region, status: n.status })),
-      recovery: this.recoveryInfo(),
+      recovery: this.recoveryInfo(), kent: regels.kent(),
     };
     const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/health`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(body), headersTimeout: 15_000, bodyTimeout: 15_000,
     });
-    await res.body.dump();
+    const antwoord = await res.body.json().catch(() => null);
     if (res.statusCode >= 300) throw new Error(`aanbieder antwoordt ${res.statusCode}`);
+    regels.pasToe(antwoord);
   }
 
   manifest(state: "awake" | "asleep" = "awake", topology?: unknown[]) {
