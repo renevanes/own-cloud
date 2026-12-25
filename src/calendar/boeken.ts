@@ -20,6 +20,7 @@ import { resourceAccess } from "../sharing.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { defaultCalendar, getUser } from "../users.js";
+import { wegBlokken } from "../team/afwezig.js";
 import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { exportIcs } from "./ics.js";
 import { utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
@@ -44,7 +45,7 @@ const keuzesVan = (r: Rij): Keuzes => ({ ...STANDAARD, ...(JSON.parse(r.keuzes) 
 const bezet = (userId: number, k: Keuzes, van: number, tot: number): Blok[] => staatErIn(userId, van, tot, k.volgt).filter((o) => k.heledag || !o.all_day).map((o): Blok => {
   const [a, b] = blok(o, k.tz);
   return o.all_day ? [a, b] : [a - k.pauze * MIN, b + k.pauze * MIN];
-});
+}).concat(wegBlokken(userId, van, tot, k.tz)); // wie vrij heeft, is niet te boeken
 /** De vrije momenten per dag (de dag als middernacht op de wandklok). */
 export function vrij(userId: number, k: Keuzes, now = Date.now()): Map<number, number[]> {
   const eerste = now + k.vooraf * 60 * MIN, eind = now + k.weken * 7 * DAG, vol = bezet(userId, k, now, eind), uit = new Map<number, number[]>();

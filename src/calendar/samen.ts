@@ -15,6 +15,7 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { resourceAccess } from "../sharing.js";
 import { getUser, listUsers } from "../users.js";
+import { wegBlokken } from "../team/afwezig.js";
 import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
 
@@ -38,6 +39,10 @@ function bezetVan(userId: number, van: number, tot: number, tz: string): Bezet {
   const uit: Bezet = { bezet: [], heledag: [] };
   for (const o of staatErIn(userId, van, tot)) { const b = blok(o, tz); if (b[0] < tot && b[1] > van) uit[o.all_day ? "heledag" : "bezet"].push(b); }
   return { bezet: smelt(uit.bezet), heledag: smelt(uit.heledag) };
+}
+/** Tot wanneer iemand nu bezet is, als diegene dat laat zien. */
+export function bezetNu(userId: number, nu: number, tz: string): number | null {
+  return laatZien(userId) ? bezetVan(userId, nu, nu + DAG, tz).bezet.find(([a, b]) => a <= nu && b > nu)?.[1] ?? null : null;
 }
 /** Aansluitende blokken worden er één: zo is ook niet te zien hoeveel afspraken iemand heeft. */
 function smelt(rij: Blok[]): Blok[] {
@@ -106,7 +111,9 @@ function deelnemers(ik: number, q: Vraag, tz: string): Deelnemer[] {
   return [ik, ...ids].flatMap((id) => {
     const u = mag.get(id); if (!u) return [];
     const deelt = id === ik || laatZien(id);
-    return [{ id, naam: u.name, adres: u.address, ik: id === ik, deelt, ...(deelt ? bezetVan(id, q.van, q.tot, tz) : { bezet: [], heledag: [] }) }];
+    // Dat iemand vrij heeft, ziet het team toch al; dan plan je er niemand in.
+    const weg = wegBlokken(id, q.van, q.tot, tz), b = deelt ? bezetVan(id, q.van, q.tot, tz) : { bezet: [], heledag: [] };
+    return [{ id, naam: u.name, adres: u.address, ik: id === ik, deelt, heledag: b.heledag, bezet: smelt([...b.bezet, ...weg]) }];
   });
 }
 function lees(q: Vraag) {

@@ -15,6 +15,7 @@ import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
 import { heeftRecht } from "../rollen/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
+import { alleOnderdelen, onderdelenAan } from "../gebruik/index.js";
 import { HULP, ZELFDE } from "./hulp.js";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web");
@@ -26,12 +27,14 @@ export interface Wijzer {
   /** Wat het scherm moet openklappen en aanwijzen, van buiten naar binnen (web/features/wijzen.js). Andere namen staan elk op een nieuwe regel. */
   plek: string[];
   uitleg: string; als: Als[];
+  /** Alleen voor wie dit onderdeel aan heeft (src/gebruik). */
+  deel?: string;
 }
 interface Woorden { titel: Set<string>; plek: Set<string>; uitleg: Set<string> }
-export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[] }
+export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; delen?: string[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
-  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
+  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, delen: onderdelenAan(me), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
 };
 
 export const plat = (s: unknown) => String(s ?? "").replace(/[^\x00-\x7f]+/g, (d) => d.normalize("NFD").replace(/\p{M}/gu, "")).toLowerCase();
@@ -144,8 +147,8 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
     zet((_t, v) => { const x = v.menu[id].regels[i]; return { titel: x.naam, uitleg: x.sub ?? "", pad: lijstPad(v, id), plek: [x.naam] }; }, { soort: "knop", naar: `#instellingen/${id}`, als: [...lijstAls(id), ...eigen(r.als)] });
   });
 
-  for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [] }, "notification");
-  for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""); return { titel, uitleg, pad: tab ? [tab] : [v.tabs.get("instellingen") ?? "Meer"], plek: [] }; }, { soort: "hulp", naar: h.naar, als: [] }, h.woorden);
+  for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [], ...(s.deel ? { deel: s.deel } : {}) }, "notification");
+  for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
   return { lijst, woorden };
 }
 let klaar: ReturnType<typeof maak> | undefined;
@@ -155,7 +158,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 
 // ───────── Zoeken ─────────
 
-const mag = (w: Wijzer, k: Kijker) => !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app);
+const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app);
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */
 const STOP = new Set(`de het een en of maar dus dat die dit deze er hier daar is zijn ben wordt worden heb hebben heeft ik je jij jouw u uw mij mijn me we wij ons onze ze zij hij
   wat wie waar wanneer welke hoe waarom kan kun kunt kunnen moet moeten mag wil willen zal zou ga gaat gaan doe doet doen staat staan in op aan uit van voor met naar bij om over tot door te als dan ook nog al wel niet geen iets alles

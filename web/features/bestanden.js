@@ -9,7 +9,7 @@ import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
@@ -90,7 +90,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [act("leave", "sluit", "Niet meer met mij delen", "danger")] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -98,6 +98,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share(f);
         if (a === "versions") return versies(f);
+        if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
@@ -292,4 +293,4 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), bijlage: (f) => delen.bijlagen.acties(f) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f) }) };

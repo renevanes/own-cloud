@@ -233,8 +233,10 @@ export function createTaken({ api, esc, me, changed, gezin }) {
     async open(t, bewaard) { await loadLists(); edit(t, bewaard); return dialog; },
     /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
     leave() { if (dialog.open) dialog.close(); },
-    /** #taken, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */
+    /** #taken, #taken/lijst-3, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */
     async show(id) {
+      const lijst = /^lijst-(\d+)$/.exec(id ?? "")?.[1];
+      if (lijst) { history.replaceState(null, "", "#taken"); await loadLists(); kies.value = lijst; st.page = 0; }
       await refresh();
       if (!/^\d+$/.test(id ?? "")) return;
       history.replaceState(null, "", "#taken"); // anders opent hij bij vernieuwen steeds opnieuw

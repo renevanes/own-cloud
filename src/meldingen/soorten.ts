@@ -5,7 +5,7 @@
  */
 export const BELANG = ["stil", "gewoon", "dringend"] as const;
 export type Belang = (typeof BELANG)[number];
-export const ONDERDELEN = { mail: "Mail", agenda: "Agenda", taken: "Taken", fotos: "Foto's", delen: "Delen", cloud: "Je cloud" } as const;
+export const ONDERDELEN = { mail: "Mail", agenda: "Agenda", taken: "Taken", fotos: "Foto's", delen: "Delen", team: "Team", cloud: "Je cloud" } as const;
 export type Onderdeel = keyof typeof ONDERDELEN;
 
 /** Wat een gebruiker per soort kan kiezen. De onderste rij geldt alleen als de soort die optie heeft. */
@@ -30,6 +30,8 @@ export interface Soort {
   opties?: Optie[]; standaard?: Partial<Keuze>;
   /** Gaat over het beheer van de cloud: alleen voor de eigenaar. */
   eigenaar?: boolean;
+  /** Hoort bij een onderdeel dat aan en uit kan: staat het uit, dan staat dit ook niet bij de instellingen. */
+  deel?: string;
 }
 
 const BASIS: Keuze = { telefoon: true, computer: true, lijst: true, belang: "gewoon", altijd: false, tijd: "08:00", van: "iedereen", belangrijk: [], nooit: [], vooraf: null, agendasUit: [] };
