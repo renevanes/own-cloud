@@ -1,0 +1,40 @@
+<!doctype html>
+<script type="application/json" id="eigen-cloud">
+{
+  "id": "eu.eigencloud.lijst-plakken",
+  "name": { "nl": "Lijst plakken", "en": "Paste a list" },
+  "version": "1.0.0",
+  "description": { "nl": "Plak een lijstje en maak van elke regel een taak.", "en": "Paste a list and turn every line into a task." },
+  "author": "Eigen Cloud",
+  "rights": ["tasks:write"]
+}
+</script>
+<style>
+  label { display: block; margin-bottom: 12px; } textarea, select { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--cloud-line); border-radius: 12px; background: var(--cloud-card); }
+  textarea { min-height: 220px; } button { background: var(--cloud-accent); color: var(--cloud-accent-text); border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 600; } button:disabled { opacity: .5; }
+</style>
+<label><span id="wat"></span><textarea id="tekst"></textarea></label><label><span id="waar"></span><select id="lijst"></select></label>
+<button id="maak" disabled></button> <span id="klaar" role="status"></span>
+<script>
+  const WOORD = {
+    nl: { wat: "Eén taak per regel", waar: "In welke lijst?", maak: (n) => (n === 1 ? "1 taak maken" : `${n} taken maken`), klaar: (n) => (n === 1 ? "1 taak gemaakt." : `${n} taken gemaakt.`) },
+    en: { wat: "One task per line", waar: "In which list?", maak: (n) => (n === 1 ? "Create 1 task" : `Create ${n} tasks`), klaar: (n) => (n === 1 ? "1 task created." : `${n} tasks created.`) },
+  };
+  const el = (id) => document.getElementById(id);
+  let w = WOORD.nl;
+  /** Streepjes, bolletjes, nummers en vinkvakjes voor een regel horen niet bij de taak. */
+  const regels = () => el("tekst").value.split("\n").map((r) => r.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*(?:\[[ xX]?\]\s*)?/, "").trim().slice(0, 500)).filter(Boolean).slice(0, 100);
+  const teken = () => { const n = regels().length; el("maak").textContent = w.maak(n); el("maak").disabled = !n; };
+  el("tekst").oninput = () => { el("klaar").textContent = ""; teken(); };
+  el("maak").onclick = async () => {
+    const wil = regels(), list_id = Number(el("lijst").value) || null; let n = 0;
+    el("maak").disabled = true;
+    try { for (const title of wil) { await cloud.api("/tasks", { method: "POST", body: { title, list_id } }); n++; } el("tekst").value = ""; el("klaar").textContent = w.klaar(n); }
+    catch (e) { el("tekst").value = wil.slice(n).join("\n"); el("klaar").textContent = e.message; } // wat nog niet gelukt is, blijft staan
+    teken();
+  };
+  cloud.info().then(async (i) => {
+    w = WOORD[i.language] ?? WOORD.en; el("wat").textContent = w.wat; el("waar").textContent = w.waar; teken();
+    for (const l of (await cloud.api("/task-lists")).items) el("lijst").add(new Option(l.name, l.id ?? ""));
+  }).catch((e) => { el("klaar").textContent = e.message; });
+</script>

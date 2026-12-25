@@ -70,5 +70,15 @@
  "uitgeschakeld": "disabled",
  "gegevens met een nabestaande": "data with next of kin",
  "{0} vraagt toegang als nabestaande van {1}": "{0} asks for access as next of kin of {1}",
- "{0} opende als nabestaande de gegevens van {1}": "{0} opened the data of {1} as next of kin"
+ "{0} opende als nabestaande de gegevens van {1}": "{0} opened the data of {1} as next of kin",
+ "een sleutel voor een programma": "a key for a program",
+ "{0}, van {1}": "{0}, from {1}",
+ "Geen enkel programma heeft een sleutel.": "No program has a key.",
+ "Programma's met een sleutel": "Programs with a key",
+ "{0} gaf programma {1} een sleutel": "{0} gave program {1} a key",
+ "{0} trok de sleutel van programma {1} in": "{0} revoked the key of program {1}",
+ "een app": "an app",
+ "Apps": "Apps",
+ "{0} voegde app {1} toe": "{0} added app {1}",
+ "{0} haalde app {1} weg": "{0} removed app {1}"
 }

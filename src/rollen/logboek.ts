@@ -25,6 +25,7 @@ const over = (soort: string): Regel => ({ doe: (req) => ({ soort, over: id(req) 
 const weg = (soort: string): Regel => ({ voor: (req) => { const u = getUser(id(req)); return u && `${u.name}${u.address ? ` (${u.address})` : ""}`; }, doe: (req, _a, naam) => ({ soort, over: id(req), detail: naam ?? "" }) });
 const vast = (soort: string, detail: string): Regel => ({ doe: () => ({ soort, detail }) });
 
+const naamApp = (veld: "id" | "pakket", w: string) => db.prepare(`SELECT naam_id FROM apps WHERE ${veld} = ?`).pluck().get(w) as string | undefined;
 const HANDELINGEN: Record<string, Regel> = {
   "POST /api/users": { doe: (_r, a) => ({ soort: "persoon-bij", over: a().user?.id }) },
   "POST /api/users/:id/reset": over("wachtwoord-nieuw"),
@@ -48,6 +49,10 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/albums/:id/links": vast("link-bij", "album"), "DELETE /api/albums/:id/links/:link": vast("link-weg", "album"),
   "POST /api/boeken": vast("link-bij", "boeken"), "DELETE /api/boeken/:id": vast("link-weg", "boeken"),
   "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
+  "POST /api/apps": { doe: (req) => ({ soort: "app-bij", detail: naamApp("pakket", body(req).pakket) }) },
+  "DELETE /api/apps/:id": { voor: (req) => naamApp("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "app-weg", detail: naam }) },
+  "POST /api/sleutels": { doe: (req) => ({ soort: "sleutel-bij", detail: body(req).naam }) },
+  "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
   "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
   "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
 };
@@ -81,7 +86,7 @@ export function installCloudlog(app: FastifyInstance) {
 
 const GROEPEN: Record<Groep, string[]> = {
   mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden"],
-  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "nabestaande-vraagt", "nabestaande-binnen"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "nabestaande-vraagt", "nabestaande-binnen", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "weg"],
 };
