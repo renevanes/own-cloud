@@ -70,6 +70,9 @@ import { appRoutes } from "./apps/routes.js";
 import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
 import { seintjesRonde } from "./platform/seintjes.js";
 import { installSeintjes } from "./platform/veranderd.js";
+import { automatischRoutes } from "./automatisch/routes.js";
+import { installAutomatisch } from "./automatisch/gebeurd.js";
+import { automatischRonde } from "./automatisch/uitvoeren.js";
 import { vindSleutel } from "./platform/sleutels.js";
 import { gewoonRoutes } from "./mail/gewoon.js";
 import { regelRoutes } from "./mail/regels.js";
@@ -295,7 +298,7 @@ export async function buildApp() {
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
   await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
-  await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s));
+  await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s)); await app.register(automatischRoutes);
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
   await app.register(async (s) => wegwerpRoutes(s));
@@ -345,6 +348,7 @@ export async function buildApp() {
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const meldTimer = setInterval(() => { try { meldRonde(); eindeRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
   installSeintjes(); const seintjeTimer = setInterval(() => void seintjesRonde().catch((e) => console.error("seintjes:", (e as Error).message)), 5_000); seintjeTimer.unref(); app.addHook("onClose", async () => { clearInterval(seintjeTimer); });
+  installAutomatisch(); const automatischTimer = setInterval(() => void automatischRonde().catch((e) => console.error("automatisch:", (e as Error).message)), 10_000); automatischTimer.unref(); app.addHook("onClose", async () => { clearInterval(automatischTimer); });
   const nieuwsTimer = setInterval(() => void leesNieuwsbrieven().catch((e) => console.error("nieuwsbrieven:", (e as Error).message)), 10_000);
   nieuwsTimer.unref(); app.addHook("onClose", async () => { clearInterval(nieuwsTimer); });
   const volgTimer = setInterval(() => void volgRonde().catch((e) => console.error("agenda volgen:", (e as Error).message)), 60_000);
