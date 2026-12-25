@@ -75,3 +75,18 @@ test("zelf beginnen met bestanden van dit toestel, een reeks kiezen en apart ops
   await knop(page, "Apart opslaan").click(); await page.locator("dialog[open] .primary").click(); await expect(deel(page).locator(".pb-stand")).toContainText("staat bij Bestanden");
   const nieuw = (await items(page)).find((x) => x.naam === "A (deel).pdf")!; expect(await lees(page, nieuw.id)).toEqual(["0:TWEE", "0:DRIE"]);
 });
+
+test("van een document een pdf maken, vergelijken en foto's eruit halen", async ({ page, request }) => {
+  const { PDFDocument, StandardFonts } = await lib(), zet = async (naam: string, buffer: Buffer) => { await request.post("/api/bestanden/upload", { headers: kop, multipart: { file: { name: naam, mimeType: "application/octet-stream", buffer } } }); return (await items(page)).find((x) => x.naam === naam)!.id; };
+  const brief = await zet("Brief.txt", Buffer.from("Beste Łucja,\nTot morgen."));
+  await page.goto("/#bestanden"); await page.locator("#fileList li", { hasText: "Brief.txt" }).locator("[data-more]").click(); await page.locator(".files-dlg").getByText("Pdf van maken").click(); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(1); expect(page.url()).toContain(`pdf/${brief}`);
+  await knop(page, "Opslaan").click(); await page.locator("dialog[open] .primary").click(); await expect(deel(page).locator(".pb-stand")).toContainText("staat bij Bestanden");
+  expect(await lees(page, (await items(page)).find((x) => x.naam === "Brief.pdf")!.id)).toEqual([expect.stringMatching(/^0:Beste.*Tot morgen\.$/s)]);
+  // Een nieuwe versie met een ander bedrag, en op de tweede bladzijde alleen een plaatje erbij.
+  const maakPdf = async (bedrag: string, plaatje?: Buffer) => { const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica); doc.addPage([420, 595]).drawText(`De huur is ${bedrag} euro per maand`, { x: 40, y: 500, size: 14, font }); const p = doc.addPage([420, 595]); p.drawText("Getekend", { x: 40, y: 500, size: 14, font }); if (plaatje) p.drawImage(await doc.embedJpg(plaatje), { x: 60, y: 200, width: 200, height: 120 }); return Buffer.from(await doc.save()); };
+  await zet("Oud.pdf", await maakPdf("900")); const nieuw = await zet("Nieuw.pdf", await maakPdf("950", await page.screenshot({ type: "jpeg" }))); await page.goto(`/#deel/pdf/${nieuw}`); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(2);
+  const dlg = page.locator("#pdfMeerDlg"); await knop(page, "Meer").click(); await dlg.getByText("Vergelijken met een andere pdf").click(); await dlg.getByText("Oud.pdf").click();
+  await expect(dlg.locator(".pb-uitleg")).toContainText("Er zijn 2 verschillen"); await expect(dlg.locator("del")).toHaveText("900"); await expect(dlg.locator("ins")).toHaveText("950"); await expect(dlg.locator("canvas")).toHaveCount(1); await foto(page, "vergelijken"); await dlg.getByRole("button", { name: "Sluiten" }).click();
+  await knop(page, "Meer").click(); await dlg.getByText("Foto's eruit halen").click(); await expect(dlg.locator(".pb-foto img")).toHaveCount(1); await expect(dlg.locator("[data-naar=fotos]")).toBeVisible(); await foto(page, "fotos"); await dlg.locator("[data-naar=bestanden]").click(); await expect(dlg.locator(".pb-uitleg")).toContainText("Bewaard"); expect((await items(page)).map((x) => x.naam)).toContain("Nieuw (foto 1).jpg");
+  await dlg.getByRole("button", { name: "Sluiten" }).click(); await knop(page, "Meer").click(); await dlg.getByText("Foto's eruit halen").click(); await dlg.locator("[data-naar=fotos]").click(); await expect(dlg.locator(".pb-uitleg")).toContainText("bij Foto's"); expect(await (await page.request.get("/api/photos", { headers: kop })).json()).toHaveLength(1);
+});

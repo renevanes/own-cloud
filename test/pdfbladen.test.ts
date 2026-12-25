@@ -10,9 +10,11 @@ import sharp from "sharp";
 // In de browser staan de bibliotheken op /pdf/; hier wijzen we naar dezelfde bestanden op schijf.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pdfbladen-")); process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 const pdfMap = pathToFileURL(path.resolve("web/pdf")).href;
-for (const f of ["pdfbladen", "pdfschrijven"]) fs.writeFileSync(path.join(tmp, `${f}.mjs`), fs.readFileSync(`web/shared/${f}.js`, "utf8").replaceAll('"/pdf/', `"${pdfMap}/`).replace("./pdfbladen.js", "./pdfbladen.mjs"));
+for (const f of ["pdfbladen", "pdfschrijven", "pdftekst", "leesdoc", "zip"]) fs.writeFileSync(path.join(tmp, `${f}.mjs`), fs.readFileSync(`web/shared/${f}.js`, "utf8").replaceAll('"/pdf/', `"${pdfMap}/`).replace(/"\.\/(\w+)\.js"/g, '"./$1.mjs"'));
 const { maak, bereik, vanFoto, vanBeeld, jpegStand, open, getekend } = await import(pathToFileURL(path.join(tmp, "pdfbladen.mjs")).href);
 const { schrijf, kwart, kanTekst } = await import(pathToFileURL(path.join(tmp, "pdfschrijven.mjs")).href);
+const { vanBlokken, naarBlokken } = await import(pathToFileURL(path.join(tmp, "pdftekst.mjs")).href);
+const { verschil } = await import(pathToFileURL(path.resolve("web/shared/verschil.js")).href);
 const { PDFDocument, PDFName, PDFString, StandardFonts, degrees } = await import(`${pdfMap}/pdf-lib.min.mjs`);
 
 /** Een pdf met op elke bladzijde haar eigen woord, een invulveld op de eerste en een link van 1 naar 2. */
@@ -104,4 +106,25 @@ test("foto's worden een bladzijde op A4, en de stand van een foto wordt herkend"
 
 test("een reeks bladzijden kiezen", () => {
   assert.deepEqual(bereik("1-3, 5, 8-", 10), [0, 1, 2, 4, 7, 8, 9]); for (const fout of ["", "0", "3-1", "11", "a"]) assert.equal(bereik(fout, 10), null);
+});
+
+test("van tekst een pdf: regels die passen, tabellen, en tekens die de letter niet kent", async () => {
+  const lang = Array.from({ length: 900 }, (_, i) => `woord${i}`).join(" "), gemaakt: string[] = [], png = await sharp({ create: { width: 40, height: 20, channels: 3, background: "#000" } }).png().toBuffer();
+  const blokken = [{ soort: "kop", niveau: 1, stukken: [{ t: "Verslag" }] }, { soort: "alinea", niveau: 0, stukken: [{ t: lang }, { t: " vet", b: true }, { t: " Łódź" }] }, { soort: "punt", niveau: 0, stukken: [{ t: "x".repeat(300) }] },
+    { soort: "tabel", rijen: Array.from({ length: 80 }, (_, i) => [[{ t: `rij${i}` }], [{ t: "waarde ".repeat(30) }], []]) }];
+  const r = await lees(await vanBlokken(blokken, { plaatje: async (t: string) => { gemaakt.push(t); return { png, breed: 20 }; } }));
+  assert.ok(r.length > 3); assert.deepEqual(gemaakt, ["Łódź"]); const alles = r.map((b) => b.tekst).join(" ");
+  assert.match(alles, /^Verslag/); for (const w of ["woord0", "woord899", "vet", "rij0", "rij79"]) assert.ok(alles.includes(w), w); assert.equal(alles.match(/x+/g)!.join("").length, 300);
+  for (const b of r) for (const i of b.items) assert.ok(i.u >= 50 && i.u < 545 && i.v > 40 && i.v < 800, JSON.stringify(i));
+  const t = await lees(await vanBlokken(await naarBlokken(Buffer.from("Een\n\nTwee \u4e2d"), "a.txt"))); assert.match(t[0].tekst, /Een.*Twee.*\?/);
+});
+
+test("vergelijken per woord", () => {
+  const v = (a: string, b: string) => verschil(a.split(" ").filter(Boolean), b.split(" ").filter(Boolean))?.map((x: any) => [a.split(" ").slice(...x.a).join(" "), b.split(" ").slice(...x.b).join(" ")]);
+  assert.deepEqual(v("de huur is 900 euro per maand", "de huur is 950 euro per maand"), [["900", "950"]]); assert.deepEqual(v("a b c", "a b c"), []); assert.deepEqual(v("", "a b"), [["", "a b"]]);
+  assert.deepEqual(v("een twee drie vier vijf zes zeven acht", "nul een twee drie vier vijf zes acht"), [["", "nul"], ["zeven", ""]]);
+  // Willekeurig: met de gevonden plekken moet je van a op b uitkomen.
+  let z = 3; const kans = (n: number) => (z = (z * 1103515245 + 12345) & 0x7fffffff) % n;
+  for (let k = 0; k < 200; k++) { const a = Array.from({ length: kans(40) }, () => String(kans(5))), b = Array.from({ length: kans(40) }, () => String(kans(5))), uit: string[] = []; let i = 0; for (const x of verschil(a, b)) { uit.push(...a.slice(i, x.a[0]), ...b.slice(...x.b)); i = x.a[1]; } assert.deepEqual([...uit, ...a.slice(i)], b); }
+  assert.equal(verschil(Array.from({ length: 5000 }, (_, i) => `a${i}`), Array.from({ length: 5000 }, (_, i) => `b${i}`)), null);
 });

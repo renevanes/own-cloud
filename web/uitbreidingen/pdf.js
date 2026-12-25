@@ -1,6 +1,8 @@
 import { icoon } from "/shared/iconen.js";
 import { bereik, getekend, jpegStand, maak as maakPdf, open as leesPdf, vanFoto } from "/shared/pdfbladen.js";
 import { kwart } from "/shared/pdfschrijven.js";
+import { NAAR_PDF, naarBlokken, vanBlokken } from "/shared/pdftekst.js";
+import { maakMeer } from "./pdf/meer.js";
 import { maakSchrijven } from "./pdf/schrijven.js";
 
 /**
@@ -11,7 +13,7 @@ import { maakSchrijven } from "./pdf/schrijven.js";
  * erop zette (shared/pdfschrijven.js) en de vlakken die zwart worden. Een blad verandert nooit; elke stap maakt een nieuwe lijst.
  */
 const MAX_BLADEN = 500, MAX_FOTO = 3000;
-const zonder = (naam) => naam.replace(/\.pdf$/i, "");
+const zonder = (naam) => naam.replace(/\.pdf$/i, ""), kaal = (naam) => naam.replace(/\.[^.]+$/, "") || "Nieuw";
 
 let pdfjs;
 const laadPdfjs = () => (pdfjs ??= (async () => {
@@ -22,22 +24,31 @@ function maak({ api, esc, root }) {
   const $ = (s, el = root) => el.querySelector(s);
   const melding = (t) => { $(".pb-stand").textContent = t; };
   /** Wat er open is: f = { id, naam, map, versie, schrijven }, zonder id als het van dit toestel komt. */
-  let f = null, bronnen = [], bladen = [], gekozen = new Set(), terug = [], bewaard = [], bezig = false, beurt = 0;
+  let f = null, bronnen = [], bladen = [], gekozen = new Set(), terug = [], bewaard = [], bezig = false, beurt = 0, straks = "";
   const vuil = () => !!f && (bladen !== bewaard);
 
   root.innerHTML = `<div class="files-head"><h2></h2><button type="button" class="ghost icoonknop" data-doe="terug" aria-label="Ongedaan maken" hidden>${icoon("terugdraai")}</button><button type="button" class="primary" data-doe="opslaan" hidden>Opslaan</button></div>
     <p class="pb-stand muted" role="status"></p><div class="pb-inhoud"></div><div class="pb-balk" role="toolbar" aria-label="Bladzijden" hidden></div>
-    <input type="file" class="pb-bestand" accept="application/pdf,.pdf,image/*" multiple hidden>`;
+    <input type="file" class="pb-bestand" accept="application/pdf,.pdf,image/*,.txt,.md,.csv,.doc,.docx,.rtf,.odt,.ods,.odp,.xls,.ppt,.pptx" multiple hidden>`;
   const dlg = document.createElement("dialog"); dlg.className = "dlg files-dlg"; document.body.append(dlg);
   const vraag = (html) => { dlg.innerHTML = html; dlg.onclick = (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); }; if (!dlg.open) dlg.showModal(); };
 
   // ───────── Openen ─────────
 
+  const kijkDoc = async (bytes) => { try { return await (await laadPdfjs()).getDocument({ data: bytes.slice(), useWasm: false, wasmUrl: "/pdf/" }).promise; } catch { throw new Error("Deze pdf is beschadigd of kan hier niet worden gelezen."); } };
+  /** Een tekst of document wordt een pdf. Woorden met tekens die de letter van de pdf niet kent, tekenen we. */
+  async function tekstBron(bytes, naam) {
+    const plaatje = async (t, maat, { b, i }) => {
+      const k = 4, c = document.createElement("canvas"), g = c.getContext("2d"), letter = `${i ? "italic " : ""}${b ? "bold " : ""}${maat * k}px Helvetica, Arial, sans-serif`; g.font = letter; const breed = Math.max(1, g.measureText(t).width);
+      c.width = Math.ceil(breed); c.height = Math.ceil(maat * 1.2 * k); g.font = letter; g.fillText(t, 0, maat * .93 * k); return { png: new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer()), breed: breed / k };
+    };
+    return vanBlokken(await naarBlokken(bytes, naam), { plaatje, titel: kaal(naam) });
+  }
   /** Eén bron erbij: bytes om mee te rekenen en een document om te tekenen. Geeft de nieuwe bladen. */
   async function bronBij(bytes) {
-    const lib = await laadPdfjs(), doc = await leesPdf(bytes), aantal = doc.getPageCount();
+    const doc = await leesPdf(bytes), aantal = doc.getPageCount();
     if (bladen.length + aantal > MAX_BLADEN) throw new Error(`Samen kunnen het hier hooguit ${MAX_BLADEN} bladzijden zijn.`);
-    const beeld = await lib.getDocument({ data: bytes.slice(), useWasm: false, wasmUrl: "/pdf/" }).promise;
+    const beeld = await kijkDoc(bytes);
     bronnen.push({ bytes, beeld, getekend: getekend(doc) });
     return Array.from({ length: aantal }, (_, n) => ({ bron: bronnen.length - 1, n, draai: 0 }));
   }
@@ -61,12 +72,13 @@ function maak({ api, esc, root }) {
   async function openCloud(id) {
     const mijn = ++beurt; leeg(); kop("Pdf openen…"); $(".pb-inhoud").innerHTML = ""; melding("Laden…");
     try {
-      const [info, r] = await Promise.all([api(`/api/bestanden/${id}`), fetch(`/api/bestanden/${id}/bewerken`)]);
+      const info = await api(`/api/bestanden/${id}`), tekst = NAAR_PDF.test(info.naam), r = await fetch(tekst ? `/api/bestanden/${id}/inhoud/${encodeURIComponent(info.naam)}` : `/api/bestanden/${id}/bewerken`);
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Dit bestand kon niet worden opgehaald.");
       const bytes = new Uint8Array(await r.arrayBuffer()); if (mijn !== beurt) return;
-      f = { id, naam: info.naam, map: info.map, versie: r.headers.get("X-Versie"), schrijven: r.headers.get("X-Schrijven") === "1" };
-      const nieuw = await bronBij(bytes); if (mijn !== beurt) return;
-      bladen = bewaard = nieuw; melding(""); teken();
+      // Een document wordt een nieuwe pdf: het document zelf blijft zoals het is.
+      f = tekst ? { id: null, van: id, naam: `${kaal(info.naam)}.pdf`, map: info.map, versie: null, schrijven: true } : { id, naam: info.naam, map: info.map, versie: r.headers.get("X-Versie"), schrijven: r.headers.get("X-Schrijven") === "1" };
+      const nieuw = await bronBij(tekst ? await tekstBron(bytes, info.naam) : bytes); if (mijn !== beurt) return;
+      bladen = nieuw; bewaard = tekst ? [] : nieuw; melding(tekst ? "Dit wordt een nieuwe pdf. Sla hem op om hem te bewaren." : straks); straks = ""; teken();
     } catch (err) { if (mijn === beurt) { leeg(); begin(err.message); } }
   }
   /** Bestanden van dit toestel: als er al iets open is komen ze erbij, anders begint er een nieuwe pdf. */
@@ -74,9 +86,9 @@ function maak({ api, esc, root }) {
     if (!bestanden.length || bezig) return;
     bezig = true; const eerst = !f; melding("Laden…");
     const nieuw = [], fouten = [];
-    if (eerst) { leeg(); f = { id: null, naam: `${bestanden[0].name.replace(/\.[^.]+$/, "") || "Nieuw"}.pdf`, map: null, versie: null, schrijven: true }; }
+    if (eerst) { leeg(); f = { id: null, naam: `${kaal(bestanden[0].name)}.pdf`, map: null, versie: null, schrijven: true }; }
     for (const b of bestanden) {
-      try { nieuw.push(...await bronBij(/^image\//.test(b.type) ? await fotoBron(b) : new Uint8Array(await b.arrayBuffer()))); } catch (err) { fouten.push(`${b.name}: ${err.message}`); }
+      try { nieuw.push(...await bronBij(/^image\//.test(b.type) ? await fotoBron(b) : NAAR_PDF.test(b.name) ? await tekstBron(new Uint8Array(await b.arrayBuffer()), b.name) : new Uint8Array(await b.arrayBuffer()))); } catch (err) { fouten.push(`${b.name}: ${err.message}`); }
     }
     bezig = false;
     if (eerst && !nieuw.length) { leeg(); return begin(fouten.join(" ")); }
@@ -90,7 +102,7 @@ function maak({ api, esc, root }) {
   /** Nog niets open: kies uit je cloud of van dit toestel. */
   async function begin(fout = "") {
     const mijn = ++beurt; kop("Pdf bewerken"); $(".pb-balk").hidden = true; for (const b of root.querySelectorAll(".files-head button")) b.hidden = true;
-    $(".pb-inhoud").innerHTML = `<p class="muted">Voeg pdf's en foto's samen, haal bladzijden weg of draai ze, en zet er tekst of je handtekening op.</p>
+    $(".pb-inhoud").innerHTML = `<p class="muted">Voeg pdf's, foto's en documenten samen, haal bladzijden weg of draai ze, en zet er tekst of je handtekening op.</p>
       <p><button type="button" class="primary" data-doe="erbij">${icoon("plus")}Van dit toestel</button></p><h3>Uit je cloud</h3><ul class="file-list"><li class="files-empty">Laden…</li></ul>`;
     melding(fout);
     let html;
@@ -138,7 +150,7 @@ function maak({ api, esc, root }) {
     const n = gekozen.size, knop = (doe, teken_, naam, uit = false, cls = "") => `<button type="button" class="ghost ${cls}" data-doe="${doe}" ${uit ? "disabled" : ""}>${icoon(teken_)}<span>${naam}</span></button>`;
     const el = $(".pb-balk"); el.hidden = false;
     el.innerHTML = n ? (n === 1 ? knop("schrijf", "schrijf", "Schrijven") : "") + knop("draai", "draai", "Draaien") + knop("voor", "links", "Naar voren", gekozen.has(0)) + knop("na", "rechts", "Naar achteren", gekozen.has(bladen.length - 1)) + knop("weg", "prullenbak", "Weghalen", n === bladen.length) + knop("apart", "kopieer", "Apart opslaan") + knop("klaar", "sluit", "Klaar")
-      : knop("erbij", "plus", "Pdf of foto erbij") + (bladen.length > 1 ? knop("kies", "lijst", "Bladzijden kiezen") : knop("alles", "schrijf", "Schrijven")) + knop("sluit", "sluit", "Sluiten");
+      : knop("erbij", "plus", "Pdf of foto erbij") + (bladen.length > 1 ? knop("kies", "lijst", "Bladzijden kiezen") : knop("alles", "schrijf", "Schrijven")) + (f.id && !vuil() ? knop("meer", "puntjes", "Meer") : "") + knop("sluit", "sluit", "Sluiten");
   }
   function stap(nieuw) { terug.push(bladen); if (terug.length > 50) terug.shift(); bladen = nieuw; }
   /** Wijzig de gekozen bladen; een blad zelf verandert nooit. */
@@ -148,7 +160,7 @@ function maak({ api, esc, root }) {
     for (const i of volg) { [nieuw[i], nieuw[i + kant]] = [nieuw[i + kant], nieuw[i]]; keus.add(i + kant); }
     stap(nieuw); gekozen = keus;
   }
-  const schrijven = maakSchrijven({ esc, tekenBlad });
+  const schrijven = maakSchrijven({ esc, tekenBlad }), meer = maakMeer({ api, esc, laadPdfjs });
   function openSchrijven(i) {
     schrijven.open(bladen[i], (blad) => { gekozen = new Set([i]); wijzig(() => blad); gekozen = new Set(); teken(); melding("Staat erop. Vergeet niet op te slaan."); });
   }
@@ -156,6 +168,7 @@ function maak({ api, esc, root }) {
   const DOE = {
     erbij: () => $(".pb-bestand").click(),
     terug() { bladen = terug.pop() ?? bladen; gekozen = new Set(); teken(); },
+    meer: () => meer.kies({ doc: bronnen[0].beeld, id: f.id, naam: zonder(f.naam), map: f.map, open: kijkDoc }),
     klaar() { gekozen = new Set(); teken(); },
     alles: () => openSchrijven(0),
     schrijf: () => openSchrijven([...gekozen][0]),
@@ -209,8 +222,7 @@ function maak({ api, esc, root }) {
       try {
         const [r] = await druk(async () => stuur(`/api/bestanden/upload${f.map ? `?map=${f.map}` : ""}`, await bouw(lijst), heet)); if (r?.fout) throw new Error(r.fout);
         dlg.close(); gekozen = new Set();
-        if (volg && r.id) { bewaard = bladen; leeg(); melding(""); location.hash = `deel/pdf/${r.id}`; } else teken();
-        melding(`${r.naam ?? heet} staat bij Bestanden.`);
+        if (volg && r.id) { bewaard = bladen; leeg(); straks = `${r.naam ?? heet} staat bij Bestanden.`; location.hash = `deel/pdf/${r.id}`; } else { teken(); melding(`${r.naam ?? heet} staat bij Bestanden.`); }
       } catch (err) { $(".error", dlg).textContent = err.message; knop.disabled = false; }
     };
   }
@@ -232,11 +244,11 @@ function maak({ api, esc, root }) {
   return {
     async show(sub) {
       const id = Number(sub) || null;
-      if (f && (f.id === id || (!id && !f.id))) return; // je was hier al mee bezig
-      if (f && !magWeg()) { history.replaceState(null, "", `#deel/pdf${f.id ? `/${f.id}` : ""}`); return; }
+      if (f && (f.id === id || (id && f.van === id) || (!id && !f.id && !f.van))) return; // je was hier al mee bezig
+      if (f && !magWeg()) { history.replaceState(null, "", `#deel/pdf${f.id ?? f.van ? `/${f.id ?? f.van}` : ""}`); return; }
       if (id) await openCloud(id); else { leeg(); await begin(); }
     },
-    leave() { if (dlg.open) dlg.close(); schrijven.dicht(); },
+    leave() { if (dlg.open) dlg.close(); schrijven.dicht(); meer.dicht(); },
   };
 }
 
