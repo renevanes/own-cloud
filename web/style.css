@@ -14,6 +14,7 @@ button:active, .btn:active { transform: scale(.98); }
 button:disabled { opacity: .5; cursor: default; transform: none; }
 .ghost:hover { background: var(--sunk); }
 .row-actions > .ghost, .sec-head > .ghost, .dlg .row > .ghost, .copyline > .ghost, .form .row > .ghost, .form > .ghost, .contact-pager .ghost, .card .ghost, .form fieldset > div > .ghost { background: var(--sunk); }
+.meer-group + .row-actions { margin-top: 14px; }
 .row-actions > .ghost:hover, .sec-head > .ghost:hover, .dlg .row > .ghost:hover, .copyline > .ghost:hover, .form .row > .ghost:hover, .form > .ghost:hover, .contact-pager .ghost:hover, .card .ghost:hover { background: var(--line); }
 .icoonknop { width: 40px; padding: 0; flex: none; }
 .danger { color: var(--danger); }

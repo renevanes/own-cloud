@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
-import { persoon, requireAuth, uid } from "../auth.js";
+import { persoon, requireAuth, tokenFrom, uid } from "../auth.js";
+import { BINNEN } from "../platform/binnen.js";
 import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { sendMail } from "./send.js";
@@ -98,7 +99,9 @@ export function mailRoutes(app: FastifyInstance) {
     const me = uid(req);
     const msg = db.prepare("SELECT * FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, me) as Record<string, unknown> | undefined;
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
-    try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
+    // Een ander programma dat je mail leest (src/platform) laat hem ongelezen: jij hebt hem nog niet gezien.
+    const zelf = !tokenFrom(req)?.startsWith(BINNEN);
+    if (zelf) try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
     const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { filename: string | null }[]).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
@@ -110,7 +113,7 @@ export function mailRoutes(app: FastifyInstance) {
     delete msg.user_id;
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;
     msg.snoozed_until = db.prepare("SELECT until FROM mail_snooze WHERE message_id = ? AND returned IS NULL").pluck().get(msg.id) ?? null;
-    return { ...msg, ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs), is_read: 1, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
+    return { ...msg, ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs), is_read: zelf ? 1 : msg.is_read, attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
   });
 
   app.patch<{ Params: { id: string }; Body: { folder?: string; is_read?: boolean; is_starred?: boolean } }>("/api/mail/messages/:id", async (req, reply) => {

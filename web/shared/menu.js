@@ -34,8 +34,15 @@ export const MENU = {
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
+    { sec: "verbinden", naam: "Koppelen en uitbreiden", sub: "Andere diensten en programma's", icoon: "stekker" },
     { sec: "bewaren", naam: "Opslag en gegevens", sub: "Opruimen, terughalen en meenemen", icoon: "opslag" },
     { sec: "overstap", naam: "Overstappen", sub: "Alles van Google of een ander hierheen", icoon: "verhuis" },
+  ] },
+  verbinden: { naam: "Koppelen en uitbreiden", onder: "voorkeuren", regels: [
+    { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
+    { sec: "apps", naam: "Apps van anderen", sub: "Kleine apps die anderen maakten", icoon: "pakket" },
+    { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
+    { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "wissel" },
   ] },
   bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
