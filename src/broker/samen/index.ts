@@ -25,14 +25,14 @@ export const samenView = async (ctx: Ctx, o: OrderRow) => beeld(ctx, o);
 /** `doe` zegt wat; `id` is de klus of de wens. */
 export async function samenDoen(ctx: Ctx, o: OrderRow, b: Record<string, unknown>) {
   const mijn = () => { const k = kl.klus(ctx, String(b.id ?? "")); if (!k || k.order_id !== o.id) throw new UserError(404, "Deze klus bestaat niet"); return k; };
-  const doen: Record<string, () => unknown> = {
-    "klus-vraag": () => kl.vraag(ctx, o, b), "klus-akkoord": () => kl.akkoord(ctx, mijn(), b), "klus-stop": () => kl.stop(ctx, mijn()),
-    "klus-meer": () => kl.antwoordMeer(ctx, mijn(), true), "klus-niet-meer": () => kl.antwoordMeer(ctx, mijn(), false),
-    "lid": () => col.meedoen(ctx, o), "geen-lid": () => col.weg(ctx, o.customer_id), "wens": () => col.stuurIn(ctx, o, b),
-    "stem": () => col.stem(ctx, o, b.id, true), "geen-stem": () => col.stem(ctx, o, b.id, false), "bijdrage": () => col.zegToe(ctx, o, b.id, b), "geen-bijdrage": () => col.neemTerug(ctx, o, b.id),
-  };
+  const doen = new Map<unknown, () => unknown>([
+    ["klus-vraag", () => kl.vraag(ctx, o, b)], ["klus-akkoord", () => kl.akkoord(ctx, mijn(), b)], ["klus-stop", () => kl.stop(ctx, mijn())],
+    ["klus-meer", () => kl.antwoordMeer(ctx, mijn(), true)], ["klus-niet-meer", () => kl.antwoordMeer(ctx, mijn(), false)],
+    ["lid", () => col.meedoen(ctx, o)], ["geen-lid", () => col.weg(ctx, o.customer_id)], ["wens", () => col.stuurIn(ctx, o, b)],
+    ["stem", () => col.stem(ctx, o, b.id, true)], ["geen-stem", () => col.stem(ctx, o, b.id, false)], ["bijdrage", () => col.zegToe(ctx, o, b.id, b)], ["geen-bijdrage", () => col.neemTerug(ctx, o, b.id)],
+  ]);
   if (b.doe === "klus-betaal") return { checkoutUrl: await kl.betaal(ctx, mijn()) };
-  const f = Object.hasOwn(doen, String(b.doe)) ? doen[String(b.doe)] : undefined;
+  const f = doen.get(b.doe);
   if (!f) throw new UserError(400, "Dit kan je aanbieder nog niet");
   await f();
   return beeld(ctx, o);
