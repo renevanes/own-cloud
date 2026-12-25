@@ -11,6 +11,7 @@ public final class BootReceiver extends BroadcastReceiver {
         Notify.cancel(c, Notify.ID_UPDATE); // "wordt geïnstalleerd" blijft anders staan na het bijwerken
         // Ook zonder cloud: de achtergrondtaak kijkt dan alleen naar updates van de app.
         SyncJob.schedule(c);
+        KluisWekker.plan(c);
         Herinneringen.plan(c); // Android vergeet wekkers bij herstarten
     }
 }
