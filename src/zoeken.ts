@@ -145,6 +145,15 @@ zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorde
   }) };
 } });
 
+zoekbron({ soort: "albums", titel: "Albums", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
+  const w = perWoord("instr(plat(a.name), ?)", woorden);
+  const r = bladzijde(`a.id, a.name, a.user_id, (SELECT COUNT(*) FROM album_photos ap JOIN photos p ON p.id = ap.photo_id WHERE ap.album_id = a.id AND p.deleted_at IS NULL) AS n,
+    (SELECT p.id FROM album_photos ap JOIN photos p ON p.id = ap.photo_id WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.thumb_path IS NOT NULL ORDER BY p.taken_at DESC LIMIT 1) AS beeld`,
+  `FROM albums a WHERE (a.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = ? AND s.status='accepted')) AND ${w.sql}`, [me, me, ...w.params], "a.name COLLATE NOCASE, a.id", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((a) => ({ id: a.id, titel: a.name, beeld: a.beeld, naar: `#fotos/album/${a.id}`,
+    sub: [vertaalBericht(k.taal, a.n === 1 ? "1 foto" : `${a.n} foto's`, { los: true }), a.user_id === me ? "" : getUser(a.user_id)?.name].filter(Boolean).join(" · ") })) };
+} });
+
 zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
   // Naam, beschrijving en camera; tags en herkende tekst; de naam van een persoon (alleen je eigen gezichten) of van een album.
   const w = perWoord(`instr(plat(COALESCE(p.filename,'') || ' ' || COALESCE(p.description,'') || ' ' || COALESCE(p.camera,'')), ?)

@@ -21,6 +21,7 @@ import { reserveSpace, spoolUpload } from "../work.js";
 import { access, sharedWith } from "./delen.js";
 import { sendContent } from "./routes.js";
 import { addFile, blocked, change, childByName, createFolder, fail, getFile, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType, type FileRow } from "./store.js";
+import { bestandErbij } from "../delen/erbij.js";
 
 const ROOT = "/dav/files/", SHARED = "Gedeeld met mij";
 const METHODS = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"];
@@ -281,6 +282,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
         if (!segments.length || p.shared || p.file?.is_folder || req.url.split("?")[0].endsWith("/")) return reply.code(p.shared ? 403 : 405).send();
         need(p.write); assertUnlocked(req, p); conditions(req, p.file);
         const r = await put(req, user, p, req.body instanceof Readable ? req.body : Readable.from([]));
+        if (!p.exists) bestandErbij(r.file.id, user);
         if (req.headers["x-oc-mtime"]) reply.header("X-OC-MTime", "accepted");
         return reply.code(p.exists ? 204 : 201).header("ETag", etag(r.file)).send();
       }
@@ -326,6 +328,8 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
             }
             if (move) trash(src);
           })();
+          const er = dest.file && dest.file.id !== src.id ? undefined : childByName(dest.owner, dest.parent, dest.name);
+          if (er && (!move || dest.parent !== src.parent_id)) bestandErbij(er.id, user, move ? src.parent_id : null);
         } finally { release?.(); }
         for (const [t, l] of locks) if (move && treeIds(src.id).includes(l.file)) locks.delete(t);
         return reply.code(dest.exists ? 204 : 201).send();

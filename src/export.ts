@@ -15,6 +15,7 @@ import type { EventRow } from "./calendar/recurrence.js";
 import { getUser } from "./users.js";
 import { boundedWork } from "./work.js";
 import { pathOf } from "./bestanden/store.js";
+import { beeld, type FotoRij, type Recept } from "./photos/beeld.js";
 
 const selections = {
   messages: "SELECT * FROM messages WHERE user_id=? ORDER BY id",
@@ -154,6 +155,21 @@ export function exportRoutes(app: FastifyInstance) {
       for (const m of copy.prepare("SELECT id,raw_path FROM messages WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) if (m.raw_path) await appendFile(m.raw_path, `mail/${m.id}.eml`);
       for (const a of copy.prepare(selections.attachments).iterate(userId) as Iterable<any>) await appendFile(a.path, `bijlagen/${a.id}-${path.basename(a.filename ?? "bijlage").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 180)}`);
       for (const p of copy.prepare("SELECT id,path,filename FROM photos WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(p.path, `fotos/${p.id}${path.extname(p.filename).replace(/[^a-zA-Z0-9.]/g, "").slice(0, 12)}`);
+      // Wat je aan een foto bewerkte zit niet in het origineel: die foto's ook zoals jij ze maakte. Eén voor één, want ze zijn groot.
+      const nietGemaakt: string[] = [];
+      for (const p of copy.prepare("SELECT p.id,p.sha256,p.path,p.thumb_path,p.mime,p.size,p.filename,p.is_video,b.recept FROM foto_bewerkingen b JOIN photos p ON p.id=b.photo_id WHERE p.user_id=? ORDER BY p.id").all(userId) as (FotoRij & { recept: string })[]) {
+        if (archive.destroyed) throw new Error("Export afgebroken");
+        const name = `fotos-bewerkt/${p.id}.jpg`, b = await beeld(p, "vol", { recept: JSON.parse(p.recept) as Recept }).catch(() => null);
+        // Lukt er een niet, dan gaat de rest gewoon door: het origineel en het recept zitten er al in.
+        if (!b) { nietGemaakt.push(name); continue; }
+        const inhoud = await fs.promises.readFile(b.file);
+        manifest.push({ name, bytes: inhoud.length, sha256: crypto.createHash("sha256").update(inhoud).digest("hex") });
+        await new Promise<void>((klaar, mis) => {
+          const op = (e: { name: string }) => { if (e.name === name) { weg(); klaar(); } }, stop = () => { weg(); mis(new Error("Export afgebroken")); };
+          const weg = () => { archive.off("entry", op); archive.off("error", stop); reply.raw.off("close", stop); };
+          archive.on("entry", op); archive.on("error", stop); reply.raw.on("close", stop); archive.append(inhoud, { name });
+        });
+      }
       // Bestanden met hun eigen mappen; wat in de prullenbak ligt apart, want daar kunnen namen dubbel zijn.
       for (const f of copy.prepare("SELECT id,name,path,deleted_at FROM files WHERE user_id=? AND is_folder=0 ORDER BY id").all(userId) as any[])
         await appendFile(f.path, f.deleted_at ? `bestanden-prullenbak/${f.id}-${f.name}` : `bestanden/${pathOf(copy, f.id).map((p) => p.name).join("/")}`);
@@ -169,7 +185,7 @@ export function exportRoutes(app: FastifyInstance) {
       for (const o of copy.prepare("SELECT id,raw_path FROM mail_outbox WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(o.raw_path, `postvak-uit/${o.id}.eml`);
       await metadataDone;
       manifest.unshift({ name: "metadata.json", bytes: metadataBytes, sha256: metadataHash.digest("hex") });
-      addText(JSON.stringify({ format: 1, createdAt: new Date().toISOString(), complete: true, files: manifest }, null, 2), "manifest.json");
+      addText(JSON.stringify({ format: 1, createdAt: new Date().toISOString(), complete: true, ...(nietGemaakt.length ? { notMade: nietGemaakt } : {}), files: manifest }, null, 2), "manifest.json");
       await archive.finalize();
     } catch (e) {
       archive.abort();

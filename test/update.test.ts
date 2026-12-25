@@ -52,7 +52,8 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
   const leaderApi = `http://127.0.0.1:${h.first.http}`;
   await waitFor("3 nodes klaar", () => (readDb(path.join(h.first.dir, "data"), (db) => db.prepare("SELECT COUNT(*) AS n FROM nodes WHERE status = 'ready'").get() as { n: number })?.n ?? 0) === 3, 120_000, 1000);
   await zetWachtwoord(h, PW);
-  const token = (await waitFor("inloggen", async () => { const r = await api(leaderApi, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
+  const token = (await waitFor("inloggen", async () => { const r = await api(leaderApi, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })
+    .catch((e) => { console.log("logboek van de eerste server:", fs.readFileSync(path.join(h.first.dir, "node.log"), "utf8").split("\n").slice(-40).join("\n")); throw e; })).json.token as string;
   // Via welke node dan ook: schrijfacties gaan vanzelf naar de leider.
   const anyApi = async (p: string, opts: { method?: string; body?: unknown; timeout?: number } = {}) => {
     for (const dir of Object.values(nodeDirs(h))) {
