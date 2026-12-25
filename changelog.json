@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.160",
+    "date": "2026-12-25",
+    "changes": [
+      "Praat met je assistent: tik op de microfoon en stel je vraag. Wat je zegt blijft op je telefoon of je eigen server en wordt niet bewaard",
+      "De assistent kan zijn antwoord voorlezen, en je kunt een antwoord kopiëren of bewaren als notitie",
+      "Na het antwoord kan hij vanzelf weer luisteren, zodat je kunt doorpraten zonder te tikken",
+      "Aanbieders kunnen losse klussen aannemen, zoals meedenken, overzetten of iets bouwen. Een klant ziet eerst de prijs, geeft zelf akkoord en betaalt als het klaar is",
+      "Aanbieders kunnen een collectief beginnen: klanten sturen wensen in, stemmen mee, betalen samen iets en zien elk jaar de cijfers",
+      "Laat een mail, notitie of uitgeschreven gesprek met één tik samenvatten door je eigen assistent. Ook lange stukken: die leest hij in delen",
+      "Vertel je de assistent iets blijvends over jezelf, zoals dat je geen vlees eet, dan vraagt hij of hij dat mag onthouden",
+      "Je vindt notities nu ook als je andere woorden gebruikt: zoek op cadeau voor mijn vader en je vindt de notitie over papa's verjaardag. De eigenaar zet dit aan met het tandwiel bij Notities.",
+      "De assistent vindt daardoor ook beter welke notities bij je vraag horen."
+    ]
+  },
+  {
     "version": "1.159",
     "date": "2026-12-25",
     "changes": [
