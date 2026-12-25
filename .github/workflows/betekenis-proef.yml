@@ -3,7 +3,6 @@
 name: Betekenis-proef
 on:
   workflow_dispatch: {}
-  push: { branches: [wip/betekenis] }
   pull_request:
     paths: [src/betekenis/rekenen.ts, src/betekenis/stukjes.ts, motor/tekstzoeken.json, scripts/betekenis-proef.*, .github/workflows/betekenis-proef.yml]
 permissions:
