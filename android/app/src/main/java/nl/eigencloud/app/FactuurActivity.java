@@ -27,7 +27,8 @@ public final class FactuurActivity extends Scherm {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         String id = getIntent().getStringExtra(EXTRA_ID);
-        CloudApi api = CloudApi.fromApp(this);
+        android.content.Context hier = Clouds.vast(this);
+        CloudApi api = CloudApi.fromApp(hier);
         if (id == null || api == null) { finish(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         int ruimte = (int) (14 * getResources().getDisplayMetrics().density);
@@ -47,11 +48,11 @@ public final class FactuurActivity extends Scherm {
             Map<String, Object> site = null;
             try { site = Json.asMap(api.getOrNull("/api/inkoop-websites/" + id + "/werk")); } catch (IOException e) { /* hieronder */ }
             Map<String, Object> werk = site;
-            FactuurSites.Gegevens geheim = FactuurSites.van(this, id);
+            FactuurSites.Gegevens geheim = FactuurSites.van(hier, id);
             main.post(() -> {
                 if (isDestroyed()) return;
                 if (werk == null) { zeg("Je cloud is nu niet bereikbaar. Probeer het straks nog eens."); return; }
-                if (!FactuurRun.begin(this, api, werk, geheim, web, this::klaar)) { zeg("Er worden al facturen opgehaald. Probeer het over een paar minuten nog eens."); return; }
+                if (!FactuurRun.begin(hier, api, werk, geheim, web, this::klaar)) { zeg("Er worden al facturen opgehaald. Probeer het over een paar minuten nog eens."); return; }
                 run = FactuurRun.LOPEND.get();
                 volg();
             });

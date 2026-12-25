@@ -116,6 +116,11 @@ const FACTUUR: Velden = {
   id: tekst("id", "Identifier"), client_id: tekst("klant", "Client"), kind: tekst("soort", "Kind", { keuze: { invoice: "factuur", credit: "credit" } }), number: tekst("nummer", "Invoice number, or null for a draft", { leeg: true }), date: dag("datum", "Invoice date", { leeg: true }), due_on: dag("vervalt", "Pay before", { leeg: true }),
   net: centen("excl", "Without VAT"), vat: centen("btw", "VAT"), total: centen("incl", "Total"), outstanding: centen("open", "Still to be paid"), finalised_at: tijd("definitief", "When it became final, or null for a draft", { leeg: true }),
 };
+const AFWEZIG: Velden = { person_id: getal("wieId", "Who"), person: tekst("wieNaam", "Name"), from: dag("van", "First day"), to: dag("tot", "Last day, included"), half_day: ja("half", "Only half of that day") };
+const MEDEDELING: Velden = {
+  id: nr(), title: tekst("titel", "Title"), text: tekst("tekst", "Text"), author: tekst("van", "Who wrote it"), group: tekst("groep", "Only for this group, or null for everyone", { leeg: true }),
+  created_at: tijd("gemaakt", "When it was posted"), must_confirm: ja("bevestig", "Everyone is asked to confirm"), read: ja("gelezen", "Read by the person of this key"),
+};
 const INKOOP: Velden = {
   id: tekst("id", "Identifier"), status: tekst("status", "`new` waits for the person, `approved` counts", { keuze: { new: "nieuw", approved: "goed", skipped: "over", rejected: "geen" } }), supplier: tekst("leverancier", "Supplier"), number: tekst("nummer", "Invoice number"), date: dag("datum", "Invoice date", { leeg: true }), due_on: dag("vervalt", "Pay before", { leeg: true }),
   total: centen("incl", "Total", { leeg: true }), vat: centen("btw", "VAT", { leeg: true }), currency: tekst("valuta", "Currency"), category: tekst("categorie", "Category"), paid_on: dag("betaald", "Paid on", { leeg: true }),
@@ -231,6 +236,11 @@ export const PUNTEN: Punt[] = [
   { methode: "GET", pad: "/supplier-invoices", groep: "Work", recht: "work:read", titel: "List invoices you received", uitleg: "To add one, upload it to the folder Administratie/Binnen; the cloud reads it and the person checks it.", uit: INKOOP, lijst: true, query: { show: tekst("wat", "Which ones (default new)", { keuze: { new: "nieuw", approved: "goed", skipped: "over" } }), ...BLAD },
     async doe(v) { return { items: (await v.binnen("GET", `/api/inkoop${vraag(v.query)}`)).items }; } },
   { methode: "GET", pad: "/supplier-invoices/{id}", groep: "Work", recht: "work:read", titel: "Get an invoice you received", uit: INKOOP, doe: (v) => v.binnen("GET", `/api/inkoop/${v.id}`) },
+
+  // Waarom iemand er niet is (vrij of ziek) geven we hier nooit, ook niet aan wie het in de app wel ziet.
+  { methode: "GET", pad: "/absences", groep: "Team", recht: "team:read", titel: "List who is away", uitleg: "Only answers when Team is on. Says that someone is away, never why.", uit: AFWEZIG, lijst: true, verplicht: ["from", "to"], query: { from: dag("van", "From this day"), to: dag("tot", "Up to and including this day") },
+    async doe(v) { return { items: (await v.binnen("GET", `/api/team/afwezig${vraag(v.query)}`)).items.map((a: Obj) => ({ ...a, wieId: a.wie.id, wieNaam: a.wie.naam })) }; } },
+  { methode: "GET", pad: "/announcements", groep: "Team", recht: "team:read", titel: "List announcements, newest first", uitleg: "The latest 30.", uit: MEDEDELING, lijst: true, async doe(v) { return { items: (await v.binnen("GET", "/api/team/mededelingen")).items }; } },
 
   { methode: "GET", pad: "/messages", groep: "Mail", recht: "mail:read", titel: "List mail, newest first", uit: MAILREGEL, lijst: true, query: { folder: tekst("folder", "Folder (default inbox)", { keuze: MAPPEN }), q: tekst("q", "Search in all folders", { max: 500 }), ...VERDER },
     doe: (v) => verder(v, "/api/mail/messages", v.query.q ? { folder: undefined } : { folder: v.query.folder ?? "inbox" }, "date", mailRegel) },

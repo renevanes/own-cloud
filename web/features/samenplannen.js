@@ -16,7 +16,7 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function createSamenplannen({ api, esc, me, section }) {
   const f = document.querySelector("#eventForm").elements, dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "samenDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s), balk = document.createElement("div"); balk.className = "samen-balk"; balk.hidden = true; document.querySelector("#guestState").after(balk);
-  let mensen = [], ruimtes = [], gekozen = new Set(), stond = "", beurt = 0, alleenLezen = false;
+  let mensen = [], groepen = [], ruimtes = [], gekozen = new Set(), stond = "", beurt = 0, alleenLezen = false;
   const sleutel = () => [...gekozen].sort((a, b) => a - b).join();
   const kop = (titel, uitleg = "") => `<div class="row"><h3 class="grow">${titel}</h3><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>${uitleg ? `<p class="muted">${uitleg}</p>` : ""}`;
   const naamRuimte = (r) => `${esc(r.naam)}${r.plekken ? `<small class="muted"> · ${r.plekken === 1 ? "1 plek" : `${r.plekken} plekken`}</small>` : ""}`;
@@ -34,7 +34,7 @@ function createSamenplannen({ api, esc, me, section }) {
     const mijn = ++beurt; alleenLezen = lees; gekozen = new Set(); stond = ""; balk.hidden = true;
     const [m, r, nu] = await Promise.all([api("/api/sharing/people").catch(() => []), api("/api/ruimtes").catch(() => ({ ruimtes: [] })), ev?.id ? api(`/api/events/${ev.id}/ruimtes`).catch(() => ({ ruimtes: [] })) : { ruimtes: [] }]);
     if (mijn !== beurt) return;
-    mensen = m; ruimtes = r.ruimtes; gekozen = new Set(nu.ruimtes); stond = sleutel(); tekenBalk();
+    mensen = m.filter((x) => !x.groep && !x.gast); groepen = m.filter((x) => x.groep && x.leden?.some((id) => mensen.some((y) => y.id === id))); ruimtes = r.ruimtes; gekozen = new Set(nu.ruimtes); stond = sleutel(); tekenBalk();
   }
   /** Na het opslaan van de afspraak. Is een ruimte net bezet geraakt, dan staat de afspraak er wel. */
   async function bewaar(id) {
@@ -66,7 +66,7 @@ function createSamenplannen({ api, esc, me, section }) {
       wie: new Set(mensen.filter((m) => mails.includes(m.address.toLowerCase())).map((m) => m.id)), wat: new Set(gekozen), duur: DUUR.includes(nuDuur) ? nuDuur : 60, dag: beginDag(Math.max(van, Date.now())), perDag: false, tonen: EVEN, momenten: [] };
     const vinkjes = (rijen, soort, set) => rijen.map((x) => `<button type="button" data-${soort}="${x.id}" aria-pressed="${set.has(x.id)}">${esc(x.name ?? x.naam)}</button>`).join("");
     dialog.innerHTML = `${kop("Zoek een moment")}
-      ${mensen.length ? `<div class="chips samen-wie" role="group" aria-label="Met wie">${vinkjes(mensen, "wie", st.wie)}</div>` : ""}${ruimtes.length ? `<div class="chips samen-wie" role="group" aria-label="Ruimtes en spullen">${vinkjes(ruimtes, "wat", st.wat)}</div>` : ""}
+      ${mensen.length ? `<div class="chips samen-wie" role="group" aria-label="Met wie">${groepen.map((g) => `<button type="button" data-team="${g.id}">${icoon("personen", "klein")} ${esc(g.name)}</button>`).join("")}${vinkjes(mensen, "wie", st.wie)}</div>` : ""}${ruimtes.length ? `<div class="chips samen-wie" role="group" aria-label="Ruimtes en spullen">${vinkjes(ruimtes, "wat", st.wat)}</div>` : ""}
       <div class="samen-hoe"><label>Duur<select name="duur">${DUUR.map((n) => `<option value="${n}" ${n === st.duur ? "selected" : ""}>${n < 60 ? `${n} min` : `${String(n / 60).replace(".", ",")} uur`}</option>`).join("")}</select></label>
         <label>Vanaf<input type="date" name="vanaf" value="${lokaal(st.dag).slice(0, 10)}"></label></div>
       <details class="fold"><summary>Meer keuzes</summary><div class="samen-hoe"><label>Niet eerder dan<input type="time" name="begin" value="09:00" step="1800"></label><label>Klaar om<input type="time" name="eind" value="17:00" step="1800"></label></div>
@@ -108,7 +108,13 @@ function createSamenplannen({ api, esc, me, section }) {
     dialog.onclick = async (e) => {
       const b = e.target.closest("button"); if (!b || b.dataset.dicht !== undefined) return;
       const d = b.dataset, set = d.wie ? st.wie : d.wat ? st.wat : null, id = Number(d.wie ?? d.wat);
-      if (set) { if (!set.delete(id)) set.add(id); b.setAttribute("aria-pressed", set.has(id)); haal(); }
+      // Een groep vinkt iedereen erin aan; staan ze allemaal al aan, dan gaan ze er weer uit.
+      if (d.team) {
+        const leden = groepen.find((g) => g.id === Number(d.team)).leden.filter((x) => mensen.some((m) => m.id === x)), eruit = leden.every((x) => st.wie.has(x));
+        for (const x of leden) { if (eruit) st.wie.delete(x); else st.wie.add(x); }
+        for (const k of dialog.querySelectorAll("[data-wie]")) k.setAttribute("aria-pressed", st.wie.has(Number(k.dataset.wie)));
+        haal();
+      } else if (set) { if (!set.delete(id)) set.add(id); b.setAttribute("aria-pressed", set.has(id)); haal(); }
       else if (d.tab) { st.perDag = d.tab === "1"; for (const t of dialog.querySelectorAll("[data-tab]")) t.setAttribute("aria-selected", t === b); haal(); }
       else if (d.stap) { st.dag = beginDag(st.dag + (Number(d.stap) > 0 ? 36 : -12) * UUR); haal(); }
       else if (d.kies) neem(st.momenten[Number(d.kies)]);

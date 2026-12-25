@@ -1,7 +1,7 @@
 // Het beheer zoals een wederverkoper het ziet: alleen zijn eigen klanten, hun vragen, uitnodigingen, berichten en zijn aandeel.
 import { cloudRegel } from "./clouds.js";
 import { meekijkBlok, meekijkKnop } from "./meekijken.js";
-import { koppelCsv, maandLijst, pct } from "./wederverkopers.js";
+import { koppelCsv, maandLijst, pct, waarvan } from "./wederverkopers.js";
 
 const VRAAG_KLEUR = { open: "warn", answered: "ok", closed: "" };
 
@@ -13,7 +13,7 @@ export async function eigen(g) {
   root.innerHTML = `<h1>Mijn klanten</h1><p class="lead">${esc(r.ik.naam)}</p>
     <div class="cards">${kaart("Lopende clouds", r.samen.clouds, r.samen.aandacht === 1 ? "1 vraagt aandacht" : `${r.samen.aandacht} vragen aandacht`)}
       ${r.ik.hulp ? kaart("Open vragen", r.openVragen, "wachten op antwoord", "#/eigen-vragen") : ""}
-      ${kaart("Aandeel deze maand", euro(r.maand.deel), `${pct(r.ik.aandeel)} van ${euro(r.maand.excl)}`, "#/eigen-aandeel")}</div>
+      ${kaart("Aandeel deze maand", euro(r.maand.deel), `${pct(r.ik.aandeel)} ${waarvan(r.ik.over)}`, "#/eigen-aandeel")}</div>
     <ul class="list" style="margin-top:14px">${lijst.map((c) => cloudRegel(g, c, `#/eigen-klant/${c.id}`)).join("") || `<li class="empty">Nog geen klanten. Maak een <a class="link" href="#/eigen-uitnodigingen">uitnodiging</a> en stuur die op.</li>`}</ul>`;
 }
 
@@ -87,7 +87,7 @@ export async function eigenBerichten(g) {
 export async function eigenAandeel(g) {
   const { esc, root, api, euro } = g;
   const a = await api("/v1/admin/eigen/afrekening");
-  root.innerHTML = `<h1>Mijn aandeel</h1><p class="lead">Je krijgt ${pct(a.aandeel)} van wat je klanten betalen, excl. btw.</p>
+  root.innerHTML = `<h1>Mijn aandeel</h1><p class="lead">Je krijgt ${pct(a.aandeel)} ${waarvan(a.over)}.${a.over === "omzet" ? "" : " De vergoeding is wat er van de prijs overblijft na btw en de geschatte kosten voor servers, opslag, betaling en domeinnaam."}</p>
     <div class="cards"><div class="card"><span class="muted">Nog te ontvangen</span><span class="big">${euro(a.open)}</span><small class="muted">over de maanden die voorbij zijn</small></div></div>
     <p class="hint">${a.leverancier ? `Stuur ${esc(a.leverancier)} hiervoor een factuur.` : "Stuur hiervoor een factuur aan de Dienst."} Gaat er later geld terug naar een klant, dan gaat jouw deel daarvan er in die maand af.</p>
     ${maandLijst(g, a)}`;

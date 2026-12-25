@@ -8,7 +8,8 @@ public final class TakenWidget extends AgendaWidget {
     @Override
     public void onReceive(Context context, Intent i) {
         if (!Widgets.VINK.equals(i.getAction())) { super.onReceive(context, i); return; }
-        Context c = context.getApplicationContext();
+        Context c = Clouds.in(context, i.getIntExtra(Widgets.CLOUD, 0));
+        if (Clouds.weg(c)) return;
         String[] taak = i.getData().getSchemeSpecificPart().split(":", 2);
         Widgets.vink(c, Long.parseLong(taak[0]), "null".equals(taak[1]) ? null : taak[1]);
         // Bewust geen goAsync: Android geeft de volgende tik (terugzetten) pas door als deze is afgehandeld. Stopt de app

@@ -1,7 +1,6 @@
 {
  "Afspraken van een kind": "Agreements for a child",
  "Een vraag van je kind": "A question from your child",
- "Je kind wil met iemand mailen of iets delen buiten de cloud.": "Your child wants to email someone or share something outside the cloud.",
  "Antwoord van je ouders": "Answer from your parents",
  "Je ouders gaven antwoord op je vraag, of veranderden een afspraak.": "Your parents answered your question, or changed an agreement.",
  "{0} wil met iemand mailen": "{0} wants to email someone",
@@ -19,5 +18,10 @@
  "Deze vraag bestaat niet meer": "This question no longer exists",
  "Het mag: {0}": "Allowed: {0}",
  "Dit mag nu niet: {0}": "Not allowed for now: {0}",
- "Iets van buiten koppelen mag nog niet volgens de afspraken met je ouders. Vraag of ze die veranderen.": "Connecting something from outside is not allowed yet under the agreement with your parents. Ask them to change it."
+ "De eigenaar van de cloud maakt de eerste afspraken met iemand. Daarna kun jij ze ook aanpassen.": "The owner of the cloud makes the first agreements with someone. After that you can change them too.",
+ "Je kind wil met iemand mailen, iets delen buiten de cloud of een onderdeel gebruiken.": "Your child wants to email someone, share something outside the cloud or use a part.",
+ "{0} wil een onderdeel gebruiken": "{0} wants to use a part",
+ "Iets naar buiten sturen of koppelen mag nog niet volgens de afspraken met je ouders. Vraag of ze die veranderen.": "Sending things out or connecting them is not allowed yet according to the agreements with your parents. Ask them to change those.",
+ "Dit staat niet uit": "This is not switched off",
+ "Je ouders zeiden pas nog nee. Een week later kun je het opnieuw vragen.": "Your parents said no recently. You can ask again a week later."
 }

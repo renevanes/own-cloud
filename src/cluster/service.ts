@@ -33,6 +33,7 @@ import { pollMailPorts } from "./mailports.js";
 import { firewallRound, firewalls, protectable } from "./firewall.js";
 import { estimate, serverPrice, storeOfferId } from "./costs.js";
 import type { AccountCosts } from "./adapters/types.js";
+import { eersteGrens, verlopen } from "../prullenbak.js";
 import { pakUit, staatHier } from "../ingepakt.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
@@ -826,8 +827,8 @@ export class ClusterService {
 
   private purgeTrash() {
     const db = this.db!;
-    const cutoff = Date.now() - 30 * 864e5;
-    const rows = db.prepare("SELECT id, path, thumb_path FROM photos WHERE deleted_at IS NOT NULL AND deleted_at < ?").all(cutoff) as { id: number; path: string; thumb_path: string | null }[];
+    const nu = Date.now();
+    const rows = verlopen(db.prepare("SELECT id, user_id, deleted_at, path, thumb_path FROM photos WHERE deleted_at IS NOT NULL AND deleted_at < ?").all(eersteGrens(nu)) as { id: number; user_id: number; deleted_at: number; path: string; thumb_path: string | null }[], nu);
     for (const r of rows) {
       db.prepare("DELETE FROM photos WHERE id = ?").run(r.id);
       // Lokale kopie weg (tenzij een andere gebruiker dezelfde foto heeft); in de back-upopslag blijft het bestand

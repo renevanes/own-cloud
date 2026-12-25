@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { HELE_FOTO, goedeVorm, naarSchuin, rechtzetten, velMaat, vindPapier } from "./scanbeeld.js";
+import { SCHEEF, gradenVan, scheefHoeken, vanzelf } from "./fotorekenen.js";
 
 /**
  * Een foto rechttrekken, stukken zwart maken, bijsnijden, draaien, spiegelen en lichter of kleuriger maken. Je bewaart alleen wat er moet gebeuren (het recept, zie
@@ -89,6 +90,7 @@ function createFotobewerken({ api }) {
       op.forEach(([px, py], i) => Object.assign($(`[data-punt="${i}"]`).style, { left: `${px * 100}%`, top: `${py * 100}%` })); $(".bw-lijn polygon").setAttribute("points", op.map(([px, py]) => `${px * 100},${py * 100}`).join(" "));
     }
     $("[data-weg]").disabled = !r.zwart.length;
+    const g = gradenVan(r.recht, origineel.width, origineel.height), s = $("[name=scheef]"); s.disabled = g === null; s.value = (g ?? 0) * (r.spiegel ? -1 : 1); s.style.setProperty("--vol", `${(Number(s.value) + SCHEEF) / SCHEEF * 50}%`);
     for (const [k] of SCHUIVEN) { const el = $(`[name=${k}]`); el.value = r[k]; el.style.setProperty("--vol", `${(r[k] + 100) / 2}%`); }
   }
 
@@ -118,15 +120,18 @@ function createFotobewerken({ api }) {
     dlg.innerHTML = `<div class="viewer-bar"><button type="button" class="ghost" data-dicht>Annuleren</button><span class="grow"></span><button type="button" class="primary" data-bewaar>Opslaan</button></div>
       <div class="bw-vlak"><div class="bw-foto" hidden><canvas role="img" aria-label="Foto"></canvas><div class="bw-snij">${[["nw", "linksboven"], ["no", "rechtsboven"], ["zw", "linksonder"], ["zo", "rechtsonder"]].map(([h, n]) => `<button type="button" data-hoek="${h}" aria-label="Hoek ${n}, verplaats met de pijltjes"></button>`).join("")}</div><svg class="bw-lijn" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon></polygon></svg>${["Eerste", "Tweede", "Derde", "Vierde"].map((n, i) => `<button type="button" class="bw-punt" data-punt="${i}" aria-label="${n} hoek van het vlak, verplaats met de pijltjes"></button>`).join("")}<div class="bw-nieuw" hidden></div></div></div>
       <div class="bw-balk"><p class="error" role="alert"></p><div class="bw-doen"><p class="bw-uitleg" role="status"></p><div class="row"><button type="button" class="ghost" data-weg>${icoon("terugdraai")}Laatste weghalen</button><button type="button" class="ghost" data-heel>Hele foto</button><span class="grow"></span><button type="button" class="primary" data-klaar>Klaar</button></div></div>
-      <div class="bw-gewoon"><div class="row"><button type="button" class="ghost" data-recht>${icoon("scan")}Rechttrekken</button><button type="button" class="ghost" data-zwart>${icoon("verboden")}Zwart maken</button></div><div class="row"><button type="button" class="ghost" data-draai>${icoon("draai")}Draaien</button><button type="button" class="ghost" data-spiegel>${icoon("wissel")}Spiegelen</button><span class="grow"></span><button type="button" class="ghost" data-terug>${icoon("terugdraai")}Origineel</button></div>
-      ${SCHUIVEN.map(([k, n]) => `<label class="pf-schuif"><span>${n}</span><input type="range" name="${k}" min="-100" max="100" step="5"></label>`).join("")}</div></div>`; dlg.dataset.stand = "";
+      <div class="bw-gewoon"><div class="row"><button type="button" class="ghost" data-recht>${icoon("scan")}Rechttrekken</button><button type="button" class="ghost" data-zwart>${icoon("verboden")}Zwart maken</button><button type="button" class="ghost" data-vanzelf>${icoon("zon")}Verbeteren</button></div><div class="row"><button type="button" class="ghost" data-draai>${icoon("draai")}Draaien</button><button type="button" class="ghost" data-spiegel>${icoon("wissel")}Spiegelen</button><span class="grow"></span><button type="button" class="ghost" data-terug>${icoon("terugdraai")}Origineel</button></div>
+      <label class="pf-schuif"><span>Scheef</span><input type="range" name="scheef" min="-${SCHEEF}" max="${SCHEEF}" step="0.5"></label>${SCHUIVEN.map(([k, n]) => `<label class="pf-schuif"><span>${n}</span><input type="range" name="${k}" min="-100" max="100" step="5"></label>`).join("")}</div></div>`; dlg.dataset.stand = "";
     const img = new Image(), fout = (t) => { $(".error").textContent = t; };
     $("[data-dicht]").onclick = () => dlg.close();
     $("[data-draai]").onclick = () => { r.draai = (r.draai + 90) % 360; teken(); };
     // Spiegelen is wat je op het scherm ziet: ligt de foto op zijn kant, dan hoort er een halve slag bij.
     $("[data-spiegel]").onclick = () => { r.spiegel = !r.spiegel; if (r.draai % 180) r.draai = (r.draai + 180) % 360; teken(); };
     $("[data-terug]").onclick = () => { r = { ...LEEG, snij: [...LEEG.snij] }; basis(); };
-    $("[data-recht]").onclick = rechttrekken; $("[data-zwart]").onclick = () => zetStand("zwart"); $("[data-klaar]").onclick = klaarMetStand;
+    $("[data-recht]").onclick = rechttrekken; $("[data-zwart]").onclick = () => zetStand("zwart");
+    $("[data-vanzelf]").onclick = () => { const c = $("canvas"), klein = Object.assign(document.createElement("canvas"), { width: 200, height: 200 }).getContext("2d"), [x, y, b, h] = r.snij; klein.drawImage(c, x * breed, y * hoog, b * breed, h * hoog, 0, 0, 200, 200); Object.assign(r, vanzelf(klein.getImageData(0, 0, 200, 200))); teken(); };
+    // Wat je ziet draait mee met de schuif; ligt de foto gespiegeld, dan is dat andersom. Slepen tekent hooguit één keer per beeld.
+    let beeld = 0; $("[name=scheef]").oninput = (e) => { const g = Number(e.target.value) * (r.spiegel ? -1 : 1); r.recht = g ? scheefHoeken(g, origineel.width, origineel.height) : null; r.snij = [...LEEG.snij]; cancelAnimationFrame(beeld); beeld = requestAnimationFrame(() => basis()); }; $("[data-klaar]").onclick = klaarMetStand;
     $("[data-weg]").onclick = () => { r.zwart = r.zwart.slice(0, -1); basis(); }; $("[data-heel]").onclick = () => { hoeken = HELE_FOTO.map((p) => [...p]); teken(); };
     for (const [k] of SCHUIVEN) $(`[name=${k}]`).oninput = (e) => { r[k] = Number(e.target.value); teken(); };
     $(".bw-vlak").onpointerdown = trek;

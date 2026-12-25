@@ -32,5 +32,10 @@
  "Betaald op {0} via {1}. Je hoeft niets meer te betalen.": "Paid on {0} via {1}. You do not need to pay anything else.",
  "Betaald op {0}. Je hoeft niets meer te betalen.": "Paid on {0}. You do not need to pay anything else.",
  "Vragen over je factuur? Stel ze in de app, onder Hulp vragen.": "Questions about your invoice? Ask them in the app, under Ask for help.",
- "Hallo,\n\nWe hebben je betaling van {0} voor {1} ontvangen. Dank je wel!\n\nDe factuur ({2}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\n{3}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nWe have received your payment of {0} for {1}. Thank you!\n\nThe invoice ({2}) is ready for you in the app, under Subscription. You can view and print it there.\n\n{3}\n\nKind regards,\nEigen Cloud Service"
+ "Hallo,\n\nWe hebben je betaling van {0} voor {1} ontvangen. Dank je wel!\n\nDe factuur ({2}) staat voor je klaar in de app, onder Abonnement. Daar kun je hem bekijken en afdrukken.\n\n{3}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nWe have received your payment of {0} for {1}. Thank you!\n\nThe invoice ({2}) is ready for you in the app, under Subscription. You can view and print it there.\n\n{3}\n\nKind regards,\nEigen Cloud Service",
+ "Waar je geld heen gaat": "Where your money goes",
+ "Betaling en domeinnaam": "Payment and domain name",
+ "Onze vergoeding": "Our fee",
+ "Btw": "VAT",
+ "De kosten zijn een schatting van de dag waarop je betaalde.": "The costs are an estimate from the day you paid."
 }

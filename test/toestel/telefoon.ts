@@ -219,9 +219,11 @@ const toPhone = (file: string, name: string) => {
   adb("push", file, `/sdcard/DCIM/Camera/${name}`);
   sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Camera/${name}`);
 };
-/** De back-up gaat alleen over wifi, en de emulator zit soms op zijn mobiele netwerk. Dan verbinden we de wifi opnieuw. */
+/** De back-up gaat alleen over wifi, en de emulator springt soms naar zijn mobiele netwerk. Dat zetten we uit; helpt dat niet, dan verbinden we de wifi opnieuw. */
 async function opWifi() {
-  const wacht = async () => (await info()).backup.blocker === "Wacht op wifi";
+  // Ook even zonder netwerk telt als wachten: anders gaan we door terwijl de wifi nog moet terugkomen.
+  const wacht = async () => !!(await info()).backup.blocker;
+  sh("svc data disable"); await sleep(1500);
   for (let i = 0; i < 3 && await wacht(); i++) {
     sh("svc wifi disable"); await sleep(2000); sh("svc wifi enable");
     for (let n = 0; n < 20 && await wacht(); n++) await sleep(1000);
@@ -293,6 +295,14 @@ await step("Delen vanuit de galerij", async () => {
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 
+await step("Openen met Eigen Cloud: een document uit een andere app staat meteen in de lezer", async () => {
+  const f = path.join(data, "offerte.txt"); fs.writeFileSync(f, "Beste Rene, dit is de offerte."); adb("push", f, "/sdcard/Download/offerte.txt"); sh("content call --uri content://media --method scan_file --arg /sdcard/Download/offerte.txt");
+  const id = /_id=(\d+)/.exec(await until("in de downloads", () => rows("content://media/external/file", "_id:_display_name", "_display_name='offerte.txt'")[0]))![1];
+  sh(`su 2000 am start -a android.intent.action.VIEW -t text/plain -d content://media/external/file/${id} --grant-read-uri-permission -n ${PKG}/.OpenActivity`);
+  await until("in de lezer", async () => (await page.locator("#fileViewer pre").textContent({ timeout: 500 }).catch(() => ""))?.includes("dit is de offerte"));
+  await page.locator("#fileViewer [data-shut]").click(); await until("weer dicht", async () => !(await page.locator("#fileViewer").isVisible()));
+});
+
 await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
   const wachtwoord = "paarse-olifant-fietst-42";
   await page.evaluate(() => { location.hash = "#instellingen/meer"; });
@@ -354,6 +364,7 @@ await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, verst
   sh("input keyevent KEYCODE_HOME");
 });
 
+const thuis = async () => { sh("input keyevent KEYCODE_HOME"); await sleep(1500); };
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");
 voor(2, 3);
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
@@ -390,7 +401,6 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
 
 /** Alleen wat de browser terugstuurt: de rest weigert de cloud. */
 const vraagVan = (v: { id: string; geheim: string }) => ({ id: v.id, geheim: v.geheim });
-const thuis = async () => { sh("input keyevent KEYCODE_HOME"); await sleep(1500); };
 const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
   const start = Date.now() + 2 * 36e5;
@@ -512,6 +522,72 @@ await step("Assistent op de telefoon: model ophalen, controleren en antwoorden",
   console.log(`  verstaan in ${Date.now() - begin} ms: ${JSON.stringify(gehoord)}`);
   need(/wifi|wi-fi/i.test(gehoord.tekst ?? "") && /vakantie/i.test(gehoord.tekst), "de vraag werd niet goed verstaan: " + JSON.stringify(gehoord));
   await page.evaluate(() => (window as any).EigenPhone.aiWeg("spraak-klein")); need((await spraak()).stand === "uit", "spraakmodel niet weggehaald");
+});
+
+voor(1);
+await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wisselen en weer loskoppelen", async () => {
+  // Voor de telefoon is 10.0.2.2 deze computer: een ander adres dan localhost, en dus een andere cloud.
+  const poort = PORT + 100, lokaal = `http://127.0.0.1:${poort}`, adres = `http://10.0.2.2:${poort}`, wachtwoord = "tweede-wachtwoord-456";
+  const tweede = spawn("node", ["--import", "tsx", "test/toestel/server.ts"], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, DATA_DIR: path.join(data, "tweede"), TOESTEL_POORT: String(poort), TOESTEL_WACHTWOORD: wachtwoord } });
+  try {
+    await until("tweede cloud draait", async () => (await fetch(`${lokaal}/healthz`)).ok);
+    const inlog = await (await fetch(`${lokaal}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: wachtwoord }) })).json() as any;
+    const werk = async (method: string, url: string, body?: unknown): Promise<any> => {
+      const r = await fetch(lokaal + url, { method, headers: { authorization: `Bearer ${inlog.token}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${await r.text()}`); return r.json();
+    };
+    const clouds = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.clouds())), 15_000, "clouds") as Promise<any[]>;
+    const meer = async () => { await page.evaluate(() => { location.hash = "#instellingen"; }); await page.locator(".meer-me").click(); await page.locator("#wisselDlg[open]").waitFor(); };
+    const agendas = () => rows("content://com.android.calendar/calendars", "_id:account_name").filter((r) => r.includes("Eigen Cloud"));
+    const nummer = (tweede: boolean) => /_id=(\d+)/.exec(agendas().find((r) => r.includes("(10.0.2.2)") === tweede) ?? "")?.[1];
+    const inAgenda = (id: string | undefined, titel: string) => !!id && rows("content://com.android.calendar/events", "_id:title", `calendar_id=${id} AND title='${titel}' AND deleted=0`).length > 0;
+    // De app kent de nieuwe cloud al voordat de pagina ervan er staat: wacht op allebei, anders kijk je nog naar de vorige.
+    const staatOpen = (naam: string, basis: string, hash = "") => until(naam, async () => (await info())?.cloud === basis
+      && await page.evaluate(([o, h]) => location.origin === o && location.hash.startsWith(h) && !(document.querySelector("#app") as HTMLElement | null)?.hidden, [basis, hash] as const), 30_000);
+    const werkBij = () => sh(`cmd jobscheduler run -f ${PKG} 1`);
+    sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+
+    await meer(); await page.locator("#wisselDlg a", { hasText: "Cloud toevoegen" }).click();
+    await page.locator("#haveCloud").click(); await page.locator("#connect input[name=address]").fill(adres); await page.locator("#connect button").click();
+    await page.locator("#password").fill(wachtwoord); await page.locator("#loginForm button.primary").click(); await page.locator("#app").waitFor();
+    need((await info()).cloud === adres && (await clouds()).length === 2, "niet erbij gezet: " + JSON.stringify(await clouds()));
+    need(!(await info()).backup.photos && !(await info()).calendar.on, "de tweede cloud nam keuzes van de eerste over");
+    await meer(); shot("clouds"); await page.locator("#wisselDlg [data-dicht]").click();
+
+    // De agenda in allebei; elke afspraak alleen in zijn eigen agenda.
+    const start = Math.ceil(Date.now() / 36e5) * 36e5 + 864e5;
+    await werk("POST", "/api/events", { title: "Werkoverleg", start, end: start + 36e5 });
+    await phoneSection("Agenda"); await flag("calendar").click({ force: true });
+    await until("afspraak van de tweede cloud", () => inAgenda(nummer(true), "Werkoverleg"));
+    await api("POST", "/api/events", { title: "Eten bij oma", start, end: start + 36e5 }); await sleep(1000);
+    await thuis(); open(); // bij openen meteen, in plaats van hooguit eens per kwartier
+    await until("de eerste cloud loopt door terwijl de tweede open is", () => inAgenda(nummer(false), "Eten bij oma"));
+    need(!inAgenda(nummer(true), "Eten bij oma") && !inAgenda(nummer(false), "Werkoverleg"), "afspraken staan in de verkeerde agenda op de telefoon");
+    need(!(await events()).some((e) => e.title === "Werkoverleg"), "afspraak van de tweede cloud in de eerste");
+    need(!(await werk("GET", `/api/events?from=${Date.now()}&to=${start + 864e5}`) as any[]).some((e) => e.title === "Eten bij oma"), "afspraak van de eerste cloud in de tweede");
+
+    // Foto's: alleen naar de cloud waar dat aan staat.
+    const sharp = (await import("sharp")).default, f = path.join(data, "thuisfoto.jpg"); await sharp({ create: { width: 640, height: 480, channels: 3, background: "#aa3377" } }).jpeg().toFile(f);
+    adb("push", f, "/sdcard/DCIM/Camera/thuisfoto.jpg"); sh("content call --uri content://media --method scan_file --arg /sdcard/DCIM/Camera/thuisfoto.jpg"); werkBij();
+    await until("foto in de eerste cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "thuisfoto.jpg"), 120_000);
+    need((await werk("GET", "/api/photos")).length === 0, "er kwam een foto in de tweede cloud");
+
+    // Meldingen van allebei tegelijk; een tik opent de cloud waar de melding bij hoort.
+    await thuis();
+    await api("POST", "/__test/mail", { subject: "Post van thuis" }); await werk("POST", "/__test/mail", { subject: "Post van het werk" }); await sleep(1000); werkBij();
+    await until("meldingen van allebei", () => notes().includes("Post van thuis") && notes().includes("Post van het werk"), 40_000);
+    sh("cmd statusbar expand-notifications"); await sleep(1500); shot("clouds-meldingen"); await tap(/Post van thuis/);
+    await staatOpen("de eerste cloud open, bij de mail", BASE, "#mail"); await page.locator("#app").waitFor(); sh("cmd statusbar collapse");
+
+    // Wisselen, en de tweede weer weg: de eerste blijft ingelogd en houdt alles.
+    await meer(); await page.locator("#wisselDlg [data-cloud]", { hasText: "10.0.2.2" }).click();
+    await staatOpen("de tweede cloud open", adres); await page.locator("#app").waitFor();
+    await page.evaluate(() => (window as any).EigenPhone.forget());
+    await staatOpen("terug bij de eerste cloud", BASE); await page.locator("#app").waitFor();
+    need((await clouds()).length === 1 && (await info()).calendar.on && (await info()).backup.photos, "de eerste cloud is keuzes kwijt: " + JSON.stringify(await info()).slice(0, 400));
+    await until("agenda van de tweede cloud weg", () => !nummer(true)); need(inAgenda(nummer(false), "Eten bij oma"), "de agenda van de eerste cloud is ook weg");
+    await until("melding van de tweede cloud weg", () => !notes().includes("Post van het werk"), 20_000);
+  } finally { tweede.kill("SIGTERM"); }
 });
 
 voor(1);

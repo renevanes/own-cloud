@@ -1,0 +1,1 @@
+De server die meebeslist bij een storing kan nu naar een ander land verhuizen, terwijl je cloud blijft werken

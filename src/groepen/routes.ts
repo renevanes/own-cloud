@@ -4,7 +4,7 @@ import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { createFolder, getFile, restore, viewType } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
-import { db } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { gebruik } from "../gebruik/index.js";
 import { meld } from "../meldingen/index.js";
 import type { SharedKind } from "../sharing.js";
@@ -18,6 +18,8 @@ export const GROEPEN_FEATURE = "groepen-v1";
 const MAX_GROEPEN = 100, SOORTEN = ["groep", "gezin", "team"] as const, DELEN = ["file", "calendar", "tasklist", "album"] as const;
 type Deel = (typeof DELEN)[number];
 interface Lid { id: number; beheer?: boolean }
+/** Mag elk lid iemand uit de cloud toevoegen? Eruit halen en beheerders kiezen blijft bij een beheerder. */
+const openSleutel = (id: number) => `groep-open:${id}`, isOpen = (id: number) => getSetting(openSleutel(id)) === "1";
 export const groepenBlocked = () => usersBlocked() ?? runtime.featuresBlocked()
   ?? (runtime.featureMissing(GROEPEN_FEATURE) ? "Je servers worden nog bijgewerkt. Groepen maken kan zodra alle dataservers de nieuwste versie draaien." : null);
 const fail = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -62,14 +64,14 @@ export function groepRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
   const toon = (g: Groep, me: number) => ({
-    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me),
+    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id),
     leden: ledenVan(g.id).map((l) => ({ ...l, naam: getUser(l.id)?.name ?? "Onbekend" })), delen: eigenVan(g.id),
   });
   const stand = (me: number) => {
     const eigenaar = me === OWNER_ID, groepen = (eigenaar ? alleGroepen() : groepenVan(me)).map((g) => toon(g, me));
     return {
       groepen, maken: eigenaar, reden: eigenaar ? groepenBlocked() : null, domein: mailDomain(), soort: gebruik() === "gezin" ? "gezin" : gebruik() === "bedrijf" ? "team" : "groep",
-      ...(groepen.some((g) => g.beheer) || eigenaar ? { mensen: listUsers().filter((u) => u.status !== "disabled").map((u) => ({ id: u.id, naam: u.name })) } : {}),
+      ...(groepen.some((g) => g.beheer || g.lid && g.open) || eigenaar ? { mensen: listUsers().filter((u) => u.status !== "disabled").map((u) => ({ id: u.id, naam: u.name })) } : {}),
     };
   };
   const zoek = (req: FastifyRequest, recht: "lid" | "beheer") => {
@@ -102,8 +104,8 @@ export function groepRoutes(app: FastifyInstance) {
   });
 
   /** Alleen wat je meestuurt verandert. `delen` maakt iets erbij; weghalen kan alleen met de hele groep. Een adres geeft alleen de eigenaar. */
-  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[] } }>("/api/groepen/:id", {
-    schema: { body: object({ naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen }) },
+  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[]; open?: boolean } }>("/api/groepen/:id", {
+    schema: { body: object({ open: { type: "boolean" }, naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen }) },
   }, async (req) => {
     const g = zoek(req, "beheer"), b = req.body, me = uid(req), had = ledenVan(g.id).map((l) => l.id);
     if (b.adres !== undefined && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud geeft een groep een adres", 403);
@@ -127,8 +129,18 @@ export function groepRoutes(app: FastifyInstance) {
       }
       if (b.leden) zetGroepsleden(g.id, geldigeLeden(b.leden, had));
       if (b.delen) zetDelen(g.id, b.delen);
+      if (b.open !== undefined) setSetting(openSleutel(g.id), b.open ? "1" : "");
     })();
     if (b.leden) welkom(g.id, had, me);
+    return stand(me);
+  });
+
+  /** Eén persoon erbij, door een beheerder of, als de groep dat goedvindt, door elk lid. */
+  app.post<{ Params: { id: string }; Body: { id: number } }>("/api/groepen/:id/leden", { schema: { body: object({ id: integer(1) }, ["id"]) } }, async (req) => {
+    const me = uid(req), nr = Number(req.params.id), g = zoek(req, Number.isInteger(nr) && groep(nr) && isOpen(nr) && isGroepslid(nr, me) ? "lid" : "beheer"), had = ledenVan(g.id);
+    if (had.some((l) => l.id === req.body.id)) throw fail("Deze persoon zit al in de groep", 409);
+    zetGroepsleden(g.id, geldigeLeden([...had, { id: req.body.id }], had.map((l) => l.id)));
+    welkom(g.id, had.map((l) => l.id), me);
     return stand(me);
   });
 
@@ -138,7 +150,7 @@ export function groepRoutes(app: FastifyInstance) {
   }, async (req) => {
     const g = zoek(req, "beheer");
     if (req.body.confirm.trim().toLowerCase() !== g.naam.toLowerCase()) throw fail(`Typ ter bevestiging de naam ${g.naam}`);
-    deleteUserData(g.id);
+    deleteUserData(g.id); setSetting(openSleutel(g.id), "");
     db.prepare("UPDATE users SET status='removed', localpart=NULL, name='', session_gen=session_gen+1, updated=? WHERE id=?").run(Date.now(), g.id);
     return stand(uid(req));
   });

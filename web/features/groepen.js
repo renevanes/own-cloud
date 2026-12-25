@@ -41,10 +41,10 @@ function maak({ api, esc, me, section }) {
     const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
     open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}</p>` : ""}
       <ul class="files-acts">${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
-      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
     dialog.querySelector("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
-      if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
+      if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "erbij") erbij(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
     };
   }
 
@@ -56,6 +56,7 @@ function maak({ api, esc, me, section }) {
       <label>Soort<select name="soort">${Object.entries(SOORT).map(([k, n]) => `<option value="${k}" ${k === (g?.soort ?? data.soort) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <fieldset class="postvak-leden"><legend>Wie erin zit</legend>${lijst.map((m) => { const nu = lid(m.id), aan = g ? !!nu : m.id === eigen; return `<div class="row"><label class="check grow"><input type="checkbox" name="lid" value="${m.id}" ${aan ? "checked" : ""}> ${esc(m.naam)}</label><label class="check" ${aan ? "" : "hidden"}><input type="checkbox" data-beheer="${m.id}" ${(g ? nu?.beheer : aan) ? "checked" : ""}> Beheerder</label></div>`; }).join("")}</fieldset>
       <fieldset class="postvak-leden"><legend>Wat de groep samen heeft</legend>${Object.entries(DEEL).map(([k, [naam]]) => `<label class="check"><input type="checkbox" name="deel" value="${k}" ${!g || g.delen[k] ? "checked" : ""} ${g?.delen[k] ? "disabled" : ""}> ${naam}</label>`).join("")}</fieldset>
+      ${g ? `<label class="check"><input type="checkbox" name="open" ${g.open ? "checked" : ""}> Elk lid mag iemand toevoegen</label>` : ""}
       ${data.maken && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span></label>` : ""}
       ${fout}<div class="row"><span class="grow"></span><button class="primary">${g ? "Opslaan" : "Maken"}</button></div></form>`);
     const form = dialog.querySelector("form"), f = form.elements;
@@ -65,9 +66,19 @@ function maak({ api, esc, me, section }) {
       const leden = [...form.querySelectorAll("[name=lid]:checked")].map((v) => ({ id: Number(v.value), beheer: form.querySelector(`[data-beheer="${v.value}"]`).checked }));
       const delen = [...form.querySelectorAll("[name=deel]:checked:not(:disabled)")].map((v) => v.value), adres = f.adres?.value.trim();
       try {
-        neem(await api(g ? `/api/groepen/${g.id}` : "/api/groepen", { method: g ? "PATCH" : "POST", body: { naam: f.naam.value, soort: f.soort.value, leden, delen, ...(adres ? { adres } : {}) } }));
+        neem(await api(g ? `/api/groepen/${g.id}` : "/api/groepen", { method: g ? "PATCH" : "POST", body: { naam: f.naam.value, soort: f.soort.value, leden, delen, ...(g ? { open: f.open.checked } : {}), ...(adres ? { adres } : {}) } }));
         dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
       } catch (err) { knop.disabled = false; mislukt(err); }
+    };
+  }
+
+  /** Voor een gewoon lid, als de groep dat goedvindt. */
+  function erbij(g) {
+    const wie = data.mensen.filter((m) => !g.leden.some((l) => l.id === m.id));
+    open(`${kop(`Iemand toevoegen aan ${g.naam}`)}${wie.length ? `<form><label>Wie<select name="wie">${wie.map((m) => `<option value="${m.id}">${esc(m.naam)}</option>`).join("")}</select></label><p class="muted">Diegene ziet dan meteen alles van de groep.</p>${fout}<div class="row"><span class="grow"></span><button class="primary">Toevoegen</button></div></form>` : "<p>Iedereen uit deze cloud zit er al in.</p>"}`);
+    const form = dialog.querySelector("form"); if (form) form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { neem(await api(`/api/groepen/${g.id}/leden`, { method: "POST", body: { id: Number(form.elements.wie.value) } })); dialog.close(); melding("Toegevoegd."); } catch (err) { mislukt(err); }
     };
   }
 

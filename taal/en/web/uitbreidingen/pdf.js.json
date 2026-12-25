@@ -26,5 +26,10 @@
  "Dit bestand is intussen ergens anders gewijzigd. Bewaar jouw versie als nieuw bestand, dan raakt er niets kwijt.": "This file was changed somewhere else in the meantime. Save your version as a new file so nothing is lost.",
  "{0}{1}{2}px Helvetica, Arial, sans-serif": "{0}{1}{2}px Helvetica, Arial, sans-serif",
  "Dit wordt een nieuwe pdf. Sla hem op om hem te bewaren.": "This becomes a new pdf. Save it to keep it.",
- "Voeg pdf's, foto's en documenten samen, haal bladzijden weg of draai ze, en zet er tekst of je handtekening op.": "Combine pdfs, photos and documents, remove or rotate pages, and add text or your signature."
+ "Voeg pdf's, foto's en documenten samen, haal bladzijden weg of draai ze, en zet er tekst of je handtekening op.": "Combine pdfs, photos and documents, remove or rotate pages, and add text or your signature.",
+ "Tekst naar pdf": "Text to pdf",
+ "Pdf maken": "Make pdf",
+ "Tekst plakken": "Paste text",
+ "Met rand": "With margin",
+ "Zonder rand": "No margin"
 }

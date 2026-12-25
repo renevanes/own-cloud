@@ -6,13 +6,13 @@ import { kanTekst, REGEL } from "/shared/pdfschrijven.js";
  * Op één bladzijde schrijven: tekst, de datum, een kruisje, je handtekening, en vlakken zwart maken. Wat je zet kun je slepen,
  * groter maken en weghalen tot je opslaat. Alles staat in delen van de bladzijde (shared/pdfschrijven.js).
  */
-const LETTER = "Helvetica, Arial, sans-serif", MATEN = [8, 10, 12, 14, 18, 24, 36], INKT = "#14213d";
+const LETTER = "Helvetica, Arial, sans-serif", MATEN = [8, 10, 12, 14, 18, 24, 36], INKT = "#14213d", KLEUREN = [["#000000", "Zwart"], ["#1a4fb4", "Blauw"], ["#c0202a", "Rood"]];
 
 export function maakSchrijven({ esc, tekenBlad }) {
   const dlg = document.createElement("dialog"); dlg.id = "pdfSchrijfDlg"; dlg.className = "viewer pb-schrijf"; dlg.setAttribute("aria-label", "Schrijven op de bladzijde"); document.body.append(dlg);
   const $ = (s) => dlg.querySelector(s);
   /** De handtekening blijft bij de hand zolang de app open is; hij wordt nergens bewaard. */
-  let blad, klaar, maat, dingen, dicht, nu, handtekening = null, zwartAan = false, gewijzigd = false;
+  let blad, klaar, maat, dingen, dicht, nu, handtekening = null, zwartAan = false, gewijzigd = false, kleur = KLEUREN[0][0];
   const lijst = () => [...dingen, ...dicht];
 
   const sluit = () => { if (dlg.open) history.back(); };
@@ -41,13 +41,13 @@ export function maakSchrijven({ esc, tekenBlad }) {
       Object.assign(el.style, { left: `${d.x * 100}%`, top: `${d.y * 100}%`, width: `${d.b * 100}%`, height: `${d.h * 100}%` });
       if (!zwart) {
         const in_ = document.createElement(d.png ? "img" : "span"), [ib, ih] = k % 2 ? [d.h * maat.hoog, d.b * maat.breed] : [d.b * maat.breed, d.h * maat.hoog];
-        if (d.png) { in_.src = d.url; in_.alt = ""; in_.draggable = false; } else { in_.textContent = d.tekst; in_.style.fontSize = `${d.maat * pt}px`; }
+        if (d.png) { in_.src = d.url; in_.alt = ""; in_.draggable = false; } else { in_.textContent = d.tekst; in_.style.fontSize = `${d.maat * pt}px`; in_.style.color = d.kleur ?? ""; }
         Object.assign(in_.style, { width: `${ib * pt}px`, height: `${ih * pt}px`, transform: `translate(-50%, -50%) rotate(${k * 90}deg)` }); el.append(in_);
       }
       if (d === nu) el.insertAdjacentHTML("beforeend", `<button type="button" class="pb-weg" aria-label="Weghalen">${icoon("sluit")}</button>${d.png || zwart ? `<i class="pb-greep"></i>` : ""}`);
       vel.append(el);
     }
-    const t = nu && !nu.png && !dicht.includes(nu); $(".pb-maat").hidden = !t; if (t) $(".pb-maat select").value = String(nu.maat);
+    const t = nu && !nu.png && !dicht.includes(nu); $(".pb-maat").hidden = !t; $(".pb-kleur").hidden = !t; if (t) { $(".pb-maat select").value = String(nu.maat); $(".pb-kleur select").value = nu.kleur ?? KLEUREN[0][0]; }
     $("[data-zet=zwart]").setAttribute("aria-pressed", String(zwartAan)); $(".pb-hulp").textContent = zwartAan ? "Sleep over wat weg moet. Bij het opslaan verdwijnt de tekst eronder echt." : nu ? "Sleep om te verplaatsen. Tik nog eens op tekst om hem te wijzigen." : "Kies wat je erop wilt zetten.";
   }
   const klem = (n, max) => Math.max(0, Math.min(Math.max(0, max), n));
@@ -73,7 +73,7 @@ export function maakSchrijven({ esc, tekenBlad }) {
       if (d) { d.tekst = tekst; pas(d); gewijzigd = true; teken(); } else zetTekst(tekst);
     };
   }
-  function zetTekst(tekst, pt = 12) { const d = { tekst, maat: pt, k: 0 }; pas(d); erbij(d); }
+  function zetTekst(tekst, pt = 12) { const d = { tekst, maat: pt, kleur, k: 0 }; pas(d); erbij(d); }
   function vraagHandtekening() {
     const t = document.createElement("dialog"); t.className = "dlg pb-teken"; t.innerHTML = `<h3>Zet je handtekening</h3><canvas aria-label="Tekenvlak"></canvas><p class="muted">Met je vinger, pen of muis. Hij wordt niet bewaard.</p><div class="row"><button type="button" class="ghost" data-opnieuw>Opnieuw</button><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button type="button" class="primary" disabled>Klaar</button></div>`;
     document.body.append(t); t.showModal(); t.addEventListener("close", () => t.remove());
@@ -104,7 +104,7 @@ export function maakSchrijven({ esc, tekenBlad }) {
   }
   /** Tekens die de gewone letter in een pdf niet kent (Pools, Grieks, een smiley) gaan er als plaatje op. */
   async function alsPlaatje(d) {
-    const S = 4, [b, h] = meet(d.tekst, d.maat), c = document.createElement("canvas"), g = c.getContext("2d"); c.width = Math.ceil(b * S); c.height = Math.ceil(h * S); g.font = `${d.maat * S}px ${LETTER}`;
+    const S = 4, [b, h] = meet(d.tekst, d.maat), c = document.createElement("canvas"), g = c.getContext("2d"); c.width = Math.ceil(b * S); c.height = Math.ceil(h * S); g.font = `${d.maat * S}px ${LETTER}`; g.fillStyle = d.kleur ?? "#000";
     d.tekst.split("\n").forEach((r, i) => g.fillText(r, 0, d.maat * S * (i * REGEL + .93))); return { ...d, png: (await alsPng(c)).png };
   }
 
@@ -147,7 +147,7 @@ export function maakSchrijven({ esc, tekenBlad }) {
   async function open(b, daarna) {
     blad = b; klaar = daarna; dingen = (b.dingen ?? []).map((d) => ({ ...d })); dicht = (b.dicht ?? []).map((d) => ({ ...d })); nu = null; zwartAan = false; gewijzigd = false;
     const knop = (id, teken_, naam) => `<button type="button" class="ghost" data-zet="${id}" ${id === "zwart" ? 'aria-pressed="false"' : ""}>${teken_}<span>${naam}</span></button>`;
-    dlg.innerHTML = `<div class="viewer-bar"><button type="button" class="ghost" data-dicht>Annuleren</button><span class="grow"></span><label class="pb-maat" hidden>Letter<select>${MATEN.map((m) => `<option>${m}</option>`).join("")}</select></label><button type="button" class="primary" data-klaar disabled>Klaar</button></div>
+    dlg.innerHTML = `<div class="viewer-bar"><button type="button" class="ghost" data-dicht>Annuleren</button><span class="grow"></span><label class="pb-maat" hidden><select aria-label="Lettergrootte">${MATEN.map((m) => `<option>${m}</option>`).join("")}</select></label><label class="pb-kleur" hidden><select aria-label="Kleur">${KLEUREN.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label><button type="button" class="primary" data-klaar disabled>Klaar</button></div>
       <p class="pb-hulp" role="status">Laden…</p><div class="pb-om"><div class="pb-vel"></div></div>
       <div class="pb-zet" role="toolbar" aria-label="Erop zetten">${knop("tekst", icoon("tekst"), "Tekst")}${knop("datum", icoon("agenda"), "Datum")}${knop("kruis", icoon("sluit"), "Kruisje")}${knop("hand", icoon("schrijf"), "Handtekening")}${knop("zwart", icoon("verboden"), "Zwart maken")}</div>`;
     dlg.showModal(); history.pushState({ venster: dlg.id }, "");
@@ -155,6 +155,7 @@ export function maakSchrijven({ esc, tekenBlad }) {
     $(".pb-om").onclick = (e) => { const w = e.target.closest(".pb-weg"); if (w) weg(w.parentElement.ding); };
     $(".pb-zet").onclick = (e) => { const z = e.target.closest("[data-zet]")?.dataset.zet; if (z && maat) ZET[z](); };
     $(".pb-maat select").onchange = (e) => { nu.maat = Number(e.target.value); pas(nu); gewijzigd = true; teken(); };
+    $(".pb-kleur select").onchange = (e) => { nu.kleur = kleur = e.target.value; gewijzigd = true; teken(); };
     $("[data-klaar]").onclick = async (e) => {
       e.target.disabled = true; if (!gewijzigd) return sluit();
       const af = []; for (const d of dingen) af.push(d.tekst && !kanTekst(d.tekst) ? await alsPlaatje(d) : d);

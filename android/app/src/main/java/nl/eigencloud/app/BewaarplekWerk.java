@@ -48,6 +48,13 @@ public final class BewaarplekWerk extends JobService {
     private static volatile long gepland;
     private volatile boolean stopped;
 
+    /** Android kent één Eigen Cloud als bewaarplek; bij welke cloud die hoort, staat hier. */
+    private static final String PLEK = "clouds.bewaarplek";
+
+    static Context plek(Context c) { return Clouds.in(c, (int) Prefs.num(c, PLEK)); }
+
+    static boolean hoortBij(Context c) { return Clouds.nr(plek(c)) == Clouds.nr(c); }
+
     static boolean aan(Context c) { return Prefs.flag(c, Prefs.BEWAARPLEK); }
 
     static boolean opgehaald(Context c) { return Prefs.num(c, LIJST) > 0; }
@@ -61,6 +68,12 @@ public final class BewaarplekWerk extends JobService {
 
     static void zetAan(Context c, boolean aan) {
         if (aan == aan(c)) return;
+        Context nu = plek(c);
+        if (aan && Clouds.nr(nu) != Clouds.nr(c)) {
+            // Wat daar nog wacht, mag niet verloren gaan of in deze cloud terechtkomen.
+            if (aan(nu)) { Prefs.setStr(c, FOUT, Taal.t(c, "De bewaarplek staat al aan bij " + Clouds.naam(nu) + ". Zet hem daar eerst uit.")); return; }
+            Prefs.setNum(c, PLEK, Clouds.nr(c));
+        }
         Prefs.setFlag(c, Prefs.BEWAARPLEK, aan);
         vergeet(c);
         if (aan) { BewaarplekLijst.van(c).zorgVoorMap(Bewaarplek.telefoon()); ververs(c); }
@@ -84,7 +97,8 @@ public final class BewaarplekWerk extends JobService {
         BewaarplekLijst.van(c).leeg();
         File[] l = tussen(c).listFiles();
         if (l != null) for (File f : l) f.delete();
-        Prefs.get(c).edit().remove(FOUT).remove(VAN).remove(LIJST).remove(GEMELD).remove(GEZIEN).apply();
+        for (String s : new String[]{FOUT, VAN}) Prefs.setStr(c, s, null);
+        for (String s : new String[]{LIJST, GEMELD, GEZIEN}) Prefs.setNum(c, s, 0);
     }
 
     /** Opgehaalde bestanden, en kleine die net verstuurd zijn: een app leest zijn eigen lijstje de volgende keer weer. */
@@ -117,7 +131,7 @@ public final class BewaarplekWerk extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        Context c = getApplicationContext();
+        Context c = plek(getApplicationContext());
         stopped = false;
         loopt = true;
         nogeens = false;
