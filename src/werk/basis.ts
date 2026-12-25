@@ -2,16 +2,25 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, setSetting, db } from "../db.js";
+import { registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
+import { registreerVertrek } from "../vertrek/index.js";
 
 export const WERK_FEATURE = "werk-v1";
 export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(WERK_FEATURE) ? "Je servers worden nog bijgewerkt. Klanten en uren kunnen zodra alle dataservers de nieuwste versie draaien." : null);
 
+registreerOnderdeel({ id: "werk", naam: "Klanten en uren", uitleg: "Per klant alle mail en afspraken, een stopwatch, uren en ritten.", voor: ["zelfstandige", "bedrijf"] });
+registreerVertrek({ id: "werk", naam: "Klanten en uren", tabellen: ["klanten", "klant_projecten", "klant_contact", "klant_koppelingen", "uren", "ritten"],
+  // Schreven ze allebei uren bij dezelfde afspraak, dan blijven beide regels staan; alleen de verwijzing gaat eraf.
+  overdragen: (van, naar) => { db.prepare("UPDATE uren SET bron = NULL WHERE user_id = ? AND bron IN (SELECT bron FROM uren WHERE user_id = ?)").run(van, naar); } });
+registreerVertrek({ id: "werk-eigen", naam: "Stopwatch en instellingen van Werk", eigen: true, tabellen: ["uren_klok", "uren_overslaan"], wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(`werk:${wie}`); } });
+
 /** Iedereen heeft alleen zijn eigen klanten en uren. */
 export function werkSetup(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
+  app.addHook("preHandler", requireOnderdeel("werk"));
   app.addHook("preHandler", async (req, reply) => {
     const why = ["GET", "HEAD"].includes(req.method) ? null : blocked();
     if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });

@@ -12,8 +12,10 @@ import { getSetting } from "../db.js";
 import { ONDERDELEN, soorten } from "../meldingen/soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
+import { heeftRecht } from "../rollen/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
+import { staatUit } from "../gebruik/index.js";
 import { HULP, ZELFDE } from "./hulp.js";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web");
@@ -27,10 +29,10 @@ export interface Wijzer {
   uitleg: string; als: Als[];
 }
 interface Woorden { titel: Set<string>; plek: Set<string>; uitleg: Set<string> }
-export interface Kijker { eigenaar: boolean; kosten: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[] }
+export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
-  return { eigenaar, kosten: eigenaar || getSetting("cost_show_users") === "1", app: !!o.app, taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
+  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
 };
 
 export const plat = (s: unknown) => String(s ?? "").replace(/[^\x00-\x7f]+/g, (d) => d.normalize("NFD").replace(/\p{M}/gu, "")).toLowerCase();
@@ -75,7 +77,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   // In het menu staat hoe een scherm heet, in welke lijst het staat en voor wie het is. Zelfde plek in elke taal: [lijst, nummer].
   const MEER = "instellingen/meer", rij = new Map<string, [string, number]>();
   for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
-  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "app", "browser"].includes(a));
+  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
   /** De weg naar een lijst: "Meer", "Mijn cloud", "Mensen". Achter een tandwiel begint hij bij het onderdeel zelf. */
   const lijstPad = (v: Taalversie, id: string): string[] => {
@@ -93,6 +95,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   const schermAls = (scherm: string): Als[] => {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], p = sec ? rij.get(sec) : undefined;
     if (sec === "kosten") return ["kosten"]; // een gezinslid vindt zijn deel bij zijn account
+    if (sec === "toegang" || sec === "logboek") return ["logboek"]; // een controleur ook
     return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
 
@@ -128,7 +131,7 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
     if (r.soort !== "kop" && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
     if (r.titel === r.kop) return;
     const sleutel = `${r.scherm}|${r.kop}|${r.titel}`, al = gezien.get(sleutel);
-    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => a === "eigenaar" || a === "kosten"); return; }
+    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => a === "eigenaar" || a === "kosten" || a === "logboek"); return; }
     gezien.set(sleutel, woorden.length);
     zet((_t, v) => {
       const x = v.rauw[i], kop = heel(x.kop) ? [x.kop] : [];
@@ -153,7 +156,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 
 // ───────── Zoeken ─────────
 
-const mag = (w: Wijzer, k: Kijker) => !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("browser") && k.app);
+const mag = (w: Wijzer, k: Kijker) => !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */
 const STOP = new Set(`de het een en of maar dus dat die dit deze er hier daar is zijn ben wordt worden heb hebben heeft ik je jij jouw u uw mij mijn me we wij ons onze ze zij hij
   wat wie waar wanneer welke hoe waarom kan kun kunt kunnen moet moeten mag wil willen zal zou ga gaat gaan doe doet doen staat staan in op aan uit van voor met naar bij om over tot door te als dan ook nog al wel niet geen iets alles

@@ -199,7 +199,7 @@ const loaded = {};
 const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "werk", "nodes", "instellingen", "zoeken", "assistent"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
-  if (!TABS.includes(tab)) tab = "vandaag";
+  if (!TABS.includes(tab) || $(`.tabs [data-tab="${tab}"]`)?.hidden && tab !== "nodes") tab = "vandaag"; // ook een onderdeel dat uit staat
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
   if (["meldingen", "werk"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   if (tab !== "taken" && loaded.taken) features.taken.leave();
@@ -1230,6 +1230,7 @@ function initUsers() {
       } else if (b.dataset.act === "enable") {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });
       } else if (b.dataset.act === "quota") return features.resources.quota(u, usersData.defaultLimit, loadUsers);
+      else if (b.dataset.act === "rol") return features.toegang.rol(u, loadUsers);
       else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
     } catch (err) { alert(err.message); }
@@ -1273,12 +1274,13 @@ async function loadUsers() {
   $("#userAdd").disabled = !d.canAdd;
   $("#userList").innerHTML = d.users.map((u) => `
     <li class="${u.status === "disabled" ? "off" : ""}">
-      <span class="who"><b>${esc(u.name)}</b>${u.owner ? `<span class="pill">eigenaar</span>` : ""}${USER_STATUS[u.status] ? `<span class="pill warn">${USER_STATUS[u.status]}</span>` : ""}<small>${esc(u.address)}</small></span>
+      <span class="who"><b>${esc(u.name)}</b>${u.owner ? `<span class="pill">eigenaar</span>` : ""}${features.toegang.pil(u)}${USER_STATUS[u.status] ? `<span class="pill warn">${USER_STATUS[u.status]}</span>` : ""}<small>${esc(u.address)}</small></span>
       ${phoneScreen() ? `<details class="acts-more"><summary>${u.owner ? "Bekijken" : "Wijzigen"}</summary>` : ""}<span class="acts">${u.owner ? "" : `
         ${u.status === "disabled" ? `<button class="ghost" data-act="enable" data-id="${u.id}">Weer aanzetten</button>` : `
           <button class="ghost" data-act="invite" data-id="${u.id}">${u.status === "invited" ? "Nieuwe link" : "Uitnodigingslink"}</button>
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
+        <button class="ghost" data-act="rol" data-id="${u.id}">Rol</button>
         <button class="ghost" data-act="quota" data-id="${u.id}">Opslag instellen</button>
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
       <span class="meta"><span${u.limit && u.storage.total >= u.limit * .9 ? ' class="warn-text"' : ""}>In gebruik: ${fmtBytes(u.storage.total)}${u.limit ? ` van ${fmtBytes(u.limit)}` : ""}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}

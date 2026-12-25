@@ -7,7 +7,7 @@ const KNOPPEN = [
   { id: "zoeken", naam: "Zoeken", icoon: "zoek" }, { id: "meldingen", naam: "Meldingen", icoon: "bel" }, { id: "vandaag", naam: "Vandaag", icoon: "zon" },
   { id: "mail", naam: "Mail", icoon: "mail" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "fotos", naam: "Foto's", icoon: "foto" },
   { id: "bestanden", naam: "Bestanden", icoon: "map" }, { id: "taken", naam: "Taken", icoon: "taken" }, { id: "notities", naam: "Notities", icoon: "notitie" },
-  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "werk", naam: "Werk", icoon: "bedrijf" },
+  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "werk", naam: "Werk", icoon: "bedrijf", deel: "werk" },
   { id: "nodes", naam: "Waar draai ik", icoon: "server" }, { id: "kluis", naam: "Kluis", icoon: "slot" },
 ];
 /** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
@@ -30,7 +30,7 @@ const SOORT = { telefoon: KNOPPEN, computer: KNOPPEN, vandaag: BLOKKEN };
  * (src/indeling.ts); telefoon en computer hebben elk een eigen balk. Meer staat altijd achteraan in de balk en kan niet weg, en
  * wat je uit de balk haalt staat onder Meer. Zo raakt niemand iets kwijt.
  */
-export function createIndeling({ api, esc, section }, vandaag) {
+export function createIndeling({ api, esc, section, me }, vandaag) {
   const root = section("indeling", "Indeling"), balk = document.querySelector(".tabs"), fold = { open: "Knoppen in de balk" };
   const knop = (id) => balk.querySelector(`[data-tab="${id}"]`), welke = () => (phoneScreen() ? "telefoon" : "computer");
   let bewaard = {};
@@ -43,9 +43,9 @@ export function createIndeling({ api, esc, section }, vandaag) {
     for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.push(x.id);
     return deel === "telefoon" ? aan.slice(0, MAX_TELEFOON) : aan;
   }
-  const start = () => (START.includes(bewaard.start) ? bewaard.start : "vandaag");
-  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers. */
-  const kan = (x) => x.id !== "nodes" || !knop("nodes").hidden;
+  const start = () => (START.includes(bewaard.start) && kan(KNOPPEN.find((k) => k.id === bewaard.start)) ? bewaard.start : "vandaag");
+  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers, en een onderdeel (src/gebruik) als het aan staat. */
+  const kan = (x) => (x.deel ? !!me()?.onderdelen?.includes(x.deel) : x.id !== "nodes" || !knop("nodes").hidden);
 
   function balkBij() {
     if (!knop("kluis")) {
@@ -54,6 +54,7 @@ export function createIndeling({ api, esc, section }, vandaag) {
     }
     const aan = lijst(welke());
     for (const { id } of KNOPPEN) { knop(id).classList.remove("wide-only"); knop(id).classList.toggle("uit-balk", !aan.includes(id)); }
+    for (const k of KNOPPEN) if (k.deel) knop(k.id).hidden = !kan(k);
     for (const id of [...aan, "instellingen"]) balk.append(knop(id));
   }
   function zet(nieuw) { bewaard = nieuw ?? {}; balkBij(); }
@@ -86,7 +87,7 @@ export function createIndeling({ api, esc, section }, vandaag) {
 
   function toon() {
     if (root.hidden) return;
-    const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id));
+    const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id)).filter(kan);
     root.innerHTML = `<header class="sec-head"><h2>Indeling</h2><p class="muted">Sleep om te verplaatsen. Geldt overal waar je inlogt.</p></header>
       <h3>Knoppen in de balk</h3>
       <p class="muted">${deel === "telefoon" ? "Voor je telefoon. Je computer heeft een eigen balk." : "Voor je computer. Je telefoon heeft een eigen balk."} Wat je weghaalt, vind je onder Meer.</p>
@@ -143,7 +144,7 @@ export function createIndeling({ api, esc, section }, vandaag) {
     /** Wat uit de balk is gehaald en nergens anders te vinden zou zijn: dat laat Meer zien. Waar draai ik staat bij Mijn cloud. */
     onderMeer() {
       const aan = lijst(welke()), elders = phoneScreen() ? ["zoeken", "meldingen"] : [];
-      return KNOPPEN.filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && k.id !== "nodes");
+      return KNOPPEN.filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && k.id !== "nodes" && kan(k));
     },
     vanVandaag() { fold.open = "Blokken op Vandaag"; },
   };

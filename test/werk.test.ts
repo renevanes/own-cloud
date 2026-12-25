@@ -13,6 +13,7 @@ const { db } = await import("../src/db.js");
 const { deleteUserData } = await import("../src/users.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { contactRonde, vergeetRonde } = await import("../src/werk/klanten.js");
+const { draagOver } = await import("../src/vertrek/index.js");
 const { csvCel } = await import("../src/werk/basis.js");
 const { leesDuur, leesEuro, uurTekst, kilometers, euro } = await import("../web/shared/werkgetallen.js" as string);
 
@@ -29,6 +30,7 @@ const dag = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone:
 
 before(async () => {
   app = await buildApp(); setPassword("een-lang-wachtwoord"); eigenaar = createToken();
+  await doe("PUT", "/api/gebruik", { soort: "zelfstandige" });
   lidId = (await doe("POST", "/api/users", { name: "Lid", localpart: "lid", password: "lid-wachtwoord-1", invite: false })).user.id;
   lid = (await doe("POST", "/api/login", { user: "lid", password: "lid-wachtwoord-1" })).token;
 });
@@ -138,6 +140,22 @@ test("lang geen contact geeft één stille melding", async () => {
   const n = () => db.prepare("SELECT COUNT(*) FROM meldingen WHERE soort = 'werk.contact'").pluck().get();
   vergeetRonde(); contactRonde(nu); assert.equal(n(), 1); vergeetRonde(); contactRonde(nu + DAG); assert.equal(n(), 1);
   await doe("POST", `/api/klanten/${k.id}/contact`, { soort: "bellen" }); vergeetRonde(); contactRonde(nu + 2 * DAG); assert.equal(n(), 1);
+});
+
+test("staat het onderdeel uit, dan is er niets van te zien en blijft alles bewaard", async () => {
+  const k = await klant({ contactDagen: 1 });
+  await doe("PUT", "/api/gebruik", { onderdelen: { werk: false } });
+  assert.equal((await call("GET", "/api/klanten")).statusCode, 404); assert.equal((await call("GET", "/api/uren")).statusCode, 404);
+  assert.doesNotMatch(JSON.stringify(await doe("GET", "/api/zoeken?q=bakkerij")), /werk\/klant/); assert.doesNotMatch(JSON.stringify(await doe("GET", "/api/zoeken?q=urenregistratie")), /#werk/);
+  vergeetRonde(); contactRonde(Date.now() + 9 * DAG); assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen").pluck().get(), 0);
+  await doe("PUT", "/api/gebruik", { onderdelen: { werk: true } });
+  assert.equal((await doe("GET", "/api/klanten")).items[0].id, k.id); assert.match(JSON.stringify(await doe("GET", "/api/zoeken?q=urenregistratie")), /#werk/);
+});
+
+test("overdragen: klanten en uren gaan mee, dezelfde afspraak botst niet", async () => {
+  const bron = "agenda:7@1766000000000", u = { dag: "2026-12-01", minuten: 60, bron }; await doe("POST", "/api/uren", u); const k = await klant({}, lid); await doe("POST", "/api/uren", { ...u, klant: k.id }, lid); await doe("POST", "/api/uren/klok", {}, lid); await doe("POST", "/api/uren/klok", {});
+  db.transaction(() => draagOver(lidId, 1))();
+  assert.equal((await doe("GET", "/api/uren")).totaal, 2); assert.equal((await doe("GET", `/api/klanten/${k.id}`)).naam, "Bakkerij Jansen"); assert.deepEqual((await doe("GET", "/api/klanten", undefined, lid)).items, []);
 });
 
 test("wie weggaat laat niets achter", async () => {

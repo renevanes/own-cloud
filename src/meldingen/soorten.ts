@@ -53,6 +53,7 @@ registreerSoort({ id: "taken.herinnering", onderdeel: "taken", naam: "Herinnerin
 registreerSoort({ id: "fotos.toen", onderdeel: "fotos", naam: "Op deze dag", uitleg: "Foto's die je in een eerder jaar op deze dag maakte.", opties: ["tijd"], standaard: { telefoon: false, computer: false, lijst: false, belang: "stil", tijd: "10:00" } });
 registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map, bestand, takenlijst of notitie." });
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
+registreerSoort({ id: "delen.ingetrokken", onderdeel: "delen", naam: "De eigenaar stopte iets wat jij deelt", uitleg: "Een link of iets wat je met een ander deelde." });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });
 registreerSoort({ id: "delen.ontvangen", onderdeel: "delen", naam: "Iemand stuurt je bestanden", uitleg: "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender." });
 registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt." });

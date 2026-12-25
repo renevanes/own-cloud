@@ -1,0 +1,3 @@
+Je kunt iemand in je cloud een rol geven: een betaler regelt de kosten, een controleur kijkt mee zonder iets te wijzigen. Een rol kan vanzelf ophouden op een datum
+Nieuw bij Mensen: Wie heeft toegang. Je ziet wie iets deelt, met wie en met welke links, en trekt het in met één knop
+Nieuw bij Mensen: een logboek van je hele cloud, met wie erbij kwam of wegging, wat er gedeeld werd en wat er verwijderd is

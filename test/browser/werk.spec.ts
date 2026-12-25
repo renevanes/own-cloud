@@ -3,6 +3,7 @@ const phone = { width: 390, height: 780 };
 let auth: { authorization: string };
 test.beforeEach(async ({ request, page }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
+  await request.put("/api/gebruik", { headers: auth, data: { soort: "zelfstandige" } });
   await page.setViewportSize(phone);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 });
@@ -45,4 +46,10 @@ test("uren: stopwatch, invullen, op een factuur en weer open; de schermen blijve
   }
   await page.goto("/#werk/klanten"); await page.locator("#werkZoek").fill("Klant 24"); await expect(page.locator("#klantLijst [data-klant]")).toHaveCount(1); await expect(page.locator("#werkZoek")).toBeFocused();
   expect(fouten).toEqual([]);
+});
+
+test("zonder het onderdeel is er geen Werk in de app", async ({ page, request }) => {
+  await request.put("/api/gebruik", { headers: auth, data: { onderdelen: { werk: false } } });
+  await page.goto("/#werk"); await page.reload(); await expect(page.locator("#tab-vandaag")).toBeVisible();
+  await page.locator('[data-tab="instellingen"]').click(); await expect(page.locator('#meerList a[href="#taken"]')).toBeVisible(); await expect(page.locator('#meerList a[href="#werk"]')).toHaveCount(0);
 });
