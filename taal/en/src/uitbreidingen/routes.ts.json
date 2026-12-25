@@ -1,8 +1,8 @@
 {
- "In deze cloud kun je alleen uitbreidingen uit de lijst toevoegen": "",
- "Geef een adres of een bestand": "",
- "Op dit adres staat nu een andere uitbreiding": "",
- "Deze uitbreiding bestaat niet meer": "",
- "Naar dit adres mag deze uitbreiding niets sturen": "",
- "De opslag van deze uitbreiding is vol": ""
+ "In deze cloud kun je alleen uitbreidingen uit de lijst toevoegen": "In this cloud you can only add extensions from the list",
+ "Geef een adres of een bestand": "Give an address or a file",
+ "Op dit adres staat nu een andere uitbreiding": "There is now a different extension at this address",
+ "Deze uitbreiding bestaat niet meer": "This extension no longer exists",
+ "Naar dit adres mag deze uitbreiding niets sturen": "This extension may not send anything to this address",
+ "De opslag van deze uitbreiding is vol": "This extension's storage is full"
 }

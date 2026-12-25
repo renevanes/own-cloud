@@ -113,12 +113,12 @@ export function createUitbreidingen({ api, esc, section, me }) {
     close: () => { venster.close(); return null; },
     api: (u, { path, method, body }) => {
       const url = new URL(`/api/v1${path}`, location.origin);
-      if (url.origin !== location.origin || !url.pathname.startsWith("/api/v1/")) throw mis(400, "This path does not exist");
+      if (url.origin !== location.origin || !url.pathname.startsWith("/api/v1/")) throw mis(400, "Dit adres bestaat niet");
       if (body instanceof Blob) { const f = new FormData(); f.append("file", body, body.name || "file"); return verzoek(url, { method, body: f }, u); }
       return verzoek(url, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) }, u);
     },
     fetch: async (u, { url, method, headers, body }) => {
-      if (body !== undefined && typeof body !== "string") throw mis(400, "The body of cloud.fetch must be text");
+      if (body !== undefined && typeof body !== "string") throw mis(400, "De inhoud van cloud.fetch moet tekst zijn");
       const r = await fetch(`/api/uitbreidingen/${u.nr}/haal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, method, headers, body }) });
       if (!r.ok) throw mis(r.status, (await r.json()).error);
       return { ...JSON.parse(decodeURIComponent(r.headers.get("X-Antwoord"))), data: await r.arrayBuffer() };
