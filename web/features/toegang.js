@@ -33,6 +33,7 @@ export function createToegang({ api, esc, me, section }) {
       <h3 data-state="${d.mensen.length}">Mensen</h3><ul class="feature-list">${d.mensen.map(persoon).join("")}</ul>${d.beheer ? '<p class="muted">Een rol geef je bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>' : ""}
       <h3 data-state="${d.delen.length}">Met elkaar gedeeld</h3>${d.delen.length ? `<ul class="feature-list">${d.delen.map((s) => { const zin = `${s.van} deelt ${wat(s.soort)} met ${s.met}`; return rij(zin, s.open ? "nog niet aangenomen" : s.wijzigen ? "mag wijzigen" : "alleen bekijken", intrek(d, "delen", s.id, zin)); }).join("")}</ul>` : "<p>Niemand deelt iets met een ander.</p>"}
       <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}`;
+    if (d.programmas?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.programmas.length}">Andere programma's</h3><p class="muted">Hier loggen mensen in met hun account van deze cloud. Het programma krijgt alleen hun naam, adres en groepen.</p><ul class="feature-list">${d.programmas.map((p) => rij(p.naam)).join("")}</ul>${d.beheer ? '<p class="muted">Intrekken doe je bij <a href="#instellingen/inloggen">Inloggen</a>.</p>' : ""}`);
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
@@ -61,6 +62,10 @@ export function createToegang({ api, esc, me, section }) {
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;
       case "postvak-weg": return `${a} verwijderde postvak ${r.detail || b}`;
+      case "inlog-bij": return `${a} zette inloggen met ${r.detail} aan`;
+      case "inlog-weg": return `${a} zette inloggen met ${r.detail} uit`;
+      case "programma-bij": return `${a} liet het programma ${r.detail} toe om hier in te loggen`;
+      case "programma-weg": return `${a} haalde het programma ${r.detail} weg`;
       case "deelt": return `${a} deelt ${w} met ${b}`;
       case "doet-mee": return `${a} doet mee met ${w} van ${b}`;
       case "deelt-niet": return `${a} deelt ${w} niet meer met ${b}`;

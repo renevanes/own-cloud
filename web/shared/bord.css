@@ -60,3 +60,11 @@
 .samen-baan i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
 .samen-baan i.heel { opacity: .25; }
 .samen-baan.onbekend { background: repeating-linear-gradient(45deg, var(--sunk) 0 6px, var(--line) 6px 8px); }
+
+/* Inloggen met een bedrijfsaccount en veel mensen tegelijk (web/features/inloggen.js, mensenveel.js). */
+#bedrijfLogin { display: grid; gap: 10px; }
+#bedrijfLogin[hidden] { display: none; }
+#inlogDlg .copyline input { min-width: 0; }
+.veel-lijst { max-height: 46vh; overflow: auto; }
+.veel-bestand { cursor: pointer; }
+.veel-bestand:focus-within { outline: 2px solid var(--accent); }

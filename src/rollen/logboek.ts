@@ -80,7 +80,7 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "weg"],

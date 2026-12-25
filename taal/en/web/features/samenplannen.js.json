@@ -29,7 +29,6 @@
  "Er is nog niets om te reserveren. De eigenaar van de cloud kan het hier neerzetten.": "There is nothing to book yet. The owner of the cloud can add it here.",
  "Ruimte of iets anders erbij": "Add a room or something else",
  "Laat anderen in deze cloud zien wanneer je bezet bent": "Let others in this cloud see when you are busy",
- "Ze zien alleen de tijden, nooit wat er in je agenda staat.": "They only see the times, never what is in your calendar.",
  "De komende twee weken vrij.": "Free for the next two weeks.",
  "En nog {0} keer.": "And {0} more.",
  "{0} verwijderen? De reserveringen vervallen, de afspraken blijven staan.": "Delete {0}? The bookings are cancelled, the events stay.",
@@ -37,5 +36,7 @@
  "Wat is het": "What is it",
  "Een ruimte": "A room",
  "Iets anders, zoals een auto": "Something else, such as a car",
- "Bijvoorbeeld waar de sleutel hangt": "For example where to find the key"
+ "Bijvoorbeeld waar de sleutel hangt": "For example where to find the key",
+ "Wie je cloud beheert, heeft dit vastgezet.": "Whoever manages your cloud has fixed this setting.",
+ "Ze zien alleen de tijden, nooit wat er in je agenda staat.{0}": "They only see the times, never what is in your calendar.{0}"
 }

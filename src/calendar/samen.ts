@@ -9,18 +9,18 @@ import type { FastifyInstance } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { geldt, registreerInstelling } from "../beleid/index.js";
+import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { resourceAccess } from "../sharing.js";
 import { getUser, listUsers } from "../users.js";
-import { registreerVertrek } from "../vertrek/index.js";
 import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
 
 export const SAMEN_FEATURE = "samen-plannen-v1";
 registreerSoort({ id: "agenda.vrijbezet", onderdeel: "agenda", naam: "Iemand wil een afspraak met je plannen", uitleg: "En vraagt of je laat zien wanneer je bezet bent." });
-registreerVertrek({ id: "samen-plannen", naam: "Vrij of bezet", eigen: true, wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(`vrijbezet:${wie}`); } });
+registreerInstelling({ id: "vrij-bezet", naam: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", soort: "aan", standaard: false });
 
 const MIN = 60_000, DAG = 864e5, MAX_RUIMTES = 200, PER_DAG = 3, HOOGUIT = 12, VOORUIT = 400 * DAG;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });
@@ -32,7 +32,7 @@ const kan = () => !runtime.featureMissing(SAMEN_FEATURE);
 
 // ───────── Vrij of bezet ─────────
 
-export const laatZien = (userId: number) => getSetting(`vrijbezet:${userId}`) === "1";
+export const laatZien = (userId: number) => geldt("vrij-bezet", userId).waarde === true;
 interface Bezet { bezet: Blok[]; heledag: Blok[] }
 function bezetVan(userId: number, van: number, tot: number, tz: string): Bezet {
   const uit: Bezet = { bezet: [], heledag: [] };
@@ -118,10 +118,6 @@ function lees(q: Vraag) {
 export async function samenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
-  app.get("/api/agenda/samen/keuze", async (req) => ({ laatZien: laatZien(uid(req)) }));
-  app.put<{ Body: { laatZien: boolean } }>("/api/agenda/samen/keuze", { schema: { body: object({ laatZien: { type: "boolean" } }, ["laatZien"]) } }, async (req) => {
-    eis(); setSetting(`vrijbezet:${uid(req)}`, req.body.laatZien ? "1" : "0"); return { laatZien: req.body.laatZien };
-  });
   /** Vraagt iemand om te laten zien wanneer hij bezet is. Hooguit één keer per dag bij dezelfde persoon. */
   app.post<{ Body: { wie: number } }>("/api/agenda/samen/vraag", { schema: { body: object({ wie: integer(1) }, ["wie"]) } }, async (req) => {
     eis(); const me = uid(req), wie = req.body.wie;

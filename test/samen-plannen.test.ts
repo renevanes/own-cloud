@@ -39,7 +39,7 @@ test("wanneer iemand bezet is zie je pas als diegene dat wil, en nooit waarmee",
   let r = await zie(); assert.deepEqual(r.mensen.map((m: any) => [m.naam === "Sanne", m.deelt, m.bezet.length]), [[false, true, 0], [true, false, 0], [false, false, 0]]);
   ok(await call("POST", "/api/agenda/samen/vraag", { wie: sanneId })); ok(await call("POST", "/api/agenda/samen/vraag", { wie: sanneId }));
   assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen WHERE user_id = ? AND soort = 'agenda.vrijbezet'").pluck().get(sanneId), 1);
-  ok(await call("PUT", "/api/agenda/samen/keuze", { laatZien: true }, sanne));
+  ok(await call("PUT", "/api/beleid/mij", { id: "vrij-bezet", waarde: true }, sanne));
   r = await zie(); assert.deepEqual(r.mensen[1].bezet, [[om(0, 9), om(0, 11)]], "twee afspraken zijn één blok"); assert.deepEqual(r.mensen[1].heledag, [[om(1, 0), om(2, 0)]]);
   assert.doesNotMatch(JSON.stringify(r), /tandarts|erna|Vrije/);
 });
@@ -83,5 +83,5 @@ test("alleen de eigenaar beheert ruimtes; verwijderen laat de afspraken staan", 
   ok(await call("PATCH", `/api/ruimtes/${zaal}`, { plekken: 10 })); assert.equal(ok(await call("GET", "/api/ruimtes", undefined, tim)).ruimtes[0].plekken, 10);
   const n = db.prepare("SELECT COUNT(*) FROM events").pluck().get(); ok(await call("DELETE", `/api/ruimtes/${zaal}`));
   assert.equal(db.prepare("SELECT COUNT(*) FROM events").pluck().get(), n); assert.equal(db.prepare("SELECT COUNT(*) FROM event_ruimtes WHERE ruimte_id = ?").pluck().get(zaal), 0);
-  ok(await call("DELETE", `/api/users/${sanneId}`, { confirm: "sanne" })); assert.equal(db.prepare("SELECT COUNT(*) FROM settings WHERE key = ?").pluck().get(`vrijbezet:${sanneId}`), 0);
+  ok(await call("DELETE", `/api/users/${sanneId}`, { confirm: "sanne" })); assert.equal(db.prepare("SELECT COUNT(*) FROM settings WHERE key = ?").pluck().get(`beleid:mij:${sanneId}`), 0);
 });

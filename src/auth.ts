@@ -16,6 +16,7 @@ import { heeftRecht } from "./rollen/index.js";
 import { indelingVan } from "./indeling.js";
 import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
 import { telefoonKan } from "./security/telefoon.js";
+import { knoppen } from "./inloggen/bedrijf.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
 
 const SESSION_DAYS = 30;
@@ -191,7 +192,7 @@ const wordtBijgewerkt = () => (db.prepare("SELECT 1 FROM cluster_jobs WHERE type
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
+  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), bedrijf: knoppen(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);

@@ -31,6 +31,8 @@ export function overzicht(nu = Date.now()) {
     delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
       .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
     links, linksAan: linksOn(),
+    // Andere programma's waar mensen met hun account van deze cloud inloggen (src/inloggen/programmas.ts); intrekken staat bij Inloggen.
+    programmas: db.prepare("SELECT id, naam FROM oidc_programmas WHERE aan = 1 ORDER BY naam COLLATE NOCASE").all() as { id: string; naam: string }[],
   };
 }
 

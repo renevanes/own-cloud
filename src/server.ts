@@ -62,6 +62,8 @@ import { volgenRoutes, volgRonde } from "./calendar/volgen.js";
 import { reeksRoutes } from "./calendar/reeks.js";
 import { boekenRoutes } from "./calendar/boeken.js";
 import { samenRoutes } from "./calendar/samen.js";
+import { bedrijfRoutes } from "./inloggen/bedrijf.js";
+import { programmaRoutes } from "./inloggen/programmas.js";
 import { sjabloonRoutes } from "./mail/sjablonen.js";
 import { snoozeRoutes, drainSnoozed } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
@@ -212,6 +214,7 @@ export async function buildApp() {
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => telefoonRoutes(s));
+  await app.register(async (s) => bedrijfRoutes(s)); await app.register(async (s) => programmaRoutes(s));
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));

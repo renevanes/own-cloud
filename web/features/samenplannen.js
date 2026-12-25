@@ -124,17 +124,17 @@ function createSamenplannen({ api, esc, me, section }) {
   const root = section("samenplannen", "Samen plannen");
   async function show() {
     try {
-      const [keuze, r] = await Promise.all([api("/api/agenda/samen/keuze"), api("/api/ruimtes")]); ruimtes = r.ruimtes;
+      const [keuze, r] = await Promise.all([api("/api/beleid/mij").then((r) => r.instellingen.find((i) => i.id === "vrij-bezet")), api("/api/ruimtes")]); ruimtes = r.ruimtes;
       const stand = (x) => (x.bezetTot ? `bezet tot ${klok(x.bezetTot)}` : x.straks ? `vrij tot ${x.straks - Date.now() < DAG ? klok(x.straks) : dag(x.straks)}` : "vrij");
-      root.innerHTML = `<h2>Samen plannen</h2><label class="check"><input type="checkbox" id="samenZien" ${keuze.laatZien ? "checked" : ""}> Laat anderen in deze cloud zien wanneer je bezet bent</label>
-        <p class="muted">Ze zien alleen de tijden, nooit wat er in je agenda staat.</p><p class="error" role="status"></p><h3>Ruimtes en spullen</h3>
+      root.innerHTML = `<h2>Samen plannen</h2><label class="check"><input type="checkbox" id="samenZien" ${keuze.waarde ? "checked" : ""} ${keuze.stand === "verplicht" ? "disabled" : ""}> Laat anderen in deze cloud zien wanneer je bezet bent</label>
+        <p class="muted">Ze zien alleen de tijden, nooit wat er in je agenda staat.${keuze.stand === "verplicht" ? " Wie je cloud beheert, heeft dit vastgezet." : ""}</p><p class="error" role="status"></p><h3>Ruimtes en spullen</h3>
         ${ruimtes.length ? `<ul class="feature-list" id="ruimteLijst">${ruimtes.map((x, i) => `<li><button type="button" class="link grow" data-i="${i}"><b>${esc(x.naam)}</b><small>${[x.plekken ? (x.plekken === 1 ? "1 plek" : `${x.plekken} plekken`) : "", stand(x)].filter(Boolean).join(" · ")}</small></button></li>`).join("")}</ul>` : `<p class="muted">${me().owner ? "Zet hier een vergaderruimte, een auto of een beamer neer. Iedereen reserveert die daarna bij een afspraak." : "Er is nog niets om te reserveren. De eigenaar van de cloud kan het hier neerzetten."}</p>`}
         ${me().owner ? `<button type="button" class="ghost" data-nieuw>${icoon("plus")}Ruimte of iets anders erbij</button>` : ""}`;
     } catch (err) { root.innerHTML = `<h2>Samen plannen</h2><p class="error">${esc(err.message)}</p>`; }
   }
   root.addEventListener("change", async (e) => {
     if (e.target.id !== "samenZien") return;
-    try { await api("/api/agenda/samen/keuze", { method: "PUT", body: { laatZien: e.target.checked } }); } catch (err) { e.target.checked = !e.target.checked; root.querySelector(".error").textContent = err.message; }
+    try { await api("/api/beleid/mij", { method: "PUT", body: { id: "vrij-bezet", waarde: e.target.checked } }); } catch (err) { e.target.checked = !e.target.checked; root.querySelector(".error").textContent = err.message; }
   });
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b?.dataset.i) ruimte(ruimtes[Number(b.dataset.i)]); else if (b?.dataset.nieuw !== undefined) formulier(); });
 

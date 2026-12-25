@@ -36,12 +36,12 @@ export function veiligAdres(adres: string, basis?: URL): URL {
 }
 
 export interface Antwoord { status: number; type: string; tekst: string }
-export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number } = {}): Promise<Antwoord> {
+export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number; /** naam:geheim, alleen als er niet wordt doorverwezen */ inlog?: string } = {}): Promise<Antwoord> {
   let u = veiligAdres(adres); const signaal = AbortSignal.timeout(o.tijd ?? 30_000);
   try {
     for (let keer = 0; ; keer++) {
       const r = await undiciFetch(u, { method: o.formulier === undefined ? "GET" : "POST", body: o.formulier, redirect: "manual", signal: signaal, dispatcher: agent,
-        headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }) } });
+        headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.inlog && !keer ? { Authorization: `Basic ${Buffer.from(o.inlog).toString("base64")}` } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }) } });
       const naar = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
       if (naar) {
         await r.body?.cancel();
