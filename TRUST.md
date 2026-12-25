@@ -46,6 +46,12 @@ kluis ook zonder deze software openen.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
 - **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
   kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.
+- **Stamgegevens, formulieren en ID-kopieën** staan ook in de kluis. Een foto van een paspoort of ID-kaart wordt op je eigen toestel
+  gelezen, met tesseract dat bij de app zit; daarvoor mag de kluispagina WebAssembly uitvoeren, maar niets van buiten laden. Een
+  afgeschermde kopie bevat alleen een nieuw plaatje: wat zwart is, zit er niet meer in. Het voorstel voor wat zwart wordt kan iets
+  missen, dus kijk elke bladzijde na.
+- **Seintje dat een document verloopt:** de app bewaart daarvoor buiten de kluis alleen tijdstippen, zonder te zeggen welk document
+  of van wie. De server krijgt ze niet.
 - Zoeken in alles, delen en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in
   Bestanden stond, blijft leesbaar in oude back-ups totdat die verlopen.
 

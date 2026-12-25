@@ -1,3 +1,4 @@
+// taal: niet vertalen (landen en nationaliteiten worden in het Nederlands bewaard, zoals op Nederlandse formulieren)
 /**
  * De strook met <<< op een paspoort, ID-kaart of verblijfsdocument (MRZ, ICAO 9303): ontleden, controlecijfers nakijken en
  * twijfelachtige tekens verbeteren met de tweede keus. Overgenomen uit René Tools (Mrz.java en MrzTekst.java), met dezelfde
@@ -129,6 +130,8 @@ function woorden(s, tussen) {
 export const geldigeDatum = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s ?? ""); if (!m) return false; const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); return +m[1] > 0 && d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === +m[3]; };
 export const isBsn = (s) => /^\d{9}$/.test(s) && s !== "000000000" && [...s].reduce((som, c, i) => som + c * (i === 8 ? -1 : 9 - i), 0) % 11 === 0;
 // Namen van landen staan als gegeven in de kluis, dus altijd in het Nederlands.
+/** Zo worden ze bewaard, ook als het scherm in het Engels staat. */
+export const NEDERLAND = "Nederland";
 const LANDEN = { NLD: ["Nederland", "Nederlandse"], BEL: ["België", "Belgische"], D: ["Duitsland", "Duitse"], DEU: ["Duitsland", "Duitse"], FRA: ["Frankrijk", "Franse"], GBR: ["Verenigd Koninkrijk", "Britse"], ESP: ["Spanje", "Spaanse"], ITA: ["Italië", "Italiaanse"], PRT: ["Portugal", "Portugese"], POL: ["Polen", "Poolse"], TUR: ["Turkije", "Turkse"], MAR: ["Marokko", "Marokkaanse"], SUR: ["Suriname", "Surinaamse"], USA: ["Verenigde Staten", "Amerikaanse"], LUX: ["Luxemburg", "Luxemburgse"], AUT: ["Oostenrijk", "Oostenrijkse"], CHE: ["Zwitserland", "Zwitserse"], IRL: ["Ierland", "Ierse"], GRC: ["Griekenland", "Griekse"], SYR: ["Syrië", "Syrische"], UKR: ["Oekraïne", "Oekraïense"], ROU: ["Roemenië", "Roemeense"], BGR: ["Bulgarije", "Bulgaarse"], HUN: ["Hongarije", "Hongaarse"], CZE: ["Tsjechië", "Tsjechische"], DNK: ["Denemarken", "Deense"], SWE: ["Zweden", "Zweedse"], NOR: ["Noorwegen", "Noorse"], FIN: ["Finland", "Finse"], IDN: ["Indonesië", "Indonesische"], IND: ["India", "Indiase"], CHN: ["China", "Chinese"], XXA: ["", "Staatloos"] };
 const land = (code, welke) => { const c = schoon(code); return LANDEN[c] ? LANDEN[c][welke] : c; };
 /** Landcodes hebben geen controlecijfer. Een onbekende code die één teken scheelt met de andere op het document, wordt die (in twijfel). */

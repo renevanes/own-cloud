@@ -118,3 +118,5 @@ progress { width: 100%; accent-color: var(--accent); }
 .kopie { display: grid; gap: 10px; align-content: start; justify-items: center; }
 .kopie canvas { max-width: 100%; height: auto; }
 .chips.wrap { flex-wrap: wrap; }
+.telling li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+.telling small { display: block; color: var(--muted); }

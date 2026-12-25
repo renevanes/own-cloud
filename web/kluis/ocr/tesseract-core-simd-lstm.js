@@ -1,3 +1,4 @@
+// taal: niet vertalen (code van tesseract.js, zie LICENTIE-tesseract.txt)
 
 var TesseractCore = (() => {
   var _scriptDir = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : undefined;

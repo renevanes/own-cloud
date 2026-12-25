@@ -293,7 +293,7 @@ public final class MainActivity extends Scherm {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             // De kluis komt uit de app zelf, nooit van de server (zie KluisActivity).
-            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this); return true; }
+            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this, u.getFragment()); return true; }
             if (isCloud(u) || Assets.ours(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { /* niets om mee te openen */ }
             return true;
@@ -760,7 +760,7 @@ public final class MainActivity extends Scherm {
         public void loggedOut() {
             if (!trusted()) return;
             CloudApi.meldAf(Prefs.cloudUrl(MainActivity.this));
-            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
+            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); KluisWekker.forget(MainActivity.this); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -807,6 +807,7 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             main.post(() -> {
                 Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
+                KluisWekker.forget(MainActivity.this);
                 Goedkeuren.vergeet(MainActivity.this);
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);

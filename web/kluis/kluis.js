@@ -216,7 +216,7 @@ let deelNu = null; const gemaakt = new Map();
 const k = {
   main, $, esc, knop, icoon, venster, dag: (ms) => dag(ms), formulier, inApp,
   sluitVenster: () => { if (dialoog.open) dialoog.close(); }, dialoog,
-  naar: (h) => naar(h), items: () => [...items.values()].filter((i) => !i.weg), item: (id) => { const i = items.get(id); return i && !i.weg ? i : null; },
+  naar: (h) => naar(h), items: () => [...items.values()].filter((i) => !i.weg), item: (id) => { const i = items.get(id); return i && !i.weg ? i : null; }, inPrullenbak: () => new Set([...items.values()].filter((i) => i.weg).map((i) => i.id)), titel: (i) => titel(i),
   /** Nieuw (oud = null) of gewijzigd. `inhoud` heeft altijd soort, naam en gewijzigd. */
   async schrijf(oud, inhoud, id) {
     const mijn = kluis; let i; inhoud = { ...inhoud, gewijzigd: Date.now() };

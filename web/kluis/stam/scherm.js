@@ -1,8 +1,10 @@
 /**
  * Stamgegevens: jij, je mensen, documenten, adressen, organisaties en reizen. Staat helemaal in de kluis; de server ziet er niets van.
- * Adressen: #stamgegevens, …/lees (foto van een document), …/nieuw/<type>/<persoon>, …/<id> en …/<id>/bewerk.
+ * Adressen: #stamgegevens, …/lees (foto van een document), …/tools (overzetten), …/nieuw/<type>/<persoon>, …/<id> en …/<id>/bewerk.
  */
+import { NEDERLAND } from "../lezen/mrz.js";
 import { lezen } from "./lezen.js";
+import { overzetten } from "../overzetten/scherm.js";
 import { DOCUMENTEN, GESLACHT, naamVan, RELATIES, relatieTussen, schoonmaken, SOORTEN, STATUS, statussen, VELDEN, veldenVan, veldNaam, verlopend, verloopTekst, volledig, dagenTot, LANG_VOORAF, wekkers } from "./schema.js";
 
 const LIJSTEN = [["persoon", "Mensen"], ["identiteit", "Documenten"], ["adres", "Adressen"], ["organisatie", "Organisaties"], ["reis", "Reizen"]];
@@ -36,14 +38,14 @@ function maak(k) {
   function overzicht() {
     const alle = stam(k, lijst).sort(lijst === "identiteit" ? opDatum : lijst === "reis" ? (a, b) => (b.velden.van ?? "").localeCompare(a.velden.van ?? "") : opNaam), letOp = verlopend(stam(k));
     const per = matchMedia("(max-width: 900px)").matches ? Math.min(12, Math.max(4, Math.floor((innerHeight - 300) / 58))) : 50, bladen = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, bladen - 1);
-    main.innerHTML = `${kop("Stamgegevens")}${letOp.length ? `<button type="button" class="bezig let-op" id="letop">${icoon("let-op")}<span>${letOp.length === 1 ? `${esc(naam(letOp[0]))}: ${esc(klein(letOp[0]).toLowerCase())}` : `${letOp.length} documenten verlopen binnenkort of zijn verlopen`}</span></button>` : ""}
+    main.innerHTML = `${kop("Stamgegevens", knop("tools", "ophalen", "Overzetten uit René Tools"))}${letOp.length ? `<button type="button" class="bezig let-op" id="letop">${icoon("let-op")}<span>${letOp.length === 1 ? `${esc(naam(letOp[0]))}: ${esc(klein(letOp[0]).toLowerCase())}` : `${letOp.length} documenten verlopen binnenkort of zijn verlopen`}</span></button>` : ""}
       ${chips(LIJSTEN, lijst, "Soort")}<ul class="lijst">${alle.slice(blad * per, (blad + 1) * per).map(regel).join("") || leeg({ persoon: "Zet hier eerst jezelf neer. Met een foto van je paspoort of ID-kaart is het zo gebeurd.", identiteit: "Nog geen documenten. Maak een foto van je paspoort, ID-kaart of rijbewijs.", adres: "Nog geen adressen.", organisatie: "Nog geen organisaties, zoals een school of huisarts.", reis: "Nog geen reizen." }[lijst], SOORTEN[lijst].icoon)}</ul>
       ${bladen > 1 ? `<div class="bladen"><button type="button" id="vorige" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" id="volgende" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}
       <div class="onder"><button type="button" id="nieuw">${icoon("plus")}Toevoegen</button><button type="button" class="primary" id="lees">${icoon("camera")}Foto lezen</button></div>`;
     klik((c) => { lijst = c; blad = 0; overzicht(); }); $("#terug").onclick = () => k.naar("");
     if ($("#letop")) $("#letop").onclick = () => { if (letOp.length === 1) return naar(letOp[0].id); lijst = "identiteit"; blad = 0; overzicht(); };
     if (bladen > 1) { $("#vorige").onclick = () => { blad--; overzicht(); }; $("#volgende").onclick = () => { blad++; overzicht(); }; }
-    $("#nieuw").onclick = () => naar(`nieuw/${lijst}`); $("#lees").onclick = () => naar("lees");
+    $("#tools").onclick = () => naar("tools"); $("#nieuw").onclick = () => naar(`nieuw/${lijst}`); $("#lees").onclick = () => naar("lees");
   }
 
   /** Eén gegeven bekijken. Tikken op een regel kopieert de waarde. */
@@ -95,7 +97,7 @@ function maak(k) {
 
   /** Invullen in korte bladen. Alles blijft staan als je van blad wisselt. */
   function bewerk(i, type, persoonId) {
-    const S = SOORTEN[type], mensen = stam(k, "persoon").sort(opNaam), mij = ik(k), eerste = type === "persoon" && !i && !mij, vooraf = i ? i.velden : { ...(["persoon", "adres", "organisatie"].includes(type) ? { land: "Nederland" } : {}), ...(type === "identiteit" ? { documentsoort: "paspoort", uitgifteland: "Nederland" } : {}) };
+    const S = SOORTEN[type], mensen = stam(k, "persoon").sort(opNaam), mij = ik(k), eerste = type === "persoon" && !i && !mij, vooraf = i ? i.velden : { ...(["persoon", "adres", "organisatie"].includes(type) ? { land: NEDERLAND } : {}), ...(type === "identiteit" ? { documentsoort: "paspoort", uitgifteland: NEDERLAND } : {}) };
     const adressen = [...new Map(stam(k).filter((x) => x.velden.adres && x.id !== i?.id).map((x) => [`${x.velden.adres}|${x.velden.postcode ?? ""}`.toLowerCase(), x])).values()].slice(0, 8);
     const invoer = (x) => {
       const V = VELDEN[x], n = veldNaam(type, x), w = vooraf[x] ?? "";
@@ -129,6 +131,7 @@ function maak(k) {
     scan?.stop(); scan = null; const [a, b, c] = pad;
     if (!a) return overzicht();
     if (a === "lees") { scan = lezen(k, { persoonId: b, kop, naam, terug: () => naar(b ?? ""), klaar: (id) => { seintjes(k); history.replaceState(null, "", `#stamgegevens/${id}`); toon([id]); } }); return; }
+    if (a === "tools") { scan = overzetten(k, { kop, terug: () => naar(), klaar: () => { seintjes(k); naar(); } }); return; }
     if (a === "nieuw" && Object.hasOwn(SOORTEN, b ?? "")) return bewerk(null, b, c);
     const i = k.item(a); if (!i || i.soort !== "stam" || !SOORTEN[i.type].bladen.length) return overzicht();
     return b === "bewerk" ? bewerk(i, i.type) : bekijk(i);
