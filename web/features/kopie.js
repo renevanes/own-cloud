@@ -33,14 +33,13 @@ export const microsoftCode = (login, esc) => `<p>Open de site van Microsoft, vul
   <div class="copyline"><input id="msCode" readonly value="${esc(login.code)}" aria-label="Code"><button type="button" class="ghost" data-copy="msCode">Kopiëren</button></div>`;
 
 /** Mail kopiëren uit andere postvakken: Microsoft, iCloud, KPN, Ziggo en elke andere aanbieder met IMAP. */
-export function createKopie({ api, esc, section, postvakken }) {
+export function createKopie({ api, esc, section, postvakken, houdBij }) {
   const root = section("mailkopie", "Andere mail kopiëren"), fold = {};
   document.querySelector('#settingsNav a[data-sec="mailkopie"]').dataset.owner = "";
   const nf = (n) => Number(n).toLocaleString("nl-NL");
   const mails = (n) => `${nf(n)} ${n === 1 ? "mail" : "mails"}`;
   const when = (ms) => { const d = new Date(ms); return (d.toDateString() === new Date().toDateString() ? "" : d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }); };
-  let data = null, timer = null, login = null;
-  const visible = () => !root.hidden && !document.querySelector("#tab-instellingen").hidden;
+  let data = null, login = null;
   const source = (id) => data.sources.find((s) => s.id === id);
 
   const word = (s) => (s.status.loginAgain ? "Opnieuw inloggen" : s.status.error ? "Lukt niet" : !s.on ? (s.status.finished ? "Klaar" : "Uit") : s.status.progress && s.status.progress.done >= s.status.progress.total ? "Bij" : "Bezig");
@@ -78,7 +77,6 @@ export function createKopie({ api, esc, section, postvakken }) {
   }
 
   function render(message = "") {
-    clearInterval(timer);
     root.innerHTML = `<h2>Andere mail kopiëren</h2><p class="muted">Alleen een kopie: in je andere postvak verandert er niets. Nieuwe mail komt om de paar minuten mee.</p>
       <p class="form-msg ok" role="status">${esc(message)}</p><div id="kopieLogin"></div>${data.sources.map(card).join("")}${addForm()}`;
     if (!data.sources.length) fold.open = "Postvak toevoegen";
@@ -96,7 +94,6 @@ export function createKopie({ api, esc, section, postvakken }) {
       added(await api("/api/mail-kopie", { method: "POST", body: { provider: f.provider.value, address: f.address.value, password: f.password.value, host: f.host?.value || undefined } }));
     }); };
     if (login) showLogin();
-    timer = setInterval(tick, 4000);
   }
 
   /** Eén opdracht tegelijk; een fout komt onder het formulier waar hij bij hoort. */
@@ -148,18 +145,17 @@ export function createKopie({ api, esc, section, postvakken }) {
 
   /** Alleen de stand verversen, zodat je niet kwijtraakt wat je aan het invullen bent. */
   async function tick() {
-    if (!visible()) return clearInterval(timer);
-    if (!data.sources.some((s) => s.on)) return;
-    try {
-      const d = await api("/api/mail-kopie");
-      for (const s of d.sources) {
-        const form = root.querySelector(`form[data-source="${s.id}"]`); if (!form) continue;
-        form.querySelector("[data-status]").innerHTML = status(s);
-        const state = form.closest("details.fold")?.querySelector(":scope > summary .fold-state"); if (state) state.textContent = word(s);
-      }
-      data = { ...data, sources: d.sources };
-    } catch { /* volgende keer */ }
+    if (!data?.sources.some((s) => s.on)) return false;
+    const d = await api("/api/mail-kopie");
+    for (const s of d.sources) {
+      const form = root.querySelector(`form[data-source="${s.id}"]`); if (!form) continue;
+      form.querySelector("[data-status]").innerHTML = status(s);
+      const state = form.closest("details.fold")?.querySelector(":scope > summary .fold-state"); if (state) state.textContent = word(s);
+    }
+    data = { ...data, sources: d.sources };
+    return d.sources.some((s) => word(s) === "Bezig");
   }
+  houdBij("mailkopie", tick);
 
   return { show: async (name) => {
     if (name !== "mailkopie") return;

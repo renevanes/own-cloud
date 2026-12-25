@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
+import { lagen } from "./inrichten/lagen.js";
 
 /**
  * De eigen indeling van iemand: welke knoppen in de balk staan (telefoon en computer apart), wat er op Vandaag staat en met welk
@@ -16,6 +17,17 @@ export function indelingVan(userId: number): Indeling {
   try { return JSON.parse(getSetting(sleutel(userId)) || "{}"); } catch { return {}; }
 }
 
+export function zetIndeling(userId: number, wijziging: Record<string, unknown>): Indeling {
+  const nieuw = Object.fromEntries(Object.entries({ ...indelingVan(userId), ...wijziging }).filter(([, v]) => v !== null));
+  setSetting(sleutel(userId), JSON.stringify(nieuw));
+  return nieuw;
+}
+/** Met het beginscherm dat de cloud of een groep invulde, als iemand er zelf geen koos of het vaststaat. */
+export function indelingNu(userId: number): Indeling {
+  const i = indelingVan(userId), laag = lagen.start(userId);
+  return laag && (laag.vast || !i.start) ? { ...i, start: laag.waarde } : i;
+}
+
 const naam = { type: "string", pattern: "^[a-z][a-z-]{0,29}$" }, namen = { type: "array", maxItems: 40, uniqueItems: true, items: naam };
 const lijst = { type: ["object", "null"], additionalProperties: false, required: ["aan", "uit"], properties: { aan: namen, uit: namen } };
 const body = { type: "object", additionalProperties: false, properties: { telefoon: lijst, computer: lijst, vandaag: lijst, start: { ...naam, type: ["string", "null"] } } };
@@ -23,9 +35,10 @@ const body = { type: "object", additionalProperties: false, properties: { telefo
 export function indelingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Alleen wat je meestuurt verandert, dus je telefoon en je computer zitten elkaar niet in de weg. null = weer zoals standaard. */
-  app.put<{ Body: Record<string, unknown> }>("/api/settings/indeling", { schema: { body } }, async (req) => {
-    const id = uid(req), nieuw = Object.fromEntries(Object.entries({ ...indelingVan(id), ...req.body }).filter(([, v]) => v !== null));
-    setSetting(sleutel(id), JSON.stringify(nieuw));
-    return { ok: true, indeling: nieuw };
+  app.put<{ Body: Record<string, unknown> }>("/api/settings/indeling", { schema: { body } }, async (req, reply) => {
+    const id = uid(req);
+    if (req.body.start && lagen.start(id)?.vast) return reply.code(403).send({ error: "Het beginscherm is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+    zetIndeling(id, req.body);
+    return { ok: true, indeling: indelingNu(id) };
   });
 }

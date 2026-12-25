@@ -11,5 +11,6 @@
  "De kopie van je domein staat nog niet bij deSEC": "The copy of your domain isn't at deSEC yet",
  "Zet bij deSEC ook de nameservers van OVHcloud bij je domein": "Also add OVHcloud's nameservers to your domain at deSEC",
  "Je domein gebruikt de nieuwe nameservers al; er is niets meer te vergelijken": "Your domain already uses the new nameservers; there is nothing left to compare",
- "(een nameserver gaf geen antwoord)": "(a nameserver gave no answer)"
+ "(een nameserver gaf geen antwoord)": "(a nameserver gave no answer)",
+ "CLOUD_ADRES hoort een naam in een ander domein te zijn, zoals jansen.voorbeeld.nl": "CLOUD_ADRES must be a name in another domain, such as jansen.example.com"
 }

@@ -53,6 +53,8 @@ export interface DnsConfig {
   acme?: { username: string; password: string; subdomain: string; server_url: string };
   /** Alleen de adressen van cloud.<domein> en mail.<domein> bijhouden, geen mailregels en geen certificaten via DNS (adresvolgt.ts). */
   alleenAdressen?: boolean;
+  /** Met alleenAdressen: houd in `zone` één naam bij in plaats van cloud en mail. Het domein van de cloud verwijst daarheen (CNAME). */
+  naam?: string;
 }
 
 export interface ClusterConfig {

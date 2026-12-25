@@ -5,13 +5,13 @@ const PER_KEER = 8;
  * Nieuwsbrieven afmelden en afzenders blokkeren (src/mail/nieuwsbrieven.ts): een lijst met alle afzenders van nieuwsbrieven,
  * en dezelfde knoppen in een geopend bericht. Alles wat iets weghaalt, is meteen terug te draaien.
  */
-function createNieuwsbrieven({ api, esc, melding, postvakken, lijst: mail }) {
+function createNieuwsbrieven({ api, esc, melding, postvakken, lijst: mail, houdBij }) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "nieuwsDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s), aantal = (n) => (n === 1 ? "1 bericht" : `${n} berichten`);
   const pad = (path, box) => (box && box !== postvakken.eigen() ? postvakken.metPostvak(path, box) : `${path}?postvak=${postvakken.eigen()}`);
   const post = (path, box, body = {}) => api(pad(path, box), { method: "POST", body });
   const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-act="lijst" aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
-  let rijen = [], dicht = [], bezig = false, tonen = PER_KEER;
+  let rijen = [], dicht = [], bezig = false, inLijst = false, tonen = PER_KEER;
 
   // ───────── Doen ─────────
 
@@ -44,11 +44,13 @@ function createNieuwsbrieven({ api, esc, melding, postvakken, lijst: mail }) {
   }
   const datum = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
   function teken() {
+    inLijst = true;
     dialog.innerHTML = `${kop("Nieuwsbrieven")}<p class="muted">${bezig ? "Je mail van het afgelopen jaar wordt nog doorzocht. De lijst groeit vanzelf." : rijen.length ? "Wie je het afgelopen jaar het meest schreef, staat bovenaan." : "Er zijn geen nieuwsbrieven gevonden."}</p>
       <ul class="files-acts">${rijen.slice(0, tonen).map((r, i) => `<li><button type="button" class="meer-row" data-rij="${i}"><span class="grow">${esc(r.naam || r.adres)}<br><small class="muted">${aantal(r.aantal)}, laatste op ${datum(r.laatste)}${r.afgemeld ? `, afgemeld op ${datum(r.afgemeld)}` : ""}</small></span>${icoon("rechts", "klein")}</button></li>`).join("")}</ul>
       <p class="error" role="alert"></p><div class="row">${rijen.length > tonen ? `<button type="button" class="ghost" data-act="meer">Meer tonen</button>` : ""}<span class="grow"></span>${dicht.length ? `<button type="button" class="ghost" data-act="dicht">Geblokkeerd (${dicht.length})</button>` : ""}</div>`;
   }
   function een(r) {
+    inLijst = false;
     dialog.innerHTML = `${kop(r.naam || r.adres, true)}<p class="muted">${esc(r.adres)}</p><ul class="files-acts">
       ${r.manier ? `<li>${afmeldknop(r, "meer-row", `${icoon("mail")}<span class="grow">${r.afgemeld ? "Opnieuw afmelden" : "Afmelden"}</span>`)}</li>` : ""}
       ${r.op ? `<li><button type="button" class="meer-row" data-act="opruimen">${icoon("prullenbak")}<span class="grow">${r.op === 1 ? "1 bericht opruimen" : `${r.op} berichten opruimen`}</span></button></li>` : ""}
@@ -57,9 +59,11 @@ function createNieuwsbrieven({ api, esc, melding, postvakken, lijst: mail }) {
     dialog.dataset.wie = String(rijen.indexOf(r));
   }
   function geblokkeerd() {
+    inLijst = false;
     dialog.innerHTML = `${kop("Geblokkeerd", true)}<p class="muted">Nieuwe mail van deze afzenders gaat meteen naar de prullenbak.</p>
       <ul class="feature-list">${dicht.map((r, i) => `<li><span class="grow">${esc(r.naam || r.adres)}${r.naam ? `<br><small class="muted">${esc(r.adres)}</small>` : ""}</span><button type="button" class="ghost" data-toelaten="${i}">Toelaten</button></li>`).join("")}</ul><p class="error" role="alert"></p>`;
   }
+  houdBij(() => dialog.open && inLijst && bezig, async () => { await haal(); if (dialog.open && inLijst) teken(); return bezig; });
   const opnieuw = async () => { if (!dialog.open) return; await haal(); teken(); };
   dialog.onclick = async (e) => {
     if (e.target === dialog) return dialog.close();
