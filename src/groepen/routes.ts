@@ -34,7 +34,7 @@ const eigenVan = (id: number) => Object.fromEntries(delingenVan({ groep: id }).f
 
 function zetDelen(id: number, delen: Deel[]) {
   const had = eigenVan(id), naam = groep(id)!.naam;
-  for (const kind of new Set(delen)) if (had[kind] === undefined) deelMetGroep({ groep_id: id, kind, resource_id: maak[kind](id, naam), owner_id: id, role: "write" });
+  for (const kind of DELEN.filter((k) => delen.includes(k))) if (had[kind] === undefined) deelMetGroep({ groep_id: id, kind, resource_id: maak[kind](id, naam), owner_id: id, role: "write" });
 }
 function geldigAdres(invoer: string) {
   const [local, domain] = invoer.trim().toLowerCase().split("@");
