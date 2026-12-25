@@ -16,6 +16,7 @@ import { expand } from "./calendar/recurrence.js";
 import { list, object, string, integer } from "./apiContract.js";
 import { checkRevision, revisionTag } from "./security/preconditions.js";
 import { davFilterMatches } from "./davFilter.js";
+import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 
 const xml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
@@ -94,6 +95,11 @@ function calendarResources(cal: number) {
     return { id, filename: mapping?.filename ?? `${digest(id)}.ics`, data, etag: etag(data), updated: Math.max(...events.map((e) => e.updated ?? e.start)), events };
   });
 }
+/** De kaarten in een adresboek, of met null je eigen contacten die in geen adresboek staan. */
+function contactResources(user: number, boek: number | null) {
+  const rijen = db.prepare(`SELECT c.*,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${boek === null ? "c.user_id=? AND b.boek_id IS NULL" : "b.boek_id=?"} ORDER BY c.id`).all(boek ?? user) as any[];
+  return rijen.map((c) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, data: c.vcard, etag: etag(c.vcard), updated: c.updated }));
+}
 function calendarUid(data: string) {
   try {
     const root = new ICAL.Component(ICAL.parse(data));
@@ -164,7 +170,10 @@ export async function davRoutes(app: FastifyInstance) {
         if (isCalendar) {
           const calendars = db.prepare("SELECT id,name FROM calendars c WHERE user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted')").all(user.id, user.id) as { id: number; name: string }[];
           for (const c of calendars) responses.push(response(`${home}${c.id}/`, collectionProps(c.name, "calendar", digest(JSON.stringify(calendarResources(c.id).map((r) => [r.filename, r.etag]))), resourceAccess("calendar", c.id, user.id, true))));
-        } else responses.push(response(`${home}contacts/`, collectionProps("Contacten", "addressbook", digest(JSON.stringify(db.prepare("SELECT id,revision FROM contacts WHERE user_id=? ORDER BY id").all(user.id))))));
+        } else {
+          responses.push(response(`${home}contacts/`, collectionProps("Contacten", "addressbook", digest(JSON.stringify(contactResources(user.id, null).map((r) => [r.filename, r.etag]))))));
+          for (const b of mijnBoeken(user.id)) responses.push(response(`${home}boek-${b.id}/`, collectionProps(b.naam, "addressbook", digest(JSON.stringify(contactResources(user.id, b.id).map((r) => [r.filename, r.etag]))), b.schrijven)));
+        }
       }
       return reply.code(207).type("application/xml; charset=utf-8").send(multi(responses));
     }
@@ -181,9 +190,12 @@ export async function davRoutes(app: FastifyInstance) {
     }
     if (isCalendar && (!cal || !resourceAccess("calendar", cal, user.id))) return reply.code(404).send();
     if (isCalendar && !["GET", "HEAD", "PROPFIND", "REPORT"].includes(req.method) && !resourceAccess("calendar", cal, user.id, true)) return reply.code(403).send("Deze agenda mag je alleen bekijken");
-    if (isBook && p[3] !== "contacts") return reply.code(404).send();
+    // Je eigen contacten, of een adresboek (boek-12) van jezelf of dat met je gedeeld is.
+    const boek = isBook && p[3] !== "contacts" ? mijnBoeken(user.id).find((b) => `boek-${b.id}` === p[3]) : null;
+    if (boek === undefined) return reply.code(404).send();
+    if (boek && !boek.schrijven && !["GET", "HEAD", "PROPFIND", "REPORT"].includes(req.method)) return reply.code(403).send("Dit adresboek mag je alleen bekijken");
     const collection = `/dav/${p[1]}/${user.id}/${p[3]}/`;
-    const resources = isCalendar ? calendarResources(cal!) : (db.prepare("SELECT c.*,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id WHERE c.user_id=? ORDER BY c.id").all(user.id) as any[]).map((c) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, data: c.vcard, etag: etag(c.vcard), updated: c.updated }));
+    const resources = isCalendar ? calendarResources(cal!) : contactResources(user.id, boek?.id ?? null);
     if (p.length === 4) {
       if (req.method === "DELETE" && isCalendar) {
         if (resourceOwner("calendar", cal) !== user.id) return reply.code(403).send();
@@ -195,7 +207,7 @@ export async function davRoutes(app: FastifyInstance) {
       if (!["PROPFIND", "REPORT"].includes(req.method)) return reply.code(405).send();
       if (find(report, "sync-collection").length) return reply.code(403).type("application/xml").send('<D:error xmlns:D="DAV:"><D:valid-sync-token/></D:error>');
       const responses: string[] = [];
-      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : "Contacten", isCalendar ? "calendar" : "addressbook", digest(JSON.stringify(resources.map((r) => [r.filename, r.etag]))), !isCalendar || resourceAccess("calendar", cal, user.id, true))));
+      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : boek?.naam ?? "Contacten", isCalendar ? "calendar" : "addressbook", digest(JSON.stringify(resources.map((r) => [r.filename, r.etag]))), isCalendar ? resourceAccess("calendar", cal, user.id, true) : boek?.schrijven ?? true)));
       const hrefs = find(report, "href").map(String);
       let selected = resources;
       if (hrefs.length) selected = resources.filter((r) => hrefs.some((h) => new URL(h, "http://dav.invalid").pathname === collection + encodeURIComponent(r.filename)));
@@ -233,7 +245,7 @@ export async function davRoutes(app: FastifyInstance) {
         if (isCalendar) {
           for (const e of (resource as ReturnType<typeof calendarResources>[number]).events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
           db.prepare("DELETE FROM dav_resources WHERE calendar_id=? AND filename=?").run(cal, filename);
-        } else db.prepare("DELETE FROM contacts WHERE id=? AND user_id=?").run(resource.id, user.id);
+        } else contactWeg(resource.id);
       })();
       return reply.code(204).send();
     }
@@ -263,7 +275,8 @@ export async function davRoutes(app: FastifyInstance) {
       db.transaction(() => {
         db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,email=excluded.email,phone=excluded.phone,vcard=excluded.vcard,revision=contacts.revision+1,updated=excluded.updated")
           .run(id, user.id, parsed.name, parsed.email, parsed.phone, parsed.data, Date.now());
-        db.prepare("INSERT INTO contact_resources VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET filename=excluded.filename").run(id, user.id, filename);
+        if (boek && !resource) zetInBoek(id, boek.id, user.id);
+        db.prepare("INSERT INTO contact_resources VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET filename=excluded.filename").run(id, boek ? -boek.id : user.id, filename); // een naam is uniek per adresboek: -id voor een adresboek, anders de gebruiker
       })();
     }
     return reply.code(resource ? 204 : 201).header("ETag", etag(savedData)).send();
@@ -273,7 +286,7 @@ export async function davRoutes(app: FastifyInstance) {
 }
 
 const waarden = list(object({ waarde: string(320), soort: { enum: [...SOORTEN] } }, ["waarde"]), 30), kort = string(300);
-const contactVelden = { name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100),
+const contactVelden = { boek: { ...integer(1), type: ["integer", "null"] }, name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100),
   details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000), groepen: list(string(60), 20),
     adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) }) };
 const kaartMet = (kaart: string, d?: Partial<Details>) => parseVCard(d ? metDetails(kaart, netteDetails(d)) : kaart);
@@ -288,20 +301,24 @@ function netteDetails(d: Partial<Details>): Partial<Details> {
 
 export function contactRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/contacts", async (req) => (db.prepare("SELECT id,name,email,phone,revision,updated,vcard FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)) as { vcard: string }[])
-    .map(({ vcard, ...c }) => ({ ...c, details: detailsVan(vcard) })));
+  app.get("/api/contacts", async (req) => {
+    const me = uid(req), boeken = new Map(mijnBoeken(me).map((b) => [b.id, b]));
+    // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen.
+    return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { vcard: string; boek: number | null }[])
+      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
+  });
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');
     return (db.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)) as { vcard: string }[]).map((c) => c.vcard).join("");
   });
-  app.post<{ Body: { name: string; email?: string; phone?: string; details?: Partial<Details> } }>("/api/contacts", { schema: { body: object(contactVelden, ["name"]) } }, async (req) => {
+  app.post<{ Body: { name: string; email?: string; phone?: string; details?: Partial<Details>; boek?: number | null } }>("/api/contacts", { schema: { body: object(contactVelden, ["name"]) } }, async (req) => {
     const id = crypto.randomUUID(), b = req.body;
     const c = kaartMet(composeVCard(id, b.name, b.email, b.phone), b.details);
-    db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); return { id };
+    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (b.boek) zetInBoek(id, b.boek, uid(req)); })(); return { id };
   });
-  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; revision: number; details?: Partial<Details> } }>("/api/contacts/:id", { schema: { body: object({ ...contactVelden, revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
-    const b = req.body;
-    const current = db.prepare("SELECT vcard,revision FROM contacts WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { vcard: string; revision: number } | undefined;
+  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; revision: number; details?: Partial<Details>; boek?: number | null } }>("/api/contacts/:id", { schema: { body: object({ ...contactVelden, revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
+    const b = req.body, van = magWijzigen(req.params.id, uid(req));
+    const current = van !== null && db.prepare("SELECT vcard,revision FROM contacts WHERE id=? AND user_id=?").get(req.params.id, van) as { vcard: string; revision: number } | undefined;
     if (!current) return reply.code(404).send({ error: "Niet gevonden" });
     checkRevision(req, revisionTag("contact", req.params.id, current.revision));
     let card = current.vcard.replace(/\r?\n[ \t]/g, "");
@@ -311,19 +328,24 @@ export function contactRoutes(app: FastifyInstance) {
       card = pattern.test(card) ? card.replace(pattern, (_line, prefix: string) => `${prefix}:${vescape(value!)}\r\n`) : card.replace(/END:VCARD/i, `${field}:${vescape(value!)}\r\nEND:VCARD`);
     }
     const c = b.details ? kaartMet(card, b.details) : { name: b.name, email: b.email ?? "", phone: b.phone ?? "", data: card };
-    const r = db.prepare("UPDATE contacts SET name=?,email=?,phone=?,vcard=?,revision=revision+1,updated=? WHERE id=? AND user_id=? AND revision=?")
-      .run(c.name, c.email, c.phone, c.data, Date.now(), req.params.id, uid(req), b.revision);
-    return r.changes ? { ok: true, revision: b.revision + 1 } : reply.code(409).send({ error: "Contact is gewijzigd of bestaat niet meer" });
+    const gelukt = db.transaction(() => {
+      const r = db.prepare("UPDATE contacts SET name=?,email=?,phone=?,vcard=?,revision=revision+1,updated=? WHERE id=? AND user_id=? AND revision=?")
+        .run(c.name, c.email, c.phone, c.data, Date.now(), req.params.id, van, b.revision);
+      if (r.changes && b.boek !== undefined && b.boek !== (boekVan(req.params.id) ?? null)) zetInBoek(req.params.id, b.boek, uid(req));
+      return r.changes > 0;
+    })();
+    return gelukt ? { ok: true, revision: b.revision + 1 } : reply.code(409).send({ error: "Contact is gewijzigd of bestaat niet meer" });
   });
   app.delete<{ Params: { id: string } }>("/api/contacts/:id", async (req, reply) => {
-    const current = db.prepare("SELECT revision,vcard FROM contacts WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { revision: number; vcard: string } | undefined;
+    const van = magWijzigen(req.params.id, uid(req)), boek = boekVan(req.params.id);
+    const current = van !== null && db.prepare("SELECT revision,vcard FROM contacts WHERE id=? AND user_id=?").get(req.params.id, van) as { revision: number; vcard: string } | undefined;
     if (!current) return reply.code(404).send({ error: "Niet gevonden" });
     checkRevision(req, revisionTag("contact", req.params.id, current.revision));
-    db.prepare("DELETE FROM contacts WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true, kaart: current.vcard };
+    db.transaction(() => contactWeg(req.params.id))(); return { ok: true, kaart: current.vcard, ...(boek ? { boek } : {}) };
   });
   /** Ongedaan maken: de kaart die bij het verwijderen terugkwam weer neerzetten. */
-  app.post<{ Body: { kaart: string } }>("/api/contacts/terugzetten", { schema: { body: object({ kaart: string(256 * 1024) }, ["kaart"]) } }, async (req) => {
+  app.post<{ Body: { kaart: string; boek?: number } }>("/api/contacts/terugzetten", { schema: { body: object({ kaart: string(256 * 1024), boek: integer(1) }, ["kaart"]) } }, async (req) => {
     const id = crypto.randomUUID(), c = parseVCard(req.body.kaart, id);
-    db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); return { id };
+    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (req.body.boek) zetInBoek(id, req.body.boek, uid(req)); })(); return { id };
   });
 }

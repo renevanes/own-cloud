@@ -2,6 +2,7 @@
  * Tijdmachine voor contacten, notities en taken: wat was er toen dat nu weg of anders is, en gekozen dingen terugzetten.
  * `past` is de back-up van toen, `main` de gegevens van nu; alles alleen van de gebruiker die ernaar vraagt.
  */
+import crypto from "node:crypto";
 import type Database from "better-sqlite3";
 import { db } from "../db.js";
 
@@ -43,7 +44,7 @@ export function lijstenTerug(past: Database.Database, me: number, gekozen: Gekoz
   for (const id of gekozen.contacts ?? []) {
     const r = toen("contacts", id); if (!r) continue;
     if (nu("contacts", id)) db.prepare("UPDATE contacts SET name=?, email=?, phone=?, vcard=?, revision=revision+1, updated=? WHERE id=?").run(r.name, r.email, r.phone, r.vcard, now, id);
-    else erbij("contacts", { ...r, revision: Number(r.revision) + 1, updated: now });
+    else erbij("contacts", { ...r, id: db.prepare("SELECT 1 FROM contacts WHERE id = ?").get(id) ? crypto.randomUUID() : id, revision: Number(r.revision) + 1, updated: now });
     klaar.contacts++;
   }
   for (const id of gekozen.notes ?? []) {
