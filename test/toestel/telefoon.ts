@@ -501,6 +501,17 @@ await step("Assistent op de telefoon: model ophalen, controleren en antwoorden",
   need(antwoord.includes("zeester42"), "het antwoord klopt niet: " + antwoord.slice(0, 300));
   await page.evaluate(() => (window as any).EigenPhone.aiWeg("mini"));
   need((await ai()).modellen.find((x: any) => x.id === "mini").stand === "uit", "model niet weggehaald");
+  // Praten: het kleinste spraakmodel (57 MB) verstaat een opname op het toestel zelf.
+  await page.evaluate(() => (window as any).EigenPhone.aiOphalen("spraak-klein"));
+  const spraak = async () => (await ai()).spraak.modellen.find((x: any) => x.id === "spraak-klein");
+  await until("spraakmodel klaar", async () => { const m = await spraak(); if (m.stand === "fout") throw new Error(m.fout); return m.stand === "klaar"; }, 100_000);
+  const wav = fs.readFileSync("test/fixtures/vraag.wav"), begin = Date.now();
+  const gehoord = await within(page.evaluate((geluid) => new Promise<any>((klaar) => {
+    window.addEventListener("eigenphone", (e: any) => { if (e.detail?.type === "spraak" && e.detail.nr === 7) klaar(e.detail); }); (window as any).EigenPhone.aiVersta(7, geluid, "nl");
+  }), wav.subarray(wav.indexOf("data") + 8).toString("base64")), 90_000, "verstaan");
+  console.log(`  verstaan in ${Date.now() - begin} ms: ${JSON.stringify(gehoord)}`);
+  need(/wifi|wi-fi/i.test(gehoord.tekst ?? "") && /vakantie/i.test(gehoord.tekst), "de vraag werd niet goed verstaan: " + JSON.stringify(gehoord));
+  await page.evaluate(() => (window as any).EigenPhone.aiWeg("spraak-klein")); need((await spraak()).stand === "uit", "spraakmodel niet weggehaald");
 });
 
 voor(1);

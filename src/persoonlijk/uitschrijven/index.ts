@@ -94,7 +94,7 @@ export function uitschrijfRoutes(app: FastifyInstance) {
     };
   });
   // Alleen de eigenaar: het kost ruimte en rekentijd op de server.
-  app.put<{ Body: { model: string | null } }>("/api/uitschrijven/model", { schema: { body: object({ model: { anyOf: [string(20), { type: "null" }] } }, ["model"]) } }, async (req) => {
+  app.put<{ Body: { model: string | null } }>("/api/uitschrijven/model", { schema: { body: object({ model: { type: ["string", "null"], maxLength: 20 } }, ["model"]) } }, async (req) => {
     if (!getUser(uid(req))?.owner) throw mis("Dit kan alleen de eigenaar van deze cloud", 403);
     kies(req.body.model); if (!req.body.model) stopLuisteren(); start();
     return { ok: true };

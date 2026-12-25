@@ -5,6 +5,7 @@ process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
+process.env.EIGEN_SPRAAK_MOTOR = path.resolve("test/helpers/nep-spraak.mjs");
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");

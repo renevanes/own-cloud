@@ -46,7 +46,7 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
   }
   function teken() {
     if (open && plek()) open = false;
-    kaart.hidden = !open; kaart.className = "ai-kaart"; if (open) kaart.innerHTML = uitleg();
+    kaart.hidden = !open; kaart.className = open ? "ai-kaart" : ""; if (open) kaart.innerHTML = uitleg();
     form.classList.toggle("luistert", !!nu); balk.hidden = !nu; veld.hidden = !!nu;
     mic.innerHTML = icoon(nu ? "sluit" : "microfoon"); mic.setAttribute("aria-label", nu ? "Niet versturen" : "Vraag inspreken");
     if (nu) balk.innerHTML = nu.fase === "luistert" ? `<span class="ai-golf" role="img" aria-label="Ik luister">${"<i></i>".repeat(BALKJES)}</span><time>0:00</time>` : `<span class="muted">${nu.fase === "start" ? "Microfoon aanzetten…" : "Even verstaan wat je zei…"}</span>`;

@@ -1,12 +1,12 @@
 /**
  * Praten met de assistent: je ingesproken vraag wordt op deze server tekst, met hetzelfde spraakprogramma en model als Gesprekken
  * uitschrijven (spraak/). Het geluid blijft in het geheugen, komt niet op schijf en gaat naar niemand anders. In de app kan de telefoon het
- * ook zelf (Spraak.java).
+ * ook zelf (AiSpraak.java).
  */
 import os from "node:os";
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
-import { object, string } from "../apiContract.js";
+import { object } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { kanHier, verstaVraag } from "../persoonlijk/uitschrijven/luisteraar.js";
 import { aanrader, gekozen, haalModel, kies, klaar, MODELLEN, modelPad, past, stand, stopOphalen } from "../persoonlijk/uitschrijven/model.js";
@@ -32,7 +32,7 @@ export const stopSpraak = stopOphalen;
 const bezig = new Set<number>(); let rij: Promise<unknown> = Promise.resolve();
 export function spraakRoutes(app: FastifyInstance, wijzigbaar: () => void) {
   // Alleen de eigenaar (apiContract.ts). Gesprekken uitschrijven gebruikt hetzelfde model.
-  app.put<{ Body: { model: string | null } }>("/api/assistent/spraakmodel", { schema: { body: object({ model: { anyOf: [string(20), { type: "null" }] } }, ["model"]) } }, async (req) => {
+  app.put<{ Body: { model: string | null } }>("/api/assistent/spraakmodel", { schema: { body: object({ model: { type: ["string", "null"], maxLength: 20 } }, ["model"]) } }, async (req) => {
     wijzigbaar(); kies(req.body.model); void spraakRonde();
     return { spraak: spraakStand(true) };
   });
@@ -49,7 +49,7 @@ export function spraakRoutes(app: FastifyInstance, wijzigbaar: () => void) {
     const beurt = rij.then(async () => {
       if (stop.signal.aborted) return "";
       if (geheugen().vrij < m.geheugen) await geefRuimte();
-      if (geheugen().vrij < m.geheugen) throw fail(503, "Je server heeft nu te weinig vrij geheugen om je te verstaan. Typ je vraag, of probeer het straks opnieuw.");
+      if (geheugen().vrij < m.geheugen) throw fail(507, "Je server heeft nu te weinig vrij geheugen om je te verstaan. Typ je vraag, of probeer het straks opnieuw.");
       return verstaVraag({ pcm, model: modelPad(m), taal: taalVan(req), signaal: stop.signal });
     });
     rij = beurt.catch(() => {});
