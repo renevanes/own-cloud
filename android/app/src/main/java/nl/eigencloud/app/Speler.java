@@ -39,7 +39,7 @@ import nl.eigencloud.core.Json;
  */
 public final class Speler extends Service {
     private static final String KANAAL = "speler";
-    private static final int ID = 20;
+    private static final int ID = 25;
     /** Zo lang blijft de bediening staan als je pauzeert; daarna mag Android de app weer opruimen. */
     private static final long NA_PAUZE = 10 * 60_000;
 
@@ -50,6 +50,7 @@ public final class Speler extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable klaar = this::stopSelf;
     private MediaSession sessie;
+    private Zweef zweef;
     private Bitmap hoes;
     private String hoesVan = "";
 
@@ -96,6 +97,8 @@ public final class Speler extends Service {
         });
         sessie.setSessionActivity(Notify.openApp(this, null, ID));
         sessie.setActive(true);
+        zweef = new Zweef(this, () -> { try { Notify.openApp(this, null, ID).send(); } catch (PendingIntent.CanceledException e) { /* dan niet */ } }, Speler::doe);
+        Zweef.luister(() -> main.post(this::zweven));
         IntentFilter f = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(los, f, RECEIVER_NOT_EXPORTED);
         else registerReceiver(los, f);
@@ -140,8 +143,14 @@ public final class Speler extends Service {
         b.setStyle(new Notification.MediaStyle().setMediaSession(sessie.getSessionToken()).setShowActionsInCompactView(live ? new int[]{0} : new int[]{0, 1, 2}));
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(ID, b.build());
+        zweven();
         main.removeCallbacks(klaar);
         if (!speelt) main.postDelayed(klaar, NA_PAUZE);
+    }
+
+    private void zweven() {
+        Map<String, Object> s = stand;
+        if (nu != this || s == null) zweef.weg(); else zweef.toon(Boolean.TRUE.equals(s.get("speelt")), hoes);
     }
 
     private PendingIntent knop(String wat) {
@@ -190,6 +199,8 @@ public final class Speler extends Service {
     @Override
     public void onDestroy() {
         nu = null;
+        Zweef.luister(null);
+        zweef.weg();
         main.removeCallbacks(klaar);
         unregisterReceiver(los);
         sessie.setActive(false);

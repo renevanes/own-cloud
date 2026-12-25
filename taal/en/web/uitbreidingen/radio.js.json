@@ -22,5 +22,8 @@
  "Adres van het geluid": "Address of the sound",
  "Uit je zenders gehaald.": "Removed from your stations.",
  "Staat bij je zenders.": "Added to your stations.",
- "radio:{0}": "radio:{0}"
+ "radio:{0}": "radio:{0}",
+ "Wekker": "Alarm",
+ "Pauzeren en terugspoelen, tot een uur": "Pause and rewind, up to an hour",
+ "Het geluid loopt dan via je cloud, en je toestel onthoudt het zolang je luistert.": "The audio then runs through your cloud, and your device remembers it while you listen."
 }

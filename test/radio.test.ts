@@ -48,3 +48,8 @@ test("zoeken, favorieten, volgorde en wat er nu speelt", async () => {
   assert.equal(ok(await call("GET", `/api/radio/${b.id}/nu`)).titel, "Doe Maar - Pa"); assert.equal(ok(await call("GET", `/api/radio/${c.id}/nu`)).titel, "");
   ok(await call("POST", "/api/radio", { naam: "Thuis", url: "https://192.168.1.1/" }), 400); ok(await call("POST", "/api/radio", { ...z, favoriet: false })); r = ok(await call("GET", "/api/radio")); assert.deepEqual([r.favorieten.length, r.laatst.length], [1, 2]);
 });
+test("de zender via je cloud: alleen geluid, en alleen je eigen zenders", async () => {
+  const zet = async (pad: string) => ok(await call("POST", "/api/radio", { naam: pad, url: `${basis}${pad}`, luister: true })).id, r = await call("GET", `/api/radio/${await zet("/zonder")}/stroom`);
+  assert.deepEqual([r.statusCode, r.headers["content-type"], r.headers["cache-control"], r.body], [200, "audio/mpeg", "no-store", "x"]);
+  ok(await call("GET", `/api/radio/${await zet("/geen-geluid")}/stroom`), 502); ok(await call("GET", `/api/radio/${await zet("/stuk")}/stroom`), 502); ok(await call("GET", "/api/radio/99999/stroom"), 404);
+});

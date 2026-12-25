@@ -40,3 +40,15 @@ test("een aflevering op je toestel speelt zonder verbinding, en uitloggen wist h
   await context.setOffline(false); await expect.poll(async () => (await stand(request))?.plek).toBeGreaterThan(3);
   await page.evaluate(() => document.querySelector<HTMLButtonElement>("#logout")!.click()); await expect(page.locator("#loginForm")).toBeVisible(); expect(await page.evaluate(() => caches.keys())).not.toContain("eigen-private-podcasts");
 });
+
+test("in slaap gevallen: wat daarna afliep kun je terugzetten; volume en het losse venster", async ({ page }) => {
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await page.addInitScript(() => { const A = window.Audio; (window as any).Audio = function () { return ((window as any).geluid = new A()); }; }); await page.reload();
+  await ga(page, "ontdekken"); await page.locator("[data-volg]").first().click(); await expect(page.locator(".pod-hier")).toHaveCount(1); await ga(page, ""); await page.locator("[data-speel]").click(); await page.locator(".speler-open").click();
+  await page.locator("[name=volume]").fill("50"); expect(await page.evaluate(() => (window as any).geluid.volume)).toBeCloseTo(0.25);
+  if (await page.locator('[data-doe="los"]').count()) { const p = page.context().waitForEvent("page"); await page.locator('[data-doe="los"]').click(); const v = await p; await expect.poll(() => v.locator(".hoes").evaluate((h) => h.getBoundingClientRect().width)).toBe(48); await expect(v.locator("b")).toContainText("Waarom de zee"); await v.locator('[data-doe="speel"]').click(); await expect(page.locator('#spelerBalk [data-doe="speel"]')).toHaveAttribute("aria-label", "Afspelen"); if (process.env.FOTO) await v.screenshot({ path: `${process.env.FOTO}/los.png` }); await v.locator('[data-doe="speel"]').click(); await v.close(); await page.locator(".speler-open").click(); }
+  await page.locator("[name=slaap]").selectOption("eind"); if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/pod-speler.png` }); await page.locator("[name=plek]").fill("60"); await expect(page.locator("#spelerDlg [data-plek]")).toHaveText(/^1:0\d$/);
+  // Zes minuten later, zonder dat je iets aanraakte, is hij afgelopen.
+  await page.evaluate(() => { const nu = Date.now; Date.now = () => nu() + 6 * 60_000; (window as any).geluid.currentTime = 88; }); await expect(page.locator("#spelerBalk")).toBeHidden({ timeout: 8000 });
+  await page.locator('[data-lijst="gemist"]').click(); await expect(page.locator("li", { has: page.locator("[data-terugzetten]") })).toContainText("Je was wakker tot 1:00"); if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/gemist.png` });
+  await page.locator("[data-terugzetten]").click(); await expect(page.locator('[data-lijst="gemist"]')).toHaveCount(0); await expect(page.locator('[data-lijst="verder"]')).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("[data-aflevering]")).toContainText("Waarom de zee"); expect(fouten).toEqual([]);
+});

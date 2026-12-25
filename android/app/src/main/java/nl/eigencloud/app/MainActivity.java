@@ -45,7 +45,7 @@ public final class MainActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
     /** Bij welke cloud een melding hoort ({@link Clouds}). */
     static final String EXTRA_CLOUD = "cloud";
-    private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
+    private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3, REQ_MELDING = 4;
 
     private WebView web;
     private WebView vel; // vasthouden tot het afdrukken klaar is
@@ -596,6 +596,25 @@ public final class MainActivity extends Scherm {
             try { sinds = Long.parseLong(String.valueOf(begin)); } catch (NumberFormatException e) { return; }
             long nu = System.currentTimeMillis();
             Stopwatch.zet(getApplicationContext(), sinds > nu - 172_800_000L && sinds <= nu + 60_000 ? sinds : 0, naam == null ? null : naam.substring(0, Math.min(200, naam.length())));
+        }
+
+        /** De radiowekkers op deze telefoon (RadioWekker.zet); geeft altijd de stand terug. */
+        @JavascriptInterface
+        public String wekkers(String doe) {
+            if (!trusted() || doe == null || doe.length() > 60_000) return "null";
+            android.content.Context c = getApplicationContext();
+            if (doe.startsWith("{") && !Notify.allowed(c)) main.post(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_MELDING)); // de knop Stoppen staat in de melding
+            try { return RadioWekker.zet(c, doe); }
+            catch (RuntimeException e) { Foutlogboek.draad(c, e); return "null"; }
+        }
+
+        /** De zwevende speler over andere apps: "" (kijken), "aan" of "uit". */
+        @JavascriptInterface
+        public String zweef(String doe) {
+            if (!trusted()) return "uit";
+            return Zweef.zet(getApplicationContext(), String.valueOf(doe), i -> main.post(() -> {
+                try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { event(Json.obj("type", "changed")); }
+            }));
         }
 
         /** Wat er speelt (web/shared/speler.js), als json; {} = niets meer. */

@@ -20,6 +20,7 @@ const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deel
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR], ["radio_zenders", "'radio'", EIGENAAR], ["nieuws_bronnen", "'nieuws'", EIGENAAR], ["nieuws_berichten", "'nieuws'", EIGENAAR], ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
+  ["podcast_gemist", "'podcasts'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["event_ruimtes", "'agenda'", "user_id FROM events WHERE id = {rij}.event_id"], ["agenda_volgen", "'agenda'", EIGENAAR],
