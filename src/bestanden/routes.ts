@@ -9,6 +9,7 @@ import { getUser } from "../users.js";
 import { sendFileRange } from "../photos/routes.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
+import { uitGroep } from "../groepen/delen.js";
 import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, TRASH_DAYS, uploadDir, viewType, type FileRow } from "./store.js";
 import { stuurMap } from "./zip.js";
 
@@ -57,7 +58,7 @@ export function bestandenRoutes(app: FastifyInstance) {
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get("/api/bestanden/gedeeld", async (req) => ({
-    items: sharedWith(uid(req), "accepted").map((f) => ({ ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", delen: f.share })),
+    items: sharedWith(uid(req), "accepted").map((f) => ({ ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", delen: uitGroep(f.share) ? null : f.share })),
     uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" })),
   }));
 
