@@ -24,6 +24,7 @@ import { taalVan } from "./taal/index.js";
 import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
+import { contactAccessSql } from "./contacten/boeken.js";
 import { fotosMet } from "./photos/inhoud/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
@@ -71,7 +72,7 @@ const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: s
 zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf) {
   // Alles op de kaart telt mee: elk nummer en mailadres, adres, bedrijf, groep en notitie.
   const w = perWoord("instr(kaarttekst(vcard), ?) OR instr(kaarttekst(vcard), kaalnummer(?))", woorden);
-  const r = bladzijde("id, name, email, phone, vcard", `FROM contacts WHERE user_id = ? AND ${w.sql}`, [me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
+  const r = bladzijde("id, name, email, phone, vcard", `FROM contacts c WHERE ${contactAccessSql("c")} AND ${w.sql}`, [me, me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((c) => {
     const sub = [c.email, c.phone].filter(Boolean).join(" · "), buiten = woorden.find((x) => !plat(`${c.name} ${sub}`).includes(x)), regel = buiten && kaartTekst(c.vcard).split("\n").find((l) => plat(l).includes(buiten) || plat(l).includes(kaalNummer(buiten)));
     return { id: c.id, titel: c.name, sub, ...(regel ? { tekst: regel.slice(0, 160) } : {}) };

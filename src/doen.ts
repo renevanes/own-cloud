@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
+import { gebruikOpen } from "./gebruik/index.js";
 import { previousHealth } from "./health.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
@@ -24,6 +25,7 @@ function alles(userId: number): Ding[] {
     if (fout) uit.push({ id: "cloud:fout", soort: "cloud", titel: fout === 1 ? "Er is één probleem met je cloud" : `Er zijn ${fout} problemen met je cloud`, uitleg: "Bij Gezondheid staat wat er is en wat je eraan doet.", naar: "gezondheid", weg: false });
     if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
   }
+  if (userId === OWNER_ID && gebruikOpen()) uit.push({ id: "cloud:gebruik", soort: "cloud", titel: "Kies waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", naar: "gebruik", weg: true });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: true });
   const over = openPunten(userId);

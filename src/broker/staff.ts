@@ -20,21 +20,26 @@ import { getBrand } from "./brand.js";
 // ───────── Rollen en rechten ─────────
 
 export const ROLES = ["eigenaar", "beheer", "support", "financien"] as const;
-export type Role = (typeof ROLES)[number];
+/** "wederverkoper" kies je niet bij Medewerkers: die hoort altijd bij een wederverkoper (wederverkoop/index.ts). */
+export type Role = (typeof ROLES)[number] | "wederverkoper";
 
-export const ROLE_LABELS: Record<Role, string> = { eigenaar: "Eigenaar", beheer: "Beheer", support: "Support", financien: "Financiën" };
+const isRol = (r: unknown) => (ROLES as readonly unknown[]).includes(r);
+
+export const ROLE_LABELS: Record<Role, string> = { eigenaar: "Eigenaar", beheer: "Beheer", support: "Support", financien: "Financiën", wederverkoper: "Wederverkoper" };
 
 export type Perm =
   | "customers.read" | "customers.act" | "costs" | "money" | "refund" | "offering" | "invites"
-  | "announcements.read" | "announcements" | "tickets" | "health" | "staff" | "brand" | "audit" | "adressen";
+  | "announcements.read" | "announcements" | "tickets" | "health" | "staff" | "brand" | "audit" | "adressen" | "wederverkoop" | "eigen";
 
-const ALL: Perm[] = ["customers.read", "customers.act", "costs", "money", "refund", "offering", "invites", "announcements.read", "announcements", "tickets", "health", "staff", "brand", "audit", "adressen"];
+const ALL: Perm[] = ["customers.read", "customers.act", "costs", "money", "refund", "offering", "invites", "announcements.read", "announcements", "tickets", "health", "staff", "brand", "audit", "adressen", "wederverkoop"];
 
 export const PERMISSIONS: Record<Role, Perm[]> = {
   eigenaar: ALL,
-  beheer: ["customers.read", "customers.act", "costs", "offering", "invites", "announcements.read", "announcements", "tickets", "health"],
+  beheer: ["customers.read", "customers.act", "costs", "offering", "invites", "announcements.read", "announcements", "tickets", "health", "wederverkoop"],
   support: ["customers.read", "announcements.read", "tickets", "health"],
-  financien: ["customers.read", "costs", "money", "refund", "announcements.read"],
+  financien: ["customers.read", "costs", "money", "refund", "announcements.read", "wederverkoop"],
+  // Alleen zijn eigen klanten, via eigen routes: geen enkel gewoon recht, zodat een nieuwe route nooit vanzelf openstaat.
+  wederverkoper: ["eigen"],
 };
 
 export const can = (role: Role, p: Perm) => PERMISSIONS[role]?.includes(p) ?? false;
@@ -69,14 +74,15 @@ export function audit(ctx: Ctx, who: StaffRow | null, action: string, target?: s
 
 export class StaffError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
-export function addStaff(ctx: Ctx, by: StaffRow | null, emailRaw: string, role: Role, name?: string | null) {
+export function addStaff(ctx: Ctx, by: StaffRow | null, emailRaw: string, role: Role, name?: string | null, wederverkoperId?: string) {
   const email = String(emailRaw ?? "").trim().toLowerCase();
   if (!EMAIL.test(email) || email.length > 254) throw new StaffError(400, "Vul een geldig e-mailadres in");
-  if (!ROLES.includes(role)) throw new StaffError(400, "Kies een rol: eigenaar, beheer, support of financien");
+  if (wederverkoperId ? role !== "wederverkoper" : !isRol(role)) throw new StaffError(400, "Kies een rol: eigenaar, beheer, support of financien");
   if (staffByEmail(ctx, email)) throw new StaffError(409, "Deze persoon is al medewerker");
   const id = crypto.randomBytes(6).toString("hex");
   ctx.db.prepare("INSERT INTO staff (id, email, name, role, invited_by, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(id, email, name ? String(name).trim().slice(0, 80) || null : null, role, by?.id ?? null, Date.now());
+  if (wederverkoperId) ctx.db.prepare("INSERT INTO wederverkoper_staff (staff_id, wederverkoper_id) VALUES (?, ?)").run(id, wederverkoperId);
   return getStaff(ctx, id)!;
 }
 
@@ -97,7 +103,8 @@ export function ensureOwner(ctx: Ctx, email: string, how: string) {
 export function setRole(ctx: Ctx, id: string, role: Role) {
   const s = getStaff(ctx, id);
   if (!s) throw new StaffError(404, "Deze medewerker bestaat niet");
-  if (!ROLES.includes(role)) throw new StaffError(400, "Kies een rol: eigenaar, beheer, support of financien");
+  if (s.role === "wederverkoper") throw new StaffError(409, "Deze medewerker hoort bij een wederverkoper. Verwijder hem daar eerst.");
+  if (!isRol(role)) throw new StaffError(400, "Kies een rol: eigenaar, beheer, support of financien");
   if (s.role === "eigenaar" && role !== "eigenaar" && ownerCount(ctx) <= 1) throw new StaffError(409, "Er moet altijd minstens één eigenaar zijn");
   ctx.db.prepare("UPDATE staff SET role = ? WHERE id = ?").run(role, id);
   return { before: s, after: getStaff(ctx, id)! };

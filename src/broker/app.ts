@@ -29,6 +29,7 @@ import { taalSchermen, taalVan } from "../taal/index.js";
 import { EIGEN_ROUTES, onthoudTaal, taalKlant } from "./taal.js";
 import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "./invoice.js";
 import { RateLimit, EMAIL, issueCode, checkCode } from "./codes.js";
+import { koppelViaCode } from "./wederverkoop/kern.js";
 import { getBrand, loadOfferingFromDb, publicBundle } from "./brand.js";
 import { registerStaffAuth, ensureOwner, issueOwnerTicket } from "./staff.js";
 import { registerAdmin, dienstOverzicht, lijstView } from "./admin.js";
@@ -392,6 +393,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const state = mode === "sub" && ctx.apis.adres ? { adres: "centraal" } : {};
     db.prepare("INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, input_enc, state, created_at, invite_code) VALUES (?, ?, ?, ?, ?, 'awaiting_payment', ?, ?, ?, ?, ?)")
       .run(id, c.id, bundle.id, domain, mode, bundle.monthly.value, ctx.secrets.seal({ registrant, authCode: authCode || undefined, transferCode: transferCode || undefined }, `input:${id}`), JSON.stringify(state), Date.now(), inviteCode);
+    koppelViaCode(db, id, inviteCode);
     initSteps(db, id, mode);
     try {
       let mcid = c.mollie_customer_id;

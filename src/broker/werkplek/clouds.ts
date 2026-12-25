@@ -127,12 +127,13 @@ function redenen(ctx: Ctx, o: OrderRow, h: HealthRow | undefined, x: { opslagPct
 }
 
 /** `prijs` rekent prijs en marge uit (admin.ts); null als deze medewerker geen kosten mag zien. */
-export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: string }; margin: string | null }) | null, now = Date.now()) {
+export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: string }; margin: string | null }) | null, now = Date.now(), alleen?: Set<string>) {
   const rows = ctx.db.prepare("SELECT o.*, c.email FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status IN ('paid','provisioning','ready','payment_problem','suspended') ORDER BY o.domain").all() as (OrderRow & { email: string })[];
+  const getoond = alleen ? rows.filter((o) => alleen.has(o.id)) : rows; // `nieuwste` kijkt wel naar alle clouds
   const health = new Map((ctx.db.prepare("SELECT * FROM health").all() as HealthRow[]).map((h) => [h.order_id, h]));
   let nieuwste: string | null = null;
   for (const o of rows) { const v = health.get(o.id)?.version; if (v && compareVersions(v, v) === 0 && (!nieuwste || (compareVersions(v, nieuwste) ?? 0) > 0)) nieuwste = v; }
-  const clouds = rows.map((o) => {
+  const clouds = getoond.map((o) => {
     const h = health.get(o.id), b = bundleOf(ctx, o.bundle), rijen = dagen(ctx, o.id, 30, now);
     const limiet = (b?.includes.storageGb ?? 0) * 1e9;
     const opslagPct = h?.storage_used_bytes != null && limiet ? Math.round((h.storage_used_bytes / limiet) * 100) : null;

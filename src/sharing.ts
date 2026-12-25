@@ -11,13 +11,14 @@ import { uitTeam } from "./taken/team.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { taalVoor } from "./taal/gebruiker.js";
 
-export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note";
-const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes" } as const;
+export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook";
+const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken" } as const;
 const PRULLENBAK: SharedKind[] = ["file", "note"];
 /** Zonder deze functie op elke server kan iets nieuws nog niet gedeeld worden. */
 const NODIG: Partial<Record<SharedKind, { functie: string; nog: string }>> = {
   file: { functie: "bestanden-delen-v1", nog: "Je servers worden nog bijgewerkt. Bestanden delen kan daarna." },
   tasklist: { functie: "lijstjes-delen-v1", nog: "Je servers worden nog bijgewerkt. Takenlijsten delen kan daarna." },
+  addressbook: { functie: "adresboeken-v1", nog: "Je servers worden nog bijgewerkt. Adresboeken delen kan daarna." },
   note: { functie: "lijstjes-delen-v1", nog: "Je servers worden nog bijgewerkt. Notities delen kan daarna." },
 };
 export function resourceOwner(kind: SharedKind, id: unknown): number | null {
@@ -81,7 +82,7 @@ export function withSharing<T extends { id: number; ownerId: number }>(kind: Sha
   return rows.map((r) => ({ ...r, shared: r.ownerId === userId && shared.has(r.id), ownerName: r.ownerId === userId ? null : getUser(r.ownerId)?.name ?? "Onbekend", shareId: r.ownerId === userId ? null : mine.get(r.id) ?? null }));
 }
 
-const WAT = { calendar: "een agenda", album: "een album", file: "een map of bestand", tasklist: "een takenlijst", note: "een notitie" } as const;
+const WAT = { calendar: "een agenda", album: "een album", file: "een map of bestand", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek" } as const;
 /** Hoe het heet; undefined als het er niet meer is. */
 function naam(kind: SharedKind, id: number): string | undefined {
   if (!TABLE[kind]) return undefined; // gedeeld door een nieuwere versie
