@@ -125,7 +125,7 @@ export function magDelen(wie: number, wat: string, naam: string) {
 }
 
 /** Sleutels, seintjes, apps en koppelingen sturen zelf gegevens naar buiten. Per keer vragen past daar niet bij: het mag, of het mag niet. */
-const NAAR_BUITEN = new Set(["/api/sleutels", "/api/seintjes", "/api/koppelingen", "/api/apps"]);
+const NAAR_BUITEN = new Set(["/api/sleutels", "/api/seintjes", "/api/koppelingen", "/api/apps", "/api/gasten", "/api/meekijken"]);
 export function installKindgrens(app: FastifyInstance) {
   app.addHook("preHandler", async (req) => {
     if (req.method !== "POST" || !NAAR_BUITEN.has(req.routeOptions.url ?? "")) return;

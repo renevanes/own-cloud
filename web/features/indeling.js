@@ -7,7 +7,7 @@ const KNOPPEN = [
   { id: "zoeken", naam: "Zoeken", icoon: "zoek" }, { id: "meldingen", naam: "Meldingen", icoon: "bel" }, { id: "vandaag", naam: "Vandaag", icoon: "zon" },
   { id: "mail", naam: "Mail", icoon: "mail" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "fotos", naam: "Foto's", icoon: "foto" },
   { id: "bestanden", naam: "Bestanden", icoon: "map" }, { id: "taken", naam: "Taken", icoon: "taken" }, { id: "notities", naam: "Notities", icoon: "notitie" },
-  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "thuis", naam: "Gezin", icoon: "huis", deel: "thuis" },
+  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "thuis", naam: "Gezin", icoon: "huis", deel: "thuis" }, { id: "werk", naam: "Werk", icoon: "bedrijf", deel: "werk" },
   { id: "nodes", naam: "Waar draai ik", icoon: "server" }, { id: "kluis", naam: "Kluis", icoon: "slot", adres: "/kluis/" },
 ];
 /** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
@@ -15,12 +15,12 @@ const BLOKKEN = [
   { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
   { id: "mail", naam: "Nieuwe mail", icoon: "mail" }, { id: "notities", naam: "Notities", icoon: "notitie" }, { id: "fotos", naam: "Nieuwste foto's", icoon: "foto" },
 ];
-const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten", "thuis"];
+const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten", "thuis", "werk"];
 /** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder. */
 const MAX_TELEFOON = 5;
 const STANDAARD = {
   telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
-  computer: KNOPPEN.map((k) => k.id).filter((id) => !["kluis", "nodes", "thuis"].includes(id)),
+  computer: KNOPPEN.map((k) => k.id).filter((id) => !["kluis", "nodes", "thuis", "werk"].includes(id)),
   vandaag: ["snel", "agenda", "taken", "mail"],
 };
 
@@ -45,9 +45,9 @@ export function createIndeling({ api, esc, me, section }, vandaag) {
     for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.push(x.id);
     return deel === "telefoon" ? aan.slice(0, MAX_TELEFOON) : aan;
   }
-  const start = () => (START.includes(bewaard.start) ? bewaard.start : "vandaag");
-  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers. */
-  const kan = (x) => x.id !== "nodes" || !knop("nodes").hidden;
+  const start = () => (START.includes(bewaard.start) && kan(KNOPPEN.find((k) => k.id === bewaard.start)) ? bewaard.start : "vandaag");
+  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers, en een onderdeel (src/gebruik) als het aan staat. */
+  const kan = (x) => (x.deel ? !!me()?.onderdelen?.includes(x.deel) : x.id !== "nodes" || !knop("nodes").hidden);
 
   function balkBij() {
     for (const k of balk.querySelectorAll("[data-tab^=deel-]")) if (!knoppen().some((x) => x.id === k.dataset.tab)) k.remove();
@@ -57,6 +57,7 @@ export function createIndeling({ api, esc, me, section }, vandaag) {
     }
     const aan = lijst(welke());
     for (const { id } of knoppen()) { knop(id).classList.remove("wide-only"); knop(id).classList.toggle("uit-balk", !aan.includes(id)); }
+    for (const k of KNOPPEN) if (k.deel) knop(k.id).hidden = !kan(k);
     for (const id of [...aan, "instellingen"]) balk.append(knop(id));
   }
   function zet(nieuw) { bewaard = nieuw ?? {}; balkBij(); }
@@ -89,7 +90,7 @@ export function createIndeling({ api, esc, me, section }, vandaag) {
 
   function toon() {
     if (root.hidden) return;
-    const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id));
+    const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id)).filter(kan);
     root.innerHTML = `<header class="sec-head"><h2>Indeling</h2><p class="muted">Sleep om te verplaatsen. Geldt overal waar je inlogt.</p></header>
       <h3>Knoppen in de balk</h3>
       <p class="muted">${deel === "telefoon" ? "Voor je telefoon. Je computer heeft een eigen balk." : "Voor je computer. Je telefoon heeft een eigen balk."} Wat je weghaalt, vind je onder Meer.</p>
@@ -146,7 +147,7 @@ export function createIndeling({ api, esc, me, section }, vandaag) {
     /** Wat uit de balk is gehaald en nergens anders te vinden zou zijn: dat laat Meer zien. Waar draai ik staat bij Mijn cloud. */
     onderMeer() {
       const aan = lijst(welke()), elders = phoneScreen() ? ["zoeken", "meldingen"] : [];
-      return knoppen().filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && k.id !== "nodes");
+      return knoppen().filter((k) => !aan.includes(k.id) && !elders.includes(k.id) && k.id !== "nodes" && kan(k));
     },
     vanVandaag() { fold.open = "Blokken op Vandaag"; },
   };

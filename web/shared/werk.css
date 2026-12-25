@@ -1,0 +1,57 @@
+/* Werk: klanten, uren en ritten (features/werk.js). */
+.werk-delen { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 999px; background: var(--sunk); }
+.werk-delen button { flex: 1; min-width: 0; min-height: 36px; padding: 6px 4px; border: 0; border-radius: 999px; background: none; font-size: 14px; justify-content: center; }
+.werk-delen button[aria-pressed="true"] { background: var(--panel); font-weight: 600; box-shadow: var(--shadow); }
+.werk-delen[hidden] { display: none; }
+.werk-klok { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.werk-klok.loopt { border-color: var(--accent); background: var(--accent-soft); }
+.werk-klok .grow { min-width: 0; display: grid; } .werk-klok small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.werk-klok b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.werk-tegels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.werk-tegel, .werk-doel { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: left; justify-items: start; justify-content: stretch; font-weight: 400; }
+.werk-tegel b { font-size: 20px; font-variant-numeric: tabular-nums; } .werk-tegel small { color: var(--muted); white-space: normal; }
+.werk-doel { gap: 8px; margin-bottom: 8px; justify-items: stretch; } .werk-doel progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.werk-getal { flex: none; font-variant-numeric: tabular-nums; }
+.werk-leeg { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; color: var(--muted); text-align: center; }
+.werk-zoek { display: flex; gap: 8px; margin-bottom: 6px; } .werk-zoek input { flex: 1; min-width: 0; } .werk-zoek select { width: auto; }
+.werk-acties { display: flex; gap: 8px; margin-bottom: 8px; } .werk-acties > * { flex: 1; min-width: 0; justify-content: center; background: var(--sunk); padding-inline: 6px; color: var(--text); }
+.werk-kort { margin: 0 0 12px; font-size: 14px; }
+.werk-meer { margin: 8px auto 0; display: flex; }
+.werk-week { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; text-align: center; } .werk-week .grow { display: grid; } .werk-week small { color: var(--muted); }
+.werk-uren .taak-kop { display: flex; justify-content: space-between; padding: 12px 4px 2px; border: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.werk-velden { list-style: none; margin: 0 0 14px; padding: 0; } .werk-veld { display: grid; gap: 2px; padding: 8px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .werk-veld small { color: var(--muted); }
+.werk-kies { list-style: none; margin: 0; padding: 0; } .werk-kies label { display: flex; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); } .werk-kies input { width: auto; } .werk-kies .grow { display: grid; min-width: 0; } .werk-kies small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.werk-tekst { white-space: pre-wrap; overflow-wrap: anywhere; } .werk-regels { max-height: 30vh; overflow: auto; padding: 10px 12px; border-radius: var(--radius-s); background: var(--sunk); font-size: 14px; }
+.werk-som { display: flex; justify-content: space-between; font-size: 18px; }
+.werk-staven { list-style: none; margin: 0; padding: 0; } .werk-staven li { display: grid; grid-template-columns: 40px 1fr 56px; align-items: center; gap: 8px; min-height: 26px; } .werk-staven span { display: flex; height: 10px; } .werk-staven i { background: var(--accent); } .werk-staven i.licht { background: var(--trail); } .werk-staven b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+#werkDlg .check { display: flex; align-items: center; gap: 10px; } #werkDlg .check input { width: auto; } #werkDlg [hidden] { display: none; } #werkDlg label small { color: var(--muted); }
+#werkDlg details { display: grid; gap: 12px; } #werkDlg summary { padding: 6px 0; cursor: pointer; } #werkDlg details > label, #werkDlg details > .row { margin-top: 10px; }
+#tab-werk a.btn, #werkDlg a.btn { color: var(--text); }
+/* Facturen (features/facturen.js). */
+.werk-tegel[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.factuur-stand { display: grid; gap: 2px; margin: 0 0 12px; } .factuur-stand b { font-size: 26px; font-variant-numeric: tabular-nums; } .factuur-stand span { color: var(--muted); } .factuur-stand.laat span { color: var(--danger); }
+.factuur-kop { margin-bottom: 10px; } .factuur-som { margin: 8px 4px 12px auto; max-width: 280px; font-variant-numeric: tabular-nums; } .factuur-som div { display: flex; justify-content: space-between; padding: 2px 0; } .factuur-som dt { color: var(--muted); } .factuur-som dd { margin: 0; } .factuur-som div:last-child { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-weight: 600; font-size: 17px; } .factuur-som div:last-child dt { color: inherit; }
+.factuur-mis b { font-weight: 500; white-space: normal; } .factuur-klaar { justify-content: flex-end; } .factuur-klaar .danger { margin-right: auto; }
+.factuur-logo { max-width: 200px; max-height: 80px; justify-self: start; }
+#tab-werk .werk-delen { overflow-x: auto; scrollbar-width: none; } #tab-werk .werk-delen button { flex: 1 0 auto; padding-inline: 8px; }
+#tab-werk div.file-row { display: flex; align-items: center; } .werk-leeg button svg { width: 18px; height: 18px; }
+@media (max-width: 700px) { #tab-werk #werkVak .werk-delen button { padding-inline: 5px; font-size: 13.5px; } #tab-werk #werkVak .werk-delen { gap: 0; } }
+/* Facturen van leveranciers (features/inkoop.js). */
+#inkoopForm { display: grid; gap: 12px; max-width: 560px; } #inkoopForm > * { margin: 0; } #inkoopForm details > label, #inkoopForm details > .row { margin-top: 10px; } #inkoopForm summary { padding: 6px 0; cursor: pointer; }
+.inkoop-kijk { width: 100%; justify-content: flex-start; } .inkoop-kijk .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 400; }
+.inkoop-let { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--sunk); font-size: 14px; } .inkoop-let svg { flex: none; width: 18px; height: 18px; } .inkoop-let.erg { background: color-mix(in srgb, var(--danger) 12%, var(--panel)); } .inkoop-let.erg svg { color: var(--danger); }
+.inkoop-naast { display: grid; grid-template-columns: minmax(300px, 1fr) 1.4fr; gap: 24px; align-items: start; } .inkoop-naast iframe { width: 100%; height: calc(100vh - 190px); min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+#tab-werk > :has(.inkoop-naast) { max-width: 1200px; }
+.werk-kant { max-width: 420px; } #tab-werk .note svg { width: 16px; height: 16px; vertical-align: -3px; }
+#werkDlg a.file-row { display: flex; align-items: center; color: var(--text); text-decoration: none; }
+/* Geld: te betalen, btw en bank (features/geld.js). */
+.geld-over { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; } .geld-over small { grid-column: 1; } .geld-over span { grid-column: 1; overflow-wrap: anywhere; } .geld-over button { grid-column: 2; grid-row: 1 / 3; }
+.geld-betaal { display: flex; gap: 16px; align-items: flex-start; } .geld-betaal ul { flex: 1; min-width: 0; margin: 0; } .geld-betaal figure { margin: 0; text-align: center; font-size: 12px; color: var(--muted); } .geld-betaal img { display: block; border-radius: var(--radius-s); background: #fff; }
+/* Op de telefoon zelf valt er niets te scannen: daar neem je de gegevens over. */
+@media (max-width: 700px) { .geld-betaal figure { display: none; } }
+.geld-btw { width: 100%; border-collapse: collapse; font-size: 14px; } .geld-btw th, .geld-btw td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; } .geld-btw thead th { color: var(--muted); font-size: 12px; } .geld-btw tbody th { font-weight: 600; } .geld-btw :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.geld-uitleg { margin: 10px 0; font-size: 14px; } .geld-uitleg summary { padding: 6px 0; cursor: pointer; } .geld-uitleg p { margin: 6px 0; color: var(--muted); }
+.geld-voorstel { display: flex; align-items: center; } .geld-voorstel .check { padding: 12px 4px 12px 8px; margin: 0; } .geld-voorstel .file-row { flex: 1; min-width: 0; }
+.weekstaat { width: 100%; border-collapse: collapse; table-layout: fixed; } .weekstaat th { font-weight: 600; text-align: left; padding: 8px 2px 4px; } .weekstaat th small { display: block; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .weekstaat thead th { text-align: center; font-weight: 500; font-size: 13px; padding: 2px; }
+.weekstaat td { padding: 0 2px; } .weekstaat input { width: 100%; min-width: 0; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; } .weekstaat tfoot td { text-align: center; padding-top: 10px; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; } .weekstaat-bij { align-items: end; margin-top: 12px; } .weekstaat-bij label { flex: 1; }
+.werk-getal small { display: block; font-weight: 400; color: var(--muted); }

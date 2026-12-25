@@ -1,0 +1,22 @@
+{
+  "Btw en herinneringen": "VAT and reminders",
+  "Bankafschriften en gedane btw-aangiften": "Bank statements and filed VAT returns",
+  "Een klant betaalt te laat": "A client pays late",
+  "Een factuur op tijd betalen": "Pay an invoice on time",
+  "Drie dagen voordat een factuur van een leverancier betaald moet zijn.": "Three days before a supplier invoice is due.",
+  "Btw-aangifte doen": "File your VAT return",
+  "In de maand na elk kwartaal, en nog eens vijf dagen voor het einde.": "In the month after each quarter, and again five days before the end.",
+  "Uren van vorige maand factureren": "Invoice last month's hours",
+  "Rond de achtste, want een factuur moet er voor de vijftiende zijn.": "Around the eighth, because an invoice must be sent before the fifteenth.",
+  "Nog niet betaald": "Not paid yet",
+  "Een factuur betalen": "Pay an invoice",
+  "De bedragen over kwartaal {0} staan klaar.": "The amounts for quarter {0} are ready.",
+  "Uren van vorige maand": "Last month's hours",
+  "Er staan nog uren open die op een factuur kunnen.": "There are open hours that can go on an invoice.",
+  "Je servers worden nog bijgewerkt. Je geld volgen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Tracking your money is available as soon as all data servers run the latest version.",
+  "Voor deze factuur is er geen QR-code": "There is no QR code for this invoice",
+  "Hier staan geen betalingen in die ik kan lezen. Download bij je bank een afschrift als CAMT.053 of MT940.": "There are no payments here that I can read. Download a statement as CAMT.053 or MT940 from your bank.",
+  "Deze betaling is al verwerkt": "This payment has already been processed",
+  "Deze betaling gaat de andere kant op": "This payment goes the other way",
+  "Een week na de dag waarop je factuur betaald moest zijn.": "A week after the day your invoice was due."
+}

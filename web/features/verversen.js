@@ -4,7 +4,7 @@ const ELKE = 10_000, EVEN = 2_000;
 /** Per scherm: van welke onderdelen het iets laat zien (src/stand.ts). Verandert daar iets, dan haalt het scherm het opnieuw op. */
 const SCHERMEN = {
   vandaag: ["mail", "agenda", "taken", "notities", "fotos"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
-  taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"],
+  taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"], werk: ["werk", "agenda", "taken", "mail"],
   deel: ["podcasts", "radio", "nieuws", "ereader", "spotify"], // de uitbreiding die open staat
 };
 const DEEL = { contacten: "contacts", deel: "uitbreidingen" }; // het onderdeel heet anders dan het scherm

@@ -89,6 +89,8 @@ export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: bool
   })();
 }
 
+/** Voor een scherm dat zo heet als zijn onderdeel: bestaat het onderdeel, en staat het voor diegene uit? */
+export const staatUit = (id: string, userId?: number) => onderdelen.has(id) && !onderdeelAan(id, userId);
 /** Valt er iets te kiezen, en koos de eigenaar nog niet? */
 export const gebruikOpen = () => alleOnderdelen().some((o) => !o.pakket) && gebruik() === null;
 export const onderdelenAan = (userId?: number) => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId));

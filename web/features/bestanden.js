@@ -270,12 +270,14 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
-  const scannen = createScannen({ esc, map: () => st.map, klaar({ naam }) {
+  let elders = null; // een ander onderdeel vroeg om een scan in zijn eigen map
+  const scannen = createScannen({ esc, map: () => elders?.map ?? st.map, klaar({ naam }) {
+    if (elders) return elders.klaar();
     busy.hidden = false; busy.innerHTML = `<span class="grow">${esc(naam)} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; }; const dit = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === dit) busy.hidden = true; }, 10_000);
     load();
   } });
-  $("#filesScan").onclick = scannen.open;
+  $("#filesScan").onclick = () => { elders = null; scannen.open(); };
   $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
   $("#filesTrash").onclick = () => go("prullenbak");
   $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : null));
@@ -299,7 +301,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
     return load();
   }
-  return { show, view, ververs: load };
+  return { show, view, ververs: load, scan(map, klaar) { elders = { map, klaar }; scannen.open(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

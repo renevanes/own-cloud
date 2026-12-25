@@ -19,7 +19,7 @@ function maak() {
   }
   // Een onderdeel tekent zijn kopje soms pas later, en in een map of de prullenbak verandert het.
   const kijker = new MutationObserver(bij);
-  for (const el of [instellingen, $("#tab-deel"), $("#filesTitle"), $("#notesTitle"), $("#thuisTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
+  for (const el of [instellingen, $("#tab-deel"), $("#filesTitle"), $("#notesTitle"), $("#thuisTitel"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
 
   return { open(naam) { tab = naam; bij(); } };
 }

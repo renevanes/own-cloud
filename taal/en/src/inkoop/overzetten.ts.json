@@ -1,0 +1,13 @@
+{
+  "Facturen die je uit René Tools verhuist": "Invoices you are moving from René Tools",
+  "Dit is niet de lijst uit Tools. Kies het bestand dossier.csv.": "This is not the list from Tools. Choose the file dossier.csv.",
+  "Categorie": "Categorie",
+  "Uiterste betaaldatum": "Uiterste betaaldatum",
+  "Bron": "Source",
+  "Betaalwijze": "Betaalwijze",
+  "Soort in Tools: {0}": "Category in Tools: {0}",
+  "Factuur uit Tools.pdf": "Invoice from Tools.pdf",
+  "Je servers worden nog bijgewerkt. Verhuizen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can move invoices once all data servers run the latest version.",
+  "In deze lijst staan geen facturen.": "There are no invoices in this list.",
+  "In deze lijst staan te veel facturen.": "There are too many invoices in this list."
+}

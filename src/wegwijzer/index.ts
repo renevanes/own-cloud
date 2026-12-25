@@ -15,7 +15,7 @@ import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
 import { heeftRecht } from "../rollen/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
-import { alleOnderdelen, onderdelenAan } from "../gebruik/index.js";
+import { alleOnderdelen, onderdelenAan, staatUit } from "../gebruik/index.js";
 import { HULP, ZELFDE } from "./hulp.js";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web");
@@ -159,7 +159,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 
 // ───────── Zoeken ─────────
 
-const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app);
+const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */
 const STOP = new Set(`de het een en of maar dus dat die dit deze er hier daar is zijn ben wordt worden heb hebben heeft ik je jij jouw u uw mij mijn me we wij ons onze ze zij hij
   wat wie waar wanneer welke hoe waarom kan kun kunt kunnen moet moeten mag wil willen zal zou ga gaat gaan doe doet doen staat staan in op aan uit van voor met naar bij om over tot door te als dan ook nog al wel niet geen iets alles

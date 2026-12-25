@@ -1,0 +1,16 @@
+{
+  "Websites van leveranciers": "Supplier websites",
+  "Facturen ophalen lukt niet": "Getting invoices does not work",
+  "Als je zelf moet inloggen bij de website van een leverancier.": "When you need to sign in to a supplier's website yourself.",
+  "toon meer|meer tonen|meer facturen|meer laden|laad meer|oudere facturen|alle facturen|bekijk meer|show more|load more": "toon meer|meer tonen|meer facturen|meer laden|laad meer|oudere facturen|alle facturen|bekijk meer|show more|load more",
+  "Dit adres klopt niet. Vul het in zoals het in de browser staat.": "This address is not right. Enter it as shown in the browser.",
+  "Alleen een veilig adres kan, dat begint met https.": "Only a secure address works, starting with https.",
+  "Op dit adres heeft iedereen een eigen website. Vul het volledige adres in.": "Everyone has their own website at this address. Enter the full address.",
+  "De tekst op de knop klopt niet. Zet woorden naast elkaar met een streepje ertussen: factuur|download": "The words on the button are not right. Put words next to each other with a bar in between: factuur|download",
+  "Deze website staat er niet meer": "This website is no longer here",
+  "Je servers worden nog bijgewerkt. Facturen ophalen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Getting invoices works once all data servers run the latest version.",
+  "Je hebt al 50 websites. Haal er eerst een weg.": "You already have 50 websites. Remove one first.",
+  "Vul in van wie de website is.": "Enter whose website it is.",
+  "Er kwam geen bestand mee.": "No file was sent.",
+  "Dit is geen pdf.": "This is not a PDF."
+}

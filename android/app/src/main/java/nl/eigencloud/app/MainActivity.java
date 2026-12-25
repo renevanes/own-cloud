@@ -574,6 +574,36 @@ public final class MainActivity extends Scherm {
             });
         }
 
+        /** Van welke websites van leveranciers deze telefoon je gegevens heeft, en wat er nu loopt ({@link FactuurRun}). */
+        @JavascriptInterface
+        public String websites() {
+            if (!trusted()) return "null";
+            FactuurRun r = FactuurRun.LOPEND.get();
+            return Json.stringify(Json.obj("bekend", FactuurSites.bekend(MainActivity.this), "bezig", r == null ? null : Json.obj("id", r.id, "stand", r.stand())));
+        }
+
+        /** Het venster voor je gebruikersnaam en wachtwoord. De pagina krijgt ze niet te zien, alleen dat het klaar is. */
+        @JavascriptInterface
+        public void websiteGegevens(String id, String naam, String domeinen) {
+            if (!trusted() || id == null) return;
+            java.util.List<String> d = new java.util.ArrayList<>();
+            for (Object x : Json.listAt(Json.parse(domeinen))) d.add(String.valueOf(x));
+            main.post(() -> FactuurSites.vraag(MainActivity.this, id, String.valueOf(naam), d, () -> event(Json.obj("type", "website", "id", id))));
+        }
+
+        @JavascriptInterface
+        public void websiteVergeet(String id) { if (trusted()) FactuurSites.vergeet(MainActivity.this, id); }
+
+        /** Nu ophalen: op de achtergrond, of met de website in beeld. */
+        @JavascriptInterface
+        public void websiteOphalen(String id, boolean meekijken) {
+            if (!trusted() || id == null) return;
+            main.post(() -> {
+                if (meekijken) startActivity(new Intent(MainActivity.this, FactuurActivity.class).putExtra(FactuurActivity.EXTRA_ID, id));
+                else FactuurJob.nu(getApplicationContext(), id);
+            });
+        }
+
         /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */
         @JavascriptInterface
         public void printHtml(String titel, String html) {
@@ -869,6 +899,7 @@ public final class MainActivity extends Scherm {
                 Herinneringen.forget(MainActivity.this);
                 Meldingen.forget(MainActivity.this);
                 Widgets.forget(MainActivity.this);
+                FactuurSites.vergeetAlles(MainActivity.this);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;

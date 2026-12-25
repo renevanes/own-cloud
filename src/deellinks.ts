@@ -7,7 +7,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -21,6 +21,10 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       (r) => `/api/bestanden/${r.van}/ontvangen/${r.id}`),
     ...(db.prepare("SELECT p.id, p.titel, (SELECT COUNT(*) FROM boekingen b WHERE b.pagina_id=p.id AND b.afgezegd IS NULL AND b.eind>?) AS aantal FROM boekingspaginas p WHERE p.user_id=? AND p.aan=1 ORDER BY p.gemaakt").all(nu, me) as { id: string; titel: string; aantal: number }[])
       .map((p) => ({ soort: "boeken" as const, naam: p.titel, tot: null, aantal: p.aantal, slot: false, weg: `/api/boeken/${p.id}` })),
+    ...(db.prepare("SELECT id, nummer, geldig_tot FROM offertes WHERE user_id=? AND status='open' AND token IS NOT NULL AND geldig_tot>=? ORDER BY geldig_tot").all(me, new Date(nu).toISOString().slice(0, 10)) as { id: string; nummer: string; geldig_tot: string }[])
+      .map((o) => ({ soort: "offerte" as const, naam: o.nummer, tot: Date.parse(`${o.geldig_tot}T23:59:59Z`), aantal: 0, slot: false, weg: `/api/offertes/${o.id}/link` })),
+    ...(db.prepare("SELECT u.id, u.gemaakt, k.naam FROM urenbriefjes u JOIN klanten k ON k.id = u.klant_id WHERE u.user_id=? AND u.status='open' AND u.token IS NOT NULL AND u.gemaakt>? ORDER BY u.gemaakt DESC").all(me, nu - 60 * 864e5) as { id: string; naam: string; gemaakt: number }[])
+      .map((u) => ({ soort: "uren" as const, naam: u.naam, tot: u.gemaakt + 60 * 864e5, aantal: 0, slot: false, weg: `/api/briefjes/${u.id}` })),
   ];
 }
 

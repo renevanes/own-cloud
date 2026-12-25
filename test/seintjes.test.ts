@@ -89,3 +89,10 @@ test("een programma meldt zich zelf aan, alleen voor wat het mag zien, en stopt 
   const ander = maakSleutel(1, "Ander", ["webhooks:write"], null); await call("DELETE", `/api/v1/webhooks/${h.id}`, undefined, 404, ander.token);
   trekIn(1, k.id); await call("POST", "/api/contacts", { name: "Bram" }); assert.deepEqual(await ronde(), []); assert.equal(db.prepare("SELECT COUNT(*) FROM seintjes").pluck().get(), 0);
 });
+
+test("uren en klanten geven ook een seintje", async () => {
+  await call("PUT", "/api/gebruik", { soort: "zelfstandige" }); const s = await call("POST", "/api/seintjes", { naam: "Boekhouding", adres: `${basis}/haak`, soorten: ["client.created", "time_entry.created", "time_entry.updated", "time_entry.deleted"] }); wat();
+  const k = await call("POST", "/api/klanten", { naam: "Bakker" }), u = await call("POST", "/api/uren", { dag: "2027-03-01", minuten: 60, klant: k.id }); assert.deepEqual((await ronde()).sort(), [`client.created:${k.id}`, `time_entry.created:${u.id}`]);
+  await call("PATCH", `/api/uren/${u.id}`, { minuten: 90 }); assert.deepEqual(await ronde(), [`time_entry.updated:${u.id}`]); await call("DELETE", `/api/uren/${u.id}`); assert.deepEqual(await ronde(), [`time_entry.deleted:${u.id}`]);
+  await call("DELETE", `/api/seintjes/${s.id ?? (await call("GET", "/api/seintjes")).seintjes[0].id}`);
+});
