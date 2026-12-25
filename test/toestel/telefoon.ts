@@ -37,8 +37,8 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 60_000): Pr
 }
 type Node = { text: string; x: number; y: number };
 function screen(): Node[] {
-  // Loopt er een teller op het scherm, dan lukt dit niet altijd. Het vorige scherm mag dan niet voor het nieuwe doorgaan.
-  const xml = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true");
+  // Loopt er een teller op het scherm of valt uiautomator zelf om, dan lukt dit niet altijd; de korte vorm lukt dan soms wel. Het vorige scherm mag dan niet voor het nieuwe doorgaan.
+  const xml = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; [ -s /sdcard/ui.xml ] || uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true");
   return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
     const at = (k: string) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? "";
     const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(at("bounds"))!.slice(1).map(Number);
