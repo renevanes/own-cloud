@@ -1,11 +1,12 @@
 {
- "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. This works as soon as all data servers run the newest version.",
- "Je kunt hooguit {0} extra postvakken hebben": "You can have at most {0} extra mailboxes",
- "Kies minstens één persoon voor dit postvak": "Choose at least one person for this mailbox",
- "Kies mensen met een account in deze cloud": "Choose people with an account in this cloud",
- "Dit postvak bestaat niet meer": "This mailbox no longer exists",
- "Geef het postvak een naam": "Give the mailbox a name",
- "Het adres moet eindigen op @{0}": "The address must end with @{0}",
- "Typ ter bevestiging het adres {0}": "Type the address {0} to confirm",
- "Er wordt nog mail uit {0} naar dit postvak gekopieerd. Haal dat eerst weg bij Andere mail kopiëren of Gmail.": "Mail from {0} is still being copied to this mailbox. First remove that under Copy other mail or Gmail."
+  "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. This works as soon as all data servers run the newest version.",
+  "Je kunt hooguit {0} extra postvakken hebben": "You can have at most {0} extra mailboxes",
+  "Kies minstens één persoon voor dit postvak": "Choose at least one person for this mailbox",
+  "Kies mensen met een account in deze cloud": "Choose people with an account in this cloud",
+  "Dit postvak bestaat niet meer": "This mailbox no longer exists",
+  "Geef het postvak een naam": "Give the mailbox a name",
+  "Het adres moet eindigen op @{0}": "The address must end with @{0}",
+  "Typ ter bevestiging het adres {0}": "Type the address {0} to confirm",
+  "Er wordt nog mail uit {0} naar dit postvak gekopieerd. Haal dat eerst weg bij Andere mail kopiëren of Gmail.": "Mail from {0} is still being copied to this mailbox. First remove that under Copy other mail or Gmail.",
+  "Dit postvak hoort bij een groep. Je regelt het bij Groepen.": "This mailbox belongs to a group. You manage it at Groups."
 }

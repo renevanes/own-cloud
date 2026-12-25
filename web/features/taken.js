@@ -190,10 +190,10 @@ export function createTaken({ api, esc, me, changed, gezin }) {
 
   /** Een lijst van een ander: van wie, wat je mag, en ermee stoppen. */
   function anderLijst(l) {
-    const recht = l.schrijven ? "Jullie kunnen hier allebei taken in zetten, wijzigen en afvinken." : "Je mag hier alleen kijken.";
-    dialog.className = "dlg"; dialog.innerHTML = `<form><h3>${esc(l.naam)}</h3><p>Deze lijst is van ${esc(l.eigenaar)}.</p><p class="muted">${recht}</p><ul class="files-acts"><li><button type="button" class="meer-row danger" data-stop>${icoon("sluit")}<span class="grow">Niet meer met mij delen</span></button></li></ul><p class="error" role="alert"></p>
+    const recht = l.schrijven ? "Jullie kunnen hier samen taken in zetten, wijzigen en afvinken." : "Je mag hier alleen kijken.";
+    dialog.className = "dlg"; dialog.innerHTML = `<form><h3>${esc(l.naam)}</h3><p>Deze lijst is van ${esc(l.eigenaar)}.</p><p class="muted">${recht}</p>${l.deling ? `<ul class="files-acts"><li><button type="button" class="meer-row danger" data-stop>${icoon("sluit")}<span class="grow">Niet meer met mij delen</span></button></li></ul>` : ""}<p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="primary" data-close>Sluiten</button></div></form>`;
-    $("[data-stop]", dialog).onclick = async () => { try { await api(`/api/sharing/${l.deling}`, { method: "DELETE" }); dialog.close(); kies.value = "alles"; st.page = 0; await after(); } catch (err) { $(".error", dialog).textContent = err.message; } };
+    if (l.deling) $("[data-stop]", dialog).onclick = async () => { try { await api(`/api/sharing/${l.deling}`, { method: "DELETE" }); dialog.close(); kies.value = "alles"; st.page = 0; await after(); } catch (err) { $(".error", dialog).textContent = err.message; } };
     dialog.showModal();
   }
 

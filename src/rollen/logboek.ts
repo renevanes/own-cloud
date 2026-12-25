@@ -10,6 +10,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { persoon } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { delingVan } from "../groepen/delen.js";
 import { findLogin, getUser } from "../users.js";
 import { rollenDicht } from "./index.js";
 
@@ -35,13 +36,19 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
   "DELETE /api/postvakken/:id": weg("postvak-weg"),
-  "POST /api/sharing": { doe: (req) => ({ soort: "deelt", over: findLogin(String(body(req).member))?.id, detail: body(req).kind }) },
+  "POST /api/groepen": { doe: (_r, a) => ({ soort: "groep-bij", over: a().id }) },
+  "PATCH /api/groepen/:id": { doe: (req) => (body(req).leden ? { soort: "groep-leden", over: id(req) } : null) },
+  "DELETE /api/groepen/:id": weg("groep-weg"),
+  "POST /api/sharing": { doe: (req) => { const met = String(body(req).member); return { soort: "deelt", over: met.startsWith("groep:") ? Number(met.slice(6)) : findLogin(met)?.id, detail: body(req).kind }; } },
   "POST /api/sharing/:id/respond": {
     voor: (req) => db.prepare("SELECT kind, owner_id FROM resource_shares WHERE id=?").get((req.params as { id: string }).id),
     doe: (req, _a, s) => (body(req).accept && s ? { soort: "doet-mee", over: s.owner_id, detail: s.kind } : null),
   },
   "DELETE /api/sharing/:id": {
-    voor: (req) => db.prepare("SELECT kind, owner_id, member_id FROM resource_shares WHERE id=?").get((req.params as { id: string }).id),
+    voor: (req) => {
+      const share = (req.params as { id: string }).id, d = delingVan(share);
+      return d ? { kind: d.kind, owner_id: d.owner_id, member_id: d.groep_id } : db.prepare("SELECT kind, owner_id, member_id FROM resource_shares WHERE id=?").get(share);
+    },
     doe: (req, _a, s) => s && { soort: "deelt-niet", over: s.owner_id === persoon(req) ? s.member_id : s.owner_id, detail: s.kind },
   },
   "POST /api/bestanden/:id/links": vast("link-bij", "file"), "DELETE /api/bestanden/:id/links/:link": vast("link-weg", "file"),
@@ -85,10 +92,10 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "nabestaande-vraagt", "nabestaande-binnen", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg"],
   inloggen: [],
-  weg: ["persoon-weg", "postvak-weg", "weg"],
+  weg: ["persoon-weg", "postvak-weg", "groep-weg", "weg"],
 };
 /** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
 const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg"];

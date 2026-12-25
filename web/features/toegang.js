@@ -27,11 +27,12 @@ export function createToegang({ api, esc, me, section }) {
   const intrek = (d, soort, id, naam) => (d.beheer ? `<button type="button" class="ghost danger" data-soort="${esc(soort)}" data-weg="${esc(id)}" aria-label="${esc(naam)}: intrekken">Intrekken</button>` : "");
   function persoon(p) {
     const rol = p.eigenaar ? "Eigenaar" : ROL[p.rol][0], stand = { invited: "uitgenodigd", disabled: "uitgeschakeld" }[p.status];
-    return rij(p.naam, [p.tot ? `${rol} tot en met ${dag(p.tot)}` : rol, stand, p.postvakken.length && `ook in postvak ${p.postvakken.join(", ")}`].filter(Boolean).join(" · "));
+    return rij(p.naam, [p.tot ? `${rol} tot en met ${dag(p.tot)}` : rol, stand, p.postvakken.length && `ook in postvak ${p.postvakken.join(", ")}`, p.groepen.length && `in groep ${p.groepen.join(", ")}`].filter(Boolean).join(" · "));
   }
   function teken(d, tekst = "") {
     wie.innerHTML = `<h2>Wie heeft toegang</h2><p class="muted">Je ziet hier dat er iets gedeeld wordt, niet wat erin staat.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       <h3 data-state="${d.mensen.length}">Mensen</h3><ul class="feature-list">${d.mensen.map(persoon).join("")}</ul>${d.beheer ? '<p class="muted">Een rol geef je bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>' : ""}
+      ${d.groepen.length ? `<h3 data-state="${d.groepen.length}">Groepen</h3><ul class="feature-list">${d.groepen.map((g) => rij(g.naam, [g.leden.join(", "), g.heeft.length && `samen: ${g.heeft.map(wat).join(", ")}`, g.adres && "eigen postvak"].filter(Boolean).join(" · "))).join("")}</ul>` : ""}
       <h3 data-state="${d.delen.length}">Met elkaar gedeeld</h3>${d.delen.length ? `<ul class="feature-list">${d.delen.map((s) => { const zin = `${s.van} deelt ${wat(s.soort)} met ${s.met}`; return rij(zin, s.open ? "nog niet aangenomen" : s.wijzigen ? "mag wijzigen" : "alleen bekijken", intrek(d, "delen", s.id, zin)); }).join("")}</ul>` : "<p>Niemand deelt iets met een ander.</p>"}
       <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}
       <h3 data-state="${d.sleutels.length}">Programma's met een sleutel</h3>${d.sleutels.length ? `<ul class="feature-list">${d.sleutels.map((s) => { const zin = `${s.naam}, van ${s.van}`; return rij(zin, [kort(s.rechten), s.tot && `tot en met ${dag(s.tot)}`].filter(Boolean).join(" · "), intrek(d, "sleutels", s.id, zin)); }).join("")}</ul>` : '<p class="muted">Geen enkel programma heeft een sleutel.</p>'}
@@ -64,6 +65,9 @@ export function createToegang({ api, esc, me, section }) {
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;
       case "postvak-weg": return `${a} verwijderde postvak ${r.detail || b}`;
+      case "groep-bij": return `${a} maakte de groep ${b}`;
+      case "groep-leden": return `${a} wijzigde wie in de groep ${b} zit`;
+      case "groep-weg": return `${a} verwijderde de groep ${r.detail || b}`;
       case "deelt": return `${a} deelt ${w} met ${b}`;
       case "doet-mee": return `${a} doet mee met ${w} van ${b}`;
       case "deelt-niet": return `${a} deelt ${w} niet meer met ${b}`;
