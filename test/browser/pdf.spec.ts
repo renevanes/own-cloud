@@ -1,0 +1,77 @@
+import { test, expect, type Page } from "@playwright/test";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const fouten: string[] = []; let kop: { authorization: string }, stukken: Buffer;
+const lib = () => import(pathToFileURL(path.resolve("web/pdf/pdf-lib.min.mjs")).href);
+async function proef(woorden: string[]) {
+  const { PDFDocument, StandardFonts } = await lib(), doc = await PDFDocument.create(), letter = await doc.embedFont(StandardFonts.Helvetica);
+  for (const w of woorden) doc.addPage([420, 595]).drawText(w, { x: 40, y: 500, size: 30, font: letter }); return Buffer.from(await doc.save());
+}
+const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/pdf-${naam}.png` }); };
+/** De tekst per bladzijde van een bestand in de cloud. */
+async function lees(page: Page, id: number) {
+  return page.evaluate(async (id) => {
+    const lib = await import("/pdf/pdf.min.mjs" as any); lib.GlobalWorkerOptions.workerSrc = "/pdf/worker.js"; const bytes = await (await fetch(`/api/bestanden/${id}/bewerken`, { cache: "no-store" })).arrayBuffer();
+    const doc = await lib.getDocument({ data: bytes, useWasm: false }).promise, uit: string[] = [];
+    for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); uit.push(`${p.rotate}:${(await p.getTextContent()).items.map((t: any) => t.str).join(" ").trim()}`); } return uit;
+  }, id);
+}
+const items = async (page: Page) => (await (await page.request.get("/api/bestanden", { headers: kop })).json()).items as { id: number; naam: string }[];
+
+test.beforeEach(async ({ page, request }) => {
+  fouten.length = 0; page.on("pageerror", (e) => fouten.push(e.message));
+  kop = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }; stukken = await proef(["EEN", "TWEE", "DRIE"]);
+  expect((await request.put("/api/uitbreidingen/pdf", { headers: kop, data: { aan: true } })).ok()).toBeTruthy();
+  await request.post("/api/bestanden/upload", { headers: kop, multipart: { file: { name: "Stukken.pdf", mimeType: "application/pdf", buffer: stukken } } });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+});
+test.afterEach(() => expect(fouten).toEqual([]));
+const deel = (page: Page) => page.locator('.deel[data-deel="pdf"]'), blad = (page: Page, i: number) => deel(page).locator(`.pb-blad[data-i="${i}"]`), knop = (page: Page, naam: string) => deel(page).getByRole("button", { name: naam });
+
+test("vanuit Bestanden: verplaatsen, draaien, weghalen, foto erbij en opslaan als nieuwe versie", async ({ page }) => {
+  await page.goto("/#bestanden"); await page.locator("#fileList [data-more]").click(); await page.locator('.files-dlg [data-act="pdf"]').click();
+  await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(3); await expect(page.locator("#schermTitel")).toHaveText("Stukken.pdf"); await expect(knop(page, "Opslaan")).toBeHidden(); await foto(page, "bladen");
+  await blad(page, 2).click(); await knop(page, "Naar voren").click(); await knop(page, "Naar voren").click(); await expect(blad(page, 0)).toHaveAttribute("aria-pressed", "true"); await knop(page, "Draaien").click(); await foto(page, "gekozen"); await knop(page, "Klaar").click();
+  await blad(page, 2).click(); await knop(page, "Weghalen").click(); await expect(deel(page).locator(".pb-blad")).toHaveCount(2); await knop(page, "Ongedaan maken").click(); await expect(deel(page).locator(".pb-blad")).toHaveCount(3);
+  await blad(page, 2).click(); await knop(page, "Weghalen").click();
+  const beeld = await page.screenshot({ type: "jpeg" }); await deel(page).locator(".pb-bestand").setInputFiles({ name: "bon.jpg", mimeType: "image/jpeg", buffer: beeld }); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(3);
+  await knop(page, "Opslaan").click(); await foto(page, "opslaan"); await page.locator("dialog[open] [data-over]").click(); await expect(deel(page).locator(".pb-stand")).toHaveText("Opgeslagen.");
+  const [f] = await items(page); expect(await items(page)).toHaveLength(1); expect(await lees(page, f.id)).toEqual(["90:DRIE", "0:EEN", "0:"]);
+});
+
+test("tekst, datum en handtekening op een bladzijde, en het blijft te zoeken", async ({ page }) => {
+  const [f] = await items(page); await page.goto(`/#deel/pdf/${f.id}`); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(3);
+  await blad(page, 1).click(); await knop(page, "Schrijven").click(); const dlg = page.locator("#pdfSchrijfDlg"); await expect(dlg.locator(".pb-vel canvas")).toBeVisible();
+  await dlg.getByRole("button", { name: "Tekst" }).click(); await page.locator("dialog[open] textarea").fill("Akkoord"); await page.locator("dialog[open]:has(textarea) .primary").click();
+  const ding = dlg.locator(".pb-ding").first(), was = (await ding.boundingBox())!; await page.mouse.move(was.x + 10, was.y + 5); await page.mouse.down(); await page.mouse.move(was.x + 10, was.y + 65, { steps: 4 }); await page.mouse.up(); expect((await ding.boundingBox())!.y - was.y).toBeCloseTo(60, -1);
+  await dlg.locator(".pb-maat select").selectOption("24"); expect((await ding.boundingBox())!.height).toBeGreaterThan(was.height * 1.7);
+  await dlg.getByRole("button", { name: "Datum" }).click(); await dlg.getByRole("button", { name: "Handtekening" }).click();
+  const c = (await page.locator(".pb-teken canvas").boundingBox())!; await page.mouse.move(c.x + 40, c.y + 120); await page.mouse.down(); for (let i = 1; i < 12; i++) await page.mouse.move(c.x + 40 + i * 18, c.y + 100 + (i % 2) * 50, { steps: 3 }); await page.mouse.up(); await foto(page, "handtekening"); await page.locator(".pb-teken .primary").click();
+  await expect(dlg.locator(".pb-ding")).toHaveCount(3); await expect(dlg.locator(".pb-ding img")).toBeVisible(); await foto(page, "schrijven");
+  await dlg.getByRole("button", { name: "Klaar" }).click(); await expect(dlg).toBeHidden(); await expect(blad(page, 1).locator("svg")).toBeVisible();
+  await knop(page, "Opslaan").click(); await page.locator("dialog[open] [data-over]").click(); await expect(deel(page).locator(".pb-stand")).toHaveText("Opgeslagen.");
+  const r = await lees(page, f.id); expect(r[0]).toBe("0:EEN"); expect(r[1]).toMatch(/TWEE.*Akkoord.*20\d\d/);
+  await blad(page, 1).click(); await knop(page, "Schrijven").click(); await expect(dlg.locator(".pb-vel canvas")).toBeVisible(); await foto(page, "resultaat"); await page.goBack(); await expect(dlg).toBeHidden(); await expect(deel(page)).toBeVisible();
+});
+
+test("zwart maken haalt de tekst echt weg en laat het origineel staan", async ({ page }) => {
+  const [f] = await items(page); await page.goto(`/#deel/pdf/${f.id}`); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(3);
+  await blad(page, 1).click(); await knop(page, "Schrijven").click(); const dlg = page.locator("#pdfSchrijfDlg"); await expect(dlg.locator(".pb-vel canvas")).toBeVisible();
+  await dlg.getByRole("button", { name: "Zwart maken" }).click(); const v = (await dlg.locator(".pb-vel").boundingBox())!;
+  await page.mouse.move(v.x + v.width * .05, v.y + v.height * .08); await page.mouse.down(); await page.mouse.move(v.x + v.width * .5, v.y + v.height * .2, { steps: 5 }); await page.mouse.up(); await expect(dlg.locator(".pb-ding.zwart")).toBeVisible(); await foto(page, "zwart");
+  await dlg.getByRole("button", { name: "Klaar" }).click(); await knop(page, "Opslaan").click(); await expect(page.locator("dialog[open]")).toContainText("echt weg"); await page.locator("dialog[open] .primary").click();
+  await expect(page.locator("#schermTitel")).toHaveText("Stukken (zwart gemaakt).pdf"); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(3);
+  const lijst = await items(page), nieuw = lijst.find((x) => x.naam.includes("zwart"))!; expect(lijst).toHaveLength(2);
+  expect(await lees(page, nieuw.id)).toEqual(["0:EEN", "0:", "0:DRIE"]); expect(await lees(page, f.id)).toEqual(["0:EEN", "0:TWEE", "0:DRIE"]);
+});
+
+test("zelf beginnen met bestanden van dit toestel, een reeks kiezen en apart opslaan", async ({ page }) => {
+  await page.goto("/#deel/pdf"); await expect(deel(page).locator(".file-row")).toContainText("Stukken.pdf"); await foto(page, "begin");
+  await deel(page).locator(".pb-bestand").setInputFiles([{ name: "A.pdf", mimeType: "application/pdf", buffer: stukken }, { name: "kapot.pdf", mimeType: "application/pdf", buffer: Buffer.from("niets") }]);
+  await expect(deel(page).locator(".pb-blad")).toHaveCount(3); await expect(deel(page).locator(".pb-stand")).toContainText("kapot.pdf");
+  await knop(page, "Bladzijden kiezen").click(); await page.locator("dialog[open] input").fill("2-"); await page.locator("dialog[open] .primary").click(); await expect(deel(page).locator('[aria-pressed="true"]')).toHaveCount(2);
+  await knop(page, "Apart opslaan").click(); await page.locator("dialog[open] .primary").click(); await expect(deel(page).locator(".pb-stand")).toContainText("staat bij Bestanden");
+  const nieuw = (await items(page)).find((x) => x.naam === "A (deel).pdf")!; expect(await lees(page, nieuw.id)).toEqual(["0:TWEE", "0:DRIE"]);
+});
