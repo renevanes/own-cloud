@@ -40,8 +40,8 @@
 .team-balk .error:empty { display: none; }
 
 /* Samen plannen (web/features/samenplannen.js). */
-.samen-balk { display: flex; flex-wrap: wrap; gap: 8px; }
-.samen-balk[hidden] { display: none; }
+.samen-balk, .video-balk { display: flex; flex-wrap: wrap; gap: 8px; }
+.samen-balk[hidden], .video-balk[hidden] { display: none; }
 .samen-balk button { min-width: 0; }
 .samen-balk button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .samen-wie button, .samen-tab button { min-height: 40px; }
@@ -81,3 +81,5 @@
 .gast h2 { margin: 0; font-size: 18px; }
 .gast #gastInhoud > .row { align-items: center; margin: 12px 0; }
 #gastDlg .copyline + .row { margin-top: 16px; }
+.video-balk p { margin: 0; align-self: center; }
+.settings-sec[data-sec=klaarzetten] label.check { padding: 8px 0; }
