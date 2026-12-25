@@ -31,7 +31,7 @@ export interface NodeInfo { version: string; updater: boolean; result: UpdateRes
  * "overstap" = kent adminOverride bij het wekken (overstappen naar een andere aanbieder).
  * Oudere servers melden geen features.
  */
-export const FEATURES = ["podcasts-v1", "radio-v1", "users", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "taken-samen-v1", "adresboeken-v1"];
+export const FEATURES = ["podcasts-v1", "radio-v1", "nieuws-v1", "ereader-v1", "users", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "taken-samen-v1", "adresboeken-v1"];
 export interface UpdateResult { id: string; version: string; ok: boolean; rolledBack: boolean; saved?: boolean; error: string | null; at: number }
 export type UpdateMode = "auto" | "melden" | "uit";
 

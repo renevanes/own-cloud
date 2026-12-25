@@ -22,7 +22,7 @@ export const speler = (kit) => (enig ??= maak(kit));
 function maak({ melding }) {
   document.head.append(el('<link rel="stylesheet" href="/shared/speler.css">'));
   const audio = new Audio(), telefoon = window.EigenPhone, media = navigator.mediaSession, luisteraars = new Set(); audio.preload = "auto";
-  let nu = null, wil = false, reserve = false, bewaardOp = 0, toegestaan = new Set(), slaap = null, spoel = { terug: 15, vooruit: 30 }, beurt = 0, gemeld = "", pogingen = 0;
+  let nu = null, wil = false, reserve = false, bewaardOp = 0, toegestaan = new Set(), slaap = null, spoel = { terug: 15, vooruit: 30 }, beurt = 0, gemeld = "", pogingen = 0, elders = false;
   const balk = el(`<div id="spelerBalk" role="region" aria-label="Speler" hidden><progress max="1" value="0" aria-hidden="true"></progress>
     <button type="button" class="speler-open" aria-label="Speler openen"></button>
     <button type="button" class="ghost icoonknop" data-doe="speel" aria-label="Afspelen"></button><button type="button" class="ghost icoonknop" data-doe="dicht" aria-label="Speler sluiten">${icoon("sluit")}</button></div>`);
@@ -94,7 +94,7 @@ function maak({ melding }) {
     dicht: () => stop(), volgende: () => volgende(),
   };
   async function start() {
-    const mij = beurt; wil = true; knoppen(); roep(); systeem();
+    const mij = beurt; dispatchEvent(new CustomEvent("geluid", { detail: "speler" })); wil = true; knoppen(); roep(); systeem();
     try { await audio.play(); pogingen = 0; }
     catch (e) { if (mij !== beurt || e.name === "AbortError") return; if (e.name === "NotAllowedError") { wil = false; knoppen(); roep(); systeem(); } /* de rest loopt via het error-event */ }
   }
@@ -179,14 +179,16 @@ function maak({ melding }) {
       const d = duur(); try { if (nu && !nu.live && d) media.setPositionState({ duration: d, position: Math.min(plek(), d), playbackRate: audio.playbackRate }); else media.setPositionState(); } catch { /* nog geen lengte */ }
     }
     // De app zet hiermee een melding met knoppen neer en houdt het geluid aan met het scherm uit.
-    if (typeof telefoon?.speler === "function") {
+    if (typeof telefoon?.speler === "function" && !elders) {
       const s = JSON.stringify(nu ? { titel: nu.titel, sub: nu.sub, beeld: nu.beeld ?? "", speelt: wil, live: !!nu.live, plek: Math.round(plek() * 1000), duur: Math.round(duur() * 1000), snelheid: audio.playbackRate, ...spoel } : {});
       if (s !== gemeld) telefoon.speler(gemeld = s);
     }
   }
+  // Begint er iets anders (voorlezen, shared/voorlezen.js), dan stopt dit even en zijn de knoppen op de telefoon van dat andere.
+  addEventListener("geluid", (e) => { elders = e.detail !== "speler"; gemeld = ""; if (elders && wil) pauze(); });
   const actie = { play: verder, pause: pauze, stop, seekbackward: handel.terug, seekforward: handel.vooruit, previoustrack: handel.terug, nexttrack: handel.vooruit, seekto: (d) => naar(d.seekTime, true) };
   for (const [naam, doe] of Object.entries(actie)) try { media?.setActionHandler(naam, doe); } catch { /* kent deze browser niet */ }
-  addEventListener("eigenphone", ({ detail: d }) => { if (d?.type !== "speler" || !nu) return; if (d.doe === "naar") naar(d.plek / 1000, true); else ({ speel: () => wil || verder(), pauze: () => wil && pauze(), stop, terug: handel.terug, vooruit: handel.vooruit })[d.doe]?.(); });
+  addEventListener("eigenphone", ({ detail: d }) => { if (d?.type !== "speler" || !nu || elders) return; if (d.doe === "naar") naar(d.plek / 1000, true); else ({ speel: () => wil || verder(), pauze: () => wil && pauze(), stop, terug: handel.terug, vooruit: handel.vooruit })[d.doe]?.(); });
 
   return {
     speel, stop, open, nu: () => nu, speelt: (sleutel) => !!nu && wil && (!sleutel || nu.sleutel === sleutel), wissel: (sleutel) => nu?.sleutel === sleutel && (handel.speel(), true),

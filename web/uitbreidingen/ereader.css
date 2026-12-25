@@ -1,0 +1,25 @@
+/* De boekenkast */
+.boek-kop { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 12px; } .boek-kop input { flex: 1; min-width: 0; } .boek-kop button { flex: none; }
+.boek-tegels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
+.boek-tegel { position: relative; min-width: 0; } .boek-tegel > button:first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; padding: 0; text-align: left; font-weight: 400; background: none; justify-items: stretch; }
+.boek-tegel :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .boek-tegel b { font-size: 14px; font-weight: 600; margin-top: 5px; padding-right: 26px; } .boek-tegel small { color: var(--muted); font-size: 13px; }
+.boek-kaft { display: grid; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--accent-soft); color: var(--accent); box-shadow: var(--shadow); } .boek-kaft img { width: 100%; height: 100%; object-fit: cover; min-height: 0; } .boek-kaft i { align-self: center; padding: 10px; text-align: center; font: 600 14px/1.3 Georgia, serif; overflow: hidden; white-space: normal; }
+.boek-tegel .boek-meer { position: absolute; right: -6px; bottom: 2px; width: 34px; min-height: 40px; }
+.boek-acties { display: grid; gap: 6px; } .boek-acties button { justify-content: flex-start; }
+/* Het open boek */
+.boek { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; --papier: var(--bg); --inkt: var(--text); background: var(--papier); color: var(--inkt); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.boek[data-kleur=wit] { --papier: #fff; --inkt: #1a1a1a; } .boek[data-kleur=sepia] { --papier: #f4ecd9; --inkt: #433422; } .boek[data-kleur=nacht] { --papier: #111; --inkt: #b9b9b9; }
+.boek-balk { display: flex; align-items: center; gap: 2px; padding: 4px 6px; color: var(--inkt); min-height: 52px; } .boek-balk button { color: inherit; } .boek-balk b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; min-width: 0; } .boek-balk label { min-width: 0; margin: 0; } .boek-balk input { width: 100%; padding: 0; accent-color: var(--accent); } .boek-balk small { min-width: 86px; text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; opacity: .75; } .boek-balk [aria-pressed=true] .ic { fill: var(--accent); color: var(--accent); }
+.boek.vol .boek-balk > * { visibility: hidden; } .boek.vol footer.boek-balk small { visibility: visible; margin-left: auto; }
+.boek-vak { overflow: clip; margin: 4px clamp(20px, 6vw, 72px); outline: none; min-width: 0; touch-action: pan-y pinch-zoom; width: auto; }
+@media (min-width: 1200px) { .boek-vak { margin-inline: max(72px, calc(50vw - 560px)); } }
+.boek-tekst { height: 100%; column-fill: auto; font-size: var(--letter); line-height: var(--regel); font-family: Georgia, "Noto Serif", "Times New Roman", serif; overflow-wrap: break-word; hyphens: auto; user-select: text; -webkit-user-select: text; }
+.boek[data-letter=sans] .boek-tekst { font-family: inherit; }
+.boek-tekst p { margin: 0 0 .7em; orphans: 2; widows: 2; } .boek-tekst :is(h1, h2, h3, h4, h5, h6) { margin: .8em 0 .5em; font-size: 1.25em; line-height: 1.25; break-after: avoid; break-inside: avoid; font-family: inherit; color: inherit; } .boek-tekst h1 { font-size: 1.5em; }
+.boek-tekst img { max-width: 100%; max-height: calc(var(--hoog) - 2em); object-fit: contain; break-inside: avoid; display: block; margin: 0 auto .6em; } .boek-tekst p img { display: inline-block; margin: 0; vertical-align: middle; }
+.boek-tekst a { color: inherit; text-decoration: underline; text-underline-offset: 3px; } .boek-tekst blockquote { margin: 0 0 .7em 1.2em; } .boek-tekst pre { white-space: pre-wrap; } .boek-tekst table { max-width: 100%; border-collapse: collapse; } .boek-tekst :is(td, th) { padding: 3px 8px 3px 0; text-align: left; vertical-align: top; }
+::highlight(boek-merk) { background: #ffd54a88; } ::highlight(boek-zin) { background: #58b8a055; } ::highlight(boek-vond) { background: #ff9f4377; }
+.boek-kies { position: absolute; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom)); translate: -50%; display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--panel); color: var(--text); box-shadow: 0 6px 24px #0005; } .boek-kies[hidden] { display: none; } .boek-kies button { font-size: 14px; padding: 0 12px; }
+.boek-inhoud [aria-current] b { color: var(--accent); font-weight: 700; } .boek-vond { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .boek-citaat { font-style: italic; }
+.leest #aiZweef { display: none; }
+@media (max-width: 900px) { .boek-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }

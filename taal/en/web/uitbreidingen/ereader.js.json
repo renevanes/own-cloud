@@ -1,0 +1,20 @@
+{
+ "Boeken": "Books",
+ "Uitgelezen": "Finished",
+ "Nog niet begonnen": "Not started yet",
+ "Boek toevoegen": "Add a book",
+ "Zet hier je eigen boeken neer (epub). Ze komen in Bestanden, in de map Boeken.": "Put your own books here (epub). They go into Files, in the folder Boeken.",
+ "Zoeken in je boeken": "Search your books",
+ "Geen verbinding. Dit zijn de boeken op dit toestel.": "No connection. These are the books on this device.",
+ "Het boek gaat open…": "Opening the book…",
+ "Het boek kon niet worden opgehaald.": "The book couldn't be fetched.",
+ "Alleen boeken in epub kunnen hier open.": "Only epub books can be opened here.",
+ "Toevoegen…": "Adding…",
+ "Uploaden lukte niet.": "Uploading didn't work.",
+ "Het boek staat erbij.": "The book has been added.",
+ "{0} boeken staan erbij.": "{0} books have been added.",
+ "Van dit toestel halen": "Remove from this device",
+ "Op dit toestel bewaren": "Keep on this device",
+ "Dit boek kun je nu ook zonder internet lezen.": "You can now read this book without internet too.",
+ "Het boek staat in de prullenbak van Bestanden.": "The book is in the bin of Files."
+}
