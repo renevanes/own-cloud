@@ -25,8 +25,8 @@ public final class AiSpraak {
 
     private AiSpraak() { }
 
-    /** Hoeveel van zijn venster van 30 seconden het model bekijkt; 0 = alles. Gelijk aan venster in luisteraar.ts. */
-    public static int venster(double seconden) { return seconden > 20 ? 0 : Math.max(512, (int) Math.ceil(seconden * 50) + 256); }
+    /** Hoeveel van zijn venster van 30 seconden het model bekijkt; 0 = alles, en dat krijgt het kleinste model altijd. Gelijk aan venster in luisteraar.ts. */
+    public static int venster(double seconden, long modelGrootte) { return seconden > 20 || modelGrootte < 100_000_000L ? 0 : Math.max(512, (int) Math.ceil(seconden * 50) + 256); }
 
     /** De kop van een wav-bestand: 16.000 metingen per seconde, 16 bits, mono. */
     static byte[] kop(int bytes) {
@@ -50,7 +50,8 @@ public final class AiSpraak {
     public static String versta(File programma, File thuis, File model, byte[] pcm, String taal, int kernen) throws IOException {
         double seconden = pcm.length / (HZ * 2.0);
         List<String> cmd = new ArrayList<>(Arrays.asList(programma.getPath(), "-m", model.getPath(), "-f", "-", "-l", taal, "-t", String.valueOf(kernen), "-mc", "0", "-np", "-nt", "-otxt"));
-        if (venster(seconden) > 0) cmd.addAll(Arrays.asList("-ac", String.valueOf(venster(seconden))));
+        int deel = venster(seconden, model.length());
+        if (deel > 0) cmd.addAll(Arrays.asList("-ac", String.valueOf(deel)));
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
         pb.environment().put("HOME", thuis.getPath());
         Process p = pb.start();

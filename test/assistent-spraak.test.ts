@@ -50,7 +50,8 @@ test("het model wordt opgehaald en gecontroleerd; daarna wordt een vraag tekst e
     const voor = bestanden(tmp).sort();
     const r = await spreek(vraag); assert.equal(r.statusCode, 200, r.body); assert.equal(r.json().tekst, "Wat is de code van de wifi in het vakantiehuis?");
     const met = JSON.parse(fs.readFileSync(log, "utf8")); fs.rmSync(log);
-    assert.deepEqual(met, { taal: "nl", venster: venster(vraag.length / 32_000), bytes: vraag.length });
+    assert.deepEqual(met, { taal: "nl", venster: 0, bytes: vraag.length }); // het kleinste model bekijkt altijd alles
+    assert.deepEqual([venster(3, 190e6), venster(10, 190e6), venster(25, 190e6), venster(3, 60e6)], [512, 756, 0, 0]);
     assert.deepEqual(bestanden(tmp).sort(), voor); // het geluid stond nergens op schijf
     assert.equal(JSON.stringify(db.prepare("SELECT * FROM settings").all()).includes("vakantiehuis"), false);
     assert.equal((await spreek(vraag, lid)).json().tekst, "Wat is de code van de wifi in het vakantiehuis?");
