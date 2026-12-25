@@ -18,7 +18,7 @@ const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
-  ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR], ["radio_zenders", "'radio'", EIGENAAR],
+  ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR], ["radio_zenders", "'radio'", EIGENAAR], ["nieuws_bronnen", "'nieuws'", EIGENAAR], ["nieuws_berichten", "'nieuws'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["agenda_volgen", "'agenda'", EIGENAAR],
@@ -31,7 +31,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["podcasts", "radio", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
+const ONDERDELEN = ["podcasts", "radio", "nieuws", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 
