@@ -1233,6 +1233,7 @@ function initUsers() {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });
       } else if (b.dataset.act === "quota") return features.resources.quota(u, usersData.defaultLimit, loadUsers);
       else if (b.dataset.act === "rol") return features.toegang.rol(u, loadUsers);
+      else if (b.dataset.act === "vertrek") return await features.vertrek.vraag(u, loadUsers);
       else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
     } catch (err) { alert(err.message); }
@@ -1284,6 +1285,7 @@ async function loadUsers() {
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
         <button class="ghost" data-act="rol" data-id="${u.id}">Rol</button>
         <button class="ghost" data-act="quota" data-id="${u.id}">Opslag instellen</button>
+        <button class="ghost" data-act="vertrek" data-id="${u.id}">Overdragen en sluiten</button>
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>
       <span class="meta"><span${u.limit && u.storage.total >= u.limit * .9 ? ' class="warn-text"' : ""}>In gebruik: ${fmtBytes(u.storage.total)}${u.limit ? ` van ${fmtBytes(u.limit)}` : ""}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");

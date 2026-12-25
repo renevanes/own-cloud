@@ -36,6 +36,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   const ALS = {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, uitbreidbaar: () => !!me()?.uitbreidbaar, browser: () => !phone,
     groep: () => !!me()?.groepen?.length,
+    vertrek: () => !!me()?.vertrek,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */

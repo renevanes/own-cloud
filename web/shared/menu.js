@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), vertrek (gevraagd om over te dragen), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -27,6 +27,7 @@ export const MENU = {
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "sleutel", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok", als: ["lid", "logboek"], ook: true },
+    { sec: "vertrek", naam: "Je account overdragen", sub: "Wat er naar een ander gaat als je weggaat", icoon: "wissel", als: ["lid", "vertrek"] },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   voorkeuren: { naam: "Instellingen", onder: "meer", uitleg: "Zoek je iets van Mail, Agenda of Foto's? Tik daar op het tandwiel.", regels: [

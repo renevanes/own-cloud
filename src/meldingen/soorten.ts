@@ -53,6 +53,7 @@ registreerSoort({ id: "taken.herinnering", onderdeel: "taken", naam: "Herinnerin
 registreerSoort({ id: "fotos.toen", onderdeel: "fotos", naam: "Op deze dag", uitleg: "Foto's die je in een eerder jaar op deze dag maakte.", opties: ["tijd"], standaard: { telefoon: false, computer: false, lijst: false, belang: "stil", tijd: "10:00" } });
 registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map, bestand, takenlijst of notitie." });
 registreerSoort({ id: "delen.groep", onderdeel: "delen", naam: "Je zit in een nieuwe groep", uitleg: "Iemand zette je in een groep, zoals je gezin of je team." });
+registreerSoort({ id: "delen.overdracht", onderdeel: "delen", naam: "Je kreeg de gegevens van een ander", uitleg: "Van iemand die uit de cloud wegging." });
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
 registreerSoort({ id: "delen.ingetrokken", onderdeel: "delen", naam: "De eigenaar stopte iets wat jij deelt", uitleg: "Een link of iets wat je met een ander deelde." });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });
@@ -60,6 +61,7 @@ registreerSoort({ id: "delen.ontvangen", onderdeel: "delen", naam: "Iemand stuur
 registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt." });
 registreerSoort({ id: "cloud.storing", onderdeel: "cloud", naam: "Je cloud is of was niet bereikbaar", uitleg: "Je telefoon merkt zelf dat je cloud langer dan een half uur niet te bereiken is. Werkt hij weer, dan lees je hoe lang het duurde.", eigenaar: true });
 registreerSoort({ id: "veilig.nieuw", onderdeel: "cloud", naam: "Bericht over je beveiliging", uitleg: "Er is ingelogd op een nieuw apparaat of een nieuwe plek, of je beveiliging is gewijzigd. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true } });
+registreerSoort({ id: "cloud.vertrek", onderdeel: "cloud", naam: "Een account wordt gesloten en overgedragen", uitleg: "Een vraag over jouw gegevens, of het antwoord van een ander.", standaard: { belang: "dringend", altijd: true } });
 registreerSoort({ id: "kosten.budget", onderdeel: "cloud", naam: "Je budget is bijna op", uitleg: "Of je komt erboven. Hooguit één keer per maand." });
 registreerSoort({ id: "kosten.tegoed", onderdeel: "cloud", naam: "Tegoed bij een aanbieder raakt op", uitleg: "Op tijd aanvullen voorkomt dat je servers uitgaan.", standaard: { belang: "dringend" }, eigenaar: true });
 registreerSoort({ id: "cloud.opslag", onderdeel: "cloud", naam: "Je opslag raakt vol", uitleg: "Als je meer dan 90 procent van je ruimte gebruikt." });

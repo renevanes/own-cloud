@@ -83,5 +83,7 @@
   "een app": "an app",
   "Apps": "Apps",
   "{0} voegde app {1} toe": "{0} added app {1}",
-  "{0} haalde app {1} weg": "{0} removed app {1}"
+  "{0} haalde app {1} weg": "{0} removed app {1}",
+  "{0} vroeg {1} om gegevens over te dragen": "{0} asked {1} to hand over data",
+  "{0} sloot het account van {1} en droeg de gegevens over aan {2}": "{0} closed the account of {1} and handed the data over to {2}"
 }

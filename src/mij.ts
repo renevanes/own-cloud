@@ -3,7 +3,9 @@
  * niet dezelfde regel wijzigt als een ander.
  */
 import { groepenVan } from "./groepen/index.js";
+import { vertrekGevraagd } from "./vertrek/index.js";
 
 export const overMij = (id: number) => ({
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
+  ...(vertrekGevraagd(id) ? { vertrek: true } : {}),
 });

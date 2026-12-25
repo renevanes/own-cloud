@@ -26,13 +26,17 @@ export function registreerVertrek(v: Vertrek) {
   aangemeld.set(v.id, v);
 }
 export const vertrekDelen = () => [...aangemeld.values()];
+/** Loopt er een vraag om de gegevens van deze persoon over te dragen (overdracht.ts)? */
+export const vertrekGevraagd = (userId: number) => !!db.prepare("SELECT 1 FROM vertrek WHERE user_id=?").get(userId);
+/** Wat naar een ander kan. */
+export const overdraagbaar = () => vertrekDelen().filter((v) => !v.eigen && (v.tabellen?.length || v.overdragen));
 
 const elk = (v: Vertrek, sql: (tabel: string) => string, ...waarden: unknown[]) => { for (const t of v.tabellen ?? []) (db.prepare(sql(t)) as Database.Statement).run(...waarden); };
 /** Aanroepen binnen een transactie. */
 export function wisAangemeld(userId: number) {
   for (const v of aangemeld.values()) { v.wissen?.(userId); elk(v, (t) => `DELETE FROM ${t} WHERE user_id = ?`, userId); }
 }
-/** Aanroepen binnen een transactie. Wat alleen persoonlijk is, blijft staan tot het gewist wordt. */
-export function draagOver(van: number, naar: number) {
-  for (const v of aangemeld.values()) if (!v.eigen) { v.overdragen?.(van, naar); elk(v, (t) => `UPDATE ${t} SET user_id = ? WHERE user_id = ?`, naar, van); }
+/** Aanroepen binnen een transactie. Wat alleen persoonlijk is, blijft staan tot het gewist wordt. `delen`: alleen deze onderdelen. */
+export function draagOver(van: number, naar: number, delen?: Set<string>) {
+  for (const v of overdraagbaar()) if (!delen || delen.has(v.id)) { v.overdragen?.(van, naar); elk(v, (t) => `UPDATE ${t} SET user_id = ? WHERE user_id = ?`, naar, van); }
 }
