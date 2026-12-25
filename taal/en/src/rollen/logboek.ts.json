@@ -63,5 +63,7 @@
  "Noodhulp goedgevonden": "Emergency help approved",
  "Noodhulp vanzelf geopend": "Emergency help opened automatically",
  "Noodhulp gestopt": "Emergency help stopped",
- "Noodhulp deed iets": "Emergency helper did something"
+ "Noodhulp deed iets": "Emergency helper did something",
+ "Koppeling toegevoegd": "Connection added",
+ "Koppeling weggehaald": "Connection removed"
 }

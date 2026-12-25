@@ -143,5 +143,11 @@
  "{0} stopte de noodhulp": "{0} stopped the emergency help",
  "iets herstellen": "repair something",
  "{0} liet als noodhulp {1}": "{0}, as emergency helper, had the system {1}",
- "aangewezen als noodhulp": "chosen as emergency helper"
+ "aangewezen als noodhulp": "chosen as emergency helper",
+ "een koppeling met een dienst": "a connection with a service",
+ "voor iedereen in je cloud": "for everyone in your cloud",
+ "werkt niet meer": "no longer works",
+ "Koppelingen met diensten": "Connections with services",
+ "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt.": "Revoke this connection? The key is erased and everything that uses it stops.",
+ "{0} haalde de koppeling met {1} weg": "{0} removed the connection with {1}"
 }

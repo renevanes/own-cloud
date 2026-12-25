@@ -2,15 +2,16 @@
 
 *English below.*
 
-Er zijn drie manieren om iets te maken dat met iemands Eigen Cloud werkt. Kies de lichtste die past.
+Er zijn vier manieren om iets te maken dat met iemands Eigen Cloud werkt. Kies de lichtste die past.
 
 | Je wilt | Gebruik | Waar draait jouw code |
 | --- | --- | --- |
 | Een extra scherm in de cloud | Een **app** (één HTML-bestand) | In een afgesloten venster bij de gebruiker |
 | Een eigen programma of site dat bij gegevens kan | Een **sleutel** en het koppelvlak `/api/v1` | Bij jou |
 | Iets doen zodra er iets verandert | Een **seintje** (webhook) | Bij jou |
+| Een dienst van buiten laten kiezen, zoals een betaaldienst of boekhoudpakket | Een **koppeling** in de cloud zelf | In Eigen Cloud, na een pull request |
 
-Code van een ander draait nooit op de server van de cloud, en er is geen recht om mail naar buiten te sturen: een programma kan een concept
+Code van een ander draait nooit zomaar op de server van de cloud: een koppeling lezen we eerst na en hoort daarna bij Eigen Cloud. Er is geen recht om mail naar buiten te sturen: een programma kan een concept
 klaarzetten, de gebruiker verstuurt het.
 
 ## Een app in vijf minuten
@@ -46,21 +47,22 @@ Drie voorbeelden om van te leren staan in [`apps/`](apps): `weekblad.html` (leze
 De eigenaar van een cloud bepaalt wat anderen mogen toevoegen: niets, alleen uit de lijst (zo staat het vanzelf) of ook van een eigen adres.
 Een app in de lijst van Eigen Cloud zelf krijgen? Zet hem met een pull request in `apps/`.
 
-De naslag hieronder is in het Engels: het manifest, `cloud`, sleutels en seintjes.
+De naslag hieronder is in het Engels: het manifest, `cloud`, sleutels, seintjes en koppelingen.
 
 ---
 
 # Building on Eigen Cloud
 
-Three ways to make something that works with someone's cloud. Pick the lightest one that fits.
+Four ways to make something that works with someone's cloud. Pick the lightest one that fits.
 
 | You want | Use | Where your code runs |
 | --- | --- | --- |
 | An extra screen in the cloud | An **app** (one HTML file) | In a sealed window on the user's device |
 | Your own program or site that reaches data | A **key** and the API at `/api/v1` | With you |
 | To act as soon as something changes | A **webhook** | With you |
+| To offer an outside service, such as a payment service or accounting package | A **connection** in the cloud itself | In Eigen Cloud, after a pull request |
 
-Third-party code never runs on the cloud's server. There is no right to send mail: a program can prepare a draft, the user sends it.
+Third-party code never runs on the cloud's server unreviewed: a connection is read first and is then part of Eigen Cloud. There is no right to send mail: a program can prepare a draft, the user sends it.
 
 ## Apps
 
@@ -142,3 +144,26 @@ The user adds one at Settings, Connect and extend, Signals, or your program does
 A message only says *what* changed, never the contents; fetch those with your key. They are signed following
 [Standard Webhooks](https://www.standardwebhooks.com): `webhook-id`, `webhook-timestamp` and `webhook-signature`, with a `whsec_…` secret.
 Check the signature with one of their libraries, answer with a 2xx status within 15 seconds, and use `webhook-id` to skip a repeat.
+
+## A connection in the cloud itself
+
+Eigen Cloud does not build bookkeeping, payments or video calls; it works with the service someone already uses. Adding one takes one file and
+one test, in a pull request. The screen, encrypted storage of keys, the test before saving, sharing with the rest of the cloud, the list "Who has
+access" and the notice when a key stops working all follow from that.
+
+1. Copy [`src/koppelingen/voorbeeld.ts`](src/koppelingen/voorbeeld.ts), a complete payment service with an explanation at each part.
+2. Copy [`test/koppeling-voorbeeld.test.ts`](test/koppeling-voorbeeld.test.ts). It sets up an imitated service. Tests never contact a real one.
+3. Add one line for your file to `src/koppelingen/diensten.ts`.
+4. Run `npx tsx --test test/koppeling-voorbeeld.test.ts test/koppeling-regels.test.ts`, with the name of your copy. The second one checks every connection against the rules below.
+5. Run `npm run taal -- bij` and fill in the English texts, then `scripts/wijziging.sh "what people can do now"` in Dutch, and open the pull request.
+
+| Kind (`soort`) | What you add | Used by |
+| --- | --- | --- |
+| `betalen` | `betalen`: `maak` returns a link for one invoice; `stand` says when it was paid; `stop` closes it. Leave out `stand` if the service can't tell. | The button Payment link on an invoice |
+| `videobellen` | `vergaderlink`: returns the address for a new meeting | The button Video call in an event |
+| `boekhouden` | `registreerPakket`, see [`moneybird.ts`](src/boekhouden/moneybird.ts) | Money, Accounting package |
+
+Does the user sign in at the service instead of pasting a key? Add `oauth`, see [`exact.ts`](src/boekhouden/exact.ts).
+
+Rules: `haal` only goes to the `hosts` you list, over https, and never follows a redirect, so a key can't end up elsewhere. Amounts are whole cents.
+Never log a key or an answer. Follow the official documentation of the service. No service that sends the contents of someone's cloud to an AI model of others.
