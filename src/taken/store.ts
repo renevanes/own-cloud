@@ -9,6 +9,7 @@ import { runtime } from "../cluster/runtime.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
 import { lijstLeden, stopDelen } from "../sharing.js";
 import { meld } from "../meldingen/index.js";
+import { wisTeam } from "./team.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 
@@ -79,14 +80,14 @@ export function complete(t: TaskRow, now = Date.now()): TaskRow {
   return db.prepare("SELECT * FROM tasks WHERE id = ?").get(t.id) as TaskRow;
 }
 
-/** Herinneringen die nu af moeten gaan: een melding voor die gebruiker en voor wie in die lijst mag schrijven. De telefoon heeft er zelf ook al een wekker voor gezet. */
+/** Herinneringen die nu af moeten gaan: een melding voor wie de taak doet, of anders voor die gebruiker en voor wie in die lijst mag schrijven. De telefoon heeft er zelf ook al een wekker voor gezet. */
 export function drainReminders(now = Date.now()): number {
   if (!runtime.isLeader() || blocked()) return 0;
-  const due = db.prepare(`SELECT id, user_id, list_id, remind_at, title FROM tasks WHERE remind_at <= ? AND reminded_at IS NULL AND done_at IS NULL AND deleted_at IS NULL
-    ORDER BY remind_at LIMIT 500`).all(now) as { id: number; user_id: number; list_id: number | null; remind_at: number; title: string }[];
+  const due = db.prepare(`SELECT id, user_id, list_id, remind_at, title, (SELECT wie FROM taak_team k WHERE k.task_id = tasks.id) AS wie FROM tasks WHERE remind_at <= ? AND reminded_at IS NULL AND done_at IS NULL AND deleted_at IS NULL
+    ORDER BY remind_at LIMIT 500`).all(now) as { id: number; user_id: number; list_id: number | null; remind_at: number; title: string; wie: number | null }[];
   if (!due.length) return 0;
   db.transaction(() => { for (const t of due) db.prepare("UPDATE tasks SET reminded_at = ? WHERE id = ?").run(now, t.id); })();
-  for (const t of due) for (const wie of [t.user_id, ...lijstLeden(t.list_id)]) meld(wie, "taken.herinnering", { titel: t.title, tekst: vertaalBericht(taalVoor(wie), "Herinnering", { los: true }), vertaald: true, link: `taken/${t.id}`, sleutel: `taak:${t.id}:${t.remind_at}`, wekker: true }, now);
+  for (const t of due) for (const wie of t.wie ? [t.wie] : [t.user_id, ...lijstLeden(t.list_id)]) meld(wie, "taken.herinnering", { titel: t.title, tekst: vertaalBericht(taalVoor(wie), "Herinnering", { los: true }), vertaald: true, link: `taken/${t.id}`, sleutel: `taak:${t.id}:${t.remind_at}`, wekker: true }, now);
   return due.length;
 }
 
@@ -94,6 +95,6 @@ export function purgeTaken(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
   for (const table of ["tasks", "user_notes"]) {
     const old = db.prepare(`SELECT id FROM ${table} WHERE deleted_at < ?`).pluck().all(now - TRASH_DAYS * DAY) as number[];
-    for (const id of old) db.transaction(() => { if (table === "user_notes") stopDelen("note", id); db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id); })();
+    for (const id of old) db.transaction(() => { if (table === "user_notes") stopDelen("note", id); else wisTeam([id]); db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id); })();
   }
 }
