@@ -75,8 +75,10 @@ function atomLink(s: string, rel: string): Tag | null {
 }
 const BEELD = /\.(?:jpe?g|png|webp|gif|avif)(?:\?|$)/i;
 
+/** Zonder wat er tussen <!-- en --> staat: daar kan een oud stuk in zitten. Een begin zonder eind blijft gewone tekst. */
+const zonderUitleg = (xml: string) => xml.split("<!--").map((d, i) => (i && d.includes("-->") ? d.slice(d.indexOf("-->") + 3) : d)).join("");
 export function leesFeed(xml: string, adres: string, max: number): Feed {
-  const s = xml.replace(/<!--(?!\[)[\s\S]*?-->/g, ""), atom = /<feed[\s>]/i.test(s.slice(0, 5000)) && !/<rss[\s>]/i.test(s.slice(0, 5000)), deel = atom ? "entry" : "item";
+  const s = zonderUitleg(xml), atom = /<feed[\s>]/i.test(s.slice(0, 5000)) && !/<rss[\s>]/i.test(s.slice(0, 5000)), deel = atom ? "entry" : "item";
   if (!atom && !/<(?:rss|rdf:RDF|channel)[\s>]/i.test(s.slice(0, 5000))) throw mis("Op dit adres staat geen feed");
   const eersteStuk = zoekTag(s, deel)?.index ?? s.length;
   // Kopvelden kunnen ook na de stukken staan; die zijn dan toch van ondergeschikt belang.
