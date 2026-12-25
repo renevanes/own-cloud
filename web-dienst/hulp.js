@@ -25,7 +25,7 @@ export async function hulpvragen(g) {
   root.innerHTML = `<h1>Hulpvragen</h1><p class="lead">Vragen van klanten uit de app. Je antwoord gaat per mail naar de klant en staat in de app. <a class="link" href="#/antwoorden">Vaste antwoorden</a></p>
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/hulpvragen?status=${k}"${k === status ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <ul class="list">${lijst.map((t) => `<li><a href="#/hulpvraag/${esc(t.id)}"><span class="title">${esc(t.subject)}</span>
-      <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)}${t.werk.van ? ` · ${esc(t.werk.van.naam)}` : ""}</span>
+      <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)}${t.werk.van ? ` · ${esc(t.werk.van.naam)}` : ""}${t.wederverkoper ? ` · ${esc(t.wederverkoper)} helpt` : ""}</span>
       <span class="end"><span class="chip ${t.status === "open" ? "warn" : t.status === "answered" ? "ok" : ""}">${esc(t.statusLabel)}</span>${t.teLaat ? `<span class="chip bad">Te laat</span>` : t.werk.voorrang === "hoog" ? `<span class="chip bad">Voorrang</span>` : t.werk.uiterlijk ? `<small class="muted">uiterlijk ${datum(t.werk.uiterlijk)}</small>` : ""}</span></a></li>`).join("") || `<li class="empty">Geen hulpvragen.</li>`}</ul>
     ${c.vragen ? `<h2>De laatste drie maanden</h2><div class="cards">
       ${kaart("Vragen", c.vragen, c.beantwoord === c.vragen ? "allemaal beantwoord" : `${c.beantwoord} beantwoord`)}

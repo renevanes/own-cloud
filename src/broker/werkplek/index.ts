@@ -12,10 +12,10 @@ import { bewaarGroep, cloudsView, dagen, groei, groepVan, groepen, notitieErbij,
 import { antwoorden, bewaarAntwoord, helpers, hulpCijfers, oordeelTicket, werkNotitie, werkNotities, werkView, wisAntwoord, zetOordeel, zetWerk } from "./hulp.js";
 import { pagina, registerStoringspagina, storingspaginaAan } from "./storingspagina.js";
 
-type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
-type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: Perm, fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
+export type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
+export type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: Perm, fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
   (req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>;
-const inhoud = (req: { body?: unknown }) => (req.body ?? {}) as Record<string, any>;
+export const inhoud = (req: { body?: unknown }) => (req.body ?? {}) as Record<string, any>;
 type Id = { Params: { id: string }; Body: any };
 
 export function registerWerkplek(app: FastifyInstance, ctx: Ctx, admin: AdminHandler, httpError: HttpError, prijs: (o: OrderRow) => { price: { excl: string }; margin: string | null }) {
