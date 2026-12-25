@@ -104,7 +104,7 @@ test("soort gebruik zet onderdelen aan; wat je zelf koos blijft staan", async ()
   const aan = async () => ok(await call("GET", "/api/me", undefined, tim)).user.onderdelen.includes("proef-klanten");
   const deur = async () => { let code = 200; await requireOnderdeel("proef-klanten")({ userId: 1 } as any, { code: (c: number) => { code = c; return { send: () => {} }; } } as any); return code; };
   assert.equal(await aan(), false); assert.equal(await deur(), 404);
-  const vraag = async (t: string) => ok(await call("GET", "/api/doen", undefined, t)).items.some((d: any) => d.id === "cloud:gebruik"); assert.deepEqual([await vraag(owner), await vraag(tim)], [true, false]);
+  const vraag = async (t: string) => ok(await call("GET", "/api/inrichten", undefined, t)).stappen.some((d: any) => d.id === "gebruik" && d.stand === "open"); assert.deepEqual([await vraag(owner), await vraag(tim)], [true, false]);
   ok(await call("PUT", "/api/gebruik", { soort: "zelfstandige" }, tim), 403);
   assert.equal(ok(await call("PUT", "/api/gebruik", { soort: "zelfstandige" })).soort, "zelfstandige"); assert.equal(await aan(), true); assert.equal(await deur(), 200); assert.equal(await vraag(owner), false);
   ok(await call("PUT", "/api/gebruik", { onderdelen: { "proef-klanten": false } })); ok(await call("PUT", "/api/gebruik", { soort: "bedrijf" })); assert.equal(await aan(), false);
