@@ -27,7 +27,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
-  ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR],
+  ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];

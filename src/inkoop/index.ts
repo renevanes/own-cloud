@@ -40,9 +40,9 @@ registreerSoort({ id: "werk.inkoop", onderdeel: "werk", naam: "Nieuwe factuur va
 
 interface Rij {
   id: string; user_id: number; soort: "mail" | "bestand"; ding: number; message_id: number | null; xml: number | null; file_id: number | null; naam: string; status: "nieuw" | "goed" | "geen" | "over"; leverancier_id: string | null; leverancier: string;
-  nummer: string; datum: string | null; vervalt: string | null; incl: number | null; btw: number | null; valuta: string; iban: string; categorie: string; notitie: string; betaald: string | null; gelezen: string; gemaakt: number; gewijzigd: number;
+  nummer: string; datum: string | null; vervalt: string | null; incl: number | null; btw: number | null; valuta: string; iban: string; categorie: string; notitie: string; betaald: string | null; betalen: "zelf" | "vanzelf"; gelezen: string; gemaakt: number; gewijzigd: number;
 }
-interface Leverancier { id: string; user_id: number; naam: string; kenmerken: string; categorie: string }
+interface Leverancier { id: string; user_id: number; naam: string; kenmerken: string; categorie: string; betalen: "" | "zelf" | "vanzelf" }
 export const CATEGORIEEN = ["inkoop", "kantoor", "software", "telefoon", "vervoer", "reizen", "eten", "opleiding", "reclame", "verzekering", "huur", "pand", "advies", "anders"] as const;
 interface Keuzes { mail: boolean; vanaf: string }
 /** Bij de eigenaar kijken we vanaf het begin van dit jaar in de mail (tot en met maart ook nog het vorige); een ander zet dat zelf aan. */
@@ -74,7 +74,7 @@ function zetLeer(me: number, s: string[], leer: Leer) {
   if (!leer.labels && !leer.wel && !leer.geen) return;
   for (const x of s.filter((y) => !y.startsWith("i:"))) db.prepare("INSERT INTO inkoop_leer (user_id, sleutel, leer) VALUES (?,?,?) ON CONFLICT(user_id, sleutel) DO UPDATE SET leer = excluded.leer").run(me, x, JSON.stringify(leer));
 }
-interface Bewaard { sleutels: string[]; velden: Partial<Record<Veld, string | number>>; onderwerp: string; score: number; hoe: Gelezen["hoe"] }
+interface Bewaard { sleutels: string[]; velden: Partial<Record<Veld, string | number>>; onderwerp: string; score: number; hoe: Gelezen["hoe"]; /** Het rekeningnummer was nieuw toen je hem goedkeurde. */ anderIban?: boolean }
 
 // ───────── Een nieuw stuk ─────────
 
@@ -102,9 +102,15 @@ function verwerk(me: number, s: Stuk, eigen: Set<string>): boolean {
   if (status === "nieuw" && !zelf && g.nummer && g.incl !== undefined && dubbelen(me, { id: "", leverancier: naam, leverancier_id: l?.id ?? null, nummer: g.nummer, datum: g.datum ?? null, incl: g.incl }).some((d) => d.nummer && d.incl === g.incl)) status = "over";
   const vast: Bewaard = { sleutels: lijst, velden: Object.fromEntries(VELDEN.filter((v) => g[v] !== undefined).map((v) => [v, g[v]])), onderwerp, score: oordeel.score, hoe: { ...g.hoe, ...(g.datum ? {} : { datum: "bericht" }) } };
   const iban = (l && lijstVan(l).filter((x) => x.startsWith("i:")).map((x) => x.slice(2)).find((x) => g.ibans.includes(x))) ?? g.ibans[0] ?? "";
-  db.prepare("INSERT OR IGNORE INTO inkoop (id,user_id,soort,ding,message_id,file_id,naam,status,leverancier_id,leverancier,nummer,datum,vervalt,incl,btw,valuta,iban,categorie,gelezen,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run(crypto.randomUUID(), me, s.soort, s.ding, s.bericht?.id ?? null, zelf ? s.ding : null, s.naam, status, l?.id ?? null, naam, g.nummer ?? "", g.datum ?? s.dag, g.vervalt ?? null, g.incl ?? null, g.btw ?? null, g.valuta, iban, l?.categorie ?? "", JSON.stringify(vast), nu, nu);
+  db.prepare("INSERT OR IGNORE INTO inkoop (id,user_id,soort,ding,message_id,file_id,naam,status,leverancier_id,leverancier,nummer,datum,vervalt,incl,btw,valuta,iban,categorie,betalen,gelezen,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(crypto.randomUUID(), me, s.soort, s.ding, s.bericht?.id ?? null, zelf ? s.ding : null, s.naam, status, l?.id ?? null, naam, g.nummer ?? "", g.datum ?? s.dag, g.vervalt ?? null, g.incl ?? null, g.btw ?? null, g.valuta, iban, l?.categorie ?? "", hoeBetaald(l, g, tekst, g.datum ?? s.dag, iban), JSON.stringify(vast), nu, nu);
   return status === "nieuw";
+}
+/** Moet je hem nog overmaken? Niet bij een incasso, een kassabon, of een factuur die allang verlopen is: die is vast al betaald. */
+function hoeBetaald(l: Leverancier | undefined, g: Gelezen, tekst: string, datum: string, iban: string): Rij["betalen"] {
+  const grens = dagVan(Date.now() - 30 * 864e5), voor = g.vervalt ?? dagVan(Date.parse(`${datum}T00:00:00Z`) + 30 * 864e5);
+  if (voor < grens || !iban) return "vanzelf"; if (l?.betalen) return l.betalen;
+  return /automatisch(?:e)? (?:incasso|afgeschreven|geïncasseerd)|\bincasso\b|incasseren|schrijven .{0,60}\baf\b|reeds (?:voldaan|betaald)|al (?:voldaan|betaald)|betaald met|direct debit|\balready paid\b|\bpaid (?:by|with|on)\b/i.test(tekst) ? "vanzelf" : "zelf";
 }
 /** Dezelfde factuur in de lijst: hetzelfde nummer van dezelfde leverancier, of zonder nummer dezelfde dag en hetzelfde bedrag. */
 function dubbelen(me: number, r: Pick<Rij, "id" | "leverancier" | "leverancier_id" | "nummer" | "datum" | "incl">) {
@@ -210,7 +216,7 @@ async function eigenFacturen(me: number, eind: number) {
 const rijVan = (me: number, id: string): Rij => { const r = db.prepare("SELECT * FROM inkoop WHERE id = ? AND user_id = ?").get(id, me) as Rij | undefined; if (!r) throw fail(404, "Deze factuur bestaat niet meer"); return r; };
 /** Het rekeningnummer op deze factuur, als dat anders is dan we van deze leverancier kennen. */
 const anderIban = (r: Rij) => { const l = r.iban && r.leverancier_id ? db.prepare("SELECT * FROM leveranciers WHERE id = ? AND user_id = ?").get(r.leverancier_id, r.user_id) as Leverancier | undefined : undefined, i = l ? lijstVan(l).filter((x) => x.startsWith("i:")) : []; return i.length > 0 && !i.includes(`i:${r.iban}`); };
-const kort = (r: Rij) => ({ id: r.id, status: r.status, leverancier: r.leverancier, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, incl: r.incl, btw: r.btw, valuta: r.valuta, categorie: r.categorie, betaald: r.betaald, gewijzigd: r.gewijzigd });
+const kort = (r: Rij) => ({ id: r.id, status: r.status, leverancier: r.leverancier, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, incl: r.incl, btw: r.btw, valuta: r.valuta, categorie: r.categorie, betaald: r.betaald, betalen: r.betalen, gewijzigd: r.gewijzigd });
 function lang(me: number, id: string) {
   const r = rijVan(me, id), g = JSON.parse(r.gelezen) as Bewaard, open = r.status === "nieuw" || r.status === "over";
   return { ...kort(r), iban: r.iban, notitie: r.notitie, naam: r.naam, soort: r.soort, efactuur: !!r.xml || /\.xml$/i.test(r.naam), bericht: r.message_id && db.prepare("SELECT 1 FROM messages WHERE id = ? AND user_id = ?").get(r.message_id, me) ? r.message_id : null, bestand: r.file_id && getFile(r.file_id) && !getFile(r.file_id)!.deleted_at ? r.file_id : null,
@@ -222,8 +228,8 @@ async function tekstVan(r: Rij): Promise<string> {
 }
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, dagLeeg = { ...dag, type: ["string", "null"] }, bedragLeeg = { ...integer(-1e11, 1e11), type: ["integer", "null"] };
-const velden = { leverancier: string(200), nummer: string(60), datum: dagLeeg, vervalt: dagLeeg, incl: bedragLeeg, btw: bedragLeeg, valuta: { type: "string", pattern: "^[A-Z]{3}$" }, iban: string(50), categorie: { enum: ["", ...CATEGORIEEN] }, notitie: string(5000), betaald: dagLeeg };
-type Velden = Partial<Pick<Rij, "leverancier" | "nummer" | "datum" | "vervalt" | "incl" | "btw" | "valuta" | "iban" | "categorie" | "notitie" | "betaald">>;
+const velden = { leverancier: string(200), nummer: string(60), datum: dagLeeg, vervalt: dagLeeg, incl: bedragLeeg, btw: bedragLeeg, valuta: { type: "string", pattern: "^[A-Z]{3}$" }, iban: string(50), categorie: { enum: ["", ...CATEGORIEEN] }, notitie: string(5000), betaald: dagLeeg, betalen: { enum: ["zelf", "vanzelf"] } };
+type Velden = Partial<Pick<Rij, "leverancier" | "nummer" | "datum" | "vervalt" | "incl" | "btw" | "valuta" | "iban" | "categorie" | "notitie" | "betaald" | "betalen">>;
 
 export function inkoopRoutes(app: FastifyInstance) {
   werkSetup(app);
@@ -267,7 +273,7 @@ export function inkoopRoutes(app: FastifyInstance) {
     if (n.incl !== null && n.btw !== null && Math.abs(n.btw) > Math.abs(n.incl)) throw fail(400, "De btw is hoger dan het totaal. Kijk de bedragen nog eens na.");
     return n;
   };
-  const opslaan = (r: Rij) => db.prepare("UPDATE inkoop SET status=?, leverancier_id=?, leverancier=?, nummer=?, datum=?, vervalt=?, incl=?, btw=?, valuta=?, iban=?, categorie=?, notitie=?, betaald=?, gewijzigd=? WHERE id=?").run(r.status, r.leverancier_id, r.leverancier, r.nummer, r.datum, r.vervalt, r.incl, r.btw, r.valuta, r.iban, r.categorie, r.notitie, r.betaald, Date.now(), r.id);
+  const opslaan = (r: Rij) => db.prepare("UPDATE inkoop SET status=?, leverancier_id=?, leverancier=?, nummer=?, datum=?, vervalt=?, incl=?, btw=?, valuta=?, iban=?, categorie=?, notitie=?, betaald=?, betalen=?, gelezen=?, gewijzigd=? WHERE id=?").run(r.status, r.leverancier_id, r.leverancier, r.nummer, r.datum, r.vervalt, r.incl, r.btw, r.valuta, r.iban, r.categorie, r.notitie, r.betaald, r.betalen, r.gelezen, Date.now(), r.id);
   const compleet = (r: Rij) => { if (!r.leverancier) throw fail(400, "Vul in van wie de factuur is."); if (!r.datum) throw fail(400, "Vul de factuurdatum in."); if (r.incl === null) throw fail(400, "Vul het totaalbedrag in."); };
   app.patch<Id & { Body: Velden }>("/api/inkoop/:id", { schema: { body: object(velden) } }, async (req) => {
     const me = uid(req), r = wijzig(rijVan(me, req.params.id), req.body);
@@ -286,15 +292,17 @@ export function inkoopRoutes(app: FastifyInstance) {
       // Hoorde een kenmerk eerst bij een ander, dan hoort het nu bij deze.
       for (const x of alle) if (x.id !== id) { const k = lijstVan(x), over = k.filter((y) => !bij.includes(y) || y === `n:${plat(x.naam)}`); if (over.length !== k.length) db.prepare("UPDATE leveranciers SET kenmerken = ? WHERE id = ?").run(JSON.stringify(over), x.id); }
       const kenmerken = JSON.stringify([...new Set([...(l ? lijstVan(l) : []), ...bij])].slice(-40));
-      if (l) db.prepare("UPDATE leveranciers SET kenmerken = ?, categorie = ? WHERE id = ?").run(kenmerken, r.categorie || l.categorie, id);
-      else db.prepare("INSERT INTO leveranciers (id, user_id, naam, kenmerken, categorie, gemaakt) VALUES (?,?,?,?,?,?)").run(id, me, r.leverancier, kenmerken, r.categorie, Date.now());
+      // Een keuze die jij veranderde geldt ook voor de volgende; wat wij raadden (zoals bij een oude factuur) niet.
+      const bet = req.body.betalen && req.body.betalen !== oud.betalen ? req.body.betalen : "";
+      if (l) db.prepare("UPDATE leveranciers SET kenmerken = ?, categorie = ?, betalen = ? WHERE id = ?").run(kenmerken, r.categorie || l.categorie, bet || l.betalen, id);
+      else db.prepare("INSERT INTO leveranciers (id, user_id, naam, kenmerken, categorie, betalen, gemaakt) VALUES (?,?,?,?,?,?,?)").run(id, me, r.leverancier, kenmerken, r.categorie, bet, Date.now());
       let leer = leerVan(me, g.sleutels ?? []);
       if (!/\.xml$/i.test(r.naam) && !r.xml) for (const v of VELDEN) { const w = r[v]; if (w !== null && w !== "" && w !== g.velden[v]) leer = leerLabel(leer, v, labelVan(tekst, v, w)); }
       if (oud.status !== "nieuw" || g.score < 3) leer = leerSoort(leer, true, r.naam, g.onderwerp);
       zetLeer(me, [...new Set([...(g.sleutels ?? []), `n:${plat(r.leverancier)}`])], leer);
       // Van wie we nu weten wie het is, hoef je bij de volgende de naam niet nog eens te kiezen.
       if (!l) for (const x of db.prepare("SELECT * FROM inkoop WHERE user_id = ? AND status = 'nieuw' AND leverancier_id IS NULL AND id <> ?").all(me, r.id) as Rij[]) if ((JSON.parse(x.gelezen) as Bewaard).sleutels?.some((s) => bij.includes(s) && !s.startsWith("i:"))) db.prepare("UPDATE inkoop SET leverancier_id = ?, leverancier = ?, categorie = ? WHERE id = ?").run(id, r.leverancier, x.categorie || r.categorie, x.id);
-      opslaan({ ...r, status: "goed", leverancier_id: id });
+      opslaan({ ...r, status: "goed", leverancier_id: id, gelezen: JSON.stringify({ ...g, ...(anderIban(oud) && r.iban === oud.iban ? { anderIban: true } : {}) }) });
     })();
     return lang(me, r.id);
   });

@@ -148,9 +148,9 @@
   "Deze rit staat op een factuur en ligt daarom vast.": "This trip is on an invoice and is therefore locked.",
   "Welke facturen": "Which invoices",
   "Aan klanten": "To clients",
-  "Van leveranciers": "From suppliers",
   "Facturen nakijken": "Review invoices",
   "Eén factuur van een leverancier": "One invoice from a supplier",
   "{0} facturen van leveranciers": "{0} invoices from suppliers",
-  "Bon of factuur van een ander": "Receipt or invoice from someone else"
+  "Bon of factuur van een ander": "Receipt or invoice from someone else",
+  "Leveranciers": "Suppliers"
 }

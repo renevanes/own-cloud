@@ -5,6 +5,7 @@ import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
 
 const SOORT = { "": "Nog niet gekozen", inkoop: "Inkoop en materiaal", kantoor: "Kantoor", software: "Software", telefoon: "Telefoon en internet", vervoer: "Vervoer", reizen: "Reizen", eten: "Eten en drinken", opleiding: "Opleiding", reclame: "Reclame", verzekering: "Verzekering", huur: "Huur", pand: "Koop of verbouwing van een pand", advies: "Advies", anders: "Anders" };
+const BETALEN = { zelf: "Ik maak het zelf over", vanzelf: "Gaat vanzelf, of is al betaald" };
 const vandaag = () => dagVan(new Date());
 const bedrag = (centen, munt = "EUR") => (centen === null ? "" : munt === "EUR" ? euro(centen) : (centen / 100).toLocaleString("nl-NL", { style: "currency", currency: munt }));
 /** Een creditfactuur heeft een bedrag onder nul. */
@@ -34,13 +35,14 @@ export function createInkoop({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, t
     <div class="row taak-rij"><label>Factuurdatum<input type="date" name="datum" required value="${r.datum ?? ""}"></label><label>Totaal met btw<input name="incl" inputmode="decimal" required value="${r.incl === null ? "" : euro(r.incl, false)}"></label></div>
     <div class="row taak-rij"><label>Factuurnummer<input name="nummer" maxlength="60" autocomplete="off" value="${esc(r.nummer)}"></label><label>Waarvan btw<input name="btw" inputmode="decimal" value="${r.btw === null ? "" : euro(r.btw, false)}"></label></div>
     <label>Soort kosten<select name="categorie">${Object.entries(SOORT).map(([id, l]) => `<option value="${id}" ${id === r.categorie ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label>Betalen<select name="betalen">${Object.entries(BETALEN).map(([id, l]) => `<option value="${id}" ${id === r.betalen ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <details><summary>Meer gegevens</summary><div class="row taak-rij"><label>Betalen voor<input type="date" name="vervalt" value="${r.vervalt ?? ""}"></label><label>Munt<input name="valuta" maxlength="3" pattern="[A-Za-z]{3}" required value="${esc(r.valuta)}"></label></div><label>IBAN<input name="iban" maxlength="50" autocomplete="off" value="${esc(r.iban)}"></label><label>Notitie<textarea name="notitie" rows="2" maxlength="5000">${esc(r.notitie)}</textarea></label></details>`;
-  const uit = (f) => ({ leverancier: f.leverancier.value, datum: f.datum.value || null, vervalt: f.vervalt.value || null, nummer: f.nummer.value, incl: leesBedrag(f.incl.value), btw: leesBedrag(f.btw.value), valuta: f.valuta.value.toUpperCase(), iban: f.iban.value, categorie: f.categorie.value, notitie: f.notitie.value });
+  const uit = (f) => ({ leverancier: f.leverancier.value, datum: f.datum.value || null, vervalt: f.vervalt.value || null, nummer: f.nummer.value, incl: leesBedrag(f.incl.value), btw: leesBedrag(f.btw.value), valuta: f.valuta.value.toUpperCase(), iban: f.iban.value, categorie: f.categorie.value, betalen: f.betalen.value, notitie: f.notitie.value });
   async function scherm(id) {
     if (mijn.r?.id !== id) mijn.vuil = false;
     const r = (mijn.r = await api(`/api/inkoop/${id}`)), klaar = r.status === "goed", soort = r.naam.split(".").pop().toLowerCase(), naast = !klaar && !phoneScreen() && innerWidth > 1000 && soort === "pdf" && navigator.pdfViewerEnabled;
     titel.textContent = klaar ? r.leverancier : "Nakijken";
-    if (klaar) return `<p class="factuur-stand"><b>${bedrag(r.incl, r.valuta)}</b><span>${r.betaald ? `Betaald ${dagTekst(r.betaald)}` : r.vervalt ? `Betalen voor ${dagTekst(r.vervalt)}` : dagTekst(r.datum)}</span></p>
+    if (klaar) return `<p class="factuur-stand"><b>${bedrag(r.incl, r.valuta)}</b><span>${r.betaald ? `Betaald ${dagTekst(r.betaald)}` : r.betalen === "vanzelf" ? "Gaat vanzelf" : r.vervalt ? `Betalen voor ${dagTekst(r.vervalt)}` : dagTekst(r.datum)}</span></p>
       <div class="werk-acties">${soort === "xml" ? "" : `<button type="button" class="ghost" data-idoe="bekijk">${icoon("oog")}Bekijken</button>`}<button type="button" class="ghost" data-idoe="wijzig">${icoon("schrijf")}Wijzigen</button><button type="button" class="${r.betaald ? "ghost" : "primary"}" data-idoe="betaald">${icoon("vink")}${r.betaald ? "Niet betaald" : "Betaald"}</button></div>
       <ul class="werk-velden">${[["Factuurnummer", esc(r.nummer)], ["Factuurdatum", dagTekst(r.datum)], ["Btw", bedrag(r.btw, r.valuta)], ["Soort kosten", r.categorie ? SOORT[r.categorie] : ""], ["IBAN", esc(r.iban)], ["Notitie", esc(r.notitie).replace(/\n/g, "<br>")]].filter(([, w]) => w).map(([l, w]) => `<li class="werk-veld"><small>${l}</small><span>${w}</span></li>`).join("")}</ul>
       ${r.tot ? `<p class="note">${icoon("slot")} Ligt vast in je bewaarmap tot en met ${r.tot.slice(0, 4)}.</p>` : ""}

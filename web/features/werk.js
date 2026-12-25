@@ -5,6 +5,7 @@ import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
 import { createFacturen } from "./facturen.js";
+import { createGeld } from "./geld.js";
 import { createInkoop } from "./inkoop.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
 
@@ -18,7 +19,7 @@ const maandag = (dag) => { const [y, m, d] = dag.split("-").map(Number); return 
 /** Klanten, uren, ritten en facturen (src/werk, src/facturen). Eén scherm met vijf delen, en per klant een dossier. */
 export function createWerk({ api, esc, openers, agenda }, delen) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-werk"), vak = $("#werkVak"), balk = $("#werkDelen"), titel = $("#werkTitel"), terug = $("#werkTerug");
-  const st = { deel: "overzicht", klant: null, factuur: null, inkoop: null, kant: "verkoop", blok: "contact", klanten: [], projecten: [], keuzes: null, loopt: null, zoek: "", soort: "actief", blad: 0, week: maandag(dagVan(new Date())), jaar: new Date().getFullYear() };
+  const st = { deel: "overzicht", klant: null, factuur: null, inkoop: null, geld: null, kant: "verkoop", blok: "contact", klanten: [], projecten: [], keuzes: null, loopt: null, zoek: "", soort: "actief", blad: 0, week: maandag(dagVan(new Date())), jaar: new Date().getFullYear() };
   let beurt = 0, klok, meer = null;
 
   const naam = (id) => st.klanten.find((k) => k.id === id)?.naam ?? "";
@@ -36,10 +37,10 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     const mij = ++beurt;
     clearInterval(klok);
     for (const b of balk.children) b.setAttribute("aria-pressed", String(b.dataset.deel === (st.klant ? "klanten" : st.deel)));
-    const los = !!(st.klant || st.factuur || st.inkoop); balk.hidden = los; terug.hidden = !los; $("#werkNieuw").hidden = los; $("#werkKeuzes").setAttribute("aria-label", st.factuur || st.inkoop || st.deel === "facturen" ? "Facturen instellen" : "Uren en ritten instellen");
+    const los = !!(st.klant || st.factuur || st.inkoop || st.geld); balk.hidden = los; terug.hidden = !los; $("#werkNieuw").hidden = los; $("#werkKeuzes").hidden = !!st.geld; $("#werkKeuzes").setAttribute("aria-label", st.factuur || st.inkoop || st.deel === "facturen" ? "Facturen instellen" : "Uren en ritten instellen");
     try {
       await basis();
-      const html = await (st.factuur ? facturen.scherm(st.factuur) : st.inkoop ? inkoop.scherm(st.inkoop) : st.klant ? klantScherm() : { overzicht, klanten: klantenLijst, uren: urenLijst, ritten: rittenLijst, facturen: async () => kanten() + await (st.kant === "inkoop" ? inkoop : facturen).lijst() }[st.deel]());
+      const html = await (st.factuur ? facturen.scherm(st.factuur) : st.inkoop ? inkoop.scherm(st.inkoop) : st.geld ? geld.scherm(st.geld) : st.klant ? klantScherm() : { overzicht, klanten: klantenLijst, uren: urenLijst, ritten: rittenLijst, facturen: async () => kanten() + await (st.kant === "geld" ? geld.overzicht() : (st.kant === "inkoop" ? inkoop : facturen).lijst()) }[st.deel]());
       if (mij !== beurt) return;
       if (!los) titel.textContent = "Werk";
       const q = document.activeElement?.id === "werkZoek" ? document.activeElement.selectionStart : null;
@@ -48,7 +49,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
       if (st.loopt) { loop(); klok = setInterval(loop, 1000); }
     } catch (err) { if (mij === beurt) vak.innerHTML = leeg("fout", esc(err.message)); }
   }
-  const kanten = () => `<nav class="werk-delen werk-kant" aria-label="Welke facturen"><button type="button" data-kant="facturen" aria-pressed="${st.kant === "verkoop"}">Aan klanten</button><button type="button" data-kant="inkoop" aria-pressed="${st.kant === "inkoop"}">Van leveranciers</button></nav>`;
+  const kanten = () => `<nav class="werk-delen werk-kant" aria-label="Welke facturen"><button type="button" data-kant="facturen" aria-pressed="${st.kant === "verkoop"}">Aan klanten</button><button type="button" data-kant="inkoop" aria-pressed="${st.kant === "inkoop"}">Leveranciers</button><button type="button" data-kant="geld" aria-pressed="${st.kant === "geld"}">Geld</button></nav>`;
   const ga = (pad) => { location.hash = "werk/" + pad; };
 
   // ───────── Overzicht ─────────
@@ -330,12 +331,13 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   };
   const facturen = createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, perBlad, probeer, titel, afrekenen, klantVenster }, delen);
   const inkoop = createInkoop({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen);
+  const geld = createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel });
   balk.innerHTML = Object.entries(DELEN).map(([id, l]) => `<button type="button" data-deel="${id}">${l}</button>`).join("");
   balk.onclick = (e) => { const b = e.target.closest("[data-deel]"); if (b) { st.blad = 0; ga(b.dataset.deel); } };
-  terug.onclick = () => ga(st.factuur ? "facturen" : st.inkoop ? "inkoop" : "klanten"); $("#werkNieuw").onclick = () => (st.deel === "klanten" ? klantVenster() : st.deel === "uren" ? DOE.urenerbij() : st.deel === "ritten" ? probeer(DOE.ritterbij) : st.deel === "facturen" ? probeer(st.kant === "inkoop" ? inkoop.erbij : DOE.factuurerbij) : erbij()); $("#werkKeuzes").onclick = () => (st.inkoop || (st.deel === "facturen" && st.kant === "inkoop") ? probeer(inkoop.instellen) : st.factuur || st.deel === "facturen" ? probeer(facturen.instellen) : st.keuzes && keuzes());
+  terug.onclick = () => ga(st.factuur ? "facturen" : st.inkoop ? "inkoop" : st.geld ? "geld" : "klanten"); $("#werkNieuw").onclick = () => (st.deel === "klanten" ? klantVenster() : st.deel === "uren" ? DOE.urenerbij() : st.deel === "ritten" ? probeer(DOE.ritterbij) : st.deel === "facturen" ? probeer(st.kant === "inkoop" ? inkoop.erbij : DOE.factuurerbij) : erbij()); $("#werkKeuzes").onclick = () => (st.inkoop || (st.deel === "facturen" && st.kant === "inkoop") ? probeer(inkoop.instellen) : st.factuur || st.deel === "facturen" ? probeer(facturen.instellen) : st.keuzes && keuzes());
   vak.onclick = (e) => {
     const b = e.target.closest("button, a"); if (!b || b.tagName === "A") return; const d = b.dataset;
-    if (d.kant) return ga(d.kant); if (inkoop.tik(d) || facturen.tik(d)) return;
+    if (d.kant) return ga(d.kant); if (inkoop.tik(d) || geld.tik(d) || facturen.tik(d)) return;
     if (d.doe) return probeer(() => DOE[d.doe]());
     if (d.klant) return ga(`klant/${d.klant}`);
     if (d.blok) { st.blok = d.blok; return teken(); }
@@ -352,14 +354,15 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     if (d.afspraak) { const [id, op] = d.afspraak.split("@").map(Number); return probeer(() => agenda.open({ id, recurring: true, occurrence_start: op })); }
   };
   vak.addEventListener("input", (e) => { if (e.target.id === "werkZoek") { st.zoek = e.target.value; st.blad = 0; teken(); } });
-  vak.addEventListener("change", (e) => { if (e.target.matches("[data-soort]")) { st.soort = e.target.value; st.blad = 0; teken(); } });
+  vak.addEventListener("change", (e) => { if (geld.vinkje(e.target)) return; if (e.target.matches("[data-soort]")) { st.soort = e.target.value; st.blad = 0; teken(); } });
 
   return {
     ververs: () => (inkoop.bezig() ? undefined : teken()),
-    /** #werk, #werk/uren, #werk/klant/<id> of #werk/factuur/<id>, #werk/inkoop en #werk/inkoop/<id>. */
+    /** #werk, #werk/uren, #werk/klant/<id> of #werk/factuur/<id>, #werk/inkoop en #werk/inkoop/<id>, #werk/geld, #werk/betalen, #werk/btw en #werk/bank. */
     async show(pad = "") {
       const [a, id] = pad.split("/"); if (dlg.open) dlg.close();
-      st.factuur = a === "factuur" && id ? id : null; st.inkoop = a === "inkoop" && id ? id : null; if (a === "inkoop") { st.klant = null; st.deel = "facturen"; st.kant = "inkoop"; return teken(); } if (a === "facturen" || st.factuur) st.kant = "verkoop"; if (st.factuur) { st.klant = null; st.deel = "facturen"; return teken(); }
+      st.factuur = a === "factuur" && id ? id : null; st.inkoop = a === "inkoop" && id ? id : null; st.geld = ["betalen", "btw", "bank"].includes(a) ? a : null; if (a === "inkoop") { st.klant = null; st.deel = "facturen"; st.kant = "inkoop"; return teken(); } if (a === "facturen" || st.factuur) st.kant = "verkoop"; if (st.factuur) { st.klant = null; st.deel = "facturen"; return teken(); }
+      if (a === "geld" || st.geld) { if (st.geld) geld.begin(); st.klant = null; st.deel = "facturen"; st.kant = "geld"; return teken(); } if (a === "facturen" && id) facturen.toon(id);
       if (a === "klant" && id) { if (st.klant !== id) st.blok = "contact"; st.klant = id; st.deel = "klanten"; } else { st.klant = null; st.deel = DELEN[a] ? a : "overzicht"; }
       await teken();
     },

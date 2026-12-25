@@ -67,7 +67,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   cloud.onclick = () => { const mine = opened; bijlagen().kies((list) => { if (mine === opened && dialog.open) haalOp(list); }); };
   $("#composeTools").prepend(attach, cloud, fixed);
   let fetching = Promise.resolve(), opened = 0;
-  let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
+  let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve(), naVersturen = null;
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
   const attachmentsLine = document.createElement("p"); attachmentsLine.className = "opstel-bijlagen"; form.elements.files.after(attachmentsLine);
   const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${icoon("bijlage")}<b>${esc(a.filename)}</b><button type="button" class="ghost icoonknop" data-remove="${i}" title="Verwijderen" aria-label="${esc(a.filename)} verwijderen">${icoon("sluit")}</button></span>`).join(""); };
@@ -141,10 +141,10 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     panel.close(); await open({ ...d.mail, draftId: d.id, updated: d.updated });
   }
   /** Even na het versturen: staat het er nu, of is er iets mis? */
-  async function check(id, box) {
+  async function check(id, box, na) {
     const row = (await api(postvakken.metPostvak("/api/mail/outbox", box ?? postvakken.eigen())).catch(() => [])).find((o) => o.id === id); if (!row) return;
     reload(); $("#mailToolStatus").textContent = `Bericht: ${states[row.status] ?? row.status}. Bekijk Postvak uit voor de status per ontvanger.`;
-    if (["failed", "uncertain"].includes(row.status)) melding(`“${row.mail.subject || "Zonder onderwerp"}” is niet goed verstuurd. Kijk bij Postvak uit.`);
+    if (["failed", "uncertain"].includes(row.status)) melding(`“${row.mail.subject || "Zonder onderwerp"}” is niet goed verstuurd. Kijk bij Postvak uit.`); else na?.();
   }
   async function ready() {
     // Mislukt het ophalen van een bijlage, dan gaat het bericht niet stilletjes zonder weg; nog eens versturen kan wel.
@@ -166,9 +166,9 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     const button = $("#sendBtn"); button.disabled = true; button.lastElementChild.textContent = "Bezig…";
     try {
       const body = await ready();
-      const r = await dispatch(body, Date.now() + UNDO);
+      const na = naVersturen, r = await dispatch(body, Date.now() + UNDO);
       melding("Bericht verstuurd.", () => backToDraft(r.outboxId, body.postvak), UNDO - 500);
-      setTimeout(() => check(r.outboxId, body.postvak), UNDO + 1500);
+      setTimeout(() => check(r.outboxId, body.postvak, na), UNDO + 1500);
     } catch (error) { say(error.message); }
     finally { button.disabled = false; button.lastElementChild.textContent = "Versturen"; }
   });
@@ -232,6 +232,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     if (editor.swap(signed, next)) signed = next;
   };
   async function open(pre = {}) {
+    naVersturen = pre.na ?? null;
     fromChoices(pre.postvak ?? (pre.draftId ? postvakken.eigen() : postvakken.doel()));
     // Een bewaard concept heeft zijn handtekening al.
     const sign = pre.draftId ? "" : await signature(from);

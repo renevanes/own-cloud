@@ -66,5 +66,8 @@
   "Een factuur van je bedrijf moet je zeven jaar bewaren, en een van een pand tien jaar. Haal hem alleen weg als hij hier niet hoort.": "You must keep an invoice for your business for seven years, and one for property for ten years. Only remove it if it doesn't belong here.",
   "Het bestand gaat naar de prullenbak.": "The file goes to the bin.",
   "Toch weghalen": "Remove anyway",
-  "Niet betaald": "Not paid"
+  "Niet betaald": "Not paid",
+  "Ik maak het zelf over": "I transfer it myself",
+  "Gaat vanzelf, of is al betaald": "Paid automatically, or already paid",
+  "Gaat vanzelf": "Paid automatically"
 }

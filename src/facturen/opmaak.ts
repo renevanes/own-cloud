@@ -34,6 +34,15 @@ export function mailVan(s: Stuk) {
   return { aan: s.aan.mail, onderwerp: `${naamVan(s)}, ${s.bedrijf.naam}`, tekst: en ? `Dear ${wie},\n\n${tekst}\n\nKind regards,\n${s.bedrijf.naam}` : `Beste ${wie},\n\n${tekst}\n\nGroet,\n${s.bedrijf.naam}` };
 }
 
+/** Een herinnering, telkens iets dringender. Wij rekenen geen kosten of rente; dat is aan jou. */
+export function herinneringVan(s: Stuk, open: number, eerder: number) {
+  const en = s.taal === "en", streek = en ? "en-GB" : "nl-NL", geld = (open / 100).toLocaleString(streek, { style: "currency", currency: "EUR" }).replace(/\u00a0/g, " "), dag = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(streek, { day: "numeric", month: "long", timeZone: "UTC" }), wie = s.aan.tav || s.aan.naam, iban = ibanTekst(s.bedrijf.iban);
+  const nl = [`Misschien is het je ontgaan: factuur ${s.nummer} van ${dag(s.datum)} staat nog open. Wil je ${geld} overmaken naar ${iban}?`, `Ik stuurde je al een herinnering voor factuur ${s.nummer}, die op ${dag(s.vervalt)} betaald moest zijn. Wil je ${geld} binnen zeven dagen overmaken naar ${iban}?`, `Factuur ${s.nummer} is ook na mijn eerdere herinneringen nog niet betaald. Dit is de laatste herinnering. Maak ${geld} binnen veertien dagen over naar ${iban}.`][Math.min(eerder, 2)];
+  const eng = [`This may have slipped your mind: invoice ${s.nummer} of ${dag(s.datum)} is still open. Could you transfer ${geld} to ${iban}?`, `I already sent you a reminder about invoice ${s.nummer}, which was due on ${dag(s.vervalt)}. Could you transfer ${geld} to ${iban} within seven days?`, `Invoice ${s.nummer} is still unpaid after my earlier reminders. This is the final reminder. Please transfer ${geld} to ${iban} within fourteen days.`][Math.min(eerder, 2)];
+  const slot = en ? "Have you already paid? Then you can ignore this message. The invoice is attached again." : "Heb je al betaald? Dan hoef je niets te doen. De factuur zit er nog eens bij.";
+  return { aan: s.aan.mail, onderwerp: `${en ? "Reminder" : "Herinnering"}: ${naamVan(s)}, ${s.bedrijf.naam}`, tekst: en ? `Dear ${wie},\n\n${eng}\n\n${slot}\n\nKind regards,\n${s.bedrijf.naam}` : `Beste ${wie},\n\n${nl}\n\n${slot}\n\nGroet,\n${s.bedrijf.naam}` };
+}
+
 const ZACHT = "#5c6570", LIJN = "#dfe3e8", L = 56, R = A4.b - 56, B = R - L, ONDER = A4.h - 84;
 
 export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: number }): Buffer {

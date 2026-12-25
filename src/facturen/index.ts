@@ -19,7 +19,7 @@ import { getUser } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
-import { LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
+import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 
@@ -106,11 +106,14 @@ const betaaldSql = "(SELECT COALESCE(SUM(b.bedrag),0) FROM factuur_betalingen b 
 /** Wat je klant nog moet betalen; een creditfactuur gaat van de factuur af waar hij bij hoort. */
 const LIJST = `SELECT f.*, ${betaaldSql} AS betaald, ${creditSql} AS gecrediteerd, CASE WHEN f.definitief IS NULL OR f.soort = 'credit' THEN 0 ELSE f.incl - ${betaaldSql} - ${creditSql} END AS open FROM facturen f`;
 type LijstRij = Rij & { betaald: number; gecrediteerd: number; open: number };
+/** Wat klanten nog moeten betalen, het oudste eerst (src/geld). */
+export const openFacturen = (me: number) => db.prepare(`SELECT x.id, x.nummer, x.datum, x.vervalt, x.open, k.naam FROM (${LIJST} WHERE f.user_id = ? AND f.definitief IS NOT NULL) x JOIN klanten k ON k.id = x.klant_id WHERE x.open > 0 ORDER BY x.vervalt, x.volg`).all(me) as { id: string; nummer: string; datum: string; vervalt: string; open: number; naam: string }[];
 const kort = (r: LijstRij) => ({ id: r.id, klant: r.klant_id, soort: r.soort, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, excl: r.excl, btw: r.btw, incl: r.incl, betaald: r.betaald, gecrediteerd: r.gecrediteerd, open: r.open, definitief: r.definitief, verstuurd: r.verstuurd, gewijzigd: r.gewijzigd });
 function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
-  return { ...kort(r), dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
-    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s) } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`,
+  const herinnerd = db.prepare("SELECT dag FROM factuur_herinneringen WHERE factuur_id = ? ORDER BY dag, gemaakt").pluck().all(id) as string[];
+  return { ...kort(r), herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
+    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
 
@@ -294,6 +297,15 @@ export function factuurRoutes(app: FastifyInstance) {
       const open = (db.prepare(`${LIJST} WHERE f.id = ?`).get(r.id) as LijstRij).open, bedrag = req.body.bedrag ?? open; if (bedrag <= 0) throw fail(409, "Deze factuur is al betaald");
       db.prepare("INSERT INTO factuur_betalingen (id,user_id,factuur_id,dag,bedrag,gemaakt) VALUES (?,?,?,?,?,?)").run(crypto.randomUUID(), me, r.id, req.body.dag, bedrag, Date.now()); return lang(me, r.id);
     })();
+  });
+  /** Verstuurd met de mail, of als je hem zelf op een andere manier stuurde. Met `herinnering` telt hij als herinnering. */
+  app.post<Id & { Body: { dag: string; herinnering?: boolean } }>("/api/facturen/:id/verstuurd", { schema: { body: object({ dag, herinnering: ja }, ["dag"]) } }, async (req) => {
+    const me = uid(req), r = factuurVan(me, req.params.id); parseDay(req.body.dag); if (!r.definitief) throw fail(400, "Deze factuur is nog niet definitief");
+    db.transaction(() => {
+      if (req.body.herinnering) db.prepare("INSERT INTO factuur_herinneringen (id,user_id,factuur_id,dag,gemaakt) VALUES (?,?,?,?,?)").run(crypto.randomUUID(), me, r.id, req.body.dag, Date.now());
+      db.prepare("UPDATE facturen SET verstuurd = COALESCE(verstuurd, ?), gewijzigd = ? WHERE id = ?").run(Date.now(), Date.now(), r.id);
+    })();
+    return lang(me, r.id);
   });
   app.delete<{ Params: { id: string } }>("/api/factuur-betalingen/:id", async (req) => {
     const f = db.prepare("SELECT factuur_id FROM factuur_betalingen WHERE id = ? AND user_id = ?").pluck().get(req.params.id, uid(req)) as string | undefined; if (!f) throw fail(404, "Deze betaling bestaat niet meer");

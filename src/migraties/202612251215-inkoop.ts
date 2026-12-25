@@ -9,6 +9,7 @@ export default { name: "Inkomende facturen en bewaarmap", sql: `
     leverancier_id TEXT, leverancier TEXT NOT NULL DEFAULT '',
     nummer TEXT NOT NULL DEFAULT '', datum TEXT, vervalt TEXT, incl INTEGER, btw INTEGER, valuta TEXT NOT NULL DEFAULT 'EUR', iban TEXT NOT NULL DEFAULT '',
     categorie TEXT NOT NULL DEFAULT '', notitie TEXT NOT NULL DEFAULT '', betaald TEXT,
+    betalen TEXT NOT NULL DEFAULT 'zelf',       -- zelf (nog overmaken) | vanzelf (incasso, pas, of al betaald)
     gelezen TEXT NOT NULL DEFAULT '{}',         -- wat wij lazen, om van je verbeteringen te leren
     gemaakt INTEGER NOT NULL, gewijzigd INTEGER NOT NULL, UNIQUE (soort, ding)
   );
@@ -20,7 +21,7 @@ export default { name: "Inkomende facturen en bewaarmap", sql: `
   CREATE TABLE IF NOT EXISTS leveranciers (
     id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, naam TEXT NOT NULL,
     kenmerken TEXT NOT NULL DEFAULT '[]',       -- lijst: b:<btw> k:<kvk> d:<domein> a:<adres> i:<iban> n:<naam>
-    categorie TEXT NOT NULL DEFAULT '', gemaakt INTEGER NOT NULL
+    categorie TEXT NOT NULL DEFAULT '', betalen TEXT NOT NULL DEFAULT '', gemaakt INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS leveranciers_user ON leveranciers(user_id);
   CREATE TABLE IF NOT EXISTS inkoop_leer (user_id INTEGER NOT NULL, sleutel TEXT NOT NULL, leer TEXT NOT NULL, PRIMARY KEY (user_id, sleutel));
