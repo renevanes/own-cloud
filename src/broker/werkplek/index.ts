@@ -7,8 +7,9 @@ import { RateLimit } from "../codes.js";
 import { type Perm, type StaffRow, audit, can } from "../staff.js";
 import type { TicketRow } from "../support.js";
 import { taalVan } from "../../taal/index.js";
-import { vertaalOm } from "../../taal/berichten.js";
+import { vertaalBericht, vertaalOm } from "../../taal/berichten.js";
 import { bewaarGroep, cloudsView, dagen, groei, groepVan, groepen, notitieErbij, notitieWeg, notities, wisGroep, zetGroep } from "./clouds.js";
+import { gebruikView } from "./gebruik.js";
 import { antwoorden, bewaarAntwoord, helpers, hulpCijfers, oordeelTicket, werkNotitie, werkNotities, werkView, wisAntwoord, zetOordeel, zetWerk } from "./hulp.js";
 import { pagina, registerStoringspagina, storingspaginaAan } from "./storingspagina.js";
 
@@ -24,7 +25,7 @@ export function registerWerkplek(app: FastifyInstance, ctx: Ctx, admin: AdminHan
   const ticket = (id: string) => { const t = db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as TicketRow | undefined; if (!t) throw new UserError(404, "Deze hulpvraag bestaat niet"); return t; };
 
   // ── Alle clouds ──
-  app.get("/v1/admin/clouds", admin("health", async (s) => ({ ...cloudsView(ctx, can(s.role, "costs") ? prijs : null), ...(can(s.role, "money") ? { groei: groei(ctx) } : {}) })));
+  app.get("/v1/admin/clouds", admin("health", async (s, req) => ({ ...cloudsView(ctx, can(s.role, "costs") ? prijs : null), ...(can(s.role, "money") ? { groei: groei(ctx) } : {}), gebruik: gebruikView(ctx, (n) => vertaalBericht(taalVan(req), n, { los: true })) })));
   app.get<Id>("/v1/admin/clouds/:id/werk", admin<Id>("customers.read", async (_s, req) => {
     const o = order(req.params.id);
     return { groep: groepVan(ctx, o.id), groepen: groepen(ctx), notities: notities(ctx, o.customer_id), dagen: dagen(ctx, o.id, 30) };
