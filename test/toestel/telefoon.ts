@@ -522,6 +522,9 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
     const agendas = () => rows("content://com.android.calendar/calendars", "_id:account_name").filter((r) => r.includes("Eigen Cloud"));
     const nummer = (tweede: boolean) => /_id=(\d+)/.exec(agendas().find((r) => r.includes("(10.0.2.2)") === tweede) ?? "")?.[1];
     const inAgenda = (id: string | undefined, titel: string) => !!id && rows("content://com.android.calendar/events", "_id:title", `calendar_id=${id} AND title='${titel}' AND deleted=0`).length > 0;
+    // De app kent de nieuwe cloud al voordat de pagina ervan er staat: wacht op allebei, anders kijk je nog naar de vorige.
+    const staatOpen = (naam: string, basis: string, hash = "") => until(naam, async () => (await info())?.cloud === basis
+      && await page.evaluate(([o, h]) => location.origin === o && location.hash.startsWith(h) && !(document.querySelector("#app") as HTMLElement | null)?.hidden, [basis, hash] as const), 30_000);
     const werkBij = () => sh(`cmd jobscheduler run -f ${PKG} 1`);
     sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
 
@@ -555,14 +558,13 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
     await api("POST", "/__test/mail", { subject: "Post van thuis" }); await werk("POST", "/__test/mail", { subject: "Post van het werk" }); await sleep(1000); werkBij();
     await until("meldingen van allebei", () => notes().includes("Post van thuis") && notes().includes("Post van het werk"), 40_000);
     sh("cmd statusbar expand-notifications"); await sleep(1500); shot("clouds-meldingen"); await tap(/Post van thuis/);
-    await until("de eerste cloud open", async () => (await info())?.cloud === BASE, 30_000); await page.locator("#app").waitFor();
-    need(await page.evaluate(() => location.hash.startsWith("#mail")), "niet bij de mail"); sh("cmd statusbar collapse");
+    await staatOpen("de eerste cloud open, bij de mail", BASE, "#mail"); await page.locator("#app").waitFor(); sh("cmd statusbar collapse");
 
     // Wisselen, en de tweede weer weg: de eerste blijft ingelogd en houdt alles.
     await meer(); await page.locator("#wisselDlg [data-cloud]", { hasText: "10.0.2.2" }).click();
-    await until("de tweede cloud open", async () => (await info())?.cloud === adres, 30_000); await page.locator("#app").waitFor();
+    await staatOpen("de tweede cloud open", adres); await page.locator("#app").waitFor();
     await page.evaluate(() => (window as any).EigenPhone.forget());
-    await until("terug bij de eerste cloud", async () => (await info())?.cloud === BASE, 30_000); await page.locator("#app").waitFor();
+    await staatOpen("terug bij de eerste cloud", BASE); await page.locator("#app").waitFor();
     need((await clouds()).length === 1 && (await info()).calendar.on && (await info()).backup.photos, "de eerste cloud is keuzes kwijt: " + JSON.stringify(await info()).slice(0, 400));
     await until("agenda van de tweede cloud weg", () => !nummer(true)); need(inAgenda(nummer(false), "Eten bij oma"), "de agenda van de eerste cloud is ook weg");
     await until("melding van de tweede cloud weg", () => !notes().includes("Post van het werk"), 20_000);
