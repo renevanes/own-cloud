@@ -424,5 +424,8 @@
  "Er is nog geen nieuwere versie die een week goed draait.": "There is no newer version yet that has run well for a week.",
  "Mappen en ruimte": "Folders and space",
  "De afspraak is verwijderd.": "The event has been deleted.",
- "Overdragen en sluiten": "Hand over and close"
+ "Overdragen en sluiten": "Hand over and close",
+ "twee weken": "two weeks",
+ "Week {0}": "Week {0}",
+ "Weeknummer": "Week number"
 }

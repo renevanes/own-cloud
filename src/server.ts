@@ -148,6 +148,7 @@ import { boekhoudRoutes, drainBoekhouden } from "./boekhouden/index.js";
 import { overzetRoutes } from "./inkoop/overzetten.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 import { OWNER_ID, verversEigenaar } from "./users.js";
+import { notitieHerhaalRoutes, openLijstjes } from "./taken/herhaal.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -324,7 +325,7 @@ export async function buildApp() {
   await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
-  await app.register(async (s) => notitieRoutes(s));
+  await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s));
   await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => priveRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
@@ -336,7 +337,7 @@ export async function buildApp() {
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
   const snoozeTimer = setInterval(() => { try { drainSnoozed(); } catch (e) { console.error("later terugzien:", (e as Error).message); } }, 10_000);
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
-  const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
+  const reminderTimer = setInterval(() => { try { drainReminders(); openLijstjes(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const meldTimer = setInterval(() => { try { meldRonde(); eindeRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
   installSeintjes(); const seintjeTimer = setInterval(() => void seintjesRonde().catch((e) => console.error("seintjes:", (e as Error).message)), 5_000); seintjeTimer.unref(); app.addHook("onClose", async () => { clearInterval(seintjeTimer); });

@@ -15,5 +15,8 @@
   "{0} (kopie)": "{0} (copy)",
   "Van {0}, alleen kijken": "From {0}, view only",
   "Deze notitie verdwijnt bij jou. De eigenaar houdt hem. Doorgaan?": "This note will disappear for you. The owner keeps it. Continue?",
-  "Deze notitie komt uit een groep. Alleen wie hem deelt kan daarmee stoppen.": "This note comes from a group. Only the person who shares it can stop that."
+  "Deze notitie komt uit een groep. Alleen wie hem deelt kan daarmee stoppen.": "This note comes from a group. Only the person who shares it can stop that.",
+  "Dit lijstje gaat vanzelf weer open.": "This list reopens by itself.",
+  "Het lijstje blijft zoals het is.": "The list stays as it is.",
+  "De herinnering staat bij je taken.": "The reminder is in your tasks."
 }
