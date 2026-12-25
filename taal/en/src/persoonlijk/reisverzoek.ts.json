@@ -1,0 +1,17 @@
+{
+ "Reisverzoek": "Travel request",
+ "Vindt een toestemming voor reizen met een kind in je mail, en helpt met invullen, ondertekenen en antwoorden.": "Finds a travel consent for a child in your mail, and helps you fill it in, sign it and reply.",
+ "toestemming reis": "toestemming reis",
+ "toestemming reizen": "toestemming reizen",
+ "toestemming voor reizen": "toestemming voor reizen",
+ "reizen met een kind": "reizen met een kind",
+ "travel consent": "travel consent",
+ "consent to travel": "consent to travel",
+ "(lower(a.filename) LIKE '%.pdf' OR a.mime = 'application/pdf')": "(lower(a.filename) LIKE '%.pdf' OR a.mime = 'application/pdf')",
+ "Deze mail bestaat niet meer": "This email no longer exists",
+ "Er is geen adres om naar te antwoorden": "There is no address to reply to",
+ "De bijlage is geen pdf": "The attachment is not a PDF",
+ "Toestemming voor reizen": "Travel consent",
+ "Re: {0}": "Re: {0}",
+ "reisverzoek-{0}-{1}": "reisverzoek-{0}-{1}"
+}

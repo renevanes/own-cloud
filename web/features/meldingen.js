@@ -110,9 +110,9 @@ export function createMeldingen({ api, esc, section, openers, message }) {
       : `<div class="melding-pauze"><span class="grow">Even stil</span><button type="button" class="ghost" data-pauze="uur">1 uur</button><button type="button" class="ghost" data-pauze="morgen">Tot morgen</button></div>`}
       ${Object.entries(inst.onderdelen).map(deel).join("")}
       <h3 data-state="${s.aan ? `${s.van} tot ${s.tot}` : "Uit"}">Stille uren</h3>
-      <div class="stille-uren">${schakel("stil", s.aan, "Stil in deze uren", "Wat dan binnenkomt, krijg je daarna in één bericht. Herinneringen gaan door, tenzij je dat bij de soort uitzet.")}
+      <div class="stille-uren">${inst.stilVast ? `<p class="note">Vastgezet door wie je cloud of groep beheert.</p>` : ""}<fieldset class="kaal" ${inst.stilVast ? "disabled" : ""}>${schakel("stil", s.aan, "Stil in deze uren", "Wat dan binnenkomt, krijg je daarna in één bericht. Herinneringen gaan door, tenzij je dat bij de soort uitzet.")}
         <div class="row"><label>Van<input type="time" name="van" value="${s.van}" required></label><label>Tot<input type="time" name="tot" value="${s.tot}" required></label></div>
-        <div class="dagen" role="group" aria-label="Op welke dagen">${DAGEN.map(([d, n]) => `<button type="button" class="ghost" data-dag="${d}" aria-pressed="${s.dagen.includes(d)}">${n}</button>`).join("")}</div></div>
+        <div class="dagen" role="group" aria-label="Op welke dagen">${DAGEN.map(([d, n]) => `<button type="button" class="ghost" data-dag="${d}" aria-pressed="${s.dagen.includes(d)}">${n}</button>`).join("")}</div></fieldset></div>
       <h3 data-state="${TONEN[inst.tonen]}">Wat er op je scherm staat</h3>
       <label>Inhoud van een melding<select name="tonen">${opties(TONEN, inst.tonen)}</select>${inst.tonen === "ontgrendeld" ? "<small>Werkt als je telefoon gevoelige inhoud op het vergrendelscherm verbergt. Dat stel je in bij de meldingen van je telefoon.</small>" : ""}</label>
       ${app ? "" : `<h3 data-state="${hier?.aan ? "Aan" : "Uit"}">Deze computer</h3>${browserBlok()}`}
