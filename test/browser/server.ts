@@ -100,14 +100,24 @@ app.post("/__test/many-faces", async () => {
   for (let g = 1; g <= 9; g++) for (const p of photos) ins.run(p.id, p.user_id, 9000 + g);
   return { ok: true };
 });
-app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
+// De cloud kijkt zelf ook elke tien seconden: loopt die ronde net, dan doet de aanroep hier niets. Daarom doorgaan tot er geen foto meer openstaat.
+const totKlaar = async (open: string, ronde: () => Promise<number>) => {
+  for (const einde = Date.now() + 20_000; db.prepare(open).get(); await new Promise((r) => setTimeout(r, 100))) {
+    if (Date.now() > einde) throw new Error("Na 20 seconden zijn nog niet alle foto's bekeken");
+    await ronde();
+  }
+};
+app.post("/__test/drain-faces", async () => {
+  await totKlaar("SELECT 1 FROM photos p JOIN face_users u ON u.user_id = p.user_id AND u.enabled = 1 LEFT JOIN face_scans s ON s.photo_id = p.id WHERE s.photo_id IS NULL AND p.deleted_at IS NULL AND p.is_video = 0", drainFaces);
+  return { done: db.prepare("SELECT COUNT(*) FROM face_scans WHERE status = 'done'").pluck().get() };
+});
 // Foto's zoeken op inhoud: een nagebootst model dat elke foto een ruimtevaarder vindt.
 const { zetKijker, drainInhoud } = await import("../../src/photos/inhoud/index.js"), as = (i: number) => { const v = new Float32Array(768); v[i] = 1; return v; };
 zetKijker({ foto: async () => as(1), zin: async (zin) => as(/astronaut|ruimtevaarder/.test(zin) ? 1 : 2) });
 const { zetRekenen, leesNotities } = await import("../../src/betekenis/index.js");
 zetRekenen(async (_soort, tekst) => { const v = new Float32Array(384); v[/cadeau|verjaardag/i.test(tekst) ? 1 : /auto|garage/i.test(tekst) ? 2 : 3 + tekst.length % 300] = 1; return v; });
 app.post("/__test/lees-notities", async () => ({ done: await leesNotities(8000, Date.now() + 120_000) }));
-app.post("/__test/drain-inhoud", async () => ({ done: await drainInhoud() }));
+app.post("/__test/drain-inhoud", async () => { await totKlaar("SELECT 1 FROM photos p LEFT JOIN foto_inhoud i ON i.photo_id = p.id WHERE i.photo_id IS NULL AND p.deleted_at IS NULL", drainInhoud); return { ok: true }; });
 // De assistent met een nagebootste motor: het model lijkt opgehaald.
 const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");
 app.post("/__test/assistent", async () => {
