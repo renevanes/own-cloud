@@ -9,6 +9,8 @@ import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
 import { NAAR_PDF } from "/shared/pdftekst.js";
 import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
+import { leesbalk } from "/shared/leesbalk.js";
+import { createUitgepakt } from "./uitgepakt.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage }) {
@@ -18,7 +20,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
   const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 340) / 58))) : 100);
-  const url = (f, download) => f.adres ? f.adres + (download ? "?download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
+  const url = (f, download) => f.data ? uitgepakt.adres(f) : f.adres ? f.adres + (download ? "?download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
   const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
   const size = (n) => (n < 1000 ? `${n} byte${n === 1 ? "" : "s"}` : bytes(n));
@@ -85,6 +87,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   }
 
   function actions(f) {
+    if (f.data) return uitgepakt.bewaar(f);
     if (f.adres) return bijlage(f);
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
@@ -140,13 +143,15 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   const viewer = document.createElement("dialog"); viewer.className = "viewer"; viewer.id = "fileViewer";
   viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name"></span><button type="button" class="ghost" data-bewerk hidden></button><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
   document.body.append(viewer);
-  let shown = null, pdf = null;
+  let shown = null, pdf = null, balk = null;
   // De terugknop van de telefoon sluit eerst het bestand, daarna pas de map.
   function closeViewer() { if (viewer.open) history.back(); }
   const bewerken = createBewerken({ api, esc, viewer, sluit: closeViewer, klaar: () => load() });
-  window.addEventListener("popstate", () => { if (viewer.open && !bewerken.houTegen()) viewer.close(); });
+  const uitgepakt = createUitgepakt({ api, esc, open, dialog, view, klaar: () => load() });
+  window.addEventListener("popstate", () => { if (viewer.open && !bewerken.houTegen() && !uitgepakt.terug()) viewer.close(); });
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });
-  viewer.addEventListener("close", () => { shown = null; bewerken.stop(); pdf?.loadingTask.destroy(); pdf = null; $(".viewer-media", viewer).innerHTML = ""; });
+  const stopLezen = () => { balk?.(); balk = null; bewerken.stop(); pdf?.loadingTask.destroy(); pdf = null; };
+  viewer.addEventListener("close", () => { shown = null; stopLezen(); uitgepakt.leeg(); $(".viewer-media", viewer).innerHTML = ""; });
   veegVlak($(".viewer-media", viewer), { omlaag: () => { if ($(".viewer-media > img", viewer)) closeViewer(); } });
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
@@ -157,21 +162,21 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     box.className = "viewer-media";
     if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
     const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
-    bewerken.stop();
-    if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline || !!f.adres })) return;
+    stopLezen(); const lezen = (vel) => { if (shown === f && vel) balk = leesbalk(viewer, vel, f.naam); };
+    if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline || !!(f.adres || f.data) })) return lezen($(".vel, pre", box));
     if (/^image/.test(f.soort)) { box.innerHTML = `<img src="${esc(src)}" alt="${esc(f.naam)}">`; $("img", box).onerror = () => failed("Deze afbeelding kan hier niet worden getoond."); }
     else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
     else if (f.soort === "application/pdf") {
       if (navigator.pdfViewerEnabled) box.innerHTML = `<iframe src="${esc(src)}" title="${esc(f.naam)}"></iframe>`;
       else await viewPdf(f, src, box).catch(() => failed("Deze pdf kan hier niet worden getoond."));
     } else if (f.soort === "text/plain" && f.grootte < 1e6) {
-      try { const r = await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); }
+      try { const r = f.data ? new Response(f.data) : await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); lezen($("pre", box)); }
       catch { failed("Dit bestand kon niet worden opgehaald."); }
     } else if (LEESBAAR.test(f.naam) && f.grootte < 40e6) {
       box.textContent = "Laden…";
       try {
-        const r = await fetch(src); if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald."); const d = await leesDocument(await r.arrayBuffer(), f.naam); if (shown !== f) return;
-        box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild);
+        const r = f.data ? new Response(f.data) : await fetch(src); if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald."); const d = await leesDocument(await r.arrayBuffer(), f.naam, { beelden: true }); if (shown !== f) return;
+        box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild, (b) => uitgepakt.kijk(b, f).catch((err) => failed(err.message))); lezen(box.firstChild);
       } catch (err) { failed(err.message); }
     } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
   }
@@ -180,7 +185,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   async function viewPdf(f, src, box) {
     box.textContent = "Laden…";
     await import("/pdf/aanvulling.js"); const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/worker.js";
-    const doc = await lib.getDocument({ url: src, useWasm: false, wasmUrl: "/pdf/" }).promise;
+    const doc = await lib.getDocument({ ...(f.data ? { data: f.data.slice() } : { url: src }), useWasm: false, wasmUrl: "/pdf/" }).promise;
     if (shown !== f) return doc.loadingTask.destroy();
     pdf = doc; box.classList.add("pdf");
     box.innerHTML = `<div class="pdf-blad"><canvas></canvas></div><div class="pdf-balk"><button type="button" class="ghost" data-blad="-1">Vorige</button><span></span><button type="button" class="ghost" data-zoom>Groter</button><button type="button" class="ghost" data-blad="1">Volgende</button></div>`;

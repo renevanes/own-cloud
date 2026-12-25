@@ -23,8 +23,9 @@ export function getekend(doc) {
   return vlag instanceof lib.PDFNumber && (vlag.asNumber() & 1) === 1;
 }
 
-/** Een foto als pdf van één bladzijde: A4 met een rand, staand of liggend zoals de foto. `jpeg` gaat er ongewijzigd in. */
-export async function vanFoto({ jpeg, breed, hoog }) {
+/** Een foto als pdf van één bladzijde: A4 met een rand, staand of liggend zoals de foto; of `vol`: de bladzijde is precies de foto. `jpeg` gaat er ongewijzigd in. */
+export async function vanFoto({ jpeg, breed, hoog, vol = false }) {
+  if (vol) { const k = 841.89 / Math.max(breed, hoog); return vanBeeld({ jpeg, breed: breed * k, hoog: hoog * k }); }
   const { PDFDocument } = await laad(), doc = await PDFDocument.create(), beeld = await doc.embedJpg(jpeg);
   const [b, h] = breed > hoog ? [841.89, 595.28] : [595.28, 841.89], rand = 28, k = Math.min((b - 2 * rand) / breed, (h - 2 * rand) / hoog);
   doc.addPage([b, h]).drawImage(beeld, { x: (b - breed * k) / 2, y: (h - hoog * k) / 2, width: breed * k, height: hoog * k });
@@ -91,6 +92,12 @@ export async function maak(bronnen, bladen) {
   alle.forEach((p, i) => { p.node.set(PDFName.of("Parent"), wortel); draaiBij(p, bladen[i].draai); });
   boom.set(PDFName.of("Kids"), uit.context.obj(alle.map((p) => p.ref))); boom.set(PDFName.of("Count"), PDFNumber.of(alle.length));
   return uit.save({ updateFieldAppearances: false });
+}
+
+/** Leest "1-3, 4-6" als losse delen, elk een lijst bladzijden (vanaf 0). Leeg = elke bladzijde apart. Geeft null als het niet klopt. */
+export function delen(tekst, aantal) {
+  if (!tekst.trim()) return Array.from({ length: aantal }, (_, i) => [i]);
+  const uit = tekst.split(/[,;]+/).filter((t) => t.trim()).map((t) => bereik(t.replace(/\s*-\s*/g, "-").trim(), aantal)); return uit.length && uit.every(Boolean) ? uit : null;
 }
 
 /** Leest "1-3, 5, 8-" als bladzijden (vanaf 0). Geeft null als het niet klopt. */

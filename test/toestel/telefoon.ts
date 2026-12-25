@@ -293,6 +293,14 @@ await step("Delen vanuit de galerij", async () => {
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 
+await step("Openen met Eigen Cloud: een document uit een andere app staat meteen in de lezer", async () => {
+  const f = path.join(data, "offerte.txt"); fs.writeFileSync(f, "Beste Rene, dit is de offerte."); adb("push", f, "/sdcard/Download/offerte.txt"); sh("content call --uri content://media --method scan_file --arg /sdcard/Download/offerte.txt");
+  const id = /_id=(\d+)/.exec(await until("in de downloads", () => rows("content://media/external/file", "_id:_display_name", "_display_name='offerte.txt'")[0]))![1];
+  sh(`su 2000 am start -a android.intent.action.VIEW -t text/plain -d content://media/external/file/${id} --grant-read-uri-permission -n ${PKG}/.OpenActivity`);
+  await until("in de lezer", async () => (await page.locator("#fileViewer pre").textContent({ timeout: 500 }).catch(() => ""))?.includes("dit is de offerte"));
+  await page.locator("#fileViewer [data-shut]").click(); await until("weer dicht", async () => !(await page.locator("#fileViewer").isVisible()));
+});
+
 await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
   const wachtwoord = "paarse-olifant-fietst-42";
   await page.evaluate(() => { location.hash = "#instellingen/meer"; });

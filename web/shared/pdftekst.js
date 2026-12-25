@@ -7,12 +7,12 @@
 import { kanTekst, REGEL } from "./pdfschrijven.js";
 import { leesDocument } from "./leesdoc.js";
 
-export const NAAR_PDF = /\.(txt|md|csv|log|docx?|docm|dot|rtf|od[tsp]|ot[tsp]|xls|xlt|ppt|pps|pptx|ppsx)$/i;
+export const NAAR_PDF = /\.(txt|md|csv|log|docx?|docm|dot|rtf|od[tsp]|ot[tsp]|xls|xlt|ppt|pps|pptx|ppsx|eml|msg|html?)$/i;
 const A4 = [595.28, 841.89], RAND = 56, MAAT = 11, KOP = [20, 16, 14, 12, 11, 11], MAX_BLADEN = 500;
 
 /** De blokken van een bestand; gewone tekst wordt een alinea per regel. */
 export async function naarBlokken(bytes, naam) {
-  if (!/\.(txt|md|csv|log)$/i.test(naam)) return (await leesDocument(bytes, naam)).blokken;
+  if (!/\.(txt|md|csv|log)$/i.test(naam)) return (await leesDocument(bytes, naam, { beelden: true })).blokken;
   let tekst; try { tekst = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { tekst = new TextDecoder("windows-1252").decode(bytes); }
   return tekst.split(/\r\n?|\n/).map((t) => ({ soort: "regel", niveau: 0, stukken: t ? [{ t }] : [] }));
 }
@@ -69,6 +69,11 @@ export async function vanBlokken(blokken, { plaatje, titel } = {}) {
 
   for (const b of blokken) {
     if (b.soort === "tabel") { await tabel(b.rijen); continue; }
+    if (b.soort === "bestand") b.stukken = [{ t: b.naam }];
+    if (b.soort === "beeld") {
+      let beeld; try { beeld = beelden.get(b.bytes) ?? (b.type === "image/png" ? await doc.embedPng(b.bytes) : b.type === "image/jpeg" ? await doc.embedJpg(b.bytes) : null); } catch { /* een kapot plaatje laten we weg */ } if (!beeld) continue; beelden.set(b.bytes, beeld);
+      const k = Math.min(0.75, (A4[0] - 2 * RAND) / beeld.width, (A4[1] - 2 * RAND) / beeld.height), h = beeld.height * k; ruimte(h); blad.drawImage(beeld, { x: RAND, y: y - h, width: beeld.width * k, height: h }); y -= h + MAAT; continue;
+    }
     const kop = b.soort === "kop" || b.soort === "sectie", maat = b.soort === "sectie" ? 14 : kop ? KOP[Math.min(5, b.niveau - 1)] ?? 14 : MAAT, in_ = b.soort === "punt" ? 16 * (b.niveau + 1) : 0, hoog = maat * REGEL;
     if (kop && y < A4[1] - RAND) { y -= maat * 0.6; ruimte(hoog * 3); }
     for (const [i, r] of (await regels(b.stukken, A4[0] - 2 * RAND - in_, maat, kop)).entries()) { ruimte(hoog); if (!i && in_) zet([await woord("•", {}, maat)], RAND + in_ - 11, y, maat); zet(r, RAND + in_, y, maat); y -= hoog; }

@@ -515,6 +515,16 @@ public final class MainActivity extends Scherm {
             event(Json.obj("type", "changed"));
         }
 
+        /** Een bestand dat je met deze app opent (OpenActivity): wat het is, de inhoud in stukken, en weg ermee. */
+        @JavascriptInterface
+        public String geopend() { return trusted() ? OpenActivity.wat(MainActivity.this) : ""; }
+
+        @JavascriptInterface
+        public String geopendStuk(double van) { return trusted() ? OpenActivity.stuk(MainActivity.this, (long) van) : ""; }
+
+        @JavascriptInterface
+        public void geopendKlaar() { if (trusted()) OpenActivity.klaar(MainActivity.this); }
+
         /** Het slot op de app aan of uit, en na hoeveel minuten uit beeld het weer dichtgaat (Appslot). */
         @JavascriptInterface
         public void slot(boolean aan, int na) {
