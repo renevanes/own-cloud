@@ -826,6 +826,12 @@ public final class Extras {
         return dienst(base, "GET", "/v1/announcements", null, session(c));
     }
 
+    /** Klussen en het collectief: de console geeft alleen door. Zonder {@code body} alleen lezen. */
+    public static Object dienstSamen(String base, Map<String, Object> c, Map<String, Object> body) throws IOException {
+        String[] o = order(c);
+        return dienst(base, body == null ? "GET" : "POST", "/v1/orders/" + o[1] + "/samen", body, o[0]);
+    }
+
     /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */
     public static Map<String, Object> dienstSetUsers(String base, Map<String, Object> c, Object count) throws IOException {
         String[] o = order(c);

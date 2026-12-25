@@ -16,5 +16,8 @@
  "Hallo,\n\nEen betaling voor {0} is teruggeboekt. Je cloud blijft gewoon werken.\n\n{1}\n\nWilde je stoppen? Zeg dan op in de app, onder Abonnement.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nA payment for {0} was reversed. Your cloud keeps working.\n\n{1}\n\nDid you want to stop? Then cancel in the app, under Subscription.\n\nKind regards,\nEigen Cloud Dienst",
  "Hallo,\n\nDe maandelijkse incasso voor {0} is niet gelukt. Je cloud blijft gewoon werken.\n\n{1}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nThe monthly direct debit for {0} failed. Your cloud keeps working.\n\n{1}\n\nKind regards,\nEigen Cloud Dienst",
  "Betaling teruggeboekt": "Payment reversed",
- "Incasso mislukt": "Direct debit failed"
+ "Incasso mislukt": "Direct debit failed",
+ "Dubbel betaald: we storten dit terug": "Paid twice: we will refund this",
+ "Dubbele betaling terugstorten: {0}": "Refund double payment: {0}",
+ "Een klus is twee keer betaald ({0}). Terugstorten lukte niet vanzelf. Doe het zelf in het beheer, bij Betalingen.": "A job was paid twice ({0}). The automatic refund failed. Do it yourself in the admin, under Payments."
 }

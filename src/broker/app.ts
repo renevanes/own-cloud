@@ -39,6 +39,7 @@ import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
 import { dnsRelease, dnsBack } from "./overstap.js";
 import { nietErbij } from "./regels/kern.js";
+import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { VERSION } from "../version.js";
@@ -200,6 +201,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     checkIp: new RateLimit(30, 60_000),
     ordersCustomer: new RateLimit(10, 60 * 60_000),
     checkoutCustomer: new RateLimit(10, 60 * 60_000),
+    samenCustomer: new RateLimit(120, 60 * 60_000),
     authcodeCustomer: new RateLimit(10, 60 * 60_000),
   };
 
@@ -497,6 +499,9 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     selfService("users", "Het aantal gebruikers aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => setExtraUsers(ctx, o.id, req.body?.count))(req, reply));
   app.post<{ Params: { id: string }; Body: { naam?: string } }>("/v1/orders/:id/herroepen", (req, reply) =>
     selfService("herroepen", "Ontbinden lukt nu even niet. Probeer het zo opnieuw.", (o) => herroep(ctx, o, req.body ?? {}))(req, reply));
+  app.get("/v1/orders/:id/samen", selfService("samen", "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.", (o) => samenView(ctx, o)));
+  app.post<{ Params: { id: string }; Body: Record<string, unknown> }>("/v1/orders/:id/samen", (req, reply) =>
+    selfService("samen", "Dit lukt nu even niet. Probeer het zo opnieuw.", (o) => samenDoen(ctx, o, req.body ?? {}), limits.samenCustomer)(req, reply));
   // Overstappen: DNS-zone vrijgeven voor de nieuwe aanbieder, of terughalen als het overstappen misging.
   app.post<{ Params: { id: string }; Body: { overstap?: boolean } }>("/v1/orders/:id/dns-vrijgeven", (req, reply) =>
     selfService("dns-vrijgeven", "Je DNS vrijgeven lukt nu even niet. Probeer het zo opnieuw.", (o) => dnsRelease(ctx, o.id, req.body ?? {}))(req, reply));

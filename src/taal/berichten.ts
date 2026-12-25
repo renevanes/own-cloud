@@ -94,7 +94,7 @@ export function vertaalOm(taal: string, maak: (vast: (s: string) => string) => s
 export const vertaalWaarde = (taal: string, s: string) => (taal === BASIS ? s : waarde(taal, s, 0));
 
 /** Velden met tekst van de server zelf, in elk antwoord. */
-const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel"]);
+const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel", "soortLabel"]);
 /** Antwoorden zonder post, namen of notities van mensen; daar zijn ook de titels van de server. */
 const EIGEN = /^\/api\/(?:health|bewaking|kosten|fotozoeken|security(?:\/check|\/log)?$|meldingen\/instellingen|assistent(?:\/model)?$|cluster|mail-kopie|gmail|import|aanbieders|timemachine$|push|inrichten$|capabilities|gebruik$)/;
 const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "onderdelen", "text", "wat", "kosten", "vat", "where", "title", "waarom", "owner", "keyHelp", "hint", "country", "blockers", "steps", "missing", "waarde", "nu", "kort"]);

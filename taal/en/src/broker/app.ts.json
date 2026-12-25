@@ -70,5 +70,7 @@
  "land": "country",
  "telefoonnummer": "phone number",
  "e-mailadres": "email address",
- "Ontbinden lukt nu even niet. Probeer het zo opnieuw.": "Withdrawing isn't working right now. Try again in a moment."
+ "Ontbinden lukt nu even niet. Probeer het zo opnieuw.": "Withdrawing isn't working right now. Try again in a moment.",
+ "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.": "This can't be loaded right now. Try again in a moment.",
+ "Dit lukt nu even niet. Probeer het zo opnieuw.": "This isn't working right now. Try again in a moment."
 }

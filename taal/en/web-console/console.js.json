@@ -922,5 +922,6 @@
  "Zonder {0}": "Without {0}",
  "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}",
  "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. De opslag en de back-ups zijn versleuteld met jouw sleutel. De aanbieder beheert de servers en ziet in zijn beheer alleen techniek. Je kunt later overstappen.": "A provider takes care of your servers, storage, address and mail, for a fixed amount per month. The storage and backups are encrypted with your key. The provider manages the servers and only sees technical details in its admin. You can switch later.",
- "Vanaf je eerste betaling op of na {0} betaal je {1} per maand.": "From your first payment on or after {0} you pay {1} per month."
+ "Vanaf je eerste betaling op of na {0} betaal je {1} per maand.": "From your first payment on or after {0} you pay {1} per month.",
+ "Klussen en collectief": "Jobs and collective"
 }

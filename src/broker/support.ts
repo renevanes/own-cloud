@@ -19,7 +19,7 @@ import { bewaarKent, voorCloud } from "./regels/kern.js";
 import { UserError } from "./billing.js";
 import { telGebruik } from "./werkplek/gebruik.js";
 import { oordeelLink } from "./werkplek/hulp.js";
-import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode } from "./wederverkoop/kern.js";
+import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode, zetDoor } from "./wederverkoop/kern.js";
 
 export class SupportError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
@@ -189,7 +189,8 @@ async function notifyStaff(ctx: Ctx, t: TicketRow, cust: CustomerRow, text: stri
   for (const to of eigen.length ? eigen : staffInbox(ctx)) await trySend(ctx.mail, to, subject, body);
 }
 
-export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any) {
+/** `naarDienst`: slaat de wederverkoper over, voor iets waar de Dienst zelf over gaat. */
+export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any, naarDienst = false) {
   const subject = cleanText(body?.subject, 140).replace(/\n/g, " ");
   const message = cleanText(body?.message, 5000);
   if (!subject || !message) throw new SupportError(400, "Vul een onderwerp en je vraag in");
@@ -204,6 +205,7 @@ export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any) {
   ctx.db.prepare("INSERT INTO tickets (id, customer_id, order_id, subject, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?)").run(id, cust.id, orderId, subject, now, now);
   ctx.db.prepare("INSERT INTO ticket_messages (ticket_id, author, body, at) VALUES (?, 'customer', ?, ?)").run(id, message, now);
   const t = ctx.db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as TicketRow;
+  if (naarDienst) zetDoor(ctx.db, t.id);
   await notifyStaff(ctx, t, cust, message, true);
   return t;
 }
