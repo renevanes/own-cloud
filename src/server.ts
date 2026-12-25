@@ -48,6 +48,9 @@ import { adressenRoutes } from "./mail/adressen.js";
 import { bijlageRoutes } from "./mail/bijlagen.js";
 import { deellinkRoutes } from "./deellinks.js";
 import { koppelingRoutes } from "./koppelingen/routes.js";
+import { apiRoutes } from "./platform/api.js";
+import { sleutelRoutes } from "./platform/routes.js";
+import { vindSleutel } from "./platform/sleutels.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
 import { wegwerpRoutes } from "./mail/wegwerp.js";
@@ -117,7 +120,7 @@ export async function buildApp() {
   });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
-  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null);
+  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
   app.addHook("onRequest", async (req, reply) => {
@@ -134,7 +137,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -209,7 +212,7 @@ export async function buildApp() {
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
-  await app.register(async (s) => koppelingRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
