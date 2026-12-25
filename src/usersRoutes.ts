@@ -31,7 +31,7 @@ function leesExtra(m: VeelRegel, alle: { id: number; naam: string }[]): { rol: R
   }
   const rol = m.rol?.trim().toLowerCase() ?? "";
   if (!Object.hasOwn(ROLNAAM, rol)) return { ...uit, fout: "Kies als rol lid, betaler of controleur" };
-  const gb = m.ruimte?.trim().replace(/\s*gb$/i, "").replace(",", ".") ?? "";
+  const gb = m.ruimte?.trim().replace(/gb$/i, "").trim().replace(",", ".") ?? "";
   if (gb && !(/^\d+(\.\d+)?$/.test(gb) && Number(gb) >= 1 && Number(gb) <= 100_000)) return { ...uit, fout: "Vul de ruimte in als een aantal GB, zoals 50" };
   return { ...uit, rol: ROLNAAM[rol], ruimte: gb ? Math.round(Number(gb) * 1e9) : null };
 }
