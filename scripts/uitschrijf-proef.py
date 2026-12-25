@@ -17,7 +17,7 @@ def haal(url, doel):
     raise fout
 
 os.makedirs("proef", exist_ok=True)
-for m in json.load(open("motor/uitschrijven.json")):
+for m in json.load(open("spraak/modellen.json")):
     if m["id"] not in sys.argv[1:]: continue
     doel = f"proef/{m['id']}.bin"; haal(f"https://huggingface.co/{m['repo']}/resolve/{m['commit']}/{m['bestand']}", doel)
     echt = hashlib.sha256(open(doel, "rb").read()).hexdigest(); print(m["id"], os.path.getsize(doel), echt)

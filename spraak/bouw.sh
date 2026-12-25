@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Bouwt het spraakprogramma voor Gesprekken uitschrijven (src/persoonlijk/uitschrijven): whisper-cli van whisper.cpp, volledig
 # statisch, voor gewone servers (x86_64) en arm-servers, met zig. Overgenomen uit René Tools (tools/whisper-build.sh).
-# Gebruik: motor/bouw-whisper.sh        Vereist: pip install ziglang==0.17.1 ; cmake ; ninja ; git
-# Zet de uitkomst in motor/linux-x64/whisper en motor/linux-arm64/whisper en werkt motor/whisper.sha256 bij.
+# Gebruik: spraak/bouw.sh        Vereist: pip install ziglang==0.17.1 ; cmake ; ninja ; git
+# Zet de uitkomst in spraak/whisper-x64 en spraak/whisper-arm64 en werkt SHA256SUMS bij.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ZIG_VERSION="0.17.1"   # dezelfde vaste versie als in bouw.sh
+ZIG_VERSION="0.17.1"   # dezelfde vaste versie als in motor/bouw.sh
 if [ "$(python3 -m ziglang version 2>/dev/null)" != "$ZIG_VERSION" ]; then
   echo "zig $ZIG_VERSION nodig: pip install --break-system-packages ziglang==$ZIG_VERSION" >&2; exit 1
 fi
 TAG="v1.9.6"                                      # vaste versie van whisper.cpp
 COMMIT="96ec4d9823e9d0211944172da35f9f29134af990" # moet bij die versie horen (controle)
 WERK="${MOTOR_WERK:-$HOME/.cache/eigen-motor}"; mkdir -p "$WERK"
-SRC="$WERK/wcpp"; WRAP="$WERK/zigwrap"; mkdir -p "$WRAP" "$HERE/linux-x64" "$HERE/linux-arm64"
+SRC="$WERK/wcpp"; WRAP="$WERK/zigwrap"; mkdir -p "$WRAP"
 
 if [ ! -d "$SRC/.git" ]; then git clone -q --depth 1 --branch "$TAG" https://github.com/ggml-org/whisper.cpp "$SRC"; fi
 got="$(git -C "$SRC" rev-parse HEAD)"
@@ -33,13 +33,13 @@ COMMON=(
   -DGGML_VULKAN=OFF -DGGML_CUDA=OFF -DGGML_BACKEND_DL=OFF -DGGML_CCACHE=OFF
   -DCMAKE_AR="$WRAP/zig-ar" -DCMAKE_RANLIB="$WRAP/zig-ranlib" -DCMAKE_EXE_LINKER_FLAGS="-static -s"
 )
-bouw() { # doel in motor/, zig-doel, vlaggen voor cmake
+bouw() { # naam, zig-doel, vlaggen voor cmake
   local b="$WERK/build-whisper-$2"; local uit="$1" doel="$2"; shift 2
   cmake -S "$SRC" -B "$b" "${COMMON[@]}" -DCMAKE_C_COMPILER="$WRAP/$doel-cc" -DCMAKE_CXX_COMPILER="$WRAP/$doel-c++" "$@"
   cmake --build "$b" --target whisper-cli -j"$(nproc)"
-  cp "$b/bin/whisper-cli" "$HERE/$uit/whisper"; chmod +x "$HERE/$uit/whisper"
+  cp "$b/bin/whisper-cli" "$HERE/$uit"; chmod +x "$HERE/$uit"
 }
 ARCH="generic+v8_2a+dotprod+fullfp16"
-bouw linux-arm64 aarch64-linux-musl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_FLAGS="-mcpu=$ARCH" -DCMAKE_CXX_FLAGS="-mcpu=$ARCH"
-bouw linux-x64 x86_64-linux-musl -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
-cd "$HERE" && sha256sum linux-x64/whisper linux-arm64/whisper > whisper.sha256 && cat whisper.sha256
+bouw whisper-arm64 aarch64-linux-musl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_FLAGS="-mcpu=$ARCH" -DCMAKE_CXX_FLAGS="-mcpu=$ARCH"
+bouw whisper-x64 x86_64-linux-musl -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+cd "$HERE" && sha256sum whisper-x64 whisper-arm64 > SHA256SUMS && cat SHA256SUMS

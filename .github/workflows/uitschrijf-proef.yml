@@ -4,7 +4,7 @@ name: Uitschrijf-proef
 on:
   workflow_dispatch: {}
   pull_request:
-    paths: [motor/uitschrijven.json, motor/whisper.sha256, src/persoonlijk/uitschrijven/luisteraar.ts, scripts/uitschrijf-proef.*, .github/workflows/uitschrijf-proef.yml]
+    paths: [spraak/modellen.json, spraak/SHA256SUMS, src/persoonlijk/uitschrijven/luisteraar.ts, scripts/uitschrijf-proef.*, .github/workflows/uitschrijf-proef.yml]
 permissions:
   contents: read
 concurrency:
@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Programma hoort bij whisper.sha256
-        run: cd motor && sha256sum -c whisper.sha256
+      - name: Programma hoort bij SHA256SUMS
+        run: cd spraak && sha256sum -c SHA256SUMS
       - name: Modellen en stem ophalen
         run: |
           python3 -m venv proef-py && proef-py/bin/pip install -q piper-tts==1.4.1

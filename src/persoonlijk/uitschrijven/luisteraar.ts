@@ -1,18 +1,18 @@
 /**
- * Eén opname naar tekst met whisper.cpp (motor/bouw-whisper.sh) als kindproces: geen poort en geen netwerk. Het geluid staat in een
+ * Eén opname naar tekst met whisper.cpp (spraak/bouw.sh) als kindproces: geen poort en geen netwerk. Het geluid staat in een
  * tijdelijk bestand, de tekst komt terug als JSON-bestand ernaast.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { motorDir } from "../../assistent/modellen.js";
 import { mis } from "../bak.js";
+import { spraakDir } from "./model.js";
 
 /** Eén zin: het begin in milliseconden en de tekst. */
 export type Zin = [number, string];
-const PROGRAMMA: Record<string, string> = { x64: "linux-x64/whisper", arm64: "linux-arm64/whisper" };
-const programma = () => process.env.EIGEN_SPRAAK_MOTOR ?? path.join(motorDir, PROGRAMMA[process.arch] ?? "ontbreekt");
+const PROGRAMMA: Record<string, string> = { x64: "whisper-x64", arm64: "whisper-arm64" };
+const programma = () => process.env.EIGEN_SPRAAK_MOTOR ?? path.join(spraakDir, PROGRAMMA[process.arch] ?? "ontbreekt");
 export const kanHier = () => fs.existsSync(programma());
 
 /** Wat het model bij stilte verzint: het leerde van ondertitels. */

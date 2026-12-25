@@ -4,7 +4,7 @@ import { dagKort, kopieer, lokaal, maakBasis } from "/shared/persoonlijk.js";
 import { naarGeluid, neemOp } from "./uitschrijven/opname.js";
 
 const API = "/api/uitschrijven", STUK = 4 * 1024 ** 2, TALEN = { nl: "Nederlands", en: "Engels", de: "Duits", fr: "Frans", auto: "Zelf herkennen" };
-/** Wat de modellen uit motor/uitschrijven.json voor je betekenen. */
+/** Wat de modellen uit spraak/modellen.json voor je betekenen. */
 const MODEL = {
   klein: ["Snel", "Voor een kleine server. Maakt vaker fouten."],
   midden: ["Nauwkeurig", "Beter Nederlands, en ongeveer drie keer zo langzaam."],

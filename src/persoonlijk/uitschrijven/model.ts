@@ -1,19 +1,21 @@
 /**
- * Het spraakmodel: welke er zijn (motor/uitschrijven.json), welk de eigenaar koos, en het ophalen daarvan. Net als bij de assistent
+ * Het spraakmodel: welke er zijn (spraak/modellen.json), welk de eigenaar koos, en het ophalen daarvan. Net als bij de assistent
  * staat het in de gegevensmap van deze server, gaat het niet mee in back-ups, en telt alleen een bestand met het goede controlegetal.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { geheugen, motorDir } from "../../assistent/modellen.js";
+import { geheugen } from "../../assistent/modellen.js";
 import { config } from "../../config.js";
 import { getSetting, setSetting } from "../../db.js";
 import { mis } from "../bak.js";
 
 export interface Spraakmodel { id: string; versie: string; repo: string; commit: string; bestand: string; grootte: number; sha256: string; geheugen: number; totaal: number }
-export const MODELLEN = JSON.parse(fs.readFileSync(path.join(motorDir, "uitschrijven.json"), "utf8")) as Spraakmodel[];
+export const spraakDir = fileURLToPath(new URL("../../../spraak", import.meta.url));
+export const MODELLEN = JSON.parse(fs.readFileSync(path.join(spraakDir, "modellen.json"), "utf8")) as Spraakmodel[];
 const SETTING = "uitschrijven_model", VRIJ_HOUDEN = 3 * 1024 ** 3, OPNIEUW = 10 * 60_000;
 
 const map = () => path.join(config.dataDir, "spraak-model");
