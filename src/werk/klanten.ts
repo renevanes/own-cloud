@@ -43,7 +43,8 @@ function schoneAdressen(invoer: string[]): string[] {
   const uit = new Set<string>();
   for (const ruw of invoer) {
     const a = ruw.trim().toLowerCase(); if (!a) continue;
-    if (!/^[^\s@<>",;]*@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(a)) throw fail(400, `${ruw.trim()} is geen mailadres. Voor een heel bedrijf schrijf je @bedrijf.nl.`);
+    const [, domein, ...meer] = a.split("@");
+    if (meer.length || /[\s<>",;]/.test(a) || !domein?.includes(".") || domein.split(".").some((d) => !d)) throw fail(400, `${ruw.trim()} is geen mailadres. Voor een heel bedrijf schrijf je @bedrijf.nl.`);
     if (a.startsWith("@") && VOOR_IEDEREEN.has(a.slice(1))) throw fail(400, `Bij ${a} heeft iedereen een adres. Vul het hele mailadres van je klant in.`);
     uit.add(a);
   }
