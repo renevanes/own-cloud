@@ -1,11 +1,9 @@
 {
   "Boekhoudpakket": "Accounting package",
-  "Koppel Moneybird": "Connect Moneybird",
   "Kies vanaf wanneer": "Choose from when",
   "{0} om over te zetten": "{0} to transfer",
   "Alles staat erin": "Everything is in it",
   "Boekhoudpakket koppelen": "Connect an accounting package",
-  "Gebruik je Moneybird? Dan komen je facturen, ook die van leveranciers, daar met de pdf in te staan. Boeken en aangifte doen blijf je daar.": "Do you use Moneybird? Your invoices, including those from suppliers, will appear there with the PDF. You keep doing the bookkeeping and tax returns there.",
   "Naar koppelingen": "Go to connections",
   "Hier gewijzigd nadat hij was overgezet. Pas hem daar ook aan.": "Changed here after it was transferred. Change it there too.",
   "{0} om over te zetten.": "{0} to transfer.",
@@ -21,5 +19,7 @@
   "Staan er al facturen in je pakket? Kies dan de dag erna, anders komen ze er dubbel in.": "Are there already invoices in your package? Then choose the day after, or they will end up there twice.",
   "Nieuwe facturen vanzelf overzetten": "Transfer new invoices automatically",
   "Eén factuur lukte niet": "One invoice failed",
-  "{0} facturen lukten niet": "{0} invoices failed"
+  "{0} facturen lukten niet": "{0} invoices failed",
+  "Koppel Exact Online of Moneybird": "Connect Exact Online or Moneybird",
+  "Gebruik je Exact Online of Moneybird? Dan komen je facturen, ook die van leveranciers, daar met de pdf in te staan. Boeken en aangifte doen blijf je daar.": "Do you use Exact Online or Moneybird? Then your invoices, including those from suppliers, appear there with the pdf. You keep doing your books and tax returns there."
 }

@@ -54,6 +54,7 @@ import { adressenRoutes } from "./mail/adressen.js";
 import { bijlageRoutes } from "./mail/bijlagen.js";
 import { deellinkRoutes } from "./deellinks.js";
 import { koppelingRoutes } from "./koppelingen/routes.js";
+import { houdAangemeld, terugRoute } from "./koppelingen/aanmelden.js";
 import { apiRoutes } from "./platform/api.js";
 import { appRoutes } from "./apps/routes.js";
 import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
@@ -250,7 +251,7 @@ export async function buildApp() {
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
-  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
@@ -313,7 +314,8 @@ export async function buildApp() {
   documentTimer.unref(); app.addHook("onClose", async () => { clearInterval(documentTimer); });
   inkoopTimer.unref(); app.addHook("onClose", async () => { clearInterval(inkoopTimer); });
   const boekhoudTimer = setInterval(() => void drainBoekhouden().catch((e) => console.error("boekhouden:", (e as Error).message)), 5 * 60_000);
-  boekhoudTimer.unref(); app.addHook("onClose", async () => { clearInterval(boekhoudTimer); });
+  const aanmeldTimer = setInterval(() => void houdAangemeld().catch((e) => console.error("aanmeldingen:", (e as Error).message)), 3600_000);
+  boekhoudTimer.unref(); aanmeldTimer.unref(); app.addHook("onClose", async () => { clearInterval(boekhoudTimer); clearInterval(aanmeldTimer); });
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
   const wijzerTimer = setTimeout(() => { try { wijzers(kijker(1)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });

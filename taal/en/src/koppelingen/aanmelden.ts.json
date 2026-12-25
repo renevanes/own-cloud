@@ -1,0 +1,14 @@
+{
+  "Meld je nog aan bij {0}.": "You still need to log in at {0}.",
+  "{0} is nu niet te bereiken. Probeer het later opnieuw.": "{0} cannot be reached right now. Try again later.",
+  "De aanmelding geldt niet meer. Meld je opnieuw aan.": "The login is no longer valid. Log in again.",
+  "Meld je eerst aan. De code zie je daarna.": "Log in first. You will see the code after that.",
+  "Te vaak een verkeerde code. Meld je opnieuw aan.": "Wrong code too many times. Log in again.",
+  "Meld je opnieuw aan.": "Log in again.",
+  "Deze aanmelding is verlopen. Begin opnieuw in Eigen Cloud.": "This login has expired. Start again in Eigen Cloud.",
+  "Er is geen toestemming gegeven. Begin opnieuw in Eigen Cloud.": "No permission was given. Start again in Eigen Cloud.",
+  "De aanmelding is niet aangenomen. Kijk of de gegevens van de app en het adres kloppen.": "The login was not accepted. Check that the app details and the address are correct.",
+  "Bijna klaar": "Almost done",
+  "Ben je hier niet zelf mee begonnen? Sluit dan deze pagina en geef de code aan niemand.": "Did you not start this yourself? Then close this page and give the code to no one.",
+  "Ga terug naar Eigen Cloud en vul daar deze code in.": "Go back to Eigen Cloud and enter this code there."
+}

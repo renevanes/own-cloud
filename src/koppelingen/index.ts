@@ -21,6 +21,7 @@ import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { stuur, veiligAdres, type Reactie } from "../veiligophalen.js";
+import { zorgToegang } from "./aanmelden.js";
 
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
 export const SOORTEN = ["boekhouden", "betalen", "videobellen"] as const;
@@ -38,6 +39,8 @@ export interface Dienst {
   hosts?: string[] | ((v: Velden) => string[]);
   /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
   kop?: (v: Velden) => Record<string, string>;
+  /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
+  oauth?: () => { aanmelden: string; token: string };
   /** Klopt het wat er is ingevuld? Gooi een fout in gewone taal als het niet klopt. De tekst die terugkomt wordt de naam. */
   test?: (k: Koppeling) => Promise<string | void>;
   /** Videobellen: het adres voor een nieuwe vergadering. */
@@ -87,6 +90,7 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
   return { id, dienst: d, velden, async haal(url, o = {}) {
     const u = veiligAdres(url), mag = typeof d.hosts === "function" ? d.hosts(velden) : d.hosts ?? [];
     if (!past(u.hostname, mag)) throw new Error(`Koppeling ${d.id} mag niet naar ${u.hostname}`);
+    if (d.oauth) await zorgToegang(id, d, velden);
     const inhoud = o.json !== undefined ? JSON.stringify(o.json) : o.formulier ? new URLSearchParams(o.formulier).toString() : o.inhoud;
     const soort: Record<string, string> = o.json !== undefined ? { "Content-Type": "application/json" } : o.formulier ? { "Content-Type": "application/x-www-form-urlencoded" } : {};
     const r = await stuur(u.href, { methode: o.methode ?? (inhoud === undefined ? "GET" : "POST"), inhoud, kop: { Accept: "application/json", ...soort, ...o.kop, ...d.kop?.(velden) }, max: o.max, tijd: o.tijd });
@@ -97,15 +101,19 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
 }
 
 const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
-/** Onthoudt of het nog lukt. De eerste keer dat een sleutel niet meer werkt, hoort de eigenaar ervan het. */
-function onthoud(r: Rij, status: number) {
-  const mis = status === 401 || status === 403;
+const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
+/** De eerste keer dat het niet meer werkt, hoort de eigenaar ervan het. */
+export function afgewezen(r: Rij, d: Dienst) {
+  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.oauth ? OPNIEUW : NIET_MEER, r.id).changes;
+  if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
+}
+/** Onthoudt of het nog lukt. Na zelf inloggen betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
+function onthoud(r: Rij, d: Dienst, status: number) {
+  const mis = status === 401 || (status === 403 && !d.oauth);
   if (!mis && (status >= 400 || (!r.fout && Date.now() - (r.gelukt ?? 0) < 36e5))) return;
   try {
-    if (mis) {
-      const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(NIET_MEER, r.id).changes;
-      if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
-    } else db.prepare("UPDATE koppelingen SET fout = NULL, gelukt = ? WHERE id = ?").run(Date.now(), r.id);
+    if (mis) afgewezen(r, d);
+    else db.prepare("UPDATE koppelingen SET fout = NULL, gelukt = ? WHERE id = ?").run(Date.now(), r.id);
   } catch (e) { if (!isNotLeader(e)) throw e; }
 }
 
@@ -113,7 +121,7 @@ function onthoud(r: Rij, status: number) {
 export function koppeling(userId: number, id: string): Koppeling {
   const r = rijenVan(userId).find((x) => x.id === id), d = r && dienst(r.dienst);
   if (!r || !d) throw fout("Deze koppeling bestaat niet meer", 404);
-  return maak(r.id, d, veldenVan(r), (status) => onthoud(r, status));
+  return maak(r.id, d, veldenVan(r), (status) => onthoud(r, d, status));
 }
 
 /** Een adres voor een videogesprek bij de eerste ingestelde dienst, of null als er geen is. */

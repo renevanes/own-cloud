@@ -8,7 +8,7 @@ export function createGeldJaar({ api, esc, rij, venster, dlg, ga, teken, probeer
   const veel = (n, een, meer) => (n === 1 ? een : meer);
   function klanten(vanaf = 0) {
     const n = 6, deel = j.klanten.slice(vanaf, vanaf + n);
-    venster(`<h3>Per klant in ${j.jaar}</h3><ul class="file-list" id="jaarKlanten">${deel.map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), [k.minuten ? `${uurTekst(k.minuten)} uur` : "", k.uurtarief ? `${euro(k.uurtarief)} per uur` : "", k.dagen === null ? "" : k.dagen === 1 ? "betaalt in één dag" : `betaalt in ${k.dagen} dagen`].filter(Boolean).join(", "), heel(k.omzet), "bedrijf")).join("")}</ul>
+    venster(`<h3>Per klant in ${j.jaar}</h3><ul class="file-list" id="jaarKlanten">${deel.map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), [k.uurtarief ? `${euro(k.uurtarief)} per uur` : "", k.dagen === null ? "" : k.dagen === 1 ? "betaalt in één dag" : `betaalt in ${k.dagen} dagen`].filter(Boolean).join(", "), heel(k.omzet), "bedrijf")).join("")}</ul>
       ${j.klanten.length > n ? `<div class="files-pager"><button type="button" class="ghost" data-vanaf="${vanaf - n}" ${vanaf ? "" : "disabled"}>Vorige</button><button type="button" class="ghost" data-vanaf="${vanaf + n}" ${vanaf + n < j.klanten.length ? "" : "disabled"}>Volgende</button></div>` : ""}`);
     for (const b of dlg.querySelectorAll("[data-klant]")) b.onclick = () => { dlg.close(); ga(`klant/${b.dataset.klant}`); };
     for (const b of dlg.querySelectorAll("[data-vanaf]")) b.onclick = () => klanten(Number(b.dataset.vanaf));

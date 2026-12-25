@@ -13,7 +13,8 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { drainBoekhouden, splits } = await import("../src/boekhouden/index.js");
-const { kiesTarief, MONEYBIRD } = await import("../src/boekhouden/moneybird.js");
+const { MONEYBIRD } = await import("../src/boekhouden/moneybird.js");
+const tarief = await import("../src/boekhouden/tarief.js"), kiesTarief = (...a: [Parameters<typeof tarief.kiesTarief>[0], "verkoop" | "inkoop", Parameters<typeof tarief.kiesTarief>[2]]) => tarief.kiesTarief(...a, "Moneybird").id;
 const { drainInkoop } = await import("../src/inkoop/index.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, mb: Awaited<ReturnType<typeof nepMoneybird>>, token = "", lid = "", klant = "", kop = "";

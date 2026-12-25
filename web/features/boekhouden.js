@@ -11,13 +11,13 @@ export function createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, 
   /** De regel op het scherm Geld. */
   async function regel() {
     s = await api("/api/boekhouden");
-    const sub = !s.koppelingen.length ? "Koppel Moneybird" : !s.keuze ? "Kies vanaf wanneer" : s.fouten.length ? (s.fouten.length === 1 ? "Eén factuur lukte niet" : `${s.fouten.length} facturen lukten niet`) : open_() ? `${facturen(open_())} om over te zetten` : "Alles staat erin";
+    const sub = !s.koppelingen.length ? "Koppel Exact Online of Moneybird" : !s.keuze ? "Kies vanaf wanneer" : s.fouten.length ? (s.fouten.length === 1 ? "Eén factuur lukte niet" : `${s.fouten.length} facturen lukten niet`) : open_() ? `${facturen(open_())} om over te zetten` : "Alles staat erin";
     return rij('data-gdoe="boekhouden"', s.keuze ? pakket() : "Boekhoudpakket", sub, "", s.fouten?.length ? "let-op" : "stekker");
   }
   async function open() {
     s = await api("/api/boekhouden");
     if (!s.koppelingen.length) {
-      venster(`<h3>Boekhoudpakket koppelen</h3><p>Gebruik je Moneybird? Dan komen je facturen, ook die van leveranciers, daar met de pdf in te staan. Boeken en aangifte doen blijf je daar.</p><div class="row-actions"><button type="button" class="ghost" data-koppel>Naar koppelingen</button></div>`);
+      venster(`<h3>Boekhoudpakket koppelen</h3><p>Gebruik je Exact Online of Moneybird? Dan komen je facturen, ook die van leveranciers, daar met de pdf in te staan. Boeken en aangifte doen blijf je daar.</p><div class="row-actions"><button type="button" class="ghost" data-koppel>Naar koppelingen</button></div>`);
       $("[data-koppel]", dlg).onclick = () => { dlg.close(); location.hash = "instellingen/koppelingen"; }; return;
     }
     if (s.keuze) toon(); else instellen();
@@ -44,13 +44,18 @@ export function createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, 
     if (dlg.open) toon(); await teken();
     if (wacht) zeg("Je boekhoudpakket vraagt even te wachten. Ga over een paar minuten verder."); else if (mis) zeg("Niet alles lukte. Bij elke factuur staat waarom."); else if (gedaan) zeg(gedaan === 1 ? "Eén factuur overgezet." : `${gedaan} facturen overgezet.`);
   }
+  /** Op welke rekening iets komt: alleen vragen als er iets te kiezen is. */
+  const vragen = (l) => l.filter((v) => v.lijst.length > 1).map((v) => `<label>${esc(v.naam)}<select name="k_${esc(v.id)}">${v.lijst.map((x) => `<option value="${esc(x.id)}" ${x.id === v.nu ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>`).join("");
   function instellen() {
     const k = s.keuze ?? { koppeling: s.koppelingen[0].id, vanaf: s.begin, vanzelf: false };
     venster(`<h3>Facturen overzetten</h3>${s.koppelingen.length > 1 ? `<label>Naar<select name="koppeling">${s.koppelingen.map((x) => `<option value="${x.id}" ${x.id === k.koppeling ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>` : `<p>Naar ${esc(s.koppelingen[0].naam)}</p>`}
       <label>Facturen vanaf<input type="date" name="vanaf" required value="${k.vanaf}"><small>Staan er al facturen in je pakket? Kies dan de dag erna, anders komen ze er dubbel in.</small></label>
-      <label class="check"><input type="checkbox" name="vanzelf" ${k.vanzelf ? "checked" : ""}>Nieuwe facturen vanzelf overzetten</label>`, {
-      bewaar: async (f) => { s = await api("/api/boekhouden", { method: "PUT", body: { koppeling: f.koppeling?.value ?? s.koppelingen[0].id, vanaf: f.vanaf.value, vanzelf: f.vanzelf.checked } }); return toon; },
+      <label class="check"><input type="checkbox" name="vanzelf" ${k.vanzelf ? "checked" : ""}>Nieuwe facturen vanzelf overzetten</label><div id="boekKeuzes" style="display:contents"></div>`, {
+      bewaar: async (f) => { s = await api("/api/boekhouden", { method: "PUT", body: { koppeling: f.koppeling?.value ?? s.koppelingen[0].id, vanaf: f.vanaf.value, vanzelf: f.vanzelf.checked, keuzes: Object.fromEntries([...f].filter((x) => x.name.startsWith("k_")).map((x) => [x.name.slice(2), x.value])) } }); return toon; },
     });
+    const kies = $("[name=koppeling]", dlg), plek = $("#boekKeuzes", dlg);
+    const haal = async () => { plek.innerHTML = ""; const id = kies?.value ?? s.koppelingen[0].id; try { const r = await api(`/api/boekhouden/keuzes?koppeling=${encodeURIComponent(id)}`); if ((kies?.value ?? id) === id) plek.innerHTML = vragen(r.vragen); } catch (e) { plek.innerHTML = `<p class="error" role="alert">${esc(e.message)}</p>`; } };
+    if (kies) kies.onchange = haal; haal();
     zonderToetsenbord(dlg);
   }
   return { regel, open };
