@@ -45,6 +45,7 @@ public final class MainActivity extends Scherm {
     private WebView web;
     private WebView vel; // vasthouden tot het afdrukken klaar is
     private final Handler main = new Handler(Looper.getMainLooper());
+    private Voorlezer voorlezer;
     private ValueCallback<Uri[]> fileCallback;
     /** Waar de camera de foto neerzet, zolang hij open is. */
     private Uri cameraFoto;
@@ -91,6 +92,13 @@ public final class MainActivity extends Scherm {
         String cloud = Prefs.cloudUrl(this), at = web.getUrl();
         if (i.getStringExtra(EXTRA_HASH) == null && cloud != null && at != null && isCloud(Uri.parse(at)) && CloudApi.sessionToken(cloud) != null) return;
         open(i);
+    }
+
+    @Override
+    protected void onDestroy() {
+        Speler.stop(this);
+        if (voorlezer != null) voorlezer.dicht();
+        super.onDestroy();
     }
 
     @Override
@@ -535,6 +543,27 @@ public final class MainActivity extends Scherm {
         public void widget(String soort) {
             if (!trusted()) return;
             main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+        }
+
+        /** Wat er speelt (web/shared/speler.js), als json; {} = niets meer. */
+        @JavascriptInterface
+        public void speler(String json) {
+            if (!trusted() || json == null || json.length() > 20_000) return;
+            Object s;
+            try { s = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (s instanceof Map) main.post(() -> Speler.stand(getApplicationContext(), Json.asMap(s), MainActivity.this::event));
+        }
+
+        /** Voorlezen (web/shared/voorlezen.js), als json; {} = stil. */
+        @JavascriptInterface
+        public void voorlezen(String json) {
+            if (!trusted() || json == null || json.length() > 5_000_000) return;
+            Object s;
+            try { s = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (s instanceof Map) main.post(() -> {
+                if (voorlezer == null) voorlezer = new Voorlezer(MainActivity.this, MainActivity.this::event);
+                voorlezer.doe(Json.asMap(s));
+            });
         }
 
         /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */

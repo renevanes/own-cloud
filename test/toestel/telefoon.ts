@@ -219,6 +219,15 @@ const toPhone = (file: string, name: string) => {
   adb("push", file, `/sdcard/DCIM/Camera/${name}`);
   sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Camera/${name}`);
 };
+/** De back-up gaat alleen over wifi, en de emulator zit soms op zijn mobiele netwerk. Dan verbinden we de wifi opnieuw. */
+async function opWifi() {
+  const wacht = async () => (await info()).backup.blocker === "Wacht op wifi";
+  for (let i = 0; i < 3 && await wacht(); i++) {
+    sh("svc wifi disable"); await sleep(2000); sh("svc wifi enable");
+    for (let n = 0; n < 20 && await wacht(); n++) await sleep(1000);
+  }
+  need(!(await wacht()), "de emulator krijgt geen wifi");
+}
 await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf mee", async () => {
   const sharp = (await import("sharp")).default;
   const make = async (name: string, color: string) => {
@@ -232,7 +241,7 @@ await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf
   sh("mkdir -p /sdcard/DCIM/Camera"); toPhone(await make("een.jpg", "#884422"), "IMG_een.jpg");
   await phoneSection("Foto"); await flag("backupPhotos").click({ force: true });
   await page.locator("[data-scope=all]").click();
-  await tap(/^(allow all|allow)$/i);
+  await tap(/^(allow all|allow)$/i); await until("toegang tot foto's", async () => (await info()).backup.permitted); await opWifi();
   const p = await until("foto in de cloud", async () => (await api("GET", "/api/photos")).find((x: any) => x.filename === "IMG_een.jpg"), 90_000);
   need(Math.abs(p.lat - 52.3667) < 0.01 && Math.abs(p.lon - 4.9) < 0.01, `plaats ontbreekt: ${p.lat}, ${p.lon}`);
   need(new Date(p.taken_at).getUTCFullYear() === 2026 && new Date(p.taken_at).getUTCMonth() === 4, "opnamedatum klopt niet: " + new Date(p.taken_at).toISOString());
@@ -247,7 +256,7 @@ await step("Foto's: een map overslaan en later inhalen, en ruimte vrijmaken met 
     const f = path.join(data, naam); await sharp({ create: { width: 640, height: 480, channels: 3, background: kleur } }).jpeg().toFile(f);
     sh(`mkdir -p /sdcard/DCIM/${map}`); adb("push", f, `/sdcard/DCIM/${map}/${naam}`); sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/${map}/${naam}`);
   };
-  await inMap("Proefmap", "map_een.jpg", "#123456"); await until("map gaat eerst gewoon mee", () => staat("map_een.jpg"), 180_000);
+  await opWifi(); await inMap("Proefmap", "map_een.jpg", "#123456"); await until("map gaat eerst gewoon mee", () => staat("map_een.jpg"), 180_000);
   await page.evaluate(() => (window as any).EigenPhone.openOnPhone("#fotos"));
   const tel = await until("scherm Op deze telefoon", () => page.context().pages().find((x) => !x.isClosed() && x.url().includes("/telefoon.html")), 40_000); tel.setDefaultTimeout(20_000);
   await tel.locator('[data-act="mappen"]').click();

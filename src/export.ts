@@ -1,3 +1,4 @@
+import { alsBestand as spotifyBestand } from "./luisteren/spotify.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -53,6 +54,13 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  books: "SELECT sha256,titel,maker,hoofdstuk,teken,deel,klaar,gelezen FROM ereader_boeken WHERE user_id=?",
+  bookMarks: "SELECT sha256,hoofdstuk,van,tot,tekst,notitie,gemaakt FROM ereader_merken WHERE user_id=?",
+  newsSources: "SELECT naam,url,alleen FROM nieuws_bronnen WHERE user_id=?",
+  newsSaved: "SELECT bron,titel,link,datum,tekst,bewaard FROM nieuws_berichten WHERE user_id=? AND bewaard IS NOT NULL",
+  radioStations: "SELECT naam,url,site,soort,land,volgorde,laatst FROM radio_zenders WHERE user_id=?",
+  podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
+  podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
@@ -102,6 +110,7 @@ export function exportRoutes(app: FastifyInstance) {
       archive.append(Readable.from(metadata()).pipe(digest), { name: "metadata.json" });
       addText(exportIcs(copy.prepare(selections.events).all(userId) as EventRow[]), "agenda.ics");
       addText((copy.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY id").all(userId) as { vcard: string }[]).map((c) => c.vcard).join(""), "contacten.vcf");
+      if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
         const local = await ensureLocal(rel); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");

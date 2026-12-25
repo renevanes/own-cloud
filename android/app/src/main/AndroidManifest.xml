@@ -20,6 +20,9 @@
     <!-- Zonder deze weigert Android het account Eigen Cloud voor contacten (setIsSyncable). -->
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Podcasts en radio door laten spelen met het scherm uit -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -36,6 +39,10 @@
     <queries>
         <intent>
             <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+        </intent>
+        <!-- Voorlezen: welke stemmen er op de telefoon staan -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -217,6 +224,12 @@
         <receiver
             android:name=".KluisWekker"
             android:exported="false" />
+        <!-- Podcasts en radio: de bediening in de meldingen, en doorspelen met het scherm uit -->
+        <service
+            android:name=".Speler"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
