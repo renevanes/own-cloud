@@ -598,6 +598,15 @@ public final class MainActivity extends Scherm {
             catch (RuntimeException e) { Foutlogboek.draad(c, e); return "null"; }
         }
 
+        /** Podcasts en radio op een Chromecast of luidspreker in huis (Casten); de stand komt terug als gebeurtenis "cast". */
+        @JavascriptInterface
+        public void cast(String json) {
+            if (!trusted() || json == null || json.length() > 20_000) return;
+            Object o;
+            try { o = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (o instanceof Map) main.post(() -> Casten.doe(getApplicationContext(), Json.asMap(o), MainActivity.this::event));
+        }
+
         /** De zwevende speler over andere apps: "" (kijken), "aan" of "uit". */
         @JavascriptInterface
         public String zweef(String doe) {

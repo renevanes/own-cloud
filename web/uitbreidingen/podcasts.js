@@ -98,7 +98,7 @@ export function createPodcasts(kit) {
   async function stuk(a) {
     const hier = await geluid(a.id);
     return {
-      sleutel: sleutel(a.id), titel: a.titel, sub: a.podcast, beeld: a.beeld, url: hier ?? a.url, reserve: hier ? undefined : `/api/podcasts/aflevering/${a.id}/geluid`, link: `deel/podcasts/a${a.id}`,
+      sleutel: sleutel(a.id), titel: a.titel, sub: a.podcast, beeld: a.beeld, url: hier ?? a.url, cast: a.url, reserve: hier ? undefined : `/api/podcasts/aflevering/${a.id}/geluid`, link: `deel/podcasts/a${a.id}`,
       plek: a.klaar ? 0 : a.plek, duur: a.duur, over: a.over ?? [], hoofdstukken: a.hoofdstukken ?? [], snelheid: a.snelheid ?? 1,
       async bewaar(plek, duur, klaar, gemist) {
         a.plek = klaar ? 0 : plek; a.klaar = klaar; const stand = klaar ? { klaar: true, gemist } : { plek: Math.round(plek), duur: Math.round(duur) };

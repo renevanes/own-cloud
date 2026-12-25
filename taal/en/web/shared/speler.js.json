@@ -25,5 +25,10 @@
  "Zwevende speler": "Floating player",
  "Naar live": "Go to live",
  "Volume": "Volume",
- "Een los venster lukt hier niet.": "A separate window does not work here."
+ "Een los venster lukt hier niet.": "A separate window does not work here.",
+ "Afspelen op": "Play on",
+ "Zoeken in je wifi-netwerk…": "Searching your Wi-Fi network…",
+ "Geen Chromecast of luidspreker gevonden. Zit je telefoon op hetzelfde wifi-netwerk?": "No Chromecast or speaker found. Is your phone on the same Wi-Fi network?",
+ "Dit kan niet op {0}. Je luistert verder op je telefoon.": "This cannot play on {0}. You continue on your phone.",
+ "{0} is gestopt. Je luistert verder op je telefoon.": "{0} has stopped. You continue on your phone."
 }
