@@ -57,11 +57,11 @@
  "Sleutel van aanbieder ingevuld": "Provider key entered",
  "Sleutel van aanbieder weggehaald": "Provider key removed",
  "Nieuwe eigenaar gevraagd": "New owner asked",
- "Noodhulp aangewezen": "",
- "Noodhulp weggehaald": "",
- "Noodhulp gevraagd": "",
- "Noodhulp goedgevonden": "",
- "Noodhulp vanzelf geopend": "",
- "Noodhulp gestopt": "",
- "Noodhulp deed iets": ""
+ "Noodhulp aangewezen": "Emergency helper chosen",
+ "Noodhulp weggehaald": "Emergency helper removed",
+ "Noodhulp gevraagd": "Emergency help requested",
+ "Noodhulp goedgevonden": "Emergency help approved",
+ "Noodhulp vanzelf geopend": "Emergency help opened automatically",
+ "Noodhulp gestopt": "Emergency help stopped",
+ "Noodhulp deed iets": "Emergency helper did something"
 }

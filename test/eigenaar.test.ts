@@ -51,7 +51,7 @@ test("na het aannemen is de ander de eigenaar, houdt iedereen zijn gegevens en o
   const agenda = ok(await call("POST", "/api/calendars", { name: "Samen", color: "#112233" })).id; const s = ok(await call("POST", "/api/sharing", { kind: "calendar", resourceId: agenda, member: "tim", role: "write" })).id; ok(await call("POST", `/api/sharing/${s}/respond`, { accept: true }, tim));
   ok(await call("PUT", `/api/users/${timId}/rol`, { rol: "betaler" })); setSetting(`storage_limit:${timId}`, "1000000"); setSetting("gmail_password", "geheim"); setSetting("alert_email", "oud@elders.test"); setSetting("owner_session_gen", "0"); owner = createToken();
   const exp = String(Date.now() + 1e9), oudste = `${exp}.${crypto.createHmac("sha256", config.sessionSecret).update(exp).digest("base64url")}`; assert.equal(tokenUser(oudste), 1);
-  ok(await call("PUT", "/api/noodhulp", { wie: noorId }));
+  ok(await call("PUT", "/api/noodhulp", { wie: noorId, password: WW }));
   db.prepare("INSERT INTO app_credentials VALUES ('nas',1,'x','Kopie thuis','[\"thuiskopie\"]',1,?,0)").run(Date.now() + 1e9);
 
   ok(await call("POST", "/api/eigenaar", { naar: timId, password: WW }));
