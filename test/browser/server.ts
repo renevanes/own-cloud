@@ -65,6 +65,12 @@ app.post("/__test/bijlagen", async () => {
   return { id: await storeRawMessage(Buffer.from(["From: Jan <jan@outside.test>", "To: owner@browser.test", "Subject: Stukken", "Message-ID: <stukken@browser.test>", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=g", "", "--g", "Content-Type: text/plain", "", "Zie bijlage",
     ...deel("lijstje.txt", "text/plain", Buffer.from("melk en brood")), ...deel("strand.jpg", "image/jpeg", foto), "--g--", ""].join("\r\n"))) };
 });
+// Het uitstel voor de verplichte tweede inlogstap laten aflopen.
+app.post<{ Body: { id: number } }>("/__test/uitstel-voorbij", async (req) => { setSetting(`tweede_stap_sinds:${req.body.id}`, "1"); return { ok: true }; });
+// Een nagebootste aanbieder van bedrijfsaccounts, met een eigen inlogpagina.
+const { fakeOidc } = await import("../helpers/fake-oidc.js"), idp = await fakeOidc();
+(await import("../../src/veiligophalen.js")).lokaalVoorTests(true);
+app.post<{ Body: Record<string, unknown> }>("/__test/bedrijf", async (req) => { idp.claims = req.body; return { url: idp.url }; });
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

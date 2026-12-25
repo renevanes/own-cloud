@@ -1,0 +1,12 @@
+{
+ "Gasten uitnodigen": "Invite guests",
+ "Iemand van buiten laten meekijken of meewerken in een map, takenlijst, agenda of album. De eigenaar van de cloud kan het altijd.": "Let someone from outside view or work in a folder, task list, calendar or album. The owner of the cloud can always do this.",
+ "Gasten": "Guests",
+ "Je mag hier geen gasten uitnodigen. De eigenaar van de cloud kan dat aanzetten.": "You may not invite guests here. The owner of the cloud can turn this on.",
+ "Je servers worden nog bijgewerkt. Gasten uitnodigen kan daarna.": "Your servers are still being updated. You can invite guests after that.",
+ "Deze gast bestaat niet meer": "This guest no longer exists",
+ "Dat is geen mailadres": "That is not an email address",
+ "Dit adres hoort bij deze cloud. Kies diegene in de lijst.": "This address belongs to this cloud. Choose them in the list.",
+ "Je kunt hooguit {0} gasten hebben": "You can have {0} guests at most",
+ "Deze persoon is al gast. Kies diegene in de lijst, of vraag het wie de uitnodiging stuurde.": "This person is already a guest. Choose them in the list, or ask whoever sent the invitation."
+}

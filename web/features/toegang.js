@@ -38,6 +38,9 @@ export function createToegang({ api, esc, me, section }) {
       <h3 data-state="${d.sleutels.length}">Programma's met een sleutel</h3>${d.sleutels.length ? `<ul class="feature-list">${d.sleutels.map((s) => { const zin = `${s.naam}, van ${s.van}`; return rij(zin, [kort(s.rechten), s.tot && `tot en met ${dag(s.tot)}`].filter(Boolean).join(" · "), intrek(d, "sleutels", s.id, zin)); }).join("")}</ul>` : '<p class="muted">Geen enkel programma heeft een sleutel.</p>'}
       ${d.apps.length ? `<h3 data-state="${d.apps.length}">Apps van anderen</h3><ul class="feature-list">${d.apps.map((u) => { const zin = `${u.naam}, van ${u.van}`; return rij(zin, kort(u.rechten), intrek(d, "apps", u.id, zin)); }).join("")}</ul>` : ""}
       ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
+    if (d.gasten?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.gasten.length}">Gasten van buiten</h3><p class="muted">Zij zien alleen wat met hen gedeeld is.${d.beheer ? ' Weghalen doe je bij <a href="#instellingen/gasten">Gasten</a>.' : ""}</p>
+      <ul class="feature-list">${d.gasten.map((g) => rij(g.naam, [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.door && `uitgenodigd door ${g.door}`].filter(Boolean).join(" · "))).join("")}</ul>`);
+    if (d.programmas?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.programmas.length}">Andere programma's</h3><p class="muted">Hier loggen mensen in met hun account van deze cloud. Het programma krijgt alleen hun naam, adres en groepen.</p><ul class="feature-list">${d.programmas.map((p) => rij(p.naam)).join("")}</ul>${d.beheer ? '<p class="muted">Intrekken doe je bij <a href="#instellingen/inloggen">Inloggen</a>.</p>' : ""}`);
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
@@ -73,6 +76,12 @@ export function createToegang({ api, esc, me, section }) {
       case "regel": return r.over ? `${a} wijzigde een regel van de groep ${b}` : `${a} wijzigde een regel van de cloud`;
       case "overdracht-vraag": return `${a} vroeg ${b} om gegevens over te dragen`;
       case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;
+      case "gast-bij": return `${a} nodigde ${b} uit als gast`;
+      case "gast-weg": return `${a} haalde de gast ${r.detail || b} weg`;
+      case "inlog-bij": return `${a} zette inloggen met ${r.detail} aan`;
+      case "inlog-weg": return `${a} zette inloggen met ${r.detail} uit`;
+      case "programma-bij": return `${a} liet het programma ${r.detail} toe om hier in te loggen`;
+      case "programma-weg": return `${a} haalde het programma ${r.detail} weg`;
       case "groep-bij": return `${a} maakte de groep ${b}`;
       case "groep-leden": return `${a} wijzigde wie in de groep ${b} zit`;
       case "groep-weg": return `${a} verwijderde de groep ${r.detail || b}`;

@@ -11,7 +11,7 @@ import { NAAR_PDF } from "/shared/pdftekst.js";
 import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
@@ -93,7 +93,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -101,6 +101,7 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share(f);
         if (a === "versions") return versies(f);
+        if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
         if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
@@ -302,4 +303,4 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), bijlage: (f) => delen.bijlagen.acties(f) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f) }) };

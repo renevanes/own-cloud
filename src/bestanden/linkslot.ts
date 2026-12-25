@@ -29,9 +29,11 @@ export const linksOn = () => getSetting("file_links") === "on";
 export const linksMag = (userId: number) => geldt("delen-buiten", userId).waarde === true;
 export const linksVan = (userId: number) => linksOn() && linksMag(userId);
 /** Voor een scherm om te delen: staat het aan, en zo niet, komt dat door een regel? */
-export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: LINK_DAYS });
+export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: Math.min(LINK_DAYS, linkHooguit(userId)), hooguit: linkHooguit(userId) });
 export const setLinks = (on: boolean) => setSetting("file_links", on ? "on" : "off");
 
+/** Hoe lang een link van deze persoon hooguit mag werken (instelling "link-einddatum", src/security/eisen.ts). */
+export const linkHooguit = (me: number) => Math.min(MAX_DAYS, geldt("link-einddatum", me).waarde as number);
 export const linkVraag = object({ dagen: integer(1, MAX_DAYS), wachtwoord: string(200) });
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });
 /** Een nieuwe link: `token` gaat één keer naar de maker, alleen de hash wordt bewaard. */
@@ -41,8 +43,10 @@ export function nieuweLink(me: number, vraag: { dagen?: number; wachtwoord?: str
   if (password && password.length < 6) throw fout(400, "Kies een wachtwoord van minstens 6 tekens");
   const aantal = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM album_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM ontvang_links WHERE user_id=? AND expires>?)").pluck().get(me, created, me, created, me, created) as number;
   if (aantal >= MAX_LINKS) throw fout(400, `Je hebt al ${MAX_LINKS} links. Trek er eerst een in.`);
+  const hooguit = linkHooguit(me), dagen = vraag.dagen ?? Math.min(LINK_DAYS, hooguit);
+  if (dagen > hooguit) throw fout(400, hooguit === 1 ? "Een link mag hier hooguit 1 dag werken" : `Een link mag hier hooguit ${hooguit} dagen werken`);
   const token = crypto.randomBytes(32).toString("base64url");
-  return { id: crypto.randomUUID(), token, hash: sha(token), wachtwoord: password ? hashPassword(password) : null, created, expires: created + (vraag.dagen ?? LINK_DAYS) * 864e5 };
+  return { id: crypto.randomUUID(), token, hash: sha(token), wachtwoord: password ? hashPassword(password) : null, created, expires: created + dagen * 864e5 };
 }
 
 // ───────── De pagina ─────────

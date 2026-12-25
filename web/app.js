@@ -48,6 +48,7 @@ async function api(path, opts = {}) {
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
+  if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
   if (!res.ok) throw Object.assign(new Error(data?.error || res.statusText), { status: res.status, ...data });
   return data;
 }
@@ -111,6 +112,7 @@ async function showLogin() {
   features.bijwerken.versie(info.version);
   $("#passkeyLogin").hidden = !passkeySupported();
   $("#telefoonLogin").hidden = !info.telefoon || !!window.EigenPhone; // in de app zelf heb je geen ander scherm
+  features.inloggen.login(info, boot);
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
@@ -126,6 +128,8 @@ async function boot() {
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
+  if (r.tweedeStap?.nu) return features.eisen.eerst();
+  if (me.gast) return features.gasten.scherm();
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
   $$("[data-owner]").forEach((el) => (el.hidden = !isOwner()));
@@ -135,6 +139,7 @@ async function boot() {
   await features.postvakken.load();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
+  features.inloggen.ingelogd();
   if (isOwner()) {
     refreshHealthBanner();
     setInterval(refreshHealthBanner, 5 * 60_000);
@@ -303,7 +308,7 @@ function mailVraag(limit) {
   else if (mail.label) p.set("label", mail.label);
   else if (mail.folder === "starred") p.set("starred", "1");
   else p.set("folder", mail.folder);
-  return p;
+  return features.postteam.vraag(p);
 }
 let mailBeurt = 0;
 async function loadMessages(append = false) {
@@ -333,7 +338,7 @@ function drawMessages() {
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
       ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
-      <span class="subj">${features.postvakken.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
+      <span class="subj">${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
   if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
   features.selectie.bar();
@@ -403,6 +408,7 @@ async function openMessage(id) {
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
     ${features.nieuwsbrieven.regel(m)}
     <h2>${esc(m.subject)}</h2>
+    ${features.postteam.plek(m)}
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
@@ -413,6 +419,7 @@ async function openMessage(id) {
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
 
+  void features.postteam.vul(m);
   if (m.body_html) {
     const frame = $("iframe", r);
     const render = (allowImgs) => {
@@ -585,7 +592,7 @@ function openEvent(ev, bewaard = null) {
   f.elements.start.value = toLocalInput(start, allDay);
   f.elements.end.value = toLocalInput(allDay ? end - 864e5 : end, allDay);
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
-  features.reeks.vul(ev, readOnly);
+  features.reeks.vul(ev, readOnly); features.samenplannen.vul(ev, readOnly); features.videogesprek.vul(readOnly);
   f.elements.calendar_id.value = ev?.calendar_id ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);
@@ -654,7 +661,7 @@ async function eventAction(action) {
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
-  if (action === "save") { afspraakBewaard?.(); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
+  if (action === "save") { afspraakBewaard?.(); await features.samenplannen.bewaar(saved); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
   afspraakGewijzigd(); if (ongedaan) melding("De afspraak is verwijderd.", ongedaan);
   } catch (err) { $("#eventError").textContent = err.message; }
 }
@@ -1268,6 +1275,7 @@ function removeUser(u) {
 }
 
 async function loadUsers() {
+  $("#userVeel").onclick = () => features.mensenveel.open(loadUsers);
   usersData = await api("/api/users").catch((err) => { $("#usersLimit").textContent = err.message; return null; });
   if (!usersData) return;
   const d = usersData;

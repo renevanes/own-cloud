@@ -1,3 +1,4 @@
+import { regels } from "./inlogregels.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
@@ -123,7 +124,7 @@ function collectionProps(name: string, kind: "calendar" | "addressbook", tag: st
 
 async function davUser(req: FastifyRequest, reply: FastifyReply) {
   const session = tokenUser(tokenFrom(req));
-  if (session !== null) return { id: session, scopes: ["caldav", "carddav"] };
+  if (session !== null && !regels.gasten.is(session) && !regels.eisen.wacht(session)?.nu) return { id: session, scopes: ["caldav", "carddav"] };
   const h = req.headers.authorization ?? "";
   if (h.startsWith("Basic ") && h.length < 2048) {
     const credential = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = credential.indexOf(":");

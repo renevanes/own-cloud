@@ -1,0 +1,23 @@
+[data-deel=team] .team-tabs { display: flex; gap: 4px; margin: 0 -4px 14px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+[data-deel=team] .team-tabs a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+[data-deel=team] .team-tabs a[aria-current] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+[data-deel=team] .team-tabs b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--panel); font-size: 12px; text-align: center; }
+[data-deel=team] .chips { margin: 0 0 12px; }
+[data-deel=team] .chips a, [data-deel=team] .chips button { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; color: var(--text); background: var(--panel); font-size: 14px; text-decoration: none; }
+[data-deel=team] .chips .active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+.team-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
+.team-lijst > li + li { border-top: 1px solid var(--line); }
+.team-lijst > .deel-rij:has(> .meer-row) { padding: 0; }
+.team-lijst .meer-row { width: 100%; }
+.team-lijst .meer-row .grow { min-width: 0; display: grid; text-align: left; overflow-wrap: anywhere; }
+.team-lijst .meer-row small { color: var(--muted); } .team-lijst small .error { color: var(--danger); }
+.team-stip { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.team-stip[data-staat="0"], .team-stip[data-antwoord="0"] { background: var(--danger); } .team-stip[data-staat="1"], .team-stip[data-antwoord="1"] { background: #d99a1c; }
+.team-stip[data-staat="2"], .team-stip[data-antwoord="3"] { background: #2f9e6b; } .team-stip[data-nieuw="1"] { background: var(--accent); } .team-stip[data-nieuw=""] { background: transparent; }
+.team-jaar { display: flex; align-items: center; gap: 6px; }
+.team-tekst { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.team-soort { display: flex; gap: 20px; }
+.team-dagen { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.team-wie { min-width: 0; margin: 0; padding: 0; border: 0; } .team-wie .chips { margin: 0 0 6px; }
+.team-vinkjes { max-height: 22vh; overflow: auto; } .team-vinkjes .check { min-height: 38px; }
+#teamVenster [hidden] { display: none; }

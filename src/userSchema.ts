@@ -69,6 +69,8 @@ export function migrateUserSchema(db: DB) {
         UNIQUE (user_id, uid)
       )`,
       indexes: `CREATE INDEX IF NOT EXISTS events_range ON events(start, end);
+        CREATE INDEX IF NOT EXISTS events_agenda_eind ON events(calendar_id, end) WHERE rrule IS NULL;
+        CREATE INDEX IF NOT EXISTS events_agenda_reeks ON events(calendar_id, start) WHERE rrule IS NOT NULL;
         CREATE INDEX IF NOT EXISTS events_user_range ON events(user_id, start, end);`,
     },
     {

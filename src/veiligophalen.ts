@@ -42,7 +42,7 @@ async function lees(body: AsyncIterable<Uint8Array> | null, max: number, kap = f
 }
 
 type Ruw = Awaited<ReturnType<typeof undiciFetch>>;
-interface Vraag { accept?: string; tijd?: number; formulier?: string; doorverwijzen?: number; koppen?: Record<string, string>; /** Bij elke doorverwijzing; gooi een fout om te stoppen. */ stap?: (naar: URL) => void }
+interface Vraag { accept?: string; tijd?: number; formulier?: string; doorverwijzen?: number; koppen?: Record<string, string>; /** naam:geheim, alleen als er niet wordt doorverwezen */ inlog?: string; /** Bij elke doorverwijzing; gooi een fout om te stoppen. */ stap?: (naar: URL) => void }
 /** De fout in gewone taal, voor wie het adres invulde. */
 function netFout(e: unknown): Error {
   if ((e as { statusCode?: number }).statusCode) return e as Error;
@@ -54,7 +54,7 @@ async function volg(adres: string, o: Vraag, signaal: AbortSignal): Promise<{ r:
   let u = veiligAdres(adres);
   for (let keer = 0; ; keer++) {
     const r = await undiciFetch(u, { method: o.formulier === undefined ? "GET" : "POST", body: o.formulier, redirect: "manual", signal: signaal, dispatcher: agent,
-      headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }), ...o.koppen } });
+      headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }), ...(o.inlog && !keer ? { Authorization: `Basic ${Buffer.from(o.inlog).toString("base64")}` } : {}), ...o.koppen } });
     const naar = r.status >= 300 && r.status < 400 && r.status !== 304 ? r.headers.get("location") : null;
     if (!naar) return { r, u };
     await r.body?.cancel();

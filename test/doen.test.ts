@@ -18,6 +18,7 @@ const ids = async (token = owner) => (await call("GET", "/api/doen", undefined, 
 
 before(async () => {
   app = await buildApp(); setPassword("long-test-password"); owner = createToken();
+  setSetting("soort_gebruik", "alleen"); // anders staat die keuze ook op de lijst
   await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false });
   sanne = (await app.inject({ method: "POST", url: "/api/login", payload: { user: "sanne", password: "sanne-password" } })).json().token;
 });

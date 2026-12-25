@@ -9,6 +9,7 @@ import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, st
 import { groep } from "../groepen/index.js";
 import { extraAdressen } from "../domeinen/index.js";
 import { POSTVAKKEN_FEATURE, allePostvakken, isLid, postvak, postvakkenVan, type Postvak, type PostvakSoort } from "./toegang.js";
+import { uitPostvak } from "./team.js";
 
 const MAX_POSTVAKKEN = 50;
 export const postvakkenBlocked = () => usersBlocked() ?? runtime.featuresBlocked()
@@ -35,7 +36,7 @@ function zetLeden(id: number, members: number[]) {
   if (!next.length) throw fail("Kies minstens één persoon voor dit postvak");
   // Wie er al in zat en nu uitgeschakeld is, mag blijven staan.
   if (next.some((m) => !allowed.has(m) && !had.includes(m))) throw fail("Kies mensen met een account in deze cloud");
-  for (const m of had) if (!next.includes(m)) db.prepare("DELETE FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").run(id, m);
+  for (const m of had) if (!next.includes(m)) { db.prepare("DELETE FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").run(id, m); uitPostvak(m, id); }
   for (const m of next) if (!had.includes(m)) db.prepare("INSERT INTO postvak_leden (postvak_id, user_id, notify, created) VALUES (?,?,1,?)").run(id, m, Date.now());
 }
 

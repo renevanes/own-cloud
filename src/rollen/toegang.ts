@@ -21,6 +21,7 @@ import { haalWeg, rechtenVan, vanMij } from "../apps/index.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
+import { gast } from "../groepen/index.js";
 import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
 import { lees, schrijf, type Groep } from "./logboek.js";
 
@@ -36,12 +37,17 @@ export function overzicht(nu = Date.now()) {
     ...openVoorNabestaanden(nu).map((n) => ({ soort: "nabestaande", id: n.id, van: naam(n.user_id), tot: n.tot })),
   ];
   return {
+    // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
+    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
+      .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
     mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
     groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
     delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false })),
       ...(db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
         .filter((s) => !uitGroep(s.id)).map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" }))],
     links, linksAan: linksOn(), meekijken: lopend(nu),
+    // Andere programma's waar mensen met hun account van deze cloud inloggen (src/inloggen/programmas.ts); intrekken staat bij Inloggen.
+    programmas: db.prepare("SELECT id, naam FROM oidc_programmas WHERE aan = 1 ORDER BY naam COLLATE NOCASE").all() as { id: string; naam: string }[],
     // Programma's met een sleutel: van wie, hoe hij heet en waar hij bij mag. Een verlopen sleutel doet niets meer.
     sleutels: listUsers().flatMap((u) => sleutelsVan(u.id, nu).filter((s) => s.werkt).map((s) => ({ id: s.id, van: u.name, naam: s.naam, rechten: s.rechten, tot: s.verloopt }))),
     apps: listUsers().flatMap((u) => vanMij(u.id).map((r) => ({ id: r.id, van: u.name, naam: r.naam_id, rechten: rechtenVan(r) }))),
@@ -63,7 +69,7 @@ export function toegangRoutes(app: FastifyInstance) {
     preHandler: requireOwner, schema: { body: object({ rol: { type: "string", enum: ROLLEN }, tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["rol"]) },
   }, async (req, reply) => {
     const id = Number(req.params.id), row = userRow(id), dicht = rollenDicht();
-    if (id === OWNER_ID || !row || row.status === "removed" || postvak(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
+    if (id === OWNER_ID || !row || row.status === "removed" || postvak(id) || gast(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
     if (dicht) return reply.code(409).send({ error: dicht });
     const tot = req.body.rol === "lid" ? null : req.body.tot ?? null;
     if (tot !== null && tot <= Date.now()) return reply.code(400).send({ error: "Kies een einddatum die nog komt" });

@@ -20,8 +20,10 @@ import { resourceAccess } from "../sharing.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { defaultCalendar, getUser } from "../users.js";
+import { wegBlokken } from "../team/afwezig.js";
+import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { exportIcs } from "./ics.js";
-import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
 import { magDelen } from "../gezin/kinderen.js";
 
 export const BOEKEN_FEATURE = "boeken-v1";
@@ -40,13 +42,11 @@ export const STANDAARD: Keuzes = { duur: 30, dagen: [1, 2, 3, 4, 5], van: 9 * 60
 interface Rij { id: string; user_id: number; token: string; titel: string; keuzes: string; aan: number; gemaakt: number }
 const keuzesVan = (r: Rij): Keuzes => ({ ...STANDAARD, ...(JSON.parse(r.keuzes) as Partial<Keuzes>) });
 
-/** Wanneer deze persoon bezet is, met de pauze eromheen. Eigen agenda's en de feestdagen die je volgt; wat een ander deelt, telt niet mee. */
-function bezet(userId: number, k: Keuzes, van: number, tot: number): [number, number][] {
-  const rijen = db.prepare(`SELECT e.* FROM events e JOIN calendars c ON c.id = e.calendar_id LEFT JOIN agenda_volgen v ON v.calendar_id = c.id
-    WHERE c.user_id = ? AND (v.calendar_id IS NULL OR v.soort = 'feestdagen' OR (? AND v.soort = 'adres')) AND e.start < ? AND (e.rrule IS NOT NULL OR e.end > ?)`).all(userId, Number(k.volgt), tot + 2 * DAG, van - 2 * DAG) as EventRow[];
-  return rijen.filter((e) => k.heledag || !e.all_day).flatMap((e) => expand(e, van - 2 * DAG, tot + 2 * DAG).map((o): [number, number] =>
-    e.all_day ? [wallToUtc(o.occurrence_start, k.tz), wallToUtc(o.occurrence_end, k.tz)] : [o.occurrence_start - k.pauze * MIN, o.occurrence_end + k.pauze * MIN])).sort((a, b) => a[0] - b[0]);
-}
+/** Wanneer deze persoon bezet is, met de pauze eromheen. */
+const bezet = (userId: number, k: Keuzes, van: number, tot: number): Blok[] => staatErIn(userId, van, tot, k.volgt).filter((o) => k.heledag || !o.all_day).map((o): Blok => {
+  const [a, b] = blok(o, k.tz);
+  return o.all_day ? [a, b] : [a - k.pauze * MIN, b + k.pauze * MIN];
+}).concat(wegBlokken(userId, van, tot, k.tz)); // wie vrij heeft, is niet te boeken
 /** De vrije momenten per dag (de dag als middernacht op de wandklok). */
 export function vrij(userId: number, k: Keuzes, now = Date.now()): Map<number, number[]> {
   const eerste = now + k.vooraf * 60 * MIN, eind = now + k.weken * 7 * DAG, vol = bezet(userId, k, now, eind), uit = new Map<number, number[]>();
@@ -57,7 +57,7 @@ export function vrij(userId: number, k: Keuzes, now = Date.now()): Map<number, n
       const start = wallToUtc(dag + m * MIN, k.tz), stop = start + k.duur * MIN;
       // Bij het ingaan van de zomertijd bestaat een uur niet.
       if (start < eerste || stop > eind || utcToWall(start, k.tz) !== dag + m * MIN) continue;
-      if (!vol.some(([a, b]) => a < stop && b > start)) tijden.push(start);
+      if (!raakt(vol, start, stop)) tijden.push(start);
     }
     if (tijden.length) uit.set(dag, tijden);
   }
