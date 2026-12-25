@@ -240,11 +240,17 @@ export function inkoopRoutes(app: FastifyInstance) {
   type Id = { Params: { id: string } };
   type Vraag = { wat?: "nieuw" | "goed" | "over"; vanaf?: number; aantal?: number; jaar?: string; kwartaal?: number };
 
+  /** Elke lijst zijn eigen vaste vraag aan de database. */
+  const LIJSTEN = new Map([
+    ["nieuw", "SELECT * FROM inkoop WHERE user_id = ? AND status = 'nieuw' ORDER BY gemaakt, id LIMIT ? OFFSET ?"],
+    ["goed", "SELECT * FROM inkoop WHERE user_id = ? AND status = 'goed' ORDER BY datum DESC, gemaakt DESC LIMIT ? OFFSET ?"],
+    ["over", "SELECT * FROM inkoop WHERE user_id = ? AND status IN ('over','geen') ORDER BY gewijzigd DESC, id LIMIT ? OFFSET ?"],
+  ]);
   app.get<{ Querystring: Vraag }>("/api/inkoop", { schema: { querystring: object({ wat: { enum: ["nieuw", "goed", "over"] }, vanaf: integer(0), aantal: integer(1, 200) }) } }, async (req) => {
     const me = uid(req), q = req.query, wat = q.wat ?? "nieuw", map = binnen(me), lezen = map ? inBinnen(me, map).length : 0;
     if (lezen) void drainInkoop().catch(() => {}); // je staat te wachten: niet op de volgende ronde
-    const waar = "user_id = ? AND status IN (" + (wat === "over" ? "'over','geen'" : `'${wat}'`) + ")", tel = Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM inkoop WHERE user_id = ? GROUP BY status").all(me) as { status: string; n: number }[]).map((r) => [r.status, r.n]));
-    return { items: (db.prepare(`SELECT * FROM inkoop WHERE ${waar} ORDER BY ${wat === "nieuw" ? "gemaakt,id" : wat === "goed" ? "datum DESC, gemaakt DESC" : "gewijzigd DESC, id"} LIMIT ? OFFSET ?`).all(me, q.aantal ?? 50, q.vanaf ?? 0) as Rij[]).map(kort),
+    const l = LIJSTEN.get(wat)!, tel = Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM inkoop WHERE user_id = ? GROUP BY status").all(me) as { status: string; n: number }[]).map((r) => [r.status, r.n]));
+    return { items: (db.prepare(l).all(me, q.aantal ?? 50, q.vanaf ?? 0) as Rij[]).map(kort),
       stand: { nieuw: tel.nieuw ?? 0, goed: tel.goed ?? 0, over: (tel.over ?? 0) + (tel.geen ?? 0), lezen, ditJaar: db.prepare("SELECT COALESCE(SUM(incl),0) FROM inkoop WHERE user_id = ? AND status = 'goed' AND valuta = 'EUR' AND datum >= ?").pluck().get(me, `${new Date().getFullYear()}-01-01`) }, keuzes: keuzesVan(me) };
   });
   app.put<{ Body: Partial<Keuzes> }>("/api/inkoop/keuzes", { schema: { body: object({ mail: { type: "boolean" }, vanaf: dag }) } }, async (req) => {
