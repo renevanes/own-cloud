@@ -1,7 +1,6 @@
 /** Bestanden verdelen over snel en goedkoop: de regels zelf, en een echte server met een nagebootste opslag. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,7 +10,7 @@ import { TEMPO, aanbieder, klasse, laagBijSchrijven, laagVan, magVanServer, telO
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
 import { kijkOpslagsoorten } from "../src/console/opslagsoorten.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
-import { api, killAll, startFirstNode, waitFor } from "./helpers/cluster.js";
+import { api, killAll, startFirstNode, waitFor, zetWachtwoord } from "./helpers/cluster.js";
 
 const DAG = 864e5, MB = 1024 ** 2, nu = Date.now();
 const werk: StoreConfig = { name: "scaleway-nl-ams", type: "s3", purpose: "replica", region: "nl-ams" };
@@ -77,7 +76,7 @@ test("op een echte server: van de schijf, goedkoper bewaard, en weer terug bij o
   const url = h.cfg.advertise.apiUrl!, data = path.join(h.first.dir, "data");
   await waitFor("gestart", async () => (await api(url, "/api/health").catch(() => null))?.status, 60_000);
   const token: string = await waitFor("inloggen", async () => {
-    execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { env: { ...process.env, DATA_DIR: data }, stdio: "pipe" });
+    await zetWachtwoord(h, PW);
     return (await api(url, "/api/login", { method: "POST", body: { password: PW } })).json?.token;
   }, 60_000, 1000);
   const kies = async (id: string) => {

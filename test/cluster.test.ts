@@ -161,7 +161,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   await t.test("5b. meerdere gebruikers: toevoegen zodra alle servers het kennen, inloggen via volger, mail via MX2, alles gerepliceerd", async () => {
     // De leider weet pas na een versieronde dat elke server de tabel users kent.
     await waitFor("gebruikers toevoegen mogelijk", async () => (await api(leaderApi, "/api/users", { token })).json?.canAdd === true, 30_000);
-    const r = await api(leaderApi, "/api/users", { method: "POST", token, body: { name: "Anna", localpart: "anna", password: "anna-slak-wachtwoord" } });
+    const r = await bevestigd(h, { id: "n-first", api_url: leaderApi } as NodeRow, "/api/users", token, { name: "Anna", localpart: "anna", password: "anna-slak-wachtwoord" });
     assert.equal(r.status, 200, r.text);
     const annaId = r.json.user.id;
     const login = await waitFor("Anna logt in via de volger", async () => {
@@ -169,7 +169,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
       return x.status === 200 && x;
     });
     annaToken = login.json.token;
-    const ev = await api(follower.api_url, "/api/events", { method: "POST", token: annaToken, body: { title: "Zwemles Anna", start, end: start + 3600e3 } });
+    const ev = await bevestigd(h, follower, "/api/events", annaToken, { title: "Zwemles Anna", start, end: start + 3600e3 });
     assert.equal(ev.status, 200, ev.text);
     const followerSmtp = Number(/SMTP luistert op poort (\d+)/.exec(fs.readFileSync(path.join(path.dirname(nodeDirs(h)[follower.id]), "node.log"), "utf8"))![1]);
     const tr = nodemailer.createTransport({ host: "127.0.0.1", port: followerSmtp, secure: false, ignoreTLS: true });
@@ -212,7 +212,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("8. split-brain onmogelijk: bevroren leider met niet-gerepliceerde schrijfactie herstelt zichzelf", async () => {
     const leader = await findLeader(h, token);
-    const pid = pidOf(h, leader.id)!;
+    const pid = pidOf(h, leader.id)!, termVoor = (await localStatus(leader.api_url, token)).term as number;
     const dbFile = path.join(nodeDirs(h)[leader.id], "eigen-cloud.sqlite");
     let other: { id: string; apiUrl: string };
     try {
@@ -251,7 +251,12 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
       !!db.prepare("SELECT 1 FROM events WHERE title = 'Tijdens bevriezing'").get() && !db.prepare("SELECT 1 FROM settings WHERE key = 'verweesd'").get()), 40_000);
     const onLeader = readDb(nodeDirs(h)[other!.id], (db) => db.prepare("SELECT 1 FROM settings WHERE key = 'verweesd'").get());
     assert.equal(onLeader, undefined, "verweesde schrijfactie is nergens in het cluster terechtgekomen");
-    await waitFor("oude leider is volger", async () => (await localStatus(leader.api_url, token))?.role === "follower", 20_000);
+    // Hij doet weer mee: als volger, of hij is op een drukke machine intussen opnieuw gekozen. Dat laatste telt alleen in een nieuwere ronde.
+    let stand: { role?: string; term?: number; leaseUntil?: number } | undefined;
+    await waitFor("oude leider doet weer mee", async () => {
+      stand = await localStatus(leader.api_url, token);
+      return stand?.role === "follower" || stand?.role === "leader" && stand.term! > termVoor && stand.leaseUntil! > Date.now();
+    }, 20_000).catch((e) => { console.log("stand van de oude leider:", JSON.stringify(stand)); throw e; });
   });
 
   await t.test("9. back-up: herstel uit de back-upopslag, ook naar een eerder tijdstip", async () => {

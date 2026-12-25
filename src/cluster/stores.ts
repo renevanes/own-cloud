@@ -36,7 +36,8 @@ export interface ObjectStore {
   get(key: string): Promise<Readable | null>;
   getBuffer(key: string): Promise<Buffer | null>;
   head(key: string): Promise<boolean>;
-  list(prefix: string): Promise<{ key: string; size: number; klasse?: string; at?: number }[]>;
+  /** `na`: alleen sleutels die in de volgorde na deze komen. */
+  list(prefix: string, na?: string): Promise<{ key: string; size: number; klasse?: string; at?: number }[]>;
   delete(key: string): Promise<void>;
   /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
   zetKlasse?(key: string, klasse: string): Promise<void>;
@@ -95,7 +96,7 @@ export class FsStore implements ObjectStore {
   async head(key: string) {
     return fs.existsSync(this.p(key));
   }
-  async list(prefix: string) {
+  async list(prefix: string, na?: string) {
     const base = path.join(this.dir, prefix);
     const start = fs.existsSync(base) && fs.statSync(base).isDirectory() ? base : path.dirname(base);
     const out: { key: string; size: number; at?: number }[] = [];
@@ -106,7 +107,7 @@ export class FsStore implements ObjectStore {
         if (e.isDirectory()) walk(full);
         else if (!e.name.endsWith(".tmp")) {
           const key = path.relative(this.dir, full).split(path.sep).join("/");
-          if (key.startsWith(prefix)) { const st = fs.statSync(full); out.push({ key, size: st.size, at: st.mtimeMs }); }
+          if (key.startsWith(prefix) && (!na || key > na)) { const st = fs.statSync(full); out.push({ key, size: st.size, at: st.mtimeMs }); }
         }
       }
     };
@@ -220,12 +221,13 @@ export class S3Store implements ObjectStore {
     if (r.statusCode >= 300) throw new Error(`${this.name}: HEAD ${key} → ${r.statusCode}`);
     return true;
   }
-  async list(prefix: string) {
+  async list(prefix: string, na?: string) {
     const out: { key: string; size: number; klasse?: string; at?: number }[] = [];
     const pfx = (this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "") + prefix;
     let token: string | undefined;
     do {
       const q: Record<string, string> = { "list-type": "2", prefix: pfx };
+      if (na) q["start-after"] = pfx.slice(0, pfx.length - prefix.length) + na;
       if (token) q["continuation-token"] = token;
       const r = await this.req("GET", "", q);
       const xml = await r.body.text();

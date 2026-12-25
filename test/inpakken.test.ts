@@ -10,7 +10,7 @@ import { request } from "undici";
 import { DecryptStream } from "../src/cluster/crypto.js";
 import { keysFor } from "../src/cluster/config.js";
 import { signGet } from "../src/cluster/transport.js";
-import { api, killAll, startFirstNode, waitFor } from "./helpers/cluster.js";
+import { api, killAll, startFirstNode, waitFor, zetWachtwoord } from "./helpers/cluster.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-inpakken-"));
 process.env.DATA_DIR = path.join(tmp, "data");
@@ -89,8 +89,8 @@ test("in een cluster: een ingepakt bestand telt als aanwezig, en gaat gewoon uit
   const h = await startFirstNode(path.join(tmp, "cluster"), { minDataNodes: 1, witnesses: 0 }), url = h.cfg.advertise.apiUrl!, map = path.join(h.first.dir, "data");
   t.after(() => killAll(h));
   await waitFor("gestart", async () => (await api(url, "/api/health").catch(() => null))?.status, 60_000);
-  const { execFileSync } = await import("node:child_process"), PW = "wachtwoord-voor-de-proef";
-  const token: string = await waitFor("inloggen", async () => { execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { env: { ...process.env, DATA_DIR: map }, stdio: "pipe" }); return (await api(url, "/api/login", { method: "POST", body: { password: PW } })).json?.token; }, 60_000, 1000);
+  const PW = "wachtwoord-voor-de-proef";
+  const token: string = await waitFor("inloggen", async () => { await zetWachtwoord(h, PW); return (await api(url, "/api/login", { method: "POST", body: { password: PW } })).json?.token; }, 60_000, 1000);
   const inhoud = Buffer.from("regel;\n".repeat(5000)), f = new FormData(); f.append("file", new Blob([new Uint8Array(inhoud)]), "lijst.csv");
   const j = await (await fetch(`${url}/api/bestanden/upload`, { method: "POST", headers: { authorization: `Bearer ${token}`, "idempotency-key": crypto.randomUUID() }, body: f })).json() as any;
   const rel = `files/${sha(inhoud).slice(0, 2)}/${sha(inhoud)}`, abs = path.join(map, rel), opslag = path.join(tmp, "cluster", "store-replica", "blobs", rel);

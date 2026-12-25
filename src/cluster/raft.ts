@@ -29,6 +29,11 @@ export interface RaftHooks {
   /** Leden volgens het register (alleen aangeroepen op de leider). */
   leaderMembers?: () => Member[];
   onLeader?: (term: number) => void;
+  /**
+   * Eenmaal gekozen, vóór er geschreven mag worden: wat al bevestigd was maar deze server mist alsnog ophalen (inhalen.ts).
+   * Pas bij `true` gaat schrijven open; bij `false` niet (de server herstart om zich te herstellen).
+   */
+  voorSchrijven?: (term: number) => Promise<boolean>;
   onFollower?: () => void;
   /** Lokale log wijkt af of is te ver achter: herstel vanaf opslag nodig. */
   onNeedsRestore?: (reason: string) => void;
@@ -63,6 +68,8 @@ export class RaftNode {
   private leaderSince = 0;
   private lastMajority = 0;
   private transferring = false;
+  /** Heeft deze leider alles wat al bevestigd was? Tot dan houdt hij wel de leiding, maar schrijft hij niet. */
+  private bij = true;
 
   constructor(
     readonly self: Member,
@@ -96,7 +103,7 @@ export class RaftNode {
   }
 
   isLeader() {
-    return this.role === "leader" && this.leaseUntil > Date.now() && !this.transferring;
+    return this.role === "leader" && this.leaseUntil > Date.now() && !this.transferring && this.bij;
   }
 
   leader(): Member | undefined {
@@ -154,9 +161,20 @@ export class RaftNode {
     this.log?.setTerm(this.term);
     this.log?.ensureSequence(last.seq);
     this.peers.clear();
+    this.bij = !this.log || !this.hooks.voorSchrijven;
     this.updateLease(Date.now());
     console.log(`👑 ${this.self.id} is leider (term ${this.term}, seq ${last.seq})`);
     try { this.hooks.onLeader?.(this.term); } catch (e) { console.error(e); }
+    if (!this.bij) void this.openSchrijven(this.term);
+  }
+
+  private async openSchrijven(term: number) {
+    let ok = true;
+    // Een onverwachte fout mag de cloud niet blijvend op slot zetten.
+    try { ok = await this.hooks.voorSchrijven!(term); } catch (e) { console.error("Inhalen mislukt:", e); }
+    if (!ok || this.role !== "leader" || this.term !== term) return;
+    this.bij = true;
+    this.log?.setLease(this.transferring ? 0 : this.leaseUntil);
   }
 
   private stepDown(newTerm?: number) {
@@ -263,7 +281,7 @@ export class RaftNode {
     if (Math.abs(until - this.leaseUntil) > 25) {
       this.leaseUntil = until;
       // Tijdens een overdracht blijft schrijven geblokkeerd, maar de lease telt wel (we blijven leider tot het doel het overneemt).
-      this.log?.setLease(this.transferring ? 0 : until);
+      this.log?.setLease(this.transferring || !this.bij ? 0 : until);
     }
     // Duurzaam = ook bij minstens één andere data-node aanwezig.
     const dataPeers = this.members.filter((m) => m.kind === "data" && m.id !== this.self.id);
@@ -305,7 +323,7 @@ export class RaftNode {
       return this.role !== "leader";
     } finally {
       this.transferring = false;
-      if (this.role === "leader") this.log?.setLease(this.leaseUntil);
+      if (this.role === "leader" && this.bij) this.log?.setLease(this.leaseUntil);
     }
   }
 
