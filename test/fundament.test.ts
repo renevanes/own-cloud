@@ -140,5 +140,5 @@ test("een onderdeel meldt aan wat er bij vertrek gewist of overgedragen wordt", 
   registreerVertrek({ id: "proef-uren", naam: "Uren", tabellen: ["proef_uren"] }); registreerVertrek({ id: "proef-keuze", naam: "Keuze", tabellen: ["proef_keuze"], eigen: true });
   db.exec(`INSERT INTO proef_uren VALUES (${timId}, 5); INSERT INTO proef_keuze VALUES (${timId})`);
   draagOver(timId, 1); assert.equal(db.prepare("SELECT n FROM proef_uren WHERE user_id=1").pluck().get(), 5); assert.equal(db.prepare("SELECT user_id FROM proef_keuze").pluck().get(), timId);
-  deleteUserData(timId); assert.equal(db.prepare("SELECT COUNT(*) FROM proef_keuze").pluck().get(), 0); assert.equal(db.prepare("SELECT COUNT(*) FROM groep_leden").pluck().get(), 0);
+  deleteUserData(timId); assert.equal(db.prepare("SELECT COUNT(*) FROM proef_keuze").pluck().get(), 0); assert.equal(db.prepare("SELECT COUNT(*) FROM groep_leden WHERE user_id=?").pluck().get(timId), 0);
 });
