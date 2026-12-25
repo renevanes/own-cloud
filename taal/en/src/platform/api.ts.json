@@ -1,0 +1,9 @@
+{
+ "Labels": "Labels",
+ "Account": "Account",
+ "Een programma met een sleutel meldt iets": "A program with a key tells you something",
+ "Alleen programma's die jij het recht gaf om je een melding te sturen.": "Only programs you allowed to send you notifications.",
+ "Deze sleutel werkt niet (meer)": "This key doesn't work (anymore)",
+ "Deze sleutel mist het recht {0}": "This key lacks the right {0}",
+ "Stuur het bestand als multipart/form-data": "Send the file as multipart/form-data"
+}

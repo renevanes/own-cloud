@@ -55,6 +55,13 @@ import { postTeamRoutes } from "./postvakken/team.js";
 import { adressenRoutes } from "./mail/adressen.js";
 import { bijlageRoutes } from "./mail/bijlagen.js";
 import { deellinkRoutes } from "./deellinks.js";
+import { koppelingRoutes } from "./koppelingen/routes.js";
+import { apiRoutes } from "./platform/api.js";
+import { appRoutes } from "./apps/routes.js";
+import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
+import { seintjesRonde } from "./platform/seintjes.js";
+import { installSeintjes } from "./platform/veranderd.js";
+import { vindSleutel } from "./platform/sleutels.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
 import { wegwerpRoutes } from "./mail/wegwerp.js";
@@ -129,7 +136,7 @@ export async function buildApp() {
   });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
-  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null);
+  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
   app.addHook("onRequest", async (req, reply) => {
@@ -139,6 +146,10 @@ export async function buildApp() {
     const target = runtime.leaderApiUrl();
     if (target) return proxyTo(target, runtime.apiServername, req, reply);
   });
+  // Wat een app vraagt (src/apps) mag alleen bij het koppelvlak uitkomen, hoe het adres ook is geschreven.
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.headers["x-app"] !== undefined && !req.routeOptions.url?.startsWith("/api/v1/")) return reply.code(403).send({ error: "Een app kan hier niet bij" });
+  });
   app.addHook("preValidation", async (req, reply) => {
     if (runtime.featuresBlocked() && ((!["GET", "HEAD"].includes(req.method) && /^\/api\/(security|sharing|contacts|import|settings\/password|photos\/\d+\/(tags|ocr)|mail\/(send|outbox|drafts|rules|filter))/.test(req.url)) || ["PUT", "DELETE", "MKCALENDAR"].includes(req.method) && req.url.startsWith("/dav/"))) {
       return reply.code(503).header("Retry-After", "30").send({ error: runtime.featuresBlocked() });
@@ -146,7 +157,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -226,6 +237,7 @@ export async function buildApp() {
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
@@ -270,6 +282,7 @@ export async function buildApp() {
   const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
   const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  installSeintjes(); const seintjeTimer = setInterval(() => void seintjesRonde().catch((e) => console.error("seintjes:", (e as Error).message)), 5_000); seintjeTimer.unref(); app.addHook("onClose", async () => { clearInterval(seintjeTimer); });
   const nieuwsTimer = setInterval(() => void leesNieuwsbrieven().catch((e) => console.error("nieuwsbrieven:", (e as Error).message)), 10_000);
   nieuwsTimer.unref(); app.addHook("onClose", async () => { clearInterval(nieuwsTimer); });
   const volgTimer = setInterval(() => void volgRonde().catch((e) => console.error("agenda volgen:", (e as Error).message)), 60_000);

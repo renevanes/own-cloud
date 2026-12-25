@@ -1,0 +1,58 @@
+<!doctype html>
+<script type="application/json" id="eigen-cloud">
+{
+  "id": "eu.eigencloud.weekblad",
+  "name": { "nl": "Weekblad", "en": "Week sheet" },
+  "version": "1.0.0",
+  "description": { "nl": "Je hele week op één blad: afspraken en taken per dag.", "en": "Your whole week on one sheet: events and tasks per day." },
+  "author": "Eigen Cloud",
+  "rights": ["calendar:read", "tasks:read"]
+}
+</script>
+<style>
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0; flex: 1; }
+  button { border: 1px solid var(--cloud-line); background: var(--cloud-card); border-radius: 10px; padding: 8px 14px; min-width: 44px; min-height: 40px; }
+  #week { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  section { background: var(--cloud-card); border: 1px solid var(--cloud-line); border-radius: 12px; padding: 10px 12px; }
+  section.nu { border-color: var(--cloud-accent); }
+  h2 { font-size: 14px; margin: 0 0 6px; }
+  p { margin: 2px 0; font-size: 14px; overflow-wrap: anywhere; } small, .leeg { color: var(--cloud-muted); }
+</style>
+<header><button id="terug" aria-label="‹">‹</button><h1 id="titel"></h1><button id="verder" aria-label="›">›</button></header>
+<div id="week"></div><p id="fout" role="alert"></p>
+<script>
+  const WOORD = { nl: { leeg: "Niets", taak: "Taak", hele: "Hele dag" }, en: { leeg: "Nothing", taak: "Task", hele: "All day" } };
+  const DAG = 864e5, el = (id) => document.getElementById(id), dag = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  let begin = new Date(); begin.setHours(0, 0, 0, 0); begin.setDate(begin.getDate() - ((begin.getDay() + 6) % 7));
+  let taal = "nl", beurt = 0;
+  const plus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  function regel(tekst, klein) { const p = document.createElement("p"), s = document.createElement("small"); s.textContent = `${klein} `; p.append(s, tekst); return p; }
+
+  async function laad() {
+    const mijn = ++beurt, eind = plus(begin, 7), w = WOORD[taal] ?? WOORD.en, laatste = plus(begin, 6);
+    el("titel").textContent = `${begin.toLocaleDateString(taal, { day: "numeric", month: "short" })} – ${laatste.toLocaleDateString(taal, { day: "numeric", month: "short", year: "numeric" })}`;
+    try {
+      const [{ items: afspraken }, { items: taken }] = await Promise.all([
+        cloud.api(`/events?from=${new Date(begin - DAG).toISOString()}&to=${plus(eind, 1).toISOString()}`),
+        cloud.api(`/tasks?due_from=${dag(begin)}&due_to=${dag(laatste)}`),
+      ]);
+      if (mijn !== beurt) return;
+      el("fout").textContent = "";
+      el("week").replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+        const d = plus(begin, i), dn = dag(d), vak = document.createElement("section"), kop = document.createElement("h2");
+        kop.textContent = d.toLocaleDateString(taal, { weekday: "long", day: "numeric" }); vak.append(kop);
+        if (dn === dag(new Date())) vak.className = "nu";
+        // Een hele dag staat in UTC, van de eerste dag tot de dag na de laatste.
+        for (const a of afspraken.filter((a) => a.all_day && a.occurrence_starts_at.slice(0, 10) <= dn && a.occurrence_ends_at.slice(0, 10) > dn)) vak.append(regel(a.title, w.hele));
+        for (const a of afspraken.filter((a) => !a.all_day && dag(new Date(a.occurrence_starts_at)) === dn)) vak.append(regel(a.title, new Date(a.occurrence_starts_at).toLocaleTimeString(taal, { hour: "2-digit", minute: "2-digit" })));
+        for (const t of taken.filter((t) => t.due_on === dn)) vak.append(regel(t.title, w.taak));
+        if (vak.children.length === 1) { const p = document.createElement("p"); p.className = "leeg"; p.textContent = w.leeg; vak.append(p); }
+        return vak;
+      }));
+    } catch (e) { el("fout").textContent = e.message; }
+  }
+  el("terug").onclick = () => { begin = plus(begin, -7); laad(); };
+  el("verder").onclick = () => { begin = plus(begin, 7); laad(); };
+  cloud.info().then((i) => { taal = i.language; laad(); });
+</script>

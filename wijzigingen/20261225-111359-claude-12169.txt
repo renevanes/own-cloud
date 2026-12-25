@@ -1,0 +1,2 @@
+Bij Instellingen, Koppelen en uitbreiden, maak je sleutels waarmee een ander programma bij je agenda, taken, notities, contacten, bestanden, foto's of mail kan. Je kiest per onderdeel wat het mag en trekt een sleutel in wanneer je wilt.
+Voor bouwers staat er een volledige uitleg van het koppelvlak op /api/v1 van je cloud. Mail versturen kan er bewust niet mee, alleen een concept klaarzetten.
