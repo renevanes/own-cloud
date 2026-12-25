@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { seal, open } from "../cluster/crypto.js";
+import { werkplekTabellen } from "./werkplek/tabellen.js";
 
 export type OrderStatus = "awaiting_payment" | "paid" | "provisioning" | "ready" | "failed" | "payment_problem" | "cancelled" | "suspended";
 /** sub = gratis adres onder de zone van de dienst (naam.<BROKER_FREE_ZONE>). */
@@ -176,6 +177,7 @@ export function openDb(dataDir: string) {
       software INTEGER NOT NULL, order_ids TEXT, meldingen TEXT NOT NULL, maatregelen TEXT, status TEXT NOT NULL,
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
+  werkplekTabellen(db);
   return db;
 }
 

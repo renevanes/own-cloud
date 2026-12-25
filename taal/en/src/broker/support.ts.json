@@ -57,5 +57,6 @@
  "Verwerkersovereenkomst": "Data processing agreement",
  "algemene voorwaarden": "terms and conditions",
  "privacyverklaring": "privacy statement",
- "verwerkersovereenkomst": "data processing agreement"
+ "verwerkersovereenkomst": "data processing agreement",
+ "Hallo,\n\n{0} heeft je vraag beantwoord:\n\n{1}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nBen je goed geholpen? Laat het weten:\n{2}\n\nGroet,\n{3}": "Hello,\n\n{0} has answered your question:\n\n{1}\n\nYou can reply in the Eigen Cloud app, under Help.\n\nWere you helped well? Let us know:\n{2}\n\nKind regards,\n{3}"
 }
