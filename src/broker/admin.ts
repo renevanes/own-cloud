@@ -28,6 +28,8 @@ import { openHerroepingen, registerHerroepen } from "./herroepen.js";
 import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
 import { registerWerkplek } from "./werkplek/index.js";
+import { registerWederverkoop } from "./wederverkoop/index.js";
+import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
 import { pakOp, werkView } from "./werkplek/hulp.js";
 import { maakOpenbaar } from "./werkplek/storingspagina.js";
@@ -218,6 +220,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerGereed(app, ctx, admin, backup);
   registerIncidenten(app, ctx, admin);
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
+  registerWederverkoop(app, ctx, admin, httpError);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -556,7 +559,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const q = String(req.query.q ?? "").trim().toLowerCase();
     if (q) { where.push("(t.subject LIKE ? OR c.email LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
     const rows = db.prepare(`SELECT t.* FROM tickets t JOIN customers c ON c.id = t.customer_id ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.updated_at DESC LIMIT 500`).all(...args) as TicketRow[];
-    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, werk: werkView(ctx, t), teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, werk: werkView(ctx, t), wederverkoper: helper(db, t)?.naam ?? null, teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   }));
   app.get<{ Params: { id: string } }>("/v1/admin/tickets/:id", admin("tickets", async (_s, req) => ticketView(ctx, needTicket(req.params.id), true)));
   app.post<{ Params: { id: string }; Body: any }>("/v1/admin/tickets/:id/messages", admin("tickets", async (s, req) => {
@@ -602,7 +605,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
 
   // ── Medewerkers (eigenaar) ──
   app.get("/v1/admin/staff", admin("staff", async () => ({
-    staff: (db.prepare("SELECT * FROM staff ORDER BY created_at").all() as StaffRow[]).map((x) => staffView(ctx, x)),
+    staff: (db.prepare("SELECT * FROM staff WHERE role <> 'wederverkoper' ORDER BY created_at").all() as StaffRow[]).map((x) => staffView(ctx, x)),
     roles: ROLES.map((r) => ({ id: r, label: ROLE_LABELS[r], permissions: PERMISSIONS[r] })),
   })));
   app.post<{ Body: { email?: string; role?: Role; name?: string } }>("/v1/admin/staff", admin("staff", async (s, req) => {

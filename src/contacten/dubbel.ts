@@ -5,6 +5,7 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { parseVCard } from "../dav.js";
+import { contactWeg } from "./boeken.js";
 import { detailsVan, maakKaart, metDetails, regelsVan, type Details, type Waarde } from "./kaart.js";
 
 /**
@@ -91,7 +92,7 @@ export function dubbelRoutes(app: FastifyInstance) {
     if (samen.length > KAART) throw bad("Samen worden deze contacten te groot");
     db.transaction(() => {
       bewaar(me, rijen[0]!.id, samen);
-      for (const r of rijen.slice(1)) db.prepare("DELETE FROM contacts WHERE id=? AND user_id=?").run(r!.id, me);
+      for (const r of rijen.slice(1)) contactWeg(r!.id);
     })();
     return { ok: true, id: rijen[0]!.id, terug: { id: rijen[0]!.id, revision: rijen[0]!.revision + 1, kaarten } };
   });

@@ -35,7 +35,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   // ───────── Uitnodigingen ─────────
 
   let invites = [];
-  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"] };
+  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"], addressbook: ["#contactInvites", "het adresboek"] };
   /** Openstaande uitnodigingen ophalen en boven de agenda en de foto's tonen. */
   async function refresh() {
     const all = await api("/api/sharing").catch(() => null); if (!all) return;
@@ -188,4 +188,4 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGezin({ ...c, aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities })[soort]?.ververs(); } }) };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
