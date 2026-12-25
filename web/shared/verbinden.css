@@ -12,3 +12,10 @@
 .dlg.app-venster[open] { width: min(960px, 100vw); height: min(860px, 92dvh); max-width: none; max-height: none; display: flex; flex-direction: column; gap: 10px; }
 .app-venster iframe { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: 10px; background: var(--bg); }
 @media (max-width: 720px) { .dlg.app-venster[open] { width: 100vw; height: 100dvh; margin: 0; border-radius: 0; padding: 10px 0 0; } .app-venster > .row { padding: 0 14px; } .app-venster iframe { border-radius: 0; } }
+/* Automatisch: het formulier blijft op een telefoon zo kort mogelijk. */
+.auto-form { gap: 10px; }
+.auto-form h4 { margin: 4px 0 0; }
+.auto-velden { display: grid; gap: 8px; }
+.auto-form [data-acties] { display: grid; gap: 14px; }
+.auto-dan { display: grid; gap: 8px; border-left: 3px solid var(--line); padding-left: 10px; }
+.auto-kies .meer-row { min-height: 48px; padding-block: 5px; }

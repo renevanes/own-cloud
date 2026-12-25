@@ -1,0 +1,12 @@
+{
+ "Melding uit een regel": "Notification from a rule",
+ "Een regel die je zelf maakte bij Automatisch geeft je een melding.": "A rule you made yourself under Automatic sends you a notification.",
+ "Een regel lukt niet": "A rule is failing",
+ "Een regel bij Automatisch kon zijn werk niet doen, of is gestopt.": "A rule under Automatic could not do its work, or has stopped.",
+ "Zonder titel": "Untitled",
+ "Er staat al een bestand met de naam van deze map": "There is already a file with the name of this folder",
+ "Kies een map": "Choose a folder",
+ "De notitie is vol. Geef hem een andere naam, dan begint er een nieuwe.": "The note is full. Give it a different name and a new one will start.",
+ "Een bijlage is nu niet beschikbaar": "An attachment is not available right now",
+ "Gestopt: dit gebeurde meer dan {0} keer op één dag": "Stopped: this happened more than {0} times in one day"
+}
