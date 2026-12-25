@@ -3,7 +3,6 @@
 name: Uitschrijf-proef
 on:
   workflow_dispatch: {}
-  push: { branches: [wip/assistent-spraak] }
   pull_request:
     paths: [spraak/modellen.json, spraak/SHA256SUMS, src/persoonlijk/uitschrijven/luisteraar.ts, scripts/uitschrijf-proef.*, .github/workflows/uitschrijf-proef.yml]
 permissions:

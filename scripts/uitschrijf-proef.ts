@@ -1,7 +1,7 @@
 /** Schrijft het proefgesprek uit zoals de server dat doet, en telt fouten, tijd en geheugen: tsx scripts/uitschrijf-proef.ts <model> <hoogste deel fouten>. */
 import fs from "node:fs";
 process.env.DATA_DIR ??= "/tmp/uitschrijf-proef";
-const { schrijfUit, verstaVraag, venster } = await import("../src/persoonlijk/uitschrijven/luisteraar.js");
+const { schrijfUit, verstaVraag } = await import("../src/persoonlijk/uitschrijven/luisteraar.js");
 
 const [model, grens] = process.argv.slice(2), wav = "/tmp/gesprek.wav"; fs.copyFileSync("proef/gesprek.wav", wav);
 const duur = ((fs.statSync(wav).size - 44) / 32_000) * 1000, begin = Date.now();
@@ -18,7 +18,7 @@ const fouten = f.fout / f.van, piek = (() => { try { return Math.round(Number(fs
 for (const [van, t] of zinnen) console.log(`${(van / 1000).toFixed(1).padStart(6)}  ${t}`);
 console.log(`\n${model}: ${(duur / 1000).toFixed(0)} s geluid in ${(ms / 1000).toFixed(0)} s, ${(fouten * 100).toFixed(0)}% van de woorden fout, geheugen hooguit ${piek} MB (met modelbestand en node)`);
 
-// Vragen aan de assistent: met het kleinere venster van verstaVraag hoort hij net zo goed te verstaan als met het hele venster, maar sneller.
+// Vragen aan de assistent: met het venster dat verstaVraag zelf kiest ("krap") hoort hij net zo goed te verstaan als met het hele venster.
 const vragen = JSON.parse(fs.readFileSync("proef/vragen.json", "utf8")) as string[], telling = { krap: { fout: 0, van: 0, ms: 0 }, heel: { fout: 0, van: 0, ms: 0 } };
 for (const [i, vraag] of vragen.entries()) {
   const heleWav = fs.readFileSync(`proef/vraag${i}.wav`), pcm = heleWav.subarray(heleWav.indexOf("data") + 8);
@@ -30,7 +30,7 @@ for (const [i, vraag] of vragen.entries()) {
 }
 for (const [soort, t] of Object.entries(telling)) console.log(`${model}, vragen, ${soort} venster: ${(t.fout / t.van * 100).toFixed(0)}% van de woorden fout, ${(t.ms / vragen.length / 1000).toFixed(1)} s per vraag`);
 const slechter = (telling.krap.fout - telling.heel.fout) / telling.heel.van > 0.08;
-if (slechter) console.log(`Het kleinere venster (venster(3) = ${venster(3)}) verstaat vragen duidelijk slechter`);
+if (slechter) console.log(`Het kleinere venster verstaat vragen duidelijk slechter`);
 const doof = telling.krap.fout / telling.krap.van > 0.4;
 if (doof) console.log("Vragen worden niet verstaan");
 if (fouten > Number(grens) || slechter || doof) process.exit(1);
