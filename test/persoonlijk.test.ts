@@ -45,6 +45,10 @@ test("alles staat uit tot de eigenaar het aanzet", async () => {
   ok(await call("PUT", "/api/gebruik", { onderdelen: Object.fromEntries(DELEN.map((d) => [d, true])) }));
   for (const url of ["/api/pakketten", "/api/signalen", "/api/mijn-auto/plekken", "/api/mijn-routes/routes", "/api/klembord", "/api/muziek"]) ok(await call("GET", url));
   assert.equal((await app.inject({ url: "/api/pakketten" })).statusCode, 401);
+  // Privé: een ander heeft er niets van tot de eigenaar dat zegt.
+  assert.equal((await call("GET", "/api/pakketten", undefined, lid)).statusCode, 404);
+  for (const d of DELEN) ok(await call("PUT", `/api/uitbreidingen/${d}`, { anderen: true }));
+  ok(await call("GET", "/api/pakketten", undefined, lid));
 });
 
 // ───────── Pakketten ─────────
