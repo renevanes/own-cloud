@@ -22,11 +22,13 @@ for m in json.load(open("spraak/modellen.json")):
     doel = f"proef/{m['id']}.bin"; haal(f"https://huggingface.co/{m['repo']}/resolve/{m['commit']}/{m['bestand']}", doel)
     echt = hashlib.sha256(open(doel, "rb").read()).hexdigest(); print(m["id"], os.path.getsize(doel), echt)
     assert os.path.getsize(doel) == m["grootte"] and echt == m["sha256"], m["id"]
-STEM = "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/mls/medium/nl_NL-mls-medium.onnx"
-haal(STEM, "proef/stem.onnx"); haal(STEM + ".json", "proef/stem.onnx.json")
+STEMMEN = ["pim", "ronnie"]  # twee mensen, om en om
+for stem in STEMMEN:
+    url = f"https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/nl/nl_NL/{stem}/medium/nl_NL-{stem}-medium.onnx"
+    haal(url, f"proef/{stem}.onnx"); haal(url + ".json", f"proef/{stem}.onnx.json")
 geluid = b""
 for i, z in enumerate(ZINNEN):
-    subprocess.run([sys.executable, "-m", "piper", "-m", "proef/stem.onnx", "-f", "proef/zin.wav", "--speaker", str(i % 2 * 5)], input=z.encode(), check=True)
+    subprocess.run([sys.executable, "-m", "piper", "-m", f"proef/{STEMMEN[i % 2]}.onnx", "-f", "proef/zin.wav"], input=z.encode(), check=True)
     with wave.open("proef/zin.wav") as w: geluid += w.readframes(w.getnframes()) + bytes(w.getframerate())
     hz = w.getframerate()
 with wave.open("proef/ruw.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(hz); w.writeframes(geluid)

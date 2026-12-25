@@ -35,7 +35,8 @@ export async function schrijfUit(o: { wav: string; model: string; taal: string; 
   const basis = o.wav.replace(/\.wav$/, "");
   // Eén kern vrijhouden voor de rest van je cloud, als er meer dan één is.
   const kernen = Math.max(1, Math.min(8, os.availableParallelism() - 1));
-  const p = spawn(programma(), ["-m", o.model, "-f", o.wav, "-l", o.taal, "-t", String(kernen), "-pp", "-oj", "-of", basis], { stdio: ["ignore", "ignore", "pipe"], env: { PATH: process.env.PATH, HOME: "/tmp" } });
+  // -mc 0: niet voortbouwen op de vorige zinnen. Anders blijft één slecht verstaan stuk zich door de rest van het gesprek herhalen.
+  const p = spawn(programma(), ["-m", o.model, "-f", o.wav, "-l", o.taal, "-t", String(kernen), "-mc", "0", "-pp", "-oj", "-of", basis], { stdio: ["ignore", "ignore", "pipe"], env: { PATH: process.env.PATH, HOME: "/tmp" } });
   proces = p;
   // De rest van je cloud gaat voor, ook als het geheugen opraakt.
   if (p.pid) {
