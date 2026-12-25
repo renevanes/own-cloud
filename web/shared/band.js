@@ -64,7 +64,7 @@ export function maakBand(audio, url, mis) {
     for (let poging = 0; !dicht; ) {
       try {
         const r = await fetch(url, { signal: stop.signal, cache: "no-store", credentials: "same-origin" }), soort = SOORTEN[(r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase()];
-        if (!r.ok || !soort || !MediaSource.isTypeSupported(soort)) { r.body?.cancel(); throw new Error("niet zo"); }
+        if (!r.ok || !soort || !MediaSource.isTypeSupported(soort)) { r.body?.cancel(); throw new Error(); }
         if (!sb) { if (ms.readyState !== "open") await new Promise((k) => ms.addEventListener("sourceopen", k, { once: true })); if (dicht) return; ms.duration = 1e6; sb = ms.addSourceBuffer(soort); sb.mode = "sequence"; sb.addEventListener("updateend", voer); }
         aac = soort === "audio/aac"; knip = knipper(aac);
         for (const lezer = r.body.getReader(); ;) {

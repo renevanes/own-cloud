@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { chips, deelScherm, leeg, smal, vink } from "/shared/deelscherm.js";
 import { beeldVak, speler } from "/shared/speler.js";
+import { maakWekker } from "./radio/wekker.js";
 
 export const onderdeel = { maak: createRadio, stijl: true };
 /** [chip, land, soort] */
@@ -8,9 +9,9 @@ const SOORTEN = [["Nederland", "NL", ""], ["België", "BE", ""], ["Nieuws", "", 
 
 /** Radio (src/luisteren/radio.ts): je favorieten als tegels, en zoeken in alle zenders. Een tik op een zender speelt hem. */
 export function createRadio(kit) {
-  const { api, esc, melding } = kit, sp = speler(kit), ds = deelScherm(kit, { id: "radio", titel: "Radio", delen: [["", "Mijn zenders"], ["zoeken", "Alle zenders"]], tandwiel: () => keuzes() }), { $, root, vak, dlg } = { ...ds, root: kit.root };
+  const { api, esc, melding } = kit, sp = speler(kit), ds = deelScherm(kit, { id: "radio", titel: "Radio", delen: [["", "Mijn zenders"], ["zoeken", "Alle zenders"], ["wekker", "Wekker"]], tandwiel: () => keuzes() }), { $, root, vak, dlg } = { ...ds, root: kit.root };
   const st = { sub: "", favorieten: [], laatst: [], gevonden: [], keus: 0, zoek: "", vraag: null, titel: "", zichtbaar: false, schuif: false };
-  let beurt = 0, wacht;
+  let beurt = 0, wacht; const wekker = maakWekker(kit, ds, () => st.favorieten.concat(st.laatst.filter((z) => !favoriet(z))));
   const TERUG = "radio.terugspoelen", titels = [];
 
   const sleutel = (z) => "radio:" + z.url, bewaar = (z, wat) => api("/api/radio", { method: "POST", body: { bron: z.bron, naam: z.naam, url: z.url, beeld: z.beeld, site: z.site, soort: z.soort, land: z.land, ...wat } });
@@ -34,7 +35,7 @@ export function createRadio(kit) {
   }
   async function teken(ophalen = true) {
     const mij = ++beurt; let html;
-    try { if (ophalen) Object.assign(st, await api("/api/radio")); html = st.sub === "zoeken" ? await zoeken() : mijn(); } catch (e) { html = leeg("fout", esc(e.message)); }
+    try { if (ophalen) Object.assign(st, await api("/api/radio")); html = st.sub === "wekker" ? wekker.html() : st.sub === "zoeken" ? await zoeken() : mijn(); } catch (e) { html = leeg("fout", esc(e.message)); }
     if (mij !== beurt) return;
     ds.kop(st.sub);
     if (st.sub !== "zoeken") { vak.innerHTML = html; return; }
@@ -61,6 +62,8 @@ export function createRadio(kit) {
   setInterval(watSpeelt, 30_000);
   sp.bij(() => { if (st.zichtbaar && !dlg.open) teken(false); });
 
+  ds.opnieuw = () => { if (st.zichtbaar) teken(false); };
+
   function keuzes() {
     ds.venster(`<h3>Radio</h3>${vink("terug", "Pauzeren en terugspoelen, tot een uur", localStorage.getItem(TERUG) !== "uit")}<p class="muted">Het geluid loopt dan via je cloud, en je toestel onthoudt het zolang je luistert.</p><div class="row-actions"><button type="button" class="ghost" data-eigen>${icoon("plus")}Zelf een zender toevoegen</button></div>`,
       (f) => { localStorage.setItem(TERUG, f.terug.checked ? "aan" : "uit"); });
@@ -73,6 +76,7 @@ export function createRadio(kit) {
   root.addEventListener("click", async (e) => {
     const k = e.target.closest("button"); if (!k) return; const d = k.dataset;
     try {
+      if (await wekker.tik(k)) { if (st.sub === "wekker") await teken(false); return; }
       if (d.speel) await speel(vind(d.speel));
       else if (d.ster) { const z = vind(d.ster), was = favoriet(z); await bewaar(z, { favoriet: !was }); await teken(); melding(was ? "Uit je zenders gehaald." : "Staat bij je zenders.", was ? async () => { await bewaar(z, { favoriet: true }); await teken(); } : null, 4000); }
       else if (d.soort) { st.keus = Number(d.soort); ds.blad = 0; await teken(false); }

@@ -6,3 +6,6 @@
 [data-deel=radio] .file-row .hoes img { object-fit: contain; background: #fff; }
 .ic.vol { fill: currentColor; color: var(--warn); }
 @media (max-width: 900px) { .radio-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
+.wekker-tijd { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; min-width: 78px; } .wekker-tijd.uit { color: var(--muted); }
+.wekker-dagen { display: flex; justify-content: space-between; gap: 4px; border: 0; padding: 0; margin: 0; } .wekker-dagen button { flex: 1; min-width: 0; min-height: 44px; padding: 0; border-radius: 22px; } .wekker-dagen button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); }
+.wekker-aan { min-width: 60px; }

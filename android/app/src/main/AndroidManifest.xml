@@ -23,6 +23,8 @@
     <!-- Podcasts en radio door laten spelen met het scherm uit -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- De zwevende speler over andere apps. Staat uit; je geeft er zelf toestemming voor in Android. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -249,6 +251,27 @@
             android:name=".Speler"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- De radiowekker: eigen proces dat ook werkt voordat de telefoon na een herstart ontgrendeld is -->
+        <service
+            android:name=".WekkerService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:process=":wekker" />
+        <receiver
+            android:name=".RadioWekker"
+            android:directBootAware="true"
+            android:exported="false"
+            android:process=":wekker">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".InstallReceiver"

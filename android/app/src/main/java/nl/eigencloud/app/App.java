@@ -16,16 +16,25 @@ public final class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // De radiowekker draait in een eigen proces, soms al voordat de telefoon ontgrendeld is. De gewone opslag is dan nog dicht: hier niets starten.
+        if (wekkerProces()) return;
         Foutlogboek.start(this); // als eerste: ook een fout hieronder komt in het foutlogboek
         // Alleen in een testversie (assembleDebug): de proef op een toestel (test/toestel) kan dan de schermen bedienen.
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
         Appslot.start(this);
+        Zweef.start(this);
         Kern.naam("Eigen Cloud");
         // Alleen vaste woorden van de kern, nooit gegevens: naar het Android-logboek.
         Kern.logboek((c, soort, tekst) -> Log.i(TAG, "kern " + soort + ": " + tekst));
         Kern.draden(r -> () -> {
             try { r.run(); } catch (Throwable t) { Log.w(TAG, "kern DRAAD: " + t.getClass().getSimpleName()); Foutlogboek.draad(this, t); }
         });
+    }
+
+    private static boolean wekkerProces() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) return getProcessName().endsWith(":wekker");
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/self/cmdline"))) { String s = r.readLine(); return s != null && s.trim().endsWith(":wekker"); }
+        catch (java.io.IOException e) { return false; }
     }
 
     @Override
