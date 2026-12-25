@@ -21,9 +21,11 @@
   <link rel="stylesheet" href="shared/lezen.css">
   <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/contacten.css">
+  <link rel="stylesheet" href="shared/nabestaanden.css">
   <link rel="stylesheet" href="shared/verbinden.css">
   <link rel="stylesheet" href="shared/boeken.css">
   <link rel="stylesheet" href="shared/bord.css">
+  <link rel="stylesheet" href="shared/thuis.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
 </head>
 <body>
@@ -76,6 +78,7 @@
         <button data-tab="notities" class="wide-only"><i data-icoon="notitie"></i><span>Notities</span></button>
         <button data-tab="assistent" class="wide-only"><i data-icoon="assistent"></i><span>Assistent</span></button>
         <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
+        <button data-tab="thuis" class="wide-only" hidden><i data-icoon="huis"></i><span>Gezin</span></button>
         <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
       </nav>
@@ -237,6 +240,18 @@
 
     <!-- UITBREIDINGEN: features/uitbreidingen.js -->
     <main id="tab-deel" class="tab" hidden></main>
+
+    <!-- GEZIN -->
+    <main id="tab-thuis" class="tab" hidden>
+      <div class="files-head">
+        <button type="button" id="thuisTerug" class="ghost icoonknop" aria-label="Terug" hidden><i data-icoon="links"></i></button>
+        <h2 id="thuisTitel">Gezin</h2>
+        <button type="button" id="thuisKeuzes" class="ghost icoonknop" aria-label="Wie hoort erbij en instellen" hidden><i data-icoon="weergave"></i></button>
+        <button type="button" id="thuisNieuw" class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button>
+      </div>
+      <nav id="thuisDelen" class="thuis-delen" data-geen-icoon aria-label="Onderdelen van Gezin"></nav>
+      <div id="thuisVak"></div>
+    </main>
 
     <!-- MELDINGEN -->
     <main id="tab-meldingen" class="tab" hidden>

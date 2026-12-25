@@ -24,6 +24,7 @@ import { ask, esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, n
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export { linksOn, setLinks } from "./linkslot.js";
 
@@ -93,7 +94,7 @@ export function delenRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string } }>("/api/bestanden/:id/links", {
     schema: { body: linkVraag },
   }, async (req) => {
-    const f = mine(req), l = nieuweLink(uid(req), req.body);
+    const f = mine(req); const l = nieuweLink(uid(req), req.body); magDelen(uid(req), `bestand:${f.id}`, f.name);
     db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.wachtwoord, l.created, l.expires);
     return { id: l.id, url: `${publicBase(req)}/d/${l.token}`, verloopt: l.expires };
   });

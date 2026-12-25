@@ -22,6 +22,7 @@ import { streek, taalVan } from "../taal/index.js";
 import { defaultCalendar, getUser } from "../users.js";
 import { exportIcs } from "./ics.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export const BOEKEN_FEATURE = "boeken-v1";
 registreerSoort({ id: "agenda.boeking", onderdeel: "agenda", naam: "Iemand kiest of zegt een afspraak af", uitleg: "Via je boekingspagina." });
@@ -99,7 +100,7 @@ function beheer(app: FastifyInstance) {
   });
   app.get("/api/boeken", async (req) => ({ linksAan: linksVan(uid(req)), linksRegel: !linksMag(uid(req)), standaard: STANDAARD, paginas: (db.prepare("SELECT * FROM boekingspaginas WHERE user_id=? ORDER BY gemaakt, id").all(uid(req)) as Rij[]).map((r) => toon(req, r)) }));
   app.post<{ Body: Body }>("/api/boeken", { schema }, async (req) => {
-    eis();
+    eis(); magDelen(uid(req), "boeken:0", "");
     const me = uid(req), v = lees(me, req.body, { titel: "", aan: 1, keuzes: STANDAARD });
     if (!linksVan(me)) throw fout(403, "Delen met een link staat uit.");
     if ((db.prepare("SELECT COUNT(*) FROM boekingspaginas WHERE user_id=?").pluck().get(me) as number) >= MAX_PAGINAS) throw fout(400, `Je kunt hooguit ${MAX_PAGINAS} pagina's maken`);

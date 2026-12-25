@@ -38,7 +38,7 @@ function inGebruik(): Map<string, number> {
   const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel, 0 FROM blob_queue" : "";
   for (const { p, n } of db.prepare(`SELECT raw_path AS p, size AS n FROM messages WHERE raw_path IS NOT NULL UNION ALL SELECT path, size FROM attachments
     UNION ALL SELECT path, 0 FROM photos UNION ALL SELECT thumb_path, 0 FROM photos WHERE thumb_path IS NOT NULL
-    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, 0 FROM appbackup_delen UNION ALL SELECT path, size FROM file_versions
+    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT raw_path, 0 FROM mail_wacht UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, 0 FROM appbackup_delen UNION ALL SELECT path, size FROM file_versions
     UNION ALL SELECT path, size FROM files WHERE path IS NOT NULL${wachtrij}`).iterate() as Iterable<{ p: string; n: number | null }>) if (n || !uit.has(p)) uit.set(p, n ?? 0);
   return uit;
 }

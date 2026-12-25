@@ -1,0 +1,23 @@
+{
+ "Afspraken van een kind": "Agreements for a child",
+ "Een vraag van je kind": "A question from your child",
+ "Je kind wil met iemand mailen of iets delen buiten de cloud.": "Your child wants to email someone or share something outside the cloud.",
+ "Antwoord van je ouders": "Answer from your parents",
+ "Je ouders gaven antwoord op je vraag, of veranderden een afspraak.": "Your parents answered your question, or changed an agreement.",
+ "{0} wil met iemand mailen": "{0} wants to email someone",
+ "{0} wil iets delen buiten de cloud": "{0} wants to share something outside the cloud",
+ "Hier moet eerst een ouder ja op zeggen. We hebben het gevraagd; daarna kun je je mail versturen.": "A parent has to say yes to this first. We have asked; after that you can send your email.",
+ "Hier moet eerst een ouder ja op zeggen. We hebben het gevraagd; daarna kun je het delen.": "A parent has to say yes to this first. We have asked; after that you can share it.",
+ "{0} is 16. Tijd om los te laten?": "{0} is 16. Time to let go?",
+ "{0} is 12. Passen jullie afspraken nog?": "{0} is 12. Do your agreements still fit?",
+ "Je servers worden nog bijgewerkt. Afspraken met kinderen kunnen daarna.": "Your servers are still being updated. Agreements with children are available after that.",
+ "Dit is geen kind in jullie gezin": "This is not a child in your family",
+ "Kies twee verschillende tijden": "Choose two different times",
+ "Je ouders hebben jullie afspraken aangepast": "Your parents changed your agreements",
+ "Je beslist vanaf nu alles zelf": "From now on you decide everything yourself",
+ "Vul een geldig mailadres in": "Enter a valid email address",
+ "Deze vraag bestaat niet meer": "This question no longer exists",
+ "Het mag: {0}": "Allowed: {0}",
+ "Dit mag nu niet: {0}": "Not allowed for now: {0}",
+ "Iets van buiten koppelen mag nog niet volgens de afspraken met je ouders. Vraag of ze die veranderen.": "Connecting something from outside is not allowed yet under the agreement with your parents. Ask them to change it."
+}

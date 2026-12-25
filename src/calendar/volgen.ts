@@ -54,16 +54,16 @@ export function feestdagen(jaar: number): [naam: string, dag: number][] {
     ["Eerste pinksterdag", p + 49 * DAG], ["Tweede pinksterdag", p + 50 * DAG], ["Eerste kerstdag", Date.UTC(jaar, 11, 25)], ["Tweede kerstdag", Date.UTC(jaar, 11, 26)]];
 }
 
-interface Jarige { id: string; naam: string; jaar: number; maand: number; dag: number }
-function jarigen(userId: number): Jarige[] {
+export interface Jarige { id: string; naam: string; jaar: number; maand: number; dag: number }
+export function jarigen(userId: number): Jarige[] {
   return (db.prepare(`SELECT id, name, vcard FROM contacts c WHERE ${contactAccessSql("c")} AND vcard LIKE '%BDAY%' ORDER BY id`).all(userId, userId) as { id: string; name: string; vcard: string }[]).flatMap((c) => {
     const v = detailsVan(c.vcard).verjaardag;
     return v ? [{ id: c.id, naam: c.name, jaar: v.startsWith("--") ? 0 : Number(v.slice(0, 4)), maand: Number(v.slice(-5, -3)), dag: Number(v.slice(-2)) }] : [];
   });
 }
 /** 29 februari vieren we in een gewoon jaar op de 28e. */
-const feest = (j: Jarige, jaar: number) => { const d = Date.UTC(jaar, j.maand - 1, j.dag); return new Date(d).getUTCMonth() === j.maand - 1 ? d : Date.UTC(jaar, j.maand, 0); };
-const jarig = (userId: number, j: Jarige, jaar: number) => (j.jaar && jaar > j.jaar ? zeg(userId, `${j.naam} wordt ${jaar - j.jaar}`) : zeg(userId, `Verjaardag van ${j.naam}`));
+export const feest = (j: Jarige, jaar: number) => { const d = Date.UTC(jaar, j.maand - 1, j.dag); return new Date(d).getUTCMonth() === j.maand - 1 ? d : Date.UTC(jaar, j.maand, 0); };
+export const jarig = (userId: number, j: Jarige, jaar: number) => (j.jaar && jaar > j.jaar ? zeg(userId, `${j.naam} wordt ${jaar - j.jaar}`) : zeg(userId, `Verjaardag van ${j.naam}`));
 
 interface Vakanties { content?: { vacations?: { type?: string; regions?: { region?: string; startdate?: string; enddate?: string }[] }[] }[] }
 /** Aan te passen door tests. */

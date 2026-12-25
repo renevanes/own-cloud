@@ -78,6 +78,8 @@ import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
+import { nabestaandenRonde, nabestaandenRoutes } from "./nabestaanden/index.js";
+import { nabestaandenPaginas } from "./nabestaanden/paginas.js";
 import { adresboekRoutes } from "./contacten/boeken.js";
 import { dubbelRoutes } from "./contacten/dubbel.js";
 import { exportRoutes } from "./export.js";
@@ -110,6 +112,9 @@ import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { appbackupRoutes, purgeAppbackups } from "./appbackups/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { luisteren } from "./luisteren/index.js";
+import { gezinRoutes } from "./gezin/index.js";
+import { installKindgrens, kindRonde } from "./gezin/kinderen.js";
+import { zakgeldRonde } from "./gezin/klusjes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -126,7 +131,7 @@ export async function buildApp() {
   for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
-  installOperations(app);
+  installOperations(app); installKindgrens(app);
   installBewaking(app);
   installCloudlog(app);
   taalSchermen(app, path.resolve(here, "../web"), "web");
@@ -276,9 +281,11 @@ export async function buildApp() {
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
+  await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
+  await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
   await app.register(persoonlijkRoutes); persoonlijkRondes(app);
@@ -311,7 +318,7 @@ export async function buildApp() {
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); nabestaandenRonde(); zakgeldRonde(); void kindRonde().catch((e) => console.error("kinderen:", (e as Error).message)); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

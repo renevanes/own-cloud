@@ -30,6 +30,7 @@ const selections = {
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
   addressBooks: "SELECT id,name,gemaakt FROM adresboeken WHERE user_id=?",
   addressBookContacts: "SELECT cb.* FROM contact_boek cb JOIN adresboeken b ON b.id=cb.boek_id WHERE b.user_id=?",
+  nextOfKin: "SELECT naam,delen,dagen,gemaakt FROM nabestaanden WHERE user_id=?",
   drafts: "SELECT id,mail,updated FROM mail_drafts WHERE user_id=?",
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
   deliveries: "SELECT d.* FROM mail_delivery d JOIN mail_outbox o ON o.id=d.outbox_id WHERE o.user_id=?",
@@ -62,6 +63,14 @@ const selections = {
   podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
   podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
   personal: "SELECT id,deel,soort,sleutel,moment,kort,data,gemaakt FROM persoonlijk WHERE user_id=? AND soort<>'sleutel' ORDER BY deel,soort,moment",
+  // Gezin: van de gezinnen waar je in zit. Wat alleen voor ouders is, krijgt alleen een ouder mee, en een kind alleen het eigen zakgeld.
+  familyGroceries: "SELECT b.user_id AS gezin,b.naam,b.aantal,b.gang,b.af FROM boodschappen b JOIN groep_leden l ON l.groep_id=b.user_id WHERE l.user_id=?",
+  familyRecipes: "SELECT r.* FROM recepten r JOIN groep_leden l ON l.groep_id=r.user_id WHERE l.user_id=?",
+  familyMeals: "SELECT w.* FROM weekmenu w JOIN groep_leden l ON l.groep_id=w.user_id WHERE l.user_id=?",
+  familyChores: "SELECT k.* FROM klusjes k JOIN groep_leden l ON l.groep_id=k.user_id WHERE l.user_id=?",
+  pocketMoney: "SELECT z.* FROM zakgeld z JOIN groep_leden l ON l.groep_id=z.user_id WHERE l.user_id=? AND (l.beheer=1 OR z.wie=l.user_id)",
+  familyBoard: "SELECT p.* FROM prikbord p JOIN groep_leden l ON l.groep_id=p.user_id WHERE l.user_id=?",
+  familyDetails: "SELECT g.* FROM gezin_gegevens g JOIN groep_leden l ON l.groep_id=g.user_id WHERE l.user_id=? AND (l.beheer=1 OR g.ouders=0)",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",

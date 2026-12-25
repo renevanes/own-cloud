@@ -98,5 +98,10 @@
   "Je aanbieder wijzigde de regels of het pakket van deze cloud": "Your provider changed the rules or the plan of this cloud",
   "{0} begon met meekijken bij {1}": "{0} started looking along with {1}",
   "{0} stopte het meekijken": "{0} stopped looking along",
-  "{0} was klaar met meekijken bij {1}": "{0} finished looking along with {1}"
+  "{0} was klaar met meekijken bij {1}": "{0} finished looking along with {1}",
+  "gegevens met een nabestaande": "data with next of kin",
+  "{0} vraagt toegang als nabestaande van {1}": "{0} asks for access as next of kin of {1}",
+  "{0} opende als nabestaande de gegevens van {1}": "{0} opened the data of {1} as next of kin",
+  "een keukenscherm": "a kitchen screen",
+  "{0} koppelde een keukenscherm aan {1}": "{0} linked a kitchen screen to {1}"
 }

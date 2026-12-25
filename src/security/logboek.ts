@@ -65,6 +65,7 @@ export const regels = (userId: number, limit = 100) =>
  */
 export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: string; hoe?: string }, now = Date.now()) {
   if (uit()) return;
+  for (const doe of bijElkeLogin) try { doe(userId, now); } catch (e) { console.error("na het inloggen:", (e as Error).message); }
   try {
     const naam = apparaat(o.ua), hier = netwerk(o.ip);
     const eerder = db.prepare("SELECT ip,apparaat FROM security_events WHERE user_id=? AND soort IN ('login','nieuw')").all(userId) as { ip: string; apparaat: string }[];
@@ -77,18 +78,29 @@ export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: 
   } catch (e) { console.error("beveiligingslogboek:", (e as Error).message); }
 }
 
-/** Bericht in je eigen postvak. Gaat nooit naar buiten, ook niet als mail naar buiten open staat. */
+/** Wat er nog meer moet gebeuren als iemand inlogt (src/nabestaanden). */
+const bijElkeLogin: ((userId: number, now: number) => void)[] = [];
+export const bijInloggen = (doe: (userId: number, now: number) => void) => { bijElkeLogin.push(doe); };
+
+/** Bericht in je eigen postvak, in je eigen taal. Gaat nooit naar buiten, ook niet als mail naar buiten open staat. True als het er staat. */
+export async function inPostvak(userId: number, onderwerp: string, tekst: string): Promise<boolean> {
+  try {
+    const { getUser } = await import("../users.js"), { compose } = await import("../mail/send.js"), { storeRawMessage } = await import("../mail/store.js"), { mailEvents } = await import("../mail/events.js");
+    const user = getUser(userId);
+    if (uit() || !user?.address) return false;
+    const taal = taalVoor(userId), zeg = (s: string) => vertaalBericht(taal, s);
+    const raw = await compose({ to: [user.address], subject: zeg(onderwerp), text: `${zeg(tekst)}\n` } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
+    if (!await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) return false;
+    mailEvents.emit("new", [userId]); return true;
+  } catch (e) { console.error("beveiligingsbericht:", (e as Error).message); return false; }
+}
+
+/** Er gebeurde iets met je beveiliging: in je postvak, en een melding. */
 export function waarschuw(userId: number, onderwerp: string, wat: string, now = Date.now()) {
   if (uit()) return;
+  const tijd = new Date(now).toLocaleString(streek(taalVoor(userId)), { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
   void (async () => {
-    const { getUser } = await import("../users.js"), { compose } = await import("../mail/send.js"), { storeRawMessage } = await import("../mail/store.js");
-    const { meld } = await import("../meldingen/index.js"), { mailEvents } = await import("../mail/events.js");
-    const user = getUser(userId);
-    if (!user?.address) return;
-    const taal = taalVoor(userId), zeg = (s: string) => vertaalBericht(taal, s);
-    onderwerp = zeg(onderwerp); wat = zeg(wat);
-    const tijd = new Date(now).toLocaleString(streek(taal), { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
-    const raw = await compose({ to: [user.address], subject: onderwerp, text: zeg(`${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, tik op je naam, open Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`) + "\n" } as never, `"Eigen Cloud" <beveiliging@${user.address.split("@")[1] ?? config.hostname}>`);
-    if (await storeRawMessage(raw, { folder: "inbox", userId, inbound: true })) { meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid", vertaald: true }, now); mailEvents.emit("new", [userId]); }
+    const { meld } = await import("../meldingen/index.js");
+    if (await inPostvak(userId, onderwerp, `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Meer, tik op je naam, open Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`)) meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now);
   })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
 }

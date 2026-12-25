@@ -13,11 +13,13 @@ export interface BlobProof { total: number; checked: number; bytes: number; miss
 export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string): Promise<BlobProof> {
   const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, archief: 0, failures: [] };
   const seen = new Set<string>();
+  const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path, size, NULL, 0 FROM mail_wacht" : ""; // staat niet in een oudere back-up
   const rows = db.prepare(`SELECT raw_path AS p, size, NULL AS hash, 0 AS thumbnail FROM messages WHERE raw_path IS NOT NULL
     UNION ALL SELECT path, size, NULL, 0 FROM attachments
     UNION ALL SELECT path, size, sha256, 0 FROM photos
     UNION ALL SELECT thumb_path, NULL, NULL, 1 FROM photos WHERE thumb_path IS NOT NULL
     UNION ALL SELECT raw_path, NULL, NULL, 0 FROM mail_outbox
+    ${wacht}
     UNION ALL SELECT path, size, sha256, 0 FROM files WHERE path IS NOT NULL
     UNION ALL SELECT path, size, sha256, 0 FROM kluis_delen
     UNION ALL SELECT path, size, sha256, 0 FROM appbackup_delen

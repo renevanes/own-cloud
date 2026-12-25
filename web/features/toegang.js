@@ -13,7 +13,7 @@ export const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", keuken: "een keukenscherm" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -90,6 +90,9 @@ export function createToegang({ api, esc, me, section }) {
       case "meekijk-open": return `${a} laat iemand meekijken`;
       case "meekijk-begin": return `${a} begon met meekijken bij ${b}`;
       case "meekijk-stop": return r.wie === r.over ? `${a} stopte het meekijken` : `${a} was klaar met meekijken bij ${b}`;
+      case "nabestaande-vraagt": return `${a} vraagt toegang als nabestaande van ${b}`;
+      case "keuken-bij": return `${a} koppelde een keukenscherm aan ${b}`;
+      case "nabestaande-binnen": return `${a} opende als nabestaande de gegevens van ${b}`;
       case "weg": return `${a} verwijderde ${w}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;

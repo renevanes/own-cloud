@@ -199,6 +199,7 @@ export function deleteUserData(userId: number) {
     ...(db.prepare("SELECT path AS p FROM photos WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT thumb_path AS p FROM photos WHERE user_id = ? AND thumb_path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT raw_path AS p FROM mail_outbox WHERE user_id = ?").all(userId) as { p: string }[]),
+    ...(db.prepare("SELECT raw_path AS p FROM mail_wacht WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM files WHERE user_id = ? AND path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM file_versions WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM kluis_delen WHERE user_id = ?").all(userId) as { p: string }[]),
@@ -251,6 +252,7 @@ export function removeUnreferencedFiles(rels: string[]) {
     !!db.prepare("SELECT 1 FROM messages WHERE raw_path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM attachments WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM mail_outbox WHERE raw_path = ? LIMIT 1").get(p) ||
+    !!db.prepare("SELECT 1 FROM mail_wacht WHERE raw_path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM files WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM file_versions WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM kluis_delen WHERE path = ? LIMIT 1").get(p) ||

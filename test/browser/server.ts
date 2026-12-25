@@ -17,6 +17,7 @@ const { registreerOnderdeel } = await import("../../src/gebruik/index.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
 const { leesNieuwsbrieven } = await import("../../src/mail/nieuwsbrieven.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
+const { vraag } = await import("../../src/gezin/kinderen.js");
 const app = await buildApp();
 app.post("/__test/reset", async () => {
   db.pragma("foreign_keys=OFF");
@@ -42,6 +43,13 @@ app.post("/__test/uitbreiding", async () => {
 // Een ander programma op deze computer, dat elk seintje aanneemt.
 app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });
 app.post("/__test/haak", async () => ({ ok: true }));
+/** Een gezin met de eigenaar als ouder en Noor als kind. */
+app.post("/__test/gezin", async () => {
+  const post = async (url: string, payload: object) => (await app.inject({ method: "POST", url, payload, headers: { authorization: `Bearer ${createToken()}` } })).json();
+  const noor = (await post("/api/users", { name: "Noor", localpart: "noor", password: "noor-password-1" })).user.id as number;
+  return { noor, groep: (await post("/api/groepen", { naam: "Thuis", soort: "gezin", leden: [{ id: 1, beheer: true }, { id: noor }], delen: ["calendar"] })).id };
+});
+app.post("/__test/kindvraag", async () => { vraag(2, "adres", "tante@outside.test", "Tante Els"); return { ok: true }; });
 app.post("/__test/leeg", async () => { db.prepare("DELETE FROM messages").run(); return { ok: true }; });
 // Een uitnodiging in de inbox, over drie dagen om 10 uur.
 app.post("/__test/invite", async () => {
