@@ -498,6 +498,7 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
 voor(1);
 await step("Radiowekker: gaat op tijd in zijn eigen proces, valt terug op de wekkertoon, nog 10 minuten en stoppen", async () => {
   const wekkers = (doe: string) => page.evaluate((d) => JSON.parse((window as any).EigenPhone.wekkers(d)), doe), alarmen = () => sh("dumpsys alarm"), gaat = () => notes().includes("radiowekker");
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); // zonder gaat hij ook, maar dan staat de knop Stoppen alleen in de app
   // Een zender die er niet is: dan moet de wekkertoon het overnemen. Eén keer, op de eerstvolgende hele minuut die ver genoeg weg is.
   const [u, m] = sh("date '+%H %M'").trim().split(" ").map(Number), sec = Number(sh("date +%S")), over = u * 60 + m + (sec > 35 ? 2 : 1);
   const st = await wekkers(JSON.stringify({ lijst: [{ id: "w1", aan: true, uur: Math.floor(over / 60) % 24, minuut: over % 60, dagen: 0, zender: { naam: "Radio Nergens", url: "http://127.0.0.1:9/stroom" } }] }));
