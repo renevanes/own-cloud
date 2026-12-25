@@ -11,7 +11,7 @@ import sharp from "sharp";
 import type { ClusterConfig, StoreConfig } from "../../src/cluster/config.js";
 import { saveAdminCopy } from "../../src/cluster/admin.js";
 import { LocalProvider, freePort } from "../../src/cluster/adapters/local.js";
-import { api, killAll, readDb, startFirstNode, waitFor, type Harness } from "./cluster.js";
+import { api, killAll, readDb, startFirstNode, waitFor, zetWachtwoord, type Harness } from "./cluster.js";
 
 export const WW = "het-oude-wachtwoord", ANNA = "anna-haar-wachtwoord", KLUIS = "paarse-olifant-fietst-42";
 type Inhoud = { tabellen: Record<string, string[]>; bestanden: Record<string, string> };
@@ -46,9 +46,7 @@ export async function maakEnVerlies(base: string, stores: StoreConfig[], extra: 
     const { nodeId: _n, kind: _k, seeds: _s, advertise: _a, selfInfo: _i, bootstrapLeader: _b, ...rest } = h.cfg;
     const cfg = { ...rest, ...extra, policy: h.cfg.policy, console: { step: "klaar", done: true, keyConfirmed: true } } as unknown as ClusterConfig;
     await waitFor("eerste server", async () => (await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) }).catch(() => null))?.status !== undefined, 120_000);
-    const { spawnSync } = await import("node:child_process");
-    const zet = spawnSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", WW], { cwd: path.resolve(import.meta.dirname, "../.."), env: { ...process.env, DATA_DIR: data }, encoding: "utf8" });
-    if (zet.status) throw new Error(zet.stderr);
+    await zetWachtwoord(h, WW);
     let token = "";
     const doe = async (method: string, p: string, body?: unknown, t = token) => {
       const r = await waitFor(`${method} ${p}`, async () => { const x = await api(url, p, { method, token: t || undefined, body }); if (x.status >= 500 || x.json?.uncertain) return null; return x; }, 20_000);

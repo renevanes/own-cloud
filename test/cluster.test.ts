@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import Database from "better-sqlite3";
 import nodemailer from "nodemailer";
 import sharp from "sharp";
-import { api, killAll, nodeDirs, pidOf, readDb, servers, startFirstNode, waitFor, type Harness } from "./helpers/cluster.js";
+import { api, killAll, nodeDirs, pidOf, readDb, servers, startFirstNode, waitFor, zetWachtwoord, type Harness } from "./helpers/cluster.js";
 import { keysFor } from "../src/cluster/config.js";
 import { openJson } from "../src/cluster/crypto.js";
 import { restoreFromStore } from "../src/cluster/backup.js";
@@ -103,7 +103,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   const leaderApi = `http://127.0.0.1:${h.first.http}`;
 
   await t.test("2. wachtwoord op leider, inloggen via volger (doorgestuurd)", async () => {
-    execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
+    await zetWachtwoord(h, PW);
     const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } }); return x.status === 200 && x; });
     token = r.json.token;
     assert.ok(token);

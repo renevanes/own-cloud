@@ -3,7 +3,7 @@ import { euro, leesEuro } from "/shared/werkgetallen.js";
 import { phoneScreen } from "./fold.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
-import { createOverzetten } from "./overzetten.js";
+import { createOverzetten } from "./inkoopverhuis.js";
 import { createWebsites } from "./websites.js";
 
 const SOORT = { "": "Nog niet gekozen", inkoop: "Inkoop en materiaal", kantoor: "Kantoor", software: "Software", telefoon: "Telefoon en internet", vervoer: "Vervoer", reizen: "Reizen", eten: "Eten en drinken", opleiding: "Opleiding", reclame: "Reclame", verzekering: "Verzekering", huur: "Huur", pand: "Koop of verbouwing van een pand", advies: "Advies", anders: "Anders" };
