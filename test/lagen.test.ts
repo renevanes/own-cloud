@@ -9,6 +9,7 @@ import path from "node:path";
 import { PROFIELEN, TREDEN } from "../src/cluster/afweging.js";
 import { TEMPO, aanbieder, klasse, laagBijSchrijven, laagVan, magVanServer, telOp, teVerplaatsen, type Lijsten } from "../src/cluster/lagen.js";
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
+import { kijkOpslagsoorten } from "../src/console/opslagsoorten.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
 import { api, killAll, startFirstNode, waitFor } from "./helpers/cluster.js";
 
@@ -121,4 +122,18 @@ test("op een echte server: van de schijf, goedkoper bewaard, en weer terug bij o
 
   await kies("altijd");
   await waitFor("weer gewoon", () => obj("werk", a.rel)!.klasse === "STANDARD" && obj("werk", klein.rel)!.klasse === "STANDARD");
+});
+
+test("opslagsoorten: probeert het echt bij de aanbieder en laat in de werkopslag niets achter", async (t) => {
+  const s3 = fakeS3(), endpoint = `http://127.0.0.1:${await s3.listening}`; t.after(() => s3.close());
+  const maak = (s: StoreConfig, bucket: string): StoreConfig => ({ ...s, endpoint, bucket, accessKey: "a", secretKey: "b" });
+  const stores = [maak(werk, "werk"), maak({ ...kopie, name: "scaleway-kopie" }, "kopie"), maak(upcloud, "ander")];
+  await new S3Store(stores[0]).createBucket(false); await new S3Store(stores[1]).createBucket(true);
+  const regels: string[] = [], doe = async () => { regels.length = 0; return kijkOpslagsoorten(stores, (r) => regels.push(r)); };
+  assert.equal(await doe(), true, regels.join("; "));
+  assert.equal(regels.filter((r) => r.startsWith("✓")).length, 2); assert.match(regels.at(-1)!, /maar één soort/);
+  assert.equal(s3.buckets.get("werk")!.objects.size, 0);
+  assert.equal([...s3.buckets.get("kopie")!.objects.values()][0].at(-1)!.klasse, "ONEZONE_IA");
+  s3.buckets.get("werk")!.versioning = true;
+  assert.equal(await doe(), false); assert.match(regels[0], /bewaart oude versies/);
 });
