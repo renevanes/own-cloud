@@ -22,7 +22,7 @@ const alsApp = (page: Page, info: object) => page.addInitScript((i) => {
 
 test("de eigenaar: Meer is kort, en Mijn cloud staat een laag dieper met een weg terug", async ({ page }) => {
   await inloggen(page); await page.locator('[data-tab="instellingen"]').click();
-  expect(await rijen(page)).toEqual(["Samen", "Instellingen", "Mijn cloud", "Hulp"]);
+  expect(await rijen(page)).toEqual(["Samen", "Uitbreidingen", "Instellingen", "Mijn cloud", "Hulp"]);
   await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Mijn cloud");
   expect(await rijen(page)).toEqual(["Kosten", "Mensen", "Soort gebruik", "Servers en aanbieders", "Back-ups en updates", "Mailadres en verzenden", "Bewaking"]);
   await scherm(page).locator('a[href="#instellingen/mensen"]').click(); await scherm(page).locator('a[href="#instellingen/gebruikers"]').click();

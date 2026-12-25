@@ -1,0 +1,17 @@
+{
+ "Een taak voor jou": "A task for you",
+ "Iemand zet jouw naam bij een taak in een gedeelde lijst.": "Someone assigns you a task in a shared list.",
+ "Een taak die je uitdeelde is klaar": "A task you assigned is done",
+ "Diegene heeft hem afgevinkt.": "That person has ticked it off.",
+ "Reactie bij een taak": "Comment on a task",
+ "Bij een taak die van jou is, die jij doet of waar je zelf iets bij schreef.": "On a task that is yours, that you are doing or that you commented on.",
+ "Je servers worden nog bijgewerkt. Taken verdelen kan daarna.": "Your servers are still being updated. You can assign tasks after that.",
+ "Kies iemand die in deze lijst mag schrijven": "Choose someone who can edit this list",
+ "{0} heeft een taak voor je": "{0} has a task for you",
+ "{0} heeft een taak afgevinkt": "{0} has ticked off a task",
+ "Schrijf eerst een reactie": "Write a comment first",
+ "Er staan te veel reacties bij deze taak. Maak een nieuwe taak.": "This task has too many comments. Create a new task.",
+ "{0} reageerde op een taak": "{0} commented on a task",
+ "Deze reactie is er niet meer, of is niet van jou": "This comment no longer exists, or isn't yours",
+ "Taken die iemand doet": "Tasks someone is doing"
+}

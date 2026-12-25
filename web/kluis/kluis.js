@@ -7,8 +7,11 @@ import "/shared/weergave.js";
 import { icoon } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
-import { api, bewaar, inApp, kopieer, oudeApp, vinger, weg } from "./brug.js";
+import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg } from "./brug.js";
+import * as delen from "./delen.js";
 import { aantalDelen, bestandSleutel, DEEL, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
+import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
+import { voegSamen } from "./samenvoegen.js";
 
 volgKnoppen();
 const SLOT_NA = 5 * 60_000, WEG_NA = 60_000, MAX_BESTAND = 250e6, MAX_TEKST = 20_000;
@@ -40,6 +43,7 @@ async function sluit() {
   catch { // Geen verbinding: de tekst versleuteld vasthouden en bij het openen alsnog als eigen notitie bewaren.
     const id = crypto.randomUUID(); nogSturen.push([id, { kop: await open.kop(id, 1, n.concept()), versie: 1, delen: 0 }]);
   }
+  for (const d of gemaakt.values()) d.dicht?.(); gemaakt.clear(); deelNu = null;
   kluis = null; items = new Map(); zoek = ""; bericht = ""; notitie = null; if (uploadt) uploadt.stop = true;
   if (dialoog.open) dialoog.close(); if (kijker.open) kijker.close();
   dialoog.innerHTML = ""; slotScherm(false);
@@ -149,15 +153,13 @@ async function ga(hoofd) {
   let alles;
   try { alles = await laad(open); } catch (err) { slotScherm(false); $(".fout").textContent = err.message; return; }
   items = alles; kluis = open; laatst = Date.now(); toon();
+  vulAan([...items.values()], () => kluis === open && !uploadt).catch(() => {});
 }
 async function laad(open = kluis) {
-  const nieuw = new Map(); let na = "";
+  const nieuw = new Map();
   while (nogSturen.length) { await api("PUT", `/api/kluis/items/${nogSturen[0][0]}`, nogSturen[0][1]); nogSturen.shift(); history.replaceState(null, "", location.pathname); bericht = "Wat nog niet was opgeslagen toen de kluis op slot ging, staat nu als aparte notitie in je kluis."; }
-  do {
-    const r = await api("GET", "/api/kluis/items" + (na ? `?na=${na}` : "")); bewaarDagen = r.bewaarDagen;
-    for (const i of r.items) nieuw.set(i.id, await lees(open, i));
-    na = r.verder;
-  } while (na);
+  const r = await alles((v) => losOp(open, v)); bewaarDagen = r.bewaarDagen;
+  for (const i of r.items) nieuw.set(i.id, await lees(open, i));
   return nieuw;
 }
 /** Een kop die niet klopt (beschadigd, of door een ander gemaakt) tonen we als zodanig; de rest blijft gewoon werken. */
@@ -166,11 +168,77 @@ async function lees(open, i) {
   catch { return { id: i.id, versie: i.versie, delen: i.delen, weg: i.weg, soort: "kapot", naam: "Niet te openen", gewijzigd: 0 }; }
 }
 
+/**
+ * Zonder internet gewijzigd, en intussen ook ergens anders. Van een notitie blijven beide versies staan. Van gegevens in velden
+ * (stamgegevens) blijft per veld wat hier is gewijzigd, en de rest zoals het op de andere plek staat.
+ */
+async function losOp(open, { id, was, nu }) {
+  if (!nu || nu.weg) return;
+  const mijn = await open.lees(id, nu.versie, nu.kop), daar = (await vanCloud()).items.find((i) => i.id === id);
+  const zet = async (nr, versie, inhoud, delen = 0) => netApi("PUT", `/api/kluis/items/${nr}`, { kop: await open.kop(nr, versie, inhoud), versie, delen });
+  if (!daar) { if (!nu.delen) await zet(id, 1, mijn); return; }
+  if (daar.weg) await netApi("POST", `/api/kluis/items/${id}/terugzetten`);
+  const ander = await open.lees(id, daar.versie, daar.kop), zelfde = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (zelfde(mijn, ander)) return;
+  if (mijn.soort === "notitie") { if (mijn.tekst !== ander.tekst || mijn.naam !== ander.naam) await zet(crypto.randomUUID(), 1, { ...mijn, naam: `${mijn.naam || "Notitie"} (kopie)` }); return; }
+  const oud = was ? await open.lees(id, was.versie, was.kop) : {};
+  await zet(id, daar.versie + 1, voegSamen(oud, mijn, ander), daar.delen);
+}
+
+/** Zijn er wijzigingen die nog weg moeten, of was er geen verbinding: opnieuw proberen en het scherm bijwerken. */
+let bijwerkend = false;
+async function bijwerken() {
+  if (!kluis || bijwerkend || uploadt || !(voorraad.aantal || voorraad.los)) return;
+  bijwerkend = true; const mijn = kluis;
+  try {
+    if (!await verstuur((v) => losOp(mijn, v))) return;
+    const nieuw = await laad(mijn); if (kluis !== mijn) return;
+    items = nieuw; if (!location.hash && !dialoog.open && !kijker.open && document.activeElement?.id !== "zoek") lijst();
+  } catch { /* straks weer */ } finally { bijwerkend = false; }
+}
+if (inApp) { addEventListener("online", bijwerken); setInterval(bijwerken, 20_000); }
+
 function vraagVinger(hoofd) {
   const v = vinger.stand(slot.id); if (!kluis || !v.kan || v.aan) return;
   venster(`<h2>Voortaan met je vingerafdruk?</h2><p class="muted">Dan hoef je op deze telefoon het wachtwoord niet meer te typen.</p><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Niet nu</button><button type="button" class="primary grow" id="ja">Aanzetten</button></div>`);
   $("#ja", dialoog).onclick = async () => { try { await vinger.aan(slot.id, hoofd); dialoog.close(); } catch (err) { $(".fout", dialoog).textContent = err.message; } };
 }
+
+// ───────── Delen: schermen met een eigen soort gegevens (delen.js) ─────────
+
+/** De eigenaar van de cloud kan een deel uitzetten; het wordt dan niet getoond, de gegevens blijven staan. */
+const deelAan = (d) => !d.onderdeel || !slot?.onderdelen || slot.onderdelen.includes(d.onderdeel);
+const DELEN = Object.values(delen), eigenSoort = new Set(DELEN.flatMap((d) => d.soorten ?? []));
+/** Hoort dit bij een deel (of bij een item daarvan, zoals een foto), dan staat het niet in de gewone lijst. */
+const vanDeel = (i) => eigenSoort.has(i.soort) || !!i.bij;
+let deelNu = null; const gemaakt = new Map();
+/** Wat een deel van de kluis kan gebruiken. Alles werkt ook zonder internet en wordt versleuteld voor het de pagina verlaat. */
+const k = {
+  main, $, esc, knop, icoon, venster, dag: (ms) => dag(ms), formulier, inApp,
+  sluitVenster: () => { if (dialoog.open) dialoog.close(); }, dialoog,
+  naar: (h) => naar(h), items: () => [...items.values()].filter((i) => !i.weg), item: (id) => { const i = items.get(id); return i && !i.weg ? i : null; },
+  /** Nieuw (oud = null) of gewijzigd. `inhoud` heeft altijd soort, naam en gewijzigd. */
+  async schrijf(oud, inhoud, id) { const mijn = kluis, i = await schrijf(oud, { gewijzigd: Date.now(), ...inhoud }, id); if (kluis === mijn) items.set(i.id, i); return i; },
+  async wis(i) { await api("DELETE", `/api/kluis/items/${i.id}`); items.set(i.id, { ...i, weg: Date.now() }); },
+  haal: (i, voortgang) => haal(i, voortgang), bekijk: (i) => bekijk(i),
+  /** Een blob als bestand in de kluis; `extra` komt mee in de kop, bijvoorbeeld { bij: <id> }. */
+  bewaarBestand: (blob, naam, extra = {}, voortgang) => zetErin(blob, naam, extra, voortgang),
+  async bewaarBuiten(naam, blob) { kiest = true; try { return await bewaar(naam, blob); } finally { kiest = false; } },
+  /** Een bestand van dit apparaat; [] als je niets kiest. */
+  kiesBestand: ({ soorten = "", meer = false, camera = false } = {}) => new Promise((klaar) => {
+    const f = document.createElement("input"); f.type = "file"; f.accept = soorten; f.multiple = meer; f.hidden = true; f.id = "kies"; if (camera) f.capture = "environment";
+    const uit = (x) => { kiest = false; laatst = Date.now(); f.remove(); klaar(x); }; f.onchange = () => uit([...f.files]); f.oncancel = () => uit([]); kiest = true; document.body.append(f); f.click();
+  }),
+  /** Lang rekenwerk telt als bezig zijn: de kluis gaat dan niet op slot. */
+  actief: () => { laatst = Date.now(); }, isOpen: () => !!kluis,
+};
+function opendeel(h) {
+  const [id, ...pad] = h.split("/"), d = DELEN.find((x) => x.id === id && deelAan(x)); if (!d) return false;
+  if (!gemaakt.has(id)) gemaakt.set(id, d.maak(k));
+  deelNu = gemaakt.get(id); Promise.resolve(deelNu.toon(pad)).catch((err) => { main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>${d.naam}</h1></div><p class="fout"></p>`; $(".fout").textContent = err.message; $("#terug").onclick = () => naar(""); });
+  return true;
+}
+const tegels = () => { const l = DELEN.filter(deelAan); return l.length ? `<nav class="delen" aria-label="Onderdelen van je kluis">${l.map((d) => `<a href="#${d.id}"><span class="tegel">${icoon(d.icoon)}</span>${d.naam}</a>`).join("")}</nav>` : ""; };
 
 // ───────── Schrijven ─────────
 
@@ -182,28 +250,30 @@ async function schrijf(oud, inhoud, id = oud?.id ?? crypto.randomUUID(), delen =
 }
 const kopVan = ({ id, versie, delen, weg, ...inhoud }) => inhoud;
 
+/** Eén bestand versleutelen en wegzetten. Lukt het niet helemaal, dan blijft er niets half achter. */
+async function zetErin(f, naam, extra = {}, voortgang, stop = () => false) {
+  if (f.size > MAX_BESTAND) throw new Error("Groter dan 250 MB past niet in de kluis");
+  const id = crypto.randomUUID(), delen = aantalDelen(f.size), mijn = kluis, sleutel = bestandSleutel(), doos = await inhoud(sleutel, id, delen);
+  const item = await schrijf(null, { soort: "bestand", naam: naam.normalize("NFC").slice(0, 240) || "bestand", grootte: f.size, gewijzigd: Date.now(), ...extra, sleutel }, id, delen);
+  try {
+    for (let n = 0; n < delen; n++) {
+      if (stop() || kluis !== mijn) throw new Error("Gestopt");
+      const deel = new Uint8Array(await f.slice(n * DEEL, (n + 1) * DEEL).arrayBuffer());
+      await api("PUT", `/api/kluis/items/${id}/delen/${n}`, await doos.dicht(n, deel)); laatst = Date.now();
+      voortgang?.(Math.round(((n + 1) / delen) * 100));
+    }
+  } catch (err) { api("DELETE", `/api/kluis/items/${id}`).catch(() => {}); throw err; } // blijft anders na een dag vanzelf weg
+  if (kluis === mijn) items.set(id, item);
+  return item;
+}
+
 async function upload(files) {
   if (uploadt) return;
   const bezig = uploadt = { stop: false }, mijn = kluis, fouten = []; let klaar = 0;
   const zeg = (t) => { bericht = t; const b = $("#bezig"); if (b) { b.hidden = !t; b.textContent = t; } };
   for (const f of files) {
-    const id = crypto.randomUUID(), delen = aantalDelen(f.size); let begonnen = false;
-    try {
-      if (f.size > MAX_BESTAND) throw new Error("groter dan 250 MB past niet in de kluis");
-      zeg(`${f.name} versleutelen…`);
-      const sleutel = bestandSleutel(), doos = await inhoud(sleutel, id, delen);
-      const item = await schrijf(null, { soort: "bestand", naam: f.name.normalize("NFC").slice(0, 240) || "bestand", grootte: f.size, gewijzigd: Date.now(), sleutel }, id, delen); begonnen = true;
-      for (let n = 0; n < delen; n++) {
-        if (bezig.stop) throw new Error("gestopt");
-        const deel = new Uint8Array(await f.slice(n * DEEL, (n + 1) * DEEL).arrayBuffer());
-        await api("PUT", `/api/kluis/items/${id}/delen/${n}`, await doos.dicht(n, deel));
-        zeg(`${f.name}: ${Math.round(((n + 1) / delen) * 100)}%`);
-      }
-      if (kluis === mijn) items.set(id, item); klaar++;
-    } catch (err) {
-      fouten.push(`${f.name}: ${err.message}`);
-      if (begonnen) api("DELETE", `/api/kluis/items/${id}`).catch(() => {}); // blijft anders na een dag vanzelf weg
-    }
+    try { zeg(`${f.name} versleutelen…`); await zetErin(f, f.name, {}, (p) => zeg(`${f.name}: ${p}%`), () => bezig.stop); klaar++; }
+    catch (err) { fouten.push(`${f.name}: ${err.message}`); }
   }
   uploadt = null; laatst = Date.now(); if (kluis !== mijn) return;
   zeg([klaar ? `${klaar} ${klaar === 1 ? "bestand staat" : "bestanden staan"} in je kluis. Het origineel staat er nog; verwijder dat zelf als je het nergens anders wilt.` : "", ...fouten.slice(0, 3)].filter(Boolean).join(" "));
@@ -233,7 +303,7 @@ const plaatje = (i) => (i.soort === "notitie" ? "notitie" : i.soort === "kapot" 
 const titel = (i) => i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const smal = () => matchMedia("(max-width: 900px)").matches;
-const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 260) / 58))) : 50);
+const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((innerHeight - (DELEN.some(deelAan) ? 350 : 260)) / 58))) : 50);
 const plat = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Het adres zegt waar je bent: leeg = de lijst, #prullenbak, #instellingen, #nieuw of #<nummer van een notitie>. */
@@ -242,11 +312,12 @@ async function toon() {
   if (!kluis) return;
   // Lukt opslaan niet, dan blijft de notitie open staan: anders ben je je tekst kwijt.
   try { await notitie?.bewaar(); } catch { if (notitie) { history.replaceState(null, "", notitie.adres()); return; } }
-  notitie = null; if (kijker.open) kijker.close(); if (dialoog.open) dialoog.close();
+  notitie = null; deelNu?.weg?.(); deelNu = null; if (kijker.open) kijker.close(); if (dialoog.open) dialoog.close();
   const h = location.hash.slice(1);
   if (h === "instellingen") return instellingen();
   if (h === "nieuw") return schrijver(null);
   const i = items.get(h); if (i?.soort === "notitie" && !i.weg) return schrijver(i);
+  if (opendeel(h)) return;
   lijst(h === "prullenbak");
 }
 addEventListener("hashchange", toon);
@@ -254,14 +325,23 @@ const naar = (h) => { if (location.hash.slice(1) === h) toon(); else location.ha
 /** De terugknop van de telefoon. false = er is niets om naar terug te gaan. */
 window.__kluisTerug = () => {
   if (kijker.open) { kijker.close(); return true; } if (dialoog.open) { dialoog.close(); return true; }
-  if (kluis && location.hash) { naar(""); return true; }
+  if (kluis && location.hash) { if (!deelNu?.terug?.()) naar(location.hash.includes("/") ? location.hash.slice(1).split("/").slice(0, -1).join("/") : ""); return true; }
   return false;
 };
 
+/** Wat je moet weten als de telefoon geen verbinding heeft of nog iets moet versturen. */
+function netStand() {
+  const n = voorraad.aantal;
+  if (voorraad.fout) return `Nog niet alles staat in je cloud: ${voorraad.fout}`;
+  if (n === 1) return "Geen verbinding. Eén wijziging gaat naar je cloud zodra het kan.";
+  if (n) return `Geen verbinding. ${n} wijzigingen gaan naar je cloud zodra het kan.`;
+  return voorraad.los ? "Geen verbinding. Je ziet wat op deze telefoon staat." : "";
+}
+
 function lijst(prullenbak = false) {
-  const kies = () => [...items.values()].filter((i) => !!i.weg === prullenbak && (!zoek || plat(`${i.naam} ${i.tekst ?? ""}`).includes(plat(zoek)))).sort((a, b) => (prullenbak ? b.weg - a.weg : b.gewijzigd - a.gewijzigd));
+  const kies = () => [...items.values()].filter((i) => !!i.weg === prullenbak && (prullenbak || !vanDeel(i)) && (!zoek || plat(`${i.naam} ${i.tekst ?? ""}`).includes(plat(zoek)))).sort((a, b) => (prullenbak ? b.weg - a.weg : b.gewijzigd - a.gewijzigd));
   main.innerHTML = `<div class="kop">${prullenbak ? knop("terug", "links", "Terug") : knop("sluit", "links", "Terug naar je cloud")}<h1>${prullenbak ? "Prullenbak" : "Kluis"}</h1>${prullenbak ? "" : knop("bak", "prullenbak", "Prullenbak") + knop("inst", "sleutel", "Wachtwoord en herstel") + knop("slot", "slot", "Op slot doen")}</div>
-    <input type="search" id="zoek" placeholder="Zoeken in je kluis" aria-label="Zoeken in je kluis" autocomplete="off" value="${esc(zoek)}" ${prullenbak ? "hidden" : ""}><p id="bezig" class="bezig" role="status" ${bericht && !prullenbak ? "" : "hidden"}>${esc(bericht)}</p>
+    <input type="search" id="zoek" placeholder="Zoeken in je kluis" aria-label="Zoeken in je kluis" autocomplete="off" value="${esc(zoek)}" ${prullenbak ? "hidden" : ""}><p id="bezig" class="bezig" role="status" ${bericht && !prullenbak ? "" : "hidden"}>${esc(bericht)}</p>${prullenbak ? "" : `<p id="net" class="bezig" role="status" ${netStand() ? "" : "hidden"}>${esc(netStand())}</p>${tegels()}`}
     <ul class="lijst"></ul><div class="bladen"><button type="button" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" data-blad="1">Volgende</button></div>
     ${prullenbak ? "" : `<div class="onder"><button type="button" id="nieuw">${icoon("notitie")}Notitie</button><button type="button" class="primary" id="erbij">${icoon("upload")}Bestand</button><input type="file" id="files" multiple hidden></div>`}`;
   const teken = () => {
