@@ -1,0 +1,106 @@
+/**
+ * Logboek van de hele cloud: wie erbij kwam of wegging, wie wat mag, wat er gedeeld werd en wat er verwijderd is. Voor de
+ * eigenaar en de controleur. Er staat nooit in wát iemand deelt (geen namen van bestanden of albums), alleen welke soort.
+ *
+ * Een nieuwe handeling in het logboek: één regel bij HANDELINGEN. De route zelf hoeft niets te doen.
+ * Inloggen en beveiliging staan al in security_events (src/security/logboek.ts); die lezen we erbij, zonder netwerkadres.
+ */
+import crypto from "node:crypto";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { persoon } from "../auth.js";
+import { runtime } from "../cluster/runtime.js";
+import { db } from "../db.js";
+import { findLogin, getUser } from "../users.js";
+import { rollenDicht } from "./index.js";
+
+export const BEWAAR_MS = 365 * 864e5, MAX_REGELS = 10_000;
+export type Groep = "mensen" | "delen" | "inloggen" | "weg";
+interface Wat { soort: string; over?: number | null; detail?: string }
+/** `voor` = wat er staat voordat de handeling gebeurt; na verwijderen is dat niet meer op te zoeken. */
+type Handeling = (req: FastifyRequest, antwoord: () => any, voor: any) => Wat | null;
+interface Regel { doe: Handeling; voor?: (req: FastifyRequest) => unknown }
+
+const id = (req: FastifyRequest) => Number((req.params as { id: string }).id), body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, any>;
+const over = (soort: string): Regel => ({ doe: (req) => ({ soort, over: id(req) }) });
+const weg = (soort: string): Regel => ({ voor: (req) => { const u = getUser(id(req)); return u && `${u.name}${u.address ? ` (${u.address})` : ""}`; }, doe: (req, _a, naam) => ({ soort, over: id(req), detail: naam ?? "" }) });
+const vast = (soort: string, detail: string): Regel => ({ doe: () => ({ soort, detail }) });
+
+const HANDELINGEN: Record<string, Regel> = {
+  "POST /api/users": { doe: (_r, a) => ({ soort: "persoon-bij", over: a().user?.id }) },
+  "POST /api/users/:id/reset": over("wachtwoord-nieuw"),
+  "PATCH /api/users/:id": { doe: (req) => (body(req).disabled === undefined ? null : { soort: body(req).disabled ? "persoon-uit" : "persoon-aan", over: id(req) }) },
+  "DELETE /api/users/:id": weg("persoon-weg"),
+  "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
+  "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
+  "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
+  "DELETE /api/postvakken/:id": weg("postvak-weg"),
+  "POST /api/sharing": { doe: (req) => ({ soort: "deelt", over: findLogin(String(body(req).member))?.id, detail: body(req).kind }) },
+  "POST /api/sharing/:id/respond": {
+    voor: (req) => db.prepare("SELECT kind, owner_id FROM resource_shares WHERE id=?").get((req.params as { id: string }).id),
+    doe: (req, _a, s) => (body(req).accept && s ? { soort: "doet-mee", over: s.owner_id, detail: s.kind } : null),
+  },
+  "DELETE /api/sharing/:id": {
+    voor: (req) => db.prepare("SELECT kind, owner_id, member_id FROM resource_shares WHERE id=?").get((req.params as { id: string }).id),
+    doe: (req, _a, s) => s && { soort: "deelt-niet", over: s.owner_id === persoon(req) ? s.member_id : s.owner_id, detail: s.kind },
+  },
+  "POST /api/bestanden/:id/links": vast("link-bij", "file"), "DELETE /api/bestanden/:id/links/:link": vast("link-weg", "file"),
+  "POST /api/bestanden/:id/ontvangen": vast("link-bij", "ontvangen"), "DELETE /api/bestanden/:id/ontvangen/:link": vast("link-weg", "ontvangen"),
+  "POST /api/albums/:id/links": vast("link-bij", "album"), "DELETE /api/albums/:id/links/:link": vast("link-weg", "album"),
+  "POST /api/boeken": vast("link-bij", "boeken"), "DELETE /api/boeken/:id": vast("link-weg", "boeken"),
+  "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
+  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"),
+  "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
+};
+
+/** `wie`: het nummer van een gebruiker, of de naam van iemand die geen gebruiker is (een hulpverlener van je aanbieder). */
+export function schrijf(wie: number | string, w: Wat, nu = Date.now()) {
+  if (runtime.enabled && !runtime.isLeader() || rollenDicht()) return;
+  db.prepare("INSERT INTO cloud_log (id, at, wie, soort, over, detail, van_buiten) VALUES (?,?,?,?,?,?,?)")
+    .run(crypto.randomUUID(), nu, typeof wie === "number" ? wie : 0, w.soort, w.over ?? null, String(w.detail ?? "").slice(0, 200), typeof wie === "string" ? wie.slice(0, 80) : "");
+  db.prepare("DELETE FROM cloud_log WHERE at < ? OR id IN (SELECT id FROM cloud_log ORDER BY at DESC, id LIMIT -1 OFFSET ?)").run(nu - BEWAAR_MS, MAX_REGELS);
+}
+
+/** Vóór de routes aanroepen. Het logboek houdt een handeling nooit tegen: gaat het schrijven mis, dan gaat de rest gewoon door. */
+export function installCloudlog(app: FastifyInstance) {
+  const voor = new WeakMap<FastifyRequest, unknown>();
+  const regel = (req: FastifyRequest) => HANDELINGEN[`${req.method} ${req.routeOptions.url}`];
+  const veilig = (doe: () => void) => { try { doe(); } catch (e) { console.error("logboek van de cloud:", (e as Error).message); } };
+  app.addHook("preHandler", async (req) => { const r = regel(req); if (r?.voor && req.userId !== undefined) veilig(() => voor.set(req, r.voor!(req))); });
+  app.addHook("onSend", async (req, reply, payload) => {
+    const r = regel(req);
+    // Een herhaald verzoek krijgt het antwoord van toen; dat staat er al in.
+    if (r && reply.statusCode < 300 && req.userId !== undefined && !reply.hasHeader("Idempotency-Replayed")) veilig(() => {
+      const w = r.doe(req, () => JSON.parse(String(payload)), voor.get(req));
+      if (w) schrijf(persoon(req), w);
+    });
+    return payload;
+  });
+}
+
+// ───────── Lezen ─────────
+
+const GROEPEN: Record<Groep, string[]> = {
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken"],
+  inloggen: [],
+  weg: ["persoon-weg", "postvak-weg", "weg"],
+};
+/** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
+const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg"];
+
+export interface Logregel { at: number; soort: string; wie: string; /** Deed iemand dit die geen gebruiker is? */ buiten: boolean; over: string | null; detail: string; aantal: number }
+/** `over`: alleen regels over deze persoon (zijn eigen regels mag iedereen lezen). */
+export function lees(o: { groep?: Groep; aantal: number; over?: number; soorten?: string[] }): { regels: Logregel[]; meer: boolean } {
+  const soorten = o.soorten ?? (o.groep ? GROEPEN[o.groep] : Object.values(GROEPEN).flat()), veilig = o.over === undefined && !o.soorten && (!o.groep || o.groep === "inloggen"), gaten = (l: string[]) => l.map(() => "?").join(",");
+  const rij = db.prepare(`SELECT * FROM (
+      SELECT id, at, soort, wie, over, detail, 1 AS aantal, van_buiten FROM cloud_log WHERE soort IN (${gaten(soorten)})${o.over === undefined ? "" : " AND over = ?"}
+      ${veilig ? `UNION ALL SELECT id, at, 'veilig-' || soort, user_id, NULL, CASE WHEN soort IN ('nieuw','mislukt') THEN apparaat ELSE '' END, aantal, '' FROM security_events WHERE soort IN (${gaten(VEILIG)})` : ""}
+    ) ORDER BY at DESC, id LIMIT ?`).all(...soorten, ...(o.over === undefined ? [] : [o.over]), ...(veilig ? VEILIG : []), o.aantal + 1) as { at: number; soort: string; wie: number; over: number | null; detail: string; aantal: number; van_buiten: string }[];
+  // Wie weg is, heeft geen naam meer; die staat nog in de regel over het verwijderen.
+  const namen = new Map<number, string>();
+  const naam = (n: number) => {
+    if (!namen.has(n)) namen.set(n, getUser(n)?.name ?? (db.prepare("SELECT detail FROM cloud_log WHERE over = ? AND soort IN ('persoon-weg','postvak-weg') LIMIT 1").pluck().get(n) as string | undefined)?.replace(/ \([^()]*\)$/, "") ?? "");
+    return namen.get(n)!;
+  };
+  return { meer: rij.length > o.aantal, regels: rij.slice(0, o.aantal).map((r) => ({ at: r.at, soort: r.soort, wie: r.van_buiten || naam(r.wie), buiten: !!r.van_buiten, over: r.over === null ? null : naam(r.over), detail: r.detail, aantal: r.aantal })) };
+}
