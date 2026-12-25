@@ -1,0 +1,21 @@
+# Tijdelijk: welke bestanden heeft het zoekmodel, met controlegetal?
+name: Betekenis-proef
+on:
+  push: { branches: [wip/betekenis] }
+permissions:
+  contents: read
+jobs:
+  proef:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, hashlib
+          for repo in ["Xenova/multilingual-e5-small", "intfloat/multilingual-e5-small"]:
+              try:
+                  m = json.load(urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true"))
+                  print(repo, m["sha"], m.get("cardData", {}).get("license"))
+                  for s in m["siblings"]: print("  ", s["rfilename"], s.get("size"), (s.get("lfs") or {}).get("sha256"))
+              except Exception as e: print(repo, e)
+          P
