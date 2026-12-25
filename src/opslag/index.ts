@@ -17,6 +17,7 @@ import { wisVersies } from "../bestanden/versies.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
 import { wisBerichten } from "../mail/store.js";
+import { alleGroepen } from "../groepen/index.js";
 import { allePostvakken, mijnPostvakken } from "../postvakken/toegang.js";
 import { listUsers, OWNER_ID, removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { VEEG } from "./inpakken.js";
@@ -85,7 +86,7 @@ export function opslagRoutes(app: FastifyInstance) {
     if (!eigenaar(req)) return uit;
     const s = await schijf(!!req.query.vers), oud = oudeDatabases();
     opruimen.push({ id: "resten", bytes: s.delen.find((x) => x.id === "resten")?.bytes ?? 0, aantal: s.delen.find((x) => x.id === "resten")?.aantal ?? 0 }, { id: "oud", bytes: oud.reduce((n, o) => n + o.bytes, 0), aantal: oud.length });
-    const mensen = [...listUsers().filter((u) => u.status !== "removed").map((u) => ({ naam: u.name || u.address, postvak: false, bytes: gebruik.get(u.id)?.total ?? 0 })), ...allePostvakken().map((p) => ({ naam: p.name, postvak: true, bytes: gebruik.get(p.id)?.total ?? 0 }))];
+    const mensen = [...listUsers().filter((u) => u.status !== "removed").map((u) => ({ naam: u.name || u.address, postvak: false, bytes: gebruik.get(u.id)?.total ?? 0 })), ...allePostvakken().map((p) => ({ naam: p.name, postvak: true, bytes: gebruik.get(p.id)?.total ?? 0 })), ...alleGroepen().filter((g) => !g.adres).map((g) => ({ naam: g.naam, postvak: false, bytes: gebruik.get(g.id)?.total ?? 0 }))];
     return { ...uit, schijf: s, cluster: runtime.enabled, mensen: mensen.length > 1 ? mensen.sort((a, b) => b.bytes - a.bytes) : [] };
   });
 

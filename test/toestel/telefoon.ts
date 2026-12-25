@@ -533,8 +533,9 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
   await until("toetsenbord en venster weg", async () => { if (await page.locator("#eventDlg[open]").count()) { await terug(); return false; } return true; }, 15_000);
   need(await hash() === "#agenda", "na het venster: " + await hash());
   await page.locator('.tabs [data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
-  await terug(); need(await hash() === "#instellingen", "na Weergave: " + await hash());
-  await terug(); need(await hash() === "#vandaag", "na Meer: " + await hash());
+  // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
+  await terug(); await until("na Weergave terug op Meer", async () => await hash() === "#instellingen", 10_000);
+  await terug(); await until("na Meer terug op Vandaag", async () => await hash() === "#vandaag", 10_000);
   need(voorop().includes(PKG), "de app ging te vroeg weg");
   await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });
