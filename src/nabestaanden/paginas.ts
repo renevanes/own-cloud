@@ -16,6 +16,7 @@ import { detailsVan } from "../contacten/kaart.js";
 import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { beeld, type FotoRij } from "../photos/beeld.js";
+import { platteTekst } from "../platteTekst.js";
 import { sendFileRange } from "../photos/routes.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -211,7 +212,7 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
   };
   app.get<Q>(`${PAD}/mail/:id`, stil, async (req, reply) => {
     const z = zegIn(reply), m = mailtje(mag(req, "mail"), req.params.id), bij = db.prepare("SELECT id,filename,size FROM attachments WHERE message_id=? ORDER BY id").all(m.id) as { id: number; filename: string | null; size: number }[];
-    return html(reply, m.subject || z("Geen onderwerp"), `${terug(z, `${PAD}/mail`)}<h1>${esc(m.subject || z("Geen onderwerp"))}</h1><p>${z("Van")}: ${esc(m.from_name ? `${m.from_name} <${m.from_addr}>` : m.from_addr)}<br>${z("Aan")}: ${esc(adressen(m.to_addrs))}<br>${datum(req, m.date)}</p><div class="tekst">${esc(m.body_text?.trim() || kaal(m.body_html ?? ""))}</div>${bij.length ? `<ul>${bij.map((a) => `<li><a href="${PAD}/mail/${m.id}/${a.id}"><b>${esc(a.filename ?? z("Bijlage"))}</b><small>${size(a.size)}</small></a></li>`).join("")}</ul>` : ""}`);
+    return html(reply, m.subject || z("Geen onderwerp"), `${terug(z, `${PAD}/mail`)}<h1>${esc(m.subject || z("Geen onderwerp"))}</h1><p>${z("Van")}: ${esc(m.from_name ? `${m.from_name} <${m.from_addr}>` : m.from_addr)}<br>${z("Aan")}: ${esc(adressen(m.to_addrs))}<br>${datum(req, m.date)}</p><div class="tekst">${esc(m.body_text?.trim() || platteTekst(m.body_html ?? ""))}</div>${bij.length ? `<ul>${bij.map((a) => `<li><a href="${PAD}/mail/${m.id}/${a.id}"><b>${esc(a.filename ?? z("Bijlage"))}</b><small>${size(a.size)}</small></a></li>`).join("")}</ul>` : ""}`);
   });
   app.get<Q>(`${PAD}/mail/:id/:wat`, stil, async (req, reply) => {
     const m = mailtje(mag(req, "mail"), req.params.id), a = db.prepare("SELECT filename,path FROM attachments WHERE id=? AND message_id=?").get(req.params.wat, m.id) as { filename: string | null; path: string } | undefined, lokaal = a && await ensureLocal(a.path);
@@ -223,5 +224,3 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
 const veiligeNaam = (s: string) => s.replace(/[^\p{L}\p{N}. _-]/gu, "_").replace(/^\.+/, "_").slice(0, 150);
 const alsBestand = (reply: FastifyReply, naam: string) => reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(naam).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())}`);
 const adressen = (json: string) => { try { return (JSON.parse(json || "[]") as { name?: string; address: string }[]).map((a) => a.name || a.address).join(", "); } catch { return ""; } };
-/** Alleen de tekst van een opgemaakte mail: de opmaak zelf tonen we hier niet. */
-const kaal = (h: string) => h.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, "").replace(/<(?:br|\/p|\/div|\/tr|\/h\d|\/li)[^>]*>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
