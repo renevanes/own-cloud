@@ -1,5 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { chips, deelScherm, leeg, smal } from "/shared/deelscherm.js";
+import { chips, deelScherm, leeg, smal, vink } from "/shared/deelscherm.js";
 import { beeldVak, speler } from "/shared/speler.js";
 
 export const onderdeel = { maak: createRadio, stijl: true };
@@ -8,10 +8,10 @@ const SOORTEN = [["Nederland", "NL", ""], ["België", "BE", ""], ["Nieuws", "", 
 
 /** Radio (src/luisteren/radio.ts): je favorieten als tegels, en zoeken in alle zenders. Een tik op een zender speelt hem. */
 export function createRadio(kit) {
-  const { api, esc, melding } = kit, sp = speler(kit), ds = deelScherm(kit, { id: "radio", titel: "Radio", delen: [["", "Mijn zenders"], ["zoeken", "Alle zenders"]], tandwiel: () => eigen() }), { $, root, vak, dlg } = { ...ds, root: kit.root };
+  const { api, esc, melding } = kit, sp = speler(kit), ds = deelScherm(kit, { id: "radio", titel: "Radio", delen: [["", "Mijn zenders"], ["zoeken", "Alle zenders"]], tandwiel: () => keuzes() }), { $, root, vak, dlg } = { ...ds, root: kit.root };
   const st = { sub: "", favorieten: [], laatst: [], gevonden: [], keus: 0, zoek: "", vraag: null, titel: "", zichtbaar: false, schuif: false };
   let beurt = 0, wacht;
-  $(".ds-tandwiel").setAttribute("aria-label", "Zelf een zender toevoegen"); $(".ds-tandwiel").innerHTML = icoon("plus");
+  const TERUG = "radio.terugspoelen", titels = [];
 
   const sleutel = (z) => "radio:" + z.url, bewaar = (z, wat) => api("/api/radio", { method: "POST", body: { bron: z.bron, naam: z.naam, url: z.url, beeld: z.beeld, site: z.site, soort: z.soort, land: z.land, ...wat } });
   const favoriet = (z) => st.favorieten.some((f) => f.url === z.url), over = (z) => (sp.speelt(sleutel(z)) && st.titel) || z.soort || z.land;
@@ -45,17 +45,27 @@ export function createRadio(kit) {
   const vind = (w) => (w[0] === "g" ? st.gevonden[w.slice(1)] : [...st.favorieten, ...st.laatst].find((z) => z.id === Number(w.slice(1))));
   async function speel(z) {
     if (sp.wissel(sleutel(z))) return;
-    st.titel = ""; sp.speel({ sleutel: sleutel(z), titel: z.naam, sub: z.soort || "Radio", beeld: z.beeld, url: z.url, live: true, link: "deel/radio", daarna: () => null });
+    st.titel = ""; titels.length = 0; const band = localStorage.getItem(TERUG) !== "uit"; if (band && !z.id) z.id = (await bewaar(z, {})).id;
+    sp.speel({ sleutel: sleutel(z), titel: z.naam, sub: z.soort || "Radio", beeld: z.beeld, url: z.url, live: true, band: band ? `/api/radio/${z.id}/stroom` : null, link: "deel/radio", daarna: () => null });
     const nieuw = await bewaar(z, { luister: true }); const nu = sp.nu(); if (nu?.sleutel === sleutel(z)) { nu.id = nieuw.id; watSpeelt(); }
   }
   /** De titel van wat er nu speelt, zolang je luistert. */
   async function watSpeelt() {
     const nu = sp.nu(); if (!nu?.live || !nu.id || !sp.speelt() || !nu.sleutel.startsWith("radio:")) return;
-    try { const { titel } = await api(`/api/radio/${nu.id}/nu`); if (sp.nu() === nu && titel !== st.titel) { st.titel = titel; sp.tekst(nu.sleutel, titel || "Radio"); if (st.zichtbaar) teken(false); } } catch { /* de volgende keer */ }
+    try { const r = await api(`/api/radio/${nu.id}/nu`), b = sp.band(); if (sp.nu() !== nu) return;
+      // Luister je terug, dan hoort er de titel van toen bij.
+      titels.push({ op: b?.eind ?? 0, titel: r.titel }); if (titels.length > 150) titels.shift();
+      const titel = b ? titels.findLast((t) => t.op <= b.plek + 15)?.titel ?? "" : r.titel;
+      if (titel !== st.titel) { st.titel = titel; sp.tekst(nu.sleutel, titel || "Radio"); if (st.zichtbaar) teken(false); } } catch { /* de volgende keer */ }
   }
   setInterval(watSpeelt, 30_000);
   sp.bij(() => { if (st.zichtbaar && !dlg.open) teken(false); });
 
+  function keuzes() {
+    ds.venster(`<h3>Radio</h3>${vink("terug", "Pauzeren en terugspoelen, tot een uur", localStorage.getItem(TERUG) !== "uit")}<p class="muted">Het geluid loopt dan via je cloud, en je toestel onthoudt het zolang je luistert.</p><div class="row-actions"><button type="button" class="ghost" data-eigen>${icoon("plus")}Zelf een zender toevoegen</button></div>`,
+      (f) => { localStorage.setItem(TERUG, f.terug.checked ? "aan" : "uit"); });
+    $("[data-eigen]", dlg).onclick = eigen;
+  }
   function eigen() {
     ds.venster(`<h3>Zelf een zender toevoegen</h3><label>Naam<input name="naam" required maxlength="120"></label><label>Adres van het geluid<input name="url" type="url" required placeholder="https://"></label>`,
       async (f) => { await bewaar({ naam: f.naam.value, url: f.url.value }, { favoriet: true }); }, { daarna: () => (st.sub ? ds.ga() : teken()) });

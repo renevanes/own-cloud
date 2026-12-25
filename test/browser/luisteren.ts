@@ -16,6 +16,12 @@ const ZENDERS = ["Radio Polder", "Klassiek 24", "Jazz aan Zee", "Nieuwsradio", "
 
 const KOPPEN = ["Nieuwe brug over de rivier gaat volgende week open", "Zonnig weekend op komst, maandag kans op regen", "Museum toont schilderijen die jaren in de kelder stonden", "Trein rijdt vaker tussen de grote steden", "Dorp bouwt samen een speeltuin", "Onderzoekers vinden onbekende vlinder"];
 
+/** Echte MP3-blokjes van 26 ms stilte, zoals een zender ze stuurt: eerst een voorraad, daarna in de maat (hier vier keer zo snel). */
+const STIL = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0xc4]), Buffer.alloc(413)]);
+function zendUit(res: http.ServerResponse) {
+  res.writeHead(200, { "content-type": "audio/mpeg" }).write(Buffer.concat([Buffer.alloc(100, 7), ...Array(1500).fill(STIL)]));
+  const t = setInterval(() => res.write(Buffer.concat(Array(38).fill(STIL))), 250); res.on("close", () => clearInterval(t));
+}
 export async function luisterProef(app: FastifyInstance) {
   let basis = "";
   const feed = (n: number) => `<rss><channel><title>${NAMEN[n].replace("&", "&amp;")}</title><itunes:author>Omroep Proef</itunes:author><itunes:image href="https://beeld.test/${n}.svg"/><description>Elke week een nieuw verhaal over ${NAMEN[n].replace("&", "&amp;").toLowerCase()}, met gasten die er alles van weten.</description>${Array.from({ length: 24 }, (_, i) => `<item><guid>${n}-${i}</guid><title>${["Waarom de zee zout is", "Een dag zonder klok", "De laatste vuurtorenwachter", "Hoe je beter slaapt"][i % 4]} (${24 - i})</title><pubDate>${new Date(Date.now() - (n + i * 7 + 0.2) * 864e5).toUTCString()}</pubDate><itunes:duration>90</itunes:duration><description><![CDATA[<p>In deze aflevering praten we verder over de vraag van vorige week.</p><p>00:10 Begin<br>00:40 Het gesprek</p><p>Meer op https://omroep.test/verhalen.</p>]]></description><enclosure url="${basis}/${n}-${i}.wav" type="audio/wav" length="${TOON.length}"/><podcast:chapters url="${basis}/hoofd.json" type="application/json"/></item>`).join("")}</channel></rss>`;
@@ -25,6 +31,7 @@ export async function luisterProef(app: FastifyInstance) {
     if (u.startsWith("/krant/")) return res.writeHead(200, { "content-type": "application/rss+xml" }).end(`<rss><channel><title>Krant</title>${Array.from({ length: 12 }, (_, i) => `<item><guid>${u}-${i}</guid><title>${KOPPEN[(i + u.length + Number(u.slice(7))) % 6]}</title><link>${basis}/artikel/${i}</link><pubDate>${new Date(Date.now() - (i * 50 + Number(u.slice(7)) * 7 + 3) * 6e4).toUTCString()}</pubDate><description>&lt;p&gt;Het begin van het bericht, zoals de site het meestuurt.&lt;/p&gt;</description><enclosure url="https://beeld.test/${i % 7}.svg" type="image/svg+xml"/></item>`).join("")}</channel></rss>`);
     if (u.startsWith("/artikel/")) return res.writeHead(200, { "content-type": "text/html" }).end(`<html><article>${"<p>Dit is het hele verhaal, dat alleen op de site zelf staat. Er komt nog veel meer achteraan.</p>".repeat(6)}</article></html>`);
     if (u.startsWith("/json/stations")) return res.end(JSON.stringify(ZENDERS.filter((z) => z.toLowerCase().includes((new URL(u, basis).searchParams.get("name") ?? "").toLowerCase())).map((name) => ({ name, url_resolved: `https://stroom.test/${ZENDERS.indexOf(name)}`, favicon: `https://beeld.test/${ZENDERS.indexOf(name)}.svg`, countrycode: "NL", tags: "pop,news" }))));
+    if (u === "/live.mp3") return zendUit(res);
     if (u === "/hoofd.json") return res.end(JSON.stringify({ chapters: [{ startTime: 0, title: "Begin" }, { startTime: 20, title: "Reclame" }, { startTime: 40, title: "Het gesprek" }] }));
     if (u === "/lijst") return res.end(JSON.stringify({ feed: { results: NAMEN.map((_, i) => ({ id: String(i) })) } }));
     if (u.startsWith("/zoek")) return res.end(JSON.stringify({ results: NAMEN.map((naam, i) => ({ collectionId: i, feedUrl: `${basis}/feed/${i}`, collectionName: naam, artistName: "Omroep Proef", artworkUrl600: `https://beeld.test/${i}.svg`, primaryGenreName: "Samenleving" })) }));

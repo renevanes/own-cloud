@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
@@ -115,6 +116,17 @@ export function radioRoutes(app: FastifyInstance) {
     const me = uid(req); db.transaction(() => req.body.ids.forEach((id, i) => db.prepare("UPDATE radio_zenders SET volgorde = ? WHERE id = ? AND user_id = ? AND volgorde IS NOT NULL").run(i + 1, id, me)))(); return alles(me);
   });
   app.delete<{ Params: { id: string } }>("/api/radio/:id", nummers, async (req) => { db.prepare("DELETE FROM radio_zenders WHERE id = ?").run(mijn(uid(req), req.params.id).id); return { ok: true }; });
+  /** Het geluid via je cloud: alleen zo mag de webpagina het bewaren om terug te spoelen (web/shared/band.js). Lukt het niet, dan speelt hij rechtstreeks. */
+  app.get<{ Params: { id: string } }>("/api/radio/:id/stroom", nummers, async (req, reply) => {
+    const me = uid(req), z = mijn(me, req.params.id);
+    return boundedWork("radio-stroom", 60, () => boundedWork(`radio-stroom:${me}`, 4, async () => {
+      const weg = new AbortController(); reply.raw.on("close", () => weg.abort());
+      const r = await haalStroom(z.url, { stop: weg.signal, tijd: 10_000 }), type = (r.headers.get("content-type") ?? "").split(";")[0].trim();
+      if (r.status !== 200 || !r.body || !/^audio\/[\w.+-]+$/.test(type) || /mpegurl/i.test(type)) { await r.body?.cancel(); throw fail(502, "Deze zender is nu niet op te halen"); }
+      const stroom = Readable.fromWeb(r.body as never); stroom.on("error", () => reply.raw.destroy());
+      await reply.type(type).header("Cache-Control", "no-store").header("X-Accel-Buffering", "no").send(stroom); return reply;
+    }, 0), 0);
+  });
   /** Je cloud luistert heel even mee om de titel te lezen. Luisteren er meer mensen of toestellen, dan telt dat één keer. */
   app.get<{ Params: { id: string } }>("/api/radio/:id/nu", nummers, async (req) => {
     const { url } = mijn(uid(req), req.params.id); let s = speelt.get(url);
