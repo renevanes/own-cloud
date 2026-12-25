@@ -286,7 +286,9 @@ De app of de beheerconsole op jouw apparaat bouwt daarmee je cloud. De opslag en
 ## 3. Bundels en prijzen
 ${bundels.join("\n")}
 
-Alle prijzen zijn per maand en inclusief ${vat}% btw. Verandert een prijs, dan geldt de nieuwe prijs voor nieuwe bestellingen. Je houdt je eigen bedrag tot je zelf van bundel wisselt of gebruikers bijkoopt; dan geldt de prijs van dat moment.
+Alle prijzen zijn per maand en inclusief ${vat}% btw. Verandert de prijs van een bundel, dan geldt die voor nieuwe bestellingen. Voor jou geldt hij pas als je zelf van bundel wisselt of het aantal gebruikers wijzigt.
+
+Hooguit één keer per jaar herzien we het bedrag van lopende abonnementen. Het gaat dan omhoog of omlaag met de geschatte kosten voor servers, opslag, betalingen en domeinnamen. Onze eigen vergoeding blijft gelijk. Je hoort het minstens 60 dagen vooraf, met de berekening erbij. Het nieuwe bedrag geldt vanaf je eerste betaling op of na de datum in dat bericht. Tot die tijd kun je kosteloos opzeggen.
 
 Van bundel wisselen en gebruikers bijkopen doe je in de app. Het nieuwe bedrag geldt vanaf de volgende betaling; we rekenen niet naar rato terug of bij.
 

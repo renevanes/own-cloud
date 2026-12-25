@@ -7,6 +7,7 @@ import { volgKnoppen } from "./knopiconen.js";
 import { TALEN } from "./shared/talen.js";
 import { clouds, klantWerk } from "./clouds.js";
 import { klantRegels, regels } from "./regels.js";
+import { prijs } from "./prijs.js";
 import { hulpvragen, hulpvraag, antwoorden } from "./hulp.js";
 import { wederverkopers, wederverkoper } from "./wederverkopers.js";
 import { eigen, eigenKlant, eigenVragen, eigenVraag, eigenUitnodigingen, eigenBerichten, eigenAandeel } from "./eigen.js";
@@ -59,7 +60,7 @@ const AUDIT = {
   "invite-create": "Uitnodiging gemaakt", "invite-revoke": "Uitnodiging ingetrokken",
   "ticket-reply": "Hulpvraag beantwoord", "ticket-close": "Hulpvraag gesloten", "ticket-reopen": "Hulpvraag heropend",
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
-  "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd",
+  "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd", "prijs-tonen": "Verdeling van de prijs getoond of verborgen", "prijs-herzien": "Prijsherziening aangekondigd", "prijs-ingetrokken": "Prijsherziening ingetrokken",
   "adres-vrijgeven": "Gratis adres vrijgegeven (adressendienst)",
   "meekijken": "Link om mee te kijken gemaakt", "regel": "Regel gewijzigd", "bundel-onderdelen": "Onderdelen van bundel gewijzigd", "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
   "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
@@ -316,7 +317,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "prijs", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -332,6 +333,7 @@ const PAGES = [
   { id: "geld", label: "Geld", icon: "euro", perm: "money" },
   { id: "kosten", label: "Kosten", icon: "kosten", perm: "costs" },
   { id: "aanbod", label: "Aanbod", icon: "pakket", perm: "offering" },
+  { id: "prijs", label: "Prijs en herziening", icon: "euro", perm: "offering" },
   { id: "regels", label: "Regels en pakketten", icon: "slot", perm: "offering" },
   { id: "uitnodigingen", label: "Uitnodigingen", icon: "kaartje", perm: "invites" },
   { id: "huisstijl", label: "Huisstijl", icon: "palet", perm: "brand" },
@@ -373,7 +375,7 @@ async function route() {
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   let [page = "overzicht", arg] = pageOf(location.hash) ?? [];
   if (page === "overzicht" && can("eigen")) page = "eigen"; // een wederverkoper begint bij zijn eigen klanten
-  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), prijs: () => prijs(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -865,7 +867,7 @@ async function aanbod() {
     <p class="hint">Servers: ${b.placement.map((p) => `${esc(p.size)} (${p.provider && p.provider !== "scaleway" ? `${esc(PROVIDER_NAME[p.provider] ?? p.provider)} ` : ""}${esc(p.region)})`).join(", ")}. Geschatte kosten ${b.cost ? euro(b.cost.total) : "onbekend"} per maand; marge ${euro(b.margin)} excl. btw.</p>
     <div class="row"><button class="btn primary">Opslaan</button><button type="button" class="btn" data-place="${esc(b.id)}">Servers en opslag wijzigen</button>${b.orders ? "" : `<button type="button" class="btn danger" data-del="${esc(b.id)}">Verwijderen</button>`}</div><p class="msg"></p>
     <div class="placement" id="pl-${esc(b.id)}" hidden></div></form>`;
-  root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf van bundel wisselen of gebruikers bijkopen.</p>
+  root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf iets wijzigen, of tot je het herziet bij <a class="link" href="#/prijs">Prijs en herziening</a>.</p>
     <div class="fields">${r.bundles.map(bundleForm).join("")}</div>
     <h2>Nieuwe bundel</h2><form class="panel fields" id="nb">
       <div class="row"><label>Code <small>(kleine letters, bijv. gezin)</small><input name="id" pattern="[a-z0-9][a-z0-9-]{0,31}" required></label><label>Naam<input name="title" required></label><label>Prijs (€ p/m)<input name="monthly" required inputmode="decimal"></label></div>
