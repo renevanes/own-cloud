@@ -500,7 +500,8 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
     await werk("POST", "/api/events", { title: "Werkoverleg", start, end: start + 36e5 });
     await phoneSection("Agenda"); await flag("calendar").click({ force: true });
     await until("afspraak van de tweede cloud", () => inAgenda(nummer(true), "Werkoverleg"));
-    await api("POST", "/api/events", { title: "Eten bij oma", start, end: start + 36e5 }); await sleep(1000); werkBij();
+    await api("POST", "/api/events", { title: "Eten bij oma", start, end: start + 36e5 }); await sleep(1000);
+    await thuis(); open(); // bij openen meteen, in plaats van hooguit eens per kwartier
     await until("de eerste cloud loopt door terwijl de tweede open is", () => inAgenda(nummer(false), "Eten bij oma"));
     need(!inAgenda(nummer(true), "Eten bij oma") && !inAgenda(nummer(false), "Werkoverleg"), "afspraken staan in de verkeerde agenda op de telefoon");
     need(!(await events()).some((e) => e.title === "Werkoverleg"), "afspraak van de tweede cloud in de eerste");
