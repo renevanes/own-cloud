@@ -1,0 +1,5 @@
+{
+ "Er is te weinig ruimte op de server voor het spraakmodel": "There is not enough space on the server for the speech model",
+ "Het spraakmodel kon niet worden opgehaald ({0})": "The speech model could not be downloaded ({0})",
+ "Het opgehaalde spraakmodel is niet het goede bestand": "The downloaded speech model is not the right file"
+}

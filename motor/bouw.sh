@@ -55,4 +55,4 @@ cmake -S "$HERE" -B "$BX" "${COMMON[@]}" \
   -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
 cmake --build "$BX" --target llm -j"$(nproc)"
 cp "$BX/llm" "$OUT/linux-x64/llm"
-cd "$HERE" && chmod +x jni/arm64-v8a/libllm.so linux-x64/llm && sha256sum jni/arm64-v8a/libllm.so linux-x64/llm > SHA256SUMS && cat SHA256SUMS
+cd "$HERE" && chmod +x jni/arm64-v8a/libllm.so linux-x64/llm && sha256sum jni/arm64-v8a/libllm.so linux-x64/llm linux-*/whisper > SHA256SUMS && cat SHA256SUMS
