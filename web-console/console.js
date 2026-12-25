@@ -5,6 +5,7 @@ import { telefoon, vouw, vouwKaders } from "./kort.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
+import { opslagPaneel } from "./opslag.js";
 import { samenPaneel } from "./samen.js";
 import { geldHtml } from "./prijs.js";
 vulIconen();
@@ -1555,11 +1556,13 @@ async function renderAbo(msg) {
         ${b.domainTransferable ? `<button class="btn" data-a="authcode">Verhuiscode domein</button>` : ""}
         ${!cancelled ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
         ${users && users.extraUserMonthly && !cancelled ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
+        ${b.opslag && !cancelled && (b.opslag.stap || b.opslag.extraGb) ? `<button class="btn" data-a="opslag">Opslag</button>` : ""}
         <button class="btn" data-a="help">Hulp vragen</button>
         ${b.samen ? `<button class="btn" data-a="samen">Klussen en collectief</button>` : ""}
         ${!cancelled ? `<button class="btn danger" data-a="cancel">Opzeggen</button>` : ""}
       </div>
       ${users ? (() => { const n = (users.included ?? 1) + (users.extra ?? 0); return `<p class="muted" style="margin:0"><small>Ruimte voor ${n} ${n === 1 ? "gebruiker" : "gebruikers"} in je cloud${users.extra ? ` (waarvan ${users.extra} bijgekocht)` : ""}.</small></p>`; })() : ""}
+      ${b.opslag ? `<p class="muted" style="margin:0"><small>${b.opslag.gebruikt === null ? `${b.opslag.gb} GB opslag.` : `${Math.round(b.opslag.gebruikt / 1e9)} van ${b.opslag.gb} GB opslag in gebruik.`}</small></p>` : ""}
       ${b.herroepen?.tot ? `<p style="margin:0"><small class="muted">Bedenktijd tot en met ${day(b.herroepen.tot)}.</small><br><button class="btn" data-a="herroepen">Hier de overeenkomst ontbinden</button></p>` : ""}
       ${b.herroepen?.op ? `<p class="note" style="margin:0">Je hebt de overeenkomst ontbonden op ${day(b.herroepen.op)}. ${b.herroepen.status === "verwerkt" ? (Number(b.herroepen.terug?.value) ? `We hebben ${eurStr(b.herroepen.terug)} teruggestuurd.` : "Je had nog niets betaald.") : "We betalen alles terug wat je hebt betaald."}<br><small class="muted">Kenmerk: ${esc(b.herroepen.kenmerk)}</small></p>` : ""}
       <div id="aboExtra"></div>
@@ -1588,6 +1591,7 @@ async function renderAbo(msg) {
       };
       return;
     }
+    if (a === "opslag") return opslagPaneel(extra, b.opslag, { api, busy, fail, eurStr, klaar: (r) => renderAbo({ ok: true, text: `Je cloud heeft nu ${r.opslag.gb} GB opslag. Vanaf ${day(r.effective)} betaal je ${eurStr(r.amount)} per maand.` }) });
     if (a === "help") return helpPanel(extra, fail);
     if (a === "samen") return samenPaneel(extra, { api, esc, busy, fail, day, openCheckout });
     if (a === "herroepen") {

@@ -33,6 +33,7 @@ import { registerMeekijken } from "./meekijken.js";
 import { registerRegels } from "./regels/index.js";
 import { registerPrijs } from "./prijs/index.js";
 import { estimateCost } from "./prijs/kosten.js";
+import { metRuimte, registerRuimte } from "./ruimte/index.js";
 import { registerSamen } from "./samen/index.js";
 import { legVast } from "./prijs/kern.js";
 import { helper } from "./wederverkoop/kern.js";
@@ -79,7 +80,7 @@ function orderListView(ctx: Ctx, o: OrderRow & { email?: string }) {
     id: o.id, customer: { id: o.customer_id, email: o.email ?? getCustomer(ctx.db, o.customer_id)?.email ?? null },
     domain: o.domain, domainMode: o.domain_mode, bundle: o.bundle, bundleTitle: b?.title ?? o.bundle,
     status: o.status, statusLabel: STATUS_LABELS[o.status] ?? o.status, amount: o.amount, extraUsers: o.extra_users,
-    users: (b?.includes.users ?? 1) + o.extra_users,
+    users: (metRuimte(ctx, o.id, b)?.includes.users ?? 1) + o.extra_users,
     createdAt: o.created_at, paidAt: o.paid_at, endsAt: o.ends_at, inviteCode: o.invite_code,
     health: h ? { healthy: !!h.healthy, flagged: !!h.flagged_at, reportedAt: h.reported_at, version: h.version } : null,
     openTickets: (ctx.db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE order_id = ? AND status = 'open'").get(o.id) as { n: number }).n,
@@ -208,10 +209,10 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerHerroepen(app, ctx, admin);
   registerGereed(app, ctx, admin, backup);
   registerIncidenten(app, ctx, admin);
-  registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
+  registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -263,7 +264,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.unhealthy = (db.prepare("SELECT h.*, o.domain FROM health h JOIN orders o ON o.id = h.order_id WHERE h.flagged_at IS NOT NULL OR (h.healthy = 0 AND o.status IN ('ready','payment_problem')) ORDER BY h.reported_at").all() as (HealthRow & { domain: string })[])
         .map((h) => ({ orderId: h.order_id, domain: h.domain, ...healthView(h) }));
     }
-    out.operations = operationsOverview(ctx, s.role, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
+    out.operations = operationsOverview(ctx, s.role, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
     return out;
   }));
 
@@ -310,7 +311,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       },
       health: healthView(healthOf(ctx, o.id)),
       billing,
-      ...(can(s.role, "costs") ? { costs: priceAndMargin(ctx, o.amount, b) } : {}),
+      ...(can(s.role, "costs") ? { costs: priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, b)) } : {}),
       tickets: can(s.role, "tickets") ? tickets : undefined,
       otherOrders: others,
       actions: can(s.role, "customers.act") ? actionsFor(o) : null,
@@ -372,7 +373,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       allowed: b ? b.includes.dataServers + b.includes.witnesses + 1 : null,
       running: running.length,
       runningCost: running.some((x) => x.type) ? fromCents(actualCents) : null,
-      ...priceAndMargin(ctx, o.amount, b),
+      ...priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, b)),
     };
   }));
 
@@ -380,7 +381,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const rows = db.prepare("SELECT o.*, c.email FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status IN ('ready','payment_problem','provisioning','paid','suspended') ORDER BY o.created_at DESC").all() as (OrderRow & { email: string })[];
     let price = 0, cost = 0;
     const list = rows.map((o) => {
-      const pm = priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle));
+      const pm = priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)));
       price += toCents(pm.price.excl); cost += pm.cost ? toCents(pm.cost.total) : 0;
       return { id: o.id, domain: o.domain, email: o.email, bundle: o.bundle, status: o.status, ...pm };
     });

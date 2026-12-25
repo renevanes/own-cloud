@@ -39,6 +39,7 @@ import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
 import { dnsRelease, dnsBack } from "./overstap.js";
 import { nietErbij } from "./regels/kern.js";
+import { zetOpslag } from "./ruimte/index.js";
 import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
@@ -497,6 +498,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.post("/v1/orders/:id/resume", selfService("resume", "Je abonnement voortzetten lukt nu even niet. Probeer het zo opnieuw.", (o) => resumeSubscription(ctx, o.id)));
   app.post<{ Params: { id: string }; Body: { count?: number } }>("/v1/orders/:id/users", (req, reply) =>
     selfService("users", "Het aantal gebruikers aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => setExtraUsers(ctx, o.id, req.body?.count))(req, reply));
+  app.post<{ Params: { id: string }; Body: { gb?: number } }>("/v1/orders/:id/opslag", (req, reply) =>
+    selfService("opslag", "Je opslag aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => zetOpslag(ctx, o.id, req.body?.gb))(req, reply));
   app.post<{ Params: { id: string }; Body: { naam?: string } }>("/v1/orders/:id/herroepen", (req, reply) =>
     selfService("herroepen", "Ontbinden lukt nu even niet. Probeer het zo opnieuw.", (o) => herroep(ctx, o, req.body ?? {}))(req, reply));
   app.get("/v1/orders/:id/samen", selfService("samen", "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.", (o) => samenView(ctx, o)));

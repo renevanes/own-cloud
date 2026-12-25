@@ -832,6 +832,12 @@ public final class Extras {
         return dienst(base, body == null ? "GET" : "POST", "/v1/orders/" + o[1] + "/samen", body, o[0]);
     }
 
+    /** Opslag bijkopen of minderen; {@code gb} is het totaal erbij. */
+    public static Object dienstOpslag(String base, Map<String, Object> c, Object gb) throws IOException {
+        String[] o = order(c);
+        return dienst(base, "POST", "/v1/orders/" + o[1] + "/opslag", Json.obj("gb", gb), o[0]);
+    }
+
     /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */
     public static Map<String, Object> dienstSetUsers(String base, Map<String, Object> c, Object count) throws IOException {
         String[] o = order(c);

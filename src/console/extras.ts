@@ -570,6 +570,12 @@ export function dienstSamen(c: AdminConfig, body?: Record<string, unknown>) {
   return dienst(`/v1/orders/${o.id}/samen`, { token: o.token, base: o.base, ...(body ? { body } : {}) });
 }
 
+/** Opslag bijkopen of minderen; `gb` is het totaal erbij. */
+export function dienstOpslag(c: AdminConfig, gb: number) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/opslag`, { token: o.token, base: o.base, body: { gb } });
+}
+
 /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */
 export async function dienstSetUsers(c: AdminConfig, count: number) {
   const o = order(c);

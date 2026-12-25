@@ -3,6 +3,7 @@
  * onderdeel al bestaat (en bewaart het id), zodat opnieuw proberen nooit dubbel aanmaakt.
  * Tijdelijke fouten (netwerk, 5xx, 401/429) → later opnieuw; blijvende fouten (4xx) → mislukt.
  */
+import { metRuimte } from "./ruimte/index.js";
 import crypto from "node:crypto";
 import { NAMESERVERS } from "./config.js";
 import { ApiError, isPermanent, type Desec } from "./apis.js";
@@ -401,7 +402,7 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
     },
     mailRelay: b.includes.mail ? { host: "smtp.tem.scaleway.com", port: 587, user: st.projectId, password: s.apiKey.secretKey, secure: false } : null,
     spfExtra: st.spfExtra ?? "",
-    users: b.includes.users + (o.extra_users ?? 0),
+    users: metRuimte(ctx, o.id, b).includes.users + (o.extra_users ?? 0),
     // DNSSEC van de zone (niet bij een adres van de adressendienst): bij een eigen domein zet de klant deze DS-records bij zijn registrar.
     ...(!isCentral(o) && Array.isArray(st.ds) && st.ds.length ? { ds: st.ds as string[] } : {}),
   };

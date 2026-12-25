@@ -3,6 +3,7 @@
  * technische gezondheid die clouds zelf melden. Van een cloud bewaren we alleen techniek (versie, gezond, problemen,
  * opslaggebruik, aantal gebruikers, servers) — nooit mail, agenda of foto's.
  */
+import { kijkRuimte } from "./ruimte/index.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type CustomerRow, type OrderRow, getOrder, getCustomer, event, sha256 } from "./db.js";
@@ -271,7 +272,7 @@ export function recordHealth(ctx: Ctx, o: OrderRow, h: ReturnType<typeof sanitiz
     nodes = excluded.nodes, unhealthy_since = excluded.unhealthy_since`)
     .run(o.id, now, h.version, h.healthy ? 1 : 0, JSON.stringify(h.problems), h.storageUsedBytes, h.users, JSON.stringify(h.nodes), since);
   if (h.recovery) ctx.db.prepare("UPDATE health SET recovery=? WHERE order_id=?").run(JSON.stringify(h.recovery), o.id);
-  telDag(ctx, o.id, h, now);
+  telDag(ctx, o.id, h, now); kijkRuimte(ctx, o, h.storageUsedBytes);
   if (prev && !!prev.healthy !== h.healthy) event(ctx.db, o.id, h.healthy ? "health-ok" : "health-problem", h.problems.slice(0, 5));
 }
 

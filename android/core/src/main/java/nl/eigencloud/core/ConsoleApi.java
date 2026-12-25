@@ -735,6 +735,8 @@ public final class ConsoleApi {
                 return ok(Extras.dienstSamen(base, c, null));
             case "POST /api/dienst/samen":
                 return ok(Extras.dienstSamen(base, c, b == null ? Json.obj() : b));
+            case "POST /api/dienst/opslag":
+                return ok(Extras.dienstOpslag(base, c, jsNumber(b.get("gb"))));
             case "POST /api/dienst/users": {
                 Map<String, Object> r = Extras.dienstSetUsers(base, c, jsNumber(b.get("count")));
                 save();

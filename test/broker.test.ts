@@ -377,6 +377,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
         { id: "ruim", title: "Ruim", monthly: { currency: "EUR", value: "69.95" }, current: false },
       ],
       users: { included: 2, extra: 0, extraUserMonthly: { currency: "EUR", value: "2.50" } },
+      opslag: { gb: 100, bundelGb: 100, extraGb: 0, stapGb: 100, gebruikt: null, nu: null, stap: null },
       canResume: false,
       domainTransferable: true,
       herroepen: { tot: bedenktijdTot({ created_at: Date.now(), paid_at: null }), naam: "Rene van Es" },

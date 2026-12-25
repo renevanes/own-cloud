@@ -3,6 +3,7 @@
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
 import { nietErbij } from "./regels/kern.js";
+import { bedragVoor, metRuimte, ruimteView } from "./ruimte/index.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { heeftSamen } from "./samen/index.js";
@@ -97,7 +98,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
   }
   const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle','klus') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
-  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o));
+  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o)), opslag = ruimteView(ctx, o);
   return {
     orderId: o.id,
     status: o.status,
@@ -116,7 +117,8 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
     bundles: ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
-    users: { included: b?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
+    users: { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
+    ...(opslag ? { opslag } : {}),
     canResume: canResume(o),
     domainTransferable: transferable(o),
     herroepen: herroepView(ctx, o),
@@ -141,7 +143,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");
     // Extra gebruikers gaan mee naar de nieuwe bundel (tegen de prijs per extra gebruiker van die bundel).
     const extra = b.extraUserMonthly ? o.extra_users : 0;
-    const amount = amountFor(b, extra);
+    const amount = bedragVoor(ctx, o.id, b, extra);
     const sub = await ctx.apis.mollie.updateSubscription(cust.mollie_customer_id, o.mollie_subscription_id, {
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
@@ -182,7 +184,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     if (o.status !== "ready") throw new UserError(409, "Je kunt gebruikers alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
     const cust = getCustomer(ctx.db, o.customer_id)!;
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");
-    const amount = amountFor(b, count);
+    const amount = bedragVoor(ctx, o.id, b, count);
     const sub = await ctx.apis.mollie.updateSubscription(cust.mollie_customer_id, o.mollie_subscription_id, {
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
@@ -192,10 +194,10 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     zelfGekozen(ctx, o.id);
     if (o.kit_enc) saveKit(ctx, o.id);
     event(ctx.db, o.id, "users-changed", { from: o.extra_users, to: count, amount, effective });
-    const users = b.includes.users + count;
+    const inBundel = metRuimte(ctx, o.id, b).includes.users, users = inBundel + count;
     await mailKlant(ctx.mail, cust, "Het aantal gebruikers van je cloud is gewijzigd",
-      `Hallo,\n\nIn je cloud voor ${o.domain} kunnen nu ${users} gebruikers een eigen mailbox, agenda en foto's hebben (${b.includes.users} bij je bundel${count ? ` en ${count} extra` : ""}).\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
-    return { ok: true, users: { included: b.includes.users, extra: count, total: users }, amount: { currency: "EUR" as const, value: amount }, effective };
+      `Hallo,\n\nIn je cloud voor ${o.domain} kunnen nu ${users} gebruikers een eigen mailbox, agenda en foto's hebben (${inBundel} bij je bundel${count ? ` en ${count} extra` : ""}).\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
+    return { ok: true, users: { included: inBundel, extra: count, total: users }, amount: { currency: "EUR" as const, value: amount }, effective };
   });
 }
 

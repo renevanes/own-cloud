@@ -275,6 +275,9 @@ public class ConsoleExtrasTest {
             T.check(samen.containsKey("klussen") && samen.get("klussen") == null, "no jobs offered");
             T.check(Json.str(call(400, "POST", "/api/dienst/samen", Json.obj("doe", "lid")), "error").contains("geen collectief"), "refusal passed through");
 
+            // Extra opslag: de aanbieder verkoopt het niet, de console geeft dat door
+            T.check(Json.str(call(400, "POST", "/api/dienst/opslag", Json.obj("gb", 100)), "error").contains("geen extra opslag"), "no extra storage offered");
+
             // Extra gebruikers: het aantal voor de cloud
             long included = Json.num(call(200, "GET", "/api/dienst/billing", null), "users", "included").longValue();
             Map<String, Object> us = call(200, "POST", "/api/dienst/users", Json.obj("count", 2));
