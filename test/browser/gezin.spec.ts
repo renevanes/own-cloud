@@ -57,7 +57,12 @@ test("een album maken, vullen, delen en samen aanvullen", async ({ page, browser
 
   await page.locator('[data-album="terug"]').click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(2); await page.locator("#photoGrid .ph").nth(1).click(); await page.locator("#pvAlbum").click(); await dlg.locator("[data-album]").check(); await dlg.getByText("Klaar").click(); await page.locator("#pvClose").click();
   await page.locator("#albumButton").click(); await dlg.getByText("Zomer").click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(3);
-  await page.locator('[data-album="delen"]').click(); await dlg.locator('[data-wie="mensen"]').click(); await dlg.getByText("Stoppen").click(); await dlg.locator("[data-close]").first().click(); await page.locator('[data-album="terug"]').click(); await page.locator("#albumButton").click(); await expect(dlg).toContainText("2 foto's"); await dlg.getByText("Zomer").click();
+  await page.locator('[data-album="delen"]').click(); await dlg.locator('[data-wie="mensen"]').click();
+  // Stoppen, en het venster sluiten voordat het antwoord er is: het deelvenster komt niet over het volgende venster heen.
+  let laatLos = () => {}, geremd = 0; const wacht = new Promise<void>((k) => { laatLos = k; });
+  await page.context().route("**/api/sharing", async (r) => { geremd++; await wacht; await r.continue(); }); const laat = page.waitForResponse((r) => r.url().endsWith("/api/sharing/people"));
+  await dlg.getByText("Stoppen").click(); await laat; await dlg.locator("[data-close]").first().click(); await page.locator('[data-album="terug"]').click(); await page.locator("#albumButton").click(); await expect(dlg).toContainText("2 foto's");
+  laatLos(); await page.waitForTimeout(500); await expect(dlg).toContainText("2 foto's"); expect(geremd).toBeGreaterThan(0); await page.context().unroute("**/api/sharing"); await dlg.getByText("Zomer").click();
   await expect(page.locator("#photoGrid .ph")).toHaveCount(2);
   expect(errors).toEqual([]);
 });
