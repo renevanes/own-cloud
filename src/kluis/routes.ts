@@ -8,6 +8,7 @@
  * De inhoud van een bestand komt in delen. Elk deel staat op schijf onder zijn eigen SHA-256, net als Bestanden, zodat de
  * back-up en het kopiëren naar andere servers vanzelf goed gaan.
  */
+import "./onderdelen.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
