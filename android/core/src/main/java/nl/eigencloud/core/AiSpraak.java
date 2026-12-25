@@ -49,7 +49,7 @@ public final class AiSpraak {
     /** pcm: kaal geluid, 16.000 metingen per seconde, mono, 16 bits. Komt terug als de tekst er is; leeg als er niets te verstaan was. */
     public static String versta(File programma, File thuis, File model, byte[] pcm, String taal, int kernen) throws IOException {
         double seconden = pcm.length / (HZ * 2.0);
-        List<String> cmd = new ArrayList<>(Arrays.asList(programma.getPath(), "-m", model.getPath(), "-f", "-", "-l", taal, "-t", String.valueOf(kernen), "-mc", "0", "-np", "-nt"));
+        List<String> cmd = new ArrayList<>(Arrays.asList(programma.getPath(), "-m", model.getPath(), "-f", "-", "-l", taal, "-t", String.valueOf(kernen), "-mc", "0", "-np", "-nt", "-otxt"));
         if (venster(seconden) > 0) cmd.addAll(Arrays.asList("-ac", String.valueOf(venster(seconden))));
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
         pb.environment().put("HOME", thuis.getPath());

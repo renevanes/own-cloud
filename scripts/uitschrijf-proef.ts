@@ -31,4 +31,6 @@ for (const [i, vraag] of vragen.entries()) {
 for (const [soort, t] of Object.entries(telling)) console.log(`${model}, vragen, ${soort} venster: ${(t.fout / t.van * 100).toFixed(0)}% van de woorden fout, ${(t.ms / vragen.length / 1000).toFixed(1)} s per vraag`);
 const slechter = (telling.krap.fout - telling.heel.fout) / telling.heel.van > 0.08;
 if (slechter) console.log(`Het kleinere venster (venster(3) = ${venster(3)}) verstaat vragen duidelijk slechter`);
-if (fouten > Number(grens) || slechter) process.exit(1);
+const doof = telling.krap.fout / telling.krap.van > 0.4;
+if (doof) console.log("Vragen worden niet verstaan");
+if (fouten > Number(grens) || slechter || doof) process.exit(1);

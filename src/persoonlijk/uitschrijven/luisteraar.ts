@@ -69,11 +69,11 @@ export const venster = (seconden: number) => (seconden > 20 ? 0 : Math.max(512, 
 
 /**
  * Eén ingesproken vraag naar tekst, voor de assistent. Er komt niets op schijf: het geluid gaat erin via stdin en de tekst komt terug
- * via stdout. `pcm` is kaal geluid: 16.000 metingen per seconde, mono, 16 bits.
+ * via stdout (met `-otxt`: bij geluid uit stdin zwijgt whisper-cli anders). `pcm` is kaal geluid: 16.000 metingen per seconde, mono, 16 bits.
  */
 export async function verstaVraag(o: { pcm: Buffer; model: string; taal: string; signaal?: AbortSignal; kernen?: number; venster?: number }): Promise<string> {
   const seconden = o.pcm.length / 32_000, kernen = o.kernen ?? Math.max(1, Math.min(8, os.availableParallelism() - 1)), ac = o.venster ?? venster(seconden);
-  const p = spawn(programma(), ["-m", o.model, "-f", "-", "-l", o.taal, "-t", String(kernen), "-mc", "0", "-np", "-nt", ...(ac ? ["-ac", String(ac)] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" }, signal: o.signaal, killSignal: "SIGKILL" });
+  const p = spawn(programma(), ["-m", o.model, "-f", "-", "-l", o.taal, "-t", String(kernen), "-mc", "0", "-np", "-nt", "-otxt", ...(ac ? ["-ac", String(ac)] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" }, signal: o.signaal, killSignal: "SIGKILL" });
   if (p.pid) {
     try { os.setPriority(p.pid, 5); } catch { /* mag niet: dan zonder */ }
     try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
