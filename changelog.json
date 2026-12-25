@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.165",
+    "date": "2026-12-25",
+    "changes": [
+      "Wat je cloud als opgeslagen meldt, blijft nu ook bewaard als je hoofdserver uitvalt terwijl de reserve er even niet was. De server die het overneemt haalt eerst op wat hij nog mist.",
+      "Een nieuw wachtwoord dat je op de server zelf instelt, wordt pas als gelukt gemeld als het veilig op een tweede plek staat."
+    ]
+  },
+  {
     "version": "1.164",
     "date": "2026-12-25",
     "changes": [
