@@ -81,7 +81,8 @@ public final class WekkerService extends Service {
         nm.createNotificationChannel(k);
         String zender = Json.str(wekker, "zender", "naam");
         Notification.Builder b = new Notification.Builder(this, KANAAL).setSmallIcon(R.drawable.ic_notify).setColor(0xff0c6b4e).setContentTitle(t("kanaal", "Radiowekker")).setContentText(uitleg != null ? uitleg : zender == null ? "" : zender)
-                .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(RadioWekker.openen(this)).setDeleteIntent(knop(STOP))
+                .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setGroup(KANAAL) // eigen groep: anders vouwt Android hem samen met andere meldingen en zie je de knoppen niet
+                .setContentIntent(RadioWekker.openen(this)).setDeleteIntent(knop(STOP))
                 .addAction(new Notification.Action.Builder(null, t("straks", "Nog 10 minuten"), knop(STRAKS)).build())
                 .addAction(new Notification.Action.Builder(null, t("stop", "Stoppen"), knop(STOP)).build());
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
