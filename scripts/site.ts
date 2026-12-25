@@ -85,7 +85,8 @@ export async function bouw(doel: string) {
     const schil = vertaalBestand(taal, "site/_schil.html", lees("site/_schil.html")), tabel = await aanbieders(taal, z);
     for (const pagina of PAGINAS) {
       const bron = vertaalBestand(taal, `site/${pagina}`, lees(`site/${pagina}`)), titel = /<title>(.*?)<\/title>\s*/.exec(bron)!;
-      const omschrijving = /<p class="inleiding">(.*?)<\/p>/.exec(bron)![1].replace(/<[^>]+>/g, "").replaceAll('"', "&quot;");
+      // De inleiding is ook de omschrijving voor zoekmachines, dus daar staat geen opmaak in.
+      const omschrijving = /<p class="inleiding">([^<]*)<\/p>/.exec(bron)![1].replaceAll('"', "&quot;");
       const waarden: Record<string, string> = {
         inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, merk, repo: REPO, basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
