@@ -89,5 +89,7 @@
   "{0} voegde het domein {1} toe": "{0} added the domain {1}",
   "{0} haalde het domein {1} weg": "{0} removed the domain {1}",
   "{0} gaf {1} het adres {2}": "{0} gave {1} the address {2}",
-  "{0} haalde het adres {1} weg": "{0} removed the address {1}"
+  "{0} haalde het adres {1} weg": "{0} removed the address {1}",
+  "{0} wijzigde een regel van de groep {1}": "{0} changed a rule of the group {1}",
+  "{0} wijzigde een regel van de cloud": "{0} changed a rule of the cloud"
 }

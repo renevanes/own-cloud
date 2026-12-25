@@ -1203,9 +1203,10 @@ function initUsers() {
     e.preventDefault();
     const body = { name: f.elements.name.value.trim(), localpart: f.elements.localpart.value.trim().toLowerCase() };
     if (how() === "password") body.password = f.elements.password.value; else body.invite = true;
+    Object.assign(body, features.bijnieuw.keuzes());
     try {
       const r = await api("/api/users", { method: "POST", body });
-      f.reset(); applyHow();
+      f.reset(); applyHow(); features.bijnieuw.klaar();
       msg($("#userMsg"), `${r.user.name} is toegevoegd: ${r.user.address}.`, true);
       showInviteLink(r.user, r.inviteUrl);
       loadUsers();
@@ -1290,6 +1291,7 @@ async function loadUsers() {
       <span class="meta"><span${u.limit && u.storage.total >= u.limit * .9 ? ' class="warn-text"' : ""}>In gebruik: ${fmtBytes(u.storage.total)}${u.limit ? ` van ${fmtBytes(u.limit)}` : ""}</span><span>mail ${fmtBytes(u.storage.mail)}</span><span>foto's ${fmtBytes(u.storage.photos)}</span><span>bestanden ${fmtBytes(u.storage.files ?? 0)}</span>${u.status === "invited" && u.inviteExpires ? `<span>link geldig tot ${new Date(u.inviteExpires).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}</span>` : ""}</span>${phoneScreen() ? "</details>" : ""}
     </li>`).join("");
   if (phoneScreen()) oneOpen($$("#userList details"));
+  features.bijnieuw.toon(d);
 }
 
 // ═════════════ GMAIL ═════════════

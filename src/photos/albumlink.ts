@@ -18,7 +18,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
-import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
+import { ask, esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
 import { beeld, schoneVideo, type FotoRij } from "./beeld.js";
 import { fotoBlocked } from "./bewerken.js";
 import { sendFileRange } from "./routes.js";
@@ -45,7 +45,7 @@ function beheer(app: FastifyInstance) {
     return id;
   };
   app.get<Vraag>("/api/albums/:id/delen", async (req) => ({
-    linksAan: linksOn(), dagen: LINK_DAYS,
+    ...linkStand(uid(req)),
     links: (db.prepare("SELECT * FROM album_links WHERE album_id=? AND expires>? ORDER BY created").all(mijn(req), Date.now()) as LinkRow[])
       .map((l) => ({ id: l.id, gemaakt: l.created, verloopt: l.expires, wachtwoord: !!l.password_hash, geopend: l.opened, laatst: l.last_opened })),
   }));
@@ -70,7 +70,7 @@ function paginas(app: FastifyInstance) {
     checkRateLimit(`deelalbum:${visitorKey(req.ip)}`, 6000); // een album is al gauw honderden plaatjes
     const l = linksOn() && /^[\w-]{43}$/.test(req.params.token) ? db.prepare("SELECT * FROM album_links WHERE token_hash=?").get(sha(req.params.token)) as LinkRow | undefined : undefined;
     const naam = l && l.expires > Date.now() ? db.prepare("SELECT name FROM albums WHERE id=? AND user_id=?").pluck().get(l.album_id, l.user_id) as string | undefined : undefined;
-    if (!l || naam === undefined || getUser(l.user_id)?.status !== "active") throw fout(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
+    if (!l || !linksMag(l.user_id) || naam === undefined || getUser(l.user_id)?.status !== "active") throw fout(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
     return { link: l, naam };
   };
   const VAN = "FROM photos p JOIN album_photos ap ON ap.photo_id=p.id WHERE ap.album_id=? AND p.user_id=? AND p.deleted_at IS NULL";

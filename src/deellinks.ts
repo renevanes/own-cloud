@@ -5,7 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
-import { linksOn } from "./bestanden/linkslot.js";
+import { linksVan } from "./bestanden/linkslot.js";
 
 export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
@@ -26,5 +26,5 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
 
 export function deellinkRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/sharing/links", async (req) => ({ aan: linksOn(), links: mijnDeellinks(uid(req)) }));
+  app.get("/api/sharing/links", async (req) => ({ aan: linksVan(uid(req)), links: mijnDeellinks(uid(req)) }));
 }

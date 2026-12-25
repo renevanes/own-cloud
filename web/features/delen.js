@@ -60,7 +60,7 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
 
   async function links(f) {
     const r = await api(`${pad(f)}/delen`);
-    if (!r.linksAan) return switchOn(f);
+    if (!r.linksAan) return switchOn(f, undefined, undefined, r.linksRegel);
     open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>${f.soort === "album" ? '<p class="muted">Wie de link heeft, ziet alleen jouw eigen foto\'s in dit album, zonder de plaats waar ze gemaakt zijn.</p>' : ""}
       <form><label>Hoe lang werkt de link?<select name="dagen">${[[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Wachtwoord (mag leeg blijven)<input name="wachtwoord" maxlength="200" autocomplete="off" autocapitalize="none"></label><p class="error" role="alert"></p>
@@ -82,7 +82,8 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   }
 
   /** Links staan nog uit. `verder` = waar je was, als het daarna aanstaat. */
-  function switchOn(f, verder = links, titel = "Delen met een link") {
+  function switchOn(f, verder = links, titel = "Delen met een link", regel = false) {
+    if (regel) return open(`${head(f, titel)}<p>Een regel van je cloud of je groep staat dit niet toe.</p><p class="error"></p>`);
     if (!me().owner) return open(`${head(f, titel)}<p>Dit staat uit. De eigenaar van de cloud kan het aanzetten.</p><p class="error"></p>`);
     open(`${head(f, titel)}<p>Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.</p>
       <form><label>Je wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Aanzetten</button></div></form>`);

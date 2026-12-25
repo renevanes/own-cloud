@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { esc, html, linkPaginas, linksOn, sha, zegIn } from "../bestanden/linkslot.js";
+import { esc, html, linkPaginas, linksMag, linksVan, sha, zegIn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -97,11 +97,11 @@ function beheer(app: FastifyInstance) {
     id: r.id, titel: r.titel, aan: !!r.aan, ...keuzesVan(r), url: `${publicBase(req)}/d/afspraak/${r.token}`,
     open: db.prepare("SELECT COUNT(*) FROM boekingen WHERE pagina_id=? AND afgezegd IS NULL AND eind>?").pluck().get(r.id, Date.now()) as number,
   });
-  app.get("/api/boeken", async (req) => ({ linksAan: linksOn(), standaard: STANDAARD, paginas: (db.prepare("SELECT * FROM boekingspaginas WHERE user_id=? ORDER BY gemaakt, id").all(uid(req)) as Rij[]).map((r) => toon(req, r)) }));
+  app.get("/api/boeken", async (req) => ({ linksAan: linksVan(uid(req)), linksRegel: !linksMag(uid(req)), standaard: STANDAARD, paginas: (db.prepare("SELECT * FROM boekingspaginas WHERE user_id=? ORDER BY gemaakt, id").all(uid(req)) as Rij[]).map((r) => toon(req, r)) }));
   app.post<{ Body: Body }>("/api/boeken", { schema }, async (req) => {
     eis();
     const me = uid(req), v = lees(me, req.body, { titel: "", aan: 1, keuzes: STANDAARD });
-    if (!linksOn()) throw fout(403, "Delen met een link staat uit.");
+    if (!linksVan(me)) throw fout(403, "Delen met een link staat uit.");
     if ((db.prepare("SELECT COUNT(*) FROM boekingspaginas WHERE user_id=?").pluck().get(me) as number) >= MAX_PAGINAS) throw fout(400, `Je kunt hooguit ${MAX_PAGINAS} pagina's maken`);
     const id = crypto.randomUUID();
     db.prepare("INSERT INTO boekingspaginas (id,user_id,token,titel,keuzes,aan,gemaakt) VALUES (?,?,?,?,?,?,?)").run(id, me, crypto.randomBytes(16).toString("base64url"), v.titel, v.keuzes, v.aan, Date.now());
@@ -125,7 +125,7 @@ function paginas(app: FastifyInstance) {
   type Vraag = { Params: { token: string }; Querystring: { dag?: string; tijd?: string; vanaf?: string }; Body: { tijd?: string; naam?: string; contact?: string; opmerking?: string; website?: string } };
   const quiet = { logLevel: "silent" as const };
   const WEG = "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.";
-  const actief = (userId: number) => linksOn() && getUser(userId)?.status === "active";
+  const actief = (userId: number) => linksVan(userId) && getUser(userId)?.status === "active";
   const vind = (req: FastifyRequest<Vraag>) => {
     checkRateLimit(`boeken:${visitorKey(req.ip)}`, 300);
     const r = /^[\w-]{22}$/.test(req.params.token) ? db.prepare("SELECT * FROM boekingspaginas WHERE token=?").get(req.params.token) as Rij | undefined : undefined;

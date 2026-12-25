@@ -36,7 +36,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "PATCH /api/photos/:id": { body: object({ is_favorite: boolean, description: string(64000), taken_at: date }) },
   "POST /api/settings/password": { body: object({ current: string(1024), next: string(1024), code: string(100) }, ["current", "next"]) },
   "PUT /api/account": { body: object({ name: string(60) }, ["name"]) },
-  "POST /api/users": { body: object({ name: string(60), localpart: string(320), password: string(1024), invite: boolean }, ["name", "localpart"]) },
+  "POST /api/users": { body: object({ name: string(60), localpart: string(320), password: string(1024), invite: boolean, rol: string(20), groepen: list(integer(1), 100), ruimte: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["name", "localpart"]) },
   "POST /api/users/:id/reset": { body: object({ password: string(1024) }) },
   "PATCH /api/users/:id": { body: object({ name: string(60), disabled: boolean }) },
   "DELETE /api/users/:id": { body: object({ confirm: string(320) }, ["confirm"]) },

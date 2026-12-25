@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db, getSetting, setSetting } from "../db.js";
 import { hashPassword, verifyPassword } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
+import { geldt, registreerInstelling } from "../beleid/index.js";
 import { visitorKey } from "../net.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -18,7 +19,17 @@ import { taalVan } from "../taal/index.js";
 export const LINK_DAYS = 7;
 const MAX_DAYS = 90, MAX_LINKS = 100;
 export const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
+registreerInstelling({
+  id: "delen-buiten", naam: "Delen met een link naar buiten", uitleg: "Links naar bestanden en albums, bestanden ontvangen en boekingspagina's. Staat dit uit, dan werken ook de links die er al zijn niet meer.",
+  soort: "aan", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true,
+});
+/** Staan links aan in deze cloud? */
 export const linksOn = () => getSetting("file_links") === "on";
+/** Mag deze persoon van de cloud en de groepen met een link delen (src/beleid)? */
+export const linksMag = (userId: number) => geldt("delen-buiten", userId).waarde === true;
+export const linksVan = (userId: number) => linksOn() && linksMag(userId);
+/** Voor een scherm om te delen: staat het aan, en zo niet, komt dat door een regel? */
+export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: LINK_DAYS });
 export const setLinks = (on: boolean) => setSetting("file_links", on ? "on" : "off");
 
 export const linkVraag = object({ dagen: integer(1, MAX_DAYS), wachtwoord: string(200) });
@@ -26,7 +37,7 @@ const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { 
 /** Een nieuwe link: `token` gaat één keer naar de maker, alleen de hash wordt bewaard. */
 export function nieuweLink(me: number, vraag: { dagen?: number; wachtwoord?: string }) {
   const created = Date.now(), password = vraag.wachtwoord ?? "";
-  if (!linksOn()) throw fout(403, "Delen met een link staat uit.");
+  if (!linksVan(me)) throw fout(403, "Delen met een link staat uit.");
   if (password && password.length < 6) throw fout(400, "Kies een wachtwoord van minstens 6 tekens");
   const aantal = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM album_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM ontvang_links WHERE user_id=? AND expires>?)").pluck().get(me, created, me, created, me, created) as number;
   if (aantal >= MAX_LINKS) throw fout(400, `Je hebt al ${MAX_LINKS} links. Trek er eerst een in.`);

@@ -8,7 +8,7 @@ import { foldSections } from "./fold.js";
 import { kort } from "./sleutels.js";
 
 const PER_PAGINA = 10, DAG = 864e5;
-const ROL = {
+export const ROL = {
   lid: ["Lid", "Gebruikt alleen de eigen mail, agenda, foto's en bestanden."],
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
@@ -69,6 +69,7 @@ export function createToegang({ api, esc, me, section }) {
       case "domein-weg": return `${a} haalde het domein ${r.detail} weg`;
       case "adres-bij": return `${a} gaf ${b} het adres ${r.detail}`;
       case "adres-weg": return `${a} haalde het adres ${r.detail} weg`;
+      case "regel": return r.over ? `${a} wijzigde een regel van de groep ${b}` : `${a} wijzigde een regel van de cloud`;
       case "overdracht-vraag": return `${a} vroeg ${b} om gegevens over te dragen`;
       case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;
       case "groep-bij": return `${a} maakte de groep ${b}`;

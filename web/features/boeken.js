@@ -18,6 +18,7 @@ export function createBoeken({ api, esc, me, open, head, act, fault, attempt, $,
     $("[data-terug]").onclick = () => terug(); $("[data-nieuw]").onclick = () => formulier();
   }
   function uit() {
+    if (data.linksRegel) return open(`${head("Boekingspagina", "Een regel van je cloud of je groep staat dit niet toe.")}${fault}`);
     if (!me().owner) return open(`${head("Boekingspagina", "Delen met een link staat uit. De eigenaar van de cloud kan het aanzetten.")}${fault}`);
     open(`${head("Boekingspagina", "Hiermee kiezen anderen zelf een vrij moment in je agenda. Daarvoor moet delen met een link aanstaan. Zet het één keer aan met je wachtwoord.")}
       <form><label>Je wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label>${fault}<div class="row"><span class="grow"></span><button class="primary">Aanzetten</button></div></form>`);

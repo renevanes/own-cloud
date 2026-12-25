@@ -10,7 +10,9 @@ import {
 } from "./users.js";
 import { publicBase } from "./settingsRoutes.js";
 import { postvak } from "./postvakken/toegang.js";
-import { rolVan } from "./rollen/index.js";
+import { ROLLEN, rolVan, rollenDicht, zetRol, type Rol } from "./rollen/index.js";
+import { groep, ledenVan } from "./groepen/index.js";
+import { zetGroepsleden } from "./groepen/delen.js";
 import { VERSION } from "./version.js";
 
 export function usersRoutes(app: FastifyInstance) {
@@ -43,7 +45,7 @@ export function usersRoutes(app: FastifyInstance) {
 
   app.get("/api/users", { preHandler: requireOwner }, async () => view());
 
-  app.post<{ Body: { name?: string; localpart?: string; password?: string; invite?: boolean } }>("/api/users", { preHandler: requireOwner }, async (req, reply) => {
+  app.post<{ Body: { name?: string; localpart?: string; password?: string; invite?: boolean; rol?: Rol; groepen?: number[]; ruimte?: number | null } }>("/api/users", { preHandler: requireOwner }, async (req, reply) => {
     const bad = (error: string, code = 400) => reply.code(code).send({ error });
     const name = String(req.body?.name ?? "").trim().slice(0, 60);
     let localpart = String(req.body?.localpart ?? "").trim().toLowerCase();
@@ -63,6 +65,11 @@ export function usersRoutes(app: FastifyInstance) {
     if (!password && !req.body?.invite) return bad("Kies een eerste wachtwoord of maak een uitnodigingslink");
     if (password) { try { checkPasswordRules(password); } catch (e) { return bad((e as Error).message); } }
 
+    const { rol = "lid", ruimte } = req.body, groepen = [...new Set(req.body.groepen ?? [])], dicht = rol === "lid" ? null : rollenDicht();
+    if (!ROLLEN.includes(rol)) return bad("Deze rol bestaat niet");
+    if (dicht) return bad(dicht, 409);
+    if (groepen.some((g) => !groep(g))) return bad("Deze groep bestaat niet meer");
+
     const code = password ? null : newInviteCode();
     const now = Date.now();
     const id = db.transaction(() => {
@@ -71,6 +78,9 @@ export function usersRoutes(app: FastifyInstance) {
         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`).run(next, localpart, name, password ? hashPassword(password) : null, password ? "active" : "invited",
         code ? sha256(code) : null, code ? now + INVITE_DAYS * 864e5 : null, now, now);
       defaultCalendar(next);
+      if (rol !== "lid") zetRol(next, rol, null);
+      if (ruimte) setSetting(`storage_limit:${next}`, String(ruimte));
+      for (const g of groepen) zetGroepsleden(g, [...ledenVan(g), { id: next, beheer: false }]);
       return next;
     })();
     const u = getUser(id)!;

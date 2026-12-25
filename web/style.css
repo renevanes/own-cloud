@@ -993,6 +993,7 @@ details.fold[open] > summary { margin-bottom: 4px; }
 details.fold > summary::after { content: ""; flex: none; margin: 0 6px 0 auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 details.fold > summary:has(.fold-state)::after { margin-left: 10px; }
 details.fold[open] > summary::after { transform: rotate(-135deg); }
+.regel summary small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; } .regel form { display: grid; gap: 12px; padding-bottom: 14px; }
 details.fold[open] { padding-bottom: 14px; }
 
 /* Foutlogboek */
