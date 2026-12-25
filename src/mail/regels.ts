@@ -59,6 +59,11 @@ export async function applyRules(raw: Buffer, userId: number): Promise<Outcome> 
   return judge(rules, { from: m.from?.text ?? "", to: [text(m.to), text(m.cc)].filter(Boolean).join(", "), subject: m.subject ?? "", body: m.text ?? "", attachment: m.attachments.length > 0 });
 }
 
+/** Kloppen al deze voorwaarden voor een bericht dat al in de mailbox staat (automatisch/uitvoeren.ts)? Leest de kolommen uit BERICHT_SQL. */
+export const pastBij = (voorwaarden: Condition[], m: Record<string, any>) => { const f = feitenVan(m); return voorwaarden.every((c) => fits(c, f)); };
+export const BERICHT_SQL = "id, folder, date, from_name, from_addr, to_addrs, cc_addrs, subject, body_text, EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id) AS att";
+const feitenVan = (m: Record<string, any>): Facts => ({ from: `${m.from_name ?? ""} <${m.from_addr ?? ""}>`, to: [people(m.to_addrs), people(m.cc_addrs)].join(", "), subject: m.subject ?? "", body: m.body_text ?? "", attachment: !!m.att });
+
 const people = (json: string | null) => (JSON.parse(json || "[]") as { name: string; address: string }[]).map((a) => `${a.name} <${a.address}>`).join(", ");
 /** Eén regel op de mail die nu in de inbox staat. Geeft terug hoeveel berichten het waren. */
 function runOnInbox(userId: number, rule: Rule): number {
@@ -66,8 +71,7 @@ function runOnInbox(userId: number, rule: Rule): number {
     EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id) AS att FROM messages WHERE user_id = ? AND folder = 'inbox'`).iterate(userId) as IterableIterator<Record<string, any>>;
   const hits: number[] = [];
   for (const m of rows) {
-    const facts = { from: `${m.from_name ?? ""} <${m.from_addr ?? ""}>`, to: [people(m.to_addrs), people(m.cc_addrs)].join(", "), subject: m.subject ?? "", body: m.body_text ?? "", attachment: !!m.att };
-    if (rule.conditions.every((c) => fits(c, facts))) hits.push(m.id);
+    if (pastBij(rule.conditions, m)) hits.push(m.id);
   }
   const move = db.prepare("UPDATE messages SET folder = COALESCE(?, folder), is_read = MAX(is_read, ?), is_starred = MAX(is_starred, ?) WHERE id = ?");
   db.transaction(() => {
