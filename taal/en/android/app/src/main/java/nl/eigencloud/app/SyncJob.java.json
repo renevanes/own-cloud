@@ -1,13 +1,14 @@
 {
- "Log in in de app om op de achtergrond bij te werken": "Sign in to the app to update in the background",
- "Log opnieuw in in de app": "Sign in to the app again",
- "Je cloud was niet bereikbaar ({0})": "Your cloud was not reachable ({0})",
- "Delen met je eigen cloud": "Sharing with your own cloud",
- "Gedeeld met je eigen cloud": "Shared with your own cloud",
- "{0} van {1} gedeeld": "{0} of {1} shared",
- "Probeer de rest later opnieuw": "Try the rest again later",
- "Het bestand staat in Bestanden": "The file is in Files",
- "{0} bestanden staan in Bestanden": "{0} files are in Files",
- "De foto of video staat in Foto's": "The photo or video is in Photos",
- "{0} foto's en video's staan in Foto's": "{0} photos and videos are in Photos"
+  "Log in in de app om op de achtergrond bij te werken": "Sign in to the app to update in the background",
+  "Log opnieuw in in de app": "Sign in to the app again",
+  "Je cloud was niet bereikbaar ({0})": "Your cloud was not reachable ({0})",
+  "Delen met je eigen cloud": "Sharing with your own cloud",
+  "Gedeeld met je eigen cloud": "Shared with your own cloud",
+  "{0} van {1} gedeeld": "{0} of {1} shared",
+  "Probeer de rest later opnieuw": "Try the rest again later",
+  "Het bestand staat in Bestanden": "The file is in Files",
+  "{0} bestanden staan in Bestanden": "{0} files are in Files",
+  "De foto of video staat in Foto's": "The photo or video is in Photos",
+  "{0} foto's en video's staan in Foto's": "{0} photos and videos are in Photos",
+  "De link is niet bewaard in Later lezen": "The link was not saved to Read later"
 }

@@ -295,6 +295,13 @@ await step("Delen vanuit de galerij", async () => {
   await until("gedeelde foto in de cloud", async () => (await api("GET", "/api/photos")).some((x: any) => x.filename === "delen.png"));
 });
 
+await step("Een link delen vanuit een andere app: hij staat in Later lezen", async () => {
+  // Een adres in het eigen netwerk: dan haalt de cloud niets op en hangt de proef niet van een site af.
+  await api("PUT", "/api/uitbreidingen/later-lezen", { aan: true });
+  sh(`su 2000 am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://10.0.0.1/gedeeld-verhaal --es android.intent.extra.SUBJECT Gedeeld -n ${PKG}/.ShareLink`);
+  await until("gedeelde link in de cloud", async () => (await api("GET", "/api/later-lezen")).items.some((x: any) => x.url === "https://10.0.0.1/gedeeld-verhaal" && x.titel === "Gedeeld"));
+});
+
 await step("Openen met Eigen Cloud: een document uit een andere app staat meteen in de lezer", async () => {
   const f = path.join(data, "offerte.txt"); fs.writeFileSync(f, "Beste Rene, dit is de offerte."); adb("push", f, "/sdcard/Download/offerte.txt"); sh("content call --uri content://media --method scan_file --arg /sdcard/Download/offerte.txt");
   const id = /_id=(\d+)/.exec(await until("in de downloads", () => rows("content://media/external/file", "_id:_display_name", "_display_name='offerte.txt'")[0]))![1];
