@@ -1,5 +1,5 @@
 /**
- * De tekst in documenten: pdf, Word, Excel, PowerPoint, OpenDocument en gewone tekst, uit Bestanden en uit mailbijlagen. Zo vinden de
+ * De tekst in documenten: pdf, Word, Excel, PowerPoint, OpenDocument, rtf en gewone tekst, uit Bestanden en uit mailbijlagen. Zo vinden de
  * zoekbalk en de assistent ook wat er ín een bestand staat. Alles gebeurt op deze server, op de achtergrond, één bestand tegelijk.
  *
  * De tekst van een bestand komt in file_text, net als die van een scan (bestanden/scannen.ts); die van een bijlage in
@@ -22,7 +22,9 @@ const INGEPAKT: Record<string, RegExp> = {
   docx: /^word\/(document|footnotes|endnotes|header\d*|footer\d*)\.xml$/, xlsx: /^xl\/(sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/, pptx: /^ppt\/(slides|notesSlides)\/\w+\.xml$/,
   odt: /^content\.xml$/, ods: /^content\.xml$/, odp: /^content\.xml$/,
 };
-const SOORTEN = ["pdf", ...GEWOON, ...WEB, ...Object.keys(INGEPAKT)];
+/** Leest dezelfde code als het scherm van Bestanden (web/shared/leesdoc.js). */
+const OUD = ["doc", "rtf", "xls", "ppt"], MAX_OUD = 20 * 1024 ** 2;
+const SOORTEN = ["pdf", ...OUD, ...GEWOON, ...WEB, ...Object.keys(INGEPAKT)];
 const MAX_BESTAND = 60 * 1024 ** 2, MAX_LEZEN = 8 * 1024 ** 2;
 /** Genoeg voor een lang rapport; de tekst telt mee in elke back-up. */
 export const MAX_TEKST = 100_000, MAX_BIJLAGE = 40_000;
@@ -81,6 +83,11 @@ export async function documentTekst(file: string, naam: string, max = MAX_TEKST)
   if (!SOORTEN.includes(soort) || fs.statSync(file).size > MAX_BESTAND) return "";
   if (soort === "pdf") return netjes(await pdf(file), max);
   if (INGEPAKT[soort]) return netjes((await uitZip(file, INGEPAKT[soort])).map(([, s]) => zonderXml(s)).join("\n"), max);
+  if (OUD.includes(soort)) {
+    if (fs.statSync(file).size > MAX_OUD) return "";
+    const { leesDocument, platteTekst } = await import(new URL("../web/shared/leesdoc.js", import.meta.url).href);
+    return netjes(platteTekst(await leesDocument(fs.readFileSync(file), naam)), max);
+  }
   const fd = fs.openSync(file, "r"), b = Buffer.alloc(Math.min(fs.fstatSync(fd).size, max * 4));
   try { fs.readSync(fd, b, 0, b.length, 0); } finally { fs.closeSync(fd); }
   const s = b[0] === 0xff && b[1] === 0xfe ? b.toString("utf16le") : b.toString("utf8"), tekst = s.includes("\ufffd") ? b.toString("latin1") : s;

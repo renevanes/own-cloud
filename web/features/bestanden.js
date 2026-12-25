@@ -7,6 +7,7 @@ import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
 import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
+import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
@@ -164,6 +165,12 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
     } else if (f.soort === "text/plain" && f.grootte < 1e6) {
       try { const r = await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); }
       catch { failed("Dit bestand kon niet worden opgehaald."); }
+    } else if (LEESBAAR.test(f.naam) && f.grootte < 40e6) {
+      box.textContent = "Laden…";
+      try {
+        const r = await fetch(src); if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald."); const d = await leesDocument(await r.arrayBuffer(), f.naam); if (shown !== f) return;
+        box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild);
+      } catch (err) { failed(err.message); }
     } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
   }
 
