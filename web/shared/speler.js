@@ -1,5 +1,4 @@
 import { kanBand, maakBand } from "./band.js";
-import { maakGeluid } from "./castgeluid.js";
 import { icoon } from "./iconen.js";
 import { misschienGemist, NIEUWE_BEURT } from "./wakker.js";
 
@@ -24,7 +23,7 @@ export const speler = (kit) => (enig ??= maak(kit));
 
 function maak({ melding }) {
   document.head.append(el('<link rel="stylesheet" href="/shared/speler.css">'));
-  const telefoon = window.EigenPhone, audio = maakGeluid(telefoon, verMis), media = navigator.mediaSession, luisteraars = new Set();
+  const audio = new Audio(), telefoon = window.EigenPhone, media = navigator.mediaSession, luisteraars = new Set(); audio.preload = "auto";
   let nu = null, wil = false, reserve = false, bewaardOp = 0, toegestaan = new Set(), slaap = null, spoel = { terug: 15, vooruit: 30 }, beurt = 0, gemeld = "", pogingen = 0, elders = false, band = null, bandKlok, wakker = { op: Date.now() }, beurtVan = 0, stilSinds = 0;
   const balk = el(`<div id="spelerBalk" role="region" aria-label="Speler" hidden><progress max="1" value="0" aria-hidden="true"></progress>
     <button type="button" class="speler-open" aria-label="Speler openen"></button>
@@ -44,7 +43,7 @@ function maak({ melding }) {
   // ───────── Volume ─────────
   // Fijner dan de volumeknoppen: ook tussen "net te hard" en "net te zacht". Kwadratisch, want zo hoort een oor het gelijkmatig.
   let volume = Number(localStorage.getItem("speler.volume") ?? 100);
-  function zetVolume(v) { if (audio.ver()) { audio.volume = v / 100; return; } volume = v; audio.volume = (v / 100) ** 2; localStorage.setItem("speler.volume", String(v)); }
+  function zetVolume(v) { volume = v; audio.volume = (v / 100) ** 2; localStorage.setItem("speler.volume", String(v)); }
   zetVolume(Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 100);
 
   // ───────── Los venster ─────────
@@ -69,29 +68,6 @@ function maak({ melding }) {
     los.document.title = nu.titel; los.document.body.innerHTML = `${beeldVak(nu.beeld)}<span class="grow"><b>${esc(nu.titel)}</b><small>${esc(nu.sub)}</small></span>${vast() ? "" : `<button type="button" class="ghost icoonknop" data-doe="terug" aria-label="${spoel.terug} seconden terug">${icoon("terugdraai")}</button>`}<button type="button" class="primary icoonknop" data-doe="speel" aria-label="${wil ? "Pauzeren" : "Afspelen"}">${icoon(wil ? "pauze" : "speel")}</button>${vast() ? "" : `<button type="button" class="ghost icoonknop" data-doe="vooruit" aria-label="${spoel.vooruit} seconden vooruit">${icoon("terugdraai", "spiegel")}</button>`}`;
   }
 
-  // ───────── In huis ─────────
-  const huis = el('<dialog class="dlg" id="castDlg" aria-label="Afspelen op"></dialog>'); document.body.append(huis);
-  huis.addEventListener("click", (e) => {
-    if (e.target === huis || e.target.closest("[data-close]")) return huis.close();
-    const k = e.target.closest("[data-cast]"); if (!k) return; huis.close(); verplaats(k.dataset.cast ? audio.zoek().apparaten.find((a) => a.id === k.dataset.cast) : null);
-  });
-  function tekenHuis() {
-    const { apparaten, zoekt } = audio.zoek(), ver = audio.ver(), rij = (id, naam, ic, aan) => `<li><button type="button" class="file-row" data-cast="${esc(id)}" aria-pressed="${aan}">${icoon(ic)}<span class="grow"><b>${naam}</b></span>${aan ? icoon("vink") : ""}</button></li>`;
-    huis.innerHTML = `<h3>Afspelen op</h3><ul class="file-list">${rij("", "Deze telefoon", "telefoon", !ver)}${apparaten.map((a) => rij(a.id, esc(a.naam), "cast", ver?.id === a.id)).join("")}</ul>
-      <p class="muted" role="status">${zoekt ? "Zoeken in je wifi-netwerk…" : apparaten.length ? "" : "Geen Chromecast of luidspreker gevonden. Zit je telefoon op hetzelfde wifi-netwerk?"}</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
-  }
-  audio.bij(() => { if (huis.open) tekenHuis(); });
-  /** Verder op een ander apparaat, vanaf dezelfde plek. */
-  function verplaats(naarToe) {
-    if (!nu || audio.ver()?.id === naarToe?.id) return;
-    const p = band ? 0 : plek(); losBand(); audio.naar(naarToe); beurt++; nu.plek = nu.live ? 0 : p; reserve = false; pogingen = 0; laad(nu.url, nu.plek); teken(); if (wil || naarToe) start();
-  }
-  /** Het apparaat is weg of kan dit niet: gepauzeerd terug op de telefoon, want die begint niet zomaar geluid te maken. */
-  function verMis(naam, staat, p) {
-    audio.naar(null); if (!nu) return; beurt++; wil = false; if (!nu.live && p > 0) nu.plek = p; reserve = false; pogingen = 0; if (!nu.live) laad(nu.url, nu.plek ?? 0);
-    bewaar(); teken(); roep(); systeem(); melding(staat === "fout" ? `Dit kan niet op ${naam}. Je luistert verder op je telefoon.` : `${naam} is gestopt. Je luistert verder op je telefoon.`, null, 5000);
-  }
-
   // ───────── Tekenen ─────────
   function teken() {
     balk.hidden = !nu; document.body.classList.toggle("speelt", !!nu);
@@ -106,7 +82,6 @@ function maak({ melding }) {
   function tijd() {
     if (!nu) return;
     const p = plek(), d = duur(); balk.querySelector("progress").value = d && !band ? p / d : 0;
-    const hard = dlg.querySelector("[name=volume]"); if (dlg.open && hard && audio.ver() && !hard.matches(":active")) hard.value = Math.round(audio.volume * 100);
     const schuif = dlg.querySelector("[name=plek]"); if (!dlg.open || !schuif) return;
     if (band) {
       const a = achter(), nog = a < LIVE; if (!schuif.matches(":active")) { schuif.min = Math.round(begin()); schuif.max = Math.max(1, Math.round(d)); schuif.value = Math.round(p); schuif.setAttribute("aria-valuetext", nog ? "Live" : `${klok(a)} terug`); dlg.querySelector("[data-plek]").textContent = nog ? "Live" : `${klok(a)} terug`; }
@@ -118,13 +93,13 @@ function maak({ melding }) {
   }
   function groot() {
     const live = nu.live, stil = vast();
-    dlg.innerHTML = `<div class="speler-vak"><div class="row speler-kop"><button type="button" class="ghost icoonknop" data-doe="klein" aria-label="Kleiner maken">${icoon("terug")}</button><span class="grow"></span>${audio.kan ? `<button type="button" class="ghost icoonknop" data-doe="cast" aria-pressed="${!!audio.ver()}" aria-label="Afspelen op" title="Afspelen op">${icoon("cast")}</button>` : ""}${kanLos() ? `<button type="button" class="ghost icoonknop" data-doe="los" aria-pressed="${!!los || zweeft}" aria-label="Zwevende speler" title="Zwevende speler">${icoon("extern")}</button>` : ""}${nu.link ? `<a class="btn ghost" href="#${esc(nu.link)}" data-doe="klein">${live ? "Zender" : "Over deze aflevering"}</a>` : ""}</div>
-      ${beeldVak(nu.beeld, "geluid", "groot")}<div class="speler-titel"><h2>${esc(nu.titel)}</h2><p class="muted">${esc(nu.sub)}</p>${audio.ver() ? `<p class="speler-ver">${icoon("cast")}${esc(audio.ver().naam)}</p>` : ""}</div>
+    dlg.innerHTML = `<div class="speler-vak"><div class="row speler-kop"><button type="button" class="ghost icoonknop" data-doe="klein" aria-label="Kleiner maken">${icoon("terug")}</button><span class="grow"></span>${kanLos() ? `<button type="button" class="ghost icoonknop" data-doe="los" aria-pressed="${!!los || zweeft}" aria-label="Zwevende speler" title="Zwevende speler">${icoon("extern")}</button>` : ""}${nu.link ? `<a class="btn ghost" href="#${esc(nu.link)}" data-doe="klein">${live ? "Zender" : "Over deze aflevering"}</a>` : ""}</div>
+      ${beeldVak(nu.beeld, "geluid", "groot")}<div class="speler-titel"><h2>${esc(nu.titel)}</h2><p class="muted">${esc(nu.sub)}</p></div>
       ${stil ? "" : `<label class="speler-schuif"><span class="sr">Plek</span><input type="range" name="plek" min="0" step="1"><span class="speler-tijd"><span data-plek></span>${band ? '<button type="button" class="link" data-doe="live" hidden>Naar live</button>' : "<span data-rest></span>"}</span></label>`}
       <div class="speler-knoppen">${stil ? "" : `<button type="button" class="ghost" data-doe="terug" aria-label="${spoel.terug} seconden terug">${icoon("terugdraai")}<small>${spoel.terug}</small></button>`}<button type="button" class="primary" data-doe="speel"></button>${stil ? "" : `<button type="button" class="ghost" data-doe="vooruit" aria-label="${spoel.vooruit} seconden vooruit">${icoon("terugdraai", "spiegel")}<small>${spoel.vooruit}</small></button>`}</div>
       <div class="speler-extra">${live ? "" : `<label>Snelheid<select name="snelheid">${SNEL.concat(SNEL.includes(nu.snelheid) ? [] : [nu.snelheid]).sort((a, b) => a - b).map((s) => `<option value="${s}" ${s === nu.snelheid ? "selected" : ""}>${String(s).replace(".", ",")}×</option>`).join("")}</select></label>`}
         <label>Slaapstand<select name="slaap"><option value="">Uit</option>${live ? "" : `<option value="eind" ${slaap?.eind ? "selected" : ""}>Na deze aflevering</option>`}${SLAAP.map((m) => `<option value="${m}" ${slaap?.min === m ? "selected" : ""}>${m} minuten</option>`).join("")}</select></label>
-        <label class="speler-volume">Volume<input type="range" name="volume" min="0" max="100" value="${audio.ver() ? Math.round(audio.volume * 100) : volume}"></label>
+        <label class="speler-volume">Volume<input type="range" name="volume" min="0" max="100" value="${volume}"></label>
         ${nu.hoofdstukken?.length ? `<details class="speler-hoofd"><summary data-hoofdstuk>Hoofdstukken</summary><ul class="file-list">${nu.hoofdstukken.map((h, i) => `<li><button type="button" class="file-row" data-hoofd="${i}"><span class="grow"><b>${esc(h.titel || `Deel ${i + 1}`)}</b></span><small>${klok(h.van)}</small></button></li>`).join("")}</ul></details>` : ""}</div></div>`;
     knoppen(); tijd();
   }
@@ -158,7 +133,7 @@ function maak({ melding }) {
   // ───────── Spelen ─────────
   const handel = {
     speel: () => (wil ? pauze() : verder()), terug: () => naar(plek() - spoel.terug, true), vooruit: () => naar(plek() + spoel.vooruit, true),
-    live: () => naar(Infinity, true), los: () => maakLos().catch(() => melding("Een los venster lukt hier niet.")), dicht: () => stop(), cast: () => { audio.zoeken(); tekenHuis(); if (!huis.open) huis.showModal(); }, volgende: () => volgende(),
+    live: () => naar(Infinity, true), los: () => maakLos().catch(() => melding("Een los venster lukt hier niet.")), dicht: () => stop(), volgende: () => volgende(),
   };
   async function start() {
     const mij = beurt; dispatchEvent(new CustomEvent("geluid", { detail: "speler" })); wil = true; if (!beurtVan || (stilSinds && Date.now() - stilSinds > NIEUWE_BEURT)) beurtVan = Date.now(); stilSinds = 0; knoppen(); roep(); systeem();
@@ -168,10 +143,9 @@ function maak({ melding }) {
   function losBand() { clearTimeout(bandKlok); const b = band; band = null; b?.sluit(); }
   function laad(url, vanaf) {
     losBand();
-    if (audio.ver()) { audio.zet({ url: new URL(nu.cast ?? url, location.href).href, titel: nu.titel, sub: nu.sub, beeld: nu.beeld ?? "", live: !!nu.live, plek: nu.live ? 0 : vanaf, duur: nu.duur, snelheid: nu.live ? 1 : nu.snelheid ?? 1 }); return; }
     if (nu.band && kanBand()) {
       const mij = beurt, dit = nu;
-      band = maakBand(audio.echt, nu.band, () => { band = null; if (mij !== beurt) return; dit.band = null; if (wil) { laad(dit.url, 0); start(); } teken(); }); return;
+      band = maakBand(audio, nu.band, () => { band = null; if (mij !== beurt) return; dit.band = null; if (wil) { laad(dit.url, 0); start(); } teken(); }); return;
     }
     audio.src = url; audio.defaultPlaybackRate = audio.playbackRate = nu.live ? 1 : nu.snelheid ?? 1;
     if (!nu.live && vanaf > 0) audio.addEventListener("loadedmetadata", () => { if (!audio.duration || vanaf < audio.duration - 2) audio.currentTime = vanaf; }, { once: true });
@@ -196,7 +170,7 @@ function maak({ melding }) {
     // Met een band loopt de opname door, zodat je straks verdergaat waar je was. Na een half uur stopt dat: het kost data.
     if (!band && nu?.live) leeg();
     bewaar(); knoppen(); roep(); systeem(); }
-  function stop() { bewaar(); beurt++; wil = false; nu = null; losBand(); audio.pause(); leeg(); if (audio.ver()) audio.naar(null); zetSlaap(""); teken(); roep(); systeem(); }
+  function stop() { bewaar(); beurt++; wil = false; nu = null; losBand(); audio.pause(); leeg(); zetSlaap(""); teken(); roep(); systeem(); }
   function naar(s, zelf) {
     if (!nu || vast()) return;
     const d = duur(), p = Math.max(begin(), d ? Math.min(s, d - (band ? RAND : 0.5)) : s);

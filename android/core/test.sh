@@ -151,7 +151,6 @@ fi
 # Agenda en foto's op deze telefoon: ICS gelijk aan de cloud, reservekopie/herstel, Takeout, foto-cache.
 run telefoon-golden.ts npx tsx scripts/telefoon-golden.ts maak "$BUILD/telefoon-golden.json"
 jrun AgendaIcsTest
-jrun CastTest
 run telefoon-golden.ts-controle npx tsx scripts/telefoon-golden.ts controleer "$BUILD"
 jrun AgendaBackupTest
 jrun TakeoutTest

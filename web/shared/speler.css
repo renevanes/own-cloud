@@ -31,4 +31,3 @@
 .speler-volume input { width: 100%; padding: 0; min-height: 44px; accent-color: var(--accent); }
 body.speler-los { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; min-height: 100vh; overflow: hidden; background: var(--panel); } .speler-los .hoes { width: 48px; height: 48px; flex: none; }
 .speler-los .grow { flex: 1; min-width: 0; display: grid; line-height: 1.3; } .speler-los :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .speler-los small { color: var(--muted); }
-.speler-ver { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--accent); font-size: 14px; }

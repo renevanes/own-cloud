@@ -56,7 +56,7 @@ public final class Speler extends Service {
 
     /** De koptelefoon ging eruit: dan niet verder over de luidspreker. */
     private final BroadcastReceiver los = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { if (!Casten.bezig()) doe("pauze"); }
+        @Override public void onReceive(Context c, Intent i) { doe("pauze"); }
     };
 
     /** Wat er nu speelt, van de webpagina; leeg = niets meer. */
@@ -71,7 +71,7 @@ public final class Speler extends Service {
         catch (IllegalStateException e) { Foutlogboek.draad(c, e); } // niet in beeld: het geluid speelt, alleen zonder bediening
     }
 
-    static void stop(Context c) { Casten.stop(); stand = null; melder = null; c.stopService(new Intent(c, Speler.class)); }
+    static void stop(Context c) { stand = null; melder = null; c.stopService(new Intent(c, Speler.class)); }
 
     private static void doe(String wat) { stuur(Json.obj("type", "speler", "doe", wat)); }
 
@@ -194,7 +194,7 @@ public final class Speler extends Service {
     }
 
     /** De app is weggeveegd: dan is de webpagina weg, en het geluid dus ook. */
-    @Override public void onTaskRemoved(Intent i) { Casten.stop(); stopSelf(); }
+    @Override public void onTaskRemoved(Intent i) { stopSelf(); }
 
     @Override
     public void onDestroy() {
