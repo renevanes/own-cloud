@@ -3,6 +3,7 @@
  * factuur met een doorlopend nummer per jaar (EC-2026-0001, zonder gaten). Alle gegevens worden bij het
  * maken vastgelegd (versleuteld, want er staan adresgegevens in), zodat een factuur later nooit verandert.
  */
+import { factuurRegel } from "./samen/klussen.js";
 import crypto from "node:crypto";
 import { type OrderRow, type PaymentRow, getCustomer } from "./db.js";
 import { type Ctx, bundleOf, todayNl, addMonths } from "./context.js";
@@ -106,6 +107,10 @@ function invoiceLine(ctx: Ctx, o: OrderRow, pay: PaymentRow): { description: str
   const title = bundleOf(ctx, o.bundle)?.title ?? o.bundle;
   const base = `Eigen Cloud ${title} — ${o.domain}`;
   const paidDay = todayNl(new Date(pay.paid_at ?? Date.now()));
+  if (pay.kind === "klus") {
+    const k = factuurRegel(ctx, pay);
+    return { description: `${k?.titel ?? "Klus"} — ${o.domain}`, period: k?.detail ?? null };
+  }
   if (pay.kind === "settle") {
     const ids: string[] = pay.covers ? JSON.parse(pay.covers) : [];
     const rows = ids.map((id) => ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as PaymentRow | undefined).filter(Boolean) as PaymentRow[];
@@ -132,7 +137,7 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
   const incl = toCents(pay.amount ?? o.amount) - al;
   if (incl <= 0) return null;
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
-  const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = getoond(ctx, fromCents(incl), plekVan(ctx, o), maanden);
+  const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = pay.kind === "klus" ? null : getoond(ctx, fromCents(incl), plekVan(ctx, o), maanden);
   const c = ctx.cfg.company;
   const date = todayNl();
   const year = Number(date.slice(0, 4));
@@ -167,7 +172,7 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
 /** Factuur maken en de klant een korte mail sturen (alleen de eerste keer). */
 export async function invoicePayment(ctx: Ctx, o: OrderRow, paymentId: string) {
   const pay = ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId) as PaymentRow | undefined;
-  if (!pay || pay.status !== "paid" || !["first", "recurring", "settle"].includes(pay.kind ?? "")) return null;
+  if (!pay || pay.status !== "paid" || !["first", "recurring", "settle", "klus"].includes(pay.kind ?? "")) return null;
   const made = createInvoice(ctx, o, pay);
   if (!made) return null;
   const { row, created } = made;

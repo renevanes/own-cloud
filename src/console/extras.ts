@@ -564,6 +564,12 @@ export function dienstTicketReply(c: AdminConfig, id: string, message: string) {
 }
 export const dienstAnnouncements = (c: AdminConfig) => dienst("/v1/announcements", session(c));
 
+/** Klussen en het collectief (src/broker/samen): de console geeft alleen door. */
+export function dienstSamen(c: AdminConfig, body?: Record<string, unknown>) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/samen`, { token: o.token, base: o.base, ...(body ? { body } : {}) });
+}
+
 /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */
 export async function dienstSetUsers(c: AdminConfig, count: number) {
   const o = order(c);

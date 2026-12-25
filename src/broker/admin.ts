@@ -33,6 +33,7 @@ import { registerMeekijken } from "./meekijken.js";
 import { registerRegels } from "./regels/index.js";
 import { registerPrijs } from "./prijs/index.js";
 import { estimateCost } from "./prijs/kosten.js";
+import { registerSamen } from "./samen/index.js";
 import { legVast } from "./prijs/kern.js";
 import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
@@ -106,7 +107,7 @@ export function revenueMonths(ctx: Ctx, months: number) {
   const db = ctx.db;
   const map = new Map<string, { incl: number; excl: number; vat: number; refunded: number; count: number }>();
   const get = (m: string) => { let x = map.get(m); if (!x) { x = { incl: 0, excl: 0, vat: 0, refunded: 0, count: 0 }; map.set(m, x); } return x; };
-  const pays = db.prepare("SELECT amount, paid_at, updated_at FROM payments WHERE status = 'paid' AND COALESCE(kind, 'first') IN ('first','recurring','settle')").all() as { amount: string | null; paid_at: number | null; updated_at: number }[];
+  const pays = db.prepare("SELECT amount, paid_at, updated_at FROM payments WHERE status = 'paid' AND COALESCE(kind, 'first') IN ('first','recurring','settle','klus')").all() as { amount: string | null; paid_at: number | null; updated_at: number }[];
   for (const p of pays) {
     const cents = toCents(p.amount ?? "0");
     const { excl, vat } = vatSplit(cents, ctx.cfg.vatPercent);
@@ -210,7 +211,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -390,7 +391,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   const refundedCents = (paymentId: string) => (db.prepare("SELECT COALESCE(SUM(CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)), 0) AS c FROM refunds WHERE payment_id = ? AND COALESCE(status, '') NOT IN ('failed','canceled')").get(paymentId) as { c: number }).c;
 
   app.get<{ Querystring: { status?: string; orderId?: string; limit?: string; offset?: string } }>("/v1/admin/payments", admin("money", async (_s, req) => {
-    const where: string[] = ["COALESCE(p.kind, 'first') IN ('first','recurring','settle')"];
+    const where: string[] = ["COALESCE(p.kind, 'first') IN ('first','recurring','settle','klus')"];
     const args: unknown[] = [];
     if (req.query.status) { where.push("p.status = ?"); args.push(String(req.query.status)); }
     if (req.query.orderId) { where.push("p.order_id = ?"); args.push(String(req.query.orderId)); }
