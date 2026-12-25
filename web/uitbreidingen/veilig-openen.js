@@ -34,7 +34,7 @@ function maakVeilig({ root, api, esc, melding }) {
     bezig = false; if (uit === lijst) teken();
   }
   function open(i) {
-    const r = uit[i], ga = () => window.open(r.url, "_blank", "noopener,noreferrer"); if (r.oordeel !== "hoog") return ga();
+    const r = uit[i], ga = () => Object.assign(document.createElement("a"), { href: r.url, target: "_blank", rel: "noopener noreferrer" }).click(); if (r.oordeel !== "hoog") return ga();
     b.venster({ titel: "Toch openen?", html: `<p>Deze link ziet eruit als oplichting. Vul er geen wachtwoord, code of bankgegevens in.</p>`, tekst: "Toch openen", bewaar: async () => { ga(); } });
   }
   return { show: teken };

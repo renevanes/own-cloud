@@ -15,7 +15,7 @@ function maakToiletten({ root, api, esc }) {
 
   function teken() {
     b.teken(`${b.kop("Toiletten en douches", { doe: "zoek", icoon: "ververs", naam: "Opnieuw zoeken", uit: bezig })}
-      <nav class="ps-delen">${Object.entries(FILTER).map(([f, n]) => `<button type="button" data-doe="filter" data-id="${f}" aria-pressed="${aan.has(f)}">${n}</button>`).join("")}<button type="button" data-doe="klanten" aria-pressed="${!klanten}">Voor iedereen</button></nav>
+      <nav class="ps-delen" data-geen-icoon>${Object.entries(FILTER).map(([f, n]) => `<button type="button" data-doe="filter" data-id="${f}" aria-pressed="${aan.has(f)}">${n}</button>`).join("")}<button type="button" data-doe="klanten" aria-pressed="${!klanten}">Voor iedereen</button></nav>
       ${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : ""}${items ? b.bladen(items, (x) => b.rij({ id: x.id, icoon: "plek", titel: naam(x), sub: esc([x.naam ? SOORT[x.soort] : "", ...weetjes(x).slice(0, 2), x.altijd ? "Altijd open" : ""].filter(Boolean).join(" · ")), rechts: afstandTekst(x.meter) }), { bij: `${[...aan]}${klanten}`, boven: 300, leeg: b.leeg("plek", "Niets gevonden. Zet een keuze hierboven uit om meer te zien.") })
         : bezig ? `<p class="muted">Bezig met zoeken…</p>` : `<section class="ps-kaart"><p>Wat is er bij jou in de buurt? Daarvoor is je plek nodig. Die gaat alleen naar je eigen cloud en wordt niet bewaard.</p><div class="row-actions">${b.knop({ doe: "zoek", icoon: "plek", tekst: "Zoek in de buurt", vol: true })}</div></section>`}
       <p class="ps-bron">Gegevens: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-bijdragers</a></p>`,
@@ -29,7 +29,7 @@ function maakToiletten({ root, api, esc }) {
   }
   function open(id) {
     const x = items.find((y) => y.id === id);
-    b.venster({ titel: esc(naam(x)), html: `<p>${esc([SOORT[x.soort] ?? SOORT.overig, afstandTekst(x.meter)].join(" · "))}</p>${weetjes(x).length ? `<ul class="ps-stappen">${weetjes(x).map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}<p>${uren(x) ? esc(uren(x)) : `<span class="muted">Openingstijden onbekend</span>`}</p><div class="row-actions"><a class="ghost" href="${kaart(x.lat, x.lon)}" target="_blank" rel="noopener noreferrer">${icoon("kaart")}<span>Breng me erheen</span></a></div>` });
+    b.venster({ titel: esc(naam(x)), html: `<p>${esc([SOORT[x.soort] ?? SOORT.overig, afstandTekst(x.meter)].join(" · "))}</p>${weetjes(x).length ? `<ul class="ps-stappen">${weetjes(x).map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}<p>${uren(x) ? esc(uren(x)) : `<span class="muted">Openingstijden onbekend</span>`}</p><div class="row-actions"><a class="btn ghost" href="${kaart(x.lat, x.lon)}" target="_blank" rel="noopener noreferrer">${icoon("kaart")}<span>Breng me erheen</span></a></div>` });
   }
   return { show: () => teken() };
 }

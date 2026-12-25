@@ -22,7 +22,7 @@ function maakSignalen({ root, api, esc, melding, agenda }) {
     const x = st.berichten.find((y) => y.id === id); if (!x) return;
     b.venster({ titel: esc(x.titel), weg: async () => { await api(`/api/signalen/${id}`, { method: "DELETE" }); await laad(); },
       html: `<p class="muted">${esc(x.bronNaam)} · ${esc(dagKort(x.gevonden))}</p>${x.tekst ? `<p>${esc(x.tekst)}</p>` : ""}${x.dag ? `<p><b>${esc(dagKort(Date.parse(`${x.dag}T12:00`)))}${x.tijd ? ` ${esc(x.tijd)}` : ""}</b></p>` : ""}
-        <div class="row-actions"><a class="primary" href="${esc(x.adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Lees verder</span></a>${x.dag && agenda ? b.knop({ doe: "agenda", icoon: "agenda", tekst: "In mijn agenda" }) : ""}</div>`,
+        <div class="row-actions"><a class="btn primary" href="${esc(x.adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Lees verder</span></a>${x.dag && agenda ? b.knop({ doe: "agenda", icoon: "agenda", tekst: "In mijn agenda" }) : ""}</div>`,
       doen: { agenda: async (_i, el) => {
         const heel = !x.tijd, start = heel ? Date.parse(`${x.dag}T00:00:00Z`) : new Date(`${x.dag}T${x.tijd}`).getTime();
         await api("/api/events", { method: "POST", body: { title: x.titel, start, end: start + (heel ? 864e5 : 36e5), all_day: heel, description: x.adres } });

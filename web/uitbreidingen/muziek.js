@@ -29,7 +29,7 @@ function maakMuziek({ root, api, esc, melding }) {
   }
   function open(id) {
     const x = st.items.find((y) => y.id === id); if (!x) return; const zoek = encodeURIComponent(`${x.artiest} ${x.titel}`);
-    b.venster({ titel: esc(x.titel), weg: async () => { await api(`/api/muziek/${id}`, { method: "DELETE" }); await laad(); }, html: `<p><b>${esc(x.artiest)}</b>${x.album ? `<br>${esc([x.album, x.jaar].filter(Boolean).join(", "))}` : ""}</p><div class="row-actions"><a class="ghost" href="${esc(x.link || `https://www.youtube.com/results?search_query=${zoek}`)}" target="_blank" rel="noopener noreferrer">${icoon("speel")}<span>Beluisteren</span></a></div>` });
+    b.venster({ titel: esc(x.titel), weg: async () => { await api(`/api/muziek/${id}`, { method: "DELETE" }); await laad(); }, html: `<p><b>${esc(x.artiest)}</b>${x.album ? `<br>${esc([x.album, x.jaar].filter(Boolean).join(", "))}` : ""}</p><div class="row-actions"><a class="btn ghost" href="${esc(x.link || `https://www.youtube.com/results?search_query=${zoek}`)}" target="_blank" rel="noopener noreferrer">${icoon("speel")}<span>Beluisteren</span></a></div>` });
   }
   const sleutel = () => b.venster({ titel: "Sleutel van AudD", html: `<p>${st.sleutel ? "Er staat een sleutel. Vul een nieuwe in om hem te vervangen, of laat het veld leeg om hem weg te halen." : "Het opgenomen stukje van tien seconden gaat naar AudD, met jouw sleutel. Je cloud bewaart de opname niet."}</p><label>Sleutel<input name="sleutel" type="password" autocomplete="off" maxlength="200"></label>`,
     bewaar: async (f) => { await api("/api/muziek/sleutel", { method: "PUT", body: { sleutel: f.sleutel.value } }); await laad(); melding(st.sleutel ? "Sleutel bewaard." : "Sleutel weggehaald."); } });

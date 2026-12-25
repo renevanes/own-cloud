@@ -28,7 +28,7 @@ function maakPakketten({ root, api, esc, melding }) {
       html: `<p><b>${esc(stand(z))}</b>${z.stand?.tekst && z.stand.tekst !== FASE[z.stand.fase] ? `<br>${esc(z.stand.tekst)}` : ""}${wanneer(z.stand) ? `<br>${esc(wanneer(z.stand))}` : ""}</p>${z.stand && z.fout ? `<p class="note">${esc(z.fout)}</p>` : ""}
         ${g.length ? `<ul class="ps-stappen">${g.map((x) => `<li>${esc(x.tekst || FASE[x.fase])}<small>${esc([x.t ? `${dagKort(x.t)} ${tijd(x.t)}` : "", x.plek].filter(Boolean).join(" · "))}</small></li>`).join("")}</ul>` : ""}
         <p class="muted">${esc(st.vervoerders[z.vervoerder])} · ${esc(z.code)}</p>
-        <div class="row-actions"><a class="ghost" href="${esc(z.adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Bekijk bij de vervoerder</span></a>${b.knop({ doe: "wijzig", icoon: "schrijf", tekst: "Wijzigen" })}${b.knop({ doe: "klaar", icoon: z.klaar ? "terugdraai" : "vink", tekst: z.klaar ? "Weer volgen" : "Is bezorgd" })}</div>`,
+        <div class="row-actions"><a class="btn ghost" href="${esc(z.adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Bekijk bij de vervoerder</span></a>${b.knop({ doe: "wijzig", icoon: "schrijf", tekst: "Wijzigen" })}${b.knop({ doe: "klaar", icoon: z.klaar ? "terugdraai" : "vink", tekst: z.klaar ? "Weer volgen" : "Is bezorgd" })}</div>`,
       doen: { wijzig: (_i, el) => { el.closest("dialog").close(); wijzig(z); }, klaar: async (_i, el) => { await api(`/api/pakketten/${id}`, { method: "PATCH", body: { klaar: !z.klaar } }); el.closest("dialog").close(); await laad(); } },
     });
   }

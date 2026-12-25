@@ -1,0 +1,20 @@
+{
+  "Pakketten": "Parcels",
+  "Volgt je pakketten van DHL, PostNL, DPD en GLS, en vindt ze vanzelf in je mail.": "Tracks your parcels from DHL, PostNL, DPD and GLS, and finds them in your mail by itself.",
+  "Nieuws over je pakket": "News about your parcel",
+  "Het bezorgmoment is bekend, de bezorger is onderweg, het ligt klaar of het is bezorgd.": "The delivery time is known, the courier is on the way, it is ready for pickup or it has been delivered.",
+  "Dit is geen volgcode. Een volgcode heeft alleen letters en cijfers, 6 tot 40 tekens.": "This is not a tracking code. A tracking code only has letters and digits, 6 to 40 characters.",
+  "Kies de vervoerder": "Choose the carrier",
+  "Dit is geen postcode": "This is not a postcode",
+  "Er staan al 100 pakketten in de lijst. Haal er eerst een paar weg.": "There are already 100 parcels in the list. Remove a few first.",
+  "De bezorger is onderweg naar je toe": "The courier is on the way to you",
+  "Je pakket ligt klaar bij een afhaalpunt": "Your parcel is ready at a pickup point",
+  "Je pakket is bezorgd": "Your parcel has been delivered",
+  "Er is een probleem met de bezorging": "There is a problem with the delivery",
+  "Je pakket gaat terug naar de afzender": "Your parcel is going back to the sender",
+  "Komt {0} tussen {1} en {2}": "Arrives {0} between {1} and {2}",
+  "Komt {0}": "Arrives {0}",
+  "De vervoerder stuurt door naar een andere site": "The carrier redirects to another site",
+  "De vervoerder kent deze code (nog) niet": "The carrier does not know this code (yet)",
+  "De vervoerder is nu niet te bereiken": "The carrier cannot be reached right now"
+}

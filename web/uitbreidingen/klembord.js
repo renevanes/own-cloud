@@ -25,7 +25,7 @@ function maakKlembord({ root, api, esc, melding }) {
   function open(id) {
     const x = items.find((y) => y.id === id); if (!x) return;
     b.venster({ titel: "Klaargezette tekst", weg: async () => { await api(`${API}/${id}`, { method: "DELETE" }); await laad(); },
-      html: `<textarea rows="8" readonly aria-label="Tekst">${esc(x.tekst)}</textarea><p class="muted">Verdwijnt vanzelf op ${esc(datumTijd(x.tot))}.</p><div class="row-actions">${b.knop({ doe: "kopieer", id, icoon: "kopieer", tekst: "Kopiëren" })}${isLink(x.tekst) ? `<a class="ghost" href="${esc(x.tekst.trim())}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Link openen</span></a>` : ""}</div>`, doen: { kopieer: ophalen } });
+      html: `<textarea rows="8" readonly aria-label="Tekst">${esc(x.tekst)}</textarea><p class="muted">Verdwijnt vanzelf op ${esc(datumTijd(x.tot))}.</p><div class="row-actions">${b.knop({ doe: "kopieer", id, icoon: "kopieer", tekst: "Kopiëren" })}${isLink(x.tekst) ? `<a class="btn ghost" href="${esc(x.tekst.trim())}" target="_blank" rel="noopener noreferrer">${icoon("extern")}<span>Link openen</span></a>` : ""}</div>`, doen: { kopieer: ophalen } });
   }
   return { show: async () => { try { await laad(); } catch (e) { b.fout("Klembord delen", e); } }, ververs: laad };
 }

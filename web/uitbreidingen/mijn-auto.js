@@ -6,7 +6,7 @@ import { dagKort, duurTekst, kaart, lokaal, maakBasis, plek } from "/shared/pers
 function maakAuto({ root, api, esc, melding }) {
   const b = maakBasis({ root, esc }), API = "/api/mijn-auto/plekken"; let items = [];
   const kaal = ({ id: _i, gemaakt: _g, moment: _m, ...rest }) => rest, bewaar = (p, wat) => api(`${API}/${p.id}`, { method: "PUT", body: { ...kaal(p), ...wat } });
-  const naam = (p) => p.notitie || (p.lat === undefined ? "Zonder plek" : "Parkeerplek"), route = (p) => (p.lat === undefined ? "" : `<a class="primary" href="${kaart(p.lat, p.lon)}" target="_blank" rel="noopener noreferrer">${icoon("kaart")}<span>Breng me erheen</span></a>`);
+  const naam = (p) => p.notitie || (p.lat === undefined ? "Zonder plek" : "Parkeerplek"), route = (p) => (p.lat === undefined ? "" : `<a class="btn primary" href="${kaart(p.lat, p.lon)}" target="_blank" rel="noopener noreferrer">${icoon("kaart")}<span>Breng me erheen</span></a>`);
 
   function teken() {
     const nu = items.find((p) => !p.weg), oud = items.filter((p) => p !== nu), over = nu?.tot ? nu.tot - Date.now() : 0;

@@ -15,7 +15,7 @@ export function maakBasis({ root, esc }) {
     vak, knop,
     kop: (titel, ...knoppen) => `<div class="files-head"><h2>${titel}</h2>${knoppen.filter(Boolean).map(knop).join("")}</div>`,
     /** Keuzeknoppen bovenaan: [id, tekst] per knop. */
-    delen: (lijst, nu) => `<nav class="ps-delen">${lijst.map(([id, tekst]) => `<button type="button" data-doe="deel" data-id="${id}" aria-pressed="${id === nu}">${tekst}</button>`).join("")}</nav>`,
+    delen: (lijst, nu) => `<nav class="ps-delen" data-geen-icoon>${lijst.map(([id, tekst]) => `<button type="button" data-doe="deel" data-id="${id}" aria-pressed="${id === nu}">${tekst}</button>`).join("")}</nav>`,
     rij: (r) => `<li class="${r.klas ?? ""}">${`<button type="button" class="file-row" data-doe="${r.doe ?? "open"}" data-id="${esc(r.id)}">${r.icoon ? `<span class="tegel map">${icoon(r.icoon)}</span>` : ""}<span class="grow"><b class="${r.heel ? "vol" : ""}">${esc(r.titel)}</b>${r.sub ? `<small class="${r.heel ? "vol" : ""}">${r.sub}</small>` : ""}</span>${r.rechts ? `<span class="muted">${r.rechts}</span>` : ""}</button>`}${(r.knoppen ?? []).map(knop).join("")}</li>`,
     leeg: (naam, tekst) => `<li class="files-empty">${icoon(naam)}${tekst}</li>`,
     /** Zoveel als er past, met Vorige en Volgende eronder. `bij` onderscheidt lijsten, zodat een andere lijst weer vooraan begint. */
@@ -59,7 +59,7 @@ export function plek({ precies = true, wacht = 15_000, oud = 30_000 } = {}) {
 /** Een adres dat de kaart-app van je telefoon opent; op een computer OpenStreetMap. */
 export const kaart = (lat, lon) => /Android/i.test(navigator.userAgent) ? `geo:${lat},${lon}?q=${lat},${lon}` : `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
 export const afstandTekst = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`);
-export const duurTekst = (ms) => { const m = Math.round(ms / 60_000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${String(m % 60).padStart(2, "0")}`; };
+export const duurTekst = (ms) => { const m = Math.round(ms / 60_000); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} uur` : `${m / 60} uur`; };
 export const dagKort = (ms) => { const d = new Date(ms); return d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
 /** Voor een veld datetime-local, in de tijd van dit toestel. */
 export const lokaal = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000); return d.toISOString().slice(0, 16); };
