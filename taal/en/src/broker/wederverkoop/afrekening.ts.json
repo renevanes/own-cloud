@@ -1,5 +1,6 @@
 {
  "Alleen een maand die voorbij is kun je afrekenen": "You can only settle a month that has ended",
  "Deze maand is al afgerekend": "This month has already been settled",
- "datum;domein;soort;bedrag excl. btw;percentage;aandeel": "date;domain;type;amount excl. VAT;percentage;share"
+ "Van een server is de prijs nog niet ingevuld, dus de vergoeding is niet bekend. Vul die eerst in bij Kosten.": "The price of a server has not been entered yet, so the fee is unknown. Enter it first under Costs.",
+ "datum;domein;soort;bedrag excl. btw;vergoeding;percentage;aandeel": "date;domain;type;amount excl. VAT;fee;percentage;share"
 }

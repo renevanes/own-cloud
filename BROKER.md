@@ -885,8 +885,10 @@ blijft de contractpartij; dat staat ook op de uitnodigingspagina.
   routes staan onder `/v1/admin/eigen/…` en zoeken alleen binnen hun klanten. `test/dienst-wederverkoop.test.ts` loopt alle routes na.
 - **Klanten**: wie bestelt met een code van een wederverkoper hoort vanzelf bij hem. Je kunt een klant ook met de hand koppelen.
 - **Vragen** gaan eerst naar hem (uit te zetten); hij kan ze doorzetten. De Dienst ziet alle vragen.
-- **Aandeel**: een percentage van wat klanten betalen, excl. btw, min wat terugging. Een ander percentage geldt vanaf de volgende maand. De
-  Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
+- **Aandeel**: een percentage (standaard 25%) van onze vergoeding: wat er van een betaling overblijft na btw en de geschatte kosten, min wat
+  terugging. De vergoeding ligt vast op het moment van betalen (`wederverkoop/vergoeding.ts`) en is nooit minder dan nul. Is de prijs van een
+  server nog niet ingevuld bij Kosten, dan kun je die maand nog niet afrekenen. Een ander percentage geldt vanaf de volgende maand. Afspraken
+  van eerder gaan over de omzet tot je ze zelf omzet. De Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
 - Een wederverkoper ziet e-mailadressen van klanten. Sluit dus een verwerkersovereenkomst met hem en noem hem in je privacyverklaring.
 
 ### Meekijken bij een klant
