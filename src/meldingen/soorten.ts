@@ -5,7 +5,7 @@
  */
 export const BELANG = ["stil", "gewoon", "dringend"] as const;
 export type Belang = (typeof BELANG)[number];
-export const ONDERDELEN = { mail: "Mail", agenda: "Agenda", taken: "Taken", fotos: "Foto's", delen: "Delen", cloud: "Je cloud" } as const;
+export const ONDERDELEN = { mail: "Mail", agenda: "Agenda", taken: "Taken", werk: "Werk", fotos: "Foto's", delen: "Delen", cloud: "Je cloud" } as const;
 export type Onderdeel = keyof typeof ONDERDELEN;
 
 /** Wat een gebruiker per soort kan kiezen. De onderste rij geldt alleen als de soort die optie heeft. */

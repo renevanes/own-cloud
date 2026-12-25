@@ -325,8 +325,8 @@ input[type=search]:focus { background-color: var(--panel); }
 }
 
 /* Taken en notities */
-#tab-taken { padding: 18px 20px; overflow: auto; }
-#tab-taken > * { max-width: 760px; }
+#tab-taken, #tab-werk { padding: 18px 20px; overflow: auto; }
+#tab-taken > *, #tab-werk > * { max-width: 760px; }
 .taak-nieuw { display: flex; gap: 6px; margin-bottom: 8px; }
 .taak-nieuw input { flex: 1; min-width: 0; }
 .taak-nieuw .icoonknop { width: 42px; min-height: 42px; }
@@ -356,7 +356,7 @@ input[type=search]:focus { background-color: var(--panel); }
 #notePin[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
 #noteList .file-row.open { background: var(--accent-soft); }
 @media (max-width: 900px) {
-  #tab-taken { padding: 10px 14px; }
+  #tab-taken, #tab-werk { padding: 10px 14px; }
   .cal-grid .ev.taak { display: inline-block; background: var(--muted); } .cal-grid .ev.taak .ic { display: none; }
   #tab-notities { grid-template-columns: minmax(0, 1fr); }
   .notes-pane { padding: 10px 14px; border: 0; }

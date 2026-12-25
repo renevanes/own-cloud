@@ -50,6 +50,12 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  clients: "SELECT * FROM klanten WHERE user_id=? ORDER BY naam",
+  clientProjects: "SELECT * FROM klant_projecten WHERE user_id=?",
+  clientContacts: "SELECT * FROM klant_contact WHERE user_id=? ORDER BY moment",
+  clientLinks: "SELECT klant_id,soort,ding FROM klant_koppelingen WHERE user_id=?",
+  hours: "SELECT * FROM uren WHERE user_id=? ORDER BY dag",
+  trips: "SELECT * FROM ritten WHERE user_id=? ORDER BY dag",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
