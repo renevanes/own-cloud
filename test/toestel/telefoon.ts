@@ -37,8 +37,8 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 60_000): Pr
 }
 type Node = { text: string; x: number; y: number };
 function screen(): Node[] {
-  sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1");
-  const xml = sh("cat /sdcard/ui.xml");
+  // Loopt er een teller op het scherm, dan lukt dit niet altijd. Het vorige scherm mag dan niet voor het nieuwe doorgaan.
+  const xml = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true");
   return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
     const at = (k: string) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? "";
     const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(at("bounds"))!.slice(1).map(Number);
@@ -431,7 +431,13 @@ await step("Stopwatch: starten op het beginscherm, stoppen in de melding", async
     await tap(/^Start$/); await until("hij loopt in de cloud", loopt, 30_000); await until("de tijd op het beginscherm", () => ziet(/^\d+:\d\d$/), 20_000); shot("widget-stopwatch");
     await until("de melding", () => /Stopwatch loopt/.test(notes()), 20_000);
     // De knop in de melding is dezelfde als die op het beginscherm; hier tikken we op die van de melding.
-    sh("cmd statusbar expand-notifications"); await sleep(1500); shot("melding-stopwatch"); await tap(/^stop$/i); await until("gestopt in de cloud", async () => !(await loopt()), 30_000); sh("cmd statusbar collapse");
+    sh("cmd statusbar expand-notifications"); await sleep(1500); shot("melding-stopwatch");
+    const stop = await until("Stop in de melding", async () => {
+      const zie = screen(), kop = zie.find((x) => /Stopwatch loopt/.test(x.text)), knop = zie.find((x) => /^stop$/i.test(x.text)); if (!kop) return null;
+      if (!knop) { sh(`input swipe ${Math.round(kop.x)} ${Math.round(kop.y)} ${Math.round(kop.x)} ${Math.round(kop.y) + 350} 400`); await sleep(800); } // dichtgeklapt: openvegen
+      return knop;
+    }, 40_000);
+    sh(`input tap ${Math.round(stop.x)} ${Math.round(stop.y)}`); await until("gestopt in de cloud", async () => !(await loopt()), 30_000); sh("cmd statusbar collapse");
     await until("de melding met je tijd", () => /Uren opgeschreven: 0:0/.test(notes()) && !/Stopwatch loopt/.test(notes()), 20_000);
     need((await api("GET", "/api/uren")).items.length === 1, "de uren staan niet in de cloud");
     // Gestart in de app: dan komt de melding ook, zonder te wachten op een ronde.
