@@ -5,6 +5,7 @@ import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
+import { contactAccessSql } from "../contacten/boeken.js";
 import { detailsVan } from "../contacten/kaart.js";
 import { haalOp, veiligAdres } from "../veiligophalen.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -55,7 +56,7 @@ export function feestdagen(jaar: number): [naam: string, dag: number][] {
 
 interface Jarige { id: string; naam: string; jaar: number; maand: number; dag: number }
 function jarigen(userId: number): Jarige[] {
-  return (db.prepare("SELECT id, name, vcard FROM contacts WHERE user_id = ? AND vcard LIKE '%BDAY%' ORDER BY id").all(userId) as { id: string; name: string; vcard: string }[]).flatMap((c) => {
+  return (db.prepare(`SELECT id, name, vcard FROM contacts c WHERE ${contactAccessSql("c")} AND vcard LIKE '%BDAY%' ORDER BY id`).all(userId, userId) as { id: string; name: string; vcard: string }[]).flatMap((c) => {
     const v = detailsVan(c.vcard).verjaardag;
     return v ? [{ id: c.id, naam: c.name, jaar: v.startsWith("--") ? 0 : Number(v.slice(0, 4)), maand: Number(v.slice(-5, -3)), dag: Number(v.slice(-2)) }] : [];
   });
@@ -148,7 +149,7 @@ const contactStand = new Map<number, string>();
 async function verjaardagenRonde(nu: number) {
   for (const u of listUsers()) {
     if (u.status !== "active") continue;
-    const stand = JSON.stringify([db.prepare("SELECT COUNT(*) AS n, MAX(updated) AS u, SUM(revision) AS r FROM contacts WHERE user_id = ?").get(u.id), taalVoor(u.id)]);
+    const stand = JSON.stringify([db.prepare(`SELECT COUNT(*) AS n, MAX(updated) AS u, SUM(revision) AS r FROM contacts c WHERE ${contactAccessSql("c")}`).get(u.id, u.id), taalVoor(u.id)]);
     if (contactStand.get(u.id) !== stand) {
       let id = heeft(u.id, "verjaardagen");
       if (!id && getSetting(uitNaam(u.id)) !== "1" && jarigen(u.id).length) id = maak(u.id, "verjaardagen", zeg(u.id, NAAM.verjaardagen));
