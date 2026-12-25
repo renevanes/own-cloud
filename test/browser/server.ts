@@ -29,6 +29,15 @@ app.post("/__test/reset", async () => {
 });
 // Een onderdeel dat bij een soort gebruik hoort, om het keuzescherm mee te proberen. Blijft bestaan zolang de server draait.
 app.post("/__test/onderdeel", async () => { try { registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "Alleen in deze proef.", voor: ["zelfstandige"] }); } catch { /* er al */ } setSetting("doen_weg:1", '["cloud:gebruik"]'); return { ok: true }; });
+// Twee uitbreidingen; de code van het scherm geeft de proef zelf (test/browser/uitbreidingen.spec.ts).
+app.post("/__test/uitbreiding", async () => {
+  try {
+    registreerOnderdeel({ id: "proefscherm", naam: "Proefscherm", uitleg: "Een scherm voor deze proef.", voor: [], pakket: "luisteren", icoon: "geluid", scherm: true, label: "proef" });
+    registreerOnderdeel({ id: "proefgeheim", naam: "Proefgeheim", uitleg: "Alleen voor de eigenaar.", voor: [], pakket: "persoonlijk", label: "prive" });
+  } catch { /* er al */ }
+  for (const k of ["onderdelen", "onderdelen_anderen", "onderdelen_proef", "beleid:mij:1"]) setSetting(k, "");
+  return { ok: true };
+});
 // Een cloud waar nog geen enkele mail in staat.
 // Een ander programma op deze computer, dat elk seintje aanneemt.
 app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });

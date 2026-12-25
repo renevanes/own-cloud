@@ -8,7 +8,6 @@
  "{0}: instellingen": "{0}: settings",
  "Van een adres of bestand": "From an address or file",
  "Wat mogen anderen?": "What may others do?",
- "Extra onderdelen, ook van anderen. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.": "Extra parts, also made by others. They run in a sealed window and can only reach what you allow.",
  "Versie {0}, van {1}": "Version {0}, by {1}",
  ". Niet gecontroleerd door Eigen Cloud.": ". Not checked by Eigen Cloud.",
  "Deze app hoeft niet bij je gegevens.": "This app doesn't need your data.",
@@ -29,8 +28,9 @@
  "Je hebt de nieuwste versie": "You have the latest version",
  "Uit de lijst gehaald.": "Removed from the list.",
  "Iedereen in je cloud kan dit nu toevoegen.": "Everyone in your cloud can now add this.",
- "Deze app verwijderen? Wat ze zelf bewaarde gaat ook weg.": "Remove this app? What it saved itself is removed too.",
  "Jij kunt altijd alles toevoegen. Dit geldt voor de anderen in je cloud.": "You can always add anything. This applies to the others in your cloud.",
  "De inhoud van cloud.fetch moet tekst zijn": "The body of cloud.fetch must be text",
- "Deze app probeerde naar een ander adres te gaan en is gesloten.": "This app tried to go to another address and was closed."
+ "Deze app probeerde naar een ander adres te gaan en is gesloten.": "This app tried to go to another address and was closed.",
+ "Kleine apps die anderen maakten. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.": "Small apps made by others. They run in a sealed window and can only reach what you allow.",
+ "Deze app verwijderen? Wat hij zelf bewaarde gaat ook weg.": "Remove this app? What it saved itself is removed too."
 }
