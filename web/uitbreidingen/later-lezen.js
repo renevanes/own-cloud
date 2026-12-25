@@ -150,6 +150,8 @@ export function createLaterLezen(kit) {
       await teken(true); if (!open) void mee.bij(api).catch(() => {});
     },
     leave() { if (plekKlok) bewaarPlek(); st.zichtbaar = false; if (st.leest) stem.stop(); },
+    /** Je leeslijst op dit toestel bijwerken, ook als dit scherm niet open is (web/features/meelezen.js). */
+    bij: () => mee.bij(api),
     /** Een open pagina blijft staan, en een veld waar je in typt ook. */
     async ververs() { if (!dlg.open && !PAGINA.test(st.sub) && !$("[name=q]")?.value) await teken(); },
   };

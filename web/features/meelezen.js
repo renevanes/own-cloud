@@ -3,13 +3,13 @@
  * vanuit een andere app deelde, is dan straks zonder internet te lezen. Er laadt niets zolang het onderdeel uit staat.
  */
 const ELKE = 10 * 60_000;
-function maak({ api, me }) {
+function maak({ me }, delen) {
   let laatst = 0;
   async function kijk() {
     if (document.hidden || !navigator.onLine || !me() || Date.now() - laatst < ELKE) return;
     if (!me().onderdelen?.includes("later-lezen")) { await window.caches?.delete("eigen-private-later-lezen"); return; }
     laatst = Date.now();
-    try { await (await import("/uitbreidingen/later-lezen/mee.js")).bij(api); } catch { laatst = 0; } // straks weer
+    try { await (await delen.uitbreidingen.laad("later-lezen")).bij(); } catch { laatst = 0; } // straks weer
   }
   setInterval(() => void kijk().catch(() => {}), 60_000);
   document.addEventListener("visibilitychange", () => void kijk().catch(() => {}));

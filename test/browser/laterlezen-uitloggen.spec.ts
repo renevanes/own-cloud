@@ -14,3 +14,10 @@ test("uitloggen terwijl de leeslijst wordt bijgewerkt laat niets achter op dit t
     await expect(page.locator("#loginForm")).toBeVisible(); await page.waitForTimeout(400); expect(await vakken(), `na ${wacht} ms`).toEqual([]);
   }
 });
+
+test("de leeslijst komt vanzelf op het toestel, ook zonder Later lezen te openen", async ({ page, request }) => {
+  const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }, { basis } = await (await request.post("/__test/luisteren")).json();
+  await request.put("/api/uitbreidingen/later-lezen", { headers, data: { aan: true } }); await request.post("/api/later-lezen", { headers, data: { url: `${basis}/lang/1` } });
+  await page.goto("/"); await page.evaluate(() => localStorage.setItem("later-lezen-mee", "1")); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => (await (await caches.match("/later-lezen-bewaard/lijst"))?.json())?.length), { timeout: 20_000 }).toBe(1);
+});
