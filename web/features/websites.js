@@ -69,5 +69,7 @@ export function createWebsites({ api, esc, zeg, leeg, rij, venster, dlg, teken, 
     const bij = () => { const s = form.elements.schema.value; $("[data-dag]", form).hidden = s === "uit"; form.elements.dag.innerHTML = dagen(s, s === "week" ? Math.min(w.dag ?? 1, 7) : w.dag ?? 5); }; form.elements.schema.onchange = bij; bij();
     if (!nieuw || w.naam) zonderToetsenbord(dlg);
   }
-  return { scherm, tik(d) { if (d.websiteDoe) { probeer(async () => { if (!voorbeelden.length) await scherm(); kies(); }); return true; } if (d.website) { const w = items.find((x) => x.id === d.website); if (w) een(w); return true; } return false; } };
+  /** Een website met alvast de naam, en het voorbeeld dat erbij past. */
+  async function erbij(naam) { if (!voorbeelden.length) ({ items, voorbeelden } = await api("/api/inkoop-websites")); const eerste = naam.toLowerCase().split(" ")[0], v = voorbeelden.find((x) => x.naam.toLowerCase().split(" ")[0] === eerste); wijzig(v ? { ...v } : { ...voorbeelden[0], naam, adres: "", domeinen: [], facturen: "", menu: "facturen|factuur|invoices", knoppen: "download|\\bpdf\\b|\\.pdf" }); }
+  return { scherm, erbij, tik(d) { if (d.websiteDoe) { probeer(async () => { if (!voorbeelden.length) await scherm(); kies(); }); return true; } if (d.website) { const w = items.find((x) => x.id === d.website); if (w) een(w); return true; } return false; } };
 }
