@@ -47,7 +47,7 @@ final class PhoneCalendar {
         boolean primary;
 
         /** De agenda "Eigen Cloud" die {@link CalendarSync} beheert (alleen lezen). */
-        boolean ours() { return CalendarContract.ACCOUNT_TYPE_LOCAL.equals(accountType) && CalendarSync.ACCOUNT.equals(account); }
+        boolean ours() { return CalendarContract.ACCOUNT_TYPE_LOCAL.equals(accountType) && Clouds.onzeRekening(account); }
 
         boolean google() { return GOOGLE.equals(accountType); }
 

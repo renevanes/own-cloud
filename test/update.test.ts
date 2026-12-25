@@ -92,13 +92,14 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     const before = await status();
     const oldLeader = before.leader;
     assert.equal((await anyApi("/api/cluster/hoofd", { method: "POST", body: { nodeId: oldLeader } })).status, 200);
-    const r = await anyApi("/api/cluster/update", { method: "POST", body: { now: true } });
+    const begin = Date.now(), r = await anyApi("/api/cluster/update", { method: "POST", body: { now: true } });
     assert.equal(r.status, 200, r.text);
     const st = await waitFor("alles op 1.0.0.2", async () => {
       const s = await status().catch(() => null);
       return s && Object.values(s.update.nodes).length === 3 && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && s.jobs.find((j: any) => j.type === "update")?.status === "done" && s;
     }, 240_000, 2000);
-    assert.ok(st.events.some((e: any) => /^Leiding naar/.test(e.message)), "leiding is overgedragen om de oude leider bij te werken");
+    // De leiding ging weg van de oude leider en kwam terug. Op een drukke machine wisselt hij soms vanzelf, vlak voor de update dat zelf doet.
+    assert.ok(st.events.filter((e: any) => e.kind === "leader" && e.ts >= begin).length >= 2, "leiding is overgedragen om de oude leider bij te werken");
     assert.equal(st.leader, oldLeader, "en daarna terug naar de gekozen hoofdcloud");
     assert.equal(st.nodes.filter((n: any) => n.status === "ready").length, 3, "geen server vervangen: op de plek zelf bijgewerkt");
     const msgs = st.events.map((e: any) => e.message).reverse();

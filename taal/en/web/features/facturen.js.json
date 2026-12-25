@@ -111,7 +111,6 @@
  "Genoteerd.": "Noted.",
  "Offerte maken": "Create quote",
  "Offertes": "Quotes",
- "<a>Pdf</a><a>E-factuur</a>{0}{1}": "<a>Pdf</a><a>E-invoice</a>{0}{1}",
  "Vast product of dienst": "Saved product or service",
  "Haal je deze regel weg, dan staan de uren, ritten of bonnen weer open.": "If you remove this line, the hours, trips or receipts are open again.",
  "Bewaren als vast product of dienst": "Save as product or service",
@@ -121,5 +120,7 @@
  "Per {0}": "Per {0}",
  "Zet hier wat je vaker verkoopt. Je kiest het dan zo op een factuur of offerte.": "Put what you sell often here. Then you can pick it quickly on an invoice or quote.",
  "Product of dienst": "Product or service",
- "Zelf invullen": "Fill in yourself"
+ "Zelf invullen": "Fill in yourself",
+ "Betaallink": "Payment link",
+ "<a>Pdf</a><a>E-factuur</a>{0}{1}{2}": "<a>PDF</a><a>E-invoice</a>{0}{1}{2}"
 }

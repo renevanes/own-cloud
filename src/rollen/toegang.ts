@@ -4,7 +4,7 @@
  * van wie het is, ziet het zelf bij Samen.
  */
 import type { FastifyInstance } from "fastify";
-import { requireAuth, requireOwner, uid } from "../auth.js";
+import { persoon, requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, object } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
@@ -12,10 +12,13 @@ import { lopend, stopId } from "../meekijken/kern.js";
 import { meld } from "../meldingen/index.js";
 import { ontkoppel, schermen } from "../gezin/keuken.js";
 import { openVoorNabestaanden, opId, stop as stopNabestaande } from "../nabestaanden/index.js";
+import { eindes } from "../delen/einde.js";
 import { delingId, delingenVan, uitGroep } from "../groepen/delen.js";
 import { alleGroepen, groepenVan, ledenVan } from "../groepen/index.js";
 import { stopEen } from "../sharing.js";
 import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
+import { noodhulp, stand } from "../noodhulp/stand.js";
+import { alleKoppelingen } from "../koppelingen/index.js";
 import { sleutelsVan } from "../platform/sleutels.js";
 import { haalWeg, rechtenVan, vanMij } from "../apps/index.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
@@ -23,13 +26,16 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { gast } from "../groepen/index.js";
 import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
-import { lees, schrijf, type Groep } from "./logboek.js";
+import { csv } from "../werk/basis.js";
+import { HEET, MAX_REGELS, lees, schrijf, type Groep } from "./logboek.js";
 
 /** Tabellen met links naar buiten. Een boekingspagina gaat uit in plaats van weg, net als bij Samen. */
 const LINKS = { file: "file_links", album: "album_links", ontvangen: "ontvang_links" } as const;
 const naam = (id: number) => getUser(id)?.name ?? "";
 
 export function overzicht(nu = Date.now()) {
+  const tot = eindes();
+  const nood = noodhulp();
   const links = [
     ...Object.entries(LINKS).flatMap(([soort, tabel]) => (db.prepare(`SELECT id, user_id, expires FROM ${tabel} WHERE expires > ? ORDER BY expires`).all(nu) as { id: string; user_id: number; expires: number }[]).map((l) => ({ soort, id: l.id, van: naam(l.user_id), tot: l.expires as number | null }))),
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
@@ -40,16 +46,18 @@ export function overzicht(nu = Date.now()) {
     // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
     gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
       .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
-    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
+    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), ...(nood?.user_id === u.id ? { noodhulp: stand(nood, nu) } : {}), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
     groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
-    delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false })),
+    delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false, tot: tot.get(delingId(d)) ?? null })),
       ...(db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
-        .filter((s) => !uitGroep(s.id)).map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" }))],
+        .filter((s) => !uitGroep(s.id)).map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited", tot: tot.get(s.id) ?? null }))],
     links, linksAan: linksOn(), meekijken: lopend(nu),
     // Andere programma's waar mensen met hun account van deze cloud inloggen (src/inloggen/programmas.ts); intrekken staat bij Inloggen.
     programmas: db.prepare("SELECT id, naam FROM oidc_programmas WHERE aan = 1 ORDER BY naam COLLATE NOCASE").all() as { id: string; naam: string }[],
     // Programma's met een sleutel: van wie, hoe hij heet en waar hij bij mag. Een verlopen sleutel doet niets meer.
     sleutels: listUsers().flatMap((u) => sleutelsVan(u.id, nu).filter((s) => s.werkt).map((s) => ({ id: s.id, van: u.name, naam: s.naam, rechten: s.rechten, tot: s.verloopt }))),
+    // Diensten van buiten waar deze cloud namens iemand gegevens naartoe stuurt of ophaalt (src/koppelingen).
+    koppelingen: alleKoppelingen().map((k) => ({ id: k.id, naam: k.naam, soort: k.soort, van: naam(k.user_id), gedeeld: k.gedeeld, werkt: k.werkt })),
     apps: listUsers().flatMap((u) => vanMij(u.id).map((r) => ({ id: r.id, van: u.name, naam: r.naam_id, rechten: rechtenVan(r) }))),
   };
 }
@@ -63,6 +71,16 @@ export function toegangRoutes(app: FastifyInstance) {
   }, async (req) => {
     const r = lees({ groep: req.query.groep, aantal: req.query.aantal ?? 20 }), taal = taalVan(req);
     return { ...r, regels: r.regels.map((x) => (x.soort.startsWith("veilig-") ? { ...x, detail: vertaalBericht(taal, x.detail, { los: true }) } : x)) }; // "Chrome op Windows"
+  });
+
+  /** Wat anderen over jou regelden: je rol, groepen, postvakken en wat er met je gedeeld of ingetrokken is. */
+  app.get<{ Querystring: { aantal?: number } }>("/api/logboek/mij", { schema: { querystring: object({ aantal: { ...integer(1), maximum: 1000 } }) } }, async (req) => lees({ over: persoon(req), aantal: req.query.aantal ?? 20 }));
+  /** Alles wat er nog staat, als lijst voor een spreadsheet. Dat iemand dit opsloeg, staat zelf ook in het logboek. */
+  app.get("/api/logboek.csv", { preHandler: requireRecht("logboek") }, async (req, reply) => {
+    const taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), { regels } = lees({ aantal: MAX_REGELS });
+    schrijf(uid(req), { soort: "logboek-mee" });
+    return reply.type("text/csv; charset=utf-8").header("Content-Disposition", 'attachment; filename="logboek.csv"').header("Cache-Control", "no-store")
+      .send(csv([["Wanneer (UTC)", "Wie", "Wat", "Over wie", "Bijzonderheid", "Aantal"].map(zeg), ...regels.map((r) => [new Date(r.at).toISOString().slice(0, 16).replace("T", " "), r.wie, zeg(HEET[r.soort] ?? r.soort), r.over ?? "", r.detail, r.aantal])]));
   });
 
   app.put<{ Params: { id: string }; Body: { rol: Rol; tot?: number | null } }>("/api/users/:id/rol", {
@@ -87,6 +105,7 @@ export function toegangRoutes(app: FastifyInstance) {
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "meekijken") van = stopId(id);
     else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }
+    else if (soort === "koppelingen") van = db.prepare("DELETE FROM koppelingen WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "sleutels") van = db.prepare("DELETE FROM koppelsleutels WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
     if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });

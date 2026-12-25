@@ -24,6 +24,7 @@ import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { KOPIE, koppelKopie } from "./kopie.js";
 import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
+import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
@@ -34,7 +35,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken"];
+const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -153,7 +154,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       await zetReserveAan({
         c, masterKey, geheim: sleutel.secretKey, project, hoofdRegio: ZONE, size: server ? await kant.scaleway.beheer.size(server) : "",
         reserve: bijUpcloud ? { provider: "upcloud", region: "de-fra1", velden: upVelden } : { provider: "scaleway", region: "fr-par-1", velden: {} },
-        getuige: o.hetznerToken ? { provider: "hetzner", region: "nbg1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
+        getuige: o.hetznerToken ? { provider: "hetzner", region: "hel1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
         vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
       });
       return { domein, draait: true, ip: oudIp! };
@@ -165,6 +166,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       await laatAdresVolgen({ adres: o.adres, c, masterKey, sleutels: o.dnsSleutels, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 10 * 60_000 });
       return { domein, draait: true };
     }
+    if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
       const [server] = await bijScaleway();

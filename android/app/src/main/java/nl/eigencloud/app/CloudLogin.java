@@ -34,7 +34,7 @@ final class CloudLogin {
     private static final long SESSION_SECONDS = 30L * 86400;
     /** Niet vaker dan dit opnieuw proberen vanaf het inlogscherm (geen lus als de cloud iets weigert). */
     private static final long RETRY_MS = 60_000;
-    private static volatile long lastTry;
+    private static final Map<String, Long> LAATST = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Inloggen lukte niet. {@code wrong}: het wachtwoord klopt niet (meer); {@code mfa}: een tweede code is nodig. */
     static final class Failed extends IOException {
@@ -85,16 +85,19 @@ final class CloudLogin {
 
     // ───────── De kopie op deze telefoon ─────────
 
+    /** Voor elke cloud een eigen kopie ({@link Clouds}). */
+    private static String naam(Context c, String key) { return CloudSleutel.van(Clouds.nr(c), key); }
+
     static void remember(Context c, String base, String user, String password) {
         if (base == null || password == null || password.isEmpty()) return;
         if (user == null) { Map<String, Object> was = stored(c, base); user = was == null ? "" : Json.str(was, "user"); } // naam houden
-        DeviceSecrets.put(c, KEY, Json.stringify(Json.obj("url", base, "user", user == null ? "" : user, "password", password)));
+        DeviceSecrets.put(c, naam(c, KEY), Json.stringify(Json.obj("url", base, "user", user == null ? "" : user, "password", password)));
     }
 
-    static void forget(Context c) { DeviceSecrets.remove(c, KEY); }
+    static void forget(Context c) { DeviceSecrets.remove(c, naam(c, KEY)); }
 
     private static Map<String, Object> stored(Context c, String base) {
-        String s = DeviceSecrets.get(c, KEY);
+        String s = DeviceSecrets.get(c, naam(c, KEY));
         if (s == null || base == null) return null;
         try {
             Map<String, Object> m = Json.parseObject(s);
@@ -118,7 +121,7 @@ final class CloudLogin {
     static boolean again(Context c, String base) {
         Map<String, Object> m = stored(c, base);
         if (m == null) return false;
-        lastTry = System.currentTimeMillis();
+        LAATST.put(base, System.currentTimeMillis());
         try {
             login(base, Json.str(m, "user"), Json.str(m, "password"));
             return true;
@@ -131,24 +134,28 @@ final class CloudLogin {
     }
 
     /** Vanaf het inlogscherm van de cloud: mag de app het nu (weer) proberen? */
-    static boolean mayRetry(Context c, String base) { return stored(c, base) != null && System.currentTimeMillis() - lastTry > RETRY_MS; }
+    static boolean mayRetry(Context c, String base) { return stored(c, base) != null && System.currentTimeMillis() - LAATST.getOrDefault(base, 0L) > RETRY_MS; }
 
     // ───────── De kluis (Wachtwoorden in Beheer) bijhouden ─────────
 
     /** Nieuw wachtwoord voor de eigenaar: kopie bijwerken en ook in de kluis zetten (nu of zodra die open is). */
     static void changed(Context c, String base, String password) {
         remember(c, base, "", password);
-        DeviceSecrets.put(c, PENDING, Json.stringify(Json.obj("url", base, "password", password)));
+        DeviceSecrets.put(c, naam(c, PENDING), Json.stringify(Json.obj("url", base, "password", password)));
         applyPending(c, ConsoleBackend.get(c));
     }
 
     /** Een wachtwoord dat nog in de kluis moest, erin zetten als die open is. Blokkeert even (kluis opslaan). */
     static void applyPending(Context c, ConsoleApi backend) {
-        String s = DeviceSecrets.get(c, PENDING);
+        for (int nr : Clouds.alle(c)) pending(Clouds.in(c, nr), backend);
+    }
+
+    private static void pending(Context c, ConsoleApi backend) {
+        String s = DeviceSecrets.get(c, naam(c, PENDING));
         if (s == null) return;
         try {
             Map<String, Object> m = Json.parseObject(s);
-            if (backend.updateCloudLogin(Json.str(m, "url"), Json.str(m, "password"))) DeviceSecrets.remove(c, PENDING);
+            if (backend.updateCloudLogin(Json.str(m, "url"), Json.str(m, "password"))) DeviceSecrets.remove(c, naam(c, PENDING));
         } catch (IOException | RuntimeException e) {
             // volgende keer
         }

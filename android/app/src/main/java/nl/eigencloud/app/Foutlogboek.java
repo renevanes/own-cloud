@@ -107,7 +107,7 @@ final class Foutlogboek {
 
     /**
      * Stuurt wat nieuw is naar je eigen cloud. Lukt dat niet (geen verbinding, of je cloud heeft nog geen foutlogboek),
-     * dan blijft het staan voor de volgende keer; je cloud herkent een melding die dubbel komt.
+     * dan blijft het staan voor de volgende keer; je cloud herkent een melding die dubbel komt. Met meer clouds gaat het alleen naar de eerste.
      */
     static void stuur(Context c, CloudApi api) {
         if (!Prefs.flag(c, Prefs.ERRORS)) return;

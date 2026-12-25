@@ -48,8 +48,8 @@ final class Appslot implements Application.ActivityLifecycleCallbacks {
     /** De app opent zelf de camera, de bestandskiezer of iets dergelijks: daarna niet meteen weer op slot. */
     static void uitstap() { vertrek = SystemClock.elapsedRealtime(); }
 
-    /** Deze twee tonen niets uit je cloud: delen naar de cloud, en de keuze bij het neerzetten van een widget. */
-    private static boolean telt(Activity a) { return !(a instanceof ShareActivity || a instanceof WidgetKeuze); }
+    /** Deze tonen niets uit je cloud: delen naar de cloud, een document van een andere app aannemen, en de keuze bij het neerzetten van een widget. */
+    private static boolean telt(Activity a) { return !(a instanceof ShareActivity || a instanceof OpenActivity || a instanceof WidgetKeuze); }
 
     @Override
     public void onActivityStarted(Activity a) {

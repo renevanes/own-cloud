@@ -10,7 +10,9 @@ import { sendFileRange } from "../photos/routes.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
-import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, TRASH_DAYS, uploadDir, viewType, type FileRow } from "./store.js";
+import { deeltNamens } from "../groepen/index.js";
+import { bewaarDagen } from "../prullenbak.js";
+import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
 import { stuurMap } from "./zip.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
@@ -58,7 +60,7 @@ export function bestandenRoutes(app: FastifyInstance) {
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get("/api/bestanden/gedeeld", async (req) => ({
-    items: sharedWith(uid(req), "accepted").map((f) => ({ ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", delen: uitGroep(f.share) ? null : f.share })),
+    items: sharedWith(uid(req), "accepted").map((f) => ({ ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", beheer: deeltNamens(f.user_id, uid(req)), delen: uitGroep(f.share) ? null : f.share })),
     uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" })),
   }));
 
@@ -80,9 +82,9 @@ export function bestandenRoutes(app: FastifyInstance) {
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
-      ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write } } : {}),
+      ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length,
-      totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: TRASH_DAYS,
+      totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
       items: rows.map((f) => ({ ...show(req, f), ...(term ? { in: pathOf(db, f.parent_id).map((p) => p.name).join(" / ") } : {}) })),
     };
   });

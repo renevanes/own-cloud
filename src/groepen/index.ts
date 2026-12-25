@@ -19,5 +19,8 @@ export const isGroepslid = (id: number, person: number) => !!db.prepare("SELECT 
 /** Mag deze persoon de groep beheren (leden kiezen, regels zetten)? De eigenaar van de cloud altijd. */
 export const beheertGroep = (id: number, person: number) => person === OWNER_ID || !!db.prepare("SELECT 1 FROM groep_leden WHERE groep_id = ? AND user_id = ? AND beheer = 1").get(id, person);
 
+/** Mag deze persoon delen wat van `eigenaar` is? Van jezelf, of van een groep die je beheert en waar je zelf in zit: de leden zien dan wie dat zijn. */
+export const deeltNamens = (eigenaar: number, person: number) => eigenaar === person || (isGroepslid(eigenaar, person) && beheertGroep(eigenaar, person));
+
 /** Een gast: iemand van buiten zonder eigen postvak, die alleen ziet wat met hem gedeeld is, tot een einddatum. */
 export const gast = (id: number) => db.prepare("SELECT email, tot, door FROM gasten WHERE user_id = ?").get(id) as { email: string; tot: number | null; door: number } | undefined;

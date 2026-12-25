@@ -39,6 +39,8 @@ import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
 import { dnsRelease, dnsBack } from "./overstap.js";
 import { nietErbij } from "./regels/kern.js";
+import { startPrijs, voerDoor } from "./prijs/kern.js";
+import { getoond } from "./prijs/kosten.js";
 import { VERSION } from "../version.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -94,7 +96,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     track(p) { pending.add(p); void p.catch((e) => console.error(`[dienst] ${(e as Error).message}`)).finally(() => pending.delete(p)); },
   };
   // Aanbod uit het beheer gaat voor bundles.json; de eerste eigenaar uit BROKER_OWNER_EMAIL.
-  loadOfferingFromDb(ctx);
+  loadOfferingFromDb(ctx); startPrijs(ctx);
   if (cfg.ownerEmail) {
     const r = ensureOwner(ctx, cfg.ownerEmail, "BROKER_OWNER_EMAIL");
     if (r.created) console.log(`[dienst] eigenaar ${cfg.ownerEmail} aangemaakt; inloggen op ${cfg.publicUrl}/beheer`);
@@ -248,7 +250,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const brand = getBrand(ctx);
     return {
       name: brand.name,
-      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id) })),
+      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b) })),
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
@@ -606,6 +608,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
       await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
       await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
+      await voerDoor(ctx).catch((e) => console.error(`[dienst] prijs: ${(e as Error).message}`));
       await provisionDue(ctx);
       await checkHealth(ctx).catch((e) => console.error(`[dienst] gezondheid: ${(e as Error).message}`));
     } finally { looping = false; }

@@ -74,11 +74,11 @@ export function zetEigen(userId: number, id: string, waarde: Waarde | null) {
   setSetting(sleutel(`mij:${userId}`), JSON.stringify(alles));
 }
 
-/** Wat er voor deze persoon geldt, en welke laag dat bepaalt. */
+/** Wat er voor deze persoon geldt, en welke laag dat bepaalt. Voor wat van een groep zelf is, gelden de regels van die groep. */
 export function geldt(id: string, userId: number): Geldt {
   const i = instellingen.get(id);
   if (!i) throw new Error(`Instelling ${id} is niet aangemeld`);
-  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = groepenVan(userId).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
+  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = (groep(userId) ? [{ id: userId }] : groepenVan(userId)).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
   const samen = (l: Regel[]) => l.map((r) => r.waarde).reduce((a, b) => (i.strengst ? i.strengst(a, b) : a));
   const eis = groepen.filter((r) => r.stand === "verplicht");
   if (dienst?.stand === "verplicht") return { waarde: dienst.waarde, stand: "verplicht", laag: "dienst" };

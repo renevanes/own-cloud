@@ -2,12 +2,12 @@ import { icoon } from "/shared/iconen.js";
 
 /** Veel mensen tegelijk toevoegen (POST /api/users/veel): een lijst plakken of een bestand kiezen, nakijken, en voor iedereen een uitnodigingslink. */
 const HOOFD = /^(naam|name|voornaam|display ?name)$/i;
-/** Naam; adres; bedrijfsadres. Met puntkomma's, tabs of komma's, zoals Excel en Google het bewaren. Zonder adres maken we er een van de naam. */
+/** Naam; adres; bedrijfsadres; groepen; rol; ruimte. Met puntkomma's, tabs of komma's, zoals Excel en Google het bewaren. Zonder adres maken we er een van de naam. */
 export function leesLijst(tekst) {
   const regels = tekst.replace(/^\uFEFF/, "").split(/\r?\n/).filter((r) => r.trim()), teken = ["\t", ";", ","].find((t) => regels.some((r) => r.includes(t))) ?? "\t";
   const rijen = regels.map((r) => { const uit = []; let vak = "", dicht = false; for (const c of r) if (c === '"') dicht = !dicht; else if (c === teken && !dicht) { uit.push(vak); vak = ""; } else vak += c; return [...uit, vak].map((x) => x.trim()); });
   if (HOOFD.test(rijen[0]?.[0] ?? "")) rijen.shift();
-  return rijen.map(([name = "", adres = "", bedrijf = ""]) => ({ name, localpart: adres || name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, ""), bedrijf }));
+  return rijen.map(([name = "", adres = "", bedrijf = "", groepen = "", rol = "", ruimte = ""]) => ({ name, localpart: adres || name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, ""), bedrijf, groepen, rol, ruimte }));
 }
 
 function createMensenveel({ api, esc }) {
@@ -19,6 +19,7 @@ function createMensenveel({ api, esc }) {
 
   function begin(fout = "") {
     dialog.innerHTML = `${kop}<p class="muted">Eén persoon per regel: naam, mailadres in deze cloud, en als je wilt het adres van het bedrijfsaccount. Zonder mailadres maken we er een van de naam.</p>
+      <details class="fold"><summary>Ook groep, rol of ruimte</summary><p class="muted">Zet er nog drie vakken achter: de groepen (met een komma ertussen), de rol (lid, betaler of controleur) en hoeveel GB iemand mag gebruiken. Wat je leeg laat, blijft gewoon.</p><p class="muted">Sanne de Boer; sanne; ; Verkoop, Kantoor; lid; 50</p></details>
       <form><textarea name="lijst" rows="8" required spellcheck="false" aria-label="Lijst met mensen" placeholder="Sanne de Boer; sanne; sanne@bedrijf.nl">${esc(tekst)}</textarea><label class="link veel-bestand">Of kies een bestand uit Excel (csv)<input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label><p class="error" role="alert">${esc(fout)}</p><div class="row"><span class="grow"></span><button class="primary">Nakijken</button></div></form>`;
     $("input[type=file]").onchange = async (e) => { const f = e.target.files[0]; if (f) $("textarea").value = (await f.text()).slice(0, 200_000); };
     $("form").onsubmit = async (e) => {
@@ -31,10 +32,10 @@ function createMensenveel({ api, esc }) {
   function nakijken({ rijen, fout }) {
     const mis = rijen.filter((r) => r.fout), goed = !mis.length && !fout, eerst = [...mis, ...rijen.filter((r) => !r.fout)];
     dialog.innerHTML = `${kop}<p>${goed ? (rijen.length === 1 ? "1 persoon staat klaar." : `${rijen.length} mensen staan klaar.`) : mis.length ? (mis.length === 1 ? "1 regel klopt nog niet." : `${mis.length} regels kloppen nog niet.`) : ""}</p>${fout ? `<p class="error">${esc(fout)}</p>` : ""}
-      <ul class="feature-list veel-lijst">${eerst.map((r) => `<li><span class="grow">${esc(r.name || "Zonder naam")}<small>${esc([r.localpart, r.bedrijf].filter(Boolean).join(" · "))}</small>${r.fout ? `<small class="error">${esc(r.fout)}</small>` : ""}</span></li>`).join("")}</ul>
+      <ul class="feature-list veel-lijst">${eerst.map((r) => `<li><span class="grow">${esc(r.name || "Zonder naam")}<small>${esc([r.localpart, r.bedrijf, r.groepen, r.rol, r.ruimte && `${r.ruimte.replace(/\s*gb$/i, "")} GB`].filter(Boolean).join(" · "))}</small>${r.fout ? `<small class="error">${esc(r.fout)}</small>` : ""}</span></li>`).join("")}</ul>
       <p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-terug>Lijst wijzigen</button><span class="grow"></span>${goed ? '<button type="button" class="primary" data-doe>Toevoegen</button>' : ""}</div>`;
     $("[data-terug]").onclick = () => begin();
-    if (goed) $("[data-doe]").onclick = async (e) => { e.target.disabled = true; try { links((await api("/api/users/veel", { method: "POST", body: { mensen: rijen.map(({ name, localpart, bedrijf }) => ({ name, localpart, bedrijf })) } })).mensen); } catch (err) { e.target.disabled = false; $("[role=alert]").textContent = err.message; } };
+    if (goed) $("[data-doe]").onclick = async (e) => { e.target.disabled = true; try { links((await api("/api/users/veel", { method: "POST", body: { mensen: rijen.map(({ fout, ...r }) => r) } })).mensen); } catch (err) { e.target.disabled = false; $("[role=alert]").textContent = err.message; } };
   }
   function links(mensen) {
     tekst = "";

@@ -62,5 +62,13 @@
  "{0}. Je huidige model blijft werken tot het nieuwe klaarstaat.": "{0}. Your current model keeps working until the new one is ready.",
  "Toch dit model houden": "Keep this model after all",
  ", in gebruik tot het nieuwe klaarstaat": ", in use until the new one is ready",
- "Je server heeft {0} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.": "Your server has {0} GB of memory. If you choose another model, the old one keeps working until the new one is ready. Everyone in your cloud can use it, with only their own data."
+ "Je server heeft {0} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.": "Your server has {0} GB of memory. If you choose another model, the old one keeps working until the new one is ready. Everyone in your cloud can use it, with only their own data.",
+ "Dit onthoudt de assistent": "The assistant will remember this",
+ "Onthouden": "Remember",
+ "Als notitie": "As a note",
+ "Dat onthoud ik. Je vindt het terug bij Instellingen, Assistent.": "I'll remember that. You'll find it under Settings, Assistant.",
+ "Vergeten: {0}": "Forget: {0}",
+ "Vergeten": "Forget",
+ "Wat hij onthoudt": "What it remembers",
+ "Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.": "In a conversation, say for example: Remember that I don't eat meat."
 }

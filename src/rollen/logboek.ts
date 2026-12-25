@@ -42,6 +42,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "DELETE /api/postvakken/:id": weg("postvak-weg"),
   "POST /api/groepen": { doe: (_r, a) => ({ soort: "groep-bij", over: a().id }) },
   "PATCH /api/groepen/:id": { doe: (req) => (body(req).leden ? { soort: "groep-leden", over: id(req) } : null) },
+  "POST /api/groepen/:id/leden": over("groep-leden"),
   "DELETE /api/groepen/:id": weg("groep-weg"),
   "POST /api/sharing": { doe: (req) => { const met = String(body(req).member); return { soort: "deelt", over: met.startsWith("groep:") ? Number(met.slice(6)) : findLogin(met)?.id, detail: body(req).kind }; } },
   "POST /api/sharing/:id/respond": {
@@ -62,6 +63,8 @@ const HANDELINGEN: Record<string, Regel> = {
   "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
   "POST /api/apps": { doe: (req) => ({ soort: "app-bij", detail: naamApp("pakket", body(req).pakket) }) },
   "DELETE /api/apps/:id": { voor: (req) => naamApp("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "app-weg", detail: naam }) },
+  "POST /api/koppelingen": { doe: (_r, antwoord) => ({ soort: "koppeling-bij", detail: antwoord()?.naam }) },
+  "DELETE /api/koppelingen/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelingen WHERE id = ?").pluck().get((req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "koppeling-weg", detail: naam ?? "" }) },
   "POST /api/sleutels": { doe: (req) => ({ soort: "sleutel-bij", detail: body(req).naam }) },
   "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
   "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
@@ -96,10 +99,22 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg"],
-  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
-  weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg"],
+  weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
+};
+/** Hoe een regel heet in de lijst die je opslaat; op het scherm staat er een zin (web/features/toegang.js). */
+export const HEET: Record<string, string> = {
+  "persoon-bij": "Persoon toegevoegd", "persoon-uit": "Persoon uitgeschakeld", "persoon-aan": "Persoon weer aangezet", "persoon-weg": "Persoon verwijderd", rol: "Rol gewijzigd", "wachtwoord-nieuw": "Nieuw wachtwoord gegeven",
+  "postvak-bij": "Postvak gemaakt", "postvak-leden": "Leden van postvak gewijzigd", "postvak-weg": "Postvak verwijderd", "groep-bij": "Groep gemaakt", "groep-leden": "Leden van groep gewijzigd", "groep-weg": "Groep verwijderd",
+  "domein-bij": "Domein toegevoegd", "domein-weg": "Domein weggehaald", "adres-bij": "Adres toegevoegd", "adres-weg": "Adres weggehaald", regel: "Regel gewijzigd", "dienst-regels": "Regels van de aanbieder gewijzigd",
+  "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
+  "gast-bij": "Gast uitgenodigd", "gast-weg": "Gast weggehaald", deelt: "Gedeeld", "doet-mee": "Uitnodiging aangenomen", "deelt-niet": "Delen gestopt", "link-bij": "Link gemaakt", "link-weg": "Link ingetrokken", ingetrokken: "Toegang ingetrokken",
+  "koppeling-bij": "Koppeling toegevoegd", "koppeling-weg": "Koppeling weggehaald", "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
+  "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", "noodhulp-bij": "Noodhulp aangewezen", "noodhulp-weg": "Noodhulp weggehaald", "noodhulp-vraagt": "Noodhulp gevraagd", "noodhulp-ja": "Noodhulp goedgevonden", "noodhulp-open": "Noodhulp vanzelf geopend", "noodhulp-stop": "Noodhulp gestopt", "noodhulp-doet": "Noodhulp deed iets", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",
+  "veilig-nieuw": "Ingelogd op een nieuw apparaat", "veilig-mislukt": "Inloggen mislukt", "veilig-geblokkeerd": "Bezoeker geblokkeerd", "veilig-wachtwoord": "Wachtwoord gewijzigd", "veilig-tweestap-aan": "Tweede inlogstap aan", "veilig-tweestap-uit": "Tweede inlogstap uit",
+  "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald",
 };
 /** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
 const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg"];

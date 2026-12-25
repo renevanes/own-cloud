@@ -1,6 +1,7 @@
 package nl.eigencloud.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -11,6 +12,7 @@ import android.provider.OpenableColumns;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * "Delen → Eigen Cloud" zet foto's en video's in Foto's, "Delen → Bestanden in Eigen Cloud" zet elk soort bestand in
@@ -36,23 +38,40 @@ public final class ShareActivity extends Activity {
             finish();
             return;
         }
-        if (CloudApi.fromApp(this) == null) {
+        ClipData clip = ClipData.newRawUri("media", uris.get(0));
+        for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+        List<Context> clouds = new ArrayList<>();
+        for (int nr : Clouds.alle(this)) if (CloudApi.fromApp(Clouds.in(this, nr)) != null) clouds.add(Clouds.in(this, nr));
+        if (clouds.isEmpty()) {
             Toast.makeText(this, Taal.t(this, "Open eerst Eigen Cloud en log in"), Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, MainActivity.class));
             finish();
-            return;
+        } else if (clouds.size() == 1) deel(clouds.get(0), clip);
+        else {
+            // Bij meer clouds altijd vragen: een foto van thuis hoort niet per ongeluk bij je werk.
+            String[] namen = new String[clouds.size()];
+            for (int i = 0; i < namen.length; i++) namen[i] = Clouds.naam(clouds.get(i));
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                    .setTitle(Taal.t(this, "In welke cloud?"))
+                    .setItems(namen, (d, i) -> deel(clouds.get(i), clip))
+                    .setNegativeButton(Taal.t(this, "Annuleren"), (d, w) -> finish())
+                    .setOnCancelListener(d -> finish())
+                    .show();
         }
-        ClipData clip = ClipData.newRawUri("media", uris.get(0));
-        for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+    }
+
+    private void deel(Context cloud, ClipData clip) {
+        Intent in = getIntent();
+        int n = clip.getItemCount();
         Notify.channels(this);
         try {
-            SyncJob.share(this, clip, in.getComponent() != null && in.getComponent().getClassName().endsWith(".ShareFiles"));
+            SyncJob.share(cloud, clip, in.getComponent() != null && in.getComponent().getClassName().endsWith(".ShareFiles"));
         } catch (SecurityException e) { // de andere app gaf het bestand niet echt vrij
             Toast.makeText(this, Taal.t(this, "Deze app geeft het bestand niet door. Bewaar het eerst op je telefoon."), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        Toast.makeText(this, Taal.t(this, uris.size() == 1 ? "Wordt in je cloud gezet" : uris.size() + " bestanden worden in je cloud gezet"), Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Taal.t(this, n == 1 ? "Wordt in je cloud gezet" : n + " bestanden worden in je cloud gezet"), Toast.LENGTH_SHORT).show();
         finish();
     }
 

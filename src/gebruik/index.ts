@@ -63,18 +63,23 @@ export const teKiezen = (o: Onderdeel) => inPakket(o.id) && !(o.label === "prive
 const ANDEREN = "onderdelen_anderen";
 export const voorAnderen = (o: Onderdeel) => keuzes(ANDEREN)[o.id] ?? o.label !== "prive";
 
+/** Wie anders dan de persoon zelf beslist, zoals een ouder voor een kind (src/gezin/kinderen.ts): waar = dit onderdeel mag niet. */
+const grenzen: ((id: string, userId: number) => boolean)[] = [];
+export const registreerGrens = (g: (id: string, userId: number) => boolean) => { grenzen.push(g); };
+const begrensd = (id: string, userId: number) => grenzen.some((g) => g(id, userId));
+
 /** Zonder gebruiker: staat het aan in deze cloud? Met gebruiker: ook voor diegene? */
 export function onderdeelAan(id: string, userId?: number): boolean {
   const o = onderdelen.get(id), soort = gebruik();
   if (!o || !teKiezen(o) || !(keuzes()[id] ?? (!!soort && o.voor.includes(soort)))) return false;
-  return userId === undefined || ((userId === OWNER_ID || voorAnderen(o)) && zelfAan(id, userId));
+  return userId === undefined || ((userId === OWNER_ID || voorAnderen(o)) && zelfAan(id, userId) && !begrensd(id, userId));
 }
 /** Wat iemand voor zichzelf koos staat bij de instellingen met lagen (src/beleid), zodat een groep of bedrijf het ook kan vastzetten. */
 export const instellingVan = (id: string) => `deel-${id}`;
 const aangemeld = new Set<string>();
 const zelfAan = (id: string, userId: number) => { meldInstellingenAan(); return geldt(instellingVan(id), userId).waarde === true; };
 /** Heeft een laag hierboven het voor iemand vastgezet? */
-export const vastgezet = (id: string, userId: number) => { meldInstellingenAan(); return geldt(instellingVan(id), userId).stand === "verplicht"; };
+export const vastgezet = (id: string, userId: number) => { meldInstellingenAan(); return geldt(instellingVan(id), userId).stand === "verplicht" || begrensd(id, userId); };
 /** Niet bij het aanmelden zelf: dan zijn de bestanden nog aan het laden en kan src/beleid er nog niet zijn. */
 function meldInstellingenAan() {
   for (const o of onderdelen.values()) if (!aangemeld.has(o.id)) {

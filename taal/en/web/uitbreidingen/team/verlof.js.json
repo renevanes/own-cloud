@@ -18,7 +18,6 @@
  "· ziek": "· sick",
  "De komende acht weken is iedereen er.": "Everyone is in for the next eight weeks.",
  "van de {0}": "of {0}",
- "Tik op iemand om in te vullen hoeveel vrije dagen diegene heeft. Maandag tot en met vrijdag tellen mee.": "Tap someone to enter how many days off they have. Monday to Friday count.",
  "Verlof afwijzen": "Decline leave",
  "Waarom niet?": "Why not?",
  "Weghalen?": "Remove?",
@@ -31,5 +30,14 @@
  "Collega's zien alleen dat je er niet bent.": "Colleagues only see that you are away.",
  "Laatste dag dat je ziek was": "Last day you were sick",
  "Vrije dagen in {0}": "Days off in {0}",
- "Leeg betekent dat we niet meetellen.": "Empty means we do not keep count."
+ "Leeg betekent dat we niet meetellen.": "Empty means we do not keep count.",
+ "Wanneer dicht": "When closed",
+ "Tik op iemand om in te vullen hoeveel vrije dagen diegene heeft. Maandag tot en met vrijdag tellen mee, behalve als jullie dicht zijn.": "Tap someone to enter how many days off they have. Monday to Friday count, except when you are closed.",
+ "Er staan dit jaar geen dagen.": "There are no days this year.",
+ "Eigen dag": "Your own day",
+ "Op deze dagen zijn jullie dicht. Ze gaan niet van je vrije dagen af.": "You are closed on these days. They are not taken off your leave.",
+ "Een dag dicht": "Closed for a day",
+ "Waarom": "Why",
+ "Bijvoorbeeld brugdag": "For example: long weekend",
+ "Een feestdag geldt voor elk jaar, een eigen dag alleen voor dit jaar.": "A public holiday applies every year, your own day only this year."
 }

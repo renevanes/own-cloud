@@ -29,6 +29,7 @@ import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
 import { domeinRoutes } from "./domeinen/routes.js";
 import { vertrekRoutes } from "./vertrek/overdracht.js";
+import { eigenaarRoutes } from "./eigenaar/index.js";
 import { gebruikscijferRoutes } from "./cijfers/index.js";
 import { groepRoutes } from "./groepen/routes.js";
 import { gebruikRoutes } from "./gebruik/index.js";
@@ -47,8 +48,9 @@ import { pushRoutes } from "./push.js";
 import { meldingRoutes } from "./meldingen/routes.js";
 import { standRoutes } from "./stand.js";
 import { indelingRoutes } from "./indeling.js";
-import { inrichtenRoutes } from "./inrichten/index.js";
+import { bedrijfInrichtRoutes } from "./bedrijfinrichten.js";
 import { meldRonde } from "./meldingen/rondes.js";
+import { noodhulpRoutes } from "./noodhulp/index.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
@@ -81,6 +83,7 @@ import { boekenRoutes } from "./calendar/boeken.js";
 import { samenRoutes } from "./calendar/samen.js";
 import { teamRoutes } from "./team/index.js";
 import { setsRoutes } from "./sets/index.js";
+import { inrichtenRoutes } from "./inrichten/index.js";
 import { bedrijfRoutes } from "./inloggen/bedrijf.js";
 import { programmaRoutes } from "./inloggen/programmas.js";
 import { sjabloonRoutes } from "./mail/sjablonen.js";
@@ -103,6 +106,7 @@ import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { eindeRonde } from "./delen/einde.js";
 import { taalSchermen } from "./taal/index.js";
 import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
@@ -137,6 +141,7 @@ import { briefjeRoutes } from "./werk/briefje.js";
 import { aanleverRoutes } from "./geld/aanleveren.js";
 import { offerteRoutes } from "./offertes/index.js";
 import { geldRonde, geldRoutes } from "./geld/index.js";
+import { betaallinkRoutes, betaalRonde } from "./geld/betaallink.js";
 import { jaarRoutes } from "./geld/jaar.js";
 import { drainInkoop, inkoopRoutes } from "./inkoop/index.js";
 import { websiteRoutes } from "./inkoop/websites.js";
@@ -145,6 +150,8 @@ import { weekRonde, weekRoutes } from "./werk/week.js";
 import { boekhoudRoutes, drainBoekhouden } from "./boekhouden/index.js";
 import { overzetRoutes } from "./inkoop/overzetten.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
+import { OWNER_ID, verversEigenaar } from "./users.js";
+import { notitieHerhaalRoutes, openLijstjes } from "./taken/herhaal.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -174,6 +181,10 @@ export async function buildApp() {
   });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
+  // Wie de eigenaar is kan op een andere server zijn veranderd (src/eigenaar).
+  app.addHook("onRequest", async () => verversEigenaar());
+  const eigenaarTimer = setInterval(() => { try { verversEigenaar(); } catch { /* database even dicht */ } }, 5_000);
+  eigenaarTimer.unref(); app.addHook("onClose", async () => { clearInterval(eigenaarTimer); });
   installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
@@ -265,6 +276,7 @@ export async function buildApp() {
   await app.register(async (s) => groepRoutes(s));
   await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => vertrekRoutes(s));
+  await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
@@ -276,7 +288,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
-  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s));
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
@@ -291,7 +303,7 @@ export async function buildApp() {
   await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => reeksRoutes(s));
   await app.register(async (s) => boekenRoutes(s)); await app.register(async (s) => meekijkRoutes(s));
-  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(setsRoutes);
+  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));
@@ -316,8 +328,8 @@ export async function buildApp() {
   await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
-  await app.register(async (s) => notitieRoutes(s));
-  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => priveRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
+  await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s));
+  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => betaallinkRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => priveRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
@@ -328,9 +340,9 @@ export async function buildApp() {
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });
   const snoozeTimer = setInterval(() => { try { drainSnoozed(); } catch (e) { console.error("later terugzien:", (e as Error).message); } }, 10_000);
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
-  const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
+  const reminderTimer = setInterval(() => { try { drainReminders(); openLijstjes(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
-  const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  const meldTimer = setInterval(() => { try { meldRonde(); eindeRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
   installSeintjes(); const seintjeTimer = setInterval(() => void seintjesRonde().catch((e) => console.error("seintjes:", (e as Error).message)), 5_000); seintjeTimer.unref(); app.addHook("onClose", async () => { clearInterval(seintjeTimer); });
   const nieuwsTimer = setInterval(() => void leesNieuwsbrieven().catch((e) => console.error("nieuwsbrieven:", (e as Error).message)), 10_000);
   nieuwsTimer.unref(); app.addHook("onClose", async () => { clearInterval(nieuwsTimer); });
@@ -352,11 +364,11 @@ export async function buildApp() {
   const aanmeldTimer = setInterval(() => void houdAangemeld().catch((e) => console.error("aanmeldingen:", (e as Error).message)), 3600_000);
   boekhoudTimer.unref(); aanmeldTimer.unref(); app.addHook("onClose", async () => { clearInterval(boekhoudTimer); clearInterval(aanmeldTimer); });
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
-  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(1)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
+  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(OWNER_ID)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); nabestaandenRonde(); zakgeldRonde(); contactRonde(); geldRonde(); weekRonde(); herhaalRonde(); abonnementRonde(); void kindRonde().catch((e) => console.error("kinderen:", (e as Error).message)); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); nabestaandenRonde(); zakgeldRonde(); contactRonde(); geldRonde(); void betaalRonde().catch((e) => console.error("betaallinks:", (e as Error).message)); weekRonde(); herhaalRonde(); abonnementRonde(); void kindRonde().catch((e) => console.error("kinderen:", (e as Error).message)); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

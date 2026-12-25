@@ -38,7 +38,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
   const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"], addressbook: ["#contactInvites", "het adresboek"] };
   /** Openstaande uitnodigingen ophalen en boven de agenda en de foto's tonen. */
   async function refresh() {
-    const all = await api("/api/sharing").catch(() => null); if (!all) return;
+    const all = await api("/api/sharing").catch(() => null); if (!all || !me()) return;
     invites = all.filter((s) => s.member_id === me().id && s.status === "invited");
     for (const [kind, [box, what]] of Object.entries(boxes)) {
       const el = document.querySelector(box), mine = invites.filter((s) => s.kind === kind);
@@ -79,7 +79,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 
   function calendar(c, rows) {
     const volgt = !c.ownerName && c.volgt, own = c.role === "owner" || !!volgt, last = !volgt && rows.filter((r) => r.role === "owner").length < 2;
-    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : c.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
+    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : c.beheer ? act("share", "delen", "Delen") : c.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
@@ -133,7 +133,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 
   /** De drie puntjes bij een geopend album. */
   function album(a) {
-    open(`${head(a.name, from(a))}<ul class="files-acts">${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : a.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
+    open(`${head(a.name, from(a))}<ul class="files-acts">${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : a.beheer ? act("share", "delen", "Delen") : a.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const b = e.target.closest("[data-act]")?.dataset.act; if (!b) return;
       if (b === "share") return shareAlbum(a);
@@ -143,7 +143,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
       attempt(async () => { await api(b === "leave" ? `/api/sharing/${a.shareId}` : `/api/albums/${a.id}`, { method: "DELETE" }); dialog.close(); await reloadShared(); });
     };
   }
-  const shareAlbum = (a) => share({ id: a.id, naam: a.name, soort: "album" });
+  const shareAlbum = (a) => share({ id: a.id, naam: a.name, soort: "album", van: a.role === "owner" ? null : a.ownerName });
 
   /** Eigen foto's aantikken en samen in een album zetten. */
   async function pick(a) {

@@ -87,8 +87,19 @@ test("mededelingen: alleen wie iets leidt schrijft, en de schrijver ziet wie nog
   await doe("DELETE", `/mededelingen/${alle}`, undefined, sanne, 404); await doe("DELETE", `/mededelingen/${alle}`);
 });
 
+test("dagen dat het bedrijf dicht is, gaan niet van je verlof af", async () => {
+  const vrij = (jaar = 2027, token = tim) => doe("GET", `/vrij?jaar=${jaar}`, undefined, token), dagen = (van: string, tot: string, half = 0) => werkdagen({ van, tot, half }, 2027);
+  assert.deepEqual((await vrij()).feest.filter((f: any) => !f.vrij).map((f: any) => f.naam), ["Goede Vrijdag", "Bevrijdingsdag"]);
+  assert.deepEqual([dagen("2027-03-22", "2027-04-02"), dagen("2027-05-06", "2027-05-06", 1), dagen("2027-12-20", "2027-12-31")], [9, 0, 10]); // tweede paasdag; Hemelvaart; kerst 2027 valt in het weekend
+  const zet = (body: object, token = owner, code = 200) => doe("PUT", "/vrij", { jaar: 2027, niet: [], eigen: [], ...body }, token, code);
+  await zet({}, sanne, 403); await zet({ eigen: [{ dag: "2026-12-31", naam: "x" }] }, owner, 400); await zet({ eigen: [{ dag: "2027-02-30", naam: "x" }] }, owner, 400);
+  assert.deepEqual((await zet({ eigen: [{ dag: "2027-05-07", naam: " Brugdag " }] })).eigen, [{ dag: "2027-05-07", naam: "Brugdag" }]); assert.equal(dagen("2027-05-03", "2027-05-07"), 2, "ook Bevrijdingsdag is nu vrij");
+  assert.deepEqual((await vrij(2028)).eigen, []); await doe("PUT", "/vrij", { jaar: 2028, niet: ["Goede Vrijdag", "Bevrijdingsdag"], eigen: [] }); assert.equal((await vrij()).eigen.length, 1, "een ander jaar blijft staan");
+  await doe("PUT", "/vrij", { jaar: 2027, niet: ["Goede Vrijdag", "Bevrijdingsdag"], eigen: [] });
+});
+
 test("verlof: wie beslist, wat het tegoed doet, en wat collega's zien", async () => {
-  assert.equal(werkdagen({ van: "2026-12-28", tot: "2027-01-05", half: 0 }, 2026), 4); assert.equal(werkdagen({ van: "2026-12-28", tot: "2027-01-05", half: 0 }, 2027), 3);
+  assert.equal(werkdagen({ van: "2026-12-28", tot: "2027-01-05", half: 0 }, 2026), 4); assert.equal(werkdagen({ van: "2026-12-28", tot: "2027-01-05", half: 0 }, 2027), 2, "Nieuwjaarsdag telt niet mee");
   await doe("PUT", "/verlof/tegoed", { wie: timId, jaar: 2027, dagen: 25 }, tim, 403); await doe("PUT", "/verlof/tegoed", { wie: timId, jaar: 2027, dagen: 25 }, sanne); await doe("PUT", "/verlof/tegoed", { wie: evaId, jaar: 2027, dagen: 25 }, sanne, 403);
   const vraag = (van: string, tot: string, token: string, extra = {}, code = 200) => doe("POST", "/verlof", { soort: "verlof", van, tot, ...extra }, token, code);
   await vraag("2027-01-12", "2027-01-11", tim, {}, 400); await vraag("2027-02-30", "2027-03-01", tim, {}, 400); await vraag("2027-01-11", "2027-01-12", tim, { half: true }, 400);

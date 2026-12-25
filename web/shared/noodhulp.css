@@ -1,0 +1,5 @@
+/* Noodhulp (features/noodhulp.js). */
+.noodhulp-vak { margin: 0 0 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.noodhulp-vak h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.noodhulp-vak p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.noodhulp-vak .row { flex-wrap: wrap; }

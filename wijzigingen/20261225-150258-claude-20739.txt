@@ -1,0 +1,2 @@
+Je klant kan een factuur online betalen via je eigen betaaldienst, zoals Mollie. De betaallink staat vanzelf in de mail met je factuur, en een betaalde factuur wordt vanzelf afgevinkt.
+Bij Wie heeft toegang zie je nu ook met welke diensten van buiten je cloud is gekoppeld, en kun je zo'n koppeling intrekken.

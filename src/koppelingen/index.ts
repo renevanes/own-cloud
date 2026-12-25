@@ -45,6 +45,16 @@ export interface Dienst {
   test?: (k: Koppeling) => Promise<string | void>;
   /** Videobellen: het adres voor een nieuwe vergadering. */
   vergaderlink?: (v: Velden) => string;
+  /** Betalen: een link voor één factuur. */
+  betalen?: Betalen;
+}
+export interface Betalen {
+  /** `bedrag` in eurocenten. `eens` blijft gelijk zolang we geen antwoord kregen: zo maakt een herhaling geen tweede link. */
+  maak: (k: Koppeling, b: { bedrag: number; nummer: string; tekst: string; eens: string }) => Promise<{ extern: string | null; adres: string }>;
+  /** Wanneer en hoeveel er betaald is, of null. Zonder `stand` weten we het niet. */
+  stand?: (k: Koppeling, extern: string) => Promise<{ dag: string; bedrag: number } | null>;
+  /** Daarna kan er niet meer met deze link betaald worden. */
+  stop?: (k: Koppeling, extern: string) => Promise<void>;
 }
 
 const diensten = new Map<string, Dienst>();
@@ -78,6 +88,9 @@ export const koppelingenVan = (userId: number, soort?: Soort) => rijenVan(userId
   const d = dienst(r.dienst);
   return d && (!soort || d.soort === soort) ? [{ id: r.id, dienst: d.id, soort: d.soort, naam: r.naam, fout: r.fout, vanMij: r.user_id === userId }] : [];
 });
+
+/** Voor "Wie heeft toegang": alles in deze cloud, ook van diensten die deze versie niet meer kent. */
+export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDER BY gemaakt, id").all() as Rij[]).map((r) => ({ id: r.id, user_id: r.user_id, naam: r.naam, soort: dienst(r.dienst)?.soort ?? null, gedeeld: !!r.gedeeld, werkt: !r.fout }));
 
 // ───────── Gebruiken ─────────
 

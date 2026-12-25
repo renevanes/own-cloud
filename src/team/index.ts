@@ -18,6 +18,7 @@ import { afwezigRoutes, afwezigTussen, teBeslissen } from "./afwezig.js";
 import { akkoordRoutes, openAkkoorden } from "./akkoord.js";
 import { lijstjesRoutes } from "./lijstjes.js";
 import { mededelingRoutes, openMededelingen } from "./mededelingen.js";
+import { vrijeDagenRoutes } from "./vrijedagen.js";
 import { beheerdeGroepen, DEEL, leidt, magBeslissen, mensen, teamDicht } from "./mensen.js";
 
 registreerOnderdeel({ id: DEEL, naam: "Team", uitleg: "Wie er is, verlof, mededelingen en akkoord vragen op een bestand.", voor: ["bedrijf"], icoon: "personen", scherm: true });
@@ -52,5 +53,5 @@ export async function teamRoutes(app: FastifyInstance) {
     const ik = uid(req), er = new Map(mensen().map((m) => [m.id, m.naam]));
     return { items: afwezigTussen(req.query.van, req.query.tot).filter((a) => er.has(a.user_id)).slice(0, 500).map((a) => ({ wie: { id: a.user_id, naam: er.get(a.user_id)! }, van: a.van, tot: a.tot, half: !!a.half, ...(a.user_id === ik || magBeslissen(ik, a.user_id) ? { soort: a.soort } : {}) })) };
   });
-  akkoordRoutes(app); mededelingRoutes(app); afwezigRoutes(app); lijstjesRoutes(app);
+  akkoordRoutes(app); mededelingRoutes(app); afwezigRoutes(app); lijstjesRoutes(app); vrijeDagenRoutes(app);
 }
