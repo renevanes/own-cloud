@@ -6,13 +6,14 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
 export const MENU = {
   meer: { naam: "Meer", regels: [
     { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "personen" },
+    { sec: "uitbreidingen", naam: "Uitbreidingen", sub: "Extra onderdelen aan- of uitzetten", icoon: "pakket", als: ["uitbreidbaar"] },
     { sec: "voorkeuren", naam: "Instellingen", sub: "Meldingen, telefoon en weergave", icoon: "instellingen" },
     { sec: "mijncloud", naam: "Mijn cloud", sub: "Kosten, mensen, servers en back-ups", icoon: "wolk", als: ["eigenaar"] },
     { doe: "dienst", naam: "Mijn dienst", sub: "Klanten, hulpvragen en geld", icoon: "bedrijf", als: ["app", "aanbieder"] },
