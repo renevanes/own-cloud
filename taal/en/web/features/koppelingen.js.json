@@ -1,0 +1,16 @@
+{
+ "Boekhouden": "Bookkeeping",
+ "Videobellen": "Video calls",
+ "Koppelingen": "Connections",
+ "Werkt niet meer": "No longer works",
+ "Van {0}, voor iedereen": "From {0}, for everyone",
+ "Voor iedereen in je cloud": "For everyone in your cloud",
+ "Je hebt nog niets gekoppeld.": "You have not connected anything yet.",
+ "Werk samen met diensten die je al gebruikt. Je sleutels staan versleuteld in je cloud.": "Work with services you already use. Your keys are stored encrypted in your cloud.",
+ "Koppeling toevoegen": "Add connection",
+ "Ongewijzigd": "Unchanged",
+ "Naar de site": "Go to the site",
+ "Iedereen in je cloud mag dit gebruiken": "Everyone in your cloud may use this",
+ "Deze koppeling verwijderen? De sleutel wordt gewist.": "Remove this connection? The key will be erased.",
+ "{0} heeft dit voor iedereen in deze cloud ingesteld.": "{0} set this up for everyone in this cloud."
+}

@@ -17,6 +17,7 @@ import { heeftRecht } from "./rollen/index.js";
 import { indelingVan } from "./indeling.js";
 import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
 import { telefoonKan } from "./security/telefoon.js";
+import { BINNEN, binnenVan } from "./platform/binnen.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
 
 const SESSION_DAYS = 30;
@@ -100,6 +101,7 @@ export function createToken(user: Pick<User, "id" | "sessionGen"> = getUser(OWNE
 /** Geeft het gebruikers-id van een geldig token, of null. */
 export function tokenUser(token: string | undefined): number | null {
   if (!token) return null;
+  if (token.startsWith(BINNEN)) { const id = binnenVan(token); return id !== undefined && getUser(id)?.status === "active" ? id : null; }
   const parts = token.split(".");
   const exp = parts[0];
   let payload: string, sig: string, who: string | null = null;

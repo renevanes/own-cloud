@@ -4,7 +4,7 @@
  * wijziging van leden of delingen `werkBij` aan. Wat iemand rechtstreeks deelde en aangenomen is, blijft daarbuiten.
  */
 import { db } from "../db.js";
-import { haalFotosTerug, type SharedKind } from "../sharing.js";
+import { doetNietMeerMee, type SharedKind } from "../sharing.js";
 import { OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { groep, ledenVan } from "./index.js";
@@ -35,7 +35,7 @@ export function werkBij(kind: string, id: number) {
       const d = wil.get(r.member_id);
       if (!uitGroep(r.id)) { if (d && r.status !== "accepted") weg.run(r.id); else wil.delete(r.member_id); continue; }
       if (d && r.id === `${delingId(d)}:${r.member_id}` && r.role === d.role) { wil.delete(r.member_id); continue; }
-      if (!d) haalFotosTerug(r);
+      if (!d || (kind === "tasklist" && d.role === "read")) doetNietMeerMee(r);
       weg.run(r.id);
     }
     const erbij = db.prepare("INSERT INTO resource_shares (id, kind, resource_id, owner_id, member_id, role, status, created) VALUES (?,?,?,?,?,?,'accepted',?)");

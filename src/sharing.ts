@@ -7,6 +7,7 @@ import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
 import { meld } from "./meldingen/index.js";
+import { uitTeam } from "./taken/team.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { taalVoor } from "./taal/gebruiker.js";
 import { deelMetGroep, delingId, delingVan, delingenVan, groepVanRij, stopDeling, uitGroep, werkBij } from "./groepen/delen.js";
@@ -35,15 +36,23 @@ export function resourceAccess(kind: SharedKind, id: unknown, userId: number, wr
   return !!row && (!write || row.role === "write");
 }
 export const calendarAccessSql = (alias: string) => `(${alias}.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares rs WHERE rs.kind='calendar' AND rs.resource_id=${alias}.calendar_id AND rs.member_id=? AND rs.status='accepted'))`;
-const gedeeld = (kind: SharedKind, write: boolean) => `(SELECT rs.resource_id FROM resource_shares rs WHERE rs.kind='${kind}' AND rs.member_id=? AND rs.status='accepted'${write ? " AND rs.role='write'" : ""})`;
-/** Twee keer dezelfde gebruiker: taken van jezelf, en die in een lijst die met je gedeeld is. `write` = alleen waar je ook mag wijzigen. */
-export const takenAccessSql = (alias: string, write = false) => `(${alias}.user_id = ? OR ${alias}.list_id IN ${gedeeld("tasklist", write)})`;
+const gedeeld = (kind: SharedKind) => `(SELECT rs.resource_id FROM resource_shares rs WHERE rs.kind='${kind}' AND rs.member_id=? AND rs.status='accepted')`;
+const vanAnder = (taak: string, ik: string) => `EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = ${taak}.id AND k.wie <> ${ik})`;
+/**
+ * Twee keer dezelfde gebruiker: taken van jezelf, en die in een lijst die met je gedeeld is. `doen` = alleen wat jij kunt doen: waar je
+ * mag wijzigen, en niet wat een ander op zich nam (src/taken/team.ts).
+ */
+export const takenAccessSql = (alias: string, doen = false) => (doen
+  ? `((${alias}.user_id = ? AND NOT ${vanAnder(alias, `${alias}.user_id`)}) OR ${alias}.id IN (SELECT ts.id FROM resource_shares rs JOIN tasks ts ON ts.list_id = rs.resource_id
+      WHERE rs.kind='tasklist' AND rs.member_id=? AND rs.status='accepted' AND rs.role='write' AND NOT ${vanAnder("ts", "rs.member_id")}))`
+  : `(${alias}.user_id = ? OR ${alias}.list_id IN ${gedeeld("tasklist")})`);
 /** Twee keer dezelfde gebruiker: notities van jezelf en die met je gedeeld zijn (niet uit de prullenbak van de ander). */
-export const notitieAccessSql = (alias: string) => `(${alias}.user_id = ? OR (${alias}.deleted_at IS NULL AND ${alias}.id IN ${gedeeld("note", false)}))`;
+export const notitieAccessSql = (alias: string) => `(${alias}.user_id = ? OR (${alias}.deleted_at IS NULL AND ${alias}.id IN ${gedeeld("note")}))`;
 /** Wie er naast de eigenaar in een gedeelde takenlijst mag schrijven. */
 export const lijstLeden = (lijst: number | null) => (lijst === null ? [] : db.prepare("SELECT member_id FROM resource_shares WHERE kind='tasklist' AND resource_id=? AND status='accepted' AND role='write'").pluck().all(lijst) as number[]);
 /** Het delen stopt omdat het ding zelf verdwijnt. */
 export function stopDelen(kind: SharedKind, id: number) {
+  for (const s of db.prepare("SELECT kind, resource_id, member_id FROM resource_shares WHERE kind=? AND resource_id=?").all(kind, id) as Deling[]) if (kind === "tasklist") uitTeam(id, s.member_id);
   for (const tabel of ["resource_shares", "groep_delingen"]) db.prepare(`DELETE FROM ${tabel} WHERE kind=? AND resource_id=?`).run(kind, id);
 }
 /** Drie keer dezelfde gebruiker: van jezelf, in een album van jezelf, of in een album dat met je gedeeld is. */
@@ -54,8 +63,10 @@ export function accessiblePhoto(id: unknown, userId: number) {
   return !!db.prepare(`SELECT 1 FROM photos p WHERE p.id=? AND ${photoAccessSql("p")}`).get(id, userId, userId, userId);
 }
 
-/** Een gedeeld album stopt voor iemand: de foto's die diegene er zelf in zette, gaan er weer uit (ze blijven in zijn eigen foto's). */
-export function haalFotosTerug(share: { kind: string; resource_id: number; member_id: number }) {
+type Deling = { kind: string; resource_id: number; member_id: number };
+/** Delen stopt voor iemand. Album: de foto's die diegene er zelf in zette, gaan er weer uit (ze blijven in zijn eigen foto's). Takenlijst: hij doet er geen taken meer. */
+export function doetNietMeerMee(share: Deling) {
+  if (share.kind === "tasklist") uitTeam(share.resource_id, share.member_id);
   if (share.kind === "album") db.prepare("DELETE FROM album_photos WHERE album_id=? AND photo_id IN (SELECT id FROM photos WHERE user_id=?)").run(share.resource_id, share.member_id);
 }
 
@@ -65,7 +76,7 @@ export function stopEen(id: string): { kind: string; owner_id: number } | undefi
   if (deling) { stopDeling(deling); return deling; }
   if (uitGroep(id)) return undefined; // één lid eruit halen gaat via de groep
   const row = db.prepare("SELECT * FROM resource_shares WHERE id=?").get(id) as { id: string; kind: string; resource_id: number; owner_id: number; member_id: number } | undefined;
-  if (row) db.transaction(() => { haalFotosTerug(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); werkBij(row.kind, row.resource_id); })();
+  if (row) db.transaction(() => { doetNietMeerMee(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); werkBij(row.kind, row.resource_id); })();
   return row;
 }
 
@@ -131,7 +142,7 @@ export function sharingRoutes(app: FastifyInstance) {
     if (!row || resourceOwner(row.kind, row.resource_id) !== row.owner_id || getUser(row.owner_id)?.status !== "active") return reply.code(404).send({ error: "Uitnodiging bestaat niet meer" });
     db.transaction(() => {
       db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
-      if (!req.body.accept) haalFotosTerug(row);
+      if (!req.body.accept) doetNietMeerMee(row); else if (row.kind === "tasklist" && row.role === "read") uitTeam(row.resource_id, row.member_id);
     })();
     meld(row.owner_id, "delen.antwoord", { vertaald: true, titel: vertaalBericht(taalVoor(row.owner_id), req.body.accept ? `${getUser(row.member_id)?.name ?? "Iemand"} doet mee` : `${getUser(row.member_id)?.name ?? "Iemand"} doet niet mee`, { los: true }), tekst: naamVan(row.kind, row.resource_id), link: "instellingen/delen" });
     return { ok: true };

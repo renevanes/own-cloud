@@ -112,3 +112,11 @@ test("een groep maken wacht tot elke server het kent", async () => {
   const echt = runtime.featureMissing;
   try { (runtime as any).featureMissing = (f: string) => f === "groepen-v1"; ok(await call("POST", "/api/groepen", { naam: "Later", leden: [{ id: 1 }] }), 409); } finally { (runtime as any).featureMissing = echt; }
 });
+
+test("in de lijst van een groep doen alleen leden een taak, en wie eruit gaat doet hem niet meer", async () => {
+  const [bo, boToken] = await add("Bo"), r = ok(await call("POST", "/api/groepen", { naam: "Klus", leden: [{ id: 1, beheer: true }, { id: bo }], delen: ["tasklist"] })), lijst = r.groepen.find((g: any) => g.id === r.id).delen.tasklist;
+  ok(await call("POST", "/api/taken", { titel: "Verven", lijst, voor: r.id }), 400);
+  const taak = ok(await call("POST", "/api/taken", { titel: "Verven", lijst, voor: bo })).id, voor = async () => ok(await call("GET", `/api/taken/${taak}`)).voor?.id ?? null;
+  assert.equal(await voor(), bo); ok(await call("GET", `/api/taken/${taak}`, undefined, boToken));
+  ok(await call("PATCH", `/api/groepen/${r.id}`, { leden: [{ id: 1, beheer: true }] })); assert.equal(await voor(), null);
+});
