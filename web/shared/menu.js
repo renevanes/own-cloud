@@ -14,6 +14,7 @@ export const MENU = {
   meer: { naam: "Meer", regels: [
     { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "personen" },
     { sec: "uitbreidingen", naam: "Uitbreidingen", sub: "Extra onderdelen aan- of uitzetten", icoon: "pakket", als: ["uitbreidbaar"] },
+    { sec: "zekerheid", naam: "Waar alles staat", sub: "Je gegevens, en wat er bij een storing gebeurt", icoon: "kaart" },
     { sec: "voorkeuren", naam: "Instellingen", sub: "Meldingen, telefoon en weergave", icoon: "instellingen" },
     { sec: "mijncloud", naam: "Mijn cloud", sub: "Kosten, mensen, servers en back-ups", icoon: "wolk", als: ["eigenaar"] },
     { doe: "dienst", naam: "Mijn dienst", sub: "Klanten, hulpvragen en geld", icoon: "bedrijf", als: ["app", "aanbieder"] },
@@ -84,6 +85,7 @@ export const MENU = {
   ] },
   onderhoud: { naam: "Back-ups en updates", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
+    { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "bewaar" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, laten slapen en sleutels doe je op je telefoon", icoon: "telefoon", als: ["browser"], ook: true },

@@ -18,6 +18,9 @@ export function setClusterService(s: ClusterService) {
   svc = s;
 }
 
+/** Voor onderdelen die alleen willen weten waar de cloud draait (src/zekerheid). */
+export const clusterService = () => svc;
+
 const ALLOWED: JobType[] = ["spawn", "move", "remove", "sleep", "drill", "snapshot"];
 
 export function clusterRoutes(app: FastifyInstance) {
