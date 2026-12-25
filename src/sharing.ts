@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
-import { findLogin, getUser, listUsers } from "./users.js";
+import { OWNER_ID, findLogin, getUser, listUsers } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
@@ -102,7 +102,7 @@ const naamVan = (kind: SharedKind, id: number) => naam(kind, id) ?? "";
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Met wie je kunt delen: iedereen met een actief account in deze cloud, behalve jijzelf. */
-  const gastenVan = (me: number) => (db.prepare("SELECT g.user_id AS id, u.name, g.email AS address FROM gasten g JOIN users u ON u.id = g.user_id AND u.status IN ('invited','active') WHERE (? = 1 OR g.door = ?) AND (g.tot IS NULL OR g.tot > ?) ORDER BY u.name COLLATE NOCASE").all(me, me, Date.now()) as { id: number; name: string; address: string }[]).map((g) => ({ ...g, gast: true as const }));
+  const gastenVan = (me: number) => (db.prepare(`SELECT g.user_id AS id, u.name, g.email AS address FROM gasten g JOIN users u ON u.id = g.user_id AND u.status IN ('invited','active') WHERE (? = ${OWNER_ID} OR g.door = ?) AND (g.tot IS NULL OR g.tot > ?) ORDER BY u.name COLLATE NOCASE`).all(me, me, Date.now()) as { id: number; name: string; address: string }[]).map((g) => ({ ...g, gast: true as const }));
   app.get("/api/sharing/people", async (req) => [
     ...listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })),
     ...(regels.gasten.magUitnodigen(uid(req)) ? gastenVan(uid(req)) : []),

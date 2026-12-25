@@ -37,6 +37,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, uitbreidbaar: () => !!me()?.uitbreidbaar, browser: () => !phone,
     groep: () => !!me()?.groepen?.length,
     vertrek: () => !!me()?.vertrek,
+    gevraagd: () => !!me()?.eigenaarGevraagd,
     regels: () => !!me()?.regels,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };

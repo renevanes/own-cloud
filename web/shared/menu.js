@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), vertrek (gevraagd om over te dragen), regels (er geldt een regel voor je), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), vertrek (gevraagd om over te dragen), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -34,6 +34,7 @@ export const MENU = {
     { sec: "mijnlog", naam: "Voor jou geregeld", sub: "Je rol, groepen en wat met je gedeeld is", icoon: "klok", als: ["lid"] },
     { sec: "afspraken", naam: "Regels voor jou", sub: "Wat je cloud of groep voor je regelt", icoon: "beveiligd", als: ["lid", "regels"], ook: true },
     { sec: "vertrek", naam: "Je account overdragen", sub: "Wat er naar een ander gaat als je weggaat", icoon: "wissel", als: ["lid", "vertrek"] },
+    { sec: "eigenaar", naam: "Eigenaar worden", sub: "Je bent gevraagd de cloud over te nemen", icoon: "wissel", als: ["lid", "gevraagd"], ook: true },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd", als: ["lid", "logboek"], ook: true },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
@@ -89,6 +90,7 @@ export const MENU = {
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "sleutel" },
+    { sec: "eigenaar", naam: "Nieuwe eigenaar", sub: "De hele cloud aan iemand overdragen", icoon: "wissel" },
     { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
   ] },
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [

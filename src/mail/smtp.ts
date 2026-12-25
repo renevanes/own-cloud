@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { SMTPServer } from "smtp-server";
 import { config } from "../config.js";
 import { deliverInbound, withEnvelope } from "./inbound.js";
-import { recipientUser, wegwerpadres } from "../users.js";
+import { OWNER_ID, recipientUser, wegwerpadres } from "../users.js";
 import { onsDomein } from "../domeinen/index.js";
 import { mailOutOpen } from "./slot.js";
 import { runtime } from "../cluster/runtime.js";
@@ -68,7 +68,7 @@ export function startSmtpServer() {
         const releases: ReturnType<typeof reserveSpace>[] = [];
         let tmp: string | undefined;
         try {
-          const users = new Set(session.envelope.rcptTo.map((r) => recipientUser(r.address) ?? 1));
+          const users = new Set(session.envelope.rcptTo.map((r) => recipientUser(r.address) ?? OWNER_ID));
           for (const id of users) releases.push(reserveSpace(id, 0));
           tmp = fs.mkdtempSync(path.join(config.dataDir, ".smtp-"));
           const file = path.join(tmp, "incoming.eml");

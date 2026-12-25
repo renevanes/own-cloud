@@ -5,6 +5,7 @@
 import { meetMee } from "./cijfers/index.js";
 import { heeftRegels } from "./beleid/index.js";
 import { groepenVan } from "./groepen/index.js";
+import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
 import { regels } from "./inlogregels.js";
 
@@ -14,5 +15,6 @@ export const overMij = (id: number, persoon: number) => ({
   cijfers: meetMee(id),
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
   ...(vertrekGevraagd(id) ? { vertrek: true } : {}),
+  ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),
   ...(heeftRegels(id) ? { regels: true } : {}),
 });

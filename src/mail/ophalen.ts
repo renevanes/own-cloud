@@ -6,6 +6,7 @@ import { applyRules } from "./regels.js";
 import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
+import { OWNER_ID } from "../users.js";
 
 /**
  * Mail uit een ander postvak kopiëren (eenrichtings, via IMAP). Gedeeld door de Gmail-koppeling (src/gmail/sync.ts) en
@@ -93,7 +94,7 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     if (!box) throw new Error(`Kon '${o.path}' niet openen`);
     const uidValidity = String(box.uidValidity);
     let state: BoxState;
-    if (o.state && o.state.uidValidity === uidValidity && (o.state.into ?? 1) === (o.into ?? 1)) {
+    if (o.state && o.state.uidValidity === uidValidity && (o.state.into ?? OWNER_ID) === (o.into ?? OWNER_ID)) {
       state = { ...o.state, lowUid: o.state.lowUid ?? 1 };
       // Een andere periode gekozen: het archief opnieuw langs. Wat er al staat, wordt overgeslagen.
       if ((state.since ?? null) !== o.since) state = { ...state, since: o.since, lowUid: state.lastUid + 1 };
@@ -140,7 +141,7 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
   const head = uids.slice(0, BATCH);
   const info = new Map<number, { size: number; here?: number; zonderId?: boolean }>();
   const find = db.prepare("SELECT id FROM messages WHERE message_id = ? AND user_id = ?").pluck();
-  const into = o.into ?? 1;
+  const into = o.into ?? OWNER_ID;
   const staatEr = (id: string) => {
     const known = find.get(id, into) as number | undefined;
     // Alleen bij het archief: nieuwe mail die je ook op je eigen adres kreeg, blijft daar gewoon staan.
@@ -215,7 +216,7 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
 
 /** Gelezen en ster overnemen voor berichten die hier al staan. Alleen in het postvak waar deze kopie in komt. */
 async function copyFlags(client: ImapFlow, o: PullOptions, state: BoxState, modseq: string | null, exists: number) {
-  const box = Number(o.into ?? 1);
+  const box = Number(o.into ?? OWNER_ID);
   if (modseq) {
     if (!state.modseq || state.modseq === modseq || state.lastUid <= 0) return;
     const upd = db.prepare(`UPDATE messages SET is_read = ?, is_starred = ? WHERE message_id = ? AND user_id = ${box} AND (is_read != ? OR is_starred != ?)`);

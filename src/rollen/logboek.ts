@@ -97,7 +97,7 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
@@ -107,7 +107,7 @@ export const HEET: Record<string, string> = {
   "persoon-bij": "Persoon toegevoegd", "persoon-uit": "Persoon uitgeschakeld", "persoon-aan": "Persoon weer aangezet", "persoon-weg": "Persoon verwijderd", rol: "Rol gewijzigd", "wachtwoord-nieuw": "Nieuw wachtwoord gegeven",
   "postvak-bij": "Postvak gemaakt", "postvak-leden": "Leden van postvak gewijzigd", "postvak-weg": "Postvak verwijderd", "groep-bij": "Groep gemaakt", "groep-leden": "Leden van groep gewijzigd", "groep-weg": "Groep verwijderd",
   "domein-bij": "Domein toegevoegd", "domein-weg": "Domein weggehaald", "adres-bij": "Adres toegevoegd", "adres-weg": "Adres weggehaald", regel: "Regel gewijzigd", "dienst-regels": "Regels van de aanbieder gewijzigd",
-  "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
+  "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
   "gast-bij": "Gast uitgenodigd", "gast-weg": "Gast weggehaald", deelt: "Gedeeld", "doet-mee": "Uitnodiging aangenomen", "deelt-niet": "Delen gestopt", "link-bij": "Link gemaakt", "link-weg": "Link ingetrokken", ingetrokken: "Toegang ingetrokken",
   "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
   "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",

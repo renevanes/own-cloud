@@ -13,6 +13,7 @@ import { storeRawMessage } from "../mail/store.js";
 import { config } from "../config.js";
 import { importVCards } from "../dav.js";
 import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
+import { OWNER_ID } from "../users.js";
 
 export interface ImportProgress {
   phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "foto's" | "klaar";
@@ -34,7 +35,7 @@ export function newProgress(): ImportProgress {
   return { phase: "uitpakken", mail: { done: 0, added: 0, skipped: 0, failed: 0 }, calendar: { calendars: 0, added: 0, updated: 0 }, photos: { done: 0, added: 0, duplicates: 0, failed: 0 }, log: [], mislukt: [] };
 }
 
-export function importCalendarText(name: string, text: string, userId = 1, preserveAfter?: number) {
+export function importCalendarText(name: string, text: string, userId = OWNER_ID, preserveAfter?: number) {
   const clean = name.replace(/\.ics$/i, "").replace(/@.*$/, "") || "Geïmporteerd";
   let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(clean, userId) as { id: number } | undefined;
   if (!cal) {
@@ -115,7 +116,7 @@ async function elk(f: Bron, doe: (entry: yauzl.Entry, zip: yauzl.ZipFile) => Pro
  * Lukt één bestand niet, dan gaat de rest door en staat het met naam in `mislukt`. Is de schijf vol, dan stopt het hier en gaat
  * het later verder; wat er al staat wordt herkend.
  */
-export async function processTakeout(files: Bron[], workDir: string, p: ImportProgress, onUpdate: () => void, userId = 1, opts: { preserveAfter?: number; cancelled?: () => boolean } = {}) {
+export async function processTakeout(files: Bron[], workDir: string, p: ImportProgress, onUpdate: () => void, userId = OWNER_ID, opts: { preserveAfter?: number; cancelled?: () => boolean } = {}) {
   const staging = path.join(workDir, `staging-${Date.now()}`);
   fs.mkdirSync(staging, { recursive: true });
   let gekeken = 0, gestopt = false;

@@ -8,6 +8,7 @@ import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
 import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
+import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
@@ -30,6 +31,7 @@ function alles(userId: number): Ding[] {
   }
   if (userId === OWNER_ID && gebruikOpen()) uit.push({ id: "cloud:gebruik", soort: "cloud", titel: "Kies waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", naar: "gebruik", weg: true });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
+  if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
   const over = openPunten(userId);

@@ -29,6 +29,7 @@ import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
 import { domeinRoutes } from "./domeinen/routes.js";
 import { vertrekRoutes } from "./vertrek/overdracht.js";
+import { eigenaarRoutes } from "./eigenaar/index.js";
 import { gebruikscijferRoutes } from "./cijfers/index.js";
 import { groepRoutes } from "./groepen/routes.js";
 import { gebruikRoutes } from "./gebruik/index.js";
@@ -145,6 +146,7 @@ import { weekRonde, weekRoutes } from "./werk/week.js";
 import { boekhoudRoutes, drainBoekhouden } from "./boekhouden/index.js";
 import { overzetRoutes } from "./inkoop/overzetten.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
+import { OWNER_ID, verversEigenaar } from "./users.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -174,6 +176,10 @@ export async function buildApp() {
   });
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 20 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
+  // Wie de eigenaar is kan op een andere server zijn veranderd (src/eigenaar).
+  app.addHook("onRequest", async () => verversEigenaar());
+  const eigenaarTimer = setInterval(() => { try { verversEigenaar(); } catch { /* database even dicht */ } }, 5_000);
+  eigenaarTimer.unref(); app.addHook("onClose", async () => { clearInterval(eigenaarTimer); });
   installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
@@ -264,6 +270,7 @@ export async function buildApp() {
   await app.register(async (s) => groepRoutes(s));
   await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => vertrekRoutes(s));
+  await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
@@ -351,7 +358,7 @@ export async function buildApp() {
   const aanmeldTimer = setInterval(() => void houdAangemeld().catch((e) => console.error("aanmeldingen:", (e as Error).message)), 3600_000);
   boekhoudTimer.unref(); aanmeldTimer.unref(); app.addHook("onClose", async () => { clearInterval(boekhoudTimer); clearInterval(aanmeldTimer); });
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
-  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(1)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
+  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(OWNER_ID)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });

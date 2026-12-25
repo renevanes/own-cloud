@@ -8,6 +8,7 @@ import { importIcs } from "../calendar/ics.js";
 import { leesLokaal } from "../blobs.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
+import { OWNER_ID } from "../users.js";
 
 /**
  * Gmail-koppeling.
@@ -183,7 +184,7 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
   const saved = json<ImapState | null>("gmail_imap_state", null);
   await pullBox(client, {
     path: scope.label || all.path,
-    into: gmailConfig().postvak ?? 1,
+    into: gmailConfig().postvak ?? OWNER_ID,
     from: Number(getSetting("gmail_postvak_was")) || undefined,
     state: saved && (saved.label ?? "") === scope.label ? saved : null,
     save: (s) => setSetting("gmail_imap_state", JSON.stringify({ ...s, label: scope.label })),
@@ -222,7 +223,7 @@ async function pushMail(client: ImapFlow, cfg: ReturnType<typeof gmailConfig>, s
   }
   // Ontvangen mail (ook als je hem al gearchiveerd hebt), en desgewenst je verzonden mail.
   const folders = cfg.copySent ? ["inbox", "archive", "sent"] : ["inbox", "archive"];
-  const q = db.prepare(`SELECT id, message_id, raw_path, date, is_read, is_starred FROM messages WHERE id > ? AND user_id = 1 AND folder IN (${folders.map(() => "?").join(",")}) ORDER BY id LIMIT 25`);
+  const q = db.prepare(`SELECT id, message_id, raw_path, date, is_read, is_starred FROM messages WHERE id > ? AND user_id = ${OWNER_ID} AND folder IN (${folders.map(() => "?").join(",")}) ORDER BY id LIMIT 25`);
   for (;;) {
     const rows = q.all(last, ...folders) as { id: number; message_id: string | null; raw_path: string | null; date: number; is_read: number; is_starred: number }[];
     if (!rows.length) break;
@@ -286,8 +287,8 @@ async function syncCalendars(cfg: ReturnType<typeof gmailConfig>, status: GmailS
       const text = await res.text();
       if (!text.includes("BEGIN:VCALENDAR")) throw new Error("dit is geen agenda (iCal)");
       let id = ids[c.name];
-      if (!id || !db.prepare("SELECT 1 FROM calendars WHERE id = ? AND user_id = 1").get(id)) {
-        id = Number(db.prepare("INSERT INTO calendars (name, color) VALUES (?, ?)").run(CAL_PREFIX + c.name, "#2f6f8f").lastInsertRowid);
+      if (!id || !db.prepare("SELECT 1 FROM calendars WHERE id = ? AND user_id = ?").get(id, OWNER_ID)) {
+        id = Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(CAL_PREFIX + c.name, "#2f6f8f", OWNER_ID).lastInsertRowid);
         ids[c.name] = id;
         setSetting("gmail_cal_ids", JSON.stringify(ids));
       }

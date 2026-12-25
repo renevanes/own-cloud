@@ -1,7 +1,7 @@
 /**
  * Gebruikers van deze cloud (gezin en extra gebruikers).
  *
- * De eigenaar is altijd gebruiker 1 en staat níet in de tabel users: zijn wachtwoord en adres staan zoals altijd in
+ * De eigenaar (OWNER_ID, meestal gebruiker 1; zie src/eigenaar) staat níet in de tabel users: zijn wachtwoord en adres staan zoals altijd in
  * settings (password_hash, mail_from). Daardoor werkt een bestaande cloud na het bijwerken precies als voorheen.
  * Extra gebruikers (id 2, 3, …) staan in users. Verwijderde gebruikers blijven als lege rij staan (status 'removed'),
  * zodat een id nooit opnieuw wordt uitgedeeld en oude sessies nooit bij een nieuwe gebruiker terechtkomen.
@@ -17,7 +17,14 @@ import { ownAddress } from "./mail/send.js";
 import { wisAangemeld } from "./vertrek/index.js";
 import { runtime } from "./cluster/runtime.js";
 
-export const OWNER_ID = 1;
+/**
+ * Wie de eigenaar is. Verandert alleen als de cloud wordt overgedragen (src/eigenaar): gebruik hem altijd op het moment zelf en bewaar
+ * hem niet bij het laden, en schrijf nooit een losse 1.
+ */
+export let OWNER_ID = 1;
+/** Leest wie de eigenaar is; ook op de andere servers, die het via de kopie van de database horen. */
+export function verversEigenaar() { OWNER_ID = Number(getSetting("owner_id")) || 1; }
+try { verversEigenaar(); } catch { /* nog geen database: dan bij het eerste verzoek */ }
 
 export type UserStatus = "invited" | "active" | "disabled" | "removed";
 

@@ -102,6 +102,7 @@ export function createToegang({ api, esc, me, section }) {
       case "nabestaande-vraagt": return `${a} vraagt toegang als nabestaande van ${b}`;
       case "keuken-bij": return `${a} koppelde een keukenscherm aan ${b}`;
       case "nabestaande-binnen": return `${a} opende als nabestaande de gegevens van ${b}`;
+      case "eigenaar-vraag": return `${a} vroeg ${b} om de cloud over te nemen`;
       case "eigenaar": return `${a} droeg de cloud over aan ${b}`;
       case "logboek-mee": return `${a} sloeg het logboek op als lijst`;
       case "weg": return `${a} verwijderde ${w}`;
