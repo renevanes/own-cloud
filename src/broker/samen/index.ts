@@ -33,7 +33,7 @@ export async function samenDoen(ctx: Ctx, o: OrderRow, b: Record<string, unknown
   ]);
   if (b.doe === "klus-betaal") return { checkoutUrl: await kl.betaal(ctx, mijn()) };
   const f = doen.get(b.doe);
-  if (!f) throw new UserError(400, "Dit kan je aanbieder nog niet");
+  if (typeof f !== "function") throw new UserError(400, "Dit kan je aanbieder nog niet");
   await f();
   return beeld(ctx, o);
 }
