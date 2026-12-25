@@ -44,7 +44,9 @@ kluis ook zonder deze software openen.
   je beschermd. Tegen iemand die de server heeft overgenomen én de pagina aanpast voordat jij de kluis opent, niet: gebruik
   bij twijfel de app.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
-- Zoeken in alles, delen, offline bewaren en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in
+- **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
+  kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.
+- Zoeken in alles, delen en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in
   Bestanden stond, blijft leesbaar in oude back-ups totdat die verlopen.
 
 Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails vereisen
