@@ -1,0 +1,18 @@
+{
+ "Seintjes": "Signals",
+ "Gestopt: het adres antwoordde niet meer": "Stopped: the address no longer answered",
+ "Lukt nu niet: {0}": "Not working now: {0}",
+ "Er zijn nog geen seintjes ingesteld.": "No signals have been set up yet.",
+ "Een ander programma hoort het meteen als er iets verandert. Het hoort alleen wát er veranderde; om het te lezen heeft het een sleutel nodig.": "Another program hears about it as soon as something changes. It only hears what changed; to read it, it needs a key.",
+ "Seintje toevoegen": "Add signal",
+ "Adres dat het programma je geeft": "Address the program gives you",
+ "Als er iets verandert bij": "When something changes in",
+ "Proberen en opslaan": "Try and save",
+ "Kies waarvoor het programma een seintje krijgt.": "Choose what the program should hear about.",
+ "Het seintje werkt": "The signal works",
+ "Vraagt het programma om een geheim? Daarmee controleert het dat een seintje echt van jouw cloud komt. Hierna is het niet meer te zien.": "Does the program ask for a secret? It uses this to check that a signal really comes from your cloud. You won't be able to see it again.",
+ "Laatst gelukt op {0}.": "Last succeeded on {0}.",
+ "Er wachten nog {0} seintjes.": "{0} signals are still waiting.",
+ "Dit seintje verwijderen?": "Delete this signal?",
+ "Het seintje staat weer aan.": "The signal is on again."
+}
