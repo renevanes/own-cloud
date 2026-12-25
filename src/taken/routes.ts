@@ -1,9 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
+import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { blocked, checkZone, complete, fail, formatDay, parseDay, REPEATS, TRASH_DAYS, type Repeat, type TaskRow } from "./store.js";
+import { mensenIn, metTeam, STANDEN, teamKlaar, teamRoutes, zetTeam, type Stand } from "./team.js";
 
 const MAX_TASKS = 20_000, MAX_NOTES = 10_000, MAX_LISTS = 100, MAX_TIME = 7_258_118_400_000;
 const orNull = (schema: unknown) => ({ anyOf: [schema, { type: "null" }] });
@@ -32,8 +34,8 @@ function setup(app: FastifyInstance) {
 
 export const taskView = (t: TaskRow) => ({ id: t.id, titel: t.title, notitie: t.note, lijst: t.list_id, datum: t.due, herinnering: t.remind_at, herhaal: t.repeat, klaar: t.done_at, gewijzigd: t.updated });
 
-type TaskBody = { titel?: string; notitie?: string; lijst?: number | null; datum?: string | null; herinnering?: number | null; herhaal?: Repeat; tz?: string };
-const taskBody = { titel: string(500), notitie: string(20_000), lijst: orNull(integer(1)), datum: orNull(day), herinnering: orNull(integer(1, MAX_TIME)), herhaal: { enum: REPEATS }, tz: string(100) };
+type TaskBody = { titel?: string; notitie?: string; lijst?: number | null; datum?: string | null; herinnering?: number | null; herhaal?: Repeat; tz?: string; voor?: number | null; stand?: Stand };
+const taskBody = { titel: string(500), notitie: string(20_000), lijst: orNull(integer(1)), datum: orNull(day), herinnering: orNull(integer(1, MAX_TIME)), herhaal: { enum: REPEATS }, tz: string(100), voor: { ...integer(1), type: ["integer", "null"] }, stand: { enum: STANDEN } };
 
 export function takenRoutes(app: FastifyInstance) {
   setup(app);
@@ -51,6 +53,9 @@ export function takenRoutes(app: FastifyInstance) {
     if (mag === "eigenaar" && l.user_id !== uid(req)) throw fail(403, "Alleen de eigenaar kan deze lijst wijzigen");
     return l;
   };
+
+  const compleet = (t: TaskRow) => metTeam([taskView(t)])[0];
+  teamRoutes(app, own);
 
   /** Vult aan wat er niet in staat en controleert het geheel. */
   function merged(req: FastifyRequest, b: TaskBody, old?: TaskRow) {
@@ -77,7 +82,8 @@ export function takenRoutes(app: FastifyInstance) {
       ORDER BY user_id != ?, name COLLATE NOCASE, id`).all(me, me, me) as { id: number; name: string; ownerId: number }[];
     // eigenaar = de naam van wie de lijst is, als dat een ander is. Eerst je eigen lijsten.
     return [{ id: null, naam: "Mijn taken", open: count.get(me, null) }, ...withSharing("tasklist", lists, me).map((l) => ({ id: l.id, naam: l.name, open: count.get(l.ownerId, l.id),
-      gedeeld: l.shared, eigenaar: l.ownerName, schrijven: resourceAccess("tasklist", l.id, me, true), deling: l.shareId }))];
+      gedeeld: l.shared, eigenaar: l.ownerName, schrijven: resourceAccess("tasklist", l.id, me, true), deling: l.shareId,
+      mensen: l.shared || l.shareId ? mensenIn(l.id, l.ownerId).map((id) => ({ id, naam: getUser(id)?.name ?? "" })) : [] }))];
   });
   app.post<{ Body: { naam: string } }>("/api/taken/lijsten", { schema: { body: object({ naam: string(100) }, ["naam"]) } }, async (req) => {
     const naam = title(req.body.naam);
@@ -102,49 +108,63 @@ export function takenRoutes(app: FastifyInstance) {
 
   /**
    * Eén bladzijde taken. lijst = nummer of "geen" (Mijn taken); tot = met een datum tot en met die dag; klaar = wat af is.
+   * voor = "mij" (staat op jouw naam) of "anderen" (wat jij uitdeelde of in jouw lijst op naam van een ander staat).
    * Wat je alleen mag bekijken, staat alleen in de lijst zelf: in de overzichten staat wat jij kunt doen.
    */
-  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; vanaf?: number; aantal?: number } }>("/api/taken", {
-    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), ...page }) },
+  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number } }>("/api/taken", {
+    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, ...page }) },
   }, async (req) => {
-    const q = req.query, where = [takenAccessSql("t", !q.lijst), "deleted_at IS NULL", q.klaar ? "done_at IS NOT NULL" : "done_at IS NULL"], params: unknown[] = [uid(req), uid(req)];
+    const q = req.query, where = [takenAccessSql("t", !q.lijst && q.voor !== "anderen"), "deleted_at IS NULL", q.klaar ? "done_at IS NOT NULL" : "done_at IS NULL"], params: unknown[] = [uid(req), uid(req)];
     if (q.lijst === "geen") where.push("list_id IS NULL");
     else if (q.lijst) { where.push("list_id = ?"); params.push(list(req, q.lijst).id); }
+    if (q.voor === "mij") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie = ?)"); params.push(uid(req)); }
+    if (q.voor === "anderen") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie <> ? AND (k.door = ? OR t.user_id = ?))"); params.push(uid(req), uid(req), uid(req)); }
     if (q.van) { where.push("due >= ?"); params.push(q.van); }
     if (q.tot) { where.push("due <= ?"); params.push(q.tot); }
     if (q.q?.trim()) { where.push("(title LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')"); params.push(like(q.q), like(q.q)); }
     const sql = `FROM tasks t WHERE ${where.join(" AND ")}`;
     const rows = db.prepare(`SELECT * ${sql} ORDER BY ${q.klaar ? "done_at DESC, id DESC" : "due IS NULL, due, remind_at IS NULL, remind_at, id"} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as TaskRow[];
-    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, items: rows.map(taskView) };
+    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, items: metTeam(rows.map(taskView)) };
   });
 
   /** Voor de telefoon: open herinneringen van het afgelopen etmaal en de komende maand. De telefoon zet zelf de wekker. */
   app.get("/api/taken/herinneringen", async (req) => (db.prepare(`SELECT id, title, due, remind_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND remind_at BETWEEN ? AND ? AND done_at IS NULL AND deleted_at IS NULL
     ORDER BY remind_at, id LIMIT 200`).all(uid(req), uid(req), Date.now() - DAY, Date.now() + 31 * DAY) as TaskRow[]).map((t) => ({ id: t.id, titel: t.title, datum: t.due, herinnering: t.remind_at })));
 
-  app.get<{ Params: { id: string } }>("/api/taken/:id", async (req) => taskView(own(req, req.params.id)));
+  app.get<{ Params: { id: string } }>("/api/taken/:id", async (req) => compleet(own(req, req.params.id)));
   app.post<{ Body: TaskBody }>("/api/taken", { schema: { body: object(taskBody, ["titel"]) } }, async (req) => {
     const n = merged(req, req.body), now = Date.now();
-    const r = db.prepare(`INSERT INTO tasks (user_id, list_id, title, note, due, remind_at, repeat, repeat_day, tz, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(n.user_id, n.list_id, n.title, n.note, n.due, n.remind_at, n.repeat, n.repeat_day, n.tz, now, now);
-    return taskView(own(req, r.lastInsertRowid));
+    // Kan `voor` niet, dan komt de taak er ook niet.
+    return db.transaction(() => {
+      const r = db.prepare(`INSERT INTO tasks (user_id, list_id, title, note, due, remind_at, repeat, repeat_day, tz, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(n.user_id, n.list_id, n.title, n.note, n.due, n.remind_at, n.repeat, n.repeat_day, n.tz, now, now);
+      const t = own(req, r.lastInsertRowid);
+      zetTeam(uid(req), t, req.body);
+      return compleet(t);
+    })();
   });
   app.patch<{ Params: { id: string }; Body: TaskBody }>("/api/taken/:id", { schema: { body: object(taskBody) } }, async (req) => {
     const t = own(req, req.params.id, true), n = merged(req, req.body, t);
-    // Naar een lijst van een ander, of eruit: eerst los van de oude lijst, zodat ook die bij iedereen ververst (src/stand.ts).
-    if (n.user_id !== t.user_id) db.prepare("UPDATE tasks SET list_id = NULL WHERE id = ?").run(t.id);
-    db.prepare("UPDATE tasks SET user_id=@user_id, list_id=@list_id, title=@title, note=@note, due=@due, remind_at=@remind_at, reminded_at=@reminded_at, repeat=@repeat, repeat_day=@repeat_day, tz=@tz, updated=@updated WHERE id=@id")
-      .run({ ...n, updated: Date.now(), id: t.id });
-    return taskView(own(req, t.id));
+    return db.transaction(() => {
+      // Naar een lijst van een ander, of eruit: eerst los van de oude lijst, zodat ook die bij iedereen ververst (src/stand.ts).
+      if (n.user_id !== t.user_id) db.prepare("UPDATE tasks SET list_id = NULL WHERE id = ?").run(t.id);
+      db.prepare("UPDATE tasks SET user_id=@user_id, list_id=@list_id, title=@title, note=@note, due=@due, remind_at=@remind_at, reminded_at=@reminded_at, repeat=@repeat, repeat_day=@repeat_day, tz=@tz, updated=@updated WHERE id=@id")
+        .run({ ...n, updated: Date.now(), id: t.id });
+      const nu = own(req, t.id);
+      zetTeam(uid(req), nu, req.body);
+      return compleet(nu);
+    })();
   });
   /** Afvinken, of weer openzetten. Twee keer afvinken doet niets extra's: `datum` is de keer die je afvinkt. */
   app.post<{ Params: { id: string }; Body: { klaar: boolean; datum?: string | null } }>("/api/taken/:id/klaar", {
     schema: { body: object({ klaar: boolean, datum: orNull(day) }, ["klaar"]) },
   }, async (req) => {
     const t = own(req, req.params.id, true);
-    if (!req.body.klaar) { db.prepare("UPDATE tasks SET done_at = NULL, updated = ? WHERE id = ?").run(Date.now(), t.id); return taskView(own(req, t.id)); }
-    if (t.done_at || t.deleted_at || (req.body.datum !== undefined && req.body.datum !== t.due)) return taskView(t);
-    return taskView(complete(t));
+    if (!req.body.klaar) { db.prepare("UPDATE tasks SET done_at = NULL, updated = ? WHERE id = ?").run(Date.now(), t.id); return compleet(own(req, t.id)); }
+    if (t.done_at || t.deleted_at || (req.body.datum !== undefined && req.body.datum !== t.due)) return compleet(t);
+    const nu = complete(t);
+    teamKlaar(uid(req), nu);
+    return compleet(nu);
   });
   app.delete<{ Params: { id: string } }>("/api/taken/:id", async (req) => {
     db.prepare("UPDATE tasks SET deleted_at = COALESCE(deleted_at, ?) WHERE id = ?").run(Date.now(), own(req, req.params.id, true).id);
@@ -153,7 +173,7 @@ export function takenRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>("/api/taken/:id/terugzetten", async (req) => {
     const t = own(req, req.params.id, true);
     db.prepare("UPDATE tasks SET deleted_at = NULL WHERE id = ?").run(t.id);
-    return taskView(own(req, t.id));
+    return compleet(own(req, t.id));
   });
 }
 
