@@ -1,0 +1,15 @@
+{
+ "Een gesprek voor jou": "A conversation for you",
+ "Iemand zet jouw naam bij een gesprek in een gedeeld postvak.": "Someone assigns you a conversation in a shared mailbox.",
+ "Notitie bij gedeelde mail": "Note on shared mail",
+ "Bij een gesprek dat jij op je nam of waar je zelf een notitie bij schreef.": "On a conversation assigned to you or on which you wrote a note yourself.",
+ "Dit bericht bestaat niet meer": "This message no longer exists",
+ "Dit kan alleen in een postvak dat je met anderen deelt": "This is only possible in a mailbox you share with others",
+ "Je servers worden nog bijgewerkt. Mail verdelen kan daarna.": "Your servers are still being updated. You can divide mail after that.",
+ "Kies iemand die in dit postvak mag": "Choose someone who has access to this mailbox",
+ "{0} heeft mail voor je": "{0} has mail for you",
+ "Schrijf eerst een notitie": "Write a note first",
+ "Er staan te veel notities bij dit gesprek. Haal er eerst een paar weg.": "This conversation has too many notes. Remove a few first.",
+ "{0} schreef een notitie bij mail": "{0} wrote a note on an email",
+ "Deze notitie is er niet meer, of is niet van jou": "This note no longer exists, or isn't yours"
+}

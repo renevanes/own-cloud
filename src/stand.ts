@@ -20,7 +20,7 @@ const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deel
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
-  ["postvak_leden", "'mail'", EIGENAAR],
+  ["postvak_leden", "'mail'", EIGENAAR], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["agenda_volgen", "'agenda'", EIGENAAR],
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],

@@ -24,3 +24,17 @@
   .bord-kolom { padding: 0; background: none; }
   .bord-kaart > .icoonknop { width: 44px; }
 }
+
+/* Gedeelde post verdelen (web/features/postteam.js). */
+#teamKeuze { flex-wrap: nowrap; margin: 0; padding: 6px 10px; overflow-x: auto; }
+#teamKeuze[hidden] { display: none; }
+#teamKeuze button { flex: none; min-height: 34px; }
+#teamKeuze [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.vak.klaar { background: var(--sunk); color: var(--muted); }
+.team-balk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; }
+.team-balk:empty { display: none; }
+.team-balk label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.team-balk select { width: auto; max-width: 160px; min-height: 40px; }
+.team-balk [aria-pressed=true] { color: var(--accent); }
+.team-balk p { flex-basis: 100%; margin: 0; }
+.team-balk .error:empty { display: none; }
