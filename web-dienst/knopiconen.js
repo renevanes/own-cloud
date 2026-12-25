@@ -7,6 +7,17 @@ import { icoon } from "./iconen.js";
 
 /** Van boven naar beneden: de eerste die past wint. Bijzondere woorden staan dus boven algemene. */
 const REGELS = [
+  ["bon", /^(offertes|crediteren|doorberekenen|aan klanten|per maand|geld)$/],
+  ["klok", /^(urenbriefjes|hele week invullen)$/],
+  ["bedrijf", /^(leveranciers|werk|per klant)$/],
+  ["herhaal", /^(herhalen|gaat vanzelf)$/],
+  ["slot", /^privé$/],
+  ["vink", /^ik deed het zelf al$/],
+  ["schrijf", /^zelf invullen$/],
+  ["bestand", /^(bestanden kiezen|afschrift kiezen)$/],
+  ["hulp", /^hoe kom ik eraan/],
+  ["agenda", /^allebei$|moment laten kiezen$/],
+  ["ververs", /^weer openzetten$/],
   ["vingerafdruk", /vingerafdruk/],
   ["ververs", /^(bezig|even |even…|in postvak uit zetten|opnieuw|ververs|vernieuw|hervat|heropen|\d+%)|opnieuw proberen|^nieuwe (link|herstelcode)/],
   ["vink", /^(gekopieerd|verstuurd|klaar|ja\b|ik heb|aannemen|bevestig|toestaan|ontvangst bevestigd|goed\b|gelukt|toelaten|(nu )?doorvoeren|uitvoeren|vastleggen|afronden|volgen$)/],

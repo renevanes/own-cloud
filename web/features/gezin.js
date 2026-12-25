@@ -79,7 +79,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 
   function calendar(c, rows) {
     const volgt = !c.ownerName && c.volgt, own = c.role === "owner" || !!volgt, last = !volgt && rows.filter((r) => r.role === "owner").length < 2;
-    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
+    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : c.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
@@ -133,7 +133,7 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 
   /** De drie puntjes bij een geopend album. */
   function album(a) {
-    open(`${head(a.name, from(a))}<ul class="files-acts">${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
+    open(`${head(a.name, from(a))}<ul class="files-acts">${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : a.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const b = e.target.closest("[data-act]")?.dataset.act; if (!b) return;
       if (b === "share") return shareAlbum(a);
