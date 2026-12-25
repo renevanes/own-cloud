@@ -121,7 +121,7 @@ export function radioRoutes(app: FastifyInstance) {
     const me = uid(req), z = mijn(me, req.params.id);
     return boundedWork("radio-stroom", 60, () => boundedWork(`radio-stroom:${me}`, 4, async () => {
       const weg = new AbortController(); reply.raw.on("close", () => weg.abort());
-      const r = await haalStroom(z.url, { stop: weg.signal, tijd: 10_000 }), type = (r.headers.get("content-type") ?? "").split(";")[0].trim();
+      const r = await haalStroom(z.url, { stop: weg.signal, tijd: 5_000 }), type = (r.headers.get("content-type") ?? "").split(";")[0].trim();
       if (r.status !== 200 || !r.body || !/^audio\/[\w.+-]+$/.test(type) || /mpegurl/i.test(type)) { await r.body?.cancel(); throw fail(502, "Deze zender is nu niet op te halen"); }
       const stroom = Readable.fromWeb(r.body as never); stroom.on("error", () => reply.raw.destroy());
       await reply.type(type).header("Cache-Control", "no-store").header("X-Accel-Buffering", "no").send(stroom); return reply;

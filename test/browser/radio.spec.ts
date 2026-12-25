@@ -6,7 +6,8 @@ test("radio: zender zoeken, bij je zenders zetten, luisteren en de volgorde wijz
   await request.put("/api/uitbreidingen/radio", { headers, data: { aan: true } });
   await page.route("https://beeld.test/*", (r) => r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="4" fill="hsl(${Number(/(\d)\.svg/.exec(r.request().url())![1]) * 47} 60% 45%)"/></svg>` }));
   await page.route("https://stroom.test/*", (r) => r.fulfill({ contentType: "audio/wav", body: toon() }));
-  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
+  // Terugspoelen staat hier uit (dat deel zit in radio-terug.spec.ts): dan speelt de zender rechtstreeks en is er geen schuif.
+  await page.addInitScript(() => localStorage.setItem("radio.terugspoelen", "uit")); const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.evaluate(() => { location.hash = "deel/radio"; }); await page.getByRole("link", { name: "Zenders bekijken" }).click();
   await expect(page.locator("[data-ster]")).toHaveCount(6); for (const i of [0, 1, 2]) { await page.locator("[data-ster]").nth(i).click(); await expect(page.locator('[data-ster][aria-pressed="true"]')).toHaveCount(i + 1); }
