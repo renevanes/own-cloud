@@ -97,6 +97,10 @@ jobs:
   browser:
     needs: versie
     if: needs.versie.outputs.skip != 'true'
+    # Twee delen naast elkaar: samen duurt het langer dan de tijdsgrens. Elk deel heeft een eigen server.
+    strategy:
+      fail-fast: false
+      matrix: { deel: [1, 2] }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -106,7 +110,7 @@ jobs:
       - run: scripts/ci-pakketten.sh ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
-      - run: npx playwright install --with-deps chromium && npm run test:browser
+      - run: npx playwright install --with-deps chromium && npm run test:browser -- --shard=${{ matrix.deel }}/2
 
   core:
     needs: versie
