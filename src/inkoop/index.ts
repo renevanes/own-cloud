@@ -79,13 +79,14 @@ interface Bewaard { sleutels: string[]; velden: Partial<Record<Veld, string | nu
 // ───────── Een nieuw stuk ─────────
 
 const kaal = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-interface Stuk { soort: "mail" | "bestand"; ding: number; naam: string; tekst: string; ubl: Gelezen | null; bericht: { id: number; onderwerp: string; dag: string; van: Afzender | null } | null; dag: string }
+interface Stuk { soort: "mail" | "bestand"; ding: number; naam: string; tekst: string; ubl: Gelezen | null; bericht: { id: number; onderwerp: string; dag: string; van: Afzender | null } | null; dag: string; /** Opgehaald bij de website van een leverancier (websites.ts). */ site?: { naam: string; domein: string; vanaf: string } }
 /** Leest één bijlage of bestand en zet hem in de lijst. Geeft of er iets na te kijken valt. */
 function verwerk(me: number, s: Stuk, eigen: Set<string>): boolean {
   const nu = Date.now(), tekst = s.tekst.slice(0, 60_000), van = s.bericht?.van ?? null, onderwerp = s.bericht?.onderwerp ?? "", isXml = /\.xml$/i.test(s.naam);
   db.prepare("INSERT OR IGNORE INTO inkoop_gezien (soort, ding, user_id) VALUES (?,?,?)").run(s.soort, s.ding, me);
   if (isXml && !s.ubl) return false;
-  const eerst = s.ubl ?? herken(tekst, {}, eigen), leer = leerVan(me, sleutels(eerst, van, eigen)), g = s.ubl ?? herken(tekst, leer, eigen), oordeel = s.ubl ? { factuur: true, score: 9 } : beoordeel(tekst, g, s.naam, onderwerp, leer);
+  const lijstBij = (x: Gelezen) => { const l = sleutels(x, van, eigen), d = s.site && !eigen.has(s.site.domein) ? `d:${s.site.domein}` : ""; return d && !l.includes(d) ? [...l, d] : l; };
+  const eerst = s.ubl ?? herken(tekst, {}, eigen), leer = leerVan(me, lijstBij(eerst)), g = s.ubl ?? herken(tekst, leer, eigen), oordeel = s.ubl ? { factuur: true, score: 9 } : beoordeel(tekst, g, s.naam, onderwerp, leer);
   // Een factuur die je zelf maakte, kan ook in je mail zitten.
   if (g.nummer && db.prepare("SELECT 1 FROM facturen WHERE user_id = ? AND nummer = ?").get(me, g.nummer)) return false;
   if (s.bericht) {
@@ -94,12 +95,13 @@ function verwerk(me: number, s: Stuk, eigen: Set<string>): boolean {
     if (maat && isXml) { db.prepare("UPDATE inkoop SET xml=?, status='nieuw', nummer=?, datum=?, vervalt=?, incl=?, btw=?, valuta=?, iban=?, gewijzigd=? WHERE id=?").run(s.ding, g.nummer ?? maat.nummer, g.datum ?? maat.datum, g.vervalt ?? maat.vervalt, g.incl ?? maat.incl, g.btw ?? maat.btw, g.valuta, g.ibans[0] ?? maat.iban, nu, maat.id); return maat.status === "over"; }
     if (maat && !isXml) { db.prepare("UPDATE inkoop SET xml=ding, ding=?, naam=?, gewijzigd=? WHERE id=?").run(s.ding, s.naam, nu, maat.id); return false; }
   }
-  const zelf = s.soort === "bestand"; // zelf in de map gezet: dan is het er één
+  const zelf = s.soort === "bestand"; // opgehaald of zelf in de map gezet: dan is het er één
   if (!oordeel.factuur && !zelf && oordeel.score < 1) return false;
-  const lijst = sleutels(g, van, eigen), l = zoekLeverancier(me, lijst), naam = l?.naam || afzenderNaam(van?.naam ?? "") || g.naam || lijst.find((x) => x.startsWith("d:"))?.slice(2) || "";
+  const lijst = lijstBij(g), l = zoekLeverancier(me, lijst), naam = l?.naam || s.site?.naam || afzenderNaam(van?.naam ?? "") || g.naam || lijst.find((x) => x.startsWith("d:"))?.slice(2) || "";
   let status: Rij["status"] = zelf || (oordeel.factuur && (tekst.length >= 40 || !!s.ubl || oordeel.score > 0)) ? "nieuw" : "over";
   // Een herinnering met dezelfde factuur eraan hoef je niet nog eens na te kijken.
-  if (status === "nieuw" && !zelf && g.nummer && g.incl !== undefined && dubbelen(me, { id: "", leverancier: naam, leverancier_id: l?.id ?? null, nummer: g.nummer, datum: g.datum ?? null, incl: g.incl }).some((d) => d.nummer && d.incl === g.incl)) status = "over";
+  if (status === "nieuw" && (!zelf || s.site) && g.nummer && g.incl !== undefined && dubbelen(me, { id: "", leverancier: naam, leverancier_id: l?.id ?? null, nummer: g.nummer, datum: g.datum ?? null, incl: g.incl }).some((d) => d.nummer && d.incl === g.incl)) status = "over";
+  if (s.site && g.datum && g.datum < s.site.vanaf) status = "over"; // van voor de datum die je koos
   const vast: Bewaard = { sleutels: lijst, velden: Object.fromEntries(VELDEN.filter((v) => g[v] !== undefined).map((v) => [v, g[v]])), onderwerp, score: oordeel.score, hoe: { ...g.hoe, ...(g.datum ? {} : { datum: "bericht" }) } };
   const iban = (l && lijstVan(l).filter((x) => x.startsWith("i:")).map((x) => x.slice(2)).find((x) => g.ibans.includes(x))) ?? g.ibans[0] ?? "";
   db.prepare("INSERT OR IGNORE INTO inkoop (id,user_id,soort,ding,message_id,file_id,naam,status,leverancier_id,leverancier,nummer,datum,vervalt,incl,btw,valuta,iban,categorie,betalen,gelezen,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -130,6 +132,11 @@ const inBinnen = (me: number, map: number) => db.prepare(`SELECT f.*, t.text, (t
 const xmlUit = async (pad: string | null) => { const f = pad ? await ensureLocal(pad) : null; return f && fs.statSync(f).size < 20_000_000 ? leesUbl(fs.readFileSync(f, "utf8")) : null; };
 const postvakkenAlleen = (me: number) => [me, ...postvakkenVan(me).map((p) => p.id).filter((id) => (db.prepare("SELECT COUNT(*) FROM postvak_leden WHERE postvak_id = ?").pluck().get(id) as number) === 1)];
 
+/** Bij welke website dit bestand is opgehaald. */
+function siteVan(file: number): Stuk["site"] {
+  const r = db.prepare("SELECT w.naam, w.vanaf, w.opzet FROM inkoop_opgehaald o JOIN inkoop_websites w ON w.id = o.website_id WHERE o.file_id = ?").get(file) as { naam: string; vanaf: string; opzet: string } | undefined;
+  return r && { naam: r.naam, vanaf: r.vanaf, domein: domeinVan(new URL((JSON.parse(r.opzet) as { adres: string }).adres).hostname) };
+}
 /** Alles van één persoon: zijn mail, zijn map Binnen en zijn eigen facturen. */
 async function ronde(u: User, eind: number) {
   const me = u.id, k = keuzesVan(me), eigen = eigenVan(me), eerder = db.prepare("SELECT 1 FROM inkoop WHERE user_id = ? LIMIT 1").get(me); let nieuw = 0;
@@ -147,7 +154,7 @@ async function ronde(u: User, eind: number) {
   if (map) for (const f of inBinnen(me, map)) {
     if (Date.now() > eind || !runtime.isLeader()) break; if (!f.klaar) continue;
     const ubl = /\.xml$/i.test(f.name) ? await xmlUit(f.path) : null;
-    if (db.transaction(() => verwerk(me, { soort: "bestand", ding: f.id, naam: f.name, tekst: f.text ?? "", ubl, dag: dagVan(f.created), bericht: null }, eigen))()) nieuw++;
+    if (db.transaction(() => verwerk(me, { soort: "bestand", ding: f.id, naam: f.name, tekst: f.text ?? "", ubl, dag: dagVan(f.created), bericht: null, site: siteVan(f.id) }, eigen))()) nieuw++;
   }
   if (nieuw && eerder) { const n = (db.prepare("SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'nieuw'").pluck().get(me) as number), taal = taalVoor(me); meld(me, "werk.inkoop", { titel: vertaalBericht(taal, n === 1 ? "Een factuur om na te kijken" : `${n} facturen om na te kijken`, { los: true }), tekst: vertaalBericht(taal, "Kijk even of de gegevens kloppen. Daarna bewaren we ze voor je administratie.", { los: true }), vertaald: true, link: "werk/inkoop", sleutel: "inkoop:nieuw" }); }
   await eigenFacturen(me, eind);

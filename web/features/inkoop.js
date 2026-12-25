@@ -3,6 +3,7 @@ import { euro, leesEuro } from "/shared/werkgetallen.js";
 import { phoneScreen } from "./fold.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
+import { createWebsites } from "./websites.js";
 
 const SOORT = { "": "Nog niet gekozen", inkoop: "Inkoop en materiaal", kantoor: "Kantoor", software: "Software", telefoon: "Telefoon en internet", vervoer: "Vervoer", reizen: "Reizen", eten: "Eten en drinken", opleiding: "Opleiding", reclame: "Reclame", verzekering: "Verzekering", huur: "Huur", pand: "Koop of verbouwing van een pand", advies: "Advies", anders: "Anders" };
 const BETALEN = { zelf: "Ik maak het zelf over", vanzelf: "Gaat vanzelf, of is al betaald" };
@@ -38,7 +39,9 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     <label>Betalen<select name="betalen">${Object.entries(BETALEN).map(([id, l]) => `<option value="${id}" ${id === r.betalen ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <details><summary>Meer gegevens</summary><div class="row taak-rij"><label>Betalen voor<input type="date" name="vervalt" value="${r.vervalt ?? ""}"></label><label>Munt<input name="valuta" maxlength="3" pattern="[A-Za-z]{3}" required value="${esc(r.valuta)}"></label></div><label>IBAN<input name="iban" maxlength="50" autocomplete="off" value="${esc(r.iban)}"></label><label>Notitie<textarea name="notitie" rows="2" maxlength="5000">${esc(r.notitie)}</textarea></label></details>`;
   const uit = (f) => ({ leverancier: f.leverancier.value, datum: f.datum.value || null, vervalt: f.vervalt.value || null, nummer: f.nummer.value, incl: leesBedrag(f.incl.value), btw: leesBedrag(f.btw.value), valuta: f.valuta.value.toUpperCase(), iban: f.iban.value, categorie: f.categorie.value, betalen: f.betalen.value, notitie: f.notitie.value });
+  const websites = createWebsites({ api, esc, zeg, leeg, rij, venster, dlg, teken, probeer, titel });
   async function scherm(id) {
+    if (id === "websites") { mijn.r = null; mijn.vuil = false; return websites.scherm(); }
     if (mijn.r?.id !== id) mijn.vuil = false;
     const r = (mijn.r = await api(`/api/inkoop/${id}`)), klaar = r.status === "goed", soort = r.naam.split(".").pop().toLowerCase(), naast = !klaar && !phoneScreen() && innerWidth > 1000 && soort === "pdf" && navigator.pdfViewerEnabled;
     titel.textContent = klaar ? r.leverancier : "Nakijken";
@@ -75,9 +78,9 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     gelukt();
   }
   function erbij() {
-    venster(`<h3>Factuur of bon toevoegen</h3><ul class="file-list">${rij('data-bij="scan"', "Foto maken", "Van een bon of een brief op papier", "", "scan")}${rij('data-bij="bestand"', "Bestand kiezen", "Een pdf, een e-factuur of een foto", "", "bestand")}${rij('data-bij="map"', "Map Binnen openen", "Alles wat je daarin zet, ook vanaf je computer, lezen we vanzelf", "", "map")}</ul><input type="file" multiple hidden accept=".pdf,.xml,image/*">`);
+    venster(`<h3>Factuur of bon toevoegen</h3><ul class="file-list">${rij('data-bij="scan"', "Foto maken", "Van een bon of een brief op papier", "", "scan")}${rij('data-bij="bestand"', "Bestand kiezen", "Een pdf, een e-factuur of een foto", "", "bestand")}${rij('data-bij="website"', "Ophalen bij een website", "Facturen waarvoor je ergens moet inloggen", "", "download")}${rij('data-bij="map"', "Map Binnen openen", "Alles wat je daarin zet, ook vanaf je computer, lezen we vanzelf", "", "map")}</ul><input type="file" multiple hidden accept=".pdf,.xml,image/*">`);
     const kies = $("input[type=file]", dlg); kies.onchange = () => { const f = [...kies.files]; if (!f.length) return; dlg.close(); probeer(() => stuur(f)); };
-    $("ul", dlg).onclick = (e) => { const d = e.target.closest("[data-bij]")?.dataset.bij; if (!d) return; if (d === "bestand") return kies.click(); dlg.close(); probeer(async () => { const m = await map(); if (d === "map") location.hash = `bestanden/${m}`; else delen.bestanden.scan(m, gelukt); }); };
+    $("ul", dlg).onclick = (e) => { const d = e.target.closest("[data-bij]")?.dataset.bij; if (!d) return; if (d === "bestand") return kies.click(); dlg.close(); if (d === "website") return ga("inkoop/websites"); probeer(async () => { const m = await map(); if (d === "map") location.hash = `bestanden/${m}`; else delen.bestanden.scan(m, gelukt); }); };
   }
   async function instellen() {
     const { keuzes: k } = await api("/api/inkoop?aantal=1");
@@ -114,6 +117,6 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     lijst, scherm, erbij, instellen, abonnementen,
     /** Ben je iets aan het invullen, dan tekenen we het scherm niet vanzelf opnieuw. */
     bezig: () => mijn.vuil && !!$("#inkoopForm"),
-    tik(d) { if (d.idoe) probeer(() => DOE[d.idoe]()); else if (d.inkoop) ga(`inkoop/${d.inkoop}`); else if (d.iblad) { mijn.blad += Number(d.iblad); teken(); } else return false; return true; },
+    tik(d) { if (websites.tik(d)) return true; if (d.idoe) probeer(() => DOE[d.idoe]()); else if (d.inkoop) ga(`inkoop/${d.inkoop}`); else if (d.iblad) { mijn.blad += Number(d.iblad); teken(); } else return false; return true; },
   };
 }

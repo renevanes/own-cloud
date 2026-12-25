@@ -1,0 +1,23 @@
+{
+  "Website openen…": "Opening website…",
+  "__fr.stand({0})": "__fr.stand({0})",
+  "__fr.verstuur({0},{1})": "__fr.verstuur({0},{1})",
+  "__fr.verstuur(\"gebruiker\",{0})": "__fr.verstuur(\"gebruiker\",{0})",
+  "Inloggen…": "Signing in…",
+  "Naar de inlogpagina…": "Going to the sign-in page…",
+  "Ingelogd. Naar de facturen…": "Signed in. Going to the invoices…",
+  "Wachten op de code in je mail…": "Waiting for the code in your mail…",
+  "Code invullen…": "Entering code…",
+  "Deze pagina hoort niet bij de website die je opgaf. Log zelf in als je hem vertrouwt.": "This page does not belong to the website you entered. Sign in yourself if you trust it.",
+  "Vul zelf de code in. Daarna gaat het vanzelf verder.": "Enter the code yourself. After that it continues by itself.",
+  "Log zelf in. Daarna gaat het vanzelf verder.": "Sign in yourself. After that it continues by itself.",
+  "__fr.menu({0})": "__fr.menu({0})",
+  "__fr.lijst({0})": "__fr.lijst({0})",
+  "Wachten tot de lijst er is…": "Waiting for the list…",
+  "__fr.verderLijst({0},{1},{2})": "__fr.verderLijst({0},{1},{2})",
+  "Factuur {0} ophalen…": "Getting invoice {0}…",
+  "__fr.klik({0},{1},{2})": "__fr.klik({0},{1},{2})",
+  "Nog even bewaren…": "Saving…",
+  "__fr.blob({0},{1})": "__fr.blob({0},{1})",
+  "__fr.downloadToken({0})": "__fr.downloadToken({0})"
+}

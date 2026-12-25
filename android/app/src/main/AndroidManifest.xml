@@ -121,6 +121,14 @@
             android:label="@string/naam_betalen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
 
+        <!-- Meekijken bij het ophalen van facturen bij de website van een leverancier -->
+        <activity
+            android:name=".FactuurActivity"
+            android:exported="false"
+            android:label="@string/naam_facturen"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- "Delen met Eigen Cloud" vanuit de galerij of een andere app -->
         <activity
             android:name=".ShareActivity"
@@ -183,6 +191,10 @@
             android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".GmailJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".FactuurJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
