@@ -131,6 +131,7 @@ export function urenRoutes(app: FastifyInstance) {
     })();
   });
   app.post<{ Body: { moment: number } }>("/api/uren/heropenen", { schema: { body: object({ moment: integer(1) }, ["moment"]) } }, async (req) => {
+    if (db.prepare("SELECT 1 FROM factuur_bron b JOIN uren u ON b.soort = 'uur' AND b.ding = u.id WHERE u.user_id = ? AND u.gefactureerd = ? LIMIT 1").get(uid(req), req.body.moment)) throw fail(409, "Deze uren staan op een factuur. Haal ze daar van de factuur, of maak een creditfactuur.");
     const n = db.prepare("UPDATE uren SET gefactureerd = NULL WHERE user_id = ? AND gefactureerd = ?").run(uid(req), req.body.moment).changes;
     if (!n) throw fail(404, "Deze uren staan al weer open"); return { ok: true, aantal: n };
   });
@@ -148,7 +149,8 @@ export function urenRoutes(app: FastifyInstance) {
   });
 
   // ───────── Ritten ─────────
-  const ritVan = (req: FastifyRequest) => { const r = db.prepare("SELECT * FROM ritten WHERE id = ? AND user_id = ?").get((req.params as { id: string }).id, uid(req)) as RitRij | undefined; if (!r) throw fail(404, "Deze rit bestaat niet meer"); return r; };
+  const ritVan = (req: FastifyRequest) => { const r = db.prepare("SELECT * FROM ritten WHERE id = ? AND user_id = ?").get((req.params as { id: string }).id, uid(req)) as RitRij | undefined; if (!r) throw fail(404, "Deze rit bestaat niet meer");
+    if (db.prepare("SELECT 1 FROM factuur_bron WHERE soort = 'rit' AND ding = ?").get(r.id)) throw fail(409, "Deze rit staat al op een factuur."); return r; };
   const bewaarRit = (me: number, b: RitBody, oud?: RitRij) => {
     const n = { klant: b.klant === undefined ? oud?.klant_id ?? null : b.klant && klantVan(me, b.klant).id, dag: b.dag ?? oud!.dag, van: (b.van ?? oud!.van).trim(), naar: (b.naar ?? oud!.naar).trim(), meters: b.meters ?? oud!.meters, retour: (b.retour ?? !!oud?.retour) ? 1 : 0, tekst: (b.tekst ?? oud?.tekst ?? "").trim(), id: oud?.id ?? crypto.randomUUID() };
     parseDay(n.dag); if (!n.van || !n.naar) throw fail(400, "Vul in waar je vandaan kwam en waar je heen ging");
