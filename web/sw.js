@@ -44,6 +44,7 @@ async function keepStart(file) {
     await table("meta", "put", c, "config");
   }
   await rememberUser(user);
+  if (await table("meta", "get", "signedOut")) { await clear(); throw new Error("Je bent uitgelogd. Er is niets op dit toestel bewaard."); }
   const files = await kept(), used = files.filter((f) => f.id !== file.id).reduce((n, f) => n + f.grootte, 0);
   if (used + file.grootte > KEEP_BYTES) throw new Error("Samen kunnen je offline bestanden 1 GB zijn. Haal er eerst een weg.");
   if (file.soort === "application/pdf") await (await caches.open(PUBLIC)).addAll(PDF);
@@ -134,7 +135,7 @@ const rememberUser = async (user) => remember(new Request(new URL("/api/me", sel
 async function read(request, event) {
   const path = new URL(request.url).pathname, c = await config();
   if (await table("meta", "get", "signedOut") && !["/api/login/info"].includes(path)) {
-    await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    await clear(); await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     return json({ error: "Niet ingelogd" }, 401);
   }
   try {
@@ -164,7 +165,7 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), { stat
 async function write(request) {
   const saved = request.clone(), path = new URL(request.url).pathname;
   if (path === "/api/logout") {
-    await pushUit(); await clear(); await table("meta", "put", true, "signedOut");
+    await table("meta", "put", true, "signedOut"); await pushUit(); await clear(); // eerst dicht: wat nog loopt zet dan niets terug
     return fetch(request).catch(() => json({ ok: true, localSignOut: true }));
   }
   if (["/api/login/passkey/options", "/api/login/telefoon", "/api/login/telefoon/stop"].includes(path)) return fetch(request);

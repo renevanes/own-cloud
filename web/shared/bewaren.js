@@ -6,9 +6,9 @@
  */
 export const kan = () => "caches" in window && !!navigator.serviceWorker;
 /** Zorgt dat de app zelf ook zonder verbinding open kan. Eerst dit, want hoorde de verzameling bij een ander account, dan wist sw.js hem. */
-export const klaarzetten = () => new Promise((klaar) => {
+export const klaarzetten = () => new Promise((klaar, mis) => {
   const sw = navigator.serviceWorker.controller; if (!sw) return klaar();
-  const kanaal = new MessageChannel(); kanaal.port1.onmessage = () => klaar(); setTimeout(klaar, 5000); sw.postMessage({ type: "keep-app" }, [kanaal.port2]);
+  const kanaal = new MessageChannel(); kanaal.port1.onmessage = (e) => (e.data?.error ? mis(new Error(e.data.error)) : klaar()); setTimeout(klaar, 5000); sw.postMessage({ type: "keep-app" }, [kanaal.port2]);
 });
 export function bewaarplek(naam, o) {
   const VAK = `eigen-private-${naam}`, LIJST = `/${naam}-bewaard/lijst`, STAND = `/${naam}-bewaard/stand`, adres = (id) => `/${naam}-bewaard/${id}`;

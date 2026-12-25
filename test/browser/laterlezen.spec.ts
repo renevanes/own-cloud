@@ -31,6 +31,6 @@ test("later lezen: bewaren, lezen, bladwijzers overnemen en zonder internet verd
   // Ook als je de app zonder verbinding opnieuw opent.
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); await naar(""); await expect(rij).toHaveCount(1);
   await page.context().setOffline(false); await expect.poll(async () => { await naar("gelezen"); await naar(""); return (await (await request.get("/api/later-lezen", { headers })).json()).totaal; }, { timeout: 15_000 }).toBe(1);
-  await page.evaluate(() => document.querySelector<HTMLButtonElement>("#logout")!.click()); await expect(page.locator("#loginForm")).toBeVisible(); expect(await page.evaluate(() => caches.keys())).not.toContain("eigen-private-later-lezen");
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>("#logout")!.click()); await expect(page.locator("#loginForm")).toBeVisible(); await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain("eigen-private-later-lezen");
   expect(naarBuiten, "het toestel gaat zelf nooit naar de site").toEqual([]); expect(fouten).toEqual([]);
 });
