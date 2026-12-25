@@ -23,6 +23,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   const metPostvak = (path, id) => `${path}${path.includes("?") ? "&" : "?"}postvak=${id}`;
   const naam = (id) => (id === eigen() ? "Mijn postvak" : vind(id)?.name ?? "");
   const adres = () => data?.own.address ?? me()?.address ?? "";
+  const extra = () => data?.own.adressen ?? [];
   const kanVersturen = () => mijn().filter((b) => b.kind === "adres");
 
   /** Zet het gekozen postvak achter een verzoek van Mail. */
@@ -95,7 +96,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   const kop = (titel) => `<div class="row"><h2 class="grow">${esc(titel)}</h2><button type="button" class="ghost" data-close>Sluiten</button></div>`;
   const wie = (gekozen) => (data.people.length < 2 ? "" : `<fieldset class="postvak-leden"><legend>Wie erin mag</legend>${data.people.map((p) => `<label class="check"><input type="checkbox" name="lid" value="${p.id}" ${gekozen.includes(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("")}</fieldset>`);
   const leden = (form) => { const vakjes = [...form.querySelectorAll("[name=lid]")]; return vakjes.length ? vakjes.filter((v) => v.checked).map((v) => Number(v.value)) : null; };
-  const uitleg = (b) => [b.address !== b.name && b.address, b.members.length > 1 ? `gedeeld met ${b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ")}` : b.kind === "kopie" ? "kopie" : ""].filter(Boolean).join(", ");
+  const uitleg = (b) => [b.address !== b.name && b.address, b.adressen?.join(", "), b.members.length > 1 ? `gedeeld met ${b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ")}` : b.kind === "kopie" ? "kopie" : ""].filter(Boolean).join(", ");
   function render(tekst = "") {
     if (!data) { root.innerHTML = `<h2>Postvakken</h2><p>Postvakken laden lukt nu niet. Probeer het zo nog eens.</p>`; return; }
     root.innerHTML = `<h2>Postvakken</h2><p class="muted">Een tweede adres, of een adres dat je samen leest en beantwoordt.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
@@ -165,7 +166,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     else { try { localStorage.setItem(LAAT_ZO, adressen()); } catch { /* dan komt het voorstel terug */ } teken(); }
   };
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
-  return { load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres,
+  return { load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
 

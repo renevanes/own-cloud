@@ -14,6 +14,7 @@ staat en maak geen eigen versie. Mist er iets, breid het hier uit.
 | Uitbreidingen | `src/gebruik/uitbreidingen.ts`, `web/uitbreidingen/` | Een onderdeel met `pakket: "documenten"` staat bij Uitbreidingen en ieder zet het voor zichzelf aan of uit; `label` is `stabiel`, `proef` of `prive` (nooit bij klanten van een aanbieder, en voor anderen pas als de eigenaar dat wil). Met `scherm: true` staat de code in `web/uitbreidingen/<id>.js` (uitleg in `LEESMIJ.md` daar), op `#deel/<id>`; die laadt pas als hij nodig is. In taken en meldingen: `onderdeelAan("id", userId)`. |
 | Instellingen met lagen | `src/beleid/index.ts` | `registreerInstelling({ … })` en `geldt("id", userId)` geeft `{ waarde, stand, laag }`. Lagen: dienst, cloud, groep, persoon. Zetten: `zetBeleid("dienst", { id: { stand: "verplicht", waarde } })`. |
 | Vertrek en overdracht | `src/vertrek/index.ts` | `registreerVertrek({ id, naam, tabellen: ["klanten"] })`: wissen en overdragen gaan dan vanzelf mee, en `naam` staat in de lijst waaruit iemand kiest wat er overgaat (`src/vertrek/overdracht.ts`). |
+| Domeinen en adressen | `src/domeinen/index.ts` | `extraAdressen(id)`: de extra adressen van een persoon, postvak of groep; `onsDomein(domein)`: nemen we er mail voor aan? Vergelijk een domein nooit zelf met `config.mailDomains`. Kies een ander adres als afzender met `van` in `enqueueMail`. |
 
 ## Regels
 

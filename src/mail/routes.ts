@@ -158,7 +158,7 @@ export function mailRoutes(app: FastifyInstance) {
   });
 
   type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
-            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number };
+            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number; van?: string };
   const send = async (req: FastifyRequest<{ Body: SendBody }>, reply: FastifyReply) => {
     const b = req.body;
     if (b.sendAt !== undefined && b.sendAt > Date.now() + 366 * 864e5) return reply.code(400).send({ error: "Kies een moment binnen een jaar" });
@@ -173,7 +173,7 @@ export function mailRoutes(app: FastifyInstance) {
     }
     try {
       const outbox = await enqueueMail({
-        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, sendAt: b.sendAt, by: persoon(req),
+        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, sendAt: b.sendAt, by: persoon(req), van: b.van,
         attachments: b.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })),
       }, uid(req), typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined);
       // Binnen een minuut: precies op tijd. Anders pakt de vaste ronde van het postvak uit hem op.

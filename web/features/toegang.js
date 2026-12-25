@@ -65,6 +65,10 @@ export function createToegang({ api, esc, me, section }) {
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;
       case "postvak-weg": return `${a} verwijderde postvak ${r.detail || b}`;
+      case "domein-bij": return `${a} voegde het domein ${r.detail} toe`;
+      case "domein-weg": return `${a} haalde het domein ${r.detail} weg`;
+      case "adres-bij": return `${a} gaf ${b} het adres ${r.detail}`;
+      case "adres-weg": return `${a} haalde het adres ${r.detail} weg`;
       case "overdracht-vraag": return `${a} vroeg ${b} om gegevens over te dragen`;
       case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;
       case "groep-bij": return `${a} maakte de groep ${b}`;

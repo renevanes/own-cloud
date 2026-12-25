@@ -72,6 +72,7 @@ export const MENU = {
   ] },
   mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },
+    { sec: "adressen", naam: "Domeinen en adressen", sub: "Nog een domein, en meer adressen per persoon", icoon: "mail" },
     { sec: "groepen", naam: "Groepen", sub: "Een gezin of team met eigen map en agenda", icoon: "personen" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "sleutel" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok" },

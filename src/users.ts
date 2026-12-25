@@ -12,6 +12,7 @@ import path from "node:path";
 import { config } from "./config.js";
 import { db, getSetting } from "./db.js";
 import { wisHier } from "./ingepakt.js";
+import { extraDomein, onsDomein, wieHeeft } from "./domeinen/index.js";
 import { ownAddress } from "./mail/send.js";
 import { wisAangemeld } from "./vertrek/index.js";
 import { runtime } from "./cluster/runtime.js";
@@ -82,7 +83,10 @@ export const wegwerpadres = (local: string) => db.prepare("SELECT localpart, use
  */
 export function recipientUser(address: string): number | null {
   const [local, domain] = address.toLowerCase().trim().split("@");
-  if (!local || !domain || !config.mailDomains.includes(domain)) return null;
+  if (!local || !domain || !onsDomein(domain)) return null;
+  const extra = wieHeeft(address);
+  if (extra !== undefined) return getUser(extra)?.status === "disabled" ? null : extra;
+  if (!config.mailDomains.includes(domain)) return null; // op een extra domein alleen adressen die bestaan
   const los = wegwerpadres(local);
   if (los) return los.aan && getUser(los.user_id)?.status === "active" ? los.user_id : null;
   const r = db.prepare("SELECT id, status FROM users WHERE localpart = ?").get(local.replace(/\+.*$/, "")) as { id: number; status: UserStatus } | undefined;
@@ -95,9 +99,11 @@ const LOCALPART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 /** Adressen die bij de eigenaar blijven (meldingen van andere mailservers, DMARC-rapporten, …). */
 const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "noreply", "no-reply", "dmarc", "root", "admin", "security"]);
 /** Waarom een nieuw adres (deel vóór de @) niet kan, of null. */
-export function adresFout(localpart: string): string | null {
+export function adresFout(localpart: string, domein = mailDomain()): string | null {
   if (!LOCALPART.test(localpart)) return "Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje";
-  if (RESERVED.has(localpart)) return `${localpart}@${mailDomain()} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.`;
+  if (RESERVED.has(localpart)) return `${localpart}@${domein} is gereserveerd voor meldingen aan de eigenaar. Kies een ander adres.`;
+  if (wieHeeft(`${localpart}@${domein}`) !== undefined) return `${localpart}@${domein} is al in gebruik`;
+  if (domein !== mailDomain() && extraDomein(domein)) return null;
   if (localpart === ownerUser().localpart || db.prepare("SELECT 1 FROM users WHERE localpart = ?").get(localpart) || wegwerpadres(localpart)) return `${localpart}@${mailDomain()} is al in gebruik`;
   return null;
 }
@@ -106,6 +112,8 @@ export function adresFout(localpart: string): string | null {
 export function findLogin(login: string): User | null {
   const l = login.trim().toLowerCase();
   if (!l) return null;
+  const extra = l.includes("@") ? wieHeeft(l) : undefined;
+  if (extra !== undefined) return listUsers().find((u) => u.id === extra) ?? null;
   const owner = ownerUser();
   if (l === owner.address || l === owner.localpart || l === owner.name.toLowerCase()) return owner;
   const local = l.includes("@") ? (l.endsWith("@" + mailDomain()) || config.mailDomains.includes(l.split("@")[1]) ? l.split("@")[0] : null) : l;
@@ -205,7 +213,7 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`indeling:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`overzetten_af:${userId}`);
-    for (const table of ["file_links", "album_links", "ontvang_links", "file_versions", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "mail_lijst", "mail_afzender", "boekingspaginas", "boekingen", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen", "rollen", "groepen", "gasten", "vertrek"])
+    for (const table of ["file_links", "album_links", "ontvang_links", "file_versions", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "mail_lijst", "mail_afzender", "boekingspaginas", "boekingen", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen", "rollen", "groepen", "gasten", "vertrek", "adressen"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     // Blijven bezet en uit: anders kwam de mail voortaan bij de eigenaar.
     db.prepare("UPDATE wegwerpadressen SET aan = 0, doel = '' WHERE user_id = ?").run(userId);

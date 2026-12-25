@@ -32,6 +32,8 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/users/:id/reset": over("wachtwoord-nieuw"),
   "PATCH /api/users/:id": { doe: (req) => (body(req).disabled === undefined ? null : { soort: body(req).disabled ? "persoon-uit" : "persoon-aan", over: id(req) }) },
   "DELETE /api/users/:id": weg("persoon-weg"),
+  "POST /api/domeinen": { doe: (req) => ({ soort: "domein-bij", detail: String(body(req).domein) }) }, "DELETE /api/domeinen/:domein": { doe: (req) => ({ soort: "domein-weg", detail: (req.params as { domein: string }).domein }) },
+  "POST /api/adressen": { doe: (req) => ({ soort: "adres-bij", over: body(req).id, detail: String(body(req).adres) }) }, "DELETE /api/adressen/:adres": { doe: (req) => ({ soort: "adres-weg", detail: (req.params as { adres: string }).adres }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
   "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
@@ -93,7 +95,7 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "domein-bij", "domein-weg", "adres-bij", "adres-weg"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg"],

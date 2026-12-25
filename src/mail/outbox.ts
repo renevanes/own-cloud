@@ -31,7 +31,7 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const hash = crypto.createHash("sha256").update(operationKey).digest("hex");
   const existing = db.prepare("SELECT id,status,sent_id FROM mail_outbox WHERE user_id=? AND request_hash=?").get(userId, hash) as { id: string; status: string; sent_id: number | null } | undefined;
   if (existing) return existing;
-  const from = senderFor(userId).from;
+  const from = senderFor(userId, mail.van).from;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
   const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
   return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined }, recipients, messageId, userId, hash, mail.sendAt);

@@ -27,6 +27,7 @@ import { appDistRoutes } from "./appDist.js";
 import { usersRoutes } from "./usersRoutes.js";
 import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
+import { domeinRoutes } from "./domeinen/routes.js";
 import { vertrekRoutes } from "./vertrek/overdracht.js";
 import { gebruikscijferRoutes } from "./cijfers/index.js";
 import { groepRoutes } from "./groepen/routes.js";
@@ -222,6 +223,7 @@ export async function buildApp() {
   await app.register(async (s) => groepRoutes(s));
   await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => vertrekRoutes(s));
+  await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => bewakingRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));

@@ -13,7 +13,7 @@ const date = integer(-2_208_988_800_000, 7_258_118_400_000);
 const event = { title: string(1000), description: nullableText, location: nullableText, start: date, end: date,
   calendar_id: integer(1), all_day: boolean, tz: { ...string(100), type: ["string", "null"] }, rrule: nullableText, reminder_min: { ...integer(0, 525600), type: ["integer", "null"] } };
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
-  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1),
+  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1), van: string(320),
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
 const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["days", "label"]);
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {

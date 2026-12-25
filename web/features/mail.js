@@ -67,7 +67,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   cloud.onclick = () => { const mine = opened; bijlagen().kies((list) => { if (mine === opened && dialog.open) haalOp(list); }); };
   $("#composeTools").prepend(attach, cloud, fixed);
   let fetching = Promise.resolve(), opened = 0;
-  let from = 0, signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
+  let from = 0, van = "", signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve();
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
   const attachmentsLine = document.createElement("p"); attachmentsLine.className = "opstel-bijlagen"; form.elements.files.after(attachmentsLine);
   const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${icoon("bijlage")}<b>${esc(a.filename)}</b><button type="button" class="ghost icoonknop" data-remove="${i}" title="Verwijderen" aria-label="${esc(a.filename)} verwijderen">${icoon("sluit")}</button></span>`).join(""); };
@@ -87,7 +87,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     if (files.reduce((n, f) => n + f.size, 0) + savedAttachments.reduce((n, a) => n + sizeOf(a), 0) > MAX) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
     const attachments = [...savedAttachments, ...await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })))];
     return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, ...editor.content(),
-      replyToId: Number(form.elements.replyToId.value) || undefined, postvak: from === postvakken.eigen() ? undefined : from, attachments };
+      replyToId: Number(form.elements.replyToId.value) || undefined, postvak: from === postvakken.eigen() ? undefined : from, van: van || undefined, attachments };
   }
   function showCopies(on) { for (const name of ["cc", "bcc"]) form.elements[name].hidden = !on; $("#ccOpen").hidden = on; }
   $("#ccOpen").onclick = () => { showCopies(true); form.elements.cc.focus(); };
@@ -219,26 +219,29 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     } catch (err) { root.textContent = err.message; }
   }
   /** Van welk adres dit bericht gaat; alleen te kiezen als je er meer dan één hebt. */
-  function fromChoices(wanted) {
+  function fromChoices(wanted, adres = "") {
     const own = postvakken.eigen(), boxes = postvakken.kanVersturen(), select = form.elements.from;
     from = boxes.some((b) => b.id === wanted) ? wanted : own;
-    select.innerHTML = [{ id: own, address: postvakken.adres() }, ...boxes].map((b) => `<option value="${b.id}" ${b.id === from ? "selected" : ""}>${esc(b.address)}</option>`).join("");
-    $("#vanRij").hidden = !boxes.length;
+    select.innerHTML = [{ id: own, address: postvakken.adres(), adressen: postvakken.extra() }, ...boxes].map((b) => [b.address, ...(b.adressen ?? [])].map((a, i) => `<option value="${i ? `${b.id} ${esc(a)}` : b.id}">${esc(a)}</option>`).join("")).join("");
+    van = [...select.options].some((o) => o.value === `${from} ${adres}`) ? adres : "";
+    select.value = van ? `${from} ${van}` : String(from); $("#vanRij").hidden = select.options.length < 2;
   }
   form.elements.from.onchange = async (e) => {
-    const chosen = from = Number(e.target.value), next = await signature(chosen);
+    const [id, adres = ""] = e.target.value.split(" "), chosen = Number(id), zelfde = chosen === from; from = chosen; van = adres;
+    if (zelfde) return;
+    const next = await signature(chosen);
     if (chosen !== from) return;
     // De handtekening gaat mee met het adres, tenzij je hem zelf hebt aangepast.
     if (editor.swap(signed, next)) signed = next;
   };
   async function open(pre = {}) {
-    fromChoices(pre.postvak ?? (pre.draftId ? postvakken.eigen() : postvakken.doel()));
+    fromChoices(pre.postvak ?? (pre.draftId ? postvakken.eigen() : postvakken.doel()), pre.van);
     // Een bewaard concept heeft zijn handtekening al.
     const sign = pre.draftId ? "" : await signature(from);
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     editor.set(sign + (pre.text ?? ""), pre.html);
-    signed = sign; form.elements.from.value = String(from);
+    signed = sign; form.elements.from.value = van ? `${from} ${van}` : String(from);
     showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
     summary(); say(""); dialog.showModal(); form.scrollTop = 0;
     if (phoneScreen()) metTerugknop(dialog); // schermvullend, dus de terugknop van de telefoon sluit het

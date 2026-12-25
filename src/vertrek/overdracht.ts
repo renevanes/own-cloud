@@ -114,6 +114,7 @@ export function voerUit(p: Pick<Plan, "user_id" | "naar" | "delen" | "adres">): 
     let vak: number | null = null;
     if (u.localpart && (p.adres || delen.has("mail"))) {
       vak = maakPostvak({ name: `Mail van ${u.name}`.slice(0, 60), localpart: u.localpart, kind: "adres", members: [naar] });
+      if (p.adres) zet(["adressen"], van, vak);
       if (delen.has("mail")) zet(MAIL, van, vak);
     }
     for (const [deel, doe] of Object.entries(DOE)) if (delen.has(deel)) doe(van, naar, u.name);
