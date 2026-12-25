@@ -1,0 +1,14 @@
+/* Koppelen en uitbreiden: per onderdeel één regel met de keuze ernaast, zodat het venster op een telefoon past. */
+.form .recht-keuze { padding: 4px 14px; gap: 0; }
+.form .recht-keuze label { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.form .recht-keuze label + label { border-top: 1px solid var(--line); }
+.form .recht-keuze select { flex: 0 0 64%; width: 64%; margin: 0; min-height: 36px; padding-block: 4px; border: 0; background-color: transparent; }
+.klein-link { display: inline-block; padding: 10px 0; }
+.form .vink-keuze { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.form .vink-keuze.een { grid-template-columns: 1fr; }
+.app-lijst li { display: flex; align-items: center; }
+.app-lijst .meer-row { flex: 1; min-width: 0; }
+/* Een app krijgt op de telefoon het hele scherm. */
+.dlg.app-venster[open] { width: min(960px, 100vw); height: min(860px, 92dvh); max-width: none; max-height: none; display: flex; flex-direction: column; gap: 10px; }
+.app-venster iframe { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: 10px; background: var(--bg); }
+@media (max-width: 720px) { .dlg.app-venster[open] { width: 100vw; height: 100dvh; margin: 0; border-radius: 0; padding: 10px 0 0; } .app-venster > .row { padding: 0 14px; } .app-venster iframe { border-radius: 0; } }

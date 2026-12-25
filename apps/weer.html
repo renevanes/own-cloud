@@ -1,0 +1,55 @@
+<!doctype html>
+<script type="application/json" id="eigen-cloud">
+{
+  "id": "eu.eigencloud.weer",
+  "name": { "nl": "Weer", "en": "Weather" },
+  "version": "1.0.0",
+  "description": { "nl": "De verwachting voor de komende week in jouw plaats, van Open-Meteo.", "en": "The forecast for the coming week in your town, from Open-Meteo." },
+  "author": "Eigen Cloud",
+  "site": "https://open-meteo.com",
+  "hosts": ["api.open-meteo.com", "geocoding-api.open-meteo.com"]
+}
+</script>
+<style>
+  form { display: flex; gap: 8px; margin-bottom: 14px; } input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--cloud-line); border-radius: 12px; background: var(--cloud-card); }
+  button { background: var(--cloud-accent); color: var(--cloud-accent-text); border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; } td { padding: 10px 4px; border-top: 1px solid var(--cloud-line); } td:nth-child(n+3) { text-align: right; white-space: nowrap; } small { color: var(--cloud-muted); }
+</style>
+<form><input id="plaats" maxlength="80" required><button id="zoek"></button></form><p id="naam"></p><table id="week"></table><small id="bron"></small>
+<script>
+  const WOORD = {
+    nl: { plaats: "Je plaats", zoek: "Zoeken", geen: "Deze plaats is niet gevonden.", bron: "Weer van Open-Meteo.com. Alleen je plaats gaat daarheen.", nu: "Het weer is nu niet op te halen.",
+      lucht: ["Helder", "Half bewolkt", "Bewolkt", "Mist", "Motregen", "Regen", "Sneeuw", "Buien", "Onweer"] },
+    en: { plaats: "Your town", zoek: "Search", geen: "This place was not found.", bron: "Weather by Open-Meteo.com. Only your town is sent there.", nu: "The weather can't be fetched right now.",
+      lucht: ["Clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Snow", "Showers", "Thunderstorm"] },
+  };
+  const el = (id) => document.getElementById(id);
+  let w = WOORD.nl, taal = "nl";
+  /** De weercodes van de WMO, in negen soorten. */
+  const soort = (c) => (c === 0 ? 0 : c <= 2 ? 1 : c === 3 ? 2 : c <= 48 ? 3 : c <= 57 ? 4 : c <= 67 ? 5 : c <= 77 ? 6 : c <= 82 ? 7 : c <= 86 ? 6 : 8);
+  async function haal(url) { const r = await cloud.fetch(url); if (!r.ok) throw new Error(w.nu); return r.json(); }
+  async function toon(p) {
+    const { daily: d } = await haal(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`);
+    el("naam").textContent = p.naam; el("plaats").value = p.naam.split(",")[0];
+    el("week").replaceChildren(...d.time.map((dag, i) => {
+      const tr = document.createElement("tr");
+      for (const t of [new Date(`${dag}T12:00`).toLocaleDateString(taal, { weekday: "short", day: "numeric" }), w.lucht[soort(d.weather_code[i])], `${d.precipitation_probability_max[i] ?? 0}%`, `${Math.round(d.temperature_2m_min[i])}° / ${Math.round(d.temperature_2m_max[i])}°`]) tr.insertCell().textContent = t;
+      return tr;
+    }));
+  }
+  const probeer = async (doe) => { try { await doe(); } catch (e) { el("naam").textContent = e.message; } };
+  document.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    probeer(async () => {
+      const r = await haal(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${taal}&name=${encodeURIComponent(el("plaats").value.trim())}`), p = r.results?.[0];
+      if (!p) throw new Error(w.geen);
+      // Een plaats op twee cijfers nauwkeurig is genoeg voor het weer.
+      const plek = { naam: [p.name, p.country].filter(Boolean).join(", "), lat: p.latitude.toFixed(2), lon: p.longitude.toFixed(2) };
+      await cloud.storage.set("plek", plek); await toon(plek);
+    });
+  };
+  cloud.info().then(async (i) => {
+    taal = i.language; w = WOORD[taal] ?? WOORD.en; el("plaats").placeholder = w.plaats; el("zoek").textContent = w.zoek; el("bron").textContent = w.bron;
+    const plek = await cloud.storage.get("plek"); if (plek) await probeer(() => toon(plek)); else el("plaats").focus();
+  });
+</script>
