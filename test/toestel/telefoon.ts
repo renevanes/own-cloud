@@ -10,6 +10,7 @@
  * Draait in GitHub Actions (.github/workflows/toestel.yml). Elk onderdeel staat los: gaat er één mis, dan gaan de andere door.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -317,6 +318,31 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   await weer.locator("#kwijt").waitFor(); await weer.locator("[name=w]").fill(wachtwoord); await weer.locator("form button").click();
   await weer.locator(".regel", { hasText: "Van de telefoon" }).waitFor();
   sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+});
+
+await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, versturen en teruglezen", async () => {
+  await page.evaluate(() => { location.hash = "#instellingen/appbackups"; });
+  const plek = page.locator("section[data-sec=appbackups]");
+  const stand = () => page.evaluate(() => JSON.parse((window as any).EigenPhone.bewaarplek("stand")));
+  await plek.locator("[data-doe=aan]").check(); await plek.locator("[data-doe=wifi]").uncheck();
+  await plek.locator("[data-doe=proef]").click(); // via Android zelf, zoals een andere app het doet
+  await until("de proef ruimt zichzelf op", async () => { const r = await api("GET", "/api/appbackups"); return r.telefoons[0]?.weg === 1 && r.telefoons[0].aantal === 0; }, 90_000);
+  await page.getByText("De proef is gelukt").waitFor();
+  const { telefoon } = await stand(), AUT = "content://nl.eigencloud.app.bewaarplek", id = crypto.randomUUID();
+  // Een oudere back-up in de cloud; een andere app (hier de shell, als root) leest hem en schrijft er een nieuwe overheen.
+  await api("PUT", `/api/appbackups/items/${id}`, { pad: `${telefoon}/SMS backup/sms.xml`, grootte: 3, gewijzigd: Date.now() });
+  const deel = Buffer.from("oud"), r = await fetch(`${BASE}/api/appbackups/items/${id}/delen/0`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "x-sha256": crypto.createHash("sha256").update(deel).digest("hex") }, body: deel });
+  need(r.ok, `deel: ${r.status}`);
+  await page.evaluate(() => (window as any).EigenPhone.bewaarplek("ververs"));
+  const kind = encodeURIComponent(`m:${telefoon}/SMS backup`);
+  const doc = await until("sms.xml op de telefoon", () => /document_id=(b:\d+)/.exec(sh(`content query --uri ${AUT}/document/${kind}/children`))?.[1]);
+  need(sh(`content read --uri ${AUT}/document/${encodeURIComponent(doc)}`) === "oud", "een andere app kreeg niet de inhoud uit de cloud");
+  sh(`echo nieuwer | content write --uri ${AUT}/document/${encodeURIComponent(doc)}`);
+  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000);
+  // En zo kiest iemand hem in een andere app.
+  sh("am start -a android.intent.action.OPEN_DOCUMENT_TREE"); await tap(/^Show roots$/); await tap(/^Eigen Cloud$/); await tap(new RegExp(`^${telefoon.replace(/[^\w ]/g, ".")}$`));
+  await until("deze map is te kiezen", () => screen().some((x) => /^use this folder$/i.test(x.text))); shot("bewaarplek-kiezen");
+  sh("input keyevent KEYCODE_HOME");
 });
 
 const notes = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((r) => r.includes(`pkg=${PKG}`)).join("\n");

@@ -198,6 +198,22 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <!-- Je cloud als bewaarplek voor andere apps. Alleen Android zelf mag erbij; een app krijgt van jou één map. -->
+        <provider
+            android:name=".Bewaarplek"
+            android:authorities="nl.eigencloud.app.bewaarplek"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <service
+            android:name=".BewaarplekWerk"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />

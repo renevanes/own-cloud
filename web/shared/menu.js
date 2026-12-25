@@ -39,6 +39,7 @@ export const MENU = {
   bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
     { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "klok" },
+    { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen uit René Tools", icoon: "telefoon" },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline" },
     { sec: "gegevens", naam: "Je gegevens meenemen", sub: "Alles downloaden in één bestand", icoon: "pakket" },
   ] },
