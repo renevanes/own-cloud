@@ -1,3 +1,4 @@
+import { notitiesOverBinnen } from "../betekenis/index.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
@@ -207,10 +208,12 @@ export function notitieRoutes(app: FastifyInstance) {
     schema: { querystring: object({ q: string(200), prullenbak: string(5), ...page }) },
   }, async (req) => {
     const q = req.query, me = uid(req), where = [notitieAccessSql("n"), `deleted_at IS ${q.prullenbak ? "NOT " : ""}NULL`], params: unknown[] = [me, me];
-    if (q.q?.trim()) { where.push("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"); params.push(like(q.q), like(q.q)); }
+    // Op de woorden zelf, en (als dat aan staat) ook op notities die er in andere woorden over gaan.
+    const over = q.q?.trim() && !q.prullenbak ? await notitiesOverBinnen(me, q.q, 2500) : [], RAAK = "(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')";
+    if (q.q?.trim()) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(like(q.q), like(q.q), JSON.stringify(over)); }
     const sql = `FROM user_notes n WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
-      .all(me, ...params, q.aantal ?? 100, q.vanaf ?? 0) as NoteRow[];
+    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
+      .all(me, ...params, ...(over.length ? [like(q.q!), like(q.q!)] : []), q.aantal ?? 100, q.vanaf ?? 0) as NoteRow[];
     const van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
     return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
   });

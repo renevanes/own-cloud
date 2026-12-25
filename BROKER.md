@@ -897,6 +897,18 @@ Met **Meekijken…** op de pagina van een klant krijgt een medewerker (recht `ti
 de cloud van die klant met een bewijs dat tien minuten en één keer werkt. De cloud vraagt met zijn eigen sleutel bij
 `POST /v1/orders/:id/helper` wie dat is. Zonder de code die de klant zelf maakt, geeft de link niets. Zie DIENSTVERLENERS.md.
 
+### Klussen en het collectief
+
+Beide staan uit tot de aanbieder ze aanzet, en staan los van het abonnement. De klant vindt ze bij Abonnement (`src/broker/samen`).
+
+- **Klussen**: meedenken, overzetten of laten bouwen. De klant vraagt (het gesprek loopt als hulpvraag), de aanbieder doet een voorstel:
+  een schatting in kwartieren of een vaste prijs. Pas na akkoord op dat bedrag begint het werk; meer tijd vraagt een nieuw akkoord.
+  Zonder "begin meteen" kan er in de bedenktijd geen tijd worden geschreven. De klant betaalt als het klaar is en krijgt een factuur.
+  Stopt hij, dan betaalt hij wat er gedaan is. Een wederverkoper krijgt hier geen aandeel van. Het slot op bestellen geldt ook hier.
+- **Collectief**: een afspraak, geen rechtsvorm. Leden sturen wensen in (de aanbieder bekijkt ze eerst), stemmen, en kunnen samen een
+  wens betalen. Een toezegging is terug te nemen tot de bouw begint en altijd 14 dagen; is er meer toegezegd dan nodig, dan betaalt
+  ieder naar verhouding minder. De cijfers van een afgelopen jaar rekent de Dienst uit; vaste lasten en inkoopvoordeel vult de aanbieder in.
+
 ### Regels en pakketten
 
 Bij **Regels en pakketten** (recht `offering`) kies je per instelling of de klant hem zelf kiest, of hij vooraf ingevuld is, of vastgezet, voor

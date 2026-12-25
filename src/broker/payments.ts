@@ -8,6 +8,7 @@ import { type Ctx, bundleOf, setStep, withLock, todayNl, addMonths } from "./con
 import { provisionOrder } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { invoicePayment, periodStartFor, toCents, fromCents } from "./invoice.js";
+import { verwerkBetaling } from "./samen/klussen.js";
 import { vergoedingVan } from "./wederverkoop/vergoeding.js";
 
 export const FAILED = ["failed", "canceled", "expired", "charged_back"];
@@ -50,6 +51,7 @@ function kindOf(p: any, o: OrderRow): PaymentKind {
   const purpose = p.metadata?.purpose;
   if (purpose === "mandate") return "mandate";
   if (purpose === "settle") return "settle";
+  if (purpose === "klus") return "klus";
   if (p.subscriptionId) return "recurring";
   if (p.id === o.mollie_payment_id) return "first";
   return "other";
@@ -102,6 +104,7 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
     }
     if (kind === "mandate") { if (p.status === "paid") await mandatePaid(ctx, o, p); return; }
     if (kind === "settle") { if (p.status === "paid") await settlePaid(ctx, o, p); else if (p.status === "charged_back") await nietBetaald(ctx, o, p); return; }
+    if (kind === "klus") return klusBetaald(ctx, o, p);
     if (kind !== "recurring") { event(ctx.db, o.id, "webhook-other", { id: p.id, status: p.status }); return; }
     // Maandelijkse incasso
     if (p.status === "paid") {
@@ -131,6 +134,21 @@ async function nietBetaald(ctx: Ctx, o: OrderRow, p: any) {
   }
   if (loopt || (storno && !al)) await trySend(ctx.mail, ctx.cfg.adminEmail, `${storno ? "Betaling teruggeboekt" : "Incasso mislukt"}: ${o.domain}`,
     `Betaling ${p.id} (${p.status}) voor bestelling ${o.id} (${o.domain}, ${cust.email}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten ${o.id}`);
+}
+
+/** Een klus staat los van het abonnement: mislukt het betalen, dan blijft de klus gewoon te betalen. */
+async function klusBetaald(ctx: Ctx, o: OrderRow, p: any) {
+  const r = verwerkBetaling(ctx, o, p);
+  if (r === "betaald") await invoicePayment(ctx, o, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
+  if (r !== "dubbel" || isDone(ctx, p.id)) return;
+  event(ctx.db, o.id, "klus-dubbel", { id: p.id });
+  try {
+    await refundPayment(ctx, ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(p.id) as PaymentRow, { description: "Dubbel betaald: we storten dit terug", key: `dubbel-${p.id}` });
+    markDone(ctx, p.id);
+  } catch (e) {
+    event(ctx.db, o.id, "refund-error", (e as Error).message);
+    await trySend(ctx.mail, ctx.cfg.adminEmail, `Dubbele betaling terugstorten: ${o.domain}`, `Een klus is twee keer betaald (${p.id}). Terugstorten lukte niet vanzelf. Doe het zelf in het beheer, bij Betalingen.`);
+  }
 }
 
 /** Een terugboeking is weer ongedaan gemaakt en er staat niets meer open: weer "klaar". */

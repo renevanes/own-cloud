@@ -10,7 +10,7 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
 - Bestellen door klanten en mail naar buiten blijven dicht tot Rene daar apart ja op zegt.
 - De Dienst ziet van een cloud alleen techniek: versie, gezondheid, opslag, aantal gebruikers en servers.
 
-## De vier delen
+## De delen
 
 1. **Werkplek** (`src/broker/werkplek`, `web-dienst/clouds.js`, `web-dienst/hulp.js`): alle clouds op één scherm met waarom ze aandacht
    vragen, kans op vertrek, marge en groei; klantgroepen, ook voor berichten; notities bij een klant; hulpvragen verdelen, voorrang,
@@ -24,6 +24,8 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
 4. **Regels en pakketten** (`src/broker/regels`, `web-dienst/regels.js`; in de cloud `src/beleid/dienst.ts`): per instelling vrij laten, vooraf
    invullen of vastzetten, voor alle klanten of voor één klantgroep, en per bundel welke onderdelen erbij horen. De clouds vertellen zelf welke
    instellingen en onderdelen ze kennen; een nieuwe `registreerInstelling` of `registreerOnderdeel` staat dus vanzelf in het beheer.
+5. **Prijs, klussen en collectief** (`src/broker/prijs`, `src/broker/samen`): waar het geld heen gaat, hooguit één herziening per jaar, los werk
+   met een prijs vooraf, en klanten die meestemmen over wat er gebouwd wordt.
 
 ## Aannames
 
@@ -35,7 +37,7 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
   automatisch bericht komt er nooit op.
 - Notities bij een klant zijn voor medewerkers, maar de klant mag ze opvragen (AVG).
 - De klant van een wederverkoper sluit zijn abonnement bij de Dienst, met de prijzen en voorwaarden van de Dienst. De wederverkoper krijgt een
-  percentage; standaard staat er 10%. Eigen prijzen per wederverkoper kunnen later.
+  percentage; standaard staat er 25%, over de vergoeding van de aanbieder. Eigen prijzen per wederverkoper kunnen later.
 - Een klant hoort bij hooguit één wederverkoper. Gaat hij over, dan telt een betaling voor wie hem had op het moment van betalen.
 - Meekijken duurt 1 uur, 4 uur of 1 dag, vanaf het maken van de code. Er loopt er één tegelijk. Het logboek ervan blijft een jaar staan.
 - Een helper ziet nooit inhoud: van mail de afzender, het onderwerp en de datum, van een afspraak de titel en de tijd, van bestanden de naam, van

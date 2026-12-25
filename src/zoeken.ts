@@ -25,6 +25,7 @@ import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
+import { notitiesOverBinnen } from "./betekenis/index.js";
 import { fotosMet } from "./photos/inhoud/index.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
@@ -115,10 +116,13 @@ zoekbron({ soort: "taken", titel: "Taken", icoon: "taken", zoek(me, woorden, aan
   return { totaal: r.totaal, items: r.rijen.map((t) => ({ id: t.id, titel: t.title, sub: [t.done_at ? "klaar" : "", t.lijst].filter(Boolean).join(" · "), datum: t.due ? parseDay(t.due) + 12 * 36e5 : null, naar: `#taken/${t.id}` })) };
 } });
 
-zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woorden, aantal, vanaf, k) {
   const w = perWoord("instr(plat(title || ' ' || body), ?)", woorden);
   const r = bladzijde("id, title, updated, substr(body, 1, 300) AS begin", `FROM user_notes n WHERE ${notitieAccessSql("n")} AND deleted_at IS NULL AND ${w.sql}`, [me, me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
-  return { totaal: r.totaal, items: r.rijen.map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
+  // Daarna wat er in andere woorden over gaat, en niet al bij de woorden stond.
+  const over = k.notities?.length ? db.prepare(`SELECT id, title, updated, substr(body, 1, 300) AS begin FROM user_notes n JOIN (SELECT key AS plek, value AS nr FROM json_each(?)) j ON j.nr = n.id WHERE ${notitieAccessSql("n")} AND deleted_at IS NULL AND NOT (${w.sql}) ORDER BY j.plek`).all(JSON.stringify(k.notities), me, me, ...w.params) as any[] : [];
+  const vrij = aantal - r.rijen.length, bij = vrij > 0 ? over.slice(Math.max(0, vanaf - r.totaal), Math.max(0, vanaf - r.totaal) + vrij) : [];
+  return { totaal: r.totaal + over.length, items: [...r.rijen, ...bij].map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
 } });
 
 /** Alles in mappen en bestanden die een ander met deze gebruiker deelt; de prullenbak van de eigenaar telt niet mee. */
@@ -191,6 +195,7 @@ export function zoekRoutes(app: FastifyInstance) {
       k.fotos = alleen ? await raak : await Promise.race([raak, new Promise<undefined>((klaar) => { setTimeout(klaar, 600, undefined).unref(); })]);
       fotosVolgen = !k.fotos;
     }
+    if (!alleen || alleen === "notities") k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
     const groepen = bronnen.filter((b) => !alleen || b.soort === alleen).map(({ soort, titel, icoon, zoek }) => {
       try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0, k)) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.

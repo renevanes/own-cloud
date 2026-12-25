@@ -846,6 +846,12 @@ export async function buildConsole() {
     s.get("/api/dienst/announcements", async (_req, reply) => {
       try { return await extras.dienstAnnouncements(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });
+    s.get("/api/dienst/samen", async (_req, reply) => {
+      try { return await extras.dienstSamen(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
+    s.post<{ Body: Record<string, unknown> }>("/api/dienst/samen", async (req, reply) => {
+      try { return await extras.dienstSamen(cfg(), req.body ?? {}); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
     s.post<{ Body: { count?: number } }>("/api/dienst/users", async (req, reply) => {
       try { const r = await extras.dienstSetUsers(cfg(), Number(req.body?.count ?? 0)); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });

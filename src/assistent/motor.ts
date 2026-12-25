@@ -31,6 +31,14 @@ export function stopMotor() {
   setTimeout(() => { if (!m.dood) m.proc.kill("SIGKILL"); }, 2000).unref();
 }
 
+/** Zit de motor alleen te wachten op een volgende vraag, geef zijn geheugen dan terug. Waar: er kwam iets vrij. */
+export async function geefRuimte(): Promise<boolean> {
+  const m = motor;
+  if (!m || m.dood || wachtend) return false;
+  const weg = new Promise<void>((klaar) => { m.proc.once("exit", () => klaar()); });
+  stopMotor(); await weg; return true;
+}
+
 async function start(model: Model): Promise<Motor> {
   if (motor && !motor.dood && motor.model === model.id) return motor;
   stopMotor();

@@ -1,5 +1,5 @@
 /* Een geopend bericht op de telefoon: zo veel mogelijk scherm voor de tekst (features/lezen.js). Op de computer verandert er niets. */
-.lees-kort { display: none; }
+.lees-rij { display: none; }
 @media (max-width: 900px) {
   /* De balken boven en onder gaan even weg; Terug staat links bovenin. */
   #app:has(#tab-mail:not([hidden]).reading) { padding-top: env(safe-area-inset-top); }
@@ -12,13 +12,15 @@
   .reader { padding: 0 14px calc(16px + env(safe-area-inset-bottom)); }
   .reader .actions { position: sticky; top: 0; z-index: 1; margin: 0 -14px; padding: 2px 6px; background: var(--panel); }
   .reader h2 { margin: 10px 0 2px; font-size: 18px; line-height: 1.25; }
-  .lees-kort { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; }
+  .lees-rij { display: flex; align-items: center; gap: 4px; }
+  .lees-rij .icoonknop { flex: none; width: 40px; min-height: 40px; margin-right: -8px; color: var(--accent); }
+  .lees-kort { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 40px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; }
   .lees-kort b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .lees-kort > span:not(.ava) { flex: none; white-space: nowrap; }
   .lees-kort .ava { flex: none; width: 26px; height: 26px; font-size: 12px; }
   .lees-kort .ic { margin-left: auto; transform: rotate(90deg); transition: transform .15s; }
   .lees-kort[aria-expanded=true] .ic { transform: rotate(-90deg); }
-  .reader:not(.meer) :is(.meta, .thread, .labels [data-act=label]), .reader .meta .ava { display: none; }
+  .reader:not(.meer) :is(.meta, .thread, .labels [data-act=label]), .reader .labels [data-samenvat], .reader .meta .ava { display: none; }
   .reader .meta { margin: 0 0 8px; font-size: 13px; }
   .reader .thread { margin-bottom: 8px; }
   .reader .labels { margin: 0 0 6px; }

@@ -70,5 +70,21 @@
  "Vergeten: {0}": "Forget: {0}",
  "Vergeten": "Forget",
  "Wat hij onthoudt": "What it remembers",
- "Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.": "In a conversation, say for example: Remember that I don't eat meat."
+ "Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.": "In a conversation, say for example: Remember that I don't eat meat.",
+ "Antwoord kopiëren": "Copy answer",
+ "Bewaren als notitie": "Save as note",
+ "Klaar met praten": "Done talking",
+ "Verstaan op deze telefoon": "Speech on this phone",
+ "Verstaan in je cloud": "Speech in your cloud",
+ "Gesprekken uitschrijven gebruikt hetzelfde model.": "Transcribing conversations uses the same model.",
+ "Antwoord voorlezen als je de vraag insprak": "Read the answer aloud if you spoke the question",
+ "Praten": "Talking",
+ "Tik op de microfoon en stel je vraag. Wat je zegt blijft op je telefoon of je eigen server en wordt niet bewaard.": "Tap the microphone and ask your question. What you say stays on your phone or your own server and is not kept.",
+ "Vraag meteen versturen": "Send the question right away",
+ "Uit: je leest eerst na wat hij verstond.": "Off: you check what it understood first.",
+ "Na het voorlezen luistert hij meteen weer. Zeg stop, of zeg niets, en het gesprek is klaar.": "After reading the answer aloud it listens again right away. Say stop, or say nothing, and the conversation is over.",
+ "Samenvatting maken…": "Writing the summary…",
+ "Dit is erg lang. De samenvatting gaat over het eerste deel.": "This is very long. The summary covers the first part.",
+ "Deel {0} van {1} lezen…": "Reading part {0} of {1}…",
+ "Zal ik dit onthouden?": "Shall I remember this?"
 }

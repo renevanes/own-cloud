@@ -3,6 +3,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { seal, open } from "../cluster/crypto.js";
 import { werkplekTabellen } from "./werkplek/tabellen.js";
+import { samenTabellen } from "./samen/tabellen.js";
 import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
 import { meekijkTabellen } from "./meekijken.js";
 import { regelTabellen } from "./regels/kern.js";
@@ -46,7 +47,7 @@ export interface OrderRow {
 }
 
 /** Soort betaling: eerste betaling, maandelijkse incasso, betaalmethode wijzigen (€ 0,01) of achterstand betalen. */
-export type PaymentKind = "first" | "recurring" | "mandate" | "settle" | "other";
+export type PaymentKind = "first" | "recurring" | "mandate" | "settle" | "klus" | "other";
 
 export interface PaymentRow {
   id: string; order_id: string; status: string; sequence_type: string | null; subscription_id: string | null;
@@ -182,7 +183,7 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
-  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db);
+  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db);
   return db;
 }
 

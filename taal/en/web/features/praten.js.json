@@ -1,0 +1,17 @@
+{
+ "Goed genoeg voor een korte vraag.": "Good enough for a short question.",
+ "Weinig fouten, maar traag. Vraagt veel geheugen.": "Few mistakes, but slow. Needs a lot of memory.",
+ "Vraag inspreken": "Speak your question",
+ "Het spraakmodel wordt opgehaald, {0}%": "Downloading the speech model, {0}%",
+ "Je assistent leert luisteren": "Your assistant is learning to listen",
+ "Daarvoor haalt hij één keer een spraakmodel op. Wat je zegt blijft op je telefoon of je eigen server, en wordt niet bewaard.": "For this it downloads a speech model once. What you say stays on your phone or your own server, and is not kept.",
+ "Deze server heeft te weinig geheugen om je te verstaan. Op je telefoon kan het wel, in de app.": "This server does not have enough memory to understand you. It does work on your phone, in the app.",
+ "De eigenaar van deze cloud kan dit aanzetten bij Instellingen, Assistent.": "The owner of this cloud can turn this on under Settings, Assistant.",
+ "Praten met je assistent": "Talk to your assistant",
+ "Niet versturen": "Don't send",
+ "Microfoon aanzetten…": "Turning on the microphone…",
+ "Even verstaan wat je zei…": "Working out what you said…",
+ "Ik hoorde geen woorden. Praat iets dichter bij de microfoon.": "I didn't hear any words. Speak a little closer to the microphone.",
+ "Doorpraten: na het antwoord luister ik weer": "Keep talking: I listen again after the answer",
+ "Doorpraten": "Keep talking"
+}

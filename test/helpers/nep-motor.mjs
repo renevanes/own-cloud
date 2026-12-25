@@ -10,6 +10,8 @@ readline.createInterface({ input: process.stdin }).on("line", async (l) => {
   if (j.op === "cancel") { stop = true; return; }
   const tekst = j.messages.at(-1).content, vraag = tekst.split("Vraag: ").at(-1);
   stop = false;
+  // Samenvatten: geeft terug hoe lang de tekst was, het eerste en het laatste woord, zodat een test ziet wat er gelezen is.
+  if (tekst.startsWith("Tekst:\n")) { const w = tekst.slice(7, tekst.lastIndexOf("\n\n")).trim().split(/\s+/); zeg({ t: `Kort: ${w[0]} tot ${w.at(-1)}` }); return zeg({ done: true, n: 5, ms: 10, cancelled: false }); }
   if (vraag.includes("crash")) process.exit(3);
   if (vraag.includes("traag")) { for (let i = 0; i < 400 && !stop; i++) { zeg({ t: "woord " }); await new Promise((r) => setTimeout(r, 50)); } return zeg({ done: true, n: 1, ms: 1, cancelled: stop }); }
   const regels = tekst.split("\n").filter((r) => r.startsWith("- ")).slice(0, 3);
