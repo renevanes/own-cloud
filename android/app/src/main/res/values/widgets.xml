@@ -12,5 +12,7 @@
     <string name="widget_agenda_uitleg">Je afspraken van de komende week</string>
     <string name="widget_taken">Taken</string>
     <string name="widget_taken_uitleg">Wat je nog moet doen; afvinken kan meteen</string>
+    <string name="widget_stopwatch">Stopwatch</string>
+    <string name="widget_stopwatch_uitleg">Je uren bijhouden met één tik</string>
     <string name="widget_toevoegen">Toevoegen</string>
 </resources>

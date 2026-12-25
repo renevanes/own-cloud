@@ -123,7 +123,7 @@ export function herken(tekst: string, leer: Leer = {}, eigen: Set<string> = new 
 const kaal = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const BIJ_KLANT = /(?:(?:uw|jouw|je|your) (?:btw|kvk|vat|iban|rekening|account|klant|coc|bedrijf|gegevens)|klantgegevens|klantnummer|klant|afnemer|customer|client|debiteur|bill(?:ed)? to|invoice to|factuuradres)(?!\p{L})/iu;
 const INCASSO = /(?:afgeschreven|afschrijven|incasso|incasseren|machtiging|van (?:uw |je )?rekening|direct debit|debited)(?!\p{L})/iu;
-const BTW_NR = /(?<![A-Z0-9])(?:NL[ .]?(?:\d[ .]?){9}B[ .]?\d[ .]?\d|BE[ .]?[01](?:[ .]?\d){9}|(?:ATU|DE|FR|IE|LU|DK|ES|IT|PL|SE|PT|FI)[ .]?[0-9A-Z](?:[ .]?[0-9A-Z]){7,11})(?![A-Z0-9])/gi;
+const BTW_NR = /(?<![A-Z0-9])(?:NL[ .]?(?:\d[ .]?){9}B[ .]?\d[ .]?\d|BE[ .]?[01](?:[ .]?\d){9}|DE[ .]?\d(?:[ .]?\d){8}|(?:ATU|FR|IE|LU|DK|ES|IT|PL|SE|PT|FI)[ .]?[0-9A-Z](?:[ .]?[0-9A-Z]){7,11})(?![A-Z0-9])/gi;
 const KVK = /(?<!\p{L})(?:kvk|k\.v\.k\.?|kamer van koophandel|chamber of commerce|coc|handelsregister)(?!\p{L})[^\d]{0,25}((?:\d ?){7}\d)(?!\d)/giu;
 const IBAN = /(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}(?![A-Z0-9])/gi, IBAN_LENGTE: Record<string, number> = { NL: 18, BE: 16, DE: 22, FR: 27, LU: 20, GB: 22, IE: 22, ES: 24, AT: 20, DK: 18, SE: 24, IT: 27, PT: 25, PL: 28, FI: 18, CH: 21, NO: 15 };
 const VORMEN = /(?<![\p{L}.])(?:B\. ?V\.?|BV|N\. ?V\.?|NV|V\. ?O\. ?F\.?|VOF|C\. ?V\.?|GmbH|Ltd\.?|LLC|Inc\.?|BVBA|S\. ?A\.?|AG)(?!\p{L})/gu;
@@ -137,7 +137,7 @@ export function ibansIn(regel: string): string[] {
 }
 function nummersIn(regel: string) {
   const voor = (i: number) => regel.slice(Math.max(0, i - 60), i), goed = (p: RegExp, neem: (m: RegExpMatchArray) => string) => [...regel.matchAll(p)].filter((x) => !BIJ_KLANT.test(voor(x.index!))).map(neem);
-  return { ibans: BIJ_KLANT.test(regel) || INCASSO.test(regel) ? [] : ibansIn(regel), btwNummers: goed(BTW_NR, (x) => kaal(x[0])).filter((x) => btwGoed(x) && !ibanGoed(x)), kvks: goed(KVK, (x) => kaal(x[1])).filter((x) => x.length === 8) };
+  return { ibans: BIJ_KLANT.test(regel) || INCASSO.test(regel) ? [] : ibansIn(regel), btwNummers: goed(BTW_NR, (x) => kaal(x[0])).filter((x) => btwGoed(x) && !ibanGoed(x) && x.replace(/\D/g, "").length > 5), kvks: goed(KVK, (x) => kaal(x[1])).filter((x) => x.length === 8) };
 }
 export const domeinVan = (host: string) => { const d = host.toLowerCase().replace(/\.+$/, "").split("."); return d.length < 2 || d.at(-1)!.length < 2 || d.some((x) => !x) ? "" : d.slice(/^(co|com|org|net|gov|ac)$/.test(d.at(-2)!) && d.length > 2 ? -3 : -2).join("."); };
 /** Mailadressen waar iedereen er een kan hebben, en diensten die namens anderen factureren: zo'n domein zegt niet wie de leverancier is. */

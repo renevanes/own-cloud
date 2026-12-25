@@ -132,7 +132,7 @@ public final class SyncJob extends JobService {
     private static void seintje(Context c) {
         try {
             CloudApi api = CloudApi.fromApp(c);
-            if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); }
+            if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); Stopwatch.sync(c, api); }
         } catch (IOException | RuntimeException e) {
             // de gewone ronde (elk kwartier) kijkt ook
         }
@@ -190,6 +190,7 @@ public final class SyncJob extends JobService {
         }
         try {
             Widgets.sync(c, api);
+            Stopwatch.sync(c, api);
         } catch (IOException | RuntimeException e) {
             Widgets.teken(c); // laat zien van wanneer het is
         }

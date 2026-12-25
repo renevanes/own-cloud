@@ -422,6 +422,23 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Kapper", 30_000);
   await page.locator('#eventDlg button[value="cancel"]').first().click();
 });
+await step("Stopwatch: starten op het beginscherm, stoppen in de melding", async () => {
+  await api("PUT", "/api/gebruik", { onderdelen: { werk: true } });
+  const loopt = async () => (await api("GET", "/api/uren/klok")).loopt;
+  try {
+    await page.reload(); await page.locator('[data-tab="mail"]').first().waitFor(); await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=klok]").click();
+    await tap(/add (automatically|to home)/i); await thuis(); await until("de stopwatch op het beginscherm", () => ziet(/^Tik op start$/), 40_000);
+    await tap(/^Start$/); await until("hij loopt in de cloud", loopt, 30_000); await until("de tijd op het beginscherm", () => ziet(/^\d+:\d\d$/), 20_000); shot("widget-stopwatch");
+    await until("de melding", () => /Stopwatch loopt/.test(notes()), 20_000);
+    // De knop in de melding is dezelfde als die op het beginscherm; hier tikken we op die van de melding.
+    sh("cmd statusbar expand-notifications"); await sleep(1500); shot("melding-stopwatch"); await tap(/^stop$/i); await until("gestopt in de cloud", async () => !(await loopt()), 30_000); sh("cmd statusbar collapse");
+    await until("de melding met je tijd", () => /Uren opgeschreven: 0:0/.test(notes()) && !/Stopwatch loopt/.test(notes()), 20_000);
+    need((await api("GET", "/api/uren")).items.length === 1, "de uren staan niet in de cloud");
+    // Gestart in de app: dan komt de melding ook, zonder te wachten op een ronde.
+    open(); await page.evaluate(() => { location.hash = "#werk"; }); await page.locator("[data-doe=start]").click(); await page.locator("#werkDlg button.primary").click(); await until("melding vanuit de app", () => /Stopwatch loopt/.test(notes()), 20_000);
+    await page.locator("[data-doe=stop]").click(); await until("melding weg", () => !/Stopwatch loopt/.test(notes()), 20_000); await page.locator("#werkDlg [data-close]").first().click();
+  } finally { sh("cmd statusbar collapse"); if (await loopt()) await api("POST", "/api/uren/klok/stop", { weg: true }); await api("PUT", "/api/gebruik", { onderdelen: { werk: false } }); }
+});
 
 voor(2);
 await step("Inloggen op een ander scherm: getal typen, schermslot, en dat scherm is binnen", async () => {

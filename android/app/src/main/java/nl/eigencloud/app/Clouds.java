@@ -116,6 +116,7 @@ final class Clouds {
         if (nr == actief(c)) return;
         Prefs.setNum(c, ACTIEF, nr);
         Widgets.gewisseld(c);
+        Stopwatch.teken(telefoon(c));
     }
 
     /**
@@ -136,6 +137,7 @@ final class Clouds {
         Herinneringen.forget(hier);
         Meldingen.forget(hier);
         Widgets.forget(hier);
+        Stopwatch.forget(hier);
         if (url != null) vergeetInloggen(url);
         SharedPreferences.Editor e = Prefs.get(c).edit().remove(CloudSleutel.van(nr, Prefs.CLOUD_URL));
         List<Integer> over = alle(c);
@@ -146,6 +148,7 @@ final class Clouds {
         } else if (nr == actief(c)) e.putLong(ACTIEF, over.get(0));
         e.apply();
         Widgets.gewisseld(c);
+        Stopwatch.teken(telefoon(c));
         new Thread(() -> {
             CalendarSync.remove(hier, rekening);
             ContactsSync.remove(hier, rekening);

@@ -1,0 +1,14 @@
+{
+ "Samen uren schrijven": "Logging hours together",
+ "Als een collega uren schrijft op jouw project, of je uren op zijn project terugkrijgt.": "When a colleague logs hours on your project, or you get hours on their project back.",
+ "Uren op het project van een ander": "Hours on someone else's project",
+ "Meeschrijven op een project": "Logging hours on a shared project",
+ "Deze uren zijn goedgekeurd. Vraag om ze terug te geven als er iets niet klopt.": "These hours are approved. Ask to have them returned if something is wrong.",
+ "Deze uren schreef een collega. Geef ze terug als er iets niet klopt.": "A colleague logged these hours. Return them if something is wrong.",
+ "{0} schreef uren. Kijk je ze na?": "{0} logged hours. Will you review them?",
+ "Je servers worden nog bijgewerkt. Samen uren schrijven kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Logging hours together works as soon as all data servers run the latest version.",
+ "Deze persoon kan niet meeschrijven.": "This person can't join in.",
+ "een ander": "someone else",
+ "Je kunt uren schrijven op dit project van {0}.": "You can log hours on this project from {0}.",
+ "Je uren zijn teruggegeven. Kijk ze nog eens na.": "Your hours were returned. Please check them again."
+}

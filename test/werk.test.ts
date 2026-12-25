@@ -79,6 +79,7 @@ test("voorstellen: alleen mensen met wie je heen en weer mailt", async () => {
   await mail("Kim <kim@gmail.com>", "c"); await verstuurd("kim@gmail.com"); await mail("nieuws@winkel.test", "d"); await verstuurd("lid@huis.test"); await mail("lid@huis.test", "e");
   const v = (await doe("GET", "/api/klant-voorstellen")).items;
   assert.deepEqual(v.map((x: any) => [x.naam, x.adressen[0], x.bericht]), [["Jansen", "@jansen.test", 4], ["Kim", "kim@gmail.com", 2]]);
+  const bij = (a: string) => doe("GET", `/api/klant-bij?adres=${a}`); assert.equal((await bij("Jan@jansen.test")).nieuw.naam, "Jansen"); assert.deepEqual(await bij("nieuws@winkel.test"), { klant: null, nieuw: null });
   await klant(); assert.equal((await doe("GET", "/api/klant-voorstellen")).items.length, 1);
 });
 

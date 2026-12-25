@@ -77,7 +77,7 @@ const naamIn = (tekst: string, naam: string) => { const n = plat(naam).trim(); r
 
 // ───────── Mail ─────────
 
-const adressenIn = (json: string | null): { address: string; name?: string }[] => { try { return (JSON.parse(json || "[]") as { address: string; name?: string }[]).filter((a) => a?.address); } catch { return []; } };
+export const adressenIn = (json: string | null): { address: string; name?: string }[] => { try { return (JSON.parse(json || "[]") as { address: string; name?: string }[]).filter((a) => a?.address); } catch { return []; } };
 /** Mail van of aan deze adressen, in elk postvak waar deze persoon in mag. */
 function mailSql(me: number, adressen: string[]): { sql: string; params: string[] } | null {
   if (!adressen.length) return null;
@@ -169,7 +169,7 @@ export const klantView = (k: KlantRij) => ({
   id: k.id, naam: k.naam, soort: k.soort, status: k.status, adressen: adressenVan(k), telefoon: k.telefoon, plaats: k.plaats, kvk: k.kvk, btw: k.btw, nummer: k.nummer,
   tarief: k.tarief, notitie: k.notitie, map: k.map_id, contactDagen: k.contact_dagen,
 });
-export const projectView = (p: ProjectRij) => ({ id: p.id, klant: p.klant_id, naam: p.naam, budget: p.budget, tarief: p.tarief, klaar: p.klaar,
+export const projectView = (p: ProjectRij) => ({ team: db.prepare("SELECT COUNT(*) FROM project_team WHERE project_id = ?").pluck().get(p.id) as number, id: p.id, klant: p.klant_id, naam: p.naam, budget: p.budget, tarief: p.tarief, klaar: p.klaar,
   minuten: db.prepare("SELECT COALESCE(SUM(minuten),0) FROM uren WHERE project_id = ?").pluck().get(p.id) as number });
 
 interface Moment { soort: "mail" | "agenda" | "contact" | "taak" | "notitie"; id: number | string; op: number; titel: string; tekst?: string; uit?: boolean; hoe?: string; heleDag?: boolean }
@@ -228,7 +228,9 @@ export function klantRoutes(app: FastifyInstance) {
   app.get("/api/klant-voorstellen", async (req) => ({ items: voorstellen(uid(req)) }));
   /** Welke klant hoort er bij dit mailadres? Voor de knop bij een bericht. */
   app.get<{ Querystring: { adres: string } }>("/api/klant-bij", { schema: { querystring: object({ adres: tekst(320) }, ["adres"]) } }, async (req) => {
-    const k = klantBij(alleKlanten(uid(req)), req.query.adres); return { klant: k ? { id: k.id, naam: k.naam } : null };
+    const me = uid(req), adres = req.query.adres.trim().toLowerCase(), k = klantBij(alleKlanten(me), adres); if (k) return { klant: { id: k.id, naam: k.naam }, nieuw: null };
+    // Alleen iemand met wie je heen en weer mailt, is misschien een klant.
+    const v = voorstellen(me, 500).find((x) => x.adressen.some((a) => (a.startsWith("@") ? adres.endsWith(a) : a === adres))); return { klant: null, nieuw: v ? { naam: v.naam, adressen: v.adressen } : null };
   });
 
   const bewaar = (me: number, b: KlantBody, oud?: KlantRij) => {
@@ -252,9 +254,11 @@ export function klantRoutes(app: FastifyInstance) {
   /** Uren en ritten horen bij je administratie: zolang die er zijn, gaat een klant naar het archief en niet weg. */
   app.delete<Id>("/api/klanten/:id", async (req) => {
     const k = van(req);
+    if (db.prepare("SELECT 1 FROM uren_samen s JOIN klant_projecten p ON p.id = s.project_id WHERE p.klant_id = ? LIMIT 1").get(k.id)) throw fail(409, "Bij deze klant schreven collega's uren. Zet de klant op Archief, dan blijft hun administratie kloppen.");
     if (db.prepare("SELECT 1 FROM uren WHERE klant_id = ? UNION SELECT 1 FROM ritten WHERE klant_id = ? UNION SELECT 1 FROM facturen WHERE klant_id = ? UNION SELECT 1 FROM offertes WHERE klant_id = ? LIMIT 1").get(k.id, k.id, k.id, k.id)) throw fail(409, "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.");
     db.transaction(() => {
       for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur", "factuur_herhalen", "inkoop_door", "klant_afspraken", "uren_dekking", "urenbriefjes"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
+      db.prepare("DELETE FROM project_team WHERE project_id NOT IN (SELECT id FROM klant_projecten)").run();
       db.prepare("UPDATE uren_klok SET klant_id = NULL, project_id = NULL WHERE klant_id = ?").run(k.id);
       db.prepare("DELETE FROM klanten WHERE id = ?").run(k.id);
     })();
@@ -315,8 +319,8 @@ export function klantRoutes(app: FastifyInstance) {
   });
   app.delete<Id>("/api/projecten/:id", async (req) => {
     const p = projectVan(uid(req), req.params.id);
-    if (db.prepare("SELECT 1 FROM uren WHERE project_id = ? LIMIT 1").get(p.id)) throw fail(409, "Bij dit project staan uren. Zet het op Klaar, dan blijft je administratie kloppen.");
-    db.prepare("UPDATE uren_klok SET project_id = NULL WHERE project_id = ?").run(p.id); db.prepare("DELETE FROM klant_projecten WHERE id = ?").run(p.id);
+    if (db.prepare("SELECT 1 FROM uren WHERE project_id = ? UNION SELECT 1 FROM uren_samen WHERE project_id = ? LIMIT 1").get(p.id, p.id)) throw fail(409, "Bij dit project staan uren. Zet het op Klaar, dan blijft je administratie kloppen.");
+    db.prepare("UPDATE uren_klok SET project_id = NULL WHERE project_id = ?").run(p.id); db.prepare("DELETE FROM klant_projecten WHERE id = ?").run(p.id); db.prepare("DELETE FROM project_team WHERE project_id = ?").run(p.id);
     return { ok: true };
   });
 }

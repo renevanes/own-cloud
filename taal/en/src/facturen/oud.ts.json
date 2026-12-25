@@ -1,0 +1,21 @@
+{
+  "Facturen uit een ander programma": "Invoices from another program",
+  "We zien geen kolommen met het factuurnummer, de datum en de klant. Zet die koppen boven de lijst en bewaar hem als csv.": "We can't find columns with the invoice number, the date and the client. Put those headings above the list and save it as CSV.",
+  "We zien niet hoeveel btw er op de facturen staat. Neem een kolom mee met het bedrag zonder btw en een met het bedrag met btw.": "We can't see how much VAT is on the invoices. Include a column with the amount without VAT and one with the amount including VAT.",
+  "Zonder factuurnummer": "Without an invoice number",
+  "Staat er meer dan één keer in": "Appears more than once",
+  "De datum is niet te lezen": "The date can't be read",
+  "De klant ontbreekt": "The client is missing",
+  "De bedragen zijn niet te lezen": "The amounts can't be read",
+  "De bedragen tellen niet op": "The amounts don't add up",
+  "De btw past niet bij het totaal": "The VAT doesn't match the total",
+  "In deze pdf staat geen leesbare tekst": "This PDF has no readable text",
+  "Je eigen KVK-nummer, btw-nummer of IBAN staat er niet op": "Your own chamber of commerce number, VAT number or IBAN isn't on it",
+  "Het factuurnummer is niet te lezen": "The invoice number can't be read",
+  "Het bedrag is niet te lezen": "The amount can't be read",
+  "De btw is niet te lezen": "The VAT can't be read",
+  "We herkennen de klant niet. Maak die eerst, en kies de pdf daarna opnieuw": "We don't recognize the client. Add them first, then choose the PDF again",
+  "Lees hooguit 5000 facturen tegelijk in": "Import at most 5000 invoices at a time",
+  "Dit is geen pdf": "This is not a PDF",
+  "Bij deze factuur hoort een creditfactuur. Daarom kan hij niet weg.": "This invoice has a credit note, so it can't be removed."
+}

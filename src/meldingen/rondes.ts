@@ -7,6 +7,7 @@ import { listUsers, OWNER_ID, storageLimit, storageUsage } from "../users.js";
 import type { Check, Status } from "../health.js";
 import { afgehandeld, blocked, KEEP_MS, MAX_ROWS, meld, OPEN_SQL } from "./index.js";
 import { keuze, lees, minuten, stilOp, type Instellingen } from "./instellingen.js";
+import { vrijVanWerk } from "./werktijd.js";
 import { soort } from "./soorten.js";
 import { agendaWekkers, type Wekker } from "./wekkers.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -103,9 +104,12 @@ function opslagRonde(now: number) {
 
 function naStilte(now: number) {
   for (const id of db.prepare("SELECT DISTINCT user_id FROM meldingen WHERE wacht = 1").pluck().all() as number[]) {
-    if (stilOp(lees(id), now) || kindStil(id, now)) continue;
-    const rijen = db.prepare(`SELECT m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.user_id = ? AND m.wacht = 1 AND ${OPEN_SQL} ORDER BY m.id`).all(id) as { soort: string; titel: string; tekst: string; link: string }[];
-    db.prepare("UPDATE meldingen SET wacht = 0 WHERE user_id = ? AND wacht = 1").run(id);
+    const i = lees(id); if (stilOp(i, now) || kindStil(id, now)) continue;
+    // Van je werk wacht het tot je weer aan het werk bent; de rest komt nu.
+    const alles = db.prepare("SELECT m.id, m.soort, (SELECT b.user_id FROM messages b WHERE b.id = m.bericht) AS postvak FROM meldingen m WHERE m.user_id = ? AND m.wacht = 1").all(id) as { id: number; soort: string; postvak: number | null }[];
+    const nu = JSON.stringify(alles.filter((m) => !vrijVanWerk(id, m.soort, m.postvak, now, i.tz)).map((m) => m.id)); if (nu === "[]") continue;
+    const rijen = db.prepare(`SELECT m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${OPEN_SQL} ORDER BY m.id`).all(nu) as { soort: string; titel: string; tekst: string; link: string }[];
+    db.prepare("UPDATE meldingen SET wacht = 0 WHERE id IN (SELECT value FROM json_each(?))").run(nu);
     if (!rijen.length) continue;
     const per = new Map<string, number>(), taal = taalVoor(id);
     for (const r of rijen) per.set(r.soort, (per.get(r.soort) ?? 0) + 1);

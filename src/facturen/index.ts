@@ -6,10 +6,13 @@
  * factuur_bron hooguit op één factuur.
  */
 import crypto from "node:crypto";
+import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { getFile } from "../bestanden/store.js";
+import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
@@ -39,7 +42,7 @@ export function bedrijfVan(me: number): Bedrijf {
   const r = db.prepare("SELECT gegevens FROM factuur_bedrijf WHERE user_id = ?").pluck().get(me) as string | undefined, u = getUser(me);
   return { ...LEEG, naam: u?.name ?? "", mail: u?.address ?? "", ...(r ? JSON.parse(r) : {}) };
 }
-const zetBedrijf = (me: number, b: Bedrijf) => db.prepare("INSERT INTO factuur_bedrijf (user_id, gegevens) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET gegevens = excluded.gegevens").run(me, JSON.stringify(b));
+export const zetBedrijf = (me: number, b: Bedrijf) => db.prepare("INSERT INTO factuur_bedrijf (user_id, gegevens) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET gegevens = excluded.gegevens").run(me, JSON.stringify(b));
 
 /** Staat het hele adres al bij de klant, zoals "Dorpsstraat 1, 1234 AB Utrecht", dan hoef je het niet nog eens in te vullen. */
 export function leesAdres(s: string) {
@@ -77,6 +80,9 @@ export function stukVan(r: Rij): Stuk {
 /** Een definitieve factuur, voor onderdelen eromheen (src/geld/betaallink.ts). */
 export const stukBij = (me: number, id: string) => { const r = factuurVan(me, id); if (!r.definitief) throw fail(409, "Deze factuur is nog niet definitief"); return stukVan(r); };
 const pdfVan = (r: Rij) => pdfMet(stukVan(r), r.maker);
+/** Uit een ander programma (oud.ts): daar is alleen de oorspronkelijke pdf van, als je die meebracht. */
+const oudVan = (id: string) => db.prepare("SELECT file_id FROM factuur_oud WHERE factuur_id = ?").get(id) as { file_id: number | null } | undefined;
+async function oudePdf(file: number | null) { const f = file ? getFile(file) : undefined, local = f && !f.deleted_at && f.path ? await ensureLocal(f.path) : null; if (!local) throw fail(404, "Van deze factuur is hier geen pdf. Lees hem in bij Facturen instellen."); return fs.readFileSync(local); }
 /** Met het logo van wie hem maakte. */
 export function pdfMet(s: Stuk, maker: number) {
   const l = s.bedrijf.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(maker, s.bedrijf.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined;
@@ -117,7 +123,8 @@ const kort = (r: LijstRij) => ({ id: r.id, klant: r.klant_id, soort: r.soort, nu
 function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
   const herinnerd = db.prepare("SELECT dag FROM factuur_herinneringen WHERE factuur_id = ? ORDER BY dag, gemaakt").pluck().all(id) as string[];
-  return { ...kort(r), herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
+  const oud = oudVan(id);
+  return { ...kort(r), oud: oud ? { pdf: !!oud.file_id } : null, herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
     ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s, betaalAdres(id, r.open)), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length, betaalAdres(id, r.open)) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`, betaallink: betaalAdres(id, r.open) || null,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
@@ -334,11 +341,11 @@ export function factuurRoutes(app: FastifyInstance) {
 
   const naam = (r: Rij, soort: string) => `${(r.nummer ?? "concept").replace(/[^\w.-]/g, "-")}.${soort}`;
   app.get<Id & { Querystring: { download?: string } }>("/api/facturen/:id/pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
-    const r = factuurVan(uid(req), req.params.id);
-    return reply.type("application/pdf").header("Content-Disposition", `${req.query.download ? "attachment" : "inline"}; filename="${naam(r, "pdf")}"`).header("Cache-Control", "private, no-store").send(pdfVan(r));
+    const r = factuurVan(uid(req), req.params.id), oud = oudVan(r.id), pdf = oud ? await oudePdf(oud.file_id) : pdfVan(r);
+    return reply.type("application/pdf").header("Content-Disposition", `${req.query.download ? "attachment" : "inline"}; filename="${naam(r, "pdf")}"`).header("Cache-Control", "private, no-store").send(pdf);
   });
   app.get<Id>("/api/facturen/:id/efactuur", async (req, reply) => {
-    const r = factuurVan(uid(req), req.params.id); if (!r.definitief) throw fail(409, "Een e-factuur is er zodra de factuur definitief is");
+    const r = factuurVan(uid(req), req.params.id); if (!r.definitief) throw fail(409, "Een e-factuur is er zodra de factuur definitief is"); if (oudVan(r.id)) throw fail(409, "Van een factuur uit een ander programma maken we geen e-factuur");
     return reply.type("application/xml; charset=utf-8").header("Content-Disposition", `attachment; filename="${naam(r, "xml")}"`).header("Cache-Control", "private, no-store").send(maakUbl(stukVan(r), pdfVan(r)));
   });
 }

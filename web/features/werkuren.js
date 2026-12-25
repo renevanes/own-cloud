@@ -15,14 +15,15 @@ export function createWerkuren({ api, esc, st, naam, zeg, rij, venster, dlg, kla
   const sleutel = (u) => JSON.stringify([u.klant, u.project, u.soort, u.tekst]);
   async function haalWeek(van) {
     const { items } = await api(`/api/uren?van=${van}&tot=${verder(van, 6)}&aantal=500`), rijen = new Map();
-    for (const u of [...items].reverse()) { const s = sleutel(u), r = rijen.get(s) ?? { klant: u.klant, project: u.project, soort: u.soort, tekst: u.tekst, dagen: {} }; (r.dagen[u.dag] ??= []).push(u); rijen.set(s, r); }
+    for (const u of [...items].reverse().filter((x) => !x.door)) { const s = sleutel(u), r = rijen.get(s) ?? { klant: u.klant, project: u.project, soort: u.soort, tekst: u.tekst, dagen: {} }; (r.dagen[u.dag] ??= []).push(u); rijen.set(s, r); }
     return [...rijen.values()];
   }
   async function weekstaat(van) {
     const [rijen, vorige] = await Promise.all([haalWeek(van), haalWeek(verder(van, -7))]), dagen = Array.from({ length: 7 }, (_, i) => verder(van, i)), kort = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "short" });
+    const samenNaam = (r) => { const p = r.klant ? null : st.samen?.find((x) => x.id === r.project); return p ? `${p.klant}, ${p.naam}` : ""; };
     const project = (id) => st.projecten.find((p) => p.id === id)?.naam ?? "";
-    const vak = (r, i, d) => { const u = r.dagen[d] ?? [], vast = u.length > 1 || u.some((x) => x.gefactureerd), m = u.reduce((n, x) => n + x.minuten, 0); return `<td><input inputmode="decimal" autocomplete="off" aria-label="${esc(naam(r.klant) || r.tekst || UREN_SOORT[r.soort])}, ${dagTekst(d)}" data-rij="${i}" data-dag="${d}" value="${m ? uurTekst(m) : ""}" ${vast ? "disabled" : ""}></td>`; };
-    const rijHtml = (r, i) => `<tbody><tr><th colspan="7" scope="colgroup">${esc(naam(r.klant)) || UREN_SOORT[r.soort]}<small>${[project(r.project) && esc(project(r.project)), esc(r.tekst), r.klant && r.soort !== "werk" ? UREN_SOORT[r.soort] : ""].filter(Boolean).join(" · ")}</small></th></tr><tr>${dagen.map((d) => vak(r, i, d)).join("")}</tr></tbody>`;
+    const vak = (r, i, d) => { const u = r.dagen[d] ?? [], vast = u.length > 1 || u.some((x) => x.gefactureerd || x.samen?.stand === "goed"), m = u.reduce((n, x) => n + x.minuten, 0); return `<td><input inputmode="decimal" autocomplete="off" aria-label="${esc(naam(r.klant) || r.tekst || UREN_SOORT[r.soort])}, ${dagTekst(d)}" data-rij="${i}" data-dag="${d}" value="${m ? uurTekst(m) : ""}" ${vast ? "disabled" : ""}></td>`; };
+    const rijHtml = (r, i) => `<tbody><tr><th colspan="7" scope="colgroup">${esc(naam(r.klant) || samenNaam(r)) || UREN_SOORT[r.soort]}<small>${[project(r.project) && esc(project(r.project)), esc(r.tekst), r.klant && r.soort !== "werk" ? UREN_SOORT[r.soort] : ""].filter(Boolean).join(" · ")}</small></th></tr><tr>${dagen.map((d) => vak(r, i, d)).join("")}</tr></tbody>`;
     const form = venster(`<h3>Hele week invullen</h3><p class="muted">${dagTekst(van)} tot en met ${dagTekst(dagen[6])}. Bijvoorbeeld 1:30 of 1,5.</p><div><table class="weekstaat"><thead><tr>${dagen.map((d) => `<th scope="col">${kort(d)}<small>${Number(d.slice(8))}</small></th>`).join("")}</tr></thead>${rijen.map(rijHtml).join("")}<tfoot><tr>${dagen.map((d) => `<td data-som="${d}"></td>`).join("")}</tr></tfoot></table></div>
       <div class="row weekstaat-bij"><label>Regel erbij<select data-bij>${klantKeuze("", "Kies een klant")}<option value="admin">${UREN_SOORT.admin}</option><option value="werving">${UREN_SOORT.werving}</option></select></label>${vorige.length ? '<button type="button" class="ghost" data-vorige>Vorige week overnemen</button>' : ""}</div>`, {
       vol: true, bewaar: async () => {

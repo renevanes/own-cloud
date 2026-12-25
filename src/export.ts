@@ -85,6 +85,7 @@ const selections = {
   agreements: "SELECT klant_id,soort,naam,minuten,bedrag,begin,eind FROM klant_afspraken WHERE user_id=? ORDER BY begin",
   timesheets: "SELECT klant_id,van,tot,minuten,inhoud,status,door,antwoord FROM urenbriefjes WHERE user_id=? ORDER BY gemaakt",
   products: "SELECT naam,eenheid,prijs,btw FROM producten WHERE user_id=? ORDER BY naam",
+  invoicesFromElsewhere: "SELECT factuur_id,file_id FROM factuur_oud WHERE user_id=?",
   invoiceReminders: "SELECT factuur_id,dag FROM factuur_herinneringen WHERE user_id=? ORDER BY dag",
   bankTransactions: "SELECT rekening,dag,bedrag,naam,iban,tekst,status FROM bank_regels WHERE user_id=? ORDER BY dag,id",
   vatReturns: "SELECT jaar,kwartaal,dag,saldo FROM btw_aangiften WHERE user_id=? ORDER BY jaar,kwartaal",

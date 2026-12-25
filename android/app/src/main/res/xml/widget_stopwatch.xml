@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="150dp" android:minHeight="50dp"
+    android:minResizeWidth="110dp" android:minResizeHeight="50dp"
+    android:targetCellWidth="3" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="@integer/widget_plek"
+    android:description="@string/widget_stopwatch_uitleg"
+    android:previewImage="@mipmap/ic_launcher"
+    android:previewLayout="@layout/widget_stopwatch"
+    android:initialLayout="@layout/widget_stopwatch"
+    android:updatePeriodMillis="0" />

@@ -48,6 +48,7 @@ public final class WidgetTekstTest {
         is(w.aantallen(t, 12).get(0).titel + ", " + w.aantallen(t, 12).get(0).onder, "2 taken voor vandaag, 12 open in totaal");
         is(w.aantallen(Collections.emptyList(), 0).get(0).titel, "Niets voor vandaag");
 
+        is(WidgetTekst.duur(65) + " " + WidgetTekst.duur(5) + " " + WidgetTekst.duur(1440), "1:05 0:05 24:00");
         is(w.oud(NU - UUR), null);
         is(w.oud(NU - 4 * UUR), "Van 10:00");
         is(w.oud(NU - 24 * UUR), "Van gisteren");

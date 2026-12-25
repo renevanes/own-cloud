@@ -8,6 +8,7 @@ import { runtime } from "../cluster/runtime.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { seintje, type Doel } from "../push.js";
 import { keuze, lees, stilOp } from "./instellingen.js";
+import { vrijVanWerk } from "./werktijd.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
@@ -29,6 +30,10 @@ export interface Bericht {
   bericht?: number;
   /** Gaat door stille uren en pauze heen (bijvoorbeeld een belangrijke afzender). */
   altijd?: boolean;
+  /** Het postvak waar deze mail binnenkwam (werktijd.ts). */
+  postvak?: number;
+  /** Ook buiten werktijd, bijvoorbeeld een stopwatch die je vergat. */
+  buitenWerktijd?: boolean;
   /** De telefoon heeft hiervoor zelf al een wekker gezet (wekkers.ts) en laat deze dus niet nog eens zien. */
   wekker?: boolean;
   /** Proefmelding: altijd meteen, en niet in de lijst. */
@@ -54,7 +59,7 @@ export function meld(userId: number, soortId: string, b: Bericht, now = Date.now
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;
-    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && (stilOp(i, now) || kindStil(userId, now, i.tz));
+    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && (stilOp(i, now) || kindStil(userId, now, i.tz) || (!b.buitenWerktijd && vrijVanWerk(userId, s.id, b.postvak, now, i.tz)));
     // Wat in stille uren binnenkomt is altijd terug te vinden in de lijst.
     const lijst = !b.proef && (k.lijst || stil);
     if (!lijst && !telefoon && !computer) return false;

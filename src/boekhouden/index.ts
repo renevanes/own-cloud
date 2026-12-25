@@ -64,7 +64,7 @@ const begin = () => { const d = new Date(); return dagVan(Date.UTC(d.getUTCFullY
 
 interface VRij { id: string; soort: string; nummer: string; datum: string; vervalt: string | null; regels: string; kop: string; klant_id: string; incl: number }
 interface IRij { id: string; leverancier: string; leverancier_id: string | null; nummer: string; datum: string; vervalt: string | null; incl: number; btw: number | null; valuta: string; kenmerken: string | null; file_id: number | null; naam: string }
-const verkoop = (me: number, vanaf: string) => db.prepare("SELECT id, soort, nummer, datum, vervalt, regels, kop, klant_id, incl FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum >= ? ORDER BY datum, definitief").all(me, vanaf) as VRij[];
+const verkoop = (me: number, vanaf: string) => db.prepare("SELECT id, soort, nummer, datum, vervalt, regels, kop, klant_id, incl FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum >= ? AND NOT EXISTS (SELECT 1 FROM factuur_oud o WHERE o.factuur_id = facturen.id) ORDER BY datum, definitief").all(me, vanaf) as VRij[];
 const inkoop = (me: number, vanaf: string) => db.prepare("SELECT i.id, i.leverancier, i.leverancier_id, i.nummer, i.datum, i.vervalt, i.incl, i.btw, i.valuta, i.file_id, i.naam, l.kenmerken FROM inkoop i LEFT JOIN leveranciers l ON l.id = i.leverancier_id WHERE i.user_id = ? AND i.status = 'goed' AND i.incl IS NOT NULL AND i.datum >= ? ORDER BY i.datum, i.gemaakt").all(me, vanaf) as IRij[];
 
 /** Op een factuur van een leverancier kennen we alleen het totaal en de btw. Daaruit volgt het tarief, of de verdeling als er twee op staan. */

@@ -46,7 +46,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
       als("notities", () => api("/api/notities?aantal=6")), als("fotos", () => api("/api/photos?limit=6"), []), als("thuis", () => api("/api/gezin/vandaag"))]);
     if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
     const deel = (r, maak) => (r.status === "fulfilled" ? maak(r.value) : { items: [], fout: r.reason.message });
-    if (ag.status === "fulfilled") st.kleur = new Map(ag.value.map((c) => [c.id, c.color]));
+    if (ag.status === "fulfilled") { st.kleur = new Map(ag.value.map((c) => [c.id, c.color])); st.agendas = ag.value; }
     st.agenda = deel(ev, (rijen) => ({ items: rijen.filter((e) => !agenda.verborgen(e.calendar_id) && dagGrens(e)[1] > Date.now() && dagGrens(e)[0] < overmorgen).sort((a, b) => dagGrens(a)[0] - dagGrens(b)[0]) }));
     st.taken = deel(ta, (r) => r);
     st.mail = deel(ma, (rijen) => ({ items: rijen.filter((m) => !m.is_read) }));
@@ -145,7 +145,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   async function voegToe(p) {
     const w = wanneer(p);
     if (p.soort === "taak") { const t = await taken.maak(alsTaak(p)); melding(`Taak erbij${w ? `: ${w}` : ""}.`, () => taken.weg(t, false)); return; }
-    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), ...(agenda.erin?.(st.agendas ?? []) ?? {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
     melding(`Afspraak erbij: ${w}.`, r.id ? async () => { await api(`/api/events/${r.id}`, { method: "DELETE" }); agenda.gewijzigd(); } : undefined); // zonder verbinding wacht hij nog en heeft hij geen nummer
     agenda.gewijzigd();
   }
@@ -167,4 +167,4 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, openstaand: () => delen.doen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, openstaand: () => delen.doen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: (rijen) => { const a = delen.werkprive.stand() !== "alles" && delen.werkprive.agendaVoor(rijen); return a ? { calendar_id: a.id } : {}; } } }) };

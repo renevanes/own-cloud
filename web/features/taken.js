@@ -160,8 +160,8 @@ export function createTaken({ api, esc, me, changed, gezin }) {
       const voor = f.voor.value ? Number(f.voor.value) : null; if (voor !== (t.voor?.id ?? null)) body.voor = voor;
       if (f.stand && f.stand.value !== (t.stand ?? "")) body.stand = f.stand.value;
       try {
-        await send(t.id ? "PATCH" : "POST", t.id ? `/${t.id}` : "", body);
-        dialog.close(); if (!t.id) $("#taskForm").reset(); bewaard();
+        const klaar = await send(t.id ? "PATCH" : "POST", t.id ? `/${t.id}` : "", body);
+        dialog.close(); if (!t.id) $("#taskForm").reset(); bewaard(klaar);
         await after(!!herinnering);
       } catch (err) { fout.textContent = err.message; }
     };
