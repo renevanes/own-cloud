@@ -33,6 +33,11 @@ test("geld volgen op de telefoon: herinneren, betalen, bankafschrift en btw", as
   await page.locator("[data-bank]").click(); await foto("bankregel"); await page.locator("#werkDlg [data-geen]").click(); await expect(page.locator("#werkVak")).toContainText("Alles is verwerkt");
   await page.locator("#werkTerug").click(); await expect(page.locator("#geldLijst")).toContainText("Alles is betaald"); await expect(page.locator("#geldLijst")).toContainText("Niets te betalen");
 
+  // Naar je boekhouder: het adres één keer invullen, daarna staat de mail met de facturen eraan klaar.
+  await page.locator('[data-gdoe="aanleveren"]').click(); await foto("aanleveren"); await page.locator("#werkDlg [data-vanzelf]").click(); await page.locator("#werkDlg [name=mail]").fill("kantoor@boek.test"); await foto("vanzelf"); await page.locator("#werkDlg button.primary").click();
+  await expect(page.locator('#werkDlg [data-a="mail"]')).toContainText("kantoor@boek.test"); await past(); await page.locator('#werkDlg [data-a="mail"]').click(); await expect(page.locator("#composeDlg")).toBeVisible(); await expect(page.locator("#composeDlg [name=subject]")).toHaveValue(/^Facturen van kwartaal/); await foto("boekmail");
+  await page.goto("/#mail"); await page.goto("/#werk/geld");
+
   await page.locator('[data-gdoe="btw"]').click(); await expect(page.locator(".geld-btw")).toContainText("Omzet met 21% btw"); await foto("btw"); await past(); await page.locator('[data-gkw="-1"]').click(); await foto("btwvorig");
   await page.setViewportSize({ width: 1280, height: 800 }); await foto("breed"); expect(fouten).toEqual([]);
 });

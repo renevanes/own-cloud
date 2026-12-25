@@ -26,7 +26,7 @@ export function nieuweMail(berichten: { userId: number; id: number }[], terug = 
         if (klopt(k.nooit, van) || k.van === "gekozen") continue;
         if (k.van === "contacten" && !db.prepare(`SELECT 1 FROM contacts c WHERE ${contactAccessSql("c")} AND lower(email) = ?`).get(userId, userId, van)) continue;
       }
-      meld(userId, terug ? "mail.terug" : "mail.nieuw", { vertaald: true, titel: m.from_name || m.from_addr || zeg("Onbekend"), tekst: `${m.subject || zeg("(geen onderwerp)")}${box === userId ? "" : ` (${postvak(box)?.name})`}`, link: `mail/${id}`, bericht: id, altijd: !terug && belangrijk, sleutel: `mail:${id}${terug ? `:${now}` : ""}` }, now);
+      meld(userId, terug ? "mail.terug" : "mail.nieuw", { vertaald: true, titel: m.from_name || m.from_addr || zeg("Onbekend"), tekst: `${m.subject || zeg("(geen onderwerp)")}${box === userId ? "" : ` (${postvak(box)?.name})`}`, link: `mail/${id}`, bericht: id, postvak: box, altijd: !terug && belangrijk, sleutel: `mail:${id}${terug ? `:${now}` : ""}` }, now);
     } catch (e) { console.error("melding van mail:", (e as Error).message); }
   }
 }

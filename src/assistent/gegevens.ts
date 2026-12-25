@@ -6,15 +6,17 @@
 import { db } from "../db.js";
 import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "../sharing.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
+import { onderdeelAan } from "../gebruik/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { bijlageBij, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
+import { werkRegels } from "./werk.js";
 import { streek } from "../taal/index.js";
 
-export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos"] as const;
+export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos", "werk"] as const;
 export type Soort = (typeof SOORTEN)[number];
 /** "app" is de weg naar een scherm of instelling: geen gegevens van jou, dus daar is geen schakelaar voor. */
 type Plek = Soort | "app";
@@ -22,7 +24,7 @@ export interface Bron extends Zoekresultaat { soort: Plek }
 interface Regel { soort: Plek; tekst: string; gewicht: number; volgorde: number; bron: Bron }
 
 const DAG = 864e5;
-const KOP: Record<Plek, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden", fotos: "Foto's", app: "Waar je dit in de app vindt" };
+const KOP: Record<Plek, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden", fotos: "Foto's", werk: "Klanten, uren en facturen", app: "Waar je dit in de app vindt" };
 const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 // Woorden die in bijna elke vraag staan en dus niets zeggen over waar het antwoord te vinden is.
 const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier daar is was zijn waren ben bent wordt worden werd heb hebt heeft had hebben ik je jij jouw u uw mij mijn me we wij ons onze ze zij hun hem haar hij
@@ -40,6 +42,8 @@ const IN_HET_NEDERLANDS: [RegExp, string][] = [
   ...["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((d, i): [RegExp, string] => [new RegExp(`\\b${d}\\b`), DAGEN[i]]),
   [/\b(calendar|appointments?|schedule|planned|busy|free|when|what time|birthdays?|holidays?|meetings?)\b/, "agenda"], [/\b(tasks?|to-?dos?|to do|must i|i have to)\b/, "taken"],
   [/\b(e?-?mails?|messages?|inbox)\b/, "mail"], [/\bunread\b/, "ongelezen"], [/\b(new|latest|recent)\b/, "nieuwe"],
+  [/\b(owes? me|still (has|have|need) to pay|unpaid|outstanding|overdue|invoices?)\b/, "facturen betalen mij"], [/\b(i|we) (still )?(owe|(have|need) to pay)\b|\bbills?\b/, "te betalen"], [/\b(hours?|worked|timer)\b/, "uren"],
+  [/\b(revenue|turnover|profit|earned|income)\b/, "omzet"], [/\bvat\b/, "btw"], [/\bquotes?\b/, "offertes"], [/\b(clients?|customers?)\b/, "klant"], [/\blast year\b/, "vorig jaar"],
 ];
 const ENGELSE_WOORDEN = /\b(day after tomorrow|tomorrow|yesterday|today|tonight|morning|afternoon|evening|next|last|coming|week|weekend|month|(?:sun|mon|tues|wednes|thurs|fri|satur)day|calendar|appointments?|schedule|planned|busy|free|time|meetings?|tasks?|to-?dos?|must|e?-?mails?|messages?|inbox|unread|new|latest|recent|notes?|files?|contacts?)\b/gi;
 const metNederlands = (vraag: string) => `${vraag.replace(ENGELSE_WOORDEN, " ")} ${IN_HET_NEDERLANDS.filter(([r]) => r.test(vraag.toLowerCase())).map(([, w]) => w).join(" ")}`;
@@ -158,10 +162,16 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     rijen.forEach((p, i) => erbij("fotos", p.id, () => foto({ ...p, titel: p.description || p.filename, datum: p.taken_at }, 4 - i / 10)));
   }
 
+  // ───────── Klanten, uren en facturen ─────────
+  if (mag.has("werk") && onderdeelAan("werk", me)) {
+    const vandaag = formatDay(dag0), maandag = formatDay(dag0 - ((weekdag + 6) % 7) * DAG);
+    for (const r of werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu })) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
+  }
+
   // ───────── Op woorden, in alles wat aan staat ─────────
   const raak = new Map<string, { soort: Soort; item: Zoekresultaat; punten: number }>();
   for (const w of woorden) for (const soort of SOORTEN) {
-    if (!mag.has(soort)) continue;
+    if (soort === "werk" || !mag.has(soort)) continue;
     // Meervoud vindt ook het enkelvoud: "facturen" zoekt ook op "factu".
     const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = zoekIn(soort, me, [stam], 12);
     // Een woord dat bijna overal in staat zegt weinig; een zeldzaam woord juist veel.

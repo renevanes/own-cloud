@@ -7,7 +7,7 @@ import { telOp, type Btw, type Regel } from "../facturen/rekenen.js";
 
 export type Vak = "1a" | "1b" | "1e" | "3a" | "3b" | "4a" | "4b" | "5b";
 const VAK: Partial<Record<Btw, Vak>> = { hoog: "1a", laag: "1b", nul: "1e", verlegd: "1e", export: "3a", eu: "3b" };
-const EU = /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|PL|PT|RO|SE|SI|SK|XI)$/;
+export const EU = /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|PL|PT|RO|SE|SI|SK|XI)$/;
 const VERLEGD = 21;
 
 export const kwartaalVan = (dag: string) => ({ jaar: Number(dag.slice(0, 4)), kwartaal: Math.ceil(Number(dag.slice(5, 7)) / 3) });

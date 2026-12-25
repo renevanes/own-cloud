@@ -146,7 +146,8 @@ export function keysFor(c: Pick<ClusterConfig, "masterKey" | "clusterKey">): Key
 /** Tijden (ms). LEASE < STICKY < ELECTION_MIN is essentieel: een oude leider stopt met schrijven vóórdat er een nieuwe gekozen kan worden. */
 export function timings() {
   const fast = process.env.CLUSTER_FAST === "1";
+  // Alleen voor proeven. Korter dan dit, en op een drukke machine (vier proeven tegelijk) wisselt de leiding vanzelf.
   return fast
-    ? { heartbeat: 150, lease: 1500, sticky: 2200, electionMin: 2500, electionMax: 3500, rpcTimeout: 1000 }
+    ? { heartbeat: 150, lease: 3000, sticky: 3700, electionMin: 4000, electionMax: 5500, rpcTimeout: 1000 }
     : { heartbeat: 500, lease: 4000, sticky: 6000, electionMin: 7000, electionMax: 10000, rpcTimeout: 2500 };
 }

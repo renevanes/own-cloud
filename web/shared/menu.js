@@ -139,6 +139,7 @@ export const MENU = {
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
+    { sec: "werkprive", naam: "Werk en privé", sub: "Met één tik wisselen, en je werktijd", icoon: "wissel", als: ["deel-werk"] },
     { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },

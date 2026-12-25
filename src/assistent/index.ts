@@ -9,6 +9,7 @@ import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getSetting, setSetting } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
+import { onderdeelAan } from "../gebruik/index.js";
 import { getUser } from "../users.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { maakPlaats, notitiesOverBinnen } from "../betekenis/index.js";
@@ -88,7 +89,7 @@ export function assistentRoutes(app: FastifyInstance) {
   app.get("/api/assistent", async (req) => {
     const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner;
     return {
-      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me),
       ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
     };
   });

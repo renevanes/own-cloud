@@ -585,7 +585,17 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public void widget(String soort) {
             if (!trusted()) return;
-            main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+            main.post(() -> { if ("klok".equals(soort)) Stopwatch.erbij(MainActivity.this); else Widgets.erbij(MainActivity.this, "agenda".equals(soort)); });
+        }
+
+        /** De stopwatch van Werk loopt sinds {@code begin} (0 = hij staat stil); {@code naam} is waarvoor. */
+        @JavascriptInterface
+        public void klok(String begin, String naam) {
+            if (!trusted()) return;
+            long sinds;
+            try { sinds = Long.parseLong(String.valueOf(begin)); } catch (NumberFormatException e) { return; }
+            long nu = System.currentTimeMillis();
+            Stopwatch.zet(getApplicationContext(), sinds > nu - 172_800_000L && sinds <= nu + 60_000 ? sinds : 0, naam == null ? null : naam.substring(0, Math.min(200, naam.length())));
         }
 
         /** Wat er speelt (web/shared/speler.js), als json; {} = niets meer. */
@@ -884,7 +894,7 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             Context hier = Clouds.vast(MainActivity.this);
             CloudApi.meldAf(Prefs.cloudUrl(hier));
-            new Thread(() -> { Biometrics.forget(hier, Biometrics.KLUIS); KluisWekker.forget(hier); Goedkeuren.vergeet(hier); CloudLogin.forget(hier); Herinneringen.forget(hier); Meldingen.forget(hier); Widgets.forget(hier); }).start();
+            new Thread(() -> { Biometrics.forget(hier, Biometrics.KLUIS); KluisWekker.forget(hier); Goedkeuren.vergeet(hier); CloudLogin.forget(hier); Herinneringen.forget(hier); Meldingen.forget(hier); Widgets.forget(hier); Stopwatch.forget(hier); }).start();
         }
 
         @JavascriptInterface
@@ -912,6 +922,7 @@ public final class MainActivity extends Scherm {
                     Prefs.get(c).edit().clear().apply();
                     Clouds.beginBij(c, teller);
                     Widgets.forget(c);
+                    Stopwatch.forget(c);
                     Foutlogboek.wis(c);
                     CookieManager.getInstance().removeAllCookies(null);
                     android.webkit.WebStorage.getInstance().deleteAllData();

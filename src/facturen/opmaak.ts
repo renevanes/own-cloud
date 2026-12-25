@@ -122,7 +122,7 @@ export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: num
 }
 
 /** Hoe een regel heet als je zelf niets opschreef. */
-export const WERK = { nl: "Werkzaamheden", en: "Services", reis: { nl: "Reiskosten", en: "Travel expenses" }, reistijd: { nl: "Reistijd", en: "Travel time" } };
+export const WERK = { nl: "Werkzaamheden", en: "Services", reis: { nl: "Reiskosten", en: "Travel expenses" }, reistijd: { nl: "Reistijd", en: "Travel time" }, oud: { nl: "Zoals op factuur #", en: "As on invoice #" } };
 export const LEEG: Bedrijf = { naam: "", straat: "", postcode: "", plaats: "", land: "NL", kvk: "", btw: "", iban: "", tenaamstelling: "", mail: "", telefoon: "", site: "", kor: false, dagen: 30, standaardBtw: "hoog", samen: "tekst", kleur: "#1f5fbf", logo: null, voet: "", reeks: "{jaar}-", cijfers: 4, begin: 1, beginReeks: "" };
 /** Voor het voorbeeld bij je bedrijfsgegevens. */
 export const PROEF: Stuk = {

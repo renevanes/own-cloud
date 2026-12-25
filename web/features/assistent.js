@@ -10,10 +10,10 @@ import { wanneer } from "./vandaag.js";
 import { wijsAan } from "./wijzen.js";
 
 const NAAM = { telefoon: "Op deze telefoon", cloud: "In je cloud" };
-const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Bestanden", "map"], fotos: ["Foto's", "foto"] };
+const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Bestanden", "map"], fotos: ["Foto's", "foto"], werk: ["Klanten, uren en facturen", "bedrijf"] };
 const ICOON = (soort) => SOORT[soort]?.[1] ?? "weergave"; // de weg naar een scherm of instelling heeft geen eigen soort
 const LENGTE = { kort: "Kort", normaal: "Gewoon", uitgebreid: "Uitgebreid" };
-const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Waar zet ik meldingen uit?", "Zet morgen 15 uur tandarts in mijn agenda"];
+const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Waar zet ik meldingen uit?", "Zet morgen 15 uur tandarts in mijn agenda"], VOORBEELD_WERK = "Wie moet mij nog betalen?";
 const BEWAAR = "assistentPlek";
 
 /**
@@ -52,7 +52,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
 
   function begin() {
     const t = telefoon(), c = st.cloud;
-    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${VOORBEELD.map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}${nieuwer()}</div>`;
+    if (plek()) return `<div class="ai-begin">${icoon("assistent")}<h3>Waar kan ik mee helpen?</h3><p class="muted">Alles blijft op je eigen server en telefoon. Een eigen model vergist zich soms: tik op een bron om het na te kijken.</p>${[...VOORBEELD.slice(0, st.cloud?.werk ? 3 : 4), ...(st.cloud?.werk ? [VOORBEELD_WERK] : [])].map((v) => `<button type="button" class="voorbeeld" data-vraag="${esc(v)}">${esc(v)}</button>`).join("")}${nieuwer()}</div>`;
     const m = t?.kan && t.modellen.find((x) => x.id === t.aanrader), s = c?.eigenaar && c.modellen.find((x) => x.id === c.aanrader), loopt = [
       ...(t?.modellen ?? []).filter((x) => ["ophalen", "controle", "wacht"].includes(x.stand)).map((x) => voortgang(NAAM.telefoon, x.deel, telTekst(x))),
       ...(c?.cloud.stand === "ophalen" ? [voortgang(NAAM.cloud, c.cloud.deel, cloudTekst(c.cloud))] : [])];
@@ -266,13 +266,13 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   function tekenInstellingen() {
     const c = st.cloud, t = telefoon();
     if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error">${esc(st.fout)}</p>`; return; }
-    const over = root.querySelector("textarea")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s);
+    const over = root.querySelector("textarea")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s !== "werk" || c.werk);
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
       ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
         <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
       ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${teKiezen(c.modellen.map((m) => ({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : m.id === c.cloud.gebruikt?.id ? { stand: "klaar", tijdelijk: true } : { stand: "uit" }) })), c.cloud.model?.id).map((m) => modelRegel({ ...m, aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
       ${pratenBlok()}
-      <h3 data-state="${c.mijn.soorten.length} van ${Object.keys(SOORT).length}">Wat hij mag lezen</h3><div class="phone-block">${Object.entries(SOORT).map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
+      <h3 data-state="${soorten.filter(([s]) => aan(s)).length} van ${soorten.length}">Wat hij mag lezen</h3><div class="phone-block">${soorten.map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
         <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>
       ${c.mijn.onthoud ? `<h3 data-state="${c.mijn.onthoud.length || "Niets"}">Wat hij onthoudt</h3><div>${c.mijn.onthoud.length ? `<ul class="feature-list">${c.mijn.onthoud.map((x, i) => `<li><span class="grow">${esc(x)}</span><button type="button" class="ghost" data-vergeet="${i}" aria-label="Vergeten: ${esc(x)}">Vergeten</button></li>`).join("")}</ul>` : ""}<p class="muted">Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.</p></div>` : ""}`;
@@ -285,7 +285,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     if (root.querySelector("#aiWifi")) root.querySelector("#aiWifi").onchange = (e) => app.aiWifi(e.target.checked);
     const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };
     root.querySelector("#aiMijn").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; try { await bewaar({ lengte: f.lengte.value, over: f.over.value }); melding("Opgeslagen."); tekenInstellingen(); } catch (err) { melding(err.message); } };
-    root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort) }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
+    root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...[...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort), ...(!c.werk && aan("werk") ? ["werk"] : [])] }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
   }
   root.addEventListener("click", async (e) => {
     const v = e.target.closest("[data-vergeet]");

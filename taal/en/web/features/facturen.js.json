@@ -122,5 +122,8 @@
  "Product of dienst": "Product or service",
  "Zelf invullen": "Fill in yourself",
  "Betaallink": "Payment link",
- "<a>Pdf</a><a>E-factuur</a>{0}{1}{2}": "<a>PDF</a><a>E-invoice</a>{0}{1}{2}"
+ "Oude facturen inlezen": "Import old invoices",
+ "Uit een ander programma": "From another program",
+ "Hij gaat uit je overzichten. De pdf blijft in Bestanden staan.": "It disappears from your overviews. The PDF stays in Files.",
+ "<a>Pdf</a>{0}{1}{2}{3}": "<a>Pdf</a>{0}{1}{2}{3}"
 }

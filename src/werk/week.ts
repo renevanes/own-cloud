@@ -14,6 +14,9 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
 import { listUsers } from "../users.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
+import { adressenIn, alleKlanten, klantAfspraken, klantBij } from "./klanten.js";
+import { ZELF_UREN } from "./samen.js";
 import { blocked, OPEN_UREN, werkSetup } from "./basis.js";
 
 registreerSoort({ id: "werk.week", onderdeel: "werk", naam: "Je week op vrijdagmiddag", uitleg: "Hoeveel uren je schreef en welke dagen nog leeg zijn.", standaard: { belang: "stil" } });
@@ -27,9 +30,20 @@ interface Budget { id: string; klant_id: string; naam: string; budget: number; m
 const bijnaOp = (me: number) => db.prepare(`SELECT p.id, p.klant_id, p.naam, p.budget, (SELECT COALESCE(SUM(u.minuten),0) FROM uren u WHERE u.project_id = p.id) AS minuten FROM klant_projecten p
   WHERE p.user_id = ? AND p.klaar IS NULL AND p.budget > 0 AND (SELECT COALESCE(SUM(u.minuten),0) FROM uren u WHERE u.project_id = p.id) >= p.budget * 0.9 ORDER BY minuten * 1.0 / p.budget DESC`).all(me) as Budget[];
 
+/** Mail van een klant in je inbox waar je nog niets op terugstuurde. Archiveer je hem, dan is het klaar. De laatste halve dag telt nog niet mee. */
+export function wachtOpAntwoord(me: number, nu = Date.now()) {
+  const klanten = alleKlanten(me).filter((k) => k.status !== "archief"), vak = mijnPostvakken(me).join(","), van = nu - 21 * 864e5; if (!klanten.length) return [];
+  const rijen = db.prepare(`SELECT id, lower(from_addr) AS adres, subject, MAX(date) AS date FROM messages WHERE user_id IN (${vak}) AND folder = 'inbox' AND from_addr IS NOT NULL AND date BETWEEN ? AND ? GROUP BY lower(from_addr) ORDER BY date`).all(van, nu - 12 * 36e5) as { id: number; adres: string; subject: string | null; date: number }[];
+  const vanKlant = rijen.flatMap((r) => { const k = klantBij(klanten, r.adres); return k ? [{ ...r, klant: k.naam }] : []; }); if (!vanKlant.length) return [];
+  const terug = new Map<string, number>();
+  for (const r of db.prepare(`SELECT to_addrs, cc_addrs, date FROM messages WHERE user_id IN (${vak}) AND folder = 'sent' AND date > ?`).iterate(van) as Iterable<{ to_addrs: string | null; cc_addrs: string | null; date: number }>)
+    for (const a of [...adressenIn(r.to_addrs), ...adressenIn(r.cc_addrs)]) { const x = a.address.toLowerCase(); terug.set(x, Math.max(terug.get(x) ?? 0, r.date)); }
+  return vanKlant.filter((r) => (terug.get(r.adres) ?? 0) < r.date).map((r) => ({ id: r.id, klant: r.klant, onderwerp: r.subject ?? "", sinds: r.date }));
+}
+
 /** `vandaag` is de dag waar jij bent. Een lege dag telt alleen als je op die dag van de week meestal wel uren schrijft. */
 export function weekStand(me: number, van: string, vandaag: string) {
-  const tot = erbij(van, 6), eind = tot < vandaag ? tot : vandaag, per = new Map((db.prepare("SELECT dag, SUM(minuten) AS n, SUM(CASE WHEN declarabel = 1 AND klant_id IS NOT NULL THEN minuten ELSE 0 END) AS klant FROM uren WHERE user_id = ? AND dag BETWEEN ? AND ? GROUP BY dag").all(me, erbij(van, -28), tot) as { dag: string; n: number; klant: number }[]).map((r) => [r.dag, r]));
+  const tot = erbij(van, 6), eind = tot < vandaag ? tot : vandaag, per = new Map((db.prepare(`SELECT dag, SUM(minuten) AS n, SUM(CASE WHEN declarabel = 1 AND klant_id IS NOT NULL THEN minuten ELSE 0 END) AS klant FROM uren WHERE user_id = ? AND dag BETWEEN ? AND ? AND ${ZELF_UREN} GROUP BY dag`).all(me, erbij(van, -28), tot) as { dag: string; n: number; klant: number }[]).map((r) => [r.dag, r]));
   const dagen = Array.from({ length: 7 }, (_, i) => { const dag = erbij(van, i), r = per.get(dag); return { dag, minuten: r?.n ?? 0, klant: r?.klant ?? 0 }; });
   const gewoon = (dag: string) => [7, 14, 21, 28].filter((n) => per.has(erbij(dag, -n))).length >= 2;
   const straks = [erbij(tot < vandaag ? vandaag : tot, 1), erbij(tot < vandaag ? vandaag : tot, 7)] as const, tel = (sql: string, ...w: unknown[]) => db.prepare(sql).pluck().get(me, ...w) as number;
@@ -38,7 +52,8 @@ export function weekStand(me: number, van: string, vandaag: string) {
     open: tel(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND ${OPEN_UREN}`),
     budget: bijnaOp(me).slice(0, 5).map((p) => ({ klant: p.klant_id, naam: p.naam, budget: p.budget, minuten: p.minuten })),
     offertes: db.prepare("SELECT id, nummer, klant_id AS klant, geldig_tot AS tot FROM offertes WHERE user_id = ? AND status = 'open' AND geldig_tot BETWEEN ? AND ? ORDER BY geldig_tot LIMIT 5").all(me, vandaag, straks[1]) as { id: string; nummer: string; klant: string; tot: string }[],
-    straks: { taken: tel("SELECT COUNT(*) FROM tasks WHERE user_id = ? AND done_at IS NULL AND deleted_at IS NULL AND due BETWEEN ? AND ?", ...straks), betalen: tel("SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND vervalt BETWEEN ? AND ?", ...straks) } };
+    antwoord: wachtOpAntwoord(me).slice(0, 20),
+    straks: { afspraken: klantAfspraken(me, alleKlanten(me), Date.now(), Date.now() + 7 * 864e5).length, taken: tel("SELECT COUNT(*) FROM tasks WHERE user_id = ? AND done_at IS NULL AND deleted_at IS NULL AND due BETWEEN ? AND ?", ...straks), betalen: tel("SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND vervalt BETWEEN ? AND ?", ...straks) } };
 }
 
 // ───────── Seintjes ─────────
@@ -52,7 +67,7 @@ export function weekRonde(nu = Date.now()) {
   for (const { id: me } of listUsers().filter((u) => u.status === "active" && onderdeelAan("werk", u.id))) {
     const taal = taalVoor(me), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     const klok = db.prepare("SELECT begin FROM uren_klok WHERE user_id = ?").pluck().get(me) as number | undefined;
-    if (klok && nu - klok >= KLOK_LANG) meld(me, "werk.klok", { titel: zeg("Je stopwatch loopt nog"), tekst: zeg("Al meer dan tien uur. Stop hem en pas de tijd aan als dat nodig is."), vertaald: true, link: "werk", sleutel: `klok:${klok}` }, nu);
+    if (klok && nu - klok >= KLOK_LANG) meld(me, "werk.klok", { titel: zeg("Je stopwatch loopt nog"), tekst: zeg("Al meer dan tien uur. Stop hem en pas de tijd aan als dat nodig is."), vertaald: true, link: "werk", buitenWerktijd: true, sleutel: `klok:${klok}` }, nu);
     for (const p of bijnaOp(me)) { const op = p.minuten >= p.budget; meld(me, "werk.budget", { titel: p.naam, tekst: zeg(op ? "De afgesproken uren zijn op." : "Bijna alle afgesproken uren zijn gebruikt."), vertaald: true, link: `werk/klant/${p.klant_id}`, sleutel: `budget:${p.id}:${p.budget}:${op ? "op" : "bijna"}` }, nu); }
     if (!t.vrijdag || t.uur < 15) continue;
     const w = weekStand(me, maandag(t.dag), t.dag); if (!w.minuten && !w.leeg.length) continue; // schrijf je geen uren, dan ook geen bericht

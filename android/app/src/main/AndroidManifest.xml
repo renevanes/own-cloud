@@ -350,6 +350,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_taken" />
         </receiver>
+        <receiver
+            android:name=".StopwatchWidget"
+            android:exported="false"
+            android:label="@string/widget_stopwatch">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stopwatch" />
+        </receiver>
         <!-- Wat er op de widget mag staan. Het beginscherm opent dit; het werkt alleen voor onze eigen widgets. -->
         <activity
             android:name=".WidgetKeuze"

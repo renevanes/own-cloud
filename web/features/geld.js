@@ -10,7 +10,7 @@ const heel = (n) => n.toLocaleString("nl-NL", { style: "currency", currency: "EU
 const munt = (c, m) => (m === "EUR" ? euro(c) : (c / 100).toLocaleString("nl-NL", { style: "currency", currency: m }));
 
 /** Het deel Geld bij Facturen (src/geld): te ontvangen, te betalen, btw per kwartaal en een bankafschrift inlezen. */
-export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel }) {
+export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, delen }) {
   const $ = (s, el = document) => el.querySelector(s);
   const boek = createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, probeer });
   const jaar = createGeldJaar({ api, esc, rij, venster, dlg, ga, teken, probeer, titel, vandaag });
@@ -93,7 +93,8 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
     if (!k) { const [j, m, d] = vandaag().split("-").map(Number), q = Math.ceil(m / 3); k = m % 3 === 1 || (m % 3 === 2 && d <= 15) ? (q === 1 ? { jaar: j - 1, kwartaal: 4 } : { jaar: j, kwartaal: q - 1 }) : { jaar: j, kwartaal: q }; }
     const a = await api(`/api/aanleveren?jaar=${k.jaar}&kwartaal=${k.kwartaal}`), totaal = a.inkoop + a.verkoop, let_ = [a.nakijken ? (a.nakijken === 1 ? "Eén factuur moet je nog nakijken." : `${a.nakijken} facturen moet je nog nakijken.`) : "", a.concepten ? (a.concepten === 1 ? "Eén factuur aan een klant is nog niet definitief." : `${a.concepten} facturen aan klanten zijn nog niet definitief.`) : ""].filter(Boolean);
     venster(`<h3>Naar je boekhouder</h3><div class="werk-week"><button type="button" class="ghost icoonknop" data-k="-1" aria-label="Vorig kwartaal">${icoon("links")}</button><span class="grow"><b>Kwartaal ${k.kwartaal} van ${k.jaar}</b><small>${a.verkoop} aan klanten, ${a.inkoop} van leveranciers</small></span><button type="button" class="ghost icoonknop" data-k="1" aria-label="Volgend kwartaal">${icoon("rechts")}</button></div>
-      ${let_.map((t) => `<p class="note">${t}</p>`).join("")}${totaal ? `<ul class="file-list">${rij('data-a="download"', "Downloaden", "Eén bestand met alle facturen en twee lijsten", "", "download")}${a.linksAan ? rij('data-a="link"', "Link voor je boekhouder", "Werkt 30 dagen, alleen om te bekijken en te downloaden", "", "link") : ""}${rij('data-a="map"', "Map openen", "In Bestanden, bij Administratie", "", "map")}</ul>` : `<p class="muted">In dit kwartaal staan geen facturen.</p>`}`);
+      ${let_.map((t) => `<p class="note">${t}</p>`).join("")}${totaal ? `<ul class="file-list">${rij('data-a="download"', "Downloaden", "Eén bestand met alle facturen en twee lijsten", "", "download")}${a.linksAan ? rij('data-a="link"', "Link voor je boekhouder", "Werkt 30 dagen, alleen om te bekijken en te downloaden", "", "link") : ""}${rij('data-a="map"', "Map openen", "In Bestanden, bij Administratie", "", "map")}${rij('data-a="mail"', "Mail maken", a.mail ? `Aan ${esc(a.mail)}` : "Je leest hem na en verstuurt hem zelf", "", "mail")}</ul>` : `<p class="muted">In dit kwartaal staan geen facturen.</p>`}<button type="button" class="ghost" data-vanzelf>${icoon("klok")}${{ kwartaal: "Staat elk kwartaal vanzelf klaar", maand: "Staat elke maand vanzelf klaar", nooit: "Vanzelf klaarzetten" }[a.per]}</button>`);
+    $("[data-vanzelf]", dlg).onclick = () => vanzelf(a, k);
     for (const b of dlg.querySelectorAll("[data-k]")) b.onclick = () => { const n = k.jaar * 4 + k.kwartaal - 1 + Number(b.dataset.k); probeer(() => aanleveren({ jaar: Math.floor(n / 4), kwartaal: (n % 4) + 1 })); };
     const lijst = $("ul", dlg); if (lijst) lijst.onclick = (e) => {
       const b = e.target.closest("[data-a]"), d = b?.dataset.a; if (!d) return; b.disabled = true;
@@ -101,11 +102,27 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
         const { map } = await api("/api/aanleveren", { method: "POST", body: k });
         if (d === "map") { dlg.close(); location.hash = `bestanden/${map}`; return; }
         if (d === "download") { dlg.close(); const l = document.createElement("a"); l.href = `/api/bestanden/${map}/zip`; l.download = ""; l.click(); return; }
-        const r = await api(`/api/bestanden/${map}/links`, { method: "POST", body: { dagen: 30 } });
-        venster(`<h3>Link voor je boekhouder</h3><p>Kwartaal ${k.kwartaal} van ${k.jaar}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.</p><p class="werk-tekst">${esc(r.url)}</p><div class="row-actions"><button type="button" class="ghost" data-kopie>Kopiëren</button></div>`);
-        $("[data-kopie]", dlg).onclick = async () => { await navigator.clipboard.writeText(r.url); zeg("De link is gekopieerd."); };
+        const link = async () => (await api(`/api/bestanden/${map}/links`, { method: "POST", body: { dagen: 30 } })).url;
+        if (d === "mail") return mail(a, k, map, link);
+        const url = await link();
+        venster(`<h3>Link voor je boekhouder</h3><p>Kwartaal ${k.kwartaal} van ${k.jaar}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.</p><p class="werk-tekst">${esc(url)}</p><div class="row-actions"><button type="button" class="ghost" data-kopie>Kopiëren</button></div>`);
+        $("[data-kopie]", dlg).onclick = async () => { await navigator.clipboard.writeText(url); zeg("De link is gekopieerd."); };
       }).finally(() => { b.disabled = false; });
     };
+  }
+
+  /** Zonder links gaan de facturen als bijlage mee, tot wat een gewone mailbox nog aanneemt. */
+  async function mail(a, k, map, link) {
+    const over = `kwartaal ${k.kwartaal} van ${k.jaar}`, open = (text, attachments) => { dlg.close(); return delen.mail.open({ to: a.mail, subject: `Facturen van ${over}`, text, ...(attachments ? { attachments } : {}) }); };
+    if (a.linksAan) return open(`Hoi,\n\nMijn facturen van ${over} staan klaar. Je kunt ze 30 dagen bekijken en downloaden:\n${await link()}\n\nMist er iets, laat het me weten.`);
+    const r = await fetch(`/api/bestanden/${map}/zip`), blob = r.ok ? await r.blob() : null;
+    if (!blob) throw new Error("De facturen konden niet worden opgehaald."); if (blob.size > 15e6) throw new Error("Samen zijn de facturen te groot voor een mail. Download ze en geef ze op een andere manier door.");
+    const base64 = await new Promise((goed, mis) => { const l = new FileReader(); l.onload = () => goed(l.result.split(",")[1]); l.onerror = mis; l.readAsDataURL(blob); });
+    return open(`Hoi,\n\nIn de bijlage staan mijn facturen van ${over}.\n\nMist er iets, laat het me weten.`, [{ filename: `facturen-${k.jaar}-${k.kwartaal}.zip`, contentType: "application/zip", base64 }]);
+  }
+  function vanzelf(a, k) {
+    venster(`<h3>Vanzelf klaarzetten</h3><label>Hoe vaak<select name="per">${Object.entries({ kwartaal: "Elk kwartaal", maand: "Elke maand", nooit: "Niet vanzelf" }).map(([id, l]) => `<option value="${id}" ${id === a.per ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label>Mailadres van je boekhouder<input type="email" name="mail" maxlength="200" value="${esc(a.mail)}" autocomplete="off"></label><p class="muted">Vanaf de tiende staat alles bij elkaar en krijg je een melding. De mail verstuur je zelf.</p>`, { bewaar: async (f) => { await api("/api/aanleveren/keuze", { method: "PUT", body: { per: f.per.value, mail: f.mail.value } }); return () => probeer(() => aanleveren(k)); } });
   }
 
   const DOE = {
@@ -117,6 +134,8 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
     allesover: () => { const ids = mijn.bank.items.map((r) => r.id); return sla(ids, ids.length === 1 ? "Eén betaling overgeslagen." : `${ids.length} betalingen overgeslagen.`); },
   };
   return {
+    /** Vanuit de melding: "2025-4". */
+    aanleveren: (wat) => { const [jaar, kwartaal] = (wat ?? "").split("-").map(Number); return aanleveren(jaar && kwartaal ? { jaar, kwartaal } : undefined); },
     overzicht, scherm: (welk) => ({ betalen, btw, bank, jaar: jaar.scherm })[welk](), begin: () => { mijn.blad = 0; mijn.k = null; jaar.begin(); },
     /** Een vinkje aan of uit; pas met de knop onderaan gebeurt er iets. */
     vinkje(el) { const id = el.dataset.gkies; if (!id) return false; if (mijn.uit.has(id)) mijn.uit.delete(id); else mijn.uit.add(id); teken(); return true; },

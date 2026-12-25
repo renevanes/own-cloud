@@ -29,6 +29,9 @@ final class WidgetTekst {
     private final TimeZone zone;
     private final boolean uren24;
 
+    /** Minuten als uren, zoals overal in Werk: 1:05. */
+    static String duur(int minuten) { return String.format(Locale.ROOT, "%d:%02d", minuten / 60, minuten % 60); }
+
     WidgetTekst(long nu, TimeZone zone, boolean uren24) { this(nu, zone, uren24, Vertaler.GEEN); }
 
     WidgetTekst(long nu, TimeZone zone, boolean uren24, Vertaler taal) {

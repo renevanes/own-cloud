@@ -137,7 +137,7 @@ async function boot() {
   $("#logout").title = `Uitloggen (${me.address})`;
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true;
-  await features.postvakken.load();
+  await Promise.all([features.postvakken.load(), features.werkprive.laad()]);
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   features.inloggen.ingelogd();
@@ -412,6 +412,7 @@ async function openMessage(id) {
     ${features.nieuwsbrieven.regel(m)}
     <h2>${esc(m.subject)}</h2>
     ${features.postteam.plek(m)}
+    ${features.mailideeen.plek()}
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.samenvatten.knop()}</div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
@@ -422,7 +423,7 @@ async function openMessage(id) {
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
 
-  void features.postteam.vul(m);
+  void features.postteam.vul(m); void features.mailideeen.vul(m);
   if (m.body_html) {
     const frame = $("iframe", r);
     const render = (allowImgs) => {
@@ -606,7 +607,7 @@ function openEvent(ev, bewaard = null) {
   f.elements.end.value = toLocalInput(allDay ? end - 864e5 : end, allDay);
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
   features.reeks.vul(ev, readOnly); features.samenplannen.vul(ev, readOnly); features.videogesprek.vul(readOnly);
-  f.elements.calendar_id.value = ev?.calendar_id ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
+  f.elements.calendar_id.value = ev?.calendar_id ?? (features.werkprive.agendaVoor(writable))?.id;
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);
   $("#eventDlg").showModal(); if (ev?.id) zonderToetsenbord($("#eventDlg"));
@@ -674,7 +675,7 @@ async function eventAction(action) {
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
-  if (action === "save") { afspraakBewaard?.(); await features.samenplannen.bewaar(saved); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
+  if (action === "save") { afspraakBewaard?.(saved); await features.samenplannen.bewaar(saved); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
   afspraakGewijzigd(); if (ongedaan) melding("De afspraak is verwijderd.", ongedaan);
   } catch (err) { $("#eventError").textContent = err.message; }
 }
@@ -1676,7 +1677,7 @@ function renderPhone() {
     ${typeof phone.widget === "function" ? `<div class="phone-block">
       <h3>Widgets</h3>
       <p>Je agenda en taken op het beginscherm van je telefoon. Taken vink je daar meteen af.</p>
-      <div class="row-actions"><button class="ghost" data-widget="agenda">Agenda erbij</button><button class="ghost" data-widget="taken">Taken erbij</button></div>
+      <div class="row-actions"><button class="ghost" data-widget="agenda">Agenda erbij</button><button class="ghost" data-widget="taken">Taken erbij</button>${typeof phone.klok === "function" && me?.onderdelen?.includes("werk") ? '<button class="ghost" data-widget="klok">Stopwatch erbij</button>' : ""}</div>
     </div>` : ""}
     <div class="phone-block">
       <h3>Meldingen</h3>

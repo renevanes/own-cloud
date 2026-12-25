@@ -37,8 +37,8 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 60_000): Pr
 }
 type Node = { text: string; x: number; y: number };
 function screen(): Node[] {
-  sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1");
-  const xml = sh("cat /sdcard/ui.xml");
+  // Loopt er een teller op het scherm of valt uiautomator zelf om, dan lukt dit niet altijd; de korte vorm lukt dan soms wel. Het vorige scherm mag dan niet voor het nieuwe doorgaan.
+  const xml = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; [ -s /sdcard/ui.xml ] || uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true");
   return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
     const at = (k: string) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? "";
     const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(at("bounds"))!.slice(1).map(Number);
@@ -430,6 +430,24 @@ await step("Widgets: taken afvinken en je agenda zonder titels op het beginscher
   await tap(/^Afspraak$/);
   await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Kapper", 30_000);
   await page.locator('#eventDlg button[value="cancel"]').first().click();
+});
+await step("Stopwatch: starten en stoppen op het beginscherm, met een melding zolang hij loopt", async () => {
+  await api("PUT", "/api/gebruik", { onderdelen: { werk: true } });
+  const loopt = async () => (await api("GET", "/api/uren/klok")).loopt;
+  try {
+    await page.reload(); await page.locator('[data-tab="mail"]').first().waitFor(); await phoneSection("Widgets"); await page.locator("#phoneApp [data-widget=klok]").click();
+    await tap(/add (automatically|to home)/i); await thuis(); await until("de stopwatch op het beginscherm", () => ziet(/^Tik op start$/), 40_000);
+    await tap(/^Start$/); await until("hij loopt in de cloud", loopt, 30_000); await until("de tijd op het beginscherm", () => ziet(/^\d+:\d\d$/), 20_000); shot("widget-stopwatch");
+    await until("de melding", () => /Stopwatch loopt/.test(notes()), 20_000);
+    need(/actions=\{?[\s\S]{0,80}"Stop"/.test(notes()), "geen knop Stop in de melding");
+    // De teller verandert elke seconde, en dan kan de proef het uitgeklapte meldingenscherm niet lezen. De knop op het beginscherm stuurt precies hetzelfde.
+    await tap(/^Stop$/); await until("gestopt in de cloud", async () => !(await loopt()), 30_000);
+    await until("de melding met je tijd", () => /Uren opgeschreven: 0:0/.test(notes()) && !/Stopwatch loopt/.test(notes()), 20_000);
+    need((await api("GET", "/api/uren")).items.length === 1, "de uren staan niet in de cloud");
+    // Gestart in de app: dan komt de melding ook, zonder te wachten op een ronde.
+    open(); await page.evaluate(() => { location.hash = "#werk"; }); await page.locator("[data-doe=start]").click(); await page.locator("#werkDlg button.primary").click(); await until("melding vanuit de app", () => /Stopwatch loopt/.test(notes()), 20_000);
+    await page.locator("[data-doe=stop]").click(); await until("melding weg", () => !/Stopwatch loopt/.test(notes()), 20_000); await page.locator("#werkDlg [data-close]").first().click();
+  } finally { sh("cmd statusbar collapse"); if (await loopt()) await api("POST", "/api/uren/klok/stop", { weg: true }); await api("PUT", "/api/gebruik", { onderdelen: { werk: false } }); }
 });
 
 voor(2);

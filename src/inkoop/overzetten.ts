@@ -3,6 +3,7 @@
  * hier. In de lijst staat de vingerafdruk van elke pdf, dus we weten precies welke bij welke regel hoort en welke er nog ontbreken.
  * Wat je in Tools al had nagekeken, hoef je hier niet nog eens te doen, behalve als er iets niet klopt. Bij Tools verandert er niets.
  */
+import fs from "node:fs";
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
@@ -91,13 +92,13 @@ export async function koppelRonde(me: number, eind: number): Promise<void> {
         const rij = alHier(me, r); if (rij) { await neemOver(me, rij, r); koppel(o, rij.id); continue; }
         // Misschien staat de pdf al ergens in Bestanden.
         const f = db.prepare("SELECT * FROM files WHERE user_id = ? AND sha256 = ? AND is_folder = 0 AND deleted_at IS NULL AND lower(name) LIKE '%.pdf' LIMIT 1").get(me, o.sha256) as FileRow | undefined, local = f?.path ? await ensureLocal(f.path) : null;
-        if (f && local) await binnenLeggen(me, o, local, r.naam || f.name);
+        if (f && local) await binnenLeggen(me, o, fs.readFileSync(local), r.naam || f.name);
       } catch (e) { console.error("overzetten:", (e as Error).message); }
     }
   } finally { bezig.delete(me); }
 }
 naLezen.push(koppelRonde);
-async function binnenLeggen(me: number, o: Overzet, inhoud: Buffer | string, naam: string) {
+async function binnenLeggen(me: number, o: Overzet, inhoud: Buffer, naam: string) {
   const map = mapVoor(me, ["Administratie", "Binnen"]); let vrij: string; try { vrij = freeName(me, map, naam, false); } catch { vrij = freeName(me, map, "Factuur uit Tools.pdf", false); }
   const f = await legNeer(me, inhoud, map, vrij); db.prepare("UPDATE inkoop_overzet SET file_id = ? WHERE user_id = ? AND sha256 = ?").run(f.id, o.user_id, o.sha256);
 }

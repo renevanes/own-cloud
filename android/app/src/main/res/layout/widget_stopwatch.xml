@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- De stopwatch van Werk op het beginscherm; Stopwatch.java vult hem in. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="4dp"
+    android:background="@drawable/widget_vlak" android:clipToOutline="true">
+    <LinearLayout android:id="@+id/kop" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/naam" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_stopwatch"
+            android:textColor="@color/widget_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+        <Chronometer android:id="@+id/teller" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
+            android:textColor="@color/widget_tekst" android:textSize="20sp" android:maxLines="1" />
+        <TextView android:id="@+id/stand" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="@color/widget_zacht" android:textSize="13sp" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <ImageView android:id="@+id/druk" android:layout_width="56dp" android:layout_height="56dp" android:padding="8dp"
+        android:src="@drawable/widget_start" android:contentDescription="@string/widget_stopwatch" />
+</LinearLayout>

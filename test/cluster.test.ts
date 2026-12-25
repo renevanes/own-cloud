@@ -114,7 +114,11 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("2. wachtwoord op leider, inloggen via volger (doorgestuurd)", async () => {
     await zetWachtwoord(h, PW);
-    const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } }); return x.status === 200 && x; });
+    const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } });
+      // Wisselde de leiding vlak na het zetten, dan staat het wachtwoord alleen nog bij de vorige leider.
+      if (x.status === 401) await zetWachtwoord(h, PW);
+      return x.status === 200 && x;
+    });
     token = r.json.token;
     assert.ok(token);
   });
@@ -268,7 +272,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("10. brandoefening via de API slaagt voor beide opslagplaatsen", async () => {
     const leader = await findLeader(h, token);
-    const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "drill" } });
+    const r = await bevestigd(h, leader, "/api/cluster/jobs", token, { type: "drill" });
     assert.equal(r.status, 200, r.text);
     const ev = await waitFor("drill-resultaat", async () => {
       const s = await api(leader.api_url, "/api/cluster/status", { token });
