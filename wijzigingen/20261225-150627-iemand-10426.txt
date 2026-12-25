@@ -1,5 +1,0 @@
-Bestanden: een bewaarde e-mail of zip openen en de bijlagen erin bekijken of apart bewaren
-Documenten lezen gaat fijner: letters groter, zoeken, voorlezen, en plaatjes staan er nu bij
-Een document uit een andere app openen met Eigen Cloud, zonder het eerst op te slaan
-Pdf: splitsen in losse bestanden, geplakte tekst of een e-mail naar pdf, foto's zonder rand en tekst in kleur
-Foto's: scheef rechtzetten met een schuif en met één tik beter licht
