@@ -80,5 +80,19 @@
   "Eén betaling afgevinkt.": "One payment ticked off.",
   "{0} betalingen afgevinkt.": "{0} payments ticked off.",
   "Eén betaling overgeslagen.": "One payment skipped.",
-  "{0} betalingen overgeslagen.": "{0} payments skipped."
+  "{0} betalingen overgeslagen.": "{0} payments skipped.",
+  "Naar je boekhouder": "To your accountant",
+  "Alle facturen van een kwartaal bij elkaar": "All invoices of a quarter together",
+  "Eén factuur moet je nog nakijken.": "One invoice still needs your review.",
+  "{0} facturen moet je nog nakijken.": "{0} invoices still need your review.",
+  "Eén factuur aan een klant is nog niet definitief.": "One invoice to a client is not final yet.",
+  "{0} facturen aan klanten zijn nog niet definitief.": "{0} invoices to clients are not final yet.",
+  "Eén bestand met alle facturen en twee lijsten": "One file with all invoices and two lists",
+  "Link voor je boekhouder": "Link for your accountant",
+  "Werkt 30 dagen, alleen om te bekijken en te downloaden": "Works for 30 days, only to view and download",
+  "Map openen": "Open folder",
+  "In Bestanden, bij Administratie": "In Files, under Administratie",
+  "In dit kwartaal staan geen facturen.": "There are no invoices in this quarter.",
+  "{0} aan klanten, {1} van leveranciers": "{0} to clients, {1} from suppliers",
+  "Kwartaal {0} van {1}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.": "Quarter {0} of {1}. Anyone with this link can see your invoices. Only give it to your accountant."
 }

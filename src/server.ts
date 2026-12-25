@@ -100,6 +100,7 @@ import { herhaalRonde, herhaalRoutes } from "./facturen/herhalen.js";
 import { abonnementRonde, abonnementRoutes } from "./inkoop/abonnementen.js";
 import { afsprakenRoutes } from "./werk/afspraken.js";
 import { briefjeRoutes } from "./werk/briefje.js";
+import { aanleverRoutes } from "./geld/aanleveren.js";
 import { offerteRoutes } from "./offertes/index.js";
 import { geldRonde, geldRoutes } from "./geld/index.js";
 import { drainInkoop, inkoopRoutes } from "./inkoop/index.js";
@@ -262,7 +263,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
-  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s));
+  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(async (s) => kluisRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);

@@ -19,7 +19,8 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
     return `<ul class="file-list" id="geldLijst">${rij('data-gdoe="ontvangen"', "Te ontvangen", g.ontvangen.aantal ? [facturen(g.ontvangen.aantal), g.ontvangen.laat ? laat(g.ontvangen.laat) : ""].filter(Boolean).join(", ") : "Alles is betaald", g.ontvangen.aantal ? euro(g.ontvangen.bedrag) : "", "ophalen")}
       ${rij('data-gdoe="betalen"', "Te betalen", g.betalen.aantal ? [facturen(g.betalen.aantal), g.betalen.laat ? laat(g.betalen.laat) : ""].filter(Boolean).join(", ") : "Niets te betalen", g.betalen.aantal ? euro(g.betalen.bedrag) : "", "betaal")}
       ${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
-      ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}</ul>`;
+      ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}
+      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}</ul>`;
   }
 
   // ───────── Te betalen ─────────
@@ -82,8 +83,29 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
     mijn.blad = 0; mijn.uit.clear(); zeg(!u.nieuw ? "Alles uit dit afschrift stond er al." : u.nieuw === 1 ? "Eén betaling ingelezen." : `${u.nieuw} betalingen ingelezen.`); await teken();
   }
 
+  // ───────── Aanleveren ─────────
+  /** Kort na een kwartaal gaat het vast over het vorige. */
+  async function aanleveren(k) {
+    if (!k) { const [j, m, d] = vandaag().split("-").map(Number), q = Math.ceil(m / 3); k = m % 3 === 1 || (m % 3 === 2 && d <= 15) ? (q === 1 ? { jaar: j - 1, kwartaal: 4 } : { jaar: j, kwartaal: q - 1 }) : { jaar: j, kwartaal: q }; }
+    const a = await api(`/api/aanleveren?jaar=${k.jaar}&kwartaal=${k.kwartaal}`), totaal = a.inkoop + a.verkoop, let_ = [a.nakijken ? (a.nakijken === 1 ? "Eén factuur moet je nog nakijken." : `${a.nakijken} facturen moet je nog nakijken.`) : "", a.concepten ? (a.concepten === 1 ? "Eén factuur aan een klant is nog niet definitief." : `${a.concepten} facturen aan klanten zijn nog niet definitief.`) : ""].filter(Boolean);
+    venster(`<h3>Naar je boekhouder</h3><div class="werk-week"><button type="button" class="ghost icoonknop" data-k="-1" aria-label="Vorig kwartaal">${icoon("links")}</button><span class="grow"><b>Kwartaal ${k.kwartaal} van ${k.jaar}</b><small>${a.verkoop} aan klanten, ${a.inkoop} van leveranciers</small></span><button type="button" class="ghost icoonknop" data-k="1" aria-label="Volgend kwartaal">${icoon("rechts")}</button></div>
+      ${let_.map((t) => `<p class="note">${t}</p>`).join("")}${totaal ? `<ul class="file-list">${rij('data-a="download"', "Downloaden", "Eén bestand met alle facturen en twee lijsten", "", "download")}${a.linksAan ? rij('data-a="link"', "Link voor je boekhouder", "Werkt 30 dagen, alleen om te bekijken en te downloaden", "", "link") : ""}${rij('data-a="map"', "Map openen", "In Bestanden, bij Administratie", "", "map")}</ul>` : `<p class="muted">In dit kwartaal staan geen facturen.</p>`}`);
+    for (const b of dlg.querySelectorAll("[data-k]")) b.onclick = () => { const n = k.jaar * 4 + k.kwartaal - 1 + Number(b.dataset.k); probeer(() => aanleveren({ jaar: Math.floor(n / 4), kwartaal: (n % 4) + 1 })); };
+    const lijst = $("ul", dlg); if (lijst) lijst.onclick = (e) => {
+      const b = e.target.closest("[data-a]"), d = b?.dataset.a; if (!d) return; b.disabled = true;
+      probeer(async () => {
+        const { map } = await api("/api/aanleveren", { method: "POST", body: k });
+        if (d === "map") { dlg.close(); location.hash = `bestanden/${map}`; return; }
+        if (d === "download") { dlg.close(); const l = document.createElement("a"); l.href = `/api/bestanden/${map}/zip`; l.download = ""; l.click(); return; }
+        const r = await api(`/api/bestanden/${map}/links`, { method: "POST", body: { dagen: 30 } });
+        venster(`<h3>Link voor je boekhouder</h3><p>Kwartaal ${k.kwartaal} van ${k.jaar}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.</p><p class="werk-tekst">${esc(r.url)}</p><div class="row-actions"><button type="button" class="ghost" data-kopie>Kopiëren</button></div>`);
+        $("[data-kopie]", dlg).onclick = async () => { await navigator.clipboard.writeText(r.url); zeg("De link is gekopieerd."); };
+      }).finally(() => { b.disabled = false; });
+    };
+  }
+
   const DOE = {
-    ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
+    aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
     gedaan: async () => { await zetGedaan(true); zeg("Genoteerd.", () => zetGedaan(false)); await teken(); }, nietgedaan: async () => { await zetGedaan(false); await teken(); },
     lees: () => { const i = $("#bankBestand"); i.onchange = () => { const f = i.files[0]; if (f) probeer(() => lees(f)); }; i.click(); },
     hoe: () => venster(`<h3>Een afschrift van je bank</h3><p>Log op een computer in bij je bank en zoek naar downloaden of exporteren. Kies als soort bestand CAMT.053 (xml) of MT940. Kies een periode, bijvoorbeeld de vorige maand.</p><p class="muted">Lees gerust een periode in die je al had; niets komt dubbel. Je bank krijgt geen toegang tot je cloud, en andersom ook niet.</p>`),
