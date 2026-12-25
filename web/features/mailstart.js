@@ -35,10 +35,10 @@ const DOORSTUREN = {
  * Beginnen met mail: de keuzes in een lege inbox en bij Instellingen, elk met een korte wizard, en het verhuisplan voor wie
  * helemaal overstapt. Het werk zelf doen de gewone onderdelen (mail kopiëren, Gmail, postvakken, importeren).
  */
-export function createMailstart({ api, esc, section, metTerugknop, reloadMail, postvakken }) {
+export function createMailstart({ api, esc, section, metTerugknop, reloadMail, postvakken, houdBij }) {
   const root = section("mailstart", "Mail starten of verhuizen"), dlg = document.createElement("dialog");
   dlg.className = "dlg mailstart-dlg"; dlg.id = "mailstartDlg"; document.body.append(dlg);
-  let info = null, lijst = null, timer = null, beurt = 0; // beurt: elk nieuw scherm in de wizard maakt lopend werk van het vorige ongeldig
+  let info = null, lijst = null, tekenLeeg = null, getekend = "", timer = null, beurt = 0; // beurt: elk nieuw scherm in de wizard maakt lopend werk van het vorige ongeldig
   const nf = (n) => Number(n).toLocaleString("nl-NL"), mails = (n) => `${nf(n)} ${n === 1 ? "mail" : "mails"}`;
   const haalOp = async () => (info = await api("/api/mail-start"));
 
@@ -68,14 +68,23 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
       ul.innerHTML = `<li class="mailstart"><h2>${bezig ? "Je mail komt eraan" : "Waar wil je mee beginnen?"}</h2>${bezig ? `<p class="muted">Dit gaat vanzelf door, ook als je de app sluit.</p>${bronnen()}<button type="button" class="ghost start-meer" data-doel="alles">Nog iets toevoegen</button>` : keuzes()}</li>`;
       ul.firstElementChild.onclick = klik;
     };
+    tekenLeeg = () => { if (hoort()) teken(); };
     teken();
     try { await haalOp(); } catch { return; } // een oudere server of geen verbinding
     if (hoort()) teken();
   }
   function render() {
+    getekend = JSON.stringify(info);
     root.innerHTML = `<h2>Mail starten of verhuizen</h2>${bronnen()}${keuzes()}`;
     root.onclick = klik;
   }
+
+  // Zolang er mail wordt opgehaald, loopt het getal mee: op het scherm bij Instellingen en in de lege inbox.
+  const loopt = () => info.sources.some((s) => s.on && !s.complete && !s.error);
+  houdBij("mailstart", async () => { await haalOp(); if (JSON.stringify(info) !== getekend) render(); return loopt(); });
+  houdBij(() => !dlg.open && info?.sources.length && !document.querySelector("#tab-mail").hidden && !!lijst?.querySelector(".mailstart"), async () => {
+    await haalOp(); if (info.empty) tekenLeeg(); else reloadMail(); return loopt();
+  });
 
   // ───────── Het venster ─────────
   const kop = (titel) => `<div class="row"><h2 class="grow">${esc(titel)}</h2><button type="button" class="ghost" data-sluit>Sluiten</button></div>`;

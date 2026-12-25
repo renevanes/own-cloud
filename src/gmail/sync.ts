@@ -181,6 +181,8 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
   if (!all) throw new Error(NO_ALL_MAIL);
   if (scope.label && !boxes.some((b) => b.path === scope.label)) throw new Error(`Het label '${scope.label}' staat niet (meer) in Gmail. Kies een ander label.`);
   const saved = json<ImapState | null>("gmail_imap_state", null);
+  const nu = () => `${status.counts.imported}:${status.initialSync?.done}`;
+  let bewaard = nu();
   await pullBox(client, {
     path: scope.label || all.path,
     into: gmailConfig().postvak ?? 1,
@@ -193,7 +195,8 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
     gmailLabels: true,
     ownLabel: scope.label === "INBOX" ? "\\Inbox" : scope.label || undefined,
     stop: () => Date.now() > deadline,
-    progress: (done, total) => { status.initialSync = { done, total }; },
+    // Na elke portie opslaan, anders staat het getal op het scherm stil tot de hele ronde klaar is.
+    progress: (done, total) => { status.initialSync = { done, total }; if (nu() !== bewaard) { bewaard = nu(); writeStatus(status); } },
   });
 }
 
