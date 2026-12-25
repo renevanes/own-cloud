@@ -1,0 +1,13 @@
+{
+ "mag leeg blijven": "optional",
+ "meer dan één mag": "more than one allowed",
+ "Vul bij vraag {0} een getal in": "Enter a number for question {0}",
+ "Aan mij gevraagd": "Asked of me",
+ "Je antwoord is binnen.": "Your answer has been received.",
+ "Deze vragenlijst is gesloten.": "This questionnaire is closed.",
+ "Dit is anoniem. Vanaf {0} antwoorden staat hier de uitslag.": "This is anonymous. From {0} answers the results appear here.",
+ "Uitslag tot nu toe": "Results so far",
+ "{0} ziet je naam bij je antwoorden.": "{0} sees your name with your answers.",
+ "Vraag {0} is nog niet ingevuld": "Question {0} has not been filled in yet",
+ "Dit is anoniem: we onthouden alleen dat je antwoordde, niet wat. Wijzigen kan daarna niet meer.": "This is anonymous: we only remember that you answered, not what. You can't change it afterwards."
+}
