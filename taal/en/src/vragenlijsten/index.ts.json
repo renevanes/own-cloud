@@ -1,0 +1,23 @@
+{
+ "Vragenlijsten en peilingen": "Questionnaires and polls",
+ "Stel een vraag aan je gezin, team of klanten, deel hem in de cloud of met een link, en zie meteen de uitslag.": "Ask your family, team or customers a question, share it in the cloud or with a link, and see the results right away.",
+ "Iemand stelt je een vraag": "Someone asks you a question",
+ "Een vragenlijst of peiling om in te vullen.": "A questionnaire or poll to fill in.",
+ "Antwoord op je vragenlijst": "An answer to your questionnaire",
+ "Hooguit één keer per uur voor elke vragenlijst.": "At most once an hour for each questionnaire.",
+ "Antwoorden op vragenlijsten": "Answers to questionnaires",
+ "Vragenlijsten": "Questionnaires",
+ "Deze vragenlijst bestaat niet meer": "This questionnaire no longer exists",
+ "Je hebt al {0} vragenlijsten. Haal er eerst een weg.": "You already have {0} questionnaires. Delete one first.",
+ "Geef je vragenlijst een naam": "Give your questionnaire a name",
+ "Er zijn al antwoorden, dus de vragen liggen vast. Maak een kopie als je iets anders wilt vragen.": "There are already answers, so the questions can't be changed. Make a copy if you want to ask something else.",
+ "Kies mensen uit deze cloud die dit onderdeel ook gebruiken": "Choose people from this cloud who also use this feature",
+ "Kies minstens één persoon, of maak een link": "Choose at least one person, or create a link",
+ "De einddatum is al geweest. Kies eerst een nieuwe.": "The end date has passed. Choose a new one first.",
+ "{0} stelt je een vraag": "{0} asks you a question",
+ "Deel de vragenlijst eerst": "Share the questionnaire first",
+ "Deze vragenlijst is gesloten": "This questionnaire is closed",
+ "Je hebt vandaag al een herinnering gestuurd": "You already sent a reminder today",
+ "Dit antwoord is al weg": "This answer is already gone",
+ "Een anonieme uitslag zie je vanaf {0} antwoorden, zodat niemand te herkennen is.": "Anonymous results appear from {0} answers, so nobody can be recognised."
+}

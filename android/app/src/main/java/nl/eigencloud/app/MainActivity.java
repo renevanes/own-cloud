@@ -984,5 +984,12 @@ public final class MainActivity extends Scherm {
 
         @JavascriptInterface
         public void aiStop() { if (trusted()) Assistent.get(MainActivity.this).stop(); }
+
+        /** Een ingesproken vraag naar tekst: kaal geluid (16.000 metingen per seconde, mono, 16 bits) als base64; hooguit twee minuten. */
+        @JavascriptInterface
+        public void aiVersta(int nr, String geluid, String taal) {
+            if (!trusted() || geluid == null || geluid.length() > 5_200_000 || !("nl".equals(taal) || "en".equals(taal))) return;
+            Assistent.get(MainActivity.this).versta(nr, java.util.Base64.getDecoder().decode(geluid), taal);
+        }
     }
 }

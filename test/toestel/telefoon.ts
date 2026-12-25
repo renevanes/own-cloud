@@ -50,6 +50,8 @@ async function tap(re: RegExp, ms = 20_000) {
   const n = await until(`"${re.source}" op het scherm`, () => screen().find((x) => re.test(x.text)), ms);
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); await sleep(800);
 }
+/** De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. */
+const meldingenOpen = (re: RegExp) => until(`"${re.source}" tussen de meldingen`, async () => { sh("cmd statusbar expand-notifications"); await sleep(1500); return screen().some((n) => re.test(n.text)); });
 const rows = (uri: string, cols: string, where = "") => sh(`content query --uri ${uri} --projection ${cols}${where ? ` --where ${q(where)}` : ""}`).split("\n").filter((l) => l.startsWith("Row:"));
 const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
 
@@ -391,7 +393,7 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   await until("herinnering op het scherm", () => notes().includes("Vuilnis buiten zetten"), Math.max(0, at - Date.now()) + 60_000);
   console.log(`  herinnering ${Math.round((Date.now() - at) / 1000)} s na het gekozen moment`);
   await startCloud();
-  sh("cmd statusbar expand-notifications"); await sleep(1500); shot("herinnering");
+  await meldingenOpen(/Vuilnis buiten zetten/); shot("herinnering");
   if (!screen().some((n) => /^klaar$/i.test(n.text))) { await tap(/Vuilnis buiten zetten/); }
   await tap(/^klaar$/i);
   await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar);
@@ -479,7 +481,7 @@ await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefo
   await reopen(); await sleep(4000); sh("input keyevent KEYCODE_HOME");
   need(!notes().includes("Tandarts zo"), "de herinnering kwam te vroeg");
   await until("herinnering aan de afspraak", () => notes().includes("Tandarts zo"), 120_000);
-  sh("cmd statusbar expand-notifications"); await sleep(1500); shot("meldingen"); await tap(/Tandarts zo/);
+  await meldingenOpen(/Tandarts zo/); shot("meldingen"); await tap(/Tandarts zo/);
   await until("de afspraak open in de app", async () => (await page.locator("#eventForm input[name=title]").inputValue()) === "Tandarts zo", 30_000);
   await page.locator('#eventDlg button[value="cancel"]').first().click();
   // Uit op deze telefoon: niets meer in beeld, en later ook geen inhaalslag.
@@ -529,6 +531,17 @@ await step("Assistent op de telefoon: model ophalen, controleren en antwoorden",
   need(antwoord.includes("zeester42"), "het antwoord klopt niet: " + antwoord.slice(0, 300));
   await page.evaluate(() => (window as any).EigenPhone.aiWeg("mini"));
   need((await ai()).modellen.find((x: any) => x.id === "mini").stand === "uit", "model niet weggehaald");
+  // Praten: het kleinste spraakmodel (57 MB) verstaat een opname op het toestel zelf.
+  await page.evaluate(() => (window as any).EigenPhone.aiOphalen("spraak-klein"));
+  const spraak = async () => (await ai()).spraak.modellen.find((x: any) => x.id === "spraak-klein");
+  await until("spraakmodel klaar", async () => { const m = await spraak(); if (m.stand === "fout") throw new Error(m.fout); return m.stand === "klaar"; }, 100_000);
+  const wav = fs.readFileSync("test/fixtures/vraag.wav"), begin = Date.now();
+  const gehoord = await within(page.evaluate((geluid) => new Promise<any>((klaar) => {
+    window.addEventListener("eigenphone", (e: any) => { if (e.detail?.type === "spraak" && e.detail.nr === 7) klaar(e.detail); }); (window as any).EigenPhone.aiVersta(7, geluid, "nl");
+  }), wav.subarray(wav.indexOf("data") + 8).toString("base64")), 90_000, "verstaan");
+  console.log(`  verstaan in ${Date.now() - begin} ms: ${JSON.stringify(gehoord)}`);
+  need(/wifi|wi-fi/i.test(gehoord.tekst ?? "") && /vakantie/i.test(gehoord.tekst), "de vraag werd niet goed verstaan: " + JSON.stringify(gehoord));
+  await page.evaluate(() => (window as any).EigenPhone.aiWeg("spraak-klein")); need((await spraak()).stand === "uit", "spraakmodel niet weggehaald");
 });
 
 voor(1);
@@ -583,7 +596,7 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
     await thuis();
     await api("POST", "/__test/mail", { subject: "Post van thuis" }); await werk("POST", "/__test/mail", { subject: "Post van het werk" }); await sleep(1000); werkBij();
     await until("meldingen van allebei", () => notes().includes("Post van thuis") && notes().includes("Post van het werk"), 40_000);
-    sh("cmd statusbar expand-notifications"); await sleep(1500); shot("clouds-meldingen"); await tap(/Post van thuis/);
+    await meldingenOpen(/Post van thuis/); shot("clouds-meldingen"); await tap(/Post van thuis/);
     await staatOpen("de eerste cloud open, bij de mail", BASE, "#mail"); await page.locator("#app").waitFor(); sh("cmd statusbar collapse");
 
     // Wisselen, en de tweede weer weg: de eerste blijft ingelogd en houdt alles.

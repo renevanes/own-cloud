@@ -11,7 +11,8 @@ import { getSetting, setSetting } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { getUser } from "../users.js";
-import { list, object, string } from "../apiContract.js";
+import { integer, list, object, string } from "../apiContract.js";
+import { maakPlaats, notitiesOverBinnen } from "../betekenis/index.js";
 import { runtime } from "../cluster/runtime.js";
 import { checkZone } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -20,6 +21,8 @@ import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
+import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
+import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
 const boolean = { type: "boolean" };
 const LENGTE = { kort: 220, normaal: 450, uitgebreid: 1000 } as const;
@@ -47,18 +50,19 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string };
-const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40) }, ["vraag"]);
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over };
+const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
+  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]) }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
-export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false) {
+export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = []) {
   const m = mijn(me), naam = getUser(me)?.name, vraag = b.vraag.trim();
   if (!vraag) throw fail(400, "Stel eerst een vraag");
   const eerder = (b.gesprek ?? []).slice(-6);
   // "En morgen?" gaat over de vorige vraag: zoek dan ook op die woorden.
   const vorige = vraag.length < 40 ? eerder.filter((g) => g.rol === "ik").at(-1)?.tekst ?? "" : "";
   const tz = checkZone(b.tz || "Europe/Amsterdam");
-  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app });
+  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over });
   if (!g.bronnen.length && vorige) g = verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app });
   const zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   const systeem = zeg(`Je bent de assistent van Eigen Cloud, de privécloud van ${naam || zeg("de gebruiker")}. Je antwoordt in het Nederlands, tenzij om een andere taal wordt gevraagd. ${zeg(m.lengte === "kort" ? "Antwoord in één of twee zinnen." : m.lengte === "uitgebreid" ? "Antwoord uitgebreid, met uitleg." : "Antwoord kort en duidelijk.")}
@@ -70,6 +74,12 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
   return { berichten, bronnen: g.bronnen, max: LENGTE[m.lengte], temp: g.bronnen.length ? 0.1 : 0.4 }; // bij vragen over je gegevens liever letterlijk dan mooi
 }
 
+/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk. `snel`: mag het model per keer wat meer lezen? */
+async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
+  if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
+  const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);
+  return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over);
+}
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
 const bezig = new Set<number>();
 export function assistentRoutes(app: FastifyInstance) {
@@ -79,7 +89,7 @@ export function assistentRoutes(app: FastifyInstance) {
   app.get("/api/assistent", async (req) => {
     const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner;
     return {
-      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), werk: onderdeelAan("werk", me),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me),
       ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
     };
   });
@@ -102,18 +112,21 @@ export function assistentRoutes(app: FastifyInstance) {
     return { cloud: stand() };
   });
 
-  app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => opstellen(uid(req), req.body, 3600, undefined, taalVan(req), inApp(req)));
+  spraakRoutes(app, wijzigbaar);
+
+  app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => klaarzetten(req, req.body, true));
 
   app.post<{ Body: Vraag }>("/api/assistent/antwoord", { schema: { body: vraagBody } }, async (req, reply) => {
     const me = uid(req), model = inGebruik();
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
     if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
-    const v = opstellen(me, req.body, model.kernen > 1 ? 3600 : 2400, undefined, taalVan(req), inApp(req)), stop = new AbortController();
+    bezig.add(me);
+    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { bezig.delete(me); throw e; }), stop = new AbortController();
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
     const stuur = (o: object) => { if (!uit.destroyed) uit.push(`data: ${JSON.stringify(o)}\n\n`); };
-    bezig.add(me);
-    stuur({ bronnen: v.bronnen, wachtend: wachtrij() });
+    maakPlaats();
+    stuur({ bronnen: v.bronnen, wachtend: wachtrij(), ...("delen" in v ? { delen: v.delen, ingekort: v.ingekort } : {}) });
     // Het lezen van een vraag kan even duren; een teken van leven houdt de verbinding open.
     const leeft = setInterval(() => { if (!uit.destroyed) uit.push(": ..\n\n"); }, 10_000);
     void antwoord(model, v.berichten, v, (t) => stuur({ t }), stop.signal)
@@ -122,7 +135,7 @@ export function assistentRoutes(app: FastifyInstance) {
     return reply.type("text/event-stream; charset=utf-8").header("X-Accel-Buffering", "no").send(uit);
   });
 
-  const timer = setInterval(() => void drainModel().then(() => meldNieuwer()).catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
+  const timer = setInterval(() => void Promise.all([drainModel(), spraakRonde()]).then(() => meldNieuwer()).catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
   timer.unref();
-  app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopMotor(); });
+  app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopSpraak(); stopMotor(); });
 }

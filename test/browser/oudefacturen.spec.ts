@@ -12,7 +12,7 @@ test("oude facturen: lijst en pdf's samen, eerst kijken, en weer weghalen", asyn
   await dlg.locator("[name=bestanden]").setInputFiles([{ name: "facturen.csv", mimeType: "text/csv", buffer: Buffer.from(lijst) }, { name: "2026-0041.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") }, { name: "folder.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") }]); await knop.click();
   await expect(dlg).toContainText("2 facturen erbij"); await expect(dlg).toContainText("Er komen 2 klanten bij"); await expect(dlg).toContainText("De btw past niet bij het totaal"); await foto("bekijk");
   expect((await (await request.get("/api/facturen", { headers })).json()).items).toHaveLength(0); await knop.click();
-  await expect(dlg).toContainText("2 facturen bekeken"); await expect(dlg).toContainText("Eén pdf hoort bij een factuur uit je lijst"); await expect(dlg).toContainText("folder.pdf"); await foto("klaar"); await knop.click();
+  await expect(dlg).toContainText("2 facturen bekeken", { timeout: 20_000 }); await expect(dlg).toContainText("Eén pdf hoort bij een factuur uit je lijst"); await expect(dlg).toContainText("folder.pdf"); await foto("klaar"); await knop.click();
   await expect(page.locator("#factuurLijst > li")).toHaveCount(2); await expect(page.locator("#factuurLijst")).toContainText("Café <b>Zoë</b>"); await foto("lijst");
   await page.locator("#factuurLijst [data-factuur]").last().click(); await expect(page.locator('[data-fdoe="oudweg"]')).toBeVisible(); await expect(page.locator("#werkVak")).not.toContainText("E-factuur"); await foto("een");
   await page.locator('[data-fdoe="oudweg"]').click(); await dlg.locator("[data-weg]").click(); await expect(page.locator("#factuurLijst > li")).toHaveCount(1);

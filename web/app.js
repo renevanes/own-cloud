@@ -411,7 +411,7 @@ async function openMessage(id) {
     <h2>${esc(m.subject)}</h2>
     ${features.postteam.plek(m)}
     ${features.mailideeen.plek()}
-    <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button></div>
+    <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.samenvatten.knop()}</div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
@@ -444,7 +444,7 @@ async function openMessage(id) {
     } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
   };
   r.onclick = async (e) => {
-    if (features.bijlagen.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
+    if (features.bijlagen.tik(e, m) || features.samenvatten.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
     if (await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
     if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }

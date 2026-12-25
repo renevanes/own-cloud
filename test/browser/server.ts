@@ -5,6 +5,7 @@ process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
+process.env.EIGEN_SPRAAK_MOTOR = path.resolve("test/helpers/nep-spraak.mjs");
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");
@@ -103,12 +104,21 @@ app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
 // Foto's zoeken op inhoud: een nagebootst model dat elke foto een ruimtevaarder vindt.
 const { zetKijker, drainInhoud } = await import("../../src/photos/inhoud/index.js"), as = (i: number) => { const v = new Float32Array(768); v[i] = 1; return v; };
 zetKijker({ foto: async () => as(1), zin: async (zin) => as(/astronaut|ruimtevaarder/.test(zin) ? 1 : 2) });
+const { zetRekenen, leesNotities } = await import("../../src/betekenis/index.js");
+zetRekenen(async (_soort, tekst) => { const v = new Float32Array(384); v[/cadeau|verjaardag/i.test(tekst) ? 1 : /auto|garage/i.test(tekst) ? 2 : 3 + tekst.length % 300] = 1; return v; });
+app.post("/__test/lees-notities", async () => ({ done: await leesNotities(8000, Date.now() + 120_000) }));
 app.post("/__test/drain-inhoud", async () => ({ done: await drainInhoud() }));
 // De assistent met een nagebootste motor: het model lijkt opgehaald.
 const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");
 app.post("/__test/assistent", async () => {
   fs.mkdirSync(path.dirname(modelPad(MODELLEN[0])), { recursive: true }); fs.writeFileSync(modelPad(MODELLEN[0]), ""); fs.truncateSync(modelPad(MODELLEN[0]), MODELLEN[0].grootte);
   kiesModel(MODELLEN[0].id); return { ok: true };
+});
+// Het spraakmodel lijkt opgehaald; het spraakprogramma is nagebootst (EIGEN_SPRAAK_MOTOR).
+const spraak = await import("../../src/persoonlijk/uitschrijven/model.js");
+app.post("/__test/spraak", async () => {
+  const m = spraak.MODELLEN[0], f = spraak.modelPad(m); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ""); fs.truncateSync(f, m.grootte);
+  spraak.kies(m.id); return { ok: true };
 });
 // Kosten zoals het cluster ze aanlevert.
 app.post("/__test/kosten", async () => {
