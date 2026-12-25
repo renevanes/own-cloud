@@ -18,6 +18,14 @@ const REGELS = [
   ["hulp", /^hoe kom ik eraan/],
   ["agenda", /^allebei$|moment laten kiezen$/],
   ["ververs", /^weer openzetten$/],
+  ["wissel", /^overdragen|^overdragen en sluiten$/],
+  ["oog", /^meekijken/],
+  ["sluit", /^(overgeslagen|niet doen|niets overdragen|nu stoppen|niet dezelfde)$/],
+  ["vink", /^(dit is goed|ik ben er nog|opgeruimd)$/],
+  ["schrijf", /^(hernoemen|bijstellen|zelf bijstellen)/],
+  ["gezond", /^nakijken$/],
+  ["vink", /^(clouds|onderdelen|klanten) kiezen$/],
+  ["hulp", /^vragen$/],
   ["vingerafdruk", /vingerafdruk/],
   ["ververs", /^(bezig|even |even…|in postvak uit zetten|opnieuw|ververs|vernieuw|hervat|heropen|\d+%)|opnieuw proberen|^nieuwe (link|herstelcode)/],
   ["vink", /^(gekopieerd|verstuurd|klaar|ja\b|ik heb|aannemen|bevestig|toestaan|ontvangst bevestigd|goed\b|gelukt|toelaten|(nu )?doorvoeren|uitvoeren|vastleggen|afronden|volgen$|boodschappen gedaan)/],
@@ -104,6 +112,7 @@ const REGELS = [
 /** Dezelfde iconen bij Engelse knoppen; de namen horen bij REGELS hierboven. */
 const ENGELS = [
   ["vingerafdruk", /fingerprint/],
+  ["wissel", /^hand over/], ["oog", /^look(ing)? along/], ["hulp", /^questions$/],
   ["ververs", /^(working|one moment|again|refresh|renew|resume|reopen|restart|\d+%)|try again|^new (link|recovery code)/],
   ["vink", /^(copied|sent|done|yes\b|i have|accept|confirm|allow|complete|receipt confirmed)/],
   ["verboden", /^(decline|don.t send|refuse|block|suspend|revoke|turn off all links)/],

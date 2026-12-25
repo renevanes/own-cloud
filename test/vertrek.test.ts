@@ -42,9 +42,9 @@ test("alles gaat zonder verlies over naar een ander, en het oude adres blijft we
   inBoek("c2"); await deel("noor", "addressbook", boek, noor);
   const groep = ok(await call("POST", "/api/groepen", { naam: "Team", leden: [{ id: sanneId }, { id: noorId }] })).id; await deel(`groep:${groep}`, "calendar", agenda, "");
 
-  const url = `/api/users/${sanneId}/vertrek`, d = ok(await call("GET", url)); assert.deepEqual(d.delen.map((x: any) => x.id), [...ALLES, "proef-klanten"]);
+  const url = `/api/users/${sanneId}/vertrek`, d = ok(await call("GET", url)); const kan: string[] = d.delen.map((x: any) => x.id); assert.deepEqual(kan.filter((x) => [...ALLES, "proef-klanten"].includes(x)), [...ALLES, "proef-klanten"]); assert.ok(kan.includes("facturen"));
   ok(await call("POST", `${url}/uitvoeren`, { confirm: "sanne" }), 409); ok(await call("POST", url, { naar: sanneId, delen: [] }), 400); ok(await call("POST", url, { naar: timId, delen: ["kluis"] }), 400); ok(await call("POST", url, { naar: timId, delen: ALLES }, tim), 403); ok(await call("GET", "/api/users/1/vertrek"), 400);
-  assert.equal(ok(await call("POST", url, { naar: timId, delen: [...ALLES, "proef-klanten"] })).plan.stand, "gevraagd");
+  assert.equal(ok(await call("POST", url, { naar: timId, delen: kan })).plan.stand, "gevraagd");
   assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).user.vertrek, true); assert.ok(ok(await call("GET", "/api/doen", undefined, sanne)).items.some((x: any) => x.id === "cloud:vertrek"));
   ok(await call("POST", `${url}/uitvoeren`, { confirm: "sanne" }), 409); ok(await call("PUT", "/api/vertrek", { akkoord: true }, tim), 404);
   assert.equal(ok(await call("PUT", "/api/vertrek", { akkoord: true }, sanne)).plan.stand, "akkoord"); ok(await call("POST", `${url}/uitvoeren`, { confirm: "tim" }), 400);

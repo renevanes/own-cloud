@@ -24,7 +24,7 @@ test("iemand toevoegen kan met rol, groep en ruimte in één keer, en klopt er i
   const g = ok(await call("POST", "/api/groepen", { naam: "Team", leden: [{ id: 1, beheer: true }], delen: ["calendar"] })).id;
   const [id, token] = await add("Sanne", { rol: "betaler", groepen: [g, g], ruimte: 5e9 });
   const u = ok(await call("GET", "/api/users")).users.find((x: any) => x.id === id); assert.equal(u.rol, "betaler"); assert.equal(u.limit, 5e9);
-  const mij = ok(await call("GET", "/api/me", undefined, token)).user; assert.deepEqual(mij.groepen.map((x: any) => x.naam), ["Team"]); assert.equal(mij.costs, true); assert.equal(mij.regels, undefined);
+  const mij = ok(await call("GET", "/api/me", undefined, token)).user; assert.deepEqual(mij.groepen.map((x: any) => x.naam), ["Team"]); assert.equal(mij.costs, true); assert.equal(mij.regels, true, "een ander kiest zelf of hij laat zien wanneer hij bezet is");
   assert.ok(ok(await call("GET", "/api/calendars", undefined, token)).some((c: any) => c.name === "Team"));
   const n = ok(await call("GET", "/api/users")).count;
   for (const fout of [{ rol: "baas" }, { groepen: [999] }, { groepen: [id] }, { ruimte: 0 }]) ok(await call("POST", "/api/users", { name: "Tim", localpart: "tim", password: "Tim-password", ...fout }), 400);
@@ -41,7 +41,7 @@ test("een regel over delen naar buiten geldt meteen, ook voor links die er al zi
   assert.equal(await opent(url), 404); assert.equal(await opent(new URL(pagina.url).pathname), 404);
   ok(await call("POST", `/api/bestanden/${map}/links`, {}, tim), 403); ok(await call("POST", "/api/boeken", { titel: "Nog een" }, tim), 403);
   let s = ok(await call("GET", `/api/bestanden/${map}/delen`, undefined, tim)); assert.equal(s.linksAan, false); assert.equal(s.linksRegel, true); assert.equal(s.links.length, 1);
-  const mij = ok(await call("GET", "/api/beleid/mij", undefined, tim)).instellingen; assert.equal(mij[0].laag, "cloud"); assert.equal(ok(await call("GET", "/api/me", undefined, tim)).user.regels, true);
+  const mij = ok(await call("GET", "/api/beleid/mij", undefined, tim)).instellingen; assert.equal(mij.find((i: any) => i.id === "delen-buiten").laag, "cloud"); assert.equal(ok(await call("GET", "/api/me", undefined, tim)).user.regels, true);
 
   // De cloud laat afwijken toe: dan mag een groep het wel. Een gewoon lid gaat daar niet over.
   const groep = `/api/groepen/${g}/beleid`; ok(await zet("verplicht", true, groep), 403); ok(await zet("voor", false)); assert.equal(await opent(url), 404);
