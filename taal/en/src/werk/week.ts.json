@@ -1,0 +1,15 @@
+{
+  "Je week op vrijdagmiddag": "Your week on Friday afternoon",
+  "Hoeveel uren je schreef en welke dagen nog leeg zijn.": "How many hours you logged and which days are still empty.",
+  "Je stopwatch loopt nog": "Your stopwatch is still running",
+  "Als hij al tien uur aanstaat. Waarschijnlijk vergat je hem te stoppen.": "When it has been on for ten hours. You probably forgot to stop it.",
+  "Een project is bijna aan zijn uren": "A project is almost out of hours",
+  "Bij negentig procent van de afgesproken uren, en nog eens als ze op zijn.": "At ninety percent of the agreed hours, and again when they are used up.",
+  "Al meer dan tien uur. Stop hem en pas de tijd aan als dat nodig is.": "For more than ten hours. Stop it and adjust the time if needed.",
+  "De afgesproken uren zijn op.": "The agreed hours are used up.",
+  "Bijna alle afgesproken uren zijn gebruikt.": "Almost all agreed hours have been used.",
+  "Je week": "Your week",
+  "{0} uur geschreven, nog één dag leeg.": "{0} hours logged, one day still empty.",
+  "{0} uur geschreven, nog {1} dagen leeg.": "{0} hours logged, {1} days still empty.",
+  "{0} uur geschreven.": "{0} hours logged."
+}
