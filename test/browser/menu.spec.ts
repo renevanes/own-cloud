@@ -24,7 +24,7 @@ test("de eigenaar: Meer is kort, en Mijn cloud staat een laag dieper met een weg
   await inloggen(page); await page.locator('[data-tab="instellingen"]').click();
   expect(await rijen(page)).toEqual(["Samen", "Instellingen", "Mijn cloud", "Hulp"]);
   await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Mijn cloud");
-  expect(await rijen(page)).toEqual(["Kosten", "Mensen", "Servers en aanbieders", "Back-ups en updates", "Mailadres en verzenden", "Bewaking"]);
+  expect(await rijen(page)).toEqual(["Kosten", "Mensen", "Soort gebruik", "Servers en aanbieders", "Back-ups en updates", "Mailadres en verzenden", "Bewaking"]);
   await scherm(page).locator('a[href="#instellingen/mensen"]').click(); await scherm(page).locator('a[href="#instellingen/gebruikers"]').click();
   await expect(page.locator("#schermTitel")).toHaveText("Gebruikers");
   for (const titel of ["Mensen", "Mijn cloud", "Meer"]) { await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText(titel); }

@@ -14,6 +14,8 @@ import { vertaalOm } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
+import { telDag } from "./werkplek/clouds.js";
+import { oordeelLink } from "./werkplek/hulp.js";
 
 export class SupportError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
@@ -218,7 +220,9 @@ export async function staffReply(ctx: Ctx, s: StaffRow, t: TicketRow, body: any)
   const cust = getCustomer(ctx.db, t.customer_id)!;
   const brand = getBrand(ctx).name;
   await mailKlant(ctx.mail, cust, (vast) => `Antwoord op je vraag: ${vast(t.subject)}`,
-    (vast) => `Hallo,\n\n${s.name ? `${vast(s.name)} van ${vast(brand)}` : vast(brand)} heeft je vraag beantwoord:\n\n${vast(message)}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nGroet,\n${vast(brand)}`);
+    (vast) => close
+      ? `Hallo,\n\n${s.name ? `${vast(s.name)} van ${vast(brand)}` : vast(brand)} heeft je vraag beantwoord:\n\n${vast(message)}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nBen je goed geholpen? Laat het weten:\n${vast(oordeelLink(ctx, t.id))}\n\nGroet,\n${vast(brand)}`
+      : `Hallo,\n\n${s.name ? `${vast(s.name)} van ${vast(brand)}` : vast(brand)} heeft je vraag beantwoord:\n\n${vast(message)}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nGroet,\n${vast(brand)}`);
   return ctx.db.prepare("SELECT * FROM tickets WHERE id = ?").get(t.id) as TicketRow;
 }
 
@@ -257,6 +261,7 @@ export function recordHealth(ctx: Ctx, o: OrderRow, h: ReturnType<typeof sanitiz
     nodes = excluded.nodes, unhealthy_since = excluded.unhealthy_since`)
     .run(o.id, now, h.version, h.healthy ? 1 : 0, JSON.stringify(h.problems), h.storageUsedBytes, h.users, JSON.stringify(h.nodes), since);
   if (h.recovery) ctx.db.prepare("UPDATE health SET recovery=? WHERE order_id=?").run(JSON.stringify(h.recovery), o.id);
+  telDag(ctx, o.id, h, now);
   if (prev && !!prev.healthy !== h.healthy) event(ctx.db, o.id, h.healthy ? "health-ok" : "health-problem", h.problems.slice(0, 5));
 }
 
