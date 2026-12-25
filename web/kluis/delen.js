@@ -14,3 +14,4 @@
  */
 export { deel as stamgegevens } from "./stam/scherm.js";
 export { deel as formulieren } from "./formulier/scherm.js";
+export { deel as idKopie } from "./idkopie/scherm.js";
