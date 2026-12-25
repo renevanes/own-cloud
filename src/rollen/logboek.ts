@@ -62,6 +62,8 @@ const HANDELINGEN: Record<string, Regel> = {
   "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
   "POST /api/apps": { doe: (req) => ({ soort: "app-bij", detail: naamApp("pakket", body(req).pakket) }) },
   "DELETE /api/apps/:id": { voor: (req) => naamApp("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "app-weg", detail: naam }) },
+  "POST /api/koppelingen": { doe: (_r, antwoord) => ({ soort: "koppeling-bij", detail: antwoord()?.naam }) },
+  "DELETE /api/koppelingen/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelingen WHERE id = ?").pluck().get((req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "koppeling-weg", detail: naam ?? "" }) },
   "POST /api/sleutels": { doe: (req) => ({ soort: "sleutel-bij", detail: body(req).naam }) },
   "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
   "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
@@ -97,7 +99,7 @@ export function installCloudlog(app: FastifyInstance) {
 
 const GROEPEN: Record<Groep, string[]> = {
   mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg"],
-  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg"],
 };

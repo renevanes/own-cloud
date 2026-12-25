@@ -13,7 +13,8 @@ export const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", keuken: "een keukenscherm" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
+const DIENST = { boekhouden: "Boekhouden", betalen: "Betalen", videobellen: "Videobellen" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -36,6 +37,7 @@ export function createToegang({ api, esc, me, section }) {
       <h3 data-state="${d.delen.length}">Met elkaar gedeeld</h3>${d.delen.length ? `<ul class="feature-list">${d.delen.map((s) => { const zin = `${s.van} deelt ${wat(s.soort)} met ${s.met}`; return rij(zin, s.open ? "nog niet aangenomen" : s.wijzigen ? "mag wijzigen" : "alleen bekijken", intrek(d, "delen", s.id, zin)); }).join("")}</ul>` : "<p>Niemand deelt iets met een ander.</p>"}
       <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}
       <h3 data-state="${d.sleutels.length}">Programma's met een sleutel</h3>${d.sleutels.length ? `<ul class="feature-list">${d.sleutels.map((s) => { const zin = `${s.naam}, van ${s.van}`; return rij(zin, [kort(s.rechten), s.tot && `tot en met ${dag(s.tot)}`].filter(Boolean).join(" · "), intrek(d, "sleutels", s.id, zin)); }).join("")}</ul>` : '<p class="muted">Geen enkel programma heeft een sleutel.</p>'}
+      ${d.koppelingen?.length ? `<h3 data-state="${d.koppelingen.length}">Koppelingen met diensten</h3><ul class="feature-list">${d.koppelingen.map((k) => { const zin = `${k.naam}, van ${k.van}`; return rij(zin, [DIENST[k.soort], k.gedeeld && "voor iedereen in je cloud", !k.werkt && "werkt niet meer"].filter(Boolean).join(" · "), intrek(d, "koppelingen", k.id, zin)); }).join("")}</ul>` : ""}
       ${d.apps.length ? `<h3 data-state="${d.apps.length}">Apps van anderen</h3><ul class="feature-list">${d.apps.map((u) => { const zin = `${u.naam}, van ${u.van}`; return rij(zin, kort(u.rechten), intrek(d, "apps", u.id, zin)); }).join("")}</ul>` : ""}
       ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
     if (d.gasten?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.gasten.length}">Gasten van buiten</h3><p class="muted">Zij zien alleen wat met hen gedeeld is.${d.beheer ? ' Weghalen doe je bij <a href="#instellingen/gasten">Gasten</a>.' : ""}</p>
@@ -44,7 +46,7 @@ export function createToegang({ api, esc, me, section }) {
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
-      if (!confirm("Dit intrekken? De ander kan er dan meteen niet meer bij. Wie het deelde, krijgt een bericht.")) return;
+      if (!confirm(b.dataset.soort === "koppelingen" ? "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt." : "Dit intrekken? De ander kan er dan meteen niet meer bij. Wie het deelde, krijgt een bericht.")) return;
       b.disabled = true;
       try { await api(`/api/toegang/${b.dataset.soort}/${encodeURIComponent(b.dataset.weg)}`, { method: "DELETE" }); await toegang("Ingetrokken."); }
       catch (err) { b.disabled = false; wie.querySelector('[role="status"]').textContent = err.message; }
@@ -94,6 +96,8 @@ export function createToegang({ api, esc, me, section }) {
       case "app-weg": return `${a} haalde app ${r.detail} weg`;
       case "sleutel-bij": return `${a} gaf programma ${r.detail} een sleutel`;
       case "sleutel-weg": return `${a} trok de sleutel van programma ${r.detail} in`;
+      case "koppeling-bij": return `${a} koppelde ${r.detail}`;
+      case "koppeling-weg": return `${a} haalde de koppeling met ${r.detail} weg`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
       case "dienst-regels": return "Je aanbieder wijzigde de regels of het pakket van deze cloud";
       case "meekijk-open": return `${a} laat iemand meekijken`;

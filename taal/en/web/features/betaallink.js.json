@@ -1,0 +1,14 @@
+{
+ "Online laten betalen": "Let them pay online",
+ "Koppel je betaaldienst, zoals Mollie. Je klant betaalt dan met een link, en het geld komt bij jouw eigen betaaldienst binnen.": "Connect your payment service, such as Mollie. Your client then pays with a link, and the money arrives at your own payment service.",
+ "Betaallink maken": "Create payment link",
+ "Je klant betaalt {0} via {1}. De link komt ook in de mail met je factuur te staan.": "Your client pays {0} through {1}. The link is also included in the email with your invoice.",
+ "Voor deze factuur hoeft niets meer betaald te worden.": "Nothing is left to pay on this invoice.",
+ "Is er betaald, dan vinken wij de factuur vanzelf af. Dat kan een uur duren.": "Once it is paid, we tick off the invoice automatically. That can take an hour.",
+ "Wij horen niet of er betaald is. Vink de factuur zelf af.": "We are not told whether it was paid. Tick off the invoice yourself.",
+ "Betaallink": "Payment link",
+ "Hier betaalt je klant {0}": "This is where your client pays {0}",
+ "Met deze link kan niet meer betaald worden.": "This link can no longer be used to pay.",
+ "De link staat niet meer in je mail.": "The link is no longer included in your email.",
+ "Er staat geen betaallink in: {0}": "No payment link included: {0}"
+}
