@@ -36,7 +36,7 @@ export function veiligAdres(adres: string, basis?: URL): URL {
 }
 
 export interface Antwoord { status: number; type: string; tekst: string }
-export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number } = {}): Promise<Antwoord> {
+export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number; /** Bij elke doorverwijzing; gooi een fout om te stoppen. */ stap?: (naar: URL) => void; /** Boven `max` afkappen in plaats van weigeren. */ kap?: boolean } = {}): Promise<Antwoord> {
   let u = veiligAdres(adres); const signaal = AbortSignal.timeout(o.tijd ?? 30_000);
   try {
     for (let keer = 0; ; keer++) {
@@ -46,10 +46,10 @@ export async function haalOp(adres: string, o: { accept?: string; max?: number; 
       if (naar) {
         await r.body?.cancel();
         if (keer >= (o.doorverwijzen ?? 5)) throw mis("Dit adres stuurt steeds door naar een ander adres");
-        u = veiligAdres(naar, u); continue;
+        u = veiligAdres(naar, u); o.stap?.(u); continue;
       }
       const max = o.max ?? 10 * 1024 ** 2, stukken: Uint8Array[] = []; let n = 0;
-      if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max) throw mis("Dit is te groot om op te halen"); stukken.push(s); }
+      if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max && !o.kap) throw mis("Dit is te groot om op te halen"); stukken.push(s); if (n > max) break; }
       return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: Buffer.concat(stukken).toString("utf8") };
     }
   } catch (e) {

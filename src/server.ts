@@ -90,6 +90,7 @@ import { purgeVersies, versieRoutes } from "./bestanden/versies.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
 import { kijker, wijzers } from "./wegwijzer/index.js";
+import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
@@ -251,6 +252,7 @@ export async function buildApp() {
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
   await app.register(async (s) => kluisRoutes(s));
+  await app.register(persoonlijkRoutes); persoonlijkRondes(app);
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
