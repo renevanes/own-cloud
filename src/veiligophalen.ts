@@ -35,10 +35,16 @@ export function veiligAdres(adres: string, basis?: URL): URL {
   return u;
 }
 
+async function lees(body: AsyncIterable<Uint8Array> | null, max: number): Promise<Buffer> {
+  const stukken: Uint8Array[] = []; let n = 0;
+  if (body) for await (const s of body) { n += s.byteLength; if (n > max) throw mis("Dit is te groot om op te halen"); stukken.push(s); }
+  return Buffer.concat(stukken);
+}
+
 type Ruw = Awaited<ReturnType<typeof undiciFetch>>;
 interface Vraag { accept?: string; tijd?: number; formulier?: string; doorverwijzen?: number; koppen?: Record<string, string> }
 /** De fout in gewone taal, voor wie het adres invulde. */
-function inGewoneTaal(e: unknown): Error {
+function netFout(e: unknown): Error {
   if ((e as { statusCode?: number }).statusCode) return e as Error;
   const code = ((e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code) as string | undefined;
   return mis(code === "EPRIVATE" ? "Dit adres is niet via internet te bereiken" : code === "ENOTFOUND" ? "Dit adres bestaat niet" : (e as Error).name === "TimeoutError" ? "Dit adres antwoordt niet op tijd" : "Dit adres is nu niet te bereiken");
@@ -61,15 +67,27 @@ export interface Antwoord { status: number; type: string; tekst: string; data: B
 export async function haalOp(adres: string, o: Vraag & { max?: number } = {}): Promise<Antwoord> {
   try {
     const { r, u } = await volg(adres, o, AbortSignal.timeout(o.tijd ?? 30_000));
-    const max = o.max ?? 10 * 1024 ** 2, stukken: Uint8Array[] = []; let n = 0;
-    if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max) throw mis("Dit is te groot om op te halen"); stukken.push(s); }
-    const data = Buffer.concat(stukken);
+    const data = await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, o.max ?? 10 * 1024 ** 2);
     return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: data.toString("utf8"), data, adres: u.href, etag: r.headers.get("etag") ?? "" };
-  } catch (e) { throw inGewoneTaal(e); }
+  } catch (e) { throw netFout(e); }
 }
 /** Iets groots of eindeloos (geluid) dat je zelf uitleest. Stop met `stop`; `tijd` geldt alleen tot het antwoord begint. */
 export async function haalStroom(adres: string, o: Vraag & { stop: AbortSignal }): Promise<Ruw> {
   const begin = new AbortController(), klok = setTimeout(() => begin.abort(new DOMException("te laat", "TimeoutError")), o.tijd ?? 20_000);
   try { return (await volg(adres, { doorverwijzen: 10, ...o }, AbortSignal.any([o.stop, begin.signal]))).r; }
-  catch (e) { throw inGewoneTaal(e); } finally { clearTimeout(klok); }
+  catch (e) { throw netFout(e); } finally { clearTimeout(klok); }
+}
+
+export interface Verzoek { methode?: string; kop?: Record<string, string>; inhoud?: string | Uint8Array; max?: number; tijd?: number }
+export interface Reactie { status: number; type: string; kop: Record<string, string>; data: Buffer }
+/**
+ * Een verzoek aan een dienst, met een sleutel of handtekening in de kop. Anders dan haalOp volgt dit nooit een doorverwijzing: de sleutel
+ * zou dan bij een ander terechtkomen. Dezelfde grenzen gelden voor het adres, de tijd en de grootte.
+ */
+export async function stuur(adres: string, o: Verzoek = {}): Promise<Reactie> {
+  const u = veiligAdres(adres), max = o.max ?? 10 * 1024 ** 2;
+  try {
+    const r = await undiciFetch(u, { method: o.methode ?? "GET", body: o.inhoud, redirect: "manual", signal: AbortSignal.timeout(o.tijd ?? 20_000), dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...o.kop } });
+    return { status: r.status, type: r.headers.get("content-type") ?? "", kop: Object.fromEntries(r.headers), data: await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, max) };
+  } catch (e) { throw netFout(e); }
 }

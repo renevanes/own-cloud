@@ -1,0 +1,11 @@
+{
+ "Je servers worden nog bijgewerkt. Seintjes instellen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can set up signals once all data servers run the newest version.",
+ "Seintjes": "Signals",
+ "Seintjes komen niet meer aan": "Signals no longer arrive",
+ "Een ander programma antwoordt al dagen niet, en krijgt daarom geen seintjes meer.": "Another program hasn't answered for days, so it no longer gets signals.",
+ "Dit seintje bestaat niet meer": "This signal no longer exists",
+ "Je kunt hooguit {0} seintjes instellen": "You can set up at most {0} signals",
+ "Dit adres is te lang": "This address is too long",
+ "Dit adres nam het proefseintje niet aan (antwoord {0})": "This address did not accept the test signal (answer {0})",
+ "Antwoord {0}": "Answer {0}"
+}
