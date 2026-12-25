@@ -1,14 +1,14 @@
 {
- "{0} is geen mailadres. Voor een heel bedrijf schrijf je @bedrijf.nl.": "{0} is not an email address. For a whole company, write @company.com.",
- "Bij {0} heeft iedereen een adres. Vul het hele mailadres van je klant in.": "Anyone can have an address at {0}. Enter your client's full email address.",
- "Deze klant bestaat niet meer": "This client no longer exists",
- "Dit project bestaat niet meer": "This project no longer exists",
- "Lang geen contact met een klant": "No contact with a client for a while",
- "Als je bij een klant koos na hoeveel dagen je het wilt weten.": "If you chose, for a client, after how many days you want to know.",
- "Al {0} dagen geen contact.": "No contact for {0} days.",
- "Dit bestaat niet meer": "This no longer exists",
- "{0} hoort al bij {1}": "{0} already belongs to {1}",
- "Je kunt hooguit {0} klanten bewaren": "You can keep at most {0} clients",
- "Bij dit project staan uren. Zet het op Klaar, dan blijft je administratie kloppen.": "This project has hours. Mark it as Done, so your records stay correct.",
- "Bij deze klant staan uren, ritten of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.": "This client has hours, trips or invoices. Set the client to Archive, so your records stay correct."
+  "{0} is geen mailadres. Voor een heel bedrijf schrijf je @bedrijf.nl.": "{0} is not an email address. For a whole company, write @company.com.",
+  "Bij {0} heeft iedereen een adres. Vul het hele mailadres van je klant in.": "Anyone can have an address at {0}. Enter your client's full email address.",
+  "Deze klant bestaat niet meer": "This client no longer exists",
+  "Dit project bestaat niet meer": "This project no longer exists",
+  "Lang geen contact met een klant": "No contact with a client for a while",
+  "Als je bij een klant koos na hoeveel dagen je het wilt weten.": "If you chose, for a client, after how many days you want to know.",
+  "Al {0} dagen geen contact.": "No contact for {0} days.",
+  "Dit bestaat niet meer": "This no longer exists",
+  "{0} hoort al bij {1}": "{0} already belongs to {1}",
+  "Je kunt hooguit {0} klanten bewaren": "You can keep at most {0} clients",
+  "Bij dit project staan uren. Zet het op Klaar, dan blijft je administratie kloppen.": "This project has hours. Mark it as Done, so your records stay correct.",
+  "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.": "This client has hours, trips, quotes or invoices. Set the client to Archive so your records stay correct."
 }

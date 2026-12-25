@@ -2,7 +2,6 @@
   "Btw en herinneringen": "VAT and reminders",
   "Bankafschriften en gedane btw-aangiften": "Bank statements and filed VAT returns",
   "Een klant betaalt te laat": "A client pays late",
-  "Drie dagen na de dag waarop je factuur betaald moest zijn.": "Three days after your invoice was due.",
   "Een factuur op tijd betalen": "Pay an invoice on time",
   "Drie dagen voordat een factuur van een leverancier betaald moet zijn.": "Three days before a supplier invoice is due.",
   "Btw-aangifte doen": "File your VAT return",
@@ -18,5 +17,6 @@
   "Voor deze factuur is er geen QR-code": "There is no QR code for this invoice",
   "Hier staan geen betalingen in die ik kan lezen. Download bij je bank een afschrift als CAMT.053 of MT940.": "There are no payments here that I can read. Download a statement as CAMT.053 or MT940 from your bank.",
   "Deze betaling is al verwerkt": "This payment has already been processed",
-  "Deze betaling gaat de andere kant op": "This payment goes the other way"
+  "Deze betaling gaat de andere kant op": "This payment goes the other way",
+  "Een week na de dag waarop je factuur betaald moest zijn.": "A week after the day your invoice was due."
 }

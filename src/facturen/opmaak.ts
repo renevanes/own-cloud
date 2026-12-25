@@ -7,7 +7,7 @@ import { betaalCode, BTW, HEEL, ibanTekst, regelBedrag, telOp, type Bedrijf, typ
 /** De taal van de factuur is die van je klant en niet die van jouw scherm; daarom staan deze woorden hier en niet in taal/. */
 const WOORDEN = {
   nl: {
-    factuur: "Factuur", credit: "Creditfactuur", concept: "Concept", nummer: "Factuurnummer", datum: "Factuurdatum", vervalt: "Uiterlijk betalen", geleverd: "Geleverd", kenmerk: "Jouw kenmerk", klant: "Klantnummer", klantBtw: "Btw-nummer klant", bij: "Bij factuur",
+    factuur: "Factuur", credit: "Creditfactuur", offerte: "Offerte", offerteNr: "Offertenummer", offerteDag: "Datum", geldig: "Geldig tot en met", akkoord: (d: string) => `Deze offerte is geldig tot en met ${d}. Laat me weten of je akkoord gaat.`, concept: "Concept", nummer: "Factuurnummer", datum: "Factuurdatum", vervalt: "Uiterlijk betalen", geleverd: "Geleverd", kenmerk: "Jouw kenmerk", klant: "Klantnummer", klantBtw: "Btw-nummer klant", bij: "Bij factuur",
     wat: "Omschrijving", aantal: "Aantal", prijs: "Prijs", btw: "Btw", bedrag: "Bedrag", excl: "Totaal zonder btw", over: "over", incl: "Totaal", kvk: "KVK", btwNr: "Btw", tot: "tot en met", blad: "Bladzijde", van: "van", tav: "T.a.v.",
     betaal: (b: string, d: string, i: string, n: string, naam: string) => `Maak ${b} uiterlijk ${d} over op ${i} op naam van ${naam}, met nummer ${n} erbij.`, scan: "Scan met je bankapp", terug: (b: string) => `Je krijgt ${b} terug of mag dit bedrag verrekenen.`,
     eenheid: { uur: "uur", km: "km", dag: "dag", maand: "mnd", stuk: "" } as Record<Eenheid, string>,
@@ -15,7 +15,7 @@ const WOORDEN = {
     reden: { verlegd: "Btw verlegd", eu: "Intracommunautaire levering, 0% btw", export: "Uitvoer buiten de Europese Unie, 0% btw", vrij: "Vrijgesteld van btw" } as Partial<Record<Btw, string>>, kor: "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB",
   },
   en: {
-    factuur: "Invoice", credit: "Credit note", concept: "Draft", nummer: "Invoice number", datum: "Invoice date", vervalt: "Due date", geleverd: "Delivered", kenmerk: "Your reference", klant: "Customer number", klantBtw: "Customer VAT ID", bij: "For invoice",
+    factuur: "Invoice", credit: "Credit note", offerte: "Quote", offerteNr: "Quote number", offerteDag: "Date", geldig: "Valid until", akkoord: (d: string) => `This quote is valid until ${d}. Please let me know if you agree.`, concept: "Draft", nummer: "Invoice number", datum: "Invoice date", vervalt: "Due date", geleverd: "Delivered", kenmerk: "Your reference", klant: "Customer number", klantBtw: "Customer VAT ID", bij: "For invoice",
     wat: "Description", aantal: "Quantity", prijs: "Price", btw: "VAT", bedrag: "Amount", excl: "Total excluding VAT", over: "on", incl: "Total", kvk: "Chamber of Commerce", btwNr: "VAT ID", tot: "to", blad: "Page", van: "of", tav: "Attn.",
     betaal: (b: string, d: string, i: string, n: string, naam: string) => `Please transfer ${b} by ${d} to ${i} in the name of ${naam}, quoting number ${n}.`, scan: "Scan with your banking app", terug: (b: string) => `You will receive ${b} back, or you may offset this amount.`,
     eenheid: { uur: "hrs", km: "km", dag: "days", maand: "months", stuk: "" } as Record<Eenheid, string>,
@@ -26,10 +26,12 @@ const WOORDEN = {
 export const redenVan = (s: Stuk, soort: Btw) => (soort === "vrij" && s.bedrijf.kor ? WOORDEN[s.taal].kor : WOORDEN[s.taal].reden[soort] ?? "");
 export const naamVan = (s: Stuk) => `${WOORDEN[s.taal][s.soort]} ${s.nummer ?? WOORDEN[s.taal].concept.toLowerCase()}`;
 
-/** Een begin voor de mail aan je klant; je leest hem na voordat je hem verstuurt. */
-export function mailVan(s: Stuk) {
+/** Een begin voor de mail aan je klant; je leest hem na voordat je hem verstuurt. `link`: waar je klant op een offerte kan antwoorden. */
+export function mailVan(s: Stuk, link = "") {
   const en = s.taal === "en", t = telOp(s.regels, s.bedrijf.kor), streek = en ? "en-GB" : "nl-NL", geld = (t.incl / 100).toLocaleString(streek, { style: "currency", currency: "EUR" }).replace(/\u00a0/g, " "), dag = new Date(`${s.vervalt}T12:00:00Z`).toLocaleDateString(streek, { day: "numeric", month: "long", timeZone: "UTC" }), wie = s.aan.tav || s.aan.naam;
-  const tekst = s.soort === "credit" ? (en ? `Please find attached credit note ${s.nummer} for ${geld}.` : `In de bijlage vind je creditfactuur ${s.nummer} van ${geld}.`)
+  const antwoord = link ? (en ? ` You can view it and respond here: ${link}` : ` Je kunt hem hier bekijken en antwoorden: ${link}`) : en ? " Could you let me know if you agree?" : " Wil je me laten weten of je akkoord gaat?";
+  const tekst = s.soort === "offerte" ? (en ? `Please find attached quote ${s.nummer} for ${geld}, valid until ${dag}.` : `In de bijlage vind je offerte ${s.nummer} van ${geld}, geldig tot en met ${dag}.`) + antwoord
+    : s.soort === "credit" ? (en ? `Please find attached credit note ${s.nummer} for ${geld}.` : `In de bijlage vind je creditfactuur ${s.nummer} van ${geld}.`)
     : en ? `Please find attached invoice ${s.nummer} for ${geld}. Could you pay it by ${dag}?` : `In de bijlage vind je factuur ${s.nummer} van ${geld}. Wil je die uiterlijk ${dag} betalen?`;
   return { aan: s.aan.mail, onderwerp: `${naamVan(s)}, ${s.bedrijf.naam}`, tekst: en ? `Dear ${wie},\n\n${tekst}\n\nKind regards,\n${s.bedrijf.naam}` : `Beste ${wie},\n\n${tekst}\n\nGroet,\n${s.bedrijf.naam}` };
 }
@@ -67,8 +69,8 @@ export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: num
 
   y = Math.max(y + 26, 272);
   p.tekst(s.nummer ? w[s.soort] : `${w[s.soort]} (${w.concept.toLowerCase()})`, L, y, { maat: 22, dikte: "vet", kleur: b.kleur }); y += 26;
-  const feiten = [[w.nummer, s.nummer ?? w.concept], [w.datum, dag(s.datum)], s.creditVan ? [w.bij, `${s.creditVan.nummer}, ${dag(s.creditVan.datum)}`] : [w.vervalt, dag(s.vervalt)],
-    [w.geleverd, s.van && s.tot && s.van !== s.tot ? `${dag(s.van)} ${w.tot} ${dag(s.tot)}` : dag(s.tot ?? s.datum)], [w.kenmerk, s.kenmerk], [w.klant, a.nummer], [w.klantBtw, a.btw]].filter(([, v]) => v);
+  const offerte = s.soort === "offerte", feiten = [[offerte ? w.offerteNr : w.nummer, s.nummer ?? w.concept], [offerte ? w.offerteDag : w.datum, dag(s.datum)], offerte ? [w.geldig, dag(s.vervalt)] : s.creditVan ? [w.bij, `${s.creditVan.nummer}, ${dag(s.creditVan.datum)}`] : [w.vervalt, dag(s.vervalt)],
+    [w.geleverd, offerte ? "" : s.van && s.tot && s.van !== s.tot ? `${dag(s.van)} ${w.tot} ${dag(s.tot)}` : dag(s.tot ?? s.datum)], [w.kenmerk, s.kenmerk], [w.klant, a.nummer], [w.klantBtw, a.btw]].filter(([, v]) => v);
   // Twee aan twee naast elkaar, een lange waarde krijgt de rest van de regel.
   for (let i = 0; i < feiten.length; i++) {
     const [k, v] = feiten[i], kolom = i % 2, x = L + kolom * (B / 2 + 8), r = p.regels(v, B / 2 - 108, 9.5);
@@ -102,7 +104,7 @@ export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: num
   if (s.tekst) { y += 10; for (const z of p.regels(s.tekst, B)) { nieuw(13); p.tekst(z, L, y); y += 13; } }
 
   // Betalen.
-  const code = betaalCode(s, t.incl), betaal = s.soort === "credit" ? w.terug(geld(-t.incl)) : t.incl > 0 && b.iban ? w.betaal(geld(t.incl), dag(s.vervalt), ibanTekst(b.iban), s.nummer ?? w.concept.toLowerCase(), b.tenaamstelling || b.naam) : "";
+  const code = betaalCode(s, t.incl), betaal = offerte ? w.akkoord(dag(s.vervalt)) : s.soort === "credit" ? w.terug(geld(-t.incl)) : t.incl > 0 && b.iban ? w.betaal(geld(t.incl), dag(s.vervalt), ibanTekst(b.iban), s.nummer ?? w.concept.toLowerCase(), b.tenaamstelling || b.naam) : "";
   if (betaal) {
     const maat = code ? 82 : 0, z = p.regels(betaal, B - (maat ? maat + 20 : 0), 10);
     nieuw(Math.max(maat + 14, z.length * 14) + 18); y += 18; const boven = y - 10;

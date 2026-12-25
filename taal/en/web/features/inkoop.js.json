@@ -69,5 +69,14 @@
   "Niet betaald": "Not paid",
   "Ik maak het zelf over": "I transfer it myself",
   "Gaat vanzelf, of is al betaald": "Paid automatically, or already paid",
-  "Gaat vanzelf": "Paid automatically"
+  "Gaat vanzelf": "Paid automatically",
+  "een klant": "a client",
+  "Voor {0}": "For {0}",
+  "Staat op een factuur": "Is on an invoice",
+  "Komt op de volgende factuur": "Goes on the next invoice",
+  "Doorberekenen": "Pass on",
+  "Op de factuur": "On the invoice",
+  "Bedrag zonder btw": "Amount excluding VAT",
+  "Hij komt vanzelf op de volgende factuur voor deze klant.": "It goes on the next invoice for this client by itself.",
+  "Niet doorberekenen": "Don't pass on"
 }

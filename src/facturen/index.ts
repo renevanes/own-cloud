@@ -49,7 +49,7 @@ export function klantKeuzes(k: KlantRij): KlantKeuzes {
   const r = db.prepare("SELECT gegevens FROM klant_factuur WHERE klant_id = ?").pluck().get(k.id) as string | undefined;
   return { tav: "", ...leesAdres(k.plaats), land: "NL", mail: adressenVan(k).find((a) => !a.startsWith("@")) ?? "", dagen: null, btwSoort: null, taal: "nl", ritten: false, kenmerk: "", ...(r ? JSON.parse(r) : {}) };
 }
-const aanVan = (k: KlantRij): Aan => { const x = klantKeuzes(k); return { naam: k.naam, tav: x.tav, straat: x.straat, postcode: x.postcode, plaats: x.plaats, land: x.land, mail: x.mail, kvk: k.kvk.replace(/\s/g, ""), btw: btwSchoon(k.btw), nummer: k.nummer }; };
+export const aanVan = (k: KlantRij): Aan => { const x = klantKeuzes(k); return { naam: k.naam, tav: x.tav, straat: x.straat, postcode: x.postcode, plaats: x.plaats, land: x.land, mail: x.mail, kvk: k.kvk.replace(/\s/g, ""), btw: btwSchoon(k.btw), nummer: k.nummer }; };
 
 /** Het nummer dat de volgende factuur in dit jaar krijgt. */
 export function volgende(me: number, jaar: string, b = bedrijfVan(me)) {
@@ -73,8 +73,10 @@ export function stukVan(r: Rij): Stuk {
   const oud = r.credit_van ? db.prepare("SELECT nummer, datum FROM facturen WHERE id = ?").get(r.credit_van) as { nummer: string; datum: string } | undefined : undefined;
   return { soort: r.soort, nummer: r.nummer, datum, vervalt: r.vervalt ?? dagErbij(datum, r.dagen), van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: regelsVan(r), ...kop, creditVan: oud ?? null, definitief: r.definitief };
 }
-function pdfVan(r: Rij) {
-  const s = stukVan(r), l = s.bedrijf.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(r.maker, s.bedrijf.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined;
+const pdfVan = (r: Rij) => pdfMet(stukVan(r), r.maker);
+/** Met het logo van wie hem maakte. */
+export function pdfMet(s: Stuk, maker: number) {
+  const l = s.bedrijf.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(maker, s.bedrijf.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined;
   return maakPdf(s, l && { jpeg: Buffer.from(l.jpeg, "base64"), breed: l.breed, hoog: l.hoog });
 }
 
@@ -119,7 +121,9 @@ function lang(me: number, id: string) {
 
 // ───────── Uren en ritten erop zetten ─────────
 
-interface Bron { sleutel: string; soort: "uur" | "rit"; ding: string; dag: string; tekst: string; aantal: number; eenheid: "uur" | "km"; prijs: number }
+interface Bron { sleutel: string; soort: "uur" | "rit" | "bon"; ding: string; dag: string; tekst: string; aantal: number; eenheid: "uur" | "km" | "stuk"; prijs: number }
+/** Hoeveel van `aantal` er in één eenheid gaan: minuten in een uur, meters in een kilometer. */
+const PER = { uur: 60, rit: 1000, bon: 1 };
 /** Alles van deze klant dat nog op geen factuur staat, tot en met die dag. */
 function openBron(me: number, klant: string, tot: string, ritten: boolean, taal: "nl" | "en", samen: Bedrijf["samen"]): Bron[] {
   const uren = db.prepare(`SELECT u.id, u.dag, u.minuten, u.tekst, u.tarief, p.naam AS project FROM uren u LEFT JOIN klant_projecten p ON p.id = u.project_id WHERE u.user_id = ? AND u.klant_id = ? AND u.declarabel = 1 AND u.gefactureerd IS NULL AND u.dag <= ? ORDER BY u.dag, u.gemaakt`).all(me, klant, tot) as { id: string; dag: string; minuten: number; tekst: string; tarief: number | null; project: string | null }[];
@@ -129,6 +133,9 @@ function openBron(me: number, klant: string, tot: string, ritten: boolean, taal:
   });
   if (ritten) for (const r of db.prepare("SELECT * FROM ritten r WHERE user_id = ? AND klant_id = ? AND dag <= ? AND NOT EXISTS (SELECT 1 FROM factuur_bron b WHERE b.soort = 'rit' AND b.ding = r.id) ORDER BY dag, gemaakt").all(me, klant, tot) as { id: string; dag: string; meters: number; retour: number; tarief: number }[])
     uit.push({ sleutel: `km|${r.tarief}`, soort: "rit", ding: r.id, dag: r.dag, tekst: WERK.reis[taal], aantal: r.meters * (r.retour ? 2 : 1), eenheid: "km", prijs: r.tarief });
+  // Bonnen en facturen van leveranciers die je aan deze klant doorberekent (src/inkoop).
+  for (const b of db.prepare("SELECT d.inkoop_id, d.bedrag, d.tekst, i.datum FROM inkoop_door d JOIN inkoop i ON i.id = d.inkoop_id WHERE d.user_id = ? AND d.klant_id = ? AND i.datum <= ? AND i.status = 'goed' AND NOT EXISTS (SELECT 1 FROM factuur_bron b WHERE b.soort = 'bon' AND b.ding = d.inkoop_id) ORDER BY i.datum, i.gemaakt").all(me, klant, tot) as { inkoop_id: string; bedrag: number; tekst: string; datum: string }[])
+    uit.push({ sleutel: b.inkoop_id, soort: "bon", ding: b.inkoop_id, dag: b.datum, tekst: b.tekst, aantal: 1, eenheid: "stuk", prijs: b.bedrag });
   return uit;
 }
 /** Een nieuw moment: uren met hetzelfde moment horen bij elkaar (src/werk/uren.ts). */
@@ -141,7 +148,7 @@ function neemOver(me: number, r: Rij, tot: string, ritten: boolean) {
     let g = nieuw.get(x.sleutel); if (!g) nieuw.set(x.sleutel, (g = { tekst: x.tekst, aantal: 0, eenheid: x.eenheid, prijs: x.prijs, btw, bron: [] }));
     g.aantal += x.aantal; g.bron!.push(`${x.soort}:${x.ding}`); bij.run(x.soort, x.ding, r.id, me); if (x.soort === "uur") zet.run(moment, x.ding);
   }
-  for (const g of nieuw.values()) g.aantal = Math.round((g.aantal / (g.eenheid === "uur" ? 60 : 1000)) * HEEL);
+  for (const g of nieuw.values()) g.aantal = Math.round((g.aantal / (g.eenheid === "uur" ? PER.uur : g.eenheid === "km" ? PER.rit : 1)) * HEEL);
   const dagen = bron.map((x) => x.dag).sort();
   bewaarRegels(r, [...regels, ...nieuw.values()], b.kor);
   db.prepare("UPDATE facturen SET van = MIN(COALESCE(van, ?), ?), tot = MAX(COALESCE(tot, ?), ?) WHERE id = ?").run(dagen[0], dagen[0], dagen.at(-1), dagen.at(-1), r.id);
@@ -158,8 +165,18 @@ function bewaarRegels(r: Pick<Rij, "id">, regels: Regel[], kor: boolean) {
   db.prepare("UPDATE facturen SET regels = ?, excl = ?, btw = ?, incl = ?, gewijzigd = ? WHERE id = ?").run(JSON.stringify(regels), t.excl, t.btw, t.incl, Date.now(), r.id);
 }
 
+/** Een concept met deze regels, uit een offerte of een factuur die zich herhaalt. Met `uren` ook wat er tot en met die dag openstaat. */
+export function maakConcept(me: number, klant: string, o: { regels: Regel[]; kenmerk?: string; tekst?: string; uren?: string; van?: string; tot?: string }): string {
+  const k = klantVan(me, klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now();
+  db.transaction(() => {
+    db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,tekst,taal,van,tot,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, me, me, k.id, x.dagen ?? bedrijfVan(me).dagen, o.kenmerk || x.kenmerk, o.tekst ?? "", x.taal, o.van ?? null, o.tot ?? null, nu, nu);
+    bewaarRegels({ id }, o.regels.map(({ bron: _, ...r }) => r), bedrijfVan(me).kor); if (o.uren) neemOver(me, factuurVan(me, id), o.uren, x.ritten);
+  })();
+  return id;
+}
+
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, dagLeeg = { ...dag, type: ["string", "null"] }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, ja = { type: "boolean" }, land = { type: "string", pattern: "^[A-Z]{2}$" };
-const regel = object({ tekst: string(2000), aantal: integer(-1e10, 1e10), eenheid: { enum: Object.keys(EENHEDEN) }, prijs: integer(0, 1e9), btw: { enum: BTW_SOORTEN }, bron: list({ type: "string", pattern: "^(uur|rit):[0-9a-f-]{36}$" }, 5000) }, ["tekst", "aantal", "eenheid", "prijs", "btw"]);
+export const regelSchema = object({ tekst: string(2000), aantal: integer(-1e10, 1e10), eenheid: { enum: Object.keys(EENHEDEN) }, prijs: integer(0, 1e9), btw: { enum: BTW_SOORTEN }, bron: list({ type: "string", pattern: "^(uur|rit|bon):[0-9a-f-]{36}$" }, 5000) }, ["tekst", "aantal", "eenheid", "prijs", "btw"]);
 type Wijzig = { datum?: string | null; dagen?: number; van?: string | null; tot?: string | null; kenmerk?: string; tekst?: string; taal?: "nl" | "en"; regels?: Regel[]; heropen?: boolean };
 const netjes = <T extends Record<string, unknown>>(b: T): T => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])) as T;
 
@@ -232,7 +249,7 @@ export function factuurRoutes(app: FastifyInstance) {
   });
   /** Wat staat er nog open voor deze klant? Voor het venster waarin je een factuur begint. */
   app.get<{ Querystring: { klant: string } }>("/api/facturen/open", { schema: { querystring: object({ klant: uuid }, ["klant"]) } }, async (req) => {
-    const me = uid(req), k = klantVan(me, req.query.klant), items = openBron(me, k.id, "9999-12-31", true, "nl", "regel").map((x) => ({ soort: x.soort, dag: x.dag, minuten: x.soort === "uur" ? x.aantal : 0, meters: x.soort === "rit" ? x.aantal : 0, bedrag: Math.round((x.aantal * x.prijs) / (x.soort === "uur" ? 60 : 1000)) }));
+    const me = uid(req), k = klantVan(me, req.query.klant), items = openBron(me, k.id, "9999-12-31", true, "nl", "regel").map((x) => ({ soort: x.soort, dag: x.dag, minuten: x.soort === "uur" ? x.aantal : 0, meters: x.soort === "rit" ? x.aantal : 0, bedrag: Math.round((x.aantal * x.prijs) / PER[x.soort]) }));
     return { items, ritten: klantKeuzes(k).ritten, concept: db.prepare("SELECT id FROM facturen WHERE user_id = ? AND klant_id = ? AND definitief IS NULL AND soort = 'factuur' ORDER BY gemaakt DESC LIMIT 1").pluck().get(me, k.id) ?? null };
   });
 
@@ -252,7 +269,7 @@ export function factuurRoutes(app: FastifyInstance) {
     const me = uid(req), r = conceptVan(me, req.params.id); if (r.soort === "credit") throw fail(400, "Op een creditfactuur komen geen nieuwe uren");
     return db.transaction(() => { if (!neemOver(me, r, req.body.tot, !!req.body.ritten)) throw fail(409, "Er staan geen open uren meer voor deze klant"); return lang(me, r.id); })();
   });
-  app.patch<Id & { Body: Wijzig }>("/api/facturen/:id", { schema: { body: object({ datum: dagLeeg, dagen: integer(0, 365), van: dagLeeg, tot: dagLeeg, kenmerk: string(200), tekst: string(4000), taal: { enum: ["nl", "en"] }, regels: list(regel, 500), heropen: ja }) } }, async (req) => {
+  app.patch<Id & { Body: Wijzig }>("/api/facturen/:id", { schema: { body: object({ datum: dagLeeg, dagen: integer(0, 365), van: dagLeeg, tot: dagLeeg, kenmerk: string(200), tekst: string(4000), taal: { enum: ["nl", "en"] }, regels: list(regelSchema, 500), heropen: ja }) } }, async (req) => {
     const me = uid(req), r = conceptVan(me, req.params.id), b = req.body; for (const d of [b.datum, b.van, b.tot]) if (d) parseDay(d);
     const van = b.van === undefined ? r.van : b.van, tot = b.tot === undefined ? r.tot : b.tot; if (van && tot && van > tot) throw fail(400, "De eerste dag ligt na de laatste dag");
     return db.transaction(() => {

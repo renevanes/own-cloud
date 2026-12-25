@@ -26,7 +26,7 @@ import { btwOverzicht, kwartaalVan, periode, vorig } from "./btw.js";
 export const GELD_FEATURE = "geld-v1";
 registreerVertrek({ id: "geld", naam: "Btw en herinneringen", tabellen: ["factuur_herinneringen"] });
 registreerVertrek({ id: "geld-eigen", naam: "Bankafschriften en gedane btw-aangiften", eigen: true, tabellen: ["bank_regels", "btw_aangiften"] });
-registreerSoort({ id: "werk.telaat", onderdeel: "werk", naam: "Een klant betaalt te laat", uitleg: "Drie dagen na de dag waarop je factuur betaald moest zijn." });
+registreerSoort({ id: "werk.telaat", onderdeel: "werk", naam: "Een klant betaalt te laat", uitleg: "Een week na de dag waarop je factuur betaald moest zijn." });
 registreerSoort({ id: "werk.betalen", onderdeel: "werk", naam: "Een factuur op tijd betalen", uitleg: "Drie dagen voordat een factuur van een leverancier betaald moet zijn." });
 registreerSoort({ id: "werk.btw", onderdeel: "werk", naam: "Btw-aangifte doen", uitleg: "In de maand na elk kwartaal, en nog eens vijf dagen voor het einde." });
 registreerSoort({ id: "werk.factureren", onderdeel: "werk", naam: "Uren van vorige maand factureren", uitleg: "Rond de achtste, want een factuur moet er voor de vijftiende zijn.", standaard: { belang: "stil" } });
@@ -111,7 +111,7 @@ export function geldRonde(nu = Date.now()) {
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
     if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue; gekeken.set(me, nu); if (!onderdeelAan("werk", me)) continue;
     const taal = taalVoor(me), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), geld = (c: number) => (c / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: "EUR" });
-    for (const f of openFacturen(me)) if (f.vervalt <= erbij(dag, -3) && f.vervalt > erbij(dag, -60)) meld(me, "werk.telaat", { titel: zeg("Nog niet betaald"), tekst: `${f.naam}, ${f.nummer}, ${geld(f.open)}`, vertaald: true, link: `werk/factuur/${f.id}`, sleutel: `telaat:${f.id}` }, nu);
+    for (const f of openFacturen(me)) if (f.vervalt <= erbij(dag, -7) && f.vervalt > erbij(dag, -60)) meld(me, "werk.telaat", { titel: zeg("Nog niet betaald"), tekst: `${f.naam}, ${f.nummer}, ${geld(f.open)}`, vertaald: true, link: `werk/factuur/${f.id}`, sleutel: `telaat:${f.id}` }, nu);
     for (const r of teBetalen(me)) if (r.vervalt && r.vervalt <= erbij(dag, 3) && r.vervalt > erbij(dag, -14)) meld(me, "werk.betalen", { titel: zeg("Een factuur betalen"), tekst: `${r.leverancier}, ${(r.incl / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: r.valuta })}`, vertaald: true, link: "werk/betalen", sleutel: `betalen:${r.id}` }, nu);
     const k = huidigKwartaal(me, dag), p = periode(k.jaar, k.kwartaal);
     if (p.tot < dag && !bedrijfVan(me).kor) for (const [vanaf, s] of [[erbij(p.tot, 5), "eerst"], [erbij(p.voor, -5), "laatst"]]) if (dag >= vanaf) meld(me, "werk.btw", { titel: zeg("Btw-aangifte doen"), tekst: zeg(`De bedragen over kwartaal ${k.kwartaal} staan klaar.`), vertaald: true, link: "werk/btw", sleutel: `btw:${k.jaar}-${k.kwartaal}:${s}` }, nu);

@@ -221,6 +221,7 @@ function lang(me: number, id: string) {
   const r = rijVan(me, id), g = JSON.parse(r.gelezen) as Bewaard, open = r.status === "nieuw" || r.status === "over";
   return { ...kort(r), iban: r.iban, notitie: r.notitie, naam: r.naam, soort: r.soort, efactuur: !!r.xml || /\.xml$/i.test(r.naam), bericht: r.message_id && db.prepare("SELECT 1 FROM messages WHERE id = ? AND user_id = ?").get(r.message_id, me) ? r.message_id : null, bestand: r.file_id && getFile(r.file_id) && !getFile(r.file_id)!.deleted_at ? r.file_id : null,
     tot: db.prepare("SELECT MAX(tot) FROM bewaard WHERE wat = ?").pluck().get(`inkoop:${r.id}`) ?? null, geschat: open && g.hoe?.datum === "bericht", anderIban: open && anderIban(r), dubbel: open ? dubbelen(me, r).slice(0, 1).map((d) => ({ id: d.id, nummer: d.nummer, datum: d.datum }))[0] ?? null : null,
+    door: db.prepare("SELECT d.klant_id AS klant, d.bedrag, d.tekst, b.factuur_id AS factuur FROM inkoop_door d LEFT JOIN factuur_bron b ON b.soort = 'bon' AND b.ding = d.inkoop_id WHERE d.inkoop_id = ?").get(r.id) ?? null,
     volgende: open ? db.prepare("SELECT id FROM inkoop WHERE user_id = ? AND status = 'nieuw' AND id <> ? ORDER BY gemaakt, id LIMIT 1").pluck().get(me, id) ?? null : null };
 }
 async function tekstVan(r: Rij): Promise<string> {

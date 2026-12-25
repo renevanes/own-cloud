@@ -93,6 +93,6 @@ test("een herinnering wordt telkens dringender, en verstuurd blijft staan", asyn
 test("meldingen: te laat, op tijd betalen, btw en uren van vorige maand; elk één keer", async () => {
   await factuur(10000); inkoop({ vervalt: "2027-04-12" }); db.prepare("INSERT INTO uren (id,user_id,klant_id,dag,minuten,tekst,declarabel,gemaakt,gewijzigd) VALUES ('u1',1,?,'2027-03-30',60,'',1,1,1)").run(klant);
   const op = (d: string) => { vergeetGeldRonde(); geldRonde(Date.parse(`${d}T10:00:00Z`)); return (db.prepare("SELECT soort FROM meldingen WHERE user_id = 1 ORDER BY id").pluck().all() as string[]).splice(0); };
-  assert.deepEqual(op("2027-01-20"), []); assert.deepEqual(op("2027-01-21"), ["werk.telaat"]); assert.deepEqual(op("2027-01-22"), ["werk.telaat"]);
+  assert.deepEqual(op("2027-01-24"), []); assert.deepEqual(op("2027-01-25"), ["werk.telaat"]); assert.deepEqual(op("2027-01-26"), ["werk.telaat"]);
   assert.deepEqual(op("2027-04-09").slice(1).sort(), ["werk.betalen", "werk.btw", "werk.factureren"]); assert.equal(op("2027-04-26").filter((s) => s === "werk.btw").length, 2);
 });

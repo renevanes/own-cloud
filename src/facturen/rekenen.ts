@@ -23,7 +23,7 @@ export interface Aan { naam: string; tav: string; straat: string; postcode: stri
 export interface KlantKeuzes { tav: string; straat: string; postcode: string; plaats: string; land: string; mail: string; dagen: number | null; btwSoort: Btw | null; taal: "nl" | "en"; ritten: boolean; kenmerk: string }
 /** Alles wat een pdf of e-factuur nodig heeft. */
 export interface Stuk {
-  soort: "factuur" | "credit"; nummer: string | null; datum: string; vervalt: string; van: string | null; tot: string | null; kenmerk: string; tekst: string; taal: "nl" | "en";
+  soort: "factuur" | "credit" | "offerte"; nummer: string | null; datum: string; vervalt: string; van: string | null; tot: string | null; kenmerk: string; tekst: string; taal: "nl" | "en";
   regels: Regel[]; bedrijf: Bedrijf; aan: Aan; creditVan: { nummer: string; datum: string } | null; definitief: number | null;
 }
 

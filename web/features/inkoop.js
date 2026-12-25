@@ -12,7 +12,7 @@ const bedrag = (centen, munt = "EUR") => (centen === null ? "" : munt === "EUR" 
 const leesBedrag = (s) => { const t = s.trim(); return !t ? null : t.startsWith("-") ? -leesEuro(t.slice(1)) : leesEuro(t); };
 
 /** Facturen van leveranciers binnen Werk (src/inkoop): nakijken, bewaren en terugvinden. */
-export function createInkoop({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen) {
+export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen) {
   const $ = (s, el = document) => el.querySelector(s), vak = $("#werkVak");
   const mijn = { blad: 0, over: false, r: null, vuil: false };
 
@@ -46,7 +46,8 @@ export function createInkoop({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, t
       <div class="werk-acties">${soort === "xml" ? "" : `<button type="button" class="ghost" data-idoe="bekijk">${icoon("oog")}Bekijken</button>`}<button type="button" class="ghost" data-idoe="wijzig">${icoon("schrijf")}Wijzigen</button><button type="button" class="${r.betaald ? "ghost" : "primary"}" data-idoe="betaald">${icoon("vink")}${r.betaald ? "Niet betaald" : "Betaald"}</button></div>
       <ul class="werk-velden">${[["Factuurnummer", esc(r.nummer)], ["Factuurdatum", dagTekst(r.datum)], ["Btw", bedrag(r.btw, r.valuta)], ["Soort kosten", r.categorie ? SOORT[r.categorie] : ""], ["IBAN", esc(r.iban)], ["Notitie", esc(r.notitie).replace(/\n/g, "<br>")]].filter(([, w]) => w).map(([l, w]) => `<li class="werk-veld"><small>${l}</small><span>${w}</span></li>`).join("")}</ul>
       ${r.tot ? `<p class="note">${icoon("slot")} Ligt vast in je bewaarmap tot en met ${r.tot.slice(0, 4)}.</p>` : ""}
-      <div class="row-actions">${r.bericht ? '<button type="button" class="ghost" data-idoe="mail">Naar de mail</button>' : ""}<button type="button" class="ghost danger" data-idoe="weg">Weghalen</button></div>`;
+      ${r.door ? `<ul class="file-list">${rij(r.door.factuur ? `data-factuur="${r.door.factuur}"` : 'data-idoe="door"', `Voor ${esc(naam(r.door.klant)) || "een klant"}`, r.door.factuur ? "Staat op een factuur" : "Komt op de volgende factuur", euro(r.door.bedrag), "bedrijf")}</ul>` : ""}
+      <div class="row-actions">${r.door ? "" : '<button type="button" class="ghost" data-idoe="door">Doorberekenen</button>'}${r.bericht ? '<button type="button" class="ghost" data-idoe="mail">Naar de mail</button>' : ""}<button type="button" class="ghost danger" data-idoe="weg">Weghalen</button></div>`;
     const op = [r.anderIban ? "Dit rekeningnummer is anders dan op eerdere facturen van deze leverancier. Bel ze op een nummer dat je al kende voordat je betaalt." : "", r.dubbel ? `Je hebt al zo'n factuur van ${dagTekst(r.dubbel.datum)}. Waarschijnlijk is deze dubbel.` : "", r.geschat ? "De datum stond er niet duidelijk op. We namen de dag waarop hij binnenkwam." : ""].filter(Boolean);
     return `<div class="${naast ? "inkoop-naast" : ""}"><form id="inkoopForm">${op.map((t, i) => `<p class="inkoop-let${i || r.geschat && op.length === 1 ? "" : " erg"}">${icoon("let-op")}<span>${t}</span></p>`).join("")}
       ${naast || soort === "xml" ? "" : `<button type="button" class="ghost inkoop-kijk" data-idoe="bekijk">${icoon("oog")}<span class="grow">${esc(r.naam)}</span></button>`}${veldenHtml(r)}<p class="error" role="alert"></p>
@@ -94,6 +95,12 @@ export function createInkoop({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, t
     geen: async () => { const r = mijn.r; await api(`/api/inkoop/${r.id}/geen`, { method: "POST", body: { leer: !r.dubbel } }); zeg("Overgeslagen.", async () => { await api(`/api/inkoop/${r.id}/terug`, { method: "POST", body: {} }); ga(`inkoop/${r.id}`); }); verder(r); },
     betaald: async () => { await api(`/api/inkoop/${mijn.r.id}`, { method: "PATCH", body: { betaald: mijn.r.betaald ? null : vandaag() } }); await teken(); },
     wijzig: () => { const r = mijn.r; venster(`<h3>Factuur wijzigen</h3>${veldenHtml(r)}`, { vol: true, bewaar: async (f) => { await api(`/api/inkoop/${r.id}`, { method: "PATCH", body: uit(f) }); } }); zonderToetsenbord(dlg); },
+    door: () => {
+      const r = mijn.r, d = r.door, pad = `/api/inkoop/${r.id}/doorberekenen`, bedragNu = d?.bedrag ?? (r.valuta === "EUR" && r.incl > 0 ? r.incl - (r.btw ?? 0) : null);
+      venster(`<h3>Doorberekenen</h3><label>Klant<select name="klant" required>${klantKeuze(d?.klant, "Kies een klant")}</select></label><label>Op de factuur<input name="tekst" required maxlength="500" value="${esc(d?.tekst ?? r.leverancier)}"></label><label>Bedrag zonder btw<input name="bedrag" inputmode="decimal" required value="${bedragNu === null ? "" : euro(bedragNu, false)}"></label><p class="muted">Hij komt vanzelf op de volgende factuur voor deze klant.</p>`, {
+        weg: d ? async () => { await api(pad, { method: "DELETE" }); } : null, wegTekst: "Niet doorberekenen", bewaar: async (e) => { await api(pad, { method: "PUT", body: { klant: e.klant.value, tekst: e.tekst.value, bedrag: leesEuro(e.bedrag.value) } }); },
+      }); zonderToetsenbord(dlg);
+    },
     mail: () => openers.mail({ id: mijn.r.bericht }),
     weg: () => { const r = mijn.r; venster(`<h3>Factuur weghalen?</h3><p>Een factuur van je bedrijf moet je zeven jaar bewaren, en een van een pand tien jaar. Haal hem alleen weg als hij hier niet hoort.</p><p class="muted">Het bestand gaat naar de prullenbak.</p>`, { wegTekst: "Toch weghalen", daarna: async () => {}, weg: async () => { await api(`/api/inkoop/${r.id}`, { method: "DELETE" }); return () => { zeg("Weggehaald."); ga("inkoop"); }; } }); },
   };

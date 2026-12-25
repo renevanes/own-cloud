@@ -249,9 +249,9 @@ export function klantRoutes(app: FastifyInstance) {
   /** Uren en ritten horen bij je administratie: zolang die er zijn, gaat een klant naar het archief en niet weg. */
   app.delete<Id>("/api/klanten/:id", async (req) => {
     const k = van(req);
-    if (db.prepare("SELECT 1 FROM uren WHERE klant_id = ? UNION SELECT 1 FROM ritten WHERE klant_id = ? UNION SELECT 1 FROM facturen WHERE klant_id = ? LIMIT 1").get(k.id, k.id, k.id)) throw fail(409, "Bij deze klant staan uren, ritten of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.");
+    if (db.prepare("SELECT 1 FROM uren WHERE klant_id = ? UNION SELECT 1 FROM ritten WHERE klant_id = ? UNION SELECT 1 FROM facturen WHERE klant_id = ? UNION SELECT 1 FROM offertes WHERE klant_id = ? LIMIT 1").get(k.id, k.id, k.id, k.id)) throw fail(409, "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.");
     db.transaction(() => {
-      for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
+      for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur", "factuur_herhalen", "inkoop_door"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
       db.prepare("UPDATE uren_klok SET klant_id = NULL, project_id = NULL WHERE klant_id = ?").run(k.id);
       db.prepare("DELETE FROM klanten WHERE id = ?").run(k.id);
     })();

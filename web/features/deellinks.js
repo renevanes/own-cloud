@@ -1,11 +1,11 @@
 import { icoon } from "/shared/iconen.js";
 
-const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina" };
+const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina", offerte: "Offerte" };
 
 /** Alles wat je met een link deelt (src/deellinks.ts), onder "Delen": zien wat er open staat en het intrekken. */
 export function createDeellinks({ api, esc }) {
   const keer = (l) => (l.soort === "boeken" ? (l.aantal === 1 ? "1 afspraak" : `${l.aantal} afspraken`) : l.soort === "ontvangen" ? (l.aantal === 1 ? "1 bestand ontvangen" : `${l.aantal} bestanden ontvangen`)
-    : !l.aantal ? "nog niet geopend" : l.aantal === 1 ? "1 keer geopend" : `${l.aantal} keer geopend`);
+    : l.soort === "offerte" ? "wacht op antwoord" : !l.aantal ? "nog niet geopend" : l.aantal === 1 ? "1 keer geopend" : `${l.aantal} keer geopend`);
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
   function html({ aan, links }) {
     if (!links.length) return "";
