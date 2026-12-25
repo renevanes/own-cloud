@@ -163,6 +163,7 @@ final class TakeoutRun {
             files.add(Json.obj("uri", u.toString(), "name", name, "size", size));
         }
         if (files.isEmpty()) throw new IOException("Geen bestanden gekozen");
+        OnPhonePrefs.setNum(c, OnPhonePrefs.TK_CLOUD, Clouds.nr(c));
         write(c, "bronnen.json", Json.obj("files", files, "chosen", System.currentTimeMillis()));
         OnPhoneJob.takeout(c);
     }
@@ -234,7 +235,7 @@ final class TakeoutRun {
                 write(c, "overzicht.json", scan.toJson());
             } else scan = TakeoutImport.Scan.fromJson(scanJson);
 
-            CloudApi api = CloudApi.fromApp(c);
+            CloudApi api = CloudApi.fromApp(Clouds.in(c, (int) OnPhonePrefs.num(c, OnPhonePrefs.TK_CLOUD)));
             if (api == null) { st.waiting = "Log in in de app"; save(c, st, scan, null); return false; }
             if (OnPhonePrefs.flag(c, OnPhonePrefs.TK_WIFI) && PhotoLibrary.metered(c)) { st.waiting = "Wacht op wifi"; save(c, st, scan, null); return true; }
             CloudPhotos cloud = new CloudPhotos(api.base, api.token());

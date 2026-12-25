@@ -28,9 +28,10 @@
  "Geplaatst": "Posted",
  "Stuur hiervoor een factuur aan de Dienst.": "Send an invoice for this to the Service.",
  "Mijn aandeel": "My share",
- "Je krijgt {0} van wat je klanten betalen, excl. btw.": "You receive {0} of what your customers pay, excl. VAT.",
  "Nog te ontvangen": "Still to receive",
  "over de maanden die voorbij zijn": "for the months that have ended",
  "{0} Gaat er later geld terug naar een klant, dan gaat jouw deel daarvan er in die maand af.": "{0} If money goes back to a customer later, your part of it is deducted in that month.",
- "Stuur {0} hiervoor een factuur.": "Send {0} an invoice for this."
+ "Stuur {0} hiervoor een factuur.": "Send {0} an invoice for this.",
+ "De vergoeding is wat er van de prijs overblijft na btw en de geschatte kosten voor servers, opslag, betaling en domeinnaam.": "The fee is what is left of the price after VAT and the estimated costs of servers, storage, payment and domain name.",
+ "Je krijgt {0} {1}.{2}": "You get {0} {1}.{2}"
 }

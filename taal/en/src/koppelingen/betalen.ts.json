@@ -1,0 +1,16 @@
+{
+ "Mollie heeft het druk. Probeer het over een minuut nog eens.": "Mollie is busy. Try again in a minute.",
+ "Mollie zegt: {0}": "Mollie says: {0}",
+ "Mollie gaf een fout ({0})": "Mollie returned an error ({0})",
+ "Mollie gaf geen leesbaar antwoord": "Mollie gave no readable answer",
+ "Je klant betaalt met iDEAL, kaart of wat je bij Mollie aanzet. Betaalde facturen worden vanzelf afgevinkt. Mollie rekent kosten per betaling.": "Your client pays with iDEAL, card or whatever you turn on at Mollie. Paid invoices are ticked off automatically. Mollie charges a fee per payment.",
+ "Live API-sleutel": "Live API key",
+ "Begint met live_. Je vindt hem bij Mollie onder Developers.": "Starts with live_. You find it at Mollie under Developers.",
+ "Dit is een proefsleutel. Daarmee komt er geen geld binnen. Vul de sleutel in die met live_ begint.": "This is a test key. No money comes in with it. Enter the key that starts with live_.",
+ "Mollie neemt deze sleutel niet aan": "Mollie does not accept this key",
+ "Je eigen betaalpagina": "Your own payment page",
+ "Een vast adres waar je klant kan betalen, zoals van PayPal of je bank. Wij horen niet of er betaald is, dus afvinken doe je zelf.": "A fixed address where your client can pay, such as PayPal or your bank. We are not told whether it was paid, so you tick it off yourself.",
+ "Adres van de pagina": "Address of the page",
+ "Zet {bedrag} en {nummer} op de plek waar het bedrag en het factuurnummer komen.": "Put {bedrag} where the amount goes and {nummer} where the invoice number goes.",
+ "Gebruik alleen {bedrag} en {nummer}, na de naam van de site": "Use only {bedrag} and {nummer}, after the name of the site"
+}

@@ -44,6 +44,18 @@ test("veel mensen tegelijk: eerst nakijken, en alles of niets", async () => {
   assert.equal((await call("POST", "/api/users/veel", { mensen }, ok(await call("POST", "/api/login", { user: "tim", password: "Tim-wachtwoord-1" }, "")).token)).statusCode, 403);
 });
 
+test("veel mensen tegelijk, meteen met groep, rol en ruimte", async () => {
+  const groep = ok(await call("POST", "/api/groepen", { naam: "Verkoop, Noord", soort: "team", leden: [{ id: timId, beheer: true }] })), kantoor = ok(await call("POST", "/api/groepen", { naam: "Kantoor", soort: "team", leden: [{ id: timId }] }));
+  const id = (r: any, naam: string) => r.groepen.find((g: any) => g.naam === naam).id, tel = () => db.prepare("SELECT COUNT(*) FROM users").pluck().get(), was = tel();
+  const mis = [{ groepen: "Bestaat niet" }, { rol: "baas" }, { ruimte: "veel" }, { ruimte: "0" }].map((m, i) => ({ name: `M${i}`, localpart: `m${i}`, ...m }));
+  assert.deepEqual(ok(await call("POST", "/api/users/veel", { mensen: mis, proef: true })).rijen.map((r: any) => r.fout), ["Er is geen groep met de naam Bestaat niet", "Kies als rol lid, betaler of controleur", ...Array(2).fill("Vul de ruimte in als een aantal GB, zoals 50")]);
+  assert.equal((await call("POST", "/api/users/veel", { mensen: [{ name: "Goed", localpart: "goed" }, mis[0]] })).statusCode, 400); assert.equal(tel(), was, "alles of niets");
+  const [a, b] = ok(await call("POST", "/api/users/veel", { mensen: [{ name: "Ada", localpart: "ada", groepen: "verkoop, noord", rol: "Controleur", ruimte: "2,5 GB" }, { name: "Bo", localpart: "bo", groepen: "Kantoor", rol: "", ruimte: "" }] })).mensen;
+  const zit = (g: number) => db.prepare("SELECT user_id FROM groep_leden WHERE groep_id = ? ORDER BY user_id").pluck().all(g);
+  assert.deepEqual([zit(id(groep, "Verkoop, Noord")), zit(id(kantoor, "Kantoor"))], [[timId, a.id], [timId, b.id]]);
+  assert.equal(db.prepare("SELECT rol FROM rollen WHERE user_id = ?").pluck().get(a.id), "controleur"); assert.equal(getSetting(`storage_limit:${a.id}`), "2500000000"); assert.equal(getSetting(`storage_limit:${b.id}`), undefined);
+});
+
 test("instellen: het geheim blijft geheim, en elk-bedrijf-mag-erin kan niet", async () => {
   assert.equal((await call("POST", "/api/inloggen/bedrijf", { soort: "microsoft", waar: "common", client_id: "a", geheim: "b" })).statusCode, 400);
   const r = await call("POST", "/api/inloggen/bedrijf", { soort: "ander", naam: "Kantoor", waar: idp.url, client_id: "app-1", geheim: "geheim-1" }); id = ok(r).aanbieders[0].id;

@@ -25,7 +25,7 @@ export function createBewerken({ api, esc, viewer, sluit, klaar }) {
     try {
       let r = alleenKijken ? null : await fetch(`/api/bestanden/${f.id}/bewerken`, { cache: "no-store" }).catch(() => null);
       if (r && !r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error || "Dit bestand kon niet worden opgehaald.");
-      const schrijven = r?.ok && r.headers.get("X-Schrijven") === "1"; if (!r?.ok) r = await fetch(lezen);
+      const schrijven = r?.ok && r.headers.get("X-Schrijven") === "1"; if (!r?.ok) r = f.data ? new Response(f.data) : await fetch(lezen);
       if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald.");
       mijn.basis = r.headers.get("X-Versie"); const inhoud = await r.arrayBuffer(); if (!nog()) return true;
       await (WORD.test(f.naam) ? word : BLAD.test(f.naam) ? blad : tekst)(mijn, inhoud); if (!nog()) { mijn.weg?.(); return true; }

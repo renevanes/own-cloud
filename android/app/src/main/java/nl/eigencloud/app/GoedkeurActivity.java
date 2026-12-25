@@ -138,7 +138,7 @@ public final class GoedkeurActivity extends Activity {
         bezig(true);
         new Thread(() -> {
             try {
-                CloudApi api = CloudApi.fromApp(this);
+                CloudApi api = CloudApi.fromApp(Clouds.in(this, getIntent().getIntExtra(MainActivity.EXTRA_CLOUD, Clouds.nr(this))));
                 if (api == null) throw new IOException("Log eerst in de app in");
                 api.sendJson("POST", "/api/security/telefoon/vragen/" + id + "/" + wat, body);
                 main.post(() -> klaar(gelukt));

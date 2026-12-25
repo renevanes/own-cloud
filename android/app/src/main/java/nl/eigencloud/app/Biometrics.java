@@ -65,17 +65,20 @@ final class Biometrics {
     static void forget(Context c, Slot s) {
         Prefs.setStr(c, s.prefs + ".data", null);
         Prefs.setStr(c, s.prefs + ".iv", null);
-        Keystore.delete(s.alias);
+        Keystore.delete(alias(c, s));
     }
 
-    private static SecretKey key(Slot s, boolean create) throws Exception { return Keystore.aes(s.alias, create, true); }
+    /** De kluis met bestanden hoort bij een cloud en heeft dus voor elke cloud een eigen sleutel. */
+    private static String alias(Context c, Slot s) { return s == KLUIS ? s.alias + Clouds.achter(c) : s.alias; }
+
+    private static SecretKey key(Context c, Slot s, boolean create) throws Exception { return Keystore.aes(alias(c, s), create, true); }
 
     /** Slaat {@code secret} op achter biometrie (vraagt één keer om je vingerafdruk). */
     static void enroll(Activity a, Slot s, byte[] secret, Done done) {
         try {
             forget(a, s);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, key(s, true));
+            cipher.init(Cipher.ENCRYPT_MODE, key(a, s, true));
             prompt(a, s, "Vingerafdruk instellen", s.setup, cipher, new Done() {
                 @Override public void ok(byte[] unused) {
                     try {
@@ -98,7 +101,7 @@ final class Biometrics {
     /** Vraagt om je vingerafdruk en geeft het opgeslagen geheim terug. */
     static void unlock(Activity a, Slot s, Done done) {
         try {
-            SecretKey k = key(s, false);
+            SecretKey k = key(a, s, false);
             String iv = Prefs.str(a, s.prefs + ".iv"), data = Prefs.str(a, s.prefs + ".data");
             if (k == null || iv == null || data == null) { forget(a, s); done.fail(s.useFallback()); return; }
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");

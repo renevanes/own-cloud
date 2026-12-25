@@ -40,7 +40,10 @@ public final class FactuurJob extends JobService {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
         PersistableBundle extra = new PersistableBundle();
-        if (id != null) extra.putString("id", id);
+        if (id != null) {
+            extra.putString("id", id);
+            extra.putInt("cloud", Clouds.nr(c));
+        }
         JobInfo.Builder b = new JobInfo.Builder(NU, new ComponentName(c, FactuurJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setExtras(extra);
         js.schedule((id != null ? b.setOverrideDeadline(1_000) : b.setMinimumLatency(60_000)).build());
     }
@@ -50,11 +53,16 @@ public final class FactuurJob extends JobService {
         gestopt = false;
         Context c = getApplicationContext();
         String vraag = params.getExtras().getString("id");
-        new Thread(() -> kies(c, params, vraag), "eigen-facturen").start();
+        new Thread(() -> {
+            if (vraag != null) { if (!kies(Clouds.in(c, params.getExtras().getInt("cloud", 0)), params, vraag)) jobFinished(params, false); return; }
+            for (int nr : Clouds.alle(c)) if (kies(Clouds.in(c, nr), params, null)) return; // één tegelijk; daarna kijkt hij weer bij allemaal
+            jobFinished(params, false);
+        }, "eigen-facturen").start();
         return true;
     }
 
-    private void kies(Context c, JobParameters params, String vraag) {
+    /** Geeft true als er iets op te halen is; dan sluit die ronde de taak zelf af. */
+    private boolean kies(Context c, JobParameters params, String vraag) {
         Map<String, Object> site = null;
         CloudApi api = CloudApi.fromApp(c);
         try {
@@ -68,14 +76,16 @@ public final class FactuurJob extends JobService {
             // geen verbinding, of het onderdeel staat uit: de volgende keer weer
         }
         Map<String, Object> werk = site;
-        FactuurSites.Gegevens geheim = werk == null ? null : FactuurSites.van(c, Json.str(werk, "id"));
+        if (werk == null) return false;
+        FactuurSites.Gegevens geheim = FactuurSites.van(c, Json.str(werk, "id"));
         new Handler(Looper.getMainLooper()).post(() -> {
-            boolean loopt = !gestopt && werk != null && FactuurRun.begin(c, api, werk, geheim, null, (reden, nieuw) -> {
+            boolean loopt = !gestopt && FactuurRun.begin(c, api, werk, geheim, null, (reden, nieuw) -> {
                 jobFinished(params, false);
                 if (!gestopt && !reden.equals("gestopt")) nu(c, null); // is er nog een aan de beurt?
             });
             if (!loopt) jobFinished(params, false);
         });
+        return true;
     }
 
     @Override

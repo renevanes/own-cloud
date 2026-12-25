@@ -9,6 +9,7 @@ import { object } from "../apiContract.js";
 import { geheugen } from "../assistent/modellen.js";
 import { requireAuth, uid } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { db } from "../db.js";
 import { notitieAccessSql } from "../sharing.js";
 import { getUser } from "../users.js";
@@ -16,6 +17,7 @@ import { maakOphaler } from "../zoekmodel/ophalen.js";
 import { GeenRuimte, maakProces } from "../zoekmodel/proces.js";
 
 export const BETEKENIS_FEATURE = "betekenis-v1";
+FEATURES.push(BETEKENIS_FEATURE);
 /**
  * Vanaf deze overeenkomst telt een notitie mee, en nooit veel zwakker dan de beste. Gemeten met Betekenis-proef: twee van de drie vragen
  * in andere woorden vinden zo de goede notitie, en een vraag waar niets bij hoort geeft niets.

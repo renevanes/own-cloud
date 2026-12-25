@@ -31,6 +31,9 @@ import { registerWerkplek } from "./werkplek/index.js";
 import { registerWederverkoop } from "./wederverkoop/index.js";
 import { registerMeekijken } from "./meekijken.js";
 import { registerRegels } from "./regels/index.js";
+import { registerPrijs } from "./prijs/index.js";
+import { estimateCost } from "./prijs/kosten.js";
+import { legVast } from "./prijs/kern.js";
 import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
 import { pakOp, werkView } from "./werkplek/hulp.js";
@@ -52,23 +55,6 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 // ───────── Kosten ─────────
-
-/** Geschatte maandkosten bij de aanbieders (excl. btw) volgens de servers en opslag van de bundel. */
-export function estimateCost(ctx: Ctx, b: Bundle | undefined) {
-  if (!b) return null;
-  const table = ctx.cfg.costs;
-  const counts = new Map<string, number>();
-  for (const p of b.placement) counts.set(p.size, (counts.get(p.size) ?? 0) + 1);
-  const lines = [...counts].map(([size, count]) => {
-    const each = table.servers[size];
-    return { size, count, each: each ?? null, monthly: each ? fromCents(toCents(each) * count) : null };
-  });
-  const storageCents = Math.round(b.includes.storageGb * Number(table.storageGbMonthly) * 100 * b.storage.length);
-  // Het IP-adres en de schijf bij Scaleway, en wat elke klant kost aan betalingen en een domeinnaam.
-  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + toCents(table.customerMonthly);
-  const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents + overig;
-  return { other: fromCents(overig), lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
-}
 
 function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined) {
   const cost = estimateCost(ctx, b);
@@ -224,7 +210,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -479,6 +465,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud en Hetzner (uit de registry) met formaten en prijzen.
   app.get("/v1/admin/placement", admin("offering", async () => placementOptions(ctx)));
   app.put<{ Params: { id: string }; Body: any }>("/v1/admin/bundles/:id", admin("offering", async (s, req) => {
+    legVast(ctx);
     const before = bundleOf(ctx, req.params.id);
     const body = (req.body ?? {}) as any;
     const raw: any = { ...(before ?? {}), ...body, id: req.params.id, includes: { ...(before?.includes ?? {}), ...(body.includes ?? {}) } };
@@ -506,6 +493,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // ── Huisstijl ──
   // Geschatte kosten per serverformaat en per GB opslag (voor de marge); gaan voor bundles.json.
   app.put<{ Body: any }>("/v1/admin/costs", admin("offering", async (s, req) => {
+    legVast(ctx);
     const c = input(() => saveCosts(ctx, req.body ?? {}));
     audit(ctx, s, "costs-change", null, c);
     return { costs: c };

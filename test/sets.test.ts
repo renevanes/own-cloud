@@ -32,6 +32,20 @@ test("elke set komt er helemaal en een tweede keer verandert niets", async () =>
   assert.ok(ok(await call("GET", "/api/calendars")).some((c: any) => c.name === "Rooster"));
 });
 
+test("voor een groep: van de groep, voor alle leden, en in de map van de groep", async () => {
+  const s = ok(await call("POST", "/api/users", { name: "Piet", localpart: "piet", password: "piet-password" })).user.id, piet = ok(await call("POST", "/api/login", { user: "piet", password: "piet-password" })).token;
+  const maak = async (naam: string, delen: string[]) => ok(await call("POST", "/api/groepen", { naam, soort: "team", leden: [{ id: s }], delen })).id as number, a = await maak("Team A", ["file"]), b = await maak("Team B", []);
+  const kort = async (g: number) => ok(await call("GET", `/api/sets?groep=${g}`)).sets.find((x: any) => x.id === "kantoor").delen, namen = (d: any[]) => d.map((x) => x.id);
+  assert.deepEqual(namen(await kort(a)), ["ruimtes", "mappen", "agendas", "lijsten"], "een groep krijgt geen boekingspagina");
+  for (const g of [a, b]) ok(await call("POST", "/api/sets/kantoor", { delen: ["mappen", "agendas", "lijsten", "boeken"], groep: g }));
+  const gedeeld = ok(await call("GET", "/api/bestanden/gedeeld", undefined, piet)).items; assert.deepEqual(gedeeld.map((f: any) => f.naam).sort(), ["Kantoor", "Team A"]);
+  for (const f of gedeeld) assert.deepEqual(ok(await call("GET", `/api/bestanden?map=${f.id}`, undefined, piet)).items.map((x: any) => x.naam), ["Contracten", "Handboek", "Offertes", "Personeel"]);
+  assert.equal(ok(await call("GET", "/api/taken/lijsten", undefined, piet)).filter((l: any) => l.naam === "Elke maand" && l.schrijven).length, 2); assert.equal(ok(await call("GET", "/api/calendars", undefined, piet)).filter((c: any) => c.name === "Kantoor").length, 2);
+  assert.ok((await kort(a)).filter((d: any) => d.id !== "ruimtes").every((d: any) => d.dingen.every((x: any) => x.er))); assert.equal(ok(await call("POST", "/api/sets/kantoor", { delen: ["mappen", "lijsten"], groep: b })).gemaakt, 0);
+  ok(await call("PATCH", `/api/groepen/${b}`, { naam: "Team C" })); assert.equal(ok(await call("GET", "/api/calendars", undefined, piet)).filter((c: any) => c.name === "Kantoor").length, 2, "een nieuwe naam voor de groep hernoemt dit niet");
+  ok(await call("GET", "/api/sets?groep=999"), 404);
+});
+
 test("alleen wat je kiest, wat er al staat blijft, en alleen voor de eigenaar", async () => {
   db.exec("DELETE FROM ruimtes; DELETE FROM files;"); ok(await call("POST", "/api/bestanden/map", { naam: "Kantoor", map: null }));
   const map = db.prepare("SELECT id FROM files").pluck().get();

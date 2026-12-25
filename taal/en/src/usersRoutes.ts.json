@@ -1,12 +1,16 @@
 {
-  "Het adres moet eindigen op @{0}": "The address must end with @{0}",
-  "Vul een naam in": "Enter a name",
-  "Kies een eerste wachtwoord of maak een uitnodigingslink": "Choose a first password or create an invitation link",
-  "Dit is je eigen account. Dat regel je bij Account.": "This is your own account. You arrange that under Account.",
-  "Deze gebruiker bestaat niet": "This user does not exist",
-  "Typ ter bevestiging het adres {0}": "Type the address {0} to confirm",
-  "Deze rol bestaat niet": "This role does not exist",
-  "Dit adres staat twee keer in de lijst": "This address is in the list twice",
-  "Dit bedrijfsadres staat twee keer in de lijst": "This company address is in the list twice",
-  "Nog niet elke regel klopt. Er is niemand toegevoegd.": "Not every line is correct yet. Nobody has been added."
+ "Het adres moet eindigen op @{0}": "The address must end with @{0}",
+ "Vul een naam in": "Enter a name",
+ "Kies een eerste wachtwoord of maak een uitnodigingslink": "Choose a first password or create an invitation link",
+ "Dit is je eigen account. Dat regel je bij Account.": "This is your own account. You arrange that under Account.",
+ "Deze gebruiker bestaat niet": "This user does not exist",
+ "Typ ter bevestiging het adres {0}": "Type the address {0} to confirm",
+ "Deze rol bestaat niet": "This role does not exist",
+ "Dit adres staat twee keer in de lijst": "This address is in the list twice",
+ "Dit bedrijfsadres staat twee keer in de lijst": "This company address is in the list twice",
+ "Nog niet elke regel klopt. Er is niemand toegevoegd.": "Not every line is correct yet. Nobody has been added.",
+ "Er zijn meer groepen met de naam {0}": "There is more than one group called {0}",
+ "Er is geen groep met de naam {0}": "There is no group called {0}",
+ "Kies als rol lid, betaler of controleur": "Choose member, payer or auditor as the role",
+ "Vul de ruimte in als een aantal GB, zoals 50": "Enter the storage as a number of GB, such as 50"
 }

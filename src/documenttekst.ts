@@ -23,7 +23,7 @@ const INGEPAKT: Record<string, RegExp> = {
   odt: /^content\.xml$/, ods: /^content\.xml$/, odp: /^content\.xml$/,
 };
 /** Leest dezelfde code als het scherm van Bestanden (web/shared/leesdoc.js). */
-const OUD = ["doc", "rtf", "xls", "ppt"], MAX_OUD = 20 * 1024 ** 2;
+const OUD = ["doc", "rtf", "xls", "ppt", "eml", "msg"], MAX_OUD = 20 * 1024 ** 2;
 const SOORTEN = ["pdf", ...OUD, ...GEWOON, ...WEB, ...Object.keys(INGEPAKT)];
 const MAX_BESTAND = 60 * 1024 ** 2, MAX_LEZEN = 8 * 1024 ** 2;
 /** Genoeg voor een lang rapport; de tekst telt mee in elke back-up. */

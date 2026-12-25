@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 const phone = { width: 390, height: 780 };
 let auth: { authorization: string }, noor = 0, fouten: string[];
-const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/thuis-${naam}.png` }); };
+const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.SCHERM}/thuis-${naam}.png` })); };
 test.beforeEach(async ({ request, page }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }; fouten = [];
   await request.put("/api/gebruik", { headers: auth, data: { soort: "gezin" } }); noor = (await (await request.post("/__test/gezin")).json()).noor;
@@ -63,6 +63,26 @@ test("afspraken met een kind: niveau kiezen, een vraag beantwoorden en een adres
   await page.locator("[data-lid]").click(); await page.locator("[data-adressen]").click(); await page.locator("#thuisDlg [name=adres]").fill("opa@outside.test"); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator("#thuisDlg .thuis-regel")).toContainText("opa@outside.test"); await page.locator("#thuisDlg [data-draai]").click(); await expect(page.locator("#thuisDlg .thuis-regel")).toContainText("Mag niet"); await page.locator("#thuisDlg [data-close]").first().click();
   await request.post("/__test/kindvraag"); await page.goto("/#thuis"); await page.locator('#thuisVak [data-ga="leden"]').click(); await expect(page.locator(".thuis-wacht")).toContainText("tante@outside.test"); await foto(page, "leden");
   await page.getByRole("button", { name: "Ja", exact: true }).click(); await expect(page.locator(".thuis-wacht")).toHaveCount(0);
+});
+
+test("een kind toevoegen in één stap, ruimte bekijken, en het kind vraagt om een onderdeel", async ({ page, request, browser }) => {
+  await page.goto("/#thuis/leden"); await page.locator("#thuisNieuw").click(); await page.locator("#thuisDlg [name=naam]").fill("Zoë"); await expect(page.locator("#thuisDlg [name=adres]")).toHaveValue("zoe"); await foto(page, "kind-erbij");
+  const woord = await page.locator("#thuisDlg [name=woord]").inputValue(); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator("#thuisDlg")).toContainText("zoe@browser.test"); await foto(page, "kind-klaar"); await page.locator("#thuisDlg [data-close]").click();
+  await expect(page.locator("[data-lid]", { hasText: "Zoë" })).toContainText("Jong"); await page.locator('[data-doe="ruimte"]').click(); await expect(page.locator("#thuisDlg .thuis-regel")).toHaveCount(3); await foto(page, "ruimte"); await page.locator("#thuisDlg [data-close]").click();
+  await page.locator("[data-lid]", { hasText: "Zoë" }).click(); await page.locator("#thuisDlg summary").click(); const vak = page.locator("[data-deelmag]").first(); await vak.uncheck(); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator("#thuisDlg")).toBeHidden();
+  const kind = await (await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "nl-NL" })).newPage(); await kind.goto("/");
+  await kind.evaluate(async (password) => { await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "zoe", password }) }); }, woord);
+  await kind.reload(); await expect(kind).toHaveURL(/#vandaag/); await kind.goto("/#thuis/leden"); await kind.reload(); await kind.locator("[data-vraagom]").click(); await expect(kind.locator("#thuisVak")).toContainText("Gevraagd"); await foto(kind, "kind-vraagt"); await kind.context().close();
+  await page.goto("/#vandaag"); await expect(page.locator("#dagThuis")).toContainText("Een vraag van je kind"); await page.locator('#dagThuis [data-naar]').first().click(); await page.getByRole("button", { name: "Ja", exact: true }).click(); await expect(page.locator(".thuis-wacht")).toHaveCount(0);
+});
+
+test("Vandaag laat het eten en je klusjes zien, en de zoekbalk opent een gegeven", async ({ page, request }) => {
+  await page.goto("/#vandaag"); await expect(page.locator('[data-blok="thuis"]')).toBeHidden();
+  const nu = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  await request.put("/api/doen/weg", { headers: auth, data: { id: "mij:inrichten" } }); // met die kaart erbij is er op een telefoon maar één regel per lijstje
+  await request.put(`/api/gezin/weekmenu/${nu}`, { headers: auth, data: { tekst: "Friet" } }); await request.post("/api/gezin/klusjes", { headers: auth, data: { naam: "Vuilnis", ritme: "week", dagen: [], wie: [], centen: 0, sterren: 0 } }); await request.post("/api/gezin/gegevens", { headers: auth, data: { naam: "Huisarts", waarde: "010 123" } });
+  await page.reload(); await expect(page.locator("#dagThuis")).toContainText("Friet"); await foto(page, "vandaag"); await page.getByRole("checkbox", { name: "Vuilnis" }).click(); await expect(page.locator("#dagThuis")).not.toContainText("Vuilnis");
+  await page.goto("/#zoeken"); await page.locator("#zoekQ").fill("huisarts"); await page.locator("#zoekLijst button, #zoekLijst a", { hasText: "Huisarts" }).first().click(); await expect(page.locator("#thuisDlg [name=waarde]")).toHaveValue("010 123");
 });
 
 test("een tablet koppelen als keukenscherm en daar afvinken", async ({ page, browser, request }) => {

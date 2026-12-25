@@ -5,6 +5,7 @@ import { telefoon, vouw, vouwKaders } from "./kort.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
+import { geldHtml } from "./prijs.js";
 vulIconen();
 volgKnoppen();
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}${SOEV_CSS}</style>`);
@@ -777,6 +778,7 @@ async function stepRegelen() {
       <div class="presets">${info.bundles.map((b) => `<button class="preset" data-bundle="${esc(b.id)}">
         <b>${esc(b.title)}</b><span class="price">${eurStr(b.monthly)} per maand</span><p>${esc(b.description)}</p>
         <p><small>${b.includes.dataServers === 1 ? "1 server" : `${b.includes.dataServers} dataservers en ${b.includes.witnesses} witness`} · ${b.includes.storageGb} GB opslag${b.includes.domain ? " · domein" : ""}${b.includes.mail ? " · mail-relay" : ""}</small></p>${b.nietErbij?.length ? `<p><small>Zonder ${esc(b.nietErbij.join(", "))}</small></p>` : ""}</button>`).join("")}</div>
+      ${geldHtml(info.bundles, esc)}
     </section>` : !usable.length && waiting.length ? `<p class="note">${esc(waiting.map((a) => a.naam).join(", "))} ${waiting.length === 1 ? "is" : "zijn"} nog niet beschikbaar. Regel het voorlopig zelf hieronder; overstappen naar een aanbieder kan later altijd.</p>`
     : state.dienst ? `<p class="note warn">De Eigen Cloud Dienst is nu niet bereikbaar. Je kunt het ook zelf regelen.</p>` : "";
   const quickOpen = q || !info;
@@ -1544,6 +1546,8 @@ async function renderAbo(msg) {
         <span class="muted">${b.herroepen?.op && cancelled ? "Gestopt" : cancelled ? (b.endsAt ? `Opgezegd; loopt tot ${day(b.endsAt)}` : "Opgezegd") : b.nextPaymentDate ? `Volgende betaling ${day(b.nextPaymentDate)}` : ""}${b.mandate ? ` · ${esc(b.mandate.label ?? b.mandate.method)}` : ""}</span></div>
       ${problem ? `<p class="note warn" style="margin:0">De laatste betaling is niet gelukt${b.outstanding ? ` (${eurStr(b.outstanding)} staat open)` : ""}. Je cloud draait gewoon door; reken het openstaande bedrag af of kies een andere betaalmethode.</p>
         <div><button class="btn primary" data-a="settle">Nu betalen</button></div>` : ""}
+      ${b.nieuwePrijs && !cancelled ? `<p class="note" style="margin:0">Vanaf je eerste betaling op of na ${day(b.nieuwePrijs.vanaf)} betaal je ${eurStr(b.nieuwePrijs)} per maand.</p>` : ""}
+      ${geldHtml([b], esc)}
       <div class="actions" style="margin:0">
         ${!cancelled ? `<button class="btn" data-a="bundle">Ander pakket</button><button class="btn" data-a="payment-method">Betaalmethode wijzigen</button>` : ""}
         ${b.canResume ? `<button class="btn primary" data-a="resume">Toch doorgaan</button>` : ""}

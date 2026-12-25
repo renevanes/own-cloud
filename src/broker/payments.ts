@@ -8,6 +8,7 @@ import { type Ctx, bundleOf, setStep, withLock, todayNl, addMonths } from "./con
 import { provisionOrder } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { invoicePayment, periodStartFor, toCents, fromCents } from "./invoice.js";
+import { vergoedingVan } from "./wederverkoop/vergoeding.js";
 
 export const FAILED = ["failed", "canceled", "expired", "charged_back"];
 
@@ -77,6 +78,7 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
       description = COALESCE(payments.description, excluded.description), period_start = COALESCE(payments.period_start, excluded.period_start),
       amount = COALESCE(payments.amount, excluded.amount), subscription_id = COALESCE(payments.subscription_id, excluded.subscription_id)`)
     .run(p.id, order.id, p.status, p.sequenceType ?? null, p.subscriptionId ?? null, p.amount?.value ?? null, Date.now(), kind, p.method ?? null, p.description ?? null, createdAt, paidAt, periodStart);
+  if (paidAt) vergoedingVan(ctx, p.id);
 
   let startProvisioning = false;
   await withLock(order.id, async () => {

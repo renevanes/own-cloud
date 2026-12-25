@@ -8,6 +8,9 @@ const RECHTEN = {
 };
 
 const GAST = new Set(["file", "tasklist", "calendar", "album"]); // zie VOOR_GASTEN in src/inlogregels.ts
+/** Tot en met: die hele dag telt nog mee. */
+const eindeVanDag = (dag) => { const d = new Date(`${dag}T00:00`); d.setDate(d.getDate() + 1); return d.getTime() - 1; };
+const vandaag = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 let gasten = () => null;
 /** Het onderdeel dat gasten uitnodigt (web/features/gasten.js). */
 export const zetGasten = (f) => { gasten = f; };
@@ -21,12 +24,12 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
   return async function people({ kind, id, naam, samen = true, vorige = null }) {
     const [all, everyone] = await Promise.all([api("/api/sharing"), api("/api/sharing/people")]);
     if (vorige && !(dialog.open && vorige.isConnected)) return; // intussen gesloten, of er staat al iets anders in het venster
-    const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.owner_id === me().id), [read, write] = RECHTEN[kind];
+    const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.beheer && s.member_id !== me().id), [read, write] = RECHTEN[kind];
     const others = everyone.filter((p) => !now.some((s) => s.member_id === p.id && s.status !== "declined"));
     const state = { invited: ", nog niet aangenomen", declined: ", afgewezen" };
     open(`<div class="row"><h3 class="grow">Delen met iemand in je cloud</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
-      <ul class="files-acts">${now.map((s) => `<li class="deel-rij"><span class="grow"><b>${esc(s.member ?? "Onbekend")}</b><small>${esc((s.role === "write" ? write : read) + (state[s.status] ?? ""))}</small></span><button type="button" class="ghost danger" data-weg="${esc(s.id)}">${s.status === "accepted" ? "Stoppen" : "Intrekken"}</button></li>`).join("")}</ul>
-      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.groep ? "groep" : `${p.gast ? "gast, " : ""}${esc(p.address)}`})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
+      <ul class="files-acts">${now.map((s) => `<li class="deel-rij"><span class="grow"><b>${esc(s.member ?? "Onbekend")}</b><small>${esc((s.role === "write" ? write : read) + (state[s.status] ?? "") + (s.tot ? `, tot en met ${new Date(s.tot).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}` : ""))}</small></span><button type="button" class="ghost danger" data-weg="${esc(s.id)}">${s.status === "accepted" ? "Stoppen" : "Intrekken"}</button></li>`).join("")}</ul>
+      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.groep ? "groep" : `${p.gast ? "gast, " : ""}${esc(p.address)}`})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><label>Tot en met (leeg is zonder einde)<input name="tot" type="date" min="${vandaag()}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
         : `<p>${everyone.length ? "Je deelt dit al met iedereen in je cloud." : `Er is nog niemand anders in je cloud.${me().owner ? "" : " De eigenaar kan iemand toevoegen."}`}</p><p class="error" role="alert"></p>${everyone.length || !me().owner ? "" : '<div class="row"><span class="grow"></span><a class="btn primary" href="#instellingen/gebruikers" data-close>Iemand toevoegen</a></div>'}`}`);
     if (me().gasten && GAST.has(kind)) {
       dialog.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="link" data-gast>Nodig iemand van buiten uit</button></div>`);
@@ -39,7 +42,7 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
     if (form) { knop(); form.onchange = knop; }
     if (form) form.onsubmit = async (e) => {
       e.preventDefault(); const el = e.target.elements;
-      try { await api("/api/sharing", { method: "POST", body: { kind, resourceId: id, member: el.member.value, role: el.role.value } }); changed(); await again(); } catch (err) { error(err); }
+      try { await api("/api/sharing", { method: "POST", body: { kind, resourceId: id, member: el.member.value, role: el.role.value, ...(el.tot.value ? { tot: eindeVanDag(el.tot.value) } : {}) } }); changed(); await again(); } catch (err) { error(err); }
     };
     $("ul").onclick = async (e) => { const share = e.target.closest("[data-weg]")?.dataset.weg; if (share) try { await api(`/api/sharing/${share}`, { method: "DELETE" }); changed(); await again(); } catch (err) { error(err); } };
   };
@@ -61,7 +64,9 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   const pad = (f) => `/api/${f.soort === "album" ? "albums" : "bestanden"}/${f.id}`;
 
   const vraagRij = `<li><button type="button" class="meer-row" data-wie="ontvangen">${icoon("ophalen")}<span class="grow">Bestanden ontvangen<small>Laat een ander iets in deze map zetten, ook zonder account</small></span>${icoon("rechts", "chev")}</button></li>`;
+  /** `f.van` = de naam van de groep waar dit van is: een beheerder deelt dat met mensen, niet met een link. */
   function start(f) {
+    if (f.van) return people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" }).catch(error);
     open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
       <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li>${f.isMap ? vraagRij : ""}</ul><p class="error" role="alert"></p>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : b.dataset.wie === "ontvangen" ? ontvangen(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };

@@ -1,3 +1,0 @@
-Mensen kunnen inloggen met het account van hun bedrijf, zoals van Microsoft of Google. Je stelt het één keer in bij Inloggen
-Andere programma's, zoals een wiki, kunnen inloggen met het account van je cloud. Ze krijgen alleen naam, adres en groepen
-Voeg een hele lijst mensen tegelijk toe, ook uit Excel, en geef ieder een eigen uitnodigingslink

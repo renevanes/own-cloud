@@ -15,6 +15,8 @@ const { deliverInbound, withEnvelope } = await import("../src/mail/inbound.js");
 const { enqueueMail } = await import("../src/mail/outbox.js");
 const { kindRonde, kindStil, leeftijd, regelsVan } = await import("../src/gezin/kinderen.js");
 
+const { registreerOnderdeel, vastgezet } = await import("../src/gebruik/index.js");
+
 let app: Awaited<ReturnType<typeof buildApp>>, eigenaar = "", noor = "", noorId = 0, buur = "", buurId = 0, sam = "", groep = 0, nr = 0;
 const call = (method: string, url: string, payload?: unknown, token = eigenaar) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } });
 const doe = async (method: string, url: string, body?: unknown, token = eigenaar, code = 200) => { const r = await call(method, url, body, token); assert.equal(r.statusCode, code, `${method} ${url}: ${r.body}`); return r.json(); };
@@ -31,7 +33,7 @@ before(async () => {
   [noorId, noor] = await persoon("Noor"); [buurId, buur] = await persoon("Buur"); const [samId, s] = await persoon("Sam"); sam = s;
   groep = (await doe("POST", "/api/groepen", { naam: "Thuis", adres: "thuis", soort: "gezin", leden: [{ id: 1, beheer: true }, { id: noorId }, { id: samId }], delen: ["calendar"] })).id;
 });
-beforeEach(() => { for (const t of ["kinderen", "kind_vragen", "mail_wacht", "messages", "meldingen", "mail_outbox"]) db.prepare(`DELETE FROM ${t}`).run(); });
+beforeEach(() => { for (const t of ["kinderen", "kind_vragen", "kind_onderdelen", "mail_wacht", "messages", "meldingen", "mail_outbox"]) db.prepare(`DELETE FROM ${t}`).run(); });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("alleen een ouder zet afspraken, en alleen voor een kind in het eigen gezin", async () => {
@@ -82,6 +84,23 @@ test("een kind koppelt geen programma of dienst van buiten, tot een ouder dat go
   await afspraak({ niveau: "opgroeiend" });
   for (const [pad, body] of [["sleutels", s], ["seintjes", { naam: "x", adres: "https://x.test", soorten: ["event.created"] }], ["koppelingen", { dienst: "x", velden: {} }], ["apps", { pakket: "x", rechten: [] }]] as const) { const r = await call("POST", `/api/${pad}`, body, noor); assert.equal(r.statusCode, 403, `${pad} ${r.body}`); assert.match(r.body, /afspraken/); }
   await afspraak({ niveau: "opgroeiend", buiten: "mag" }); assert.equal(await code(), 400); // mag weer; alleen het wachtwoord klopt niet
+});
+
+test("een ouder zet een onderdeel uit voor een kind; het kind kan het niet zelf aanzetten", async () => {
+  registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "x", voor: ["gezin"], pakket: "luisteren" } as never);
+  const aan = async (t: string) => JSON.stringify(await doe("GET", "/api/me", undefined, t)).includes("proefdeel"); assert.equal(await aan(noor), true);
+  await afspraak({ niveau: "opgroeiend", delen: { proefdeel: false } }); assert.equal(await aan(noor), false); assert.equal(await aan(sam), true); assert.equal(await aan(eigenaar), true);
+  assert.equal(vastgezet("proefdeel", noorId), true); assert.deepEqual((await doe("GET", "/api/gezin/leden")).leden.find((l: any) => l.id === noorId).delen.find((d: any) => d.id === "proefdeel").mag, false);
+  await doe("PUT", `/api/gezin/leden/${noorId}/afspraken`, { niveau: "opgroeiend", delen: { thuis: false } }, eigenaar, 400);
+  await doe("DELETE", `/api/gezin/leden/${noorId}/afspraken`); assert.equal(await aan(noor), true);
+});
+
+test("een ouder die niet de eigenaar is past afspraken aan, maar maakt van niemand voor het eerst een kind", async () => {
+  db.prepare("UPDATE groep_leden SET beheer=1 WHERE groep_id=? AND user_id=(SELECT id FROM users WHERE localpart='sam@huis.test' OR name='Sam')").run(groep);
+  try {
+    await doe("PUT", `/api/gezin/leden/${noorId}/afspraken`, { niveau: "jong" }, sam, 403);
+    await afspraak({ niveau: "jong" }); await doe("PUT", `/api/gezin/leden/${noorId}/afspraken`, { niveau: "opgroeiend" }, sam);
+  } finally { db.prepare("UPDATE groep_leden SET beheer=0 WHERE groep_id=? AND user_id<>1").run(groep); }
 });
 
 test("stil op de afgesproken uren, ook als het kind zelf iets anders koos", async () => {

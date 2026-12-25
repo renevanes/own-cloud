@@ -43,20 +43,23 @@ export function bewaar(db: Db, b: Record<string, unknown>, id?: string) {
       ON CONFLICT(id) DO UPDATE SET naam = excluded.naam, accent = excluded.accent, email = excluded.email, telefoon = excluded.telefoon, website = excluded.website, hulp = excluded.hulp, actief = excluded.actief`)
       .run(nieuw, naam, accent, email, telefoon, website, aan("hulp", oud?.hulp ?? 1), aan("actief", oud?.actief ?? 1), oud?.created_at ?? Date.now());
     // Een nieuw percentage geldt vanaf de volgende maand: wat al verdiend is, verandert niet meer.
-    if (procent !== undefined) db.prepare("INSERT INTO wederverkoper_aandeel (wederverkoper_id, vanaf, procent) VALUES (?, ?, ?) ON CONFLICT(wederverkoper_id, vanaf) DO UPDATE SET procent = excluded.procent")
-      .run(nieuw, oud ? volgendeMaand(maandNu()) : maandNu(), Math.round(procent * 100) / 100);
+    const over = !oud || b.overVergoeding === true ? "vergoeding" : aandeelIn(db, nieuw, "9999-12").over;
+    if (procent !== undefined) db.prepare("INSERT INTO wederverkoper_aandeel (wederverkoper_id, vanaf, procent, over) VALUES (?, ?, ?, ?) ON CONFLICT(wederverkoper_id, vanaf) DO UPDATE SET procent = excluded.procent, over = excluded.over")
+      .run(nieuw, oud ? volgendeMaand(maandNu()) : maandNu(), Math.round(procent * 100) / 100, over);
   })();
   return nodig(db, nieuw);
 }
 
-/** Het percentage in een maand (JJJJ-MM). */
-export const aandeelIn = (db: Db, id: string, maand: string) => (db.prepare("SELECT procent FROM wederverkoper_aandeel WHERE wederverkoper_id = ? AND vanaf <= ? ORDER BY vanaf DESC LIMIT 1").get(id, maand) as { procent: number } | undefined)?.procent ?? 0;
+/** Waarover een aandeel gaat: wat de Dienst overhoudt na btw en geschatte kosten, of (oude afspraken) alles wat klanten betalen. */
+export type Over = "vergoeding" | "omzet";
+/** De afspraak in een maand (JJJJ-MM). */
+export const aandeelIn = (db: Db, id: string, maand: string) => (db.prepare("SELECT procent, over FROM wederverkoper_aandeel WHERE wederverkoper_id = ? AND vanaf <= ? ORDER BY vanaf DESC LIMIT 1").get(id, maand) as { procent: number; over: Over } | undefined) ?? { procent: 0, over: "vergoeding" as Over };
 
 export function kaart(db: Db, w: Wederverkoper) {
   const nu = aandeelIn(db, w.id, maandNu()), straks = aandeelIn(db, w.id, "9999-12");
   return {
     id: w.id, naam: w.naam, accent: w.accent, email: w.email, telefoon: w.telefoon, website: w.website, hulp: !!w.hulp, actief: !!w.actief,
-    aandeel: nu, ...(straks !== nu ? { aandeelStraks: straks } : {}),
+    aandeel: nu.procent, over: nu.over, ...(straks.procent !== nu.procent || straks.over !== nu.over ? { aandeelStraks: straks.procent, overStraks: straks.over } : {}),
     clouds: orderIds(db, w.id).length, medewerkers: (db.prepare("SELECT COUNT(*) AS n FROM wederverkoper_staff WHERE wederverkoper_id = ?").get(w.id) as { n: number }).n,
   };
 }
