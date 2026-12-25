@@ -72,7 +72,18 @@ export async function waitFor<T>(what: string, fn: () => Promise<T | null | unde
 }
 
 const pendingOperations = new Map<string, string>();
-export async function api(url: string, p: string, opts: { method?: string; body?: unknown; token?: string; timeout?: number } = {}) {
+type Vraag = { method?: string; body?: unknown; token?: string; timeout?: number };
+/**
+ * Een verzoek zoals een toestel het doet. Zegt de cloud "nog niet veilig bevestigd, probeer hetzelfde verzoek opnieuw", dan doen we dat, met
+ * hetzelfde nummer: de wijziging gebeurt dan maar één keer. Op een drukke machine komt dat voor. Elk ander antwoord telt meteen.
+ */
+export async function api(url: string, p: string, opts: Vraag = {}) {
+  for (const tot = Date.now() + 20_000; ; ) {
+    const r = await eenKeer(url, p, opts); if (!r.json?.uncertain || Date.now() > tot) return r;
+    console.log(`${p}: nog niet bevestigd, opnieuw sturen.`); await new Promise((klaar) => setTimeout(klaar, 300));
+  }
+}
+async function eenKeer(url: string, p: string, opts: Vraag) {
   const method = opts.method ?? "GET", mutating = !["GET", "HEAD"].includes(method);
   const fingerprint = crypto.createHash("sha256").update(JSON.stringify([p, method, opts.token, opts.body])).digest("hex");
   const key = pendingOperations.get(fingerprint) ?? crypto.randomUUID();
