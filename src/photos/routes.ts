@@ -140,7 +140,7 @@ export function photoRoutes(app: FastifyInstance) {
   });
 
   app.delete<{ Params: { id: string } }>("/api/photos/:id", async (req, reply) => {
-    // Zacht verwijderen: na 30 dagen definitief (zie purgeDeletedPhotos).
+    // Zacht verwijderen: na een tijd definitief (src/prullenbak.ts).
     const r = db.prepare("UPDATE photos SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL").run(Date.now(), req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send();
     return { ok: true, trash: true };

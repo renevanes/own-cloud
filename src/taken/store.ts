@@ -9,13 +9,13 @@ import { runtime } from "../cluster/runtime.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
 import { lijstLeden, stopDelen } from "../sharing.js";
 import { meld } from "../meldingen/index.js";
+import { eersteGrens, verlopen } from "../prullenbak.js";
 import { wisTeam } from "./team.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 
 export const TAKEN_FEATURE = "taken-v1";
 /** Weggegooide taken en notities blijven zo lang terug te halen. */
-export const TRASH_DAYS = 30;
 const DAY = 864e5;
 export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 
@@ -94,7 +94,7 @@ export function drainReminders(now = Date.now()): number {
 export function purgeTaken(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
   for (const table of ["tasks", "user_notes"]) {
-    const old = db.prepare(`SELECT id FROM ${table} WHERE deleted_at < ?`).pluck().all(now - TRASH_DAYS * DAY) as number[];
-    for (const id of old) db.transaction(() => { if (table === "user_notes") stopDelen("note", id); else wisTeam([id]); db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id); })();
+    const old = db.prepare(`SELECT id, user_id, deleted_at FROM ${table} WHERE deleted_at < ?`).all(eersteGrens(now)) as { id: number; user_id: number; deleted_at: number }[];
+    for (const { id } of verlopen(old, now)) db.transaction(() => { if (table === "user_notes") stopDelen("note", id); else wisTeam([id]); db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id); })();
   }
 }

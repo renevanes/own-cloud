@@ -12,7 +12,7 @@ import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { regels } from "../inlogregels.js";
 import { requireRecht } from "../rollen/index.js";
-import { getUser, listUsers } from "../users.js";
+import { getUser, listUsers, OWNER_ID } from "../users.js";
 import { hasMfa } from "./account.js";
 
 const DAG = 864e5, UITSTEL = 7 * DAG;
@@ -68,6 +68,6 @@ export function eisenRoutes(app: FastifyInstance) {
         laatst: laatst && Math.floor(laatst / DAG) * DAG, stil: !laatst || laatst < nu - 90 * DAG,
       };
     });
-    return { mensen, zonder: mensen.filter((m) => !m.tweedeStap).length, eis: geldt("tweede-stap", 1).stand === "verplicht" && geldt("tweede-stap", 1).waarde === true };
+    return { mensen, zonder: mensen.filter((m) => !m.tweedeStap).length, eis: geldt("tweede-stap", OWNER_ID).stand === "verplicht" && geldt("tweede-stap", OWNER_ID).waarde === true };
   });
 }

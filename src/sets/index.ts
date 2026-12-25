@@ -2,17 +2,21 @@
  * Klaarzetten: met één keuze staan de mappen, takenlijsten, agenda's en ruimtes klaar die bij een soort bedrijf of club horen.
  * Alles is daarna gewoon van jou: wijzigen of weggooien kan altijd. Wat er met dezelfde naam al staat, blijft zoals het is.
  *
+ * Het kan ook voor een groep: dan is alles van die groep en kan ieder lid erbij. Heeft de groep een eigen map, dan komen de mappen daarin.
+ *
  * Een nieuwe set is één blok bij SETS. Teksten in het Nederlands; bij het klaarzetten komen ze in de taal van de eigenaar.
  */
 import crypto from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
-import { list, object, string } from "../apiContract.js";
+import { integer, list, object, string } from "../apiContract.js";
 import { childByName, createFolder } from "../bestanden/store.js";
 import { STANDAARD, type Keuzes } from "../calendar/boeken.js";
 import { SAMEN_FEATURE } from "../calendar/samen.js";
+import { deelMetGroep, delingenVan } from "../groepen/delen.js";
+import { alleGroepen, groep } from "../groepen/index.js";
 import { runtime } from "../cluster/runtime.js";
-import { db } from "../db.js";
+import { db, setSetting } from "../db.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { today, type Repeat } from "../taken/store.js";
@@ -54,36 +58,45 @@ const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { 
 const DELEN = ["ruimtes", "mappen", "agendas", "lijsten", "boeken"] as const;
 type Deel = (typeof DELEN)[number];
 
-/** Per deel de namen zoals ze straks heten, en of ze er al zijn. */
+/** De eigen map van een groep; null bij jezelf, of als de groep er geen heeft. De oudste telt: die kwam er met de groep. */
+const groepsmap = (van: number) => delingenVan({ groep: van }).filter((d) => d.owner_id === van && d.kind === "file").at(-1)?.resource_id ?? null;
+
+/** `van` = jijzelf of een groep. Per deel de namen zoals ze straks heten, en of ze er al zijn. */
 function deelVan(s: Pakket, deel: Deel, t: (x: string) => string, me: number): { naam: string; er: boolean }[] {
   const er = (sql: string, ...w: unknown[]) => !!db.prepare(sql).get(...w), rij = (l: { naam: string }[] | undefined, sql: string, eigen = true) => (l ?? []).map((x) => ({ naam: t(x.naam), er: eigen ? er(sql, me, t(x.naam)) : er(sql, t(x.naam)) }));
   if (deel === "ruimtes") return rij(s.ruimtes, "SELECT 1 FROM ruimtes WHERE naam = ?", false);
   if (deel === "agendas") return rij(s.agendas, "SELECT 1 FROM calendars WHERE user_id = ? AND name = ?");
   if (deel === "lijsten") return rij(s.lijsten, "SELECT 1 FROM task_lists WHERE user_id = ? AND name = ?");
-  if (deel === "boeken") return s.boeken ? [{ naam: t(s.boeken.titel), er: er("SELECT 1 FROM boekingspaginas WHERE user_id = ? AND titel = ?", me, t(s.boeken.titel)) }] : [];
+  if (deel === "boeken") return s.boeken && !groep(me) ? [{ naam: t(s.boeken.titel), er: er("SELECT 1 FROM boekingspaginas WHERE user_id = ? AND titel = ?", me, t(s.boeken.titel)) }] : [];
   if (!s.mappen) return [];
+  const eigen = groepsmap(me); if (eigen !== null) return s.mappen.daarin.map((m) => ({ naam: t(m.naam), er: !!childByName(me, eigen, t(m.naam)) }));
   const top = childByName(me, null, t(s.mappen.naam));
   return [{ naam: t(s.mappen.naam), er: !!top }, ...s.mappen.daarin.map((m) => ({ naam: t(m.naam), er: !!top && !!childByName(me, top.id, t(m.naam)) }))];
 }
 
 function maakDeel(s: Pakket, deel: Deel, t: (x: string) => string, me: number): number {
-  const nieuw = new Set(deelVan(s, deel, t, me).filter((x) => !x.er).map((x) => x.naam)), nu = Date.now();
+  const nieuw = new Set(deelVan(s, deel, t, me).filter((x) => !x.er).map((x) => x.naam)), nu = Date.now(), team = groep(me);
+  const samen = (kind: "calendar" | "tasklist" | "file", id: number) => { if (team) deelMetGroep({ groep_id: me, kind, resource_id: id, owner_id: me, role: "write" }); };
   if (deel === "ruimtes") for (const r of s.ruimtes ?? []) if (nieuw.has(t(r.naam))) db.prepare("INSERT INTO ruimtes (soort,naam,plekken,uitleg,created) VALUES (?,?,?,'',?)").run(r.soort, t(r.naam), r.plekken ?? null, nu);
-  if (deel === "agendas") for (const a of s.agendas ?? []) if (nieuw.has(t(a.naam))) db.prepare("INSERT INTO calendars (user_id,name,color) VALUES (?,?,?)").run(me, t(a.naam), a.kleur);
+  if (deel === "agendas") for (const a of s.agendas ?? []) if (nieuw.has(t(a.naam))) samen("calendar", Number(db.prepare("INSERT INTO calendars (user_id,name,color) VALUES (?,?,?)").run(me, t(a.naam), a.kleur).lastInsertRowid));
   if (deel === "lijsten") for (const l of s.lijsten ?? []) if (nieuw.has(t(l.naam))) {
-    const id = db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(me, t(l.naam), nu).lastInsertRowid, vandaag = today("Europe/Amsterdam");
+    const id = Number(db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(me, t(l.naam), nu).lastInsertRowid), vandaag = today("Europe/Amsterdam"); samen("tasklist", id);
     for (const k of l.taken) db.prepare("INSERT INTO tasks (user_id, list_id, title, due, repeat, repeat_day, tz, created, updated) VALUES (?,?,?,?,?,?,'Europe/Amsterdam',?,?)")
       .run(me, id, t(k.titel), k.herhaal ? vandaag : null, k.herhaal ?? "", k.herhaal ? Number(vandaag.slice(8)) : null, nu, nu);
   }
-  if (deel === "boeken" && s.boeken && nieuw.size) {
+  if (deel === "boeken" && s.boeken && !team && nieuw.size) {
     // Staat uit tot je hem zelf aanzet: dan pas kan iemand van buiten iets kiezen.
     const { titel, ...keuzes } = s.boeken;
     db.prepare("INSERT INTO boekingspaginas (id,user_id,token,titel,keuzes,aan,gemaakt) VALUES (?,?,?,?,?,0,?)").run(crypto.randomUUID(), me, crypto.randomBytes(16).toString("base64url"), t(titel), JSON.stringify({ ...STANDAARD, ...keuzes }), nu);
   }
   if (deel === "mappen" && s.mappen) {
-    const naam = t(s.mappen.naam), top = childByName(me, null, naam) ?? createFolder(me, null, naam);
-    if (!top.is_folder) return 0; // er staat al een bestand dat zo heet
-    for (const m of s.mappen.daarin) if (!childByName(me, top.id, t(m.naam))) createFolder(me, top.id, t(m.naam));
+    let map = groepsmap(me);
+    if (map === null) {
+      const naam = t(s.mappen.naam), top = childByName(me, null, naam) ?? createFolder(me, null, naam);
+      if (!top.is_folder) return 0; // er staat al een bestand dat zo heet
+      samen("file", map = top.id);
+    }
+    for (const m of s.mappen.daarin) if (!childByName(me, map, t(m.naam))) createFolder(me, map, t(m.naam));
   }
   return nieuw.size;
 }
@@ -91,13 +104,15 @@ function maakDeel(s: Pakket, deel: Deel, t: (x: string) => string, me: number): 
 export async function setsRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth); app.addHook("preHandler", requireOwner);
   const voor = (me: number) => { const taal = taalVoor(me); return (x: string) => vertaalBericht(taal, x, { los: true }); };
-  app.get("/api/sets", async (req) => {
-    const me = uid(req), t = voor(me);
-    return { sets: SETS.map((s) => ({ id: s.id, naam: t(s.naam), uitleg: t(s.uitleg), icoon: s.icoon, delen: DELEN.map((d) => ({ id: d, dingen: deelVan(s, d, t, me) })).filter((d) => d.dingen.length) })) };
+  /** Voor wie het is: jijzelf, of een groep. De eigenaar maakt de groepen, dus hij hoeft er niet in te zitten. */
+  const van = (req: FastifyRequest, id?: number) => { if (!id) return uid(req); if (!groep(id)) throw fout(404, "Deze groep bestaat niet meer"); return id; };
+  app.get<{ Querystring: { groep?: number } }>("/api/sets", { schema: { querystring: object({ groep: integer(1) }) } }, async (req) => {
+    const me = van(req, req.query.groep), t = voor(uid(req));
+    return { groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam })), sets: SETS.map((s) => ({ id: s.id, naam: t(s.naam), uitleg: t(s.uitleg), icoon: s.icoon, delen: DELEN.map((d) => ({ id: d, dingen: deelVan(s, d, t, me) })).filter((d) => d.dingen.length) })) };
   });
-  app.post<{ Params: { id: string }; Body: { delen: Deel[] } }>("/api/sets/:id", { schema: { params: object({ id: string(30) }), body: object({ delen: { ...list({ enum: DELEN }, DELEN.length), minItems: 1 } }, ["delen"]) } }, async (req) => {
-    const s = SETS.find((x) => x.id === req.params.id), me = uid(req), t = voor(me); if (!s) throw fout(404, "Niet gevonden");
+  app.post<{ Params: { id: string }; Body: { delen: Deel[]; groep?: number } }>("/api/sets/:id", { schema: { params: object({ id: string(30) }), body: object({ delen: { ...list({ enum: DELEN }, DELEN.length), minItems: 1 }, groep: integer(1) }, ["delen"]) } }, async (req) => {
+    const s = SETS.find((x) => x.id === req.params.id), me = van(req, req.body.groep), t = voor(uid(req)); if (!s) throw fout(404, "Niet gevonden");
     const why = runtime.featuresBlocked() ?? (runtime.featureMissing(SAMEN_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null); if (why) throw fout(503, why);
-    return { gemaakt: db.transaction(() => [...new Set(req.body.delen)].reduce((n, d) => n + maakDeel(s, d, t, me), 0))() };
+    return { gemaakt: db.transaction(() => { setSetting("sets_klaar", "1"); return [...new Set(req.body.delen)].reduce((n, d) => n + maakDeel(s, d, t, me), 0); })() };
   });
 }

@@ -35,6 +35,21 @@ export type Keuze = (typeof KEUZES)[number];
 export const teamSql = (k: Keuze) => (k === "mij" ? `EXISTS (${GESPREK} AND g.wie = ? AND NOT (${KLAAR}))` : k === "klaar" ? `messages.folder NOT IN ('sent','drafts','trash','spam') AND EXISTS (${GESPREK} AND ${KLAAR})`
   : `messages.user_id IN (SELECT user_id FROM postvakken) AND NOT EXISTS (${GESPREK} AND (g.wie IS NOT NULL OR ${KLAAR}))`);
 
+const RECENT = 30 * 864e5;
+/** Per gedeeld postvak van deze persoon: welke gesprekken van de laatste maand op antwoord wachten. Het laatste bericht kwam dus van buiten, en niemand handelde het af. */
+export function postInBeeld(ik: number, nu = Date.now()) {
+  const vakken = db.prepare("SELECT p.user_id AS id, u.name AS naam FROM postvak_leden l JOIN postvakken p ON p.user_id = l.postvak_id JOIN users u ON u.id = p.user_id AND u.status != 'removed' WHERE l.user_id = ? ORDER BY u.name COLLATE NOCASE").all(ik) as { id: number; naam: string }[];
+  const open = db.prepare(`SELECT g.wie, MAX(m.date) AS sinds FROM messages m LEFT JOIN gesprek_team g ON g.postvak_id = m.user_id AND g.thread_key = m.thread_key
+    WHERE m.user_id = ? AND m.folder = 'inbox' AND m.date > ? AND NOT EXISTS (SELECT 1 FROM messages s WHERE s.thread_key = m.thread_key AND +s.user_id = m.user_id AND s.folder = 'sent' AND s.date >= m.date)
+      AND NOT (g.thread_key IS NOT NULL AND ${KLAAR}) GROUP BY m.thread_key`);
+  return vakken.filter((v) => leden(v.id).length > 1).map((v) => {
+    const rij = open.all(v.id, nu - RECENT) as { wie: number | null; sinds: number }[], per = new Map<number, number>();
+    for (const r of rij) if (r.wie !== null) per.set(r.wie, (per.get(r.wie) ?? 0) + 1);
+    return { ...v, open: rij.length, niemand: rij.filter((r) => r.wie === null).length, mij: per.get(ik) ?? 0, oudste: rij.length ? Math.min(...rij.map((r) => r.sinds)) : null,
+      per: [...per].map(([id, n]) => ({ naam: naam(id), n })).sort((a, b) => b.n - a.n) };
+  });
+}
+
 interface Stand { wie: number | null; klaar: number }
 const standVan = (box: number, sleutel: string) => db.prepare(`SELECT g.wie, (${KLAAR}) AS klaar FROM gesprek_team g WHERE g.postvak_id = ? AND g.thread_key = ?`).get(box, sleutel) as Stand | undefined;
 
@@ -89,6 +104,7 @@ export function postTeamRoutes(app: FastifyInstance) {
   const over = (g: G, wie: number, soort: string, zin: string, sleutel?: string) =>
     meld(wie, soort, { titel: vertaalBericht(taalVoor(wie), zin, { los: true }), tekst: g.subject || vertaalBericht(taalVoor(wie), "(geen onderwerp)", { los: true }), vertaald: true, link: `mail/${g.id}`, sleutel });
 
+  app.get("/api/postvakken/stand", async (req) => ({ vakken: postInBeeld(persoon(req)) }));
   app.get("/api/mail/messages/:id/team", async (req) => toon(gesprek(req)));
 
   app.put<{ Body: { wie?: number | null; klaar?: boolean } }>("/api/mail/messages/:id/team", {

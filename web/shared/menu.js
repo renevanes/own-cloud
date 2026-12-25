@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), vertrek (gevraagd om over te dragen), regels (er geldt een regel voor je), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), vertrek (gevraagd om over te dragen), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -72,6 +72,7 @@ export const MENU = {
     { doe: "abonnement", naam: "Abonnement", sub: "Bundel, betalingen en opzeggen", icoon: "bedrijf", als: ["app", "klant"] },
     { sec: "mensen", naam: "Mensen", sub: "Wie erin mag en hoeveel ruimte", icoon: "personen" },
     { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },
+    { sec: "inrichten", naam: "Je bedrijf inrichten", sub: "Wat er nog te doen is, stap voor stap", icoon: "taken", als: ["bedrijf"] },
     { sec: "klaarzetten", naam: "Klaarzetten", sub: "Mappen, lijsten en ruimtes voor jouw bedrijf of club", icoon: "pakket" },
     { sec: "plekken", naam: "Servers en aanbieders", sub: "Waar je cloud draait", icoon: "server" },
     { sec: "onderhoud", naam: "Back-ups en updates", sub: "Testen, bijwerken en laten slapen", icoon: "herhaal" },

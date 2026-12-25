@@ -80,6 +80,7 @@ import { boekenRoutes } from "./calendar/boeken.js";
 import { samenRoutes } from "./calendar/samen.js";
 import { teamRoutes } from "./team/index.js";
 import { setsRoutes } from "./sets/index.js";
+import { inrichtenRoutes } from "./inrichten/index.js";
 import { bedrijfRoutes } from "./inloggen/bedrijf.js";
 import { programmaRoutes } from "./inloggen/programmas.js";
 import { sjabloonRoutes } from "./mail/sjablonen.js";
@@ -289,7 +290,7 @@ export async function buildApp() {
   await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => reeksRoutes(s));
   await app.register(async (s) => boekenRoutes(s)); await app.register(async (s) => meekijkRoutes(s));
-  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(setsRoutes);
+  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(setsRoutes); await app.register(inrichtenRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s));

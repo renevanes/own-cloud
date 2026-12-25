@@ -15,10 +15,10 @@ import { fsyncFile } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
 import { vervang } from "./versies.js";
+import { eersteGrens, verlopen } from "../prullenbak.js";
 import { magWeg } from "./bewaard.js";
 
 export const BESTANDEN_FEATURE = "bestanden-v1";
-export const TRASH_DAYS = 30;
 const MAX_DEPTH = 40;
 
 export interface FileRow {
@@ -188,7 +188,7 @@ export function destroy(roots: number[]) {
 
 export function purgeTrash(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
-  destroy((db.prepare("SELECT id FROM files WHERE trash_root = id AND deleted_at < ?").all(now - TRASH_DAYS * 864e5) as { id: number }[]).map((r) => r.id));
+  destroy(verlopen(db.prepare("SELECT id, user_id, deleted_at FROM files WHERE trash_root = id AND deleted_at < ?").all(eersteGrens(now)) as { id: number; user_id: number; deleted_at: number }[], now).map((r) => r.id));
 }
 
 /** Tijdelijke map op dezelfde schijf, zodat een groot bestand daarna alleen van naam verandert. */

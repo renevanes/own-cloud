@@ -813,7 +813,7 @@ $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite 
 $("#pvBewerk").onclick = () => features.fotobewerken.open(ph.lijst[ph.index], () => { showPhoto(ph.index); tekenFotos(); });
 $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
-  if (!confirm("Deze foto naar de prullenbak? Daar blijft hij nog 30 dagen.")) return;
+  if (!confirm(`Deze foto naar de prullenbak? Daar blijft hij nog ${me.prullenbak ?? 30} dagen.`)) return;
   const p = ph.lijst[ph.index];
   await api("/api/photos/" + p.id, { method: "DELETE" });
   $("#photoDlg").close();

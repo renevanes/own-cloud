@@ -27,7 +27,8 @@ function toon(r: Rij, ik: number) {
   return { id: r.id, titel: r.titel, tekst: r.tekst, bevestig: !!r.bevestig, gemaakt: r.created, van: naam(r.user_id), groep: r.groep_id === null ? null : groep(r.groep_id)?.naam ?? null, gelezen: r.user_id === ik || g.has(ik), beheer: !!voor,
     ...(voor ? { aantal: voor.length, gelezenDoor: voor.filter((m) => g.has(m.id)).length, nogNiet: voor.filter((m) => !g.has(m.id)).map((m) => m.naam), herinnerd: r.herinnerd } : {}) };
 }
-const VOOR_MIJ = `(m.user_id = @ik OR @ik = ${OWNER_ID} OR m.groep_id IS NULL OR EXISTS (SELECT 1 FROM groep_leden l WHERE l.groep_id = m.groep_id AND l.user_id = @ik))`;
+/** De eigenaar kan een ander worden: daarom pas bij het vragen ingevuld. */
+const voorMij = () => `(m.user_id = @ik OR @ik = ${OWNER_ID} OR m.groep_id IS NULL OR EXISTS (SELECT 1 FROM groep_leden l WHERE l.groep_id = m.groep_id AND l.user_id = @ik))`;
 export const openMededelingen = (ik: number) => db.prepare(`SELECT COUNT(*) FROM mededelingen m WHERE m.user_id <> @ik AND (m.groep_id IS NULL OR EXISTS (SELECT 1 FROM groep_leden l WHERE l.groep_id = m.groep_id AND l.user_id = @ik))
   AND m.created >= COALESCE((SELECT created FROM users WHERE id = @ik), 0) AND NOT EXISTS (SELECT 1 FROM mededeling_gelezen g WHERE g.mededeling_id = m.id AND g.user_id = @ik)`).pluck().get({ ik }) as number;
 
@@ -35,7 +36,7 @@ const stuur = (r: Rij, wie: { id: number }[], sleutel: string) => { for (const m
 
 export function mededelingRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { vanaf?: number } }>("/api/team/mededelingen", { schema: { querystring: object({ vanaf: integer(0, 100_000) }) } }, async (req) => {
-    const ik = uid(req), rijen = db.prepare(`SELECT m.* FROM mededelingen m WHERE ${VOOR_MIJ} ORDER BY m.id DESC LIMIT ${LIJST + 1} OFFSET @vanaf`).all({ ik, vanaf: req.query.vanaf ?? 0 }) as Rij[];
+    const ik = uid(req), rijen = db.prepare(`SELECT m.* FROM mededelingen m WHERE ${voorMij()} ORDER BY m.id DESC LIMIT ${LIJST + 1} OFFSET @vanaf`).all({ ik, vanaf: req.query.vanaf ?? 0 }) as Rij[];
     return { items: rijen.slice(0, LIJST).map((r) => toon(r, ik)), meer: rijen.length > LIJST };
   });
   app.post<{ Body: { titel: string; tekst?: string; groep?: number | null; bevestig?: boolean } }>("/api/team/mededelingen", {

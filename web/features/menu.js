@@ -38,6 +38,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     groep: () => !!me()?.groepen?.length,
     vertrek: () => !!me()?.vertrek,
     regels: () => !!me()?.regels,
+    bedrijf: () => !!me()?.bedrijf,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */

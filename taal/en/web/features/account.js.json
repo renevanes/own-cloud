@@ -75,7 +75,6 @@
  "{0} berichten · {1} afspraken · {2} foto's · {3} contacten · ongeveer {4} MB aan bestanden.": "{0} messages · {1} appointments · {2} photos · {3} contacts · about {4} MB of files.",
  "Alles downloaden": "Download everything",
  "Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.": "Shared data remains the property of the user who created it. To move to another provider, open the management console or the Android app.",
- "met {0}": "with {0}",
  "van {0}": "from {0}",
  "Inloggen met je telefoon": "Sign in with your phone",
  "Takenlijst": "Task list",
@@ -92,5 +91,6 @@
  "Open Contacten, maak of kies een adresboek en kies Delen en wijzigen": "Open Contacts, create or choose an address book and choose Share and edit",
  "kopie thuis": "home copy",
  "In deze cloud is dit verplicht.": "This is required in this cloud.",
- "Ingeschakeld · {0} herstelcodes over.{1}": "Turned on · {0} recovery codes left.{1}"
+ "Ingeschakeld · {0} herstelcodes over.{1}": "Turned on · {0} recovery codes left.{1}",
+ ", van {0}": ", from {0}"
 }

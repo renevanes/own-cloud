@@ -134,6 +134,8 @@ Every cloud describes its own API: open `/api/v1` to read it, or load `/api/v1/o
 Clients, hours and invoices need the right `work:read` or `work:write`, and only answer when the user has Work switched on. A program can write hours
 and prepare a draft invoice; making it final and sending it stays with the user. Apps in a window can't ask for these rights yet.
 
+With `team:read` a program sees who is away (`/absences`, never why) and the announcements (`/announcements`), as long as the user has Team switched on.
+
 ## Webhooks
 
 The user adds one at Settings, Connect and extend, Signals, or your program does with the right `webhooks:write` at `POST /api/v1/webhooks`.
