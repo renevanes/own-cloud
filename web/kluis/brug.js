@@ -65,5 +65,7 @@ export const vinger = {
   async open() { const r = await vraag((id) => app.vingerOpen(id)); if (r.status !== 200) throw new Error(new TextDecoder().decode(r.data)); return r.data; },
   uit: () => app?.vingerUit(),
 };
+/** Tijdstippen (ms) waarop de telefoon zegt dat er iets in de kluis is om naar te kijken. Een oudere app kent dit nog niet. */
+export const wekkers = (tijden) => app?.wekkers?.(JSON.stringify(tijden));
 /** Terug naar de cloud. */
 export function weg() { if (app) app.sluit(); else location.href = "/#instellingen"; }

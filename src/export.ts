@@ -1,3 +1,4 @@
+import { alsBestand as spotifyBestand } from "./luisteren/spotify.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -29,6 +30,7 @@ const selections = {
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
   addressBooks: "SELECT id,name,gemaakt FROM adresboeken WHERE user_id=?",
   addressBookContacts: "SELECT cb.* FROM contact_boek cb JOIN adresboeken b ON b.id=cb.boek_id WHERE b.user_id=?",
+  nextOfKin: "SELECT naam,delen,dagen,gemaakt FROM nabestaanden WHERE user_id=?",
   drafts: "SELECT id,mail,updated FROM mail_drafts WHERE user_id=?",
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
   deliveries: "SELECT d.* FROM mail_delivery d JOIN mail_outbox o ON o.id=d.outbox_id WHERE o.user_id=?",
@@ -53,15 +55,52 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  books: "SELECT sha256,titel,maker,hoofdstuk,teken,deel,klaar,gelezen FROM ereader_boeken WHERE user_id=?",
+  bookMarks: "SELECT sha256,hoofdstuk,van,tot,tekst,notitie,gemaakt FROM ereader_merken WHERE user_id=?",
+  newsSources: "SELECT naam,url,alleen FROM nieuws_bronnen WHERE user_id=?",
+  newsSaved: "SELECT bron,titel,link,datum,tekst,bewaard FROM nieuws_berichten WHERE user_id=? AND bewaard IS NOT NULL",
+  radioStations: "SELECT naam,url,site,soort,land,volgorde,laatst FROM radio_zenders WHERE user_id=?",
+  podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
+  podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
+  personal: "SELECT id,deel,soort,sleutel,moment,kort,data,gemaakt FROM persoonlijk WHERE user_id=? AND soort<>'sleutel' ORDER BY deel,soort,moment",
+  // Gezin: van de gezinnen waar je in zit. Wat alleen voor ouders is, krijgt alleen een ouder mee, en een kind alleen het eigen zakgeld.
+  familyGroceries: "SELECT b.user_id AS gezin,b.naam,b.aantal,b.gang,b.af FROM boodschappen b JOIN groep_leden l ON l.groep_id=b.user_id WHERE l.user_id=?",
+  familyRecipes: "SELECT r.* FROM recepten r JOIN groep_leden l ON l.groep_id=r.user_id WHERE l.user_id=?",
+  familyMeals: "SELECT w.* FROM weekmenu w JOIN groep_leden l ON l.groep_id=w.user_id WHERE l.user_id=?",
+  familyChores: "SELECT k.* FROM klusjes k JOIN groep_leden l ON l.groep_id=k.user_id WHERE l.user_id=?",
+  pocketMoney: "SELECT z.* FROM zakgeld z JOIN groep_leden l ON l.groep_id=z.user_id WHERE l.user_id=? AND (l.beheer=1 OR z.wie=l.user_id)",
+  familyBoard: "SELECT p.* FROM prikbord p JOIN groep_leden l ON l.groep_id=p.user_id WHERE l.user_id=?",
+  familyDetails: "SELECT g.* FROM gezin_gegevens g JOIN groep_leden l ON l.groep_id=g.user_id WHERE l.user_id=? AND (l.beheer=1 OR g.ouders=0)",
+  clients: "SELECT * FROM klanten WHERE user_id=? ORDER BY naam",
+  clientProjects: "SELECT * FROM klant_projecten WHERE user_id=?",
+  clientContacts: "SELECT * FROM klant_contact WHERE user_id=? ORDER BY moment",
+  clientLinks: "SELECT klant_id,soort,ding FROM klant_koppelingen WHERE user_id=?",
+  hours: "SELECT * FROM uren WHERE user_id=? ORDER BY dag",
+  trips: "SELECT * FROM ritten WHERE user_id=? ORDER BY dag",
+  invoices: "SELECT * FROM facturen WHERE user_id=? ORDER BY datum,volg",
+  purchaseInvoices: "SELECT id,soort,file_id,naam,status,leverancier,nummer,datum,vervalt,incl,btw,valuta,iban,categorie,notitie,betaald,betalen,gemaakt FROM inkoop WHERE user_id=? ORDER BY datum,gemaakt",
+  suppliers: "SELECT id,naam,kenmerken,categorie,gemaakt FROM leveranciers WHERE user_id=? ORDER BY naam",
+  quotes: "SELECT id,klant_id,nummer,datum,geldig_tot,status,regels,excl,btw,incl,door,antwoord FROM offertes WHERE user_id=? ORDER BY gemaakt",
+  recurringInvoices: "SELECT klant_id,regels,elke,volgende,uren,aan FROM factuur_herhalen WHERE user_id=?",
+  agreements: "SELECT klant_id,soort,naam,minuten,bedrag,begin,eind FROM klant_afspraken WHERE user_id=? ORDER BY begin",
+  timesheets: "SELECT klant_id,van,tot,minuten,inhoud,status,door,antwoord FROM urenbriefjes WHERE user_id=? ORDER BY gemaakt",
+  products: "SELECT naam,eenheid,prijs,btw FROM producten WHERE user_id=? ORDER BY naam",
+  invoiceReminders: "SELECT factuur_id,dag FROM factuur_herinneringen WHERE user_id=? ORDER BY dag",
+  bankTransactions: "SELECT rekening,dag,bedrag,naam,iban,tekst,status FROM bank_regels WHERE user_id=? ORDER BY dag,id",
+  vatReturns: "SELECT jaar,kwartaal,dag,saldo FROM btw_aangiften WHERE user_id=? ORDER BY jaar,kwartaal",
+  invoicePayments: "SELECT factuur_id,dag,bedrag FROM factuur_betalingen WHERE user_id=? ORDER BY dag",
+  invoiceCompany: "SELECT gegevens FROM factuur_bedrijf WHERE user_id=?",
+  invoiceClients: "SELECT klant_id,gegevens FROM klant_factuur WHERE user_id=?",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
+  appBackups: "SELECT id,pad,grootte,delen,dicht,gewijzigd,deleted_at FROM appbackups WHERE user_id=? AND klaar=1 ORDER BY id",
   tags: "SELECT t.* FROM photo_tags t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
   recognizedText: "SELECT t.* FROM photo_text t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
 };
 export function exportPreview(user: number) {
   const count = (table: string) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id=?`).pluck().get(user) as number;
-  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user) as number;
+  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT size FROM appbackup_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user, user) as number;
   return { messages: count("messages"), events: count("events"), photos: count("photos"), files: db.prepare("SELECT COUNT(*) FROM files WHERE user_id=? AND is_folder=0").pluck().get(user) as number, contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
 }
 export function exportRoutes(app: FastifyInstance) {
@@ -101,6 +140,7 @@ export function exportRoutes(app: FastifyInstance) {
       archive.append(Readable.from(metadata()).pipe(digest), { name: "metadata.json" });
       addText(exportIcs(copy.prepare(selections.events).all(userId) as EventRow[]), "agenda.ics");
       addText((copy.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY id").all(userId) as { vcard: string }[]).map((c) => c.vcard).join(""), "contacten.vcf");
+      if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
         const local = await ensureLocal(rel); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");
@@ -115,6 +155,13 @@ export function exportRoutes(app: FastifyInstance) {
         await appendFile(f.path, f.deleted_at ? `bestanden-prullenbak/${f.id}-${f.name}` : `bestanden/${pathOf(copy, f.id).map((p) => p.name).join("/")}`);
       for (const v of copy.prepare("SELECT v.id,v.path,f.name FROM file_versions v JOIN files f ON f.id=v.file_id WHERE v.user_id=? ORDER BY v.id").all(userId) as any[]) await appendFile(v.path, `bestanden-oude-versies/${v.id}-${v.name}`);
       for (const d of copy.prepare("SELECT d.item_id,d.n,d.path FROM kluis_delen d JOIN kluis_items i ON i.id=d.item_id WHERE d.user_id=? AND i.klaar=1 ORDER BY d.item_id,d.n").all(userId) as any[]) await appendFile(d.path, `kluis/${d.item_id}/${d.n}.versleuteld`);
+      for (const b of copy.prepare("SELECT id,pad,grootte,deleted_at FROM appbackups WHERE user_id=? AND klaar=1 ORDER BY id").all(userId) as { id: string; pad: string; grootte: number; deleted_at: number | null }[]) {
+        const delen = copy.prepare("SELECT path FROM appbackup_delen WHERE item_id=? ORDER BY n").pluck().all(b.id) as string[], h = crypto.createHash("sha256");
+        async function* lees() { for (const p of delen) { const hier = await ensureLocal(p); if (!hier) throw new Error("Een bestand ontbreekt; controleer eerst je back-up"); yield await fs.promises.readFile(hier); } }
+        const name = b.deleted_at ? `back-ups-van-apps-opgeruimd/${b.id}-${path.basename(b.pad)}` : `back-ups-van-apps/${b.pad}`;
+        for await (const stuk of lees()) h.update(stuk);
+        manifest.push({ name, bytes: b.grootte, sha256: h.digest("hex") }); archive.append(Readable.from(lees(), { objectMode: false }), { name });
+      }
       for (const o of copy.prepare("SELECT id,raw_path FROM mail_outbox WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(o.raw_path, `postvak-uit/${o.id}.eml`);
       await metadataDone;
       manifest.unshift({ name: "metadata.json", bytes: metadataBytes, sha256: metadataHash.digest("hex") });

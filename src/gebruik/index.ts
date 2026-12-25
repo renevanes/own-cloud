@@ -52,6 +52,8 @@ function keuzes(sleutel = "onderdelen"): Record<string, boolean> {
 }
 export const inPakket = (id: string) => keuzes(PAKKET)[id] !== false;
 export const alleOnderdelen = () => [...onderdelen.values()];
+/** Wat de aanbieder uit het pakket haalde (beleid/dienst.ts). */
+export const zetPakket = (p: Record<string, unknown>) => setSetting(PAKKET, JSON.stringify(Object.fromEntries(Object.entries(p).filter(([id, aan]) => /^[a-z][a-z-]{1,39}$/.test(id) && aan === false).slice(0, 100))));
 
 /** Huurt de eigenaar deze cloud bij een aanbieder? */
 const klant = () => !!getSetting("dienst_report");
@@ -87,6 +89,8 @@ export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: bool
   })();
 }
 
+/** Voor een scherm dat zo heet als zijn onderdeel: bestaat het onderdeel, en staat het voor diegene uit? */
+export const staatUit = (id: string, userId?: number) => onderdelen.has(id) && !onderdeelAan(id, userId);
 /** Valt er iets te kiezen, en koos de eigenaar nog niet? */
 export const gebruikOpen = () => alleOnderdelen().some((o) => !o.pakket) && gebruik() === null;
 export const onderdelenAan = (userId?: number) => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId));

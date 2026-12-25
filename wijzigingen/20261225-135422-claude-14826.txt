@@ -1,0 +1,1 @@
+De voorbeeldvoorwaarden van de Dienst zeggen nu eerlijk wat een aanbieder wel en niet kan zien: opslag, back-ups en de Kluis zijn dicht, maar een draaiende server moet je gegevens kunnen lezen.

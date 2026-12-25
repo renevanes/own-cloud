@@ -191,6 +191,11 @@ final class CloudApi {
         return upload("/api/bestanden/upload", filename, mime, lastModified, in, -1);
     }
 
+    /** Een opgehaalde factuur ({@link FactuurRun}). */
+    Map<String, Object> uploadPdf(String path, String filename, InputStream in, long size) throws IOException {
+        return upload(path, filename, "application/pdf", System.currentTimeMillis(), in, size);
+    }
+
     private Map<String, Object> upload(String path, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
         String boundary = "eigen" + Bytes.hex(Bytes.random(12));
         String safeName = filename.replaceAll("[\"\\r\\n]", "_");

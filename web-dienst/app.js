@@ -6,6 +6,7 @@ import { icoon, vulIconen } from "./iconen.js";
 import { volgKnoppen } from "./knopiconen.js";
 import { TALEN } from "./shared/talen.js";
 import { clouds, klantWerk } from "./clouds.js";
+import { klantRegels, regels } from "./regels.js";
 import { hulpvragen, hulpvraag, antwoorden } from "./hulp.js";
 import { wederverkopers, wederverkoper } from "./wederverkopers.js";
 import { eigen, eigenKlant, eigenVragen, eigenVraag, eigenUitnodigingen, eigenBerichten, eigenAandeel } from "./eigen.js";
@@ -60,7 +61,7 @@ const AUDIT = {
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
   "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd",
   "adres-vrijgeven": "Gratis adres vrijgegeven (adressendienst)",
-  "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
+  "meekijken": "Link om mee te kijken gemaakt", "regel": "Regel gewijzigd", "bundel-onderdelen": "Onderdelen van bundel gewijzigd", "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
   "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
   "antwoord-bewaard": "Vast antwoord bewaard", "antwoord-weg": "Vast antwoord verwijderd", storingspagina: "Storingspagina aan of uit gezet",
   "wederverkoper-nieuw": "Wederverkoper toegevoegd", "wederverkoper-wijzig": "Wederverkoper gewijzigd", "wederverkoper-clouds": "Klanten van wederverkoper gekozen", "wederverkoper-betaald": "Aandeel als betaald vastgelegd", "ticket-doorgezet": "Hulpvraag doorgezet",
@@ -315,7 +316,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -331,6 +332,7 @@ const PAGES = [
   { id: "geld", label: "Geld", icon: "euro", perm: "money" },
   { id: "kosten", label: "Kosten", icon: "kosten", perm: "costs" },
   { id: "aanbod", label: "Aanbod", icon: "pakket", perm: "offering" },
+  { id: "regels", label: "Regels en pakketten", icon: "slot", perm: "offering" },
   { id: "uitnodigingen", label: "Uitnodigingen", icon: "kaartje", perm: "invites" },
   { id: "huisstijl", label: "Huisstijl", icon: "palet", perm: "brand" },
   { id: "voorwaarden", label: "Voorwaarden en privacy", icon: "recht", perm: "brand" },
@@ -371,7 +373,7 @@ async function route() {
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   let [page = "overzicht", arg] = pageOf(location.hash) ?? [];
   if (page === "overzicht" && can("eigen")) page = "eigen"; // een wederverkoper begint bij zijn eigen klanten
-  const known = { overzicht, clouds: () => clouds(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -482,7 +484,7 @@ async function klant(id) {
     <dl class="facts"><dt>Laatste melding</dt><dd>${dt(h.reportedAt)}</dd><dt>Versie</dt><dd>${esc(h.version ?? "—")}</dd>
     <dt>Opslag in gebruik</dt><dd>${bytes(h.storageUsedBytes)}</dd><dt>Gebruikers</dt><dd>${h.users ?? "—"}</dd>
     <dt>Servers</dt><dd>${h.nodes.map((n) => `${esc(n.id)} (${esc(n.region)}): ${esc(n.status)}`).join("<br>") || "—"}</dd></dl>`;
-  html += `<p class="hint">Je ziet alleen techniek. Mail, agenda en foto's van de klant kan de dienst niet lezen.</p></section></div>`;
+  html += `<p class="hint">Je ziet alleen techniek. Mail, agenda en foto's van de klant staan niet in dit beheer.</p></section></div>`;
 
   if (d.costs) {
     const c = d.costs;
@@ -491,7 +493,7 @@ async function klant(id) {
       <dt>Marge</dt><dd class="${c.margin && Number(c.margin) < 0 ? "neg" : ""}">${euro(c.margin)}</dd></dl>
       <div class="actions"><button class="btn small" id="servers">Servers bij Scaleway bekijken</button></div><div id="serverList"></div>`;
   }
-  html += `<h2>Groep en notities</h2><div id="werk"></div>`;
+  html += `<h2>Groep en notities</h2><div id="werk"></div><h2>Regels</h2><div id="regels"></div>`;
   html += `<h2>Klaarzetten</h2><ol class="progress">${d.steps.map((s) => `<li class="${esc(s.state)}"><span class="pip" aria-hidden="true"></span><span>${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
   const t = d.technical;
   html += `<h2>Techniek</h2><dl class="facts"><dt>Scaleway-project</dt><dd class="mono">${esc(t.projectId ?? "—")}</dd><dt>Toegangssleutel</dt><dd class="mono">${esc(t.apiKey ?? "—")}</dd>
@@ -511,6 +513,7 @@ async function klant(id) {
   html += `<h2>Gebeurtenissen</h2><ul class="events">${d.events.slice(0, 40).map((e) => `<li><time>${dt(e.at)}</time>${esc(e.kind)}${e.detail ? ` <code>${esc(e.detail.slice(0, 200))}</code>` : ""}</li>`).join("") || `<li class="muted">Nog niets.</li>`}</ul>`;
   root.innerHTML = html;
   await klantWerk(gereedschap, o, $("#werk"));
+  await klantRegels(gereedschap, o, $("#regels"));
 
   const ACT = {
     suspend: ["Opschorten?", `De toegangssleutel van ${o.domain} wordt ingetrokken en de servers gaan uit. De gegevens blijven bewaard. De klant krijgt een mail.`, "Opschorten", true],

@@ -24,5 +24,7 @@
   "De groep is verwijderd.": "The group has been deleted.",
   "Terughalen": "Restore",
   "Er ligt niets in de prullenbak van deze groep.": "There is nothing in this group's trash.",
-  "Teruggezet.": "Restored."
+  "Teruggezet.": "Restored.",
+  "Regels voor deze groep": "Rules for this group",
+  "Regels voor {0}": "Rules for {0}"
 }

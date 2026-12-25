@@ -13,6 +13,7 @@ import { passwordHashOf, requireAuth, requireOwner, uid, verifyPassword } from "
 import { bewakingBron, herstart } from "../bewaking.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { regelsVan } from "../gezin/kinderen.js";
 import { gast } from "../groepen/index.js";
 import * as health from "../health.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -106,7 +107,8 @@ export function noodhulpRoutes(app: FastifyInstance) {
   const timer = setInterval(() => { try { noodhulpRonde(); } catch (e) { console.error("noodhulp:", (e as Error).message); } }, 10 * 60_000);
   timer.unref(); app.addHook("onClose", async () => { clearInterval(timer); });
 
-  const kan = () => listUsers().filter((u) => !u.owner && u.status === "active" && !gast(u.id)).map((u) => ({ id: u.id, naam: u.name }));
+  /** Geen gasten van buiten en geen kinderaccounts. */
+  const kan = () => listUsers().filter((u) => !u.owner && u.status === "active" && !gast(u.id) && !regelsVan(u.id)).map((u) => ({ id: u.id, naam: u.name }));
   const toon = (n: Noodhulp) => { const s = stand(n); return { id: n.user_id, naam: naam(n.user_id), stand: s, ...(s === "rust" ? {} : { gevraagd: n.gevraagd, reden: n.reden, vanaf: n.vanaf, tot: n.tot, akkoord: !!n.akkoord }) }; };
   const geef = (me: number) => {
     const n = noodhulp(), hoort = n && (me === OWNER_ID || n.user_id === me);

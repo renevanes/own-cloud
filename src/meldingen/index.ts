@@ -11,6 +11,7 @@ import { keuze, lees, stilOp } from "./instellingen.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { kindStil } from "../gezin/kinderen.js";
 export { registreerSoort } from "./soorten.js";
 
 export const MELDINGEN_FEATURE = "meldingen-v1";
@@ -53,7 +54,7 @@ export function meld(userId: number, soortId: string, b: Bericht, now = Date.now
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;
-    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && stilOp(i, now);
+    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && (stilOp(i, now) || kindStil(userId, now, i.tz));
     // Wat in stille uren binnenkomt is altijd terug te vinden in de lijst.
     const lijst = !b.proef && (k.lijst || stil);
     if (!lijst && !telefoon && !computer) return false;

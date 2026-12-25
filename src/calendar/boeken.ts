@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { esc, html, linkPaginas, linksOn, sha, zegIn } from "../bestanden/linkslot.js";
+import { esc, html, linkPaginas, linksMag, linksVan, sha, zegIn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -20,8 +20,11 @@ import { resourceAccess } from "../sharing.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { defaultCalendar, getUser } from "../users.js";
+import { wegBlokken } from "../team/afwezig.js";
+import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { exportIcs } from "./ics.js";
-import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export const BOEKEN_FEATURE = "boeken-v1";
 registreerSoort({ id: "agenda.boeking", onderdeel: "agenda", naam: "Iemand kiest of zegt een afspraak af", uitleg: "Via je boekingspagina." });
@@ -39,13 +42,11 @@ export const STANDAARD: Keuzes = { duur: 30, dagen: [1, 2, 3, 4, 5], van: 9 * 60
 interface Rij { id: string; user_id: number; token: string; titel: string; keuzes: string; aan: number; gemaakt: number }
 const keuzesVan = (r: Rij): Keuzes => ({ ...STANDAARD, ...(JSON.parse(r.keuzes) as Partial<Keuzes>) });
 
-/** Wanneer deze persoon bezet is, met de pauze eromheen. Eigen agenda's en de feestdagen die je volgt; wat een ander deelt, telt niet mee. */
-function bezet(userId: number, k: Keuzes, van: number, tot: number): [number, number][] {
-  const rijen = db.prepare(`SELECT e.* FROM events e JOIN calendars c ON c.id = e.calendar_id LEFT JOIN agenda_volgen v ON v.calendar_id = c.id
-    WHERE c.user_id = ? AND (v.calendar_id IS NULL OR v.soort = 'feestdagen' OR (? AND v.soort = 'adres')) AND e.start < ? AND (e.rrule IS NOT NULL OR e.end > ?)`).all(userId, Number(k.volgt), tot + 2 * DAG, van - 2 * DAG) as EventRow[];
-  return rijen.filter((e) => k.heledag || !e.all_day).flatMap((e) => expand(e, van - 2 * DAG, tot + 2 * DAG).map((o): [number, number] =>
-    e.all_day ? [wallToUtc(o.occurrence_start, k.tz), wallToUtc(o.occurrence_end, k.tz)] : [o.occurrence_start - k.pauze * MIN, o.occurrence_end + k.pauze * MIN])).sort((a, b) => a[0] - b[0]);
-}
+/** Wanneer deze persoon bezet is, met de pauze eromheen. */
+const bezet = (userId: number, k: Keuzes, van: number, tot: number): Blok[] => staatErIn(userId, van, tot, k.volgt).filter((o) => k.heledag || !o.all_day).map((o): Blok => {
+  const [a, b] = blok(o, k.tz);
+  return o.all_day ? [a, b] : [a - k.pauze * MIN, b + k.pauze * MIN];
+}).concat(wegBlokken(userId, van, tot, k.tz)); // wie vrij heeft, is niet te boeken
 /** De vrije momenten per dag (de dag als middernacht op de wandklok). */
 export function vrij(userId: number, k: Keuzes, now = Date.now()): Map<number, number[]> {
   const eerste = now + k.vooraf * 60 * MIN, eind = now + k.weken * 7 * DAG, vol = bezet(userId, k, now, eind), uit = new Map<number, number[]>();
@@ -56,7 +57,7 @@ export function vrij(userId: number, k: Keuzes, now = Date.now()): Map<number, n
       const start = wallToUtc(dag + m * MIN, k.tz), stop = start + k.duur * MIN;
       // Bij het ingaan van de zomertijd bestaat een uur niet.
       if (start < eerste || stop > eind || utcToWall(start, k.tz) !== dag + m * MIN) continue;
-      if (!vol.some(([a, b]) => a < stop && b > start)) tijden.push(start);
+      if (!raakt(vol, start, stop)) tijden.push(start);
     }
     if (tijden.length) uit.set(dag, tijden);
   }
@@ -97,11 +98,11 @@ function beheer(app: FastifyInstance) {
     id: r.id, titel: r.titel, aan: !!r.aan, ...keuzesVan(r), url: `${publicBase(req)}/d/afspraak/${r.token}`,
     open: db.prepare("SELECT COUNT(*) FROM boekingen WHERE pagina_id=? AND afgezegd IS NULL AND eind>?").pluck().get(r.id, Date.now()) as number,
   });
-  app.get("/api/boeken", async (req) => ({ linksAan: linksOn(), standaard: STANDAARD, paginas: (db.prepare("SELECT * FROM boekingspaginas WHERE user_id=? ORDER BY gemaakt, id").all(uid(req)) as Rij[]).map((r) => toon(req, r)) }));
+  app.get("/api/boeken", async (req) => ({ linksAan: linksVan(uid(req)), linksRegel: !linksMag(uid(req)), standaard: STANDAARD, paginas: (db.prepare("SELECT * FROM boekingspaginas WHERE user_id=? ORDER BY gemaakt, id").all(uid(req)) as Rij[]).map((r) => toon(req, r)) }));
   app.post<{ Body: Body }>("/api/boeken", { schema }, async (req) => {
-    eis();
+    eis(); magDelen(uid(req), "boeken:0", "");
     const me = uid(req), v = lees(me, req.body, { titel: "", aan: 1, keuzes: STANDAARD });
-    if (!linksOn()) throw fout(403, "Delen met een link staat uit.");
+    if (!linksVan(me)) throw fout(403, "Delen met een link staat uit.");
     if ((db.prepare("SELECT COUNT(*) FROM boekingspaginas WHERE user_id=?").pluck().get(me) as number) >= MAX_PAGINAS) throw fout(400, `Je kunt hooguit ${MAX_PAGINAS} pagina's maken`);
     const id = crypto.randomUUID();
     db.prepare("INSERT INTO boekingspaginas (id,user_id,token,titel,keuzes,aan,gemaakt) VALUES (?,?,?,?,?,?,?)").run(id, me, crypto.randomBytes(16).toString("base64url"), v.titel, v.keuzes, v.aan, Date.now());
@@ -125,7 +126,7 @@ function paginas(app: FastifyInstance) {
   type Vraag = { Params: { token: string }; Querystring: { dag?: string; tijd?: string; vanaf?: string }; Body: { tijd?: string; naam?: string; contact?: string; opmerking?: string; website?: string } };
   const quiet = { logLevel: "silent" as const };
   const WEG = "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.";
-  const actief = (userId: number) => linksOn() && getUser(userId)?.status === "active";
+  const actief = (userId: number) => linksVan(userId) && getUser(userId)?.status === "active";
   const vind = (req: FastifyRequest<Vraag>) => {
     checkRateLimit(`boeken:${visitorKey(req.ip)}`, 300);
     const r = /^[\w-]{22}$/.test(req.params.token) ? db.prepare("SELECT * FROM boekingspaginas WHERE token=?").get(req.params.token) as Rij | undefined : undefined;

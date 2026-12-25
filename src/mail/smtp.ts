@@ -7,6 +7,7 @@ import { SMTPServer } from "smtp-server";
 import { config } from "../config.js";
 import { deliverInbound, withEnvelope } from "./inbound.js";
 import { recipientUser, wegwerpadres } from "../users.js";
+import { onsDomein } from "../domeinen/index.js";
 import { mailOutOpen } from "./slot.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -47,7 +48,7 @@ export function startSmtpServer() {
         return cb(err);
       }
       const domain = address.address.split("@")[1]?.toLowerCase();
-      if (!domain || !config.mailDomains.includes(domain)) {
+      if (!domain || !onsDomein(domain)) {
         const err = new Error("Relay niet toegestaan") as Error & { responseCode: number };
         err.responseCode = 550;
         return cb(err);

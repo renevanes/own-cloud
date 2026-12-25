@@ -111,7 +111,6 @@
  "Laatste melding": "Last report",
  "Versie": "Version",
  "Opslag in gebruik": "Storage in use",
- "Je ziet alleen techniek. Mail, agenda en foto's van de klant kan de dienst niet lezen.": "You only see the technical side. The service cannot read the customer's mail, calendar and photos.",
  "(geen prijs voor {0})": "(no price for {0})",
  "Kosten en marge": "Costs and margin",
  "Prijs excl. btw": "Price excl. VAT",
@@ -566,5 +565,11 @@
  "Hulpvraag doorgezet": "Support question passed on",
  "Wederverkopers": "Resellers",
  "Mijn klanten": "My customers",
- "Mijn aandeel": "My share"
+ "Mijn aandeel": "My share",
+ "Link om mee te kijken gemaakt": "Link to look along created",
+ "Regel gewijzigd": "Rule changed",
+ "Onderdelen van bundel gewijzigd": "Parts of plan changed",
+ "Regels en pakketten": "Rules and plans",
+ "Regels": "Rules",
+ "Je ziet alleen techniek. Mail, agenda en foto's van de klant staan niet in dit beheer.": "You only see technical details. The customer's mail, calendar and photos are not in this admin."
 }

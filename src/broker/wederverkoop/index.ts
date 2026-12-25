@@ -93,6 +93,7 @@ export function registerWederverkoop(app: FastifyInstance, ctx: Ctx, admin: Admi
   app.get("/v1/admin/eigen/klant/:id", eigen(async (_s, w, req) => {
     const o = eigenOrder(db, w, req.params.id), cloud = clouds(w).clouds.find((c) => c.id === o.id);
     return {
+      meekijken: !!w.hulp && ["ready", "payment_problem"].includes(o.status),
       id: o.id, domain: o.domain, statusLabel: STATUS_LABELS[o.status] ?? o.status, status: o.status, amount: o.amount, paidAt: o.paid_at, endsAt: o.ends_at,
       cloud: cloud ? { ...cloud, groep: undefined } : null, health: healthView(db.prepare("SELECT * FROM health WHERE order_id = ?").get(o.id) as HealthRow | undefined), dagen: dagen(ctx, o.id, 30),
       vragen: vragen(w).filter((t) => t.customer_id === o.customer_id).map((t) => ({ id: t.id, subject: t.subject, status: t.status })),

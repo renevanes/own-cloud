@@ -15,6 +15,7 @@ import { runtime } from "../cluster/runtime.js";
 import { removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { spoolUpload } from "../work.js";
 import { access } from "./delen.js";
+import { magWeg } from "./bewaard.js";
 import { sendContent, view } from "./routes.js";
 import { addFile, blocked, fail, getFile, uploadDir, type FileRow } from "./store.js";
 
@@ -53,6 +54,7 @@ function maakPlaats(user: number): string[] {
  * Geeft wat er daarna misschien van de schijf kan (removeUnreferencedFiles kijkt zelf of iets nog in gebruik is).
  */
 export function vervang(file: FileRow, werk: () => void, bewaar = true): string[] {
+  if (bewaar) magWeg(file);
   return db.transaction(() => {
     const weg = file.path ? [file.path] : [];
     // Een leeg bestand is er alleen omdat een programma het klaarzette voordat het de inhoud stuurde.

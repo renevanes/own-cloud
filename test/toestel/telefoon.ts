@@ -10,6 +10,7 @@
  * Draait in GitHub Actions (.github/workflows/toestel.yml). Elk onderdeel staat los: gaat er één mis, dan gaan de andere door.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -218,6 +219,15 @@ const toPhone = (file: string, name: string) => {
   adb("push", file, `/sdcard/DCIM/Camera/${name}`);
   sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Camera/${name}`);
 };
+/** De back-up gaat alleen over wifi, en de emulator zit soms op zijn mobiele netwerk. Dan verbinden we de wifi opnieuw. */
+async function opWifi() {
+  const wacht = async () => (await info()).backup.blocker === "Wacht op wifi";
+  for (let i = 0; i < 3 && await wacht(); i++) {
+    sh("svc wifi disable"); await sleep(2000); sh("svc wifi enable");
+    for (let n = 0; n < 20 && await wacht(); n++) await sleep(1000);
+  }
+  need(!(await wacht()), "de emulator krijgt geen wifi");
+}
 await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf mee", async () => {
   const sharp = (await import("sharp")).default;
   const make = async (name: string, color: string) => {
@@ -231,7 +241,7 @@ await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf
   sh("mkdir -p /sdcard/DCIM/Camera"); toPhone(await make("een.jpg", "#884422"), "IMG_een.jpg");
   await phoneSection("Foto"); await flag("backupPhotos").click({ force: true });
   await page.locator("[data-scope=all]").click();
-  await tap(/^(allow all|allow)$/i);
+  await tap(/^(allow all|allow)$/i); await until("toegang tot foto's", async () => (await info()).backup.permitted); await opWifi();
   const p = await until("foto in de cloud", async () => (await api("GET", "/api/photos")).find((x: any) => x.filename === "IMG_een.jpg"), 90_000);
   need(Math.abs(p.lat - 52.3667) < 0.01 && Math.abs(p.lon - 4.9) < 0.01, `plaats ontbreekt: ${p.lat}, ${p.lon}`);
   need(new Date(p.taken_at).getUTCFullYear() === 2026 && new Date(p.taken_at).getUTCMonth() === 4, "opnamedatum klopt niet: " + new Date(p.taken_at).toISOString());
@@ -246,7 +256,7 @@ await step("Foto's: een map overslaan en later inhalen, en ruimte vrijmaken met 
     const f = path.join(data, naam); await sharp({ create: { width: 640, height: 480, channels: 3, background: kleur } }).jpeg().toFile(f);
     sh(`mkdir -p /sdcard/DCIM/${map}`); adb("push", f, `/sdcard/DCIM/${map}/${naam}`); sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/${map}/${naam}`);
   };
-  await inMap("Proefmap", "map_een.jpg", "#123456"); await until("map gaat eerst gewoon mee", () => staat("map_een.jpg"), 180_000);
+  await opWifi(); await inMap("Proefmap", "map_een.jpg", "#123456"); await until("map gaat eerst gewoon mee", () => staat("map_een.jpg"), 180_000);
   await page.evaluate(() => (window as any).EigenPhone.openOnPhone("#fotos"));
   const tel = await until("scherm Op deze telefoon", () => page.context().pages().find((x) => !x.isClosed() && x.url().includes("/telefoon.html")), 40_000); tel.setDefaultTimeout(20_000);
   await tel.locator('[data-act="mappen"]').click();
@@ -317,6 +327,31 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   await weer.locator("#kwijt").waitFor(); await weer.locator("[name=w]").fill(wachtwoord); await weer.locator("form button").click();
   await weer.locator(".regel", { hasText: "Van de telefoon" }).waitFor();
   sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+});
+
+await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, versturen en teruglezen", async () => {
+  await page.evaluate(() => { location.hash = "#instellingen/appbackups"; });
+  const plek = page.locator("section[data-sec=appbackups]");
+  const stand = () => page.evaluate(() => JSON.parse((window as any).EigenPhone.bewaarplek("stand")));
+  await plek.locator("[data-doe=aan]").check(); await plek.locator("[data-doe=wifi]").uncheck();
+  await plek.locator("[data-doe=proef]").click(); // via Android zelf, zoals een andere app het doet
+  await until("de proef ruimt zichzelf op", async () => { const r = await api("GET", "/api/appbackups"); return r.telefoons[0]?.weg === 1 && r.telefoons[0].aantal === 0; }, 90_000);
+  await page.getByText("De proef is gelukt").waitFor();
+  const { telefoon } = await stand(), AUT = "content://nl.eigencloud.app.bewaarplek", id = crypto.randomUUID();
+  // Een oudere back-up in de cloud; een andere app (hier de shell, als root) leest hem en schrijft er een nieuwe overheen.
+  await api("PUT", `/api/appbackups/items/${id}`, { pad: `${telefoon}/SMS backup/sms.xml`, grootte: 3, gewijzigd: Date.now() });
+  const deel = Buffer.from("oud"), r = await fetch(`${BASE}/api/appbackups/items/${id}/delen/0`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "x-sha256": crypto.createHash("sha256").update(deel).digest("hex") }, body: deel });
+  need(r.ok, `deel: ${r.status}`);
+  await page.evaluate(() => (window as any).EigenPhone.bewaarplek("ververs"));
+  const kind = encodeURIComponent(`m:${telefoon}/SMS backup`);
+  const doc = await until("sms.xml op de telefoon", () => /document_id=(b:\d+)/.exec(sh(`content query --uri ${AUT}/document/${kind}/children`))?.[1]);
+  need(sh(`content read --uri ${AUT}/document/${encodeURIComponent(doc)}`) === "oud", "een andere app kreeg niet de inhoud uit de cloud");
+  sh(`echo nieuwer | content write --uri ${AUT}/document/${encodeURIComponent(doc)}`);
+  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000);
+  // En zo kiest iemand hem in een andere app.
+  sh("am start -a android.intent.action.OPEN_DOCUMENT_TREE"); await tap(/^Show roots$/); await tap(/^Eigen Cloud$/); await tap(new RegExp(`^${telefoon.replace(/[^\w ]/g, ".")}$`));
+  await until("deze map is te kiezen", () => screen().some((x) => /^use this folder$/i.test(x.text))); shot("bewaarplek-kiezen");
+  sh("input keyevent KEYCODE_HOME");
 });
 
 const thuis = async () => { sh("input keyevent KEYCODE_HOME"); await sleep(1500); };
@@ -572,8 +607,13 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
   need(await hash() === "#agenda", "na het venster: " + await hash());
   await page.locator('.tabs [data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
   // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
-  await terug(); await until("na Weergave terug op Meer", async () => await hash() === "#instellingen", 10_000);
-  await terug(); await until("na Meer terug op Vandaag", async () => await hash() === "#vandaag", 10_000);
+  // Raakt een veeg op zo'n toestel helemaal kwijt (na 5 seconden nog hetzelfde scherm), dan nog één keer. Een stap te veel blijft een fout.
+  const stap = async (wat: string, van: string, naar: string) => {
+    await terug(); for (let i = 0; i < 10 && await hash() === van; i++) await sleep(400);
+    if (await hash() === van) { console.log(`  ${wat}: veeg kwijt, nog een keer`); await terug(); }
+    await until(wat, async () => await hash() === naar, 10_000);
+  };
+  await stap("na Weergave terug op Meer", "#instellingen/weergave", "#instellingen"); await stap("na Meer terug op Vandaag", "#instellingen", "#vandaag");
   need(voorop().includes(PKG), "de app ging te vroeg weg");
   await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });

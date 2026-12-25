@@ -42,7 +42,7 @@ export const vertaling = (taal: string, bestand: string) => (sleutel: string, ze
 
 /** Een scherm (.js of .html) in `taal`. `bestand` is het pad vanaf de hoofdmap van de repository. */
 export function vertaalBestand(taal: string, bestand: string, bron: string): string {
-  if (taal === BASIS || /(^|\/)pdf\//.test(bestand)) return bron;
+  if (taal === BASIS || /^web\/pdf\//.test(bestand)) return bron;
   const zoek = vertaling(taal, bestand);
   return bestand.endsWith(".html") ? vertaalHtml(bron, zoek, taal) : vertaalJs(bron, zoek, boek(taal).streek);
 }

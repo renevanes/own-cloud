@@ -40,6 +40,23 @@ test("een foto openen, bewerken en weer terugzetten", async ({ page }) => {
   await expect.poll(() => kleur(page, 0.1, 0.5)).toBe("rood"); await expect(page.locator('#photoGrid .ph img[src*="?v="]')).toHaveCount(0);
 });
 
+test("een foto rechttrekken en een stuk zwart maken", async ({ page }) => {
+  await page.locator("#uploadInput").setInputFiles({ name: "papier.jpg", mimeType: "image/jpeg", buffer: await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#802018"/><polygon points="240,80 960,160 1080,720 120,640" fill="#d8e4ff"/><rect x="400" y="300" width="300" height="40" fill="#111"/></svg>')).jpeg().toBuffer() });
+  await page.locator("#photoGrid .ph").first().click(); await page.locator("#pvBewerk").click();
+  const dlg = page.locator("#bewerkDlg"), knop = (naam: string) => dlg.getByRole("button", { name: naam, exact: true });
+  const punt = (x: number, y: number) => dlg.locator("canvas").evaluate((c: HTMLCanvasElement, [x, y]) => [...c.getContext("2d")!.getImageData(Math.floor(x * c.width), Math.floor(y * c.height), 1, 1).data.slice(0, 3)], [x, y]);
+  await expect(dlg.locator(".bw-foto")).toBeVisible(); expect(await fits(page)).toBe(true); await page.screenshot({ path: "test-results/bewerken-nu.png" });
+  // De hoeken van het papier vindt hij zelf; één hoek schuiven we met het toetsenbord heen en weer.
+  await knop("Rechttrekken").click(); const eerste = dlg.locator('[data-punt="0"]'); await expect(eerste).toBeVisible(); expect(parseFloat(await eerste.evaluate((e: HTMLElement) => e.style.left))).toBeCloseTo(20, -1);
+  await eerste.focus(); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowRight"); await page.screenshot({ path: "test-results/rechttrekken.png" }); await knop("Klaar").click();
+  for (const [x, y] of [[0.03, 0.03], [0.97, 0.97]]) expect((await punt(x, y))[2]).toBeGreaterThan(200);
+  await knop("Zwart maken").click(); const v = (await dlg.locator(".bw-foto").boundingBox())!;
+  const trek = async (a: number, b: number) => { await page.mouse.move(v.x + v.width * a, v.y + v.height * a); await page.mouse.down(); await page.mouse.move(v.x + v.width * b, v.y + v.height * b, { steps: 4 }); await page.mouse.up(); };
+  await trek(0.6, 0.9); expect(await punt(0.75, 0.75)).toEqual([0, 0, 0]); await trek(0.05, 0.1); await knop("Laatste weghalen").click(); expect((await punt(0.07, 0.07))[2]).toBeGreaterThan(200); expect(await fits(page)).toBe(true); await page.screenshot({ path: "test-results/zwart.png" });
+  await knop("Klaar").click(); await dlg.locator("[data-bewaar]").click(); await expect(dlg).toBeHidden();
+  await expect.poll(() => page.evaluate(() => { const img = document.querySelector<HTMLImageElement>("#pvMedia img:not(.vast)"); if (!img?.naturalWidth) return null; const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext("2d")!; g.drawImage(img, 0, 0); return [[0.03, 0.03], [0.75, 0.75]].map(([x, y]) => g.getImageData(x * c.width, y * c.height, 1, 1).data[2] > 128); })).toEqual([true, false]);
+});
+
 test("een album delen met een link, en zonder account bekijken", async ({ page, browser }) => {
   const dlg = page.locator("#gezinDlg");
   await page.locator("#albumButton").click(); await dlg.locator("[data-nieuw]").click(); await dlg.locator("[name=name]").fill("Zomer"); await dlg.locator("button.primary").click();

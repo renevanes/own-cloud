@@ -84,6 +84,25 @@ test("bewerken: uitsnede, spiegelen, draaien en licht; het origineel blijft en i
   await bewerk({ draai: 45 }, 400); await bewerk({ snij: [0, 0, 0.001, 1] }, 400); await bewerk({ licht: 101 }, 400); await bewerk({ draai: 90 }, 404, member);
 });
 
+test("rechttrekken en zwart maken: echt weg, en een ander met wie je deelt krijgt het origineel niet", async () => {
+  // Een blauw scheef vlak op rood; in het midden daarvan een wit stuk dat niemand mag zien.
+  const bron = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#d02020"/><polygon points="240,80 960,160 1080,720 120,640" fill="#2040d0"/><rect x="560" y="360" width="80" height="80" fill="#fff"/></svg>`)).jpeg({ quality: 95 }).toBuffer();
+  const album = ok(await call("POST", "/api/albums", { name: "Papier" })).id, id = await zet(bron, "papier.jpg", { albums: ["Papier"] }), pad = `/api/photos/${id}`;
+  const recht = [0.2, 0.1, 0.8, 0.2, 0.9, 0.9, 0.1, 0.8], zwart = [[0.45, 0.43, 0.55, 0.43, 0.55, 0.57, 0.45, 0.57]];
+  const bewerk = (r: unknown, code = 200) => call("PUT", `${pad}/bewerking`, r).then((x) => ok(x, code));
+  const licht = async (b: Buffer) => (await sharp(b).stats()).channels[1].max; // alleen het witte stuk heeft veel groen
+  await bewerk({ recht });
+  for (const wat of ["beeld", "download", "thumb"]) { const b = await haal(`${pad}/${wat}`); for (const [x, y] of [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]]) assert.equal(await kleur(b, x, y), "blauw", `${wat} ${x} ${y}`); assert.ok(await licht(b) > 200); }
+  await bewerk({ recht, zwart, draai: 90 });
+  for (const wat of ["beeld", "download", "thumb"]) { const b = await haal(`${pad}/${wat}`); assert.equal(await kleur(b, 0.02, 0.02), "blauw"); assert.ok(await licht(b) < 120, wat); }
+  await bewerk({ zwart }); assert.deepEqual(await maten(await haal(`${pad}/download`)), [1200, 800]); assert.ok(await licht(await haal(`${pad}/download`)) < 120);
+  // Gedeeld: de eigenaar ziet het origineel nog, de ander langs geen enkele weg.
+  db.prepare("INSERT INTO resource_shares (id, kind, resource_id, owner_id, member_id, role, status, created) VALUES ('zwart', 'album', ?, 1, ?, 'read', 'accepted', 1)").run(album, memberId);
+  for (const wat of ["original", "download?origineel=1", "beeld?origineel=1"]) { assert.ok(await licht(await haal(`${pad}/${wat}`)) > 200, wat); const r = await call("GET", `${pad}/${wat}`, undefined, member); assert.equal(r.statusCode, 200, wat); assert.ok(await licht(r.rawPayload) < 120, wat); }
+  await bewerk({ recht: [0.9, 0.1, 0.1, 0.1, 0.9, 0.9, 0.1, 0.9] }, 400); await bewerk({ zwart: [[0, 0, 1]] }, 400);
+  assert.equal((await bewerk({ recht: [0, 0, 1, 0, 1, 1, 0, 1], zwart: [] })).bewerkt, null);
+});
+
 test("het recept: niets doen is geen bewerking, en een uitsnede valt nooit buiten de foto", () => {
   assert.equal(netRecept({ snij: [0, 0, 1, 1], draai: 0, spiegel: false, licht: 0 }), null);
   assert.deepEqual(netRecept({ snij: [0.6, 0.5, 0.9, 0.9] }), { snij: [0.6, 0.5, 0.4, 0.5] });

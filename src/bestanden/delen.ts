@@ -20,10 +20,11 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
-import { ask, esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { ask, esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export { linksOn, setLinks } from "./linkslot.js";
 
@@ -84,7 +85,7 @@ export function delenRoutes(app: FastifyInstance) {
     return {
       mensen: (db.prepare("SELECT id, member_id, role, status FROM resource_shares WHERE kind='file' AND resource_id=? ORDER BY created").all(f.id) as { id: string; member_id: number; role: string; status: string }[])
         .map((s) => ({ id: s.id, naam: getUser(s.member_id)?.name ?? "Onbekend", schrijven: s.role === "write", status: s.status })),
-      linksAan: linksOn(), dagen: LINK_DAYS,
+      ...linkStand(uid(req)),
       links: (db.prepare("SELECT * FROM file_links WHERE file_id=? AND expires>? ORDER BY created").all(f.id, Date.now()) as LinkRow[])
         .map((l) => ({ id: l.id, gemaakt: l.created, verloopt: l.expires, wachtwoord: !!l.password_hash, geopend: l.opened, laatst: l.last_opened })),
     };
@@ -93,7 +94,7 @@ export function delenRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string } }>("/api/bestanden/:id/links", {
     schema: { body: linkVraag },
   }, async (req) => {
-    const f = mine(req), l = nieuweLink(uid(req), req.body);
+    const f = mine(req); const l = nieuweLink(uid(req), req.body); magDelen(uid(req), `bestand:${f.id}`, f.name);
     db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.wachtwoord, l.created, l.expires);
     return { id: l.id, url: `${publicBase(req)}/d/${l.token}`, verloopt: l.expires };
   });
@@ -112,7 +113,7 @@ export async function linkRoutes(app: FastifyInstance) {
     checkRateLimit(`deel:${visitorKey(req.ip)}`, 600);
     const l = linksOn() && /^[\w-]{43}$/.test(req.params.token) ? db.prepare("SELECT * FROM file_links WHERE token_hash=?").get(sha(req.params.token)) as LinkRow | undefined : undefined;
     const root = l && l.expires > Date.now() ? getFile(l.file_id) : undefined;
-    if (!l || !root || root.deleted_at || root.user_id !== l.user_id || getUser(l.user_id)?.status !== "active") throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
+    if (!l || !linksMag(l.user_id) || !root || root.deleted_at || root.user_id !== l.user_id || getUser(l.user_id)?.status !== "active") throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
     return { link: l, root };
   };
   /** Het gedeelde item zelf of iets wat erin zit; nooit iets daarbuiten. */

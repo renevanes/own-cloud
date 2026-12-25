@@ -1,0 +1,50 @@
+# De openbare site (site/, zie site/LEESMIJ.md) op GitHub Pages. Los van de uitgaven: hier komt geen nieuwe versie van.
+# Pages moet één keer aan staan: Settings → Pages → Source: GitHub Actions. Zolang dat niet zo is, bouwt dit alleen.
+name: Openbare site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "taal/*/web/shared/soevereiniteit.js.json", "web/shared/tokens.css", ".github/workflows/pages.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: openbare-site
+  cancel-in-progress: false
+jobs:
+  bouwen:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      aan: ${{ steps.pages.outputs.aan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
+      - run: npx tsx --test test/site.test.ts
+      - run: npm run site
+      - id: pages
+        name: Staat Pages aan?
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "aan=ja" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::GitHub Pages staat nog uit: Settings → Pages → Source: GitHub Actions. De site is wel gebouwd."; fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: build/site }
+  plaatsen:
+    needs: bouwen
+    if: needs.bouwen.outputs.aan == 'ja' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.plaats.outputs.page_url }}
+    steps:
+      - id: plaats
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

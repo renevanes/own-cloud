@@ -1,5 +1,7 @@
 # Eigen Cloud — mail, agenda, foto's en bestanden in eigen beheer
 
+**Nieuw hier?** Op [de openbare site](https://renevanes.github.io/own-cloud/) staat in gewone taal wat het is, hoe het werkt, wat het kost en wat er nog niet kan.
+
 Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op servers in Europa bij aanbieders die jij kiest. Je cloud bewaakt, herstelt en verhuist zichzelf, en kan gaan slapen als je hem even niet nodig hebt. Alles is te regelen via een gewone webinterface; je hebt geen opdrachtregel nodig.
 
 | Onderdeel | Wat het doet |

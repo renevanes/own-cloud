@@ -1,0 +1,6 @@
+/* Nabestaanden (features/nabestaanden.js). */
+.nabestaande-code { margin: 14px 0 6px; padding: 14px 8px; border-radius: var(--radius); background: var(--sunk); color: var(--text); font: 600 clamp(15px, 4.6vw, 21px) ui-monospace, monospace; text-align: center; user-select: all; }
+.nabestaande-wat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; border: 0; }
+.nabestaande-wat legend { padding: 0 0 8px; }
+.nabestaande-vraag { margin: 0 0 18px; border-color: var(--danger); }
+.nabestaande-vraag h3 { margin-top: 0; overflow-wrap: anywhere; }

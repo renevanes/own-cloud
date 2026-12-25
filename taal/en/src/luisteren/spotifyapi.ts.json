@@ -1,0 +1,12 @@
+{
+ "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-library-read user-library-modify user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-position": "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-library-read user-library-modify user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-position",
+ "Spotify vraagt om opnieuw te koppelen": "Spotify asks you to reconnect",
+ "Dit staat niet meer in Spotify": "This is no longer in Spotify",
+ "Spotify geeft hier geen toegang toe": "Spotify doesn't give access to this",
+ "Spotify antwoordt nu niet. Probeer het later opnieuw.": "Spotify isn't responding right now. Try again later.",
+ "Deze koppeling is verlopen. Begin opnieuw in Eigen Cloud.": "This connection attempt has expired. Start again in Eigen Cloud.",
+ "Je hebt bij Spotify geen toestemming gegeven.": "You didn't give permission at Spotify.",
+ "Spotify gaf geen toegang. Kijk of het adres in je Spotify-app precies klopt.": "Spotify didn't give access. Check that the address in your Spotify app is exactly right.",
+ "Spotify weigert de toegang. De maker van de Spotify-app heeft Premium nodig, en jouw account moet in die app bij User Management staan.": "Spotify refuses access. The owner of the Spotify app needs Premium, and your account must be listed under User Management in that app.",
+ "Spotify vraagt om even te wachten. Het gaat later vanzelf verder.": "Spotify asks to wait a while. It continues by itself later."
+}

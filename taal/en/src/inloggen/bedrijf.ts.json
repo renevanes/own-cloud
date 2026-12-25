@@ -1,0 +1,21 @@
+{
+ "Inloggen met een bedrijfsaccount": "Logging in with a company account",
+ "Dit bedrijfsaccount is hier niet meer ingesteld": "This company account is no longer set up here",
+ "Dit account hoort nog bij niemand in deze cloud. Log in met je wachtwoord en koppel het bij Beveiliging, of vraag het aan de eigenaar.": "This account does not belong to anyone in this cloud yet. Log in with your password and link it under Security, or ask the owner.",
+ "Met een bedrijfsaccount": "With a company account",
+ "Deze poging is verlopen. Probeer het opnieuw.": "This attempt has expired. Please try again.",
+ "Dit account is al van iemand anders in deze cloud": "This account already belongs to someone else in this cloud",
+ "Bedrijfsaccount goed, tweede code fout": "Company account correct, second code wrong",
+ "Zonder dit account kun je niet meer inloggen. Vraag de eigenaar eerst om een wachtwoord.": "Without this account you can no longer log in. Ask the owner for a password first.",
+ "Je servers worden nog bijgewerkt. Dit kan daarna.": "Your servers are still being updated. This will be possible afterwards.",
+ "Je kunt er hooguit {0} instellen": "You can set up {0} at most",
+ "Vul het nummer en het geheim van de app in": "Enter the ID and the secret of the app",
+ "Vul het domein van je bedrijf in, zoals bedrijf.nl": "Enter your company's domain, such as company.com",
+ "Vul het nummer van je organisatie of het domein in, zoals bedrijf.nl": "Enter your organisation's ID or domain, such as company.com",
+ "Vul het nummer van je eigen organisatie in: anders kan elk bedrijf inloggen": "Enter the ID of your own organisation: otherwise any company can log in",
+ "Microsoft": "Microsoft",
+ "Bedrijfsaccount": "Company account",
+ "Bij deze persoon kan dat niet": "This is not possible for this person",
+ "Je servers worden nog bijgewerkt. Een bedrijfsadres invullen kan daarna.": "Your servers are still being updated. You can enter a company address after that.",
+ "{0} staat al bij iemand anders": "{0} is already used by someone else"
+}

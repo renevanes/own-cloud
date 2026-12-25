@@ -165,7 +165,6 @@
  "vanaf {0} per maand": "from {0} a month",
  "nu niet bereikbaar": "cannot be reached now",
  "Kies een aanbieder": "Choose a provider",
- "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. Je gegevens blijven versleuteld met jouw sleutel; ook de aanbieder kan ze niet lezen. Je kunt later overstappen.": "A provider arranges your servers, storage, address and mail, for a fixed amount a month. Your data stays encrypted with your key; the provider cannot read it either. You can switch later.",
  "Heb je een uitnodigingscode?": "Do you have an invitation code?",
  "bijv. ABCD-1234": "e.g. ABCD-1234",
  "Zelf regelen, zonder aanbieder": "Arrange it yourself, without a provider",
@@ -358,7 +357,6 @@
  "Extra gebruikers bovenop de {0} in je pakket": "Extra users on top of the {0} in your plan",
  "{0} per extra gebruiker per maand. Je kunt ze meteen toevoegen in je cloud (Instellingen → Gebruikers).": "{0} per extra user a month. You can add them right away in your cloud (Settings → Users).",
  "Je cloud heeft nu ruimte voor {0} gebruikers.": "Your cloud now has room for {0} users.",
- "{0} — {1} per maand{2}": "{0} — {1} a month{2}",
  "Meer servers kun je meteen gebruiken; het nieuwe bedrag geldt vanaf de volgende betaling.": "You can use more servers right away; the new amount applies from the next payment.",
  "Pakket wijzigen": "Change plan",
  "Gewijzigd naar {0}; het nieuwe bedrag geldt vanaf {1}. Je cloud past het aantal servers zelf aan.": "Changed to {0}; the new amount applies from {1}. Your cloud adjusts the number of servers itself.",
@@ -920,5 +918,8 @@
  "Je kunt hier nog niet bestellen. We maken eerst alles goed af.": "You cannot order here yet. We are finishing everything properly first.",
  "Je krijgt binnen 1 werkdag antwoord.": "You will get a reply within 1 working day.",
  "Je krijgt binnen {0} werkdagen antwoord.": "You will get a reply within {0} working days.",
- "{0} helpt je.{1}{2}": "{0} helps you.{1}{2}"
+ "{0} helpt je.{1}{2}": "{0} helps you.{1}{2}",
+ "Zonder {0}": "Without {0}",
+ "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}",
+ "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. De opslag en de back-ups zijn versleuteld met jouw sleutel. De aanbieder beheert de servers en ziet in zijn beheer alleen techniek. Je kunt later overstappen.": "A provider takes care of your servers, storage, address and mail, for a fixed amount per month. The storage and backups are encrypted with your key. The provider manages the servers and only sees technical details in its admin. You can switch later."
 }

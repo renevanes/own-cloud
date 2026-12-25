@@ -2,8 +2,8 @@ import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 
 /** Per onderdeel één vinkje; het programma krijgt dan alles wat daar verandert. */
-const DELEN = [["event", "Agenda"], ["task", "Taken"], ["note", "Notities"], ["contact", "Contacten"], ["file", "Bestanden"], ["photo", "Foto's"], ["message", "Nieuwe mail"]];
-const hoort = (soorten) => DELEN.filter(([d]) => soorten.some((s) => s.startsWith(`${d}.`))).map(([, naam]) => naam).join(", ");
+const DELEN = [["event", "Agenda"], ["task", "Taken"], ["note", "Notities"], ["contact", "Contacten"], ["file", "Bestanden"], ["photo", "Foto's"], ["client+time_entry+invoice+supplier_invoice", "Klanten, uren en facturen"], ["message", "Nieuwe mail"]];
+const hoort = (soorten) => DELEN.filter(([d]) => soorten.some((s) => d.split("+").includes(s.split(".")[0]))).map(([, naam]) => naam).join(", ");
 
 /** Seintjes: een ander programma hoort het als er iets verandert (src/platform/seintjes.ts). */
 export function createSeintjes({ api, esc, section }) {
@@ -33,10 +33,10 @@ export function createSeintjes({ api, esc, section }) {
       <fieldset class="vink-keuze"><legend>Als er iets verandert bij</legend>${DELEN.map(([d, naam]) => `<label class="check"><input type="checkbox" value="${d}"> ${esc(naam)}</label>`).join("")}</fieldset>
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Proberen en opslaan</button></div></form>`);
     $("form").onsubmit = (e) => {
-      e.preventDefault(); const f = e.target.elements, kies = [...dialog.querySelectorAll("[type=checkbox]:checked")].map((x) => `${x.value}.`);
+      e.preventDefault(); const f = e.target.elements, kies = [...dialog.querySelectorAll("[type=checkbox]:checked")].flatMap((x) => x.value.split("+"));
       if (!kies.length) { $(".error").textContent = "Kies waarvoor het programma een seintje krijgt."; return; }
       doe($("button.primary"), async () => {
-        const r = await api("/api/seintjes", { method: "POST", body: { naam: f.naam.value, adres: f.adres.value, soorten: data.soorten.filter((s) => kies.some((k) => s.startsWith(k))) } });
+        const r = await api("/api/seintjes", { method: "POST", body: { naam: f.naam.value, adres: f.adres.value, soorten: data.soorten.filter((s) => kies.includes(s.split(".")[0])) } });
         await ververs(); klaar(r.geheim);
       });
     };

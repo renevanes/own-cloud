@@ -19,7 +19,7 @@ export const KEEP_MS = 180 * 864e5;
 export const MAX_ROWS = 300, MAX_FAILED = 100;
 
 export type Soort = "login" | "nieuw" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
-  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg";
+  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "bedrijf-bij" | "bedrijf-weg";
 export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
 
 /** "Chrome op Windows" in plaats van de lange naam die een browser over zichzelf opgeeft. */
@@ -65,6 +65,7 @@ export const regels = (userId: number, limit = 100) =>
  */
 export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: string; hoe?: string }, now = Date.now()) {
   if (uit()) return;
+  for (const doe of bijElkeLogin) try { doe(userId, now); } catch (e) { console.error("na het inloggen:", (e as Error).message); }
   try {
     const naam = apparaat(o.ua), hier = netwerk(o.ip);
     const eerder = db.prepare("SELECT ip,apparaat FROM security_events WHERE user_id=? AND soort IN ('login','nieuw')").all(userId) as { ip: string; apparaat: string }[];
@@ -76,6 +77,10 @@ export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: 
     if (nieuw) waarschuw(userId, bekend ? `Ingelogd vanaf een nieuwe plek: ${naam}` : `Nieuw apparaat ingelogd: ${naam}`, `Er is ingelogd op je cloud met ${naam}, vanaf het adres ${o.ip}.`, now);
   } catch (e) { console.error("beveiligingslogboek:", (e as Error).message); }
 }
+
+/** Wat er nog meer moet gebeuren als iemand inlogt (src/nabestaanden). */
+const bijElkeLogin: ((userId: number, now: number) => void)[] = [];
+export const bijInloggen = (doe: (userId: number, now: number) => void) => { bijElkeLogin.push(doe); };
 
 /** Bericht in je eigen postvak, in je eigen taal. Gaat nooit naar buiten, ook niet als mail naar buiten open staat. True als het er staat. */
 export async function inPostvak(userId: number, onderwerp: string, tekst: string): Promise<boolean> {

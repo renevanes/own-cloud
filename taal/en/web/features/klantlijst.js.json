@@ -1,0 +1,17 @@
+{
+  "Eén klant": "One client",
+  "Klanten uit een lijst": "Clients from a list",
+  "Bewaar je lijst in Excel, Exact Online of een ander programma als csv, met een kop boven elke kolom.": "Save your list in Excel, Exact Online or another program as csv, with a heading above each column.",
+  "Dit is een Excel-bestand. Bewaar het in Excel eerst als csv.": "This is an Excel file. First save it as csv in Excel.",
+  "Dit bestand is te groot.": "This file is too large.",
+  "Eén klant heb je al. Die vullen we alleen aan.": "You already have one client. We only fill in what is missing.",
+  "{0} klanten heb je al. Die vullen we alleen aan.": "You already have {0} clients. We only fill in what is missing.",
+  "Eén regel is dubbel.": "One row is a duplicate.",
+  "{0} regels zijn dubbel.": "{0} rows are duplicates.",
+  "Eén regel heeft geen naam en slaan we over.": "One row has no name and is skipped.",
+  "{0} regels hebben geen naam en slaan we over.": "{0} rows have no name and are skipped.",
+  "Geen nieuwe klanten": "No new clients",
+  "Deze kolommen nemen we niet mee: {0}": "We leave out these columns: {0}",
+  "Eén klant toegevoegd.": "One client added.",
+  "{0} klanten toegevoegd.": "{0} clients added."
+}

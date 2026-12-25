@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), noodhulp (aangewezen door de eigenaar), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), regels (er geldt een regel voor je), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -14,6 +14,7 @@ export const MENU = {
   meer: { naam: "Meer", regels: [
     { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "personen" },
     { sec: "uitbreidingen", naam: "Uitbreidingen", sub: "Extra onderdelen aan- of uitzetten", icoon: "pakket", als: ["uitbreidbaar"] },
+    { sec: "zekerheid", naam: "Waar alles staat", sub: "Je gegevens, en wat er bij een storing gebeurt", icoon: "kaart" },
     { sec: "voorkeuren", naam: "Instellingen", sub: "Meldingen, telefoon en weergave", icoon: "instellingen" },
     { sec: "mijncloud", naam: "Mijn cloud", sub: "Kosten, mensen, servers en back-ups", icoon: "wolk", als: ["eigenaar"] },
     { doe: "dienst", naam: "Mijn dienst", sub: "Klanten, hulpvragen en geld", icoon: "bedrijf", als: ["app", "aanbieder"] },
@@ -23,10 +24,16 @@ export const MENU = {
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
     { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
+    { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
+    { sec: "nabestaanden", naam: "Nabestaanden", sub: "Wie erbij mag als jij er niet meer bent", icoon: "sleutel" },
     { sec: "groepen", naam: "Mijn groepen", sub: "Wie erin zit en wat je samen hebt", icoon: "personen", als: ["lid", "groep"], ook: true },
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
+    { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten", als: ["lid", "gasten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "sleutel", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok", als: ["lid", "logboek"], ook: true },
+    { sec: "afspraken", naam: "Regels voor jou", sub: "Wat je cloud of groep voor je regelt", icoon: "beveiligd", als: ["lid", "regels"], ook: true },
+    { sec: "vertrek", naam: "Je account overdragen", sub: "Wat er naar een ander gaat als je weggaat", icoon: "wissel", als: ["lid", "vertrek"] },
+    { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd", als: ["lid", "logboek"], ook: true },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Helpen met het beheer van deze cloud", icoon: "hulp", als: ["lid", "noodhulp"], ook: true },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
@@ -48,6 +55,7 @@ export const MENU = {
   bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
     { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "klok" },
+    { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen uit René Tools", icoon: "telefoon" },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline" },
     { sec: "gegevens", naam: "Je gegevens meenemen", sub: "Alles downloaden in één bestand", icoon: "pakket" },
   ] },
@@ -65,6 +73,7 @@ export const MENU = {
     { doe: "abonnement", naam: "Abonnement", sub: "Bundel, betalingen en opzeggen", icoon: "bedrijf", als: ["app", "klant"] },
     { sec: "mensen", naam: "Mensen", sub: "Wie erin mag en hoeveel ruimte", icoon: "personen" },
     { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },
+    { sec: "klaarzetten", naam: "Klaarzetten", sub: "Mappen, lijsten en ruimtes voor jouw bedrijf of club", icoon: "pakket" },
     { sec: "plekken", naam: "Servers en aanbieders", sub: "Waar je cloud draait", icoon: "server" },
     { sec: "onderhoud", naam: "Back-ups en updates", sub: "Testen, bijwerken en laten slapen", icoon: "herhaal" },
     { sec: "mail", naam: "Mailadres en verzenden", sub: "Afzender, relay en meldadres", icoon: "mail" },
@@ -72,20 +81,26 @@ export const MENU = {
   ] },
   mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },
+    { sec: "adressen", naam: "Domeinen en adressen", sub: "Nog een domein, en meer adressen per persoon", icoon: "mail" },
     { sec: "groepen", naam: "Groepen", sub: "Een gezin of team met eigen map en agenda", icoon: "personen" },
+    { sec: "afspraken", naam: "Regels", sub: "Wat iedereen mag of moet", icoon: "beveiligd" },
+    { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "sleutel" },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Wie het beheer overneemt als jij er niet bent", icoon: "hulp" },
+    { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok" },
+    { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "sleutel" },
     { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
   ] },
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", naam: "Waar draait je cloud", sub: "De kaart met je servers", icoon: "kaart", als: ["cluster"] },
     { sec: "clouds", naam: "Mijn clouds", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "server" },
-    { sec: "profiel", naam: "Profiel", sub: "Zuinig, behoudend of extra veilig", icoon: "weergave" },
+    { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
     { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
   ] },
   onderhoud: { naam: "Back-ups en updates", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
+    { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "bewaar" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, laten slapen en sleutels doe je op je telefoon", icoon: "telefoon", als: ["browser"], ook: true },
@@ -117,6 +132,7 @@ export const MENU = {
   ] },
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
+    { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
     { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },

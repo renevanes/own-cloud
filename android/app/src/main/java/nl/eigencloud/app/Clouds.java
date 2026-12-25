@@ -125,8 +125,11 @@ final class Clouds {
     static synchronized void koppelLos(Context c, int nr) {
         Context hier = in(c, nr);
         String url = Prefs.cloudUrl(hier), rekening = rekening(hier);
-        for (String f : new String[]{Prefs.BACKUP_PHOTOS, Prefs.CALENDAR, Prefs.CONTACTS, Prefs.PUSH}) Prefs.setFlag(hier, f, false);
+        boolean bewaarplek = BewaarplekWerk.hoortBij(hier);
+        for (String f : new String[]{Prefs.BACKUP_PHOTOS, Prefs.CALENDAR, Prefs.CONTACTS, Prefs.PUSH, Prefs.BEWAARPLEK}) Prefs.setFlag(hier, f, false);
         Biometrics.forget(hier, Biometrics.KLUIS);
+        KluisWekker.forget(hier);
+        FactuurSites.vergeetAlles(hier);
         Goedkeuren.vergeet(hier);
         CloudLogin.forget(hier);
         Push.forgetLocal(hier);
@@ -146,6 +149,7 @@ final class Clouds {
         new Thread(() -> {
             CalendarSync.remove(hier, rekening);
             ContactsSync.remove(hier, rekening);
+            if (bewaarplek) BewaarplekWerk.uit(hier);
             OnPhoneStorage.forgetCloud(hier);
             wis(Prefs.get(hier), nr);
             wis(OnPhonePrefs.get(hier), nr);

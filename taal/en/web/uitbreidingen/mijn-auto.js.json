@@ -1,0 +1,22 @@
+{
+  "Zonder plek": "Without a location",
+  "Parkeerplek": "Parking spot",
+  "Breng me erheen": "Take me there",
+  "Mijn auto": "My car",
+  "Je parkeertijd is om sinds {0}": "Your parking time ran out at {0}",
+  "Betaald tot {0}, nog {1}": "Paid until {0}, {1} left",
+  "Ik ben weggereden": "I have driven off",
+  "Staat er sinds {0} {1}": "Parked since {0} {1}",
+  "Hier staat mijn auto": "My car is here",
+  "Waar staat je auto?": "Where is your car?",
+  "Tik op de knop als je geparkeerd hebt.": "Tap the button once you have parked.",
+  "Eerder geparkeerd": "Parked earlier",
+  "Goede reis.": "Have a good trip.",
+  "Mijn parkeerplek": "My parking spot",
+  "Je plek kon niet bepaald worden. Schrijf op waar je staat.": "Your location could not be determined. Write down where you are.",
+  "Je plek is niet precies: tot {0} meter ernaast.": "Your location is not precise: up to {0} metres off.",
+  "Waar precies": "Where exactly",
+  "Bijvoorbeeld P2, rij 14": "For example P2, row 14",
+  "Betaald tot": "Paid until",
+  "Je krijgt een kwartier van tevoren een melding.": "You get a notification fifteen minutes in advance."
+}

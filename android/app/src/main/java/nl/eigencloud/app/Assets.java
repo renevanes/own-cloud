@@ -44,7 +44,7 @@ final class Assets {
     }
 
     /** Zelfde regel als op de server (src/server.ts); hier mag de pagina ook zelf niets ophalen, dat doet KluisActivity. */
-    private static final String KLUIS_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; "
+    private static final String KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; "
             + "font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
     private static final Map<String, String> TYPES = new HashMap<>();
@@ -58,6 +58,7 @@ final class Assets {
         TYPES.put("json", "application/json");
         TYPES.put("woff2", "font/woff2");
         TYPES.put("txt", "text/plain");
+        TYPES.put("wasm", "application/wasm");
     }
 
     /**

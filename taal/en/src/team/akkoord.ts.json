@@ -1,0 +1,17 @@
+{
+ "Iemand vraagt je akkoord": "Someone asks for your approval",
+ "Op een bestand, bijvoorbeeld een offerte of een beleidsstuk.": "On a file, such as a quote or a policy.",
+ "Antwoord op je vraag om akkoord": "Answer to your request for approval",
+ "Iemand is akkoord of juist niet.": "Someone approves or does not.",
+ "Kies een bestand, geen map": "Choose a file, not a folder",
+ "Kies minstens één ander": "Choose at least one other person",
+ "Je hebt te veel vragen om akkoord. Haal er eerst een paar weg.": "You have too many approval requests. Remove a few first.",
+ "{0} kan dit bestand niet openen. Vraag de eigenaar om het te delen.": "{0} cannot open this file. Ask its owner to share it.",
+ "{0} vraagt je akkoord": "{0} asks for your approval",
+ "Deze vraag bestaat niet meer": "This request no longer exists",
+ "Het bestand is net gewijzigd. Bekijk het eerst opnieuw.": "The file has just changed. Look at it again first.",
+ "Je hebt al geantwoord": "You have already answered",
+ "Schrijf kort op wat er anders moet": "Briefly write what should be different",
+ "{0} is akkoord": "{0} approves",
+ "{0} is niet akkoord": "{0} does not approve"
+}

@@ -1,0 +1,19 @@
+{
+ "Zakgeld": "Pocket money",
+ "Je zakgeld staat erbij": "Your pocket money has been added",
+ "Dit klusje bestaat niet meer": "This chore no longer exists",
+ "Deze persoon zit niet in je gezin": "This person is not in your family",
+ "Geef het klusje een naam": "Give the chore a name",
+ "Kies op welke dagen": "Choose which days",
+ "Je kunt hooguit {0} klusjes maken": "You can make at most {0} chores",
+ "Dit klusje is er die dag niet": "This chore is not due that day",
+ "Dit heeft een ander afgevinkt": "Someone else ticked this off",
+ "De beloning is al gegeven. Een ouder kan die bij Zakgeld weer afboeken.": "The reward has already been given. A parent can take it off again under Pocket money.",
+ "{0} heeft een klusje klaar": "{0} finished a chore",
+ "Goed gedaan: {0}": "Well done: {0}",
+ "Je beloning staat erbij.": "Your reward has been added.",
+ "Dit kan alleen een ouder": "Only a parent can do this",
+ "Vul een bedrag of een aantal sterren in": "Enter an amount or a number of stars",
+ "Erbij": "Added",
+ "Eraf": "Take off"
+}

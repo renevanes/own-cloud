@@ -1,0 +1,8 @@
+{
+ "De aanbieder van je bedrijfsaccount geeft geen antwoord. Controleer het adres.": "The provider of your company account does not respond. Check the address.",
+ "Op dit adres kun je niet inloggen. Controleer het adres.": "You cannot log in at this address. Check the address.",
+ "Dit adres hoort niet bij één bedrijf of klopt niet meer. Controleer het bij je aanbieder.": "This address does not belong to a single company or is no longer correct. Check it with your provider.",
+ "Het geheim van je bedrijfsaccount klopt niet of is verlopen. De eigenaar van de cloud kan een nieuw geheim invullen.": "The secret of your company account is wrong or has expired. The owner of the cloud can enter a new one.",
+ "Inloggen met je bedrijfsaccount lukte niet. Probeer het opnieuw.": "Logging in with your company account did not work. Please try again.",
+ "Het antwoord van je bedrijfsaccount klopt niet. Probeer het opnieuw.": "The response from your company account is not valid. Please try again."
+}

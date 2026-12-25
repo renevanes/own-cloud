@@ -67,7 +67,7 @@ export function zetGroepsleden(id: number, leden: { id: number; beheer: boolean 
     const zet = db.prepare("INSERT INTO groep_leden (groep_id, user_id, beheer, sinds) VALUES (?,?,?,?) ON CONFLICT(groep_id, user_id) DO UPDATE SET beheer=excluded.beheer");
     for (const l of leden) zet.run(id, l.id, l.beheer ? 1 : 0, nu);
     // Wie iets van zichzelf met de groep deelde en er niet meer in zit, deelt dat niet langer.
-    for (const d of delingenVan({ groep: id })) if (d.owner_id !== id && !blijft.has(d.owner_id)) stopDeling(d);
+    for (const d of delingenVan({ groep: id })) if (had.has(d.owner_id) && !blijft.has(d.owner_id)) stopDeling(d);
     zetPostvak(id);
     werkGroepBij(id);
   })();

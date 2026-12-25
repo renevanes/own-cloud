@@ -7,9 +7,11 @@ import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
 import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
+import { NAAR_PDF } from "/shared/pdftekst.js";
+import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
@@ -89,8 +91,9 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
       <ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
+        f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -98,7 +101,9 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share(f);
         if (a === "versions") return versies(f);
+        if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
+        if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
         if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }
@@ -162,6 +167,12 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
     } else if (f.soort === "text/plain" && f.grootte < 1e6) {
       try { const r = await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); }
       catch { failed("Dit bestand kon niet worden opgehaald."); }
+    } else if (LEESBAAR.test(f.naam) && f.grootte < 40e6) {
+      box.textContent = "Laden…";
+      try {
+        const r = await fetch(src); if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald."); const d = await leesDocument(await r.arrayBuffer(), f.naam); if (shown !== f) return;
+        box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild);
+      } catch (err) { failed(err.message); }
     } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
   }
 
@@ -259,12 +270,14 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
-  const scannen = createScannen({ esc, map: () => st.map, klaar({ naam }) {
+  let elders = null; // een ander onderdeel vroeg om een scan in zijn eigen map
+  const scannen = createScannen({ esc, map: () => elders?.map ?? st.map, klaar({ naam }) {
+    if (elders) return elders.klaar();
     busy.hidden = false; busy.innerHTML = `<span class="grow">${esc(naam)} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; }; const dit = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === dit) busy.hidden = true; }, 10_000);
     load();
   } });
-  $("#filesScan").onclick = scannen.open;
+  $("#filesScan").onclick = () => { elders = null; scannen.open(); };
   $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
   $("#filesTrash").onclick = () => go("prullenbak");
   $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : null));
@@ -288,8 +301,8 @@ export function createBestanden({ api, esc, me, offline, mailen, bijlage }) {
     Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
     return load();
   }
-  return { show, view, ververs: load };
+  return { show, view, ververs: load, scan(map, klaar) { elders = { map, klaar }; scannen.open(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), bijlage: (f) => delen.bijlagen.acties(f) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f) }) };

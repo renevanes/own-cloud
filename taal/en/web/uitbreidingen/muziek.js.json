@@ -1,0 +1,18 @@
+{
+  "Muziek herkennen": "Recognise music",
+  "Even opzoeken…": "Looking it up…",
+  "Ik luister mee…": "Listening…",
+  "Sleutel van AudD": "AudD key",
+  "Welk nummer is dit?": "Which song is this?",
+  "Speelt er muziek? Houd je toestel in de buurt.": "Is there music playing? Keep your device close to it.",
+  "Sleutel invullen": "Enter key",
+  "Voor het herkennen heb je een eigen sleutel van AudD nodig. Die maak je op <a>hun website</a>.": "To recognise music you need your own AudD key. You can create one on <a>their website</a>.",
+  "Ik hoorde niets. Staat de microfoon aan?": "I did not hear anything. Is the microphone on?",
+  "Dit nummer is niet herkend. Probeer het nog eens, dichter bij de muziek.": "This song was not recognised. Try again, closer to the music.",
+  "Beluisteren": "Listen",
+  "Er staat een sleutel. Vul een nieuwe in om hem te vervangen, of laat het veld leeg om hem weg te halen.": "There is a key. Enter a new one to replace it, or leave the field empty to remove it.",
+  "Het opgenomen stukje van tien seconden gaat naar AudD, met jouw sleutel. Je cloud bewaart de opname niet.": "The ten second recording goes to AudD, with your key. Your cloud does not keep the recording.",
+  "Sleutel": "Key",
+  "Sleutel bewaard.": "Key saved.",
+  "Sleutel weggehaald.": "Key removed."
+}

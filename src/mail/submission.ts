@@ -11,6 +11,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { mailLogin } from "../security/appCredentials.js";
 import { isLid } from "../postvakken/toegang.js";
 import { getUser, OWNER_ID } from "../users.js";
+import { extraAdressen } from "../domeinen/index.js";
 import { mailSettings, ownAddress, senderFor, signPrepared } from "./send.js";
 import { enqueuePrepared, processOutbox } from "./outbox.js";
 import { IMAP_FEATURE } from "./imap/server.js";
@@ -29,6 +30,7 @@ export function allowedSenders(userId: number): Set<string> {
   const u = getUser(userId);
   if (u?.address) out.add(u.address.toLowerCase());
   if (u?.address) out.add(addressOf(senderFor(userId).from));
+  for (const a of extraAdressen(userId)) out.add(a);
   if (userId === OWNER_ID) { out.add(addressOf(mailSettings().from)); out.add(addressOf(ownAddress())); }
   out.delete("");
   return out;

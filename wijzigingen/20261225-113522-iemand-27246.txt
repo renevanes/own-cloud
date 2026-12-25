@@ -1,0 +1,2 @@
+Je kunt regels maken voor je hele cloud of voor een groep, zoals dat niemand iets met een link naar buiten mag delen (Mijn cloud, Mensen, Regels)
+Iemand toevoegen gaat in één keer, met rol, groepen en ruimte erbij

@@ -1,0 +1,18 @@
+{
+ "Veel mensen tegelijk": "Many people at once",
+ "Eén persoon per regel: naam, mailadres in deze cloud, en als je wilt het adres van het bedrijfsaccount. Zonder mailadres maken we er een van de naam.": "One person per line: name, email address in this cloud and, if you like, the address of the company account. Without an email address we create one from the name.",
+ "Lijst met mensen": "List of people",
+ "Sanne de Boer; sanne; sanne@bedrijf.nl": "Sanne de Boer; sanne; sanne@company.com",
+ "Of kies een bestand uit Excel (csv)": "Or choose a file from Excel (csv)",
+ "Nakijken": "Check",
+ "Zet er minstens 1 en hooguit 200 mensen in.": "Enter at least 1 and at most 200 people.",
+ "1 persoon staat klaar.": "1 person is ready.",
+ "{0} mensen staan klaar.": "{0} people are ready.",
+ "1 regel klopt nog niet.": "1 line is not correct yet.",
+ "{0} regels kloppen nog niet.": "{0} lines are not correct yet.",
+ "1 persoon is toegevoegd.": "1 person has been added.",
+ "{0} mensen zijn toegevoegd.": "{0} people have been added.",
+ "{0} Geef ieder zijn eigen link. Hij werkt één keer en is een week geldig. Wie een bedrijfsaccount heeft, kan daar meteen mee inloggen.": "{0} Give everyone their own link. It works once and is valid for a week. Anyone with a company account can log in with that right away.",
+ "Alle links als bestand": "All links as a file",
+ "Veel mensen tegelijk toevoegen": "Add many people at once"
+}

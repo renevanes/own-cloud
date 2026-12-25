@@ -1,0 +1,21 @@
+{
+ "Speler": "Player",
+ "Speler openen": "Open player",
+ "Afspelen": "Play",
+ "Speler sluiten": "Close player",
+ "Hoofdstukken": "Chapters",
+ "Zender": "Station",
+ "Over deze aflevering": "About this episode",
+ "Plek": "Position",
+ "{0} seconden terug": "{0} seconds back",
+ "{0} seconden vooruit": "{0} seconds forward",
+ "Na deze aflevering": "After this episode",
+ "Deel {0}": "Part {0}",
+ "Kleiner maken": "Minimise",
+ "Slaapstand": "Sleep timer",
+ "Reclame overgeslagen.": "Ad skipped.",
+ "Afspelen lukt nu niet. Probeer het later nog eens.": "Playback isn't working right now. Try again later.",
+ "Er is geen verbinding. Je kunt verder luisteren zodra die er weer is.": "There is no connection. You can continue listening once it is back.",
+ "Het stopt na deze aflevering.": "It stops after this episode.",
+ "Het stopt over {0} minuten.": "It stops in {0} minutes."
+}
