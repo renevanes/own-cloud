@@ -72,8 +72,14 @@ public final class OnPhoneActivity extends Scherm {
         web = Assets.webView(this);
         web.setWebViewClient(new Client());
         web.addJavascriptInterface(new Bridge(), "EigenDevice");
-        web.loadUrl(Assets.ORIGIN + "/telefoon.html" + validHash(getIntent().getStringExtra(EXTRA_HASH)));
+        open(validHash(getIntent().getStringExtra(EXTRA_HASH)));
         OnPhoneJob.ensure(this);
+    }
+
+    /** Het adres staat vast vóór het laden: de pagina kan de brug al aanroepen voordat onPageStarted langs is, en dan bleef het scherm leeg. */
+    private void open(String hash) {
+        currentUrl = Assets.ORIGIN + "/telefoon.html" + hash;
+        web.loadUrl(currentUrl);
     }
 
     @Override
@@ -81,7 +87,7 @@ public final class OnPhoneActivity extends Scherm {
         super.onNewIntent(i);
         setIntent(i);
         String h = validHash(i.getStringExtra(EXTRA_HASH));
-        if (!h.isEmpty()) web.loadUrl(Assets.ORIGIN + "/telefoon.html" + h);
+        if (!h.isEmpty()) open(h);
     }
 
     @Override
