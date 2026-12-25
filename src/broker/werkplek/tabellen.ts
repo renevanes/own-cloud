@@ -20,6 +20,7 @@ export function werkplekTabellen(db: Db) {
     CREATE INDEX IF NOT EXISTS ticket_notities_ticket ON ticket_notities(ticket_id);
     CREATE TABLE IF NOT EXISTS vaste_antwoorden (
       id TEXT PRIMARY KEY, titel TEXT NOT NULL, tekst TEXT NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS functiegebruik (maand TEXT NOT NULL, functie TEXT NOT NULL, mensen INTEGER NOT NULL, clouds INTEGER NOT NULL, PRIMARY KEY (maand, functie));
     CREATE TABLE IF NOT EXISTS openbare_berichten (announcement_id TEXT PRIMARY KEY REFERENCES announcements(id));
   `);
 }

@@ -102,6 +102,7 @@ export const MENU = {
     { doe: "hulpvraag", naam: "Vraag je aanbieder", sub: "Stel een vraag of lees het antwoord", icoon: "schrijf", als: ["app", "klant"] },
     { doe: "nieuws", naam: "Wat is er nieuw", icoon: "ster", als: ["app"] },
     { sec: "fouten", naam: "Foutlogboek", sub: "Wanneer de app vastliep", icoon: "fout" },
+    { sec: "cijfers", naam: "Meehelpen", sub: "Kies of er geteld wordt wat je gebruikt", icoon: "gezond" },
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },
   ] },
   mailkeuzes: { naam: "Instellingen van Mail", tab: "mail", regels: [
