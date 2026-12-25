@@ -94,5 +94,7 @@
   "In Bestanden, bij Administratie": "In Files, under Administratie",
   "In dit kwartaal staan geen facturen.": "There are no invoices in this quarter.",
   "{0} aan klanten, {1} van leveranciers": "{0} to clients, {1} from suppliers",
-  "Kwartaal {0} van {1}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.": "Quarter {0} of {1}. Anyone with this link can see your invoices. Only give it to your accountant."
+  "Kwartaal {0} van {1}. Wie deze link heeft, kan je facturen zien. Geef hem alleen aan je boekhouder.": "Quarter {0} of {1}. Anyone with this link can see your invoices. Only give it to your accountant.",
+  "Je jaar": "Your year",
+  "Omzet, kosten en wat elke klant opleverde": "Revenue, costs and what each client brought in"
 }

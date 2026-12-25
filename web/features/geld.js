@@ -1,4 +1,5 @@
 import { createBoekhouden } from "./boekhouden.js";
+import { createGeldJaar } from "./geldjaar.js";
 import { icoon } from "/shared/iconen.js";
 import { euro } from "/shared/werkgetallen.js";
 import { dagTekst, dagVan } from "./taken.js";
@@ -12,6 +13,7 @@ const munt = (c, m) => (m === "EUR" ? euro(c) : (c / 100).toLocaleString("nl-NL"
 export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel }) {
   const $ = (s, el = document) => el.querySelector(s);
   const boek = createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, probeer });
+  const jaar = createGeldJaar({ api, esc, rij, venster, dlg, ga, teken, probeer, titel, vandaag });
   const mijn = { blad: 0, k: null, btw: null, betalen: [], bank: null, uit: new Set() };
   const pager = (totaal, n) => { const bladen = Math.max(1, Math.ceil(totaal / n)); mijn.blad = Math.min(mijn.blad, bladen - 1); return bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-gblad="-1" ${mijn.blad ? "" : "disabled"}>Vorige</button><span class="muted">${mijn.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-gblad="1" ${mijn.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""; };
   const facturen = (n) => (n === 1 ? "Eén factuur" : `${n} facturen`);
@@ -22,7 +24,7 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
       ${rij('data-gdoe="betalen"', "Te betalen", g.betalen.aantal ? [facturen(g.betalen.aantal), g.betalen.laat ? laat(g.betalen.laat) : ""].filter(Boolean).join(", ") : "Niets te betalen", g.betalen.aantal ? euro(g.betalen.bedrag) : "", "betaal")}
       ${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
       ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}
-      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}${pakket}</ul>`;
+      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}${rij('data-gdoe="jaar"', "Je jaar", "Omzet, kosten en wat elke klant opleverde", "", "agenda")}${pakket}</ul>`;
   }
 
   // ───────── Te betalen ─────────
@@ -107,7 +109,7 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
   }
 
   const DOE = {
-    boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
+    boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), jaar: () => ga("jaar"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
     gedaan: async () => { await zetGedaan(true); zeg("Genoteerd.", () => zetGedaan(false)); await teken(); }, nietgedaan: async () => { await zetGedaan(false); await teken(); },
     lees: () => { const i = $("#bankBestand"); i.onchange = () => { const f = i.files[0]; if (f) probeer(() => lees(f)); }; i.click(); },
     hoe: () => venster(`<h3>Een afschrift van je bank</h3><p>Log op een computer in bij je bank en zoek naar downloaden of exporteren. Kies als soort bestand CAMT.053 (xml) of MT940. Kies een periode, bijvoorbeeld de vorige maand.</p><p class="muted">Lees gerust een periode in die je al had; niets komt dubbel. Je bank krijgt geen toegang tot je cloud, en andersom ook niet.</p>`),
@@ -115,10 +117,11 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
     allesover: () => { const ids = mijn.bank.items.map((r) => r.id); return sla(ids, ids.length === 1 ? "Eén betaling overgeslagen." : `${ids.length} betalingen overgeslagen.`); },
   };
   return {
-    overzicht, scherm: (welk) => ({ betalen, btw, bank })[welk](), begin: () => { mijn.blad = 0; mijn.k = null; },
+    overzicht, scherm: (welk) => ({ betalen, btw, bank, jaar: jaar.scherm })[welk](), begin: () => { mijn.blad = 0; mijn.k = null; jaar.begin(); },
     /** Een vinkje aan of uit; pas met de knop onderaan gebeurt er iets. */
     vinkje(el) { const id = el.dataset.gkies; if (!id) return false; if (mijn.uit.has(id)) mijn.uit.delete(id); else mijn.uit.add(id); teken(); return true; },
     tik(d) {
+      if (jaar.tik(d)) return true;
       if (d.gdoe) probeer(() => DOE[d.gdoe]()); else if (d.betaal) betaalVenster(d.betaal); else if (d.bank) probeer(() => bankVenster(d.bank)); else if (d.gblad) { mijn.blad += Number(d.gblad); teken(); }
       else if (d.gkw) { const n = mijn.k.jaar * 4 + mijn.k.kwartaal - 1 + Number(d.gkw); mijn.k = { jaar: Math.floor(n / 4), kwartaal: (n % 4) + 1 }; teken(); } else return false;
       return true;
