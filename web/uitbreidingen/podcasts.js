@@ -2,9 +2,13 @@ import { icoon } from "/shared/iconen.js";
 import { chips, deelScherm, keus, leeg, smal, vink } from "/shared/deelscherm.js";
 import { beeldVak, speler } from "/shared/speler.js";
 import { bytes } from "/shared/weergave.js";
-import * as bewaard from "./podcasts/bewaard.js";
+import { bewaarplek } from "/shared/bewaren.js";
 
 export const onderdeel = { maak: createPodcasts, stijl: true };
+const bewaard = bewaarplek("podcasts", { haal: (a) => `/api/podcasts/aflevering/${a.id}/geluid`, stand: (id) => `/api/podcasts/aflevering/${id}/stand`, soort: "audio/mpeg" });
+/** Het adres om een bewaarde aflevering te spelen, of null. */
+let vorige;
+const geluid = async (id) => { const b = await bewaard.bestand(id); if (!b) return null; if (vorige) URL.revokeObjectURL(vorige); return (vorige = URL.createObjectURL(b)); };
 const DELEN = [["", "Luisteren"], ["volgen", "Volgend"], ["ontdekken", "Zoeken"], ["bewaard", "Bewaard"]];
 
 /** Podcasts (src/luisteren/podcasts.ts). Elk scherm heeft een eigen adres: #deel/podcasts/p12 is een podcast, a34 een aflevering. */
@@ -89,7 +93,7 @@ export function createPodcasts(kit) {
   // ───────── Spelen ─────────
   /** Zet een aflevering klaar voor de speler. Staat hij op dit toestel, dan speelt die. */
   async function stuk(a) {
-    const hier = await bewaard.geluid(a.id);
+    const hier = await geluid(a.id);
     return {
       sleutel: sleutel(a.id), titel: a.titel, sub: a.podcast, beeld: a.beeld, url: hier ?? a.url, reserve: hier ? undefined : `/api/podcasts/aflevering/${a.id}/geluid`, link: `deel/podcasts/a${a.id}`,
       plek: a.klaar ? 0 : a.plek, duur: a.duur, over: a.over ?? [], hoofdstukken: a.hoofdstukken ?? [], snelheid: a.snelheid ?? 1,

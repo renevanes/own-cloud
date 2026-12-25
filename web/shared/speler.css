@@ -21,7 +21,6 @@
 .speler-knoppen .ghost { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; flex-direction: column; gap: 0; } .speler-knoppen small { font-size: 11px; line-height: 1; color: var(--muted); } .spiegel { transform: scaleX(-1); }
 .speler-extra { width: 100%; display: flex; flex-wrap: wrap; gap: 10px; } .speler-extra > label { flex: 1; min-width: 130px; } .speler-extra select { width: 100%; }
 .speler-hoofd { width: 100%; } .speler-hoofd summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; } .speler-hoofd ul { max-height: 30dvh; overflow: auto; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 901px) { .speelt.ai-zweef #aiZweef { bottom: 96px; } }
 @media (max-width: 900px) {
   #spelerBalk { order: 9; flex: none; margin: 0; border-width: 1px 0 0; border-radius: 0; }

@@ -1,13 +1,14 @@
 import { icoon } from "/shared/iconen.js";
 import { chips, deelScherm, leeg } from "/shared/deelscherm.js";
 import { beeldVak } from "/shared/speler.js";
+import { voorlezer } from "/shared/voorlezen.js";
 
 export const onderdeel = { maak: createNieuws, stijl: true };
 const DELEN = [["", "Nieuws"], ["bewaard", "Bewaard"], ["bronnen", "Bronnen"]];
 
 /** Nieuws (src/luisteren/nieuws.ts). Adressen: #deel/nieuws/n12 is een bericht. */
 export function createNieuws(kit) {
-  const { root, api, esc, melding } = kit, ds = deelScherm(kit, { id: "nieuws", titel: "Nieuws", delen: DELEN }), { $, vak, dlg, ga } = ds;
+  const { root, api, esc, melding } = kit, ds = deelScherm(kit, { id: "nieuws", titel: "Nieuws", delen: DELEN }), { $, vak, dlg, ga } = ds, stem = voorlezer();
   const st = { sub: "", bron: 0, alles: false, q: "", items: [], totaal: 0, bronnen: [], bekend: [], deze: null, zichtbaar: false };
   let beurt = 0, wacht, gehaald = 0;
   const zet = (url, method, body) => api(`/api/nieuws${url}`, { method, body });
@@ -42,13 +43,15 @@ export function createNieuws(kit) {
       <ul class="file-list">${b.deze.join("")}</ul>${b.knoppen}<div class="row-actions nieuws-onder"><button type="button" class="ghost" data-doe="opml">Lijst overnemen</button>${r.bronnen.length ? '<a class="btn ghost" href="/api/nieuws/opml" download="nieuws.opml">Lijst downloaden</a>' : ""}</div>`;
   }
   const tekstVan = (b) => b.tekst.map((x) => (x.s === "h" ? `<h3>${esc(x.t)}</h3>` : `<p>${esc(x.t)}</p>`)).join("") || '<p class="muted">De site geeft hier alleen de titel.</p>';
+  /** Engels of Nederlands? De gewone woordjes verraden het. */
+  const taalVan = (b) => { const t = ` ${b.titel} ${b.tekst.map((x) => x.t).join(" ")} `.toLowerCase(), n = (r) => (t.match(r) ?? []).length; return n(/ (?:the|and|of|is|was|with) /g) > n(/ (?:de|het|een|en|van|met) /g) ? "en" : "nl"; };
   const plek = () => st.items.findIndex((x) => x.id === st.deze?.id);
   async function bericht(id) {
     let b = await api(`/api/nieuws/${id}`);
     if (!b.gelezen) { b = await zet(`/${id}`, "PATCH", { gelezen: true }); const x = st.items.find((y) => y.id === b.id); if (x) x.gelezen = true; }
     st.deze = b; const i = plek();
     return `<article class="nieuws-bericht"><h2>${esc(b.titel)}</h2><p class="muted">${esc([b.bron, b.maker, wanneer(b.datum)].filter(Boolean).join(" · "))}</p>
-      <div class="row-actions pod-acties"><button type="button" class="ghost" data-doe="bewaar" aria-pressed="${b.bewaard}">${icoon(b.bewaard ? "vink" : "bewaar")}${b.bewaard ? "Bewaard" : "Bewaren"}</button>${b.link && !b.heel ? `<button type="button" class="ghost" data-doe="heel">${icoon("tekst")}Hele artikel</button>` : ""}${b.link ? `<a class="btn ghost" href="${esc(b.link)}" target="_blank" rel="noreferrer noopener">${icoon("extern")}Op de site</a>` : ""}</div>
+      <div class="row-actions pod-acties"><button type="button" class="ghost" data-doe="bewaar" aria-pressed="${b.bewaard}">${icoon(b.bewaard ? "vink" : "bewaar")}${b.bewaard ? "Bewaard" : "Bewaren"}</button>${b.link && !b.heel ? `<button type="button" class="ghost" data-doe="heel">${icoon("tekst")}Hele artikel</button>` : ""}${stem.kan ? `<button type="button" class="ghost" data-doe="voor">${icoon("voorlezen")}Voorlezen</button>` : ""}${b.link ? `<a class="btn ghost" href="${esc(b.link)}" target="_blank" rel="noreferrer noopener">${icoon("extern")}Op de site</a>` : ""}</div>
       ${b.beeld ? `<img class="nieuws-beeld" src="${esc(b.beeld)}" alt="" referrerpolicy="no-referrer">` : ""}<div class="nieuws-tekst">${tekstVan(b)}</div></article>
       ${st.items.length > 1 && i >= 0 ? `<div class="files-pager"><button type="button" class="ghost" data-naar="${st.items[i - 1]?.id ?? ""}" ${i > 0 ? "" : "disabled"}>Vorige</button><button type="button" class="ghost" data-naar="${st.items[i + 1]?.id ?? ""}" ${i < st.items.length - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
   }
@@ -75,6 +78,13 @@ export function createNieuws(kit) {
     alles: () => { st.alles = !st.alles; ds.blad = 0; return teken(); },
     gelezen: async () => { const r = await zet("/gelezen", "POST", { tot: Date.now(), ...(st.bron ? { bron: st.bron } : {}) }); ds.blad = 0; await teken(); melding(r.aantal === 1 ? "1 bericht gelezen." : `${r.aantal} berichten gelezen.`, async () => { await zet("/ongelezen", "POST", { op: r.op }); await teken(); }); },
     bewaar: async () => { await zet(`/${st.deze.id}`, "PATCH", { bewaard: !st.deze.bewaard }); await teken(); },
+    /** De titel en dan de tekst. Nog een keer tikken pauzeert. */
+    voor: () => {
+      if (st.leest === st.deze.id && stem.bezig()) return stem.leest() ? stem.pauze() : stem.speel();
+      const b = st.deze, los = (t) => t.match(/[^.!?]+[.!?]*["”']?\s*/g) ?? [t], knop = (n) => { const k = $('[data-doe="voor"]'); if (k && st.deze?.id === b.id) k.innerHTML = `${icoon(n ? "pauze" : "voorlezen")}${n ? "Pauzeren" : "Voorlezen"}`; }, weg = () => { st.leest = 0; knop(false); };
+      st.leest = b.id;
+      return stem.start({ zinnen: [b.titel, ...b.tekst.flatMap((x) => los(x.t))].filter((t) => /[\p{L}\p{N}]/u.test(t)).map((t) => ({ t: t.trim().slice(0, 3000) })), taal: taalVan(b), titel: b.titel, sub: b.bron, bij: (_, leest) => knop(leest), klaar: weg, gestopt: weg, fout: (t) => { weg(); melding(t); } });
+    },
     heel: async () => { await zet(`/${st.deze.id}/heel`, "POST"); await teken(); },
     opml: async () => { const f = await ds.kiesBestand(".opml,.xml,text/xml,text/x-opml"), r = await zet("/opml", "POST", { opml: await f.text() }); melding(r.nieuw ? `${r.nieuw} sites erbij. Het nieuws komt er zo aan.` : "Je volgt deze sites al."); await teken(); },
   };
@@ -98,9 +108,9 @@ export function createNieuws(kit) {
   return {
     async show(sub = "") {
       const lijst = !/^n\d/.test(sub ?? ""); if (sub !== st.sub) { if (lijst && !/^n\d/.test(st.sub)) ds.blad = 0; if (lijst) st.q = ""; vak.innerHTML = ""; root.closest(".tab, section")?.scrollTo?.(0, 0); }
-      st.sub = sub ?? ""; st.zichtbaar = true; await teken();
+      if (st.leest && sub !== `n${st.leest}`) stem.stop(); st.sub = sub ?? ""; st.zichtbaar = true; await teken();
     },
-    leave() { st.zichtbaar = false; },
+    leave() { st.zichtbaar = false; if (st.leest) stem.stop(); },
     /** De knop Verversen kijkt ook bij de sites zelf. Een open bericht blijft staan. */
     async ververs() { await haalNieuw(); if (!dlg.open && !/^n\d/.test(st.sub)) await teken(); },
   };

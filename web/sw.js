@@ -150,7 +150,7 @@ async function read(request, event) {
     const file = await keptResponse(request, c); if (file) return file;
     if (allowed(path, c)) {
       const cached = await (await caches.open(PRIVATE + c.identity)).match(request);
-      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "podcasts")) ? KEEP_AGE : MAX_AGE)) {
+      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "podcasts") || await caches.has(PRIVATE + "ereader")) ? KEEP_AGE : MAX_AGE)) {
         const headers = new Headers(cached.headers); headers.set("X-Eigen-Offline", "true"); return new Response(cached.body, { headers, status: cached.status });
       }
     }
