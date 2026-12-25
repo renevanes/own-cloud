@@ -1,0 +1,20 @@
+{
+ "Je servers worden nog bijgewerkt. Apps toevoegen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can add apps once all data servers run the latest version.",
+ "Apps": "Apps",
+ "Apps van anderen": "Apps made by others",
+ "Wat mensen in deze cloud mogen toevoegen.": "What people in this cloud may add.",
+ "Niets": "Nothing",
+ "Alleen uit de lijst": "Only from the list",
+ "Ook van een eigen adres": "Also from an address of their own",
+ "Op dit adres staat geen app": "There is no app at this address",
+ "Een id dat begint met eu.eigencloud. is van Eigen Cloud zelf": "An id that starts with eu.eigencloud. belongs to Eigen Cloud itself",
+ "Deze app bestaat niet meer": "This app no longer exists",
+ "Deze app hoort bij Eigen Cloud en staat altijd in de lijst": "This app is part of Eigen Cloud and is always on the list",
+ "Apps staan uit in deze cloud": "Apps are turned off in this cloud",
+ "Je hebt al een app met dit id, van een andere plek. Verwijder die eerst.": "You already have an app with this id, from another place. Remove that one first.",
+ "Je kunt hooguit 50 apps hebben": "You can have at most 50 apps",
+ "Deze app vraagt dat recht niet": "This app doesn't ask for that right",
+ "Deze sleutel hoort niet bij dit adres": "This key doesn't belong to this address",
+ "Vul bij deze app eerst de sleutel in": "Enter this app's key first",
+ "Deze app staat niet in de lijst. De eigenaar van de cloud kan hem erin zetten.": "This app isn't on the list. The owner of the cloud can add it."
+}

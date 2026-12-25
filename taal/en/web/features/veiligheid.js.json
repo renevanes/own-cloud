@@ -34,5 +34,7 @@
  "Telefoon mag niet meer goedkeuren": "Phone may no longer approve",
  "Inloggen geweigerd op je telefoon": "Sign-in declined on your phone",
  "Sleutel van een aanbieder ingevuld": "Provider key entered",
- "Sleutel van een aanbieder weggehaald": "Provider key removed"
+ "Sleutel van een aanbieder weggehaald": "Provider key removed",
+ "Sleutel voor een programma gemaakt": "Key for a program created",
+ "Sleutel ingetrokken": "Key revoked"
 }

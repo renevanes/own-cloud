@@ -11,6 +11,8 @@ import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
 import { stopEen } from "../sharing.js";
 import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
+import { sleutelsVan } from "../platform/sleutels.js";
+import { haalWeg, rechtenVan, vanMij } from "../apps/index.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
@@ -31,6 +33,9 @@ export function overzicht(nu = Date.now()) {
     delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
       .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
     links, linksAan: linksOn(),
+    // Programma's met een sleutel: van wie, hoe hij heet en waar hij bij mag. Een verlopen sleutel doet niets meer.
+    sleutels: listUsers().flatMap((u) => sleutelsVan(u.id, nu).filter((s) => s.werkt).map((s) => ({ id: s.id, van: u.name, naam: s.naam, rechten: s.rechten, tot: s.verloopt }))),
+    apps: listUsers().flatMap((u) => vanMij(u.id).map((r) => ({ id: r.id, van: u.name, naam: r.naam_id, rechten: rechtenVan(r) }))),
   };
 }
 
@@ -63,6 +68,8 @@ export function toegangRoutes(app: FastifyInstance) {
     let van: number | undefined, detail = soort;
     if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; } }
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
+    else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }
+    else if (soort === "sleutels") van = db.prepare("DELETE FROM koppelsleutels WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
     if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });
     schrijf(me, { soort: "ingetrokken", over: van, detail });
