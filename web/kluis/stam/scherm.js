@@ -38,14 +38,14 @@ function maak(k) {
   function overzicht() {
     const alle = stam(k, lijst).sort(lijst === "identiteit" ? opDatum : lijst === "reis" ? (a, b) => (b.velden.van ?? "").localeCompare(a.velden.van ?? "") : opNaam), letOp = verlopend(stam(k));
     const per = matchMedia("(max-width: 900px)").matches ? Math.min(12, Math.max(4, Math.floor((innerHeight - 300) / 58))) : 50, bladen = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, bladen - 1);
-    main.innerHTML = `${kop("Stamgegevens", knop("tools", "ophalen", "Overzetten uit René Tools"))}${letOp.length ? `<button type="button" class="bezig let-op" id="letop">${icoon("let-op")}<span>${letOp.length === 1 ? `${esc(naam(letOp[0]))}: ${esc(klein(letOp[0]).toLowerCase())}` : `${letOp.length} documenten verlopen binnenkort of zijn verlopen`}</span></button>` : ""}
+    main.innerHTML = `${kop("Stamgegevens")}${letOp.length ? `<button type="button" class="bezig let-op" id="letop">${icoon("let-op")}<span>${letOp.length === 1 ? `${esc(naam(letOp[0]))}: ${esc(klein(letOp[0]).toLowerCase())}` : `${letOp.length} documenten verlopen binnenkort of zijn verlopen`}</span></button>` : ""}
       ${chips(LIJSTEN, lijst, "Soort")}<ul class="lijst">${alle.slice(blad * per, (blad + 1) * per).map(regel).join("") || leeg({ persoon: "Zet hier eerst jezelf neer. Met een foto van je paspoort of ID-kaart is het zo gebeurd.", identiteit: "Nog geen documenten. Maak een foto van je paspoort, ID-kaart of rijbewijs.", adres: "Nog geen adressen.", organisatie: "Nog geen organisaties, zoals een school of huisarts.", reis: "Nog geen reizen." }[lijst], SOORTEN[lijst].icoon)}</ul>
       ${bladen > 1 ? `<div class="bladen"><button type="button" id="vorige" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" id="volgende" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}
       <div class="onder"><button type="button" id="nieuw">${icoon("plus")}Toevoegen</button><button type="button" class="primary" id="lees">${icoon("camera")}Foto lezen</button></div>`;
     klik((c) => { lijst = c; blad = 0; overzicht(); }); $("#terug").onclick = () => k.naar("");
     if ($("#letop")) $("#letop").onclick = () => { if (letOp.length === 1) return naar(letOp[0].id); lijst = "identiteit"; blad = 0; overzicht(); };
     if (bladen > 1) { $("#vorige").onclick = () => { blad--; overzicht(); }; $("#volgende").onclick = () => { blad++; overzicht(); }; }
-    $("#tools").onclick = () => naar("tools"); $("#nieuw").onclick = () => naar(`nieuw/${lijst}`); $("#lees").onclick = () => naar("lees");
+    $("#nieuw").onclick = () => naar(`nieuw/${lijst}`); $("#lees").onclick = () => naar("lees");
   }
 
   /** Eén gegeven bekijken. Tikken op een regel kopieert de waarde. */
@@ -131,6 +131,7 @@ function maak(k) {
     scan?.stop(); scan = null; const [a, b, c] = pad;
     if (!a) return overzicht();
     if (a === "lees") { scan = lezen(k, { persoonId: b, kop, naam, terug: () => naar(b ?? ""), klaar: (id) => { seintjes(k); history.replaceState(null, "", `#stamgegevens/${id}`); toon([id]); } }); return; }
+    // Nog zonder knop: René Tools kan het bestand nog niet maken.
     if (a === "tools") { scan = overzetten(k, { kop, terug: () => naar(), klaar: () => { seintjes(k); naar(); } }); return; }
     if (a === "nieuw" && Object.hasOwn(SOORTEN, b ?? "")) return bewerk(null, b, c);
     const i = k.item(a); if (!i || i.soort !== "stam" || !SOORTEN[i.type].bladen.length) return overzicht();

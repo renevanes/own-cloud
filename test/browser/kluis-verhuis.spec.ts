@@ -11,7 +11,7 @@ test("stamgegevens uit René Tools: bekijken, overzetten, natellen, en een tweed
   const { maakVerhuis } = await import(pathToFileURL(`${process.cwd()}/web/kluis/overzetten/bestand.js`).href), buffer = Buffer.from(await maakVerhuis(verhuisInhoud(), FOTO, "ABCDEFGH", 200_000));
   const past = async (wat: string) => expect(await page.evaluate(() => [document.documentElement.scrollHeight / innerHeight, document.documentElement.scrollWidth / innerWidth].map((x) => Math.round(x * 100) / 100)), wat).toEqual([1, 1]);
   const kies = async (code: string) => { const w = page.waitForEvent("filechooser"); await page.locator("#kies").click(); await (await w).setFiles({ name: "stamgegevens.eigencloud", mimeType: "application/octet-stream", buffer }); await page.locator("[name=code]").fill(code); await page.getByRole("button", { name: "Bekijken" }).click(); };
-  await kluisMaken(page, auth, "#stamgegevens"); await page.locator("#tools").click(); await past("begin");
+  await kluisMaken(page, auth, "#stamgegevens/tools"); await page.locator("#kies").waitFor(); await past("begin");
   await kies("FOUTFOUT"); await expect(page.locator("form .fout")).toContainText("code klopt niet"); await kies("abcd-efgh");
   await expect(page.locator("h1")).toHaveText("Dit zit erin"); await expect(page.locator(".telling")).toContainText("Mensen"); await expect(page.locator("summary")).toContainText("1 gegeven klopt niet"); await past("vooraf");
   await page.getByRole("button", { name: "Overzetten", exact: true }).click(); await expect(page.locator("h1")).toHaveText("Alles is over", { timeout: 20_000 }); await expect(page.locator(".telling")).toContainText("2/2"); await past("uitslag");
