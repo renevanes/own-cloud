@@ -48,7 +48,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/albums/:id/links": vast("link-bij", "album"), "DELETE /api/albums/:id/links/:link": vast("link-weg", "album"),
   "POST /api/boeken": vast("link-bij", "boeken"), "DELETE /api/boeken/:id": vast("link-weg", "boeken"),
   "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
-  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"),
+  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
   "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
 };
 

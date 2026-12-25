@@ -15,7 +15,7 @@ const { childByName, addFile, uploadDir, getFile, purgeTrash } = await import(".
 const { deleteUserData } = await import("../src/users.js");
 const { maakUbl } = await import("../src/facturen/ubl.js");
 const { PROEF } = await import("../src/facturen/opmaak.js");
-const { vindBron } = await import("../src/zoeken.js");
+const { zoekIn } = await import("../src/zoeken.js");
 const crypto = await import("node:crypto");
 
 let app: Awaited<ReturnType<typeof buildApp>>, eigenaar = "", lid = "", lidId = 0, teller = 0;
@@ -124,7 +124,7 @@ test("iedereen ziet alleen zijn eigen facturen; een ander kijkt pas in zijn mail
   mail([["Factuur 1.pdf", tekst()]], { wie: lidId }); assert.equal((await lijst("nieuw", lid)).items.length, 0);
   await doe("PUT", "/api/inkoop/keuzes", { mail: true }, lid); const r = (await lijst("nieuw", lid)).items[0]; assert.equal((await lijst()).items.length, 0);
   for (const [m, u, b] of [["GET", ""], ["PATCH", "", {}], ["POST", "/goed", {}], ["POST", "/geen", {}], ["POST", "/terug", {}], ["DELETE", ""], ["GET", "/document/x.pdf"]] as const) await fout(404, m, `/api/inkoop/${r.id}${u}`, b);
-  for (const [token, n] of [[lid, 1], [eigenaar, 0]] as const) assert.equal(vindBron("inkoop")!.zoek(token === lid ? lidId : 1, ["energie", "00123"], 5, 0).totaal, n);
+  for (const [token, n] of [[lid, 1], [eigenaar, 0]] as const) assert.equal(zoekIn("inkoop", token === lid ? lidId : 1, ["energie", "00123"], 5).totaal, n);
   await doe("POST", `/api/inkoop/${r.id}/goed`, {}, lid); db.transaction(() => deleteUserData(lidId))(); for (const t of ["inkoop", "inkoop_gezien", "leveranciers", "bewaard", "inkoop_leer"]) assert.equal(db.prepare(`SELECT COUNT(*) FROM ${t} WHERE user_id = ?`).pluck().get(lidId), 0, t);
 });
 

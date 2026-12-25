@@ -117,7 +117,7 @@ function dubbelen(me: number, r: Pick<Rij, "id" | "leverancier" | "leverancier_i
 const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(INKOOP_FEATURE) || bestandenDicht();
 const dagVan = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const binnen = (me: number) => { const a = childByName(me, null, "Administratie"), b = a?.is_folder ? childByName(me, a.id, "Binnen") : undefined; return b?.is_folder ? b.id : null; };
-const LEESBAAR = `(${["pdf", "xml", "jpg", "jpeg", "png"].map((x) => `lower(f.name) LIKE '%.${x}'`).join(" OR ")})`;
+const LEESBAAR = "substr(lower(f.name),-4)IN('.pdf','.xml','.jpg','jpeg','.png')";
 /** In de map Binnen, nog niet gezien. `klaar`: de tekst is gelezen, of dat gaat bij dit soort bestand niet. */
 const inBinnen = (me: number, map: number) => db.prepare(`SELECT f.*, t.text, (t.status IN ('done','leeg','failed') AND t.sha256 = f.sha256) OR lower(f.name) NOT LIKE '%.pdf' AS klaar FROM files f LEFT JOIN file_text t ON t.file_id = f.id
   WHERE f.user_id = ? AND f.parent_id = ? AND f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND ${LEESBAAR} AND NOT EXISTS (SELECT 1 FROM inkoop_gezien g WHERE g.soort = 'bestand' AND g.ding = f.id) ORDER BY f.id LIMIT 50`).all(me, map) as (FileRow & { text: string | null; klaar: number })[];

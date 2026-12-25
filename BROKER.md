@@ -857,6 +857,19 @@ Het plan voor dienstverleners staat in DIENSTVERLENERS.md; de code in `src/broke
 - **Hulpvragen**: toewijzen, voorrang, notities voor collega's, vaste antwoorden, en het oordeel van de klant via een ondertekende link.
 - **Storingspagina** (`GET /storingen`): uit tot je hem aanzet; toont alleen berichten die je zelf openbaar plaatst.
 
+### Wederverkopers
+
+Een wederverkoper biedt Eigen Cloud onder zijn eigen naam aan zijn klanten aan (`src/broker/wederverkoop`). De Dienst levert, factureert en
+blijft de contractpartij; dat staat ook op de uitnodigingspagina.
+
+- **Toegang**: zijn medewerkers hebben de rol `wederverkoper` met alleen het recht `eigen`. Elke gewone beheerroute weigert hen; hun eigen
+  routes staan onder `/v1/admin/eigen/…` en zoeken alleen binnen hun klanten. `test/dienst-wederverkoop.test.ts` loopt alle routes na.
+- **Klanten**: wie bestelt met een code van een wederverkoper hoort vanzelf bij hem. Je kunt een klant ook met de hand koppelen.
+- **Vragen** gaan eerst naar hem (uit te zetten); hij kan ze doorzetten. De Dienst ziet alle vragen.
+- **Aandeel**: een percentage van wat klanten betalen, excl. btw, min wat terugging. Een ander percentage geldt vanaf de volgende maand. De
+  Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
+- Een wederverkoper ziet e-mailadressen van klanten. Sluit dus een verwerkersovereenkomst met hem en noem hem in je privacyverklaring.
+
 ### Rollen
 
 | Rol | Mag |

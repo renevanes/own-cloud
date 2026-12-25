@@ -27,6 +27,8 @@ const selections = {
   scannedText: "SELECT t.file_id,t.text FROM file_text t WHERE t.user_id=? AND t.status='done'",
   attachmentText: "SELECT t.id AS attachment_id,t.text FROM bijlage_tekst t WHERE t.user_id=? AND t.text <> ''",
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
+  addressBooks: "SELECT id,name,gemaakt FROM adresboeken WHERE user_id=?",
+  addressBookContacts: "SELECT cb.* FROM contact_boek cb JOIN adresboeken b ON b.id=cb.boek_id WHERE b.user_id=?",
   drafts: "SELECT id,mail,updated FROM mail_drafts WHERE user_id=?",
   outbox: "SELECT * FROM mail_outbox WHERE user_id=?",
   deliveries: "SELECT d.* FROM mail_delivery d JOIN mail_outbox o ON o.id=d.outbox_id WHERE o.user_id=?",

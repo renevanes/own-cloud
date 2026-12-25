@@ -30,5 +30,7 @@
  "Dit toestel bestaat niet": "This device does not exist",
  "Stel eerst een authenticator-app in of koppel een ander toestel, anders kun je niet meer inloggen": "First set up an authenticator app or link another device, otherwise you can no longer sign in",
  "Je bent medewerker bij {0}": "You are a staff member at {0}",
- "De eigenaar": "The owner"
+ "De eigenaar": "The owner",
+ "Wederverkoper": "Reseller",
+ "Deze medewerker hoort bij een wederverkoper. Verwijder hem daar eerst.": "This staff member belongs to a reseller. Remove them there first."
 }

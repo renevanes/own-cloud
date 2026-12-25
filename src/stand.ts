@@ -14,7 +14,7 @@ import { db } from "./db.js";
  * Nieuw onderdeel: zet de tabel in TABELLEN en in web/features/verversen.js hoe het scherm ververst.
  */
 const EIGENAAR = "{rij}.user_id";
-const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' WHEN 'tasklist' THEN 'taken' WHEN 'note' THEN 'notities' ELSE 'bestanden' END)";
+const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' WHEN 'tasklist' THEN 'taken' WHEN 'note' THEN 'notities' WHEN 'addressbook' THEN 'contacten' ELSE 'bestanden' END)";
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
@@ -28,12 +28,12 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
   ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR],
-  ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["meldingen", "'meldingen'", EIGENAAR],
+  ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
 const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "werk"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
-const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note" };
+const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 
 const start = crypto.randomBytes(6).toString("base64url");
 const standen = new Map<string, number>();
