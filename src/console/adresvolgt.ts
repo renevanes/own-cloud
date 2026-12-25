@@ -2,6 +2,7 @@
  * 'adres-volgt': je cloud houdt zijn eigen adres bij, bij deSEC en OVHcloud tegelijk. Het domein van de cloud (mijn.voorbeeld.nl) is
  * daar een eigen, los stukje DNS, en de sleutels in de cloud kunnen alleen dat stukje wijzigen: bij deSEC zelfs alleen de adressen.
  * Er verandert voor niemand iets zolang het domein erboven nog niet naar deze aanbieders wijst.
+ * Met CLOUD_ADRES is het één naam in een apart domein, en verwijst het domein van de cloud daarheen; dat hoeft dan niet te verhuizen.
  *
  * 'dns-vergelijken': geven de oude en de nieuwe DNS van het domein erboven (voorbeeld.nl) op elke regel hetzelfde antwoord? Leest
  * alleen. De logboeken zijn openbaar, dus er staan geen namen of waarden in.
@@ -13,6 +14,7 @@ import { getAdapter } from "../cluster/adapters.js";
 import { desecApi } from "../cluster/adapters/desec.js";
 import { sleep } from "../cluster/adapters/http.js";
 import { OvhDns, type OvhCfg } from "../cluster/adapters/ovh.js";
+import { adresNamen } from "../cluster/adresvolgt.js";
 import { adminProof, saveAdminCopy } from "../cluster/admin.js";
 import type { DnsConfig } from "../cluster/config.js";
 import type { Antwoord } from "./mijncloud.js";
@@ -46,11 +48,22 @@ export const vraagDns: DnsVraag = async (nameserver, naam, type) => {
   }
 };
 
+/** "jansen.adressen.nl" wordt de naam jansen in het domein adressen.nl. */
+export function splitsAdres(adres: string | undefined, domein: string): { naam?: string; zone: string } {
+  if (!adres) return { zone: domein };
+  const m = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.((?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*)$/.exec(adres.trim().toLowerCase());
+  if (!m || m[2] === domein) throw new Error("CLOUD_ADRES hoort een naam in een ander domein te zijn, zoals jansen.voorbeeld.nl");
+  return { naam: m[1], zone: m[2] };
+}
+
 export async function laatAdresVolgen(x: {
   c: AdminConfig; masterKey: string; sleutels: DnsSleutels; vraag: (body: unknown) => Promise<Antwoord>; dns?: DnsVraag;
   log: (s: string) => void; wachtMs: number; maxWachtMs: number;
+  /** Eén naam in een ander domein, bijv. jansen.adressen.nl. Leeg: cloud en mail in het domein van de cloud zelf. */
+  adres?: string;
 }) {
-  const { c, log } = x, domein = c.domain!, stap = (s: string) => log(`✓ ${s}`), dns = x.dns ?? vraagDns;
+  const { naam, zone: domein } = splitsAdres(x.adres, x.c.domain!), namen = adresNamen(naam);
+  const { c, log } = x, stap = (s: string) => log(`✓ ${s}`), dns = x.dns ?? vraagDns;
   if (c.dns.some((d) => !d.alleenAdressen)) throw new Error("Je cloud beheert zijn DNS al op een andere manier; er is niets veranderd");
   const ovh = ovhSleutels(x.sleutels.ovh), desec = new CentralDesec({ token: x.sleutels.desec, url: desecApi() });
 
@@ -68,13 +81,13 @@ export async function laatAdresVolgen(x: {
   await bijOvh.setRecords("_dmarc", "TXT", [DMARC], 3600);
   await bijOvh.voegToe("", "NS", ns.desec.map((n) => `${n}.`), 3600).catch(() => log("! OVHcloud noemt de nameservers van deSEC niet; dat is niet erg"));
 
-  // De cloud krijgt bij deSEC een sleutel die alleen deze vier regels kan wijzigen.
-  const oud = c.dns.find((d) => d.type === "desec" && d.zone === domein)?.token;
+  // De cloud krijgt bij deSEC een sleutel die alleen deze regels kan wijzigen.
+  const oud = c.dns.find((d) => d.type === "desec" && d.zone === domein && d.naam === naam)?.token;
   const werkt = !!oud && (await fetch(`${desecApi()}/domains/${domein}/`, { headers: { authorization: `Token ${oud}` } })).ok;
-  const token = werkt ? oud! : (await desec.scopedToken(domein, "eigen cloud", ["cloud", "mail"].flatMap((subname) => ["A", "AAAA"].map((type) => ({ subname, type }))))).token;
+  const token = werkt ? oud! : (await desec.scopedToken(domein, "eigen cloud", namen.flatMap((subname) => ["A", "AAAA"].map((type) => ({ subname, type }))))).token;
   const nieuw: DnsConfig[] = [
-    { type: "desec", name: "desec", token, zone: domein, alleenAdressen: true },
-    { type: "ovh", name: "ovh", fields: { ...ovh }, zone: domein, alleenAdressen: true },
+    { type: "desec", name: "desec", token, zone: domein, alleenAdressen: true, ...(naam ? { naam } : {}) },
+    { type: "ovh", name: "ovh", fields: { ...ovh }, zone: domein, alleenAdressen: true, ...(naam ? { naam } : {}) },
   ];
   c.dns = nieuw;
   if ((await saveAdminCopy(c)) < c.stores.length) throw new Error("De gegevens van je cloud konden niet in alle opslagplaatsen worden bewaard. Probeer het opnieuw.");
@@ -88,15 +101,16 @@ export async function laatAdresVolgen(x: {
   }
   stap("Je cloud zet zijn adressen nu zelf bij beide aanbieders");
   const wil = JSON.stringify([...a.json.adressen].sort());
-  for (const [naam, servers] of [["deSEC", ns.desec], ["OVHcloud", ns.ovh]] as const) {
+  for (const [aanbieder, servers] of [["deSEC", ns.desec], ["OVHcloud", ns.ovh]] as const) {
     for (;;) {
-      const goed = await Promise.all(servers.flatMap((s) => ["cloud", "mail"].map((sub) => dns(s, `${sub}.${domein}`, "A").then((r) => JSON.stringify(r) === wil, () => false))));
+      const goed = await Promise.all(servers.flatMap((s) => namen.map((sub) => dns(s, `${sub}.${domein}`, "A").then((r) => JSON.stringify(r) === wil, () => false))));
       if (goed.every(Boolean)) break;
-      if (Date.now() > eind) throw new Error(`De nameservers van ${naam} geven nog niet de goede adressen. Probeer het later opnieuw.`);
+      if (Date.now() > eind) throw new Error(`De nameservers van ${aanbieder} geven nog niet de goede adressen. Probeer het later opnieuw.`);
       await sleep(x.wachtMs);
     }
-    stap(`De nameservers van ${naam} geven de goede adressen`);
+    stap(`De nameservers van ${aanbieder} geven de goede adressen`);
   }
+  if (naam) log("○ Laat het adres van je cloud nu met een CNAME naar deze naam verwijzen, als dat nog niet zo is");
 }
 
 /** Namen die vaak bestaan: staat er bij de oude DNS iets wat in de kopie ontbreekt, dan valt dat hiermee op. */

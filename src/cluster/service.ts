@@ -1067,7 +1067,7 @@ export class ClusterService {
     for (const conf of this.cfg.dns) {
       const d = makeDns(conf);
       try {
-        for (const rec of conf.alleenAdressen ? adresRegels(ips) : health.expectedRecords(ips)) {
+        for (const rec of conf.alleenAdressen ? adresRegels(ips, conf.naam) : health.expectedRecords(ips)) {
           const r = await health.mergeApexTxt(rec);
           await d.setRecords(r.sub, r.type, r.values, r.ttl);
         }

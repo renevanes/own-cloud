@@ -42,6 +42,7 @@ jobs:
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           DNS_DESEC: ${{ secrets.DNS_DESEC }}
           DNS_OVH: ${{ secrets.DNS_OVH }}
+          CLOUD_ADRES: ${{ secrets.CLOUD_ADRES || vars.CLOUD_ADRES }}
           CLOUD_DOMEIN: ${{ secrets.CLOUD_DOMEIN || vars.CLOUD_DOMEIN || (github.repository == 'renevanes/own-cloud' && 'mijn.esape.nl') || '' }}
           CLOUD_NAAM: ${{ vars.CLOUD_NAAM }}
           CLOUD_REGIO: ${{ vars.CLOUD_REGIO }}

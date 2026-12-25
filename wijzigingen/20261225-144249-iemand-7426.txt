@@ -1,0 +1,1 @@
+Je cloud kan zijn adres bijhouden op een apart domein, zodat je eigen domeinnaam alleen hoeft door te verwijzen en verder blijft waar hij staat
