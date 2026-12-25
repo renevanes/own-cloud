@@ -1,0 +1,3 @@
+Het ophalen van mail telt nu vanzelf door op je scherm. Bij Gmail bleef het getal eerst stilstaan tot een hele ronde klaar was.
+Ook importeren uit een bestand, mail verhuizen, een lopende back-up, nieuwsbrieven zoeken en de foto's van je telefoon houden zichzelf bij.
+Op die schermen staat nu ook de verversknop, en je kunt omlaag trekken om te verversen.

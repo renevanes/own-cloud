@@ -1308,11 +1308,15 @@ const GMAIL_HINTS = {
   naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, en jij kiest hoe ver terug. Wat je in Gmail leest, archiveert of een ster geeft, zie je hier ook.",
   vangnet: "Je mail komt bij Eigen Cloud binnen. Elke nieuwe mail gaat ook naar Gmail, zodat je daar altijd terug kunt.",
 };
-let gmail = null, gmailTimer = null, gmailInit = false;
+let gmail = null, gmailInit = false;
 
-function gmailVisible() {
-  return !$("#tab-instellingen").hidden && !$('.settings-sec[data-sec="gmail"]').hidden;
-}
+/** De eerste keer ophalen gaat in rondes; ook even tussen twee rondes in is het nog niet klaar. */
+const gmailLoopt = (s) => gmail.mode === "naast" && s.initialSync?.total > 0 && s.initialSync.done < s.initialSync.total;
+features.verversen.houdBij("gmail", async () => {
+  if (!gmail || gmail.mode === "uit") return false;
+  gmail.status = (await api("/api/gmail")).status; renderGmailStatus();
+  return gmail.status.running || gmailLoopt(gmail.status);
+});
 
 function gcalRow(c = { name: "", url: "" }) {
   const li = document.createElement("div");
@@ -1362,9 +1366,9 @@ function renderGmailStatus() {
   el.hidden = gmail.mode === "uit";
   if (el.hidden) return;
   const when = (ms) => (ms ? (new Date(ms).toDateString() === new Date().toDateString() ? fmtTime(ms) : fmtDate(ms) + " " + fmtTime(ms)) : "nog niet");
-  const init = gmail.mode === "naast" && s.initialSync && s.initialSync.total > 0 && s.initialSync.done < s.initialSync.total ? s.initialSync : null;
+  const init = gmailLoopt(s) ? s.initialSync : null;
   const nf = (n) => Number(n).toLocaleString("nl-NL");
-  const state = s.running ? "Bezig…" : !s.lastRun ? "Wacht op de eerste ronde" : s.error ? "Laatste ronde ging niet goed" : "Alles bijgewerkt";
+  const state = s.running ? "Bezig…" : !s.lastRun ? "Wacht op de eerste ronde" : s.error ? "Laatste ronde ging niet goed" : init ? "Bezig…" : "Alles bijgewerkt";
   el.className = "gmail-status" + (s.error && !s.running ? " has-error" : "");
   el.innerHTML = `<div class="phase">${esc(state)}</div>
     <div class="counters">
@@ -1384,11 +1388,6 @@ async function loadGmail() {
   fillGmail();
   if (!settings) settings = await api("/api/settings").catch(() => null);
   $("#gmailIcal").value = settings?.icalUrl ?? "Niet beschikbaar (geen agenda-token ingesteld)";
-  clearInterval(gmailTimer);
-  gmailTimer = setInterval(async () => {
-    if (!gmailVisible()) return clearInterval(gmailTimer);
-    try { gmail.status = (await api("/api/gmail")).status; renderGmailStatus(); } catch { /* volgende keer */ }
-  }, 4000);
 }
 
 function initGmail() {
@@ -1431,7 +1430,7 @@ function initGmail() {
 const CHUNK = 8 * 1024 * 1024;
 const pending = new Map(); // naam|grootte → File
 const fmtSize = (b) => bytes(Math.max(b, 1000));
-let importTimer = null;
+let importLoopt = false;
 
 async function loadUploads() {
   const ups = await api("/api/import/uploads");
@@ -1488,24 +1487,22 @@ function initImport() {
   dz.addEventListener("dragleave", () => dz.classList.remove("over"));
   dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); take(e.dataTransfer.files); });
   $("#startImport").onclick = async () => {
-    try { await api("/api/import/start", { method: "POST", body: {} }); pollImport(); }
+    try { await api("/api/import/start", { method: "POST", body: {} }); await kijkImport(); }
     catch (e) { alert(e.message); }
   };
 }
 
-function pollImport() {
-  clearInterval(importTimer);
-  const tick = async () => {
-    const st = await api("/api/import/status");
-    renderImport(st);
-    if (!st.running) { clearInterval(importTimer); loadUploads(); }
-  };
-  importTimer = setInterval(tick, 1500);
-  tick();
+async function kijkImport() {
+  const st = await api("/api/import/status"), liep = importLoopt;
+  renderImport(st);
+  if (liep && !st.running) await loadUploads();
+  return st.running;
 }
+features.verversen.houdBij("importeren", (knop) => (knop ? loadUploads() : kijkImport()));
 
 function renderImport(st) {
   const p = st.progress, el = $("#importProgress");
+  importLoopt = !!st.running;
   if (!p) return;
   const open = !!el.querySelector(".import-mis[open]");
   el.hidden = false;
@@ -1522,7 +1519,6 @@ function renderImport(st) {
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   if (open) el.querySelector(".import-mis")?.setAttribute("open", "");
   el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });
-  if (st.running && !importTimer) pollImport();
 }
 
 // ═════════════ TIJDMACHINE ═════════════
@@ -1606,7 +1602,12 @@ if (phone) {
   });
 }
 let phoneUpdateMsg = "";
-let phoneAskScope = false;
+let phoneAskScope = false, phoneWas = "";
+// Hoeveel foto's er nog naar je cloud moeten, loopt mee zolang je kijkt. Alleen opnieuw tekenen als er iets veranderde.
+if (phone) features.verversen.houdBij("telefoon", () => {
+  const nu = phone.info(); if (phoneAskScope || nu === phoneWas) return JSON.parse(nu)?.backup?.pending > 0;
+  renderPhone(); return true;
+});
 
 const when = (ms) => {
   if (!ms) return "nog niet";
@@ -1624,7 +1625,7 @@ function renderPhone() {
   const box = $("#phoneApp");
   box.hidden = false;
   let i;
-  try { i = JSON.parse(phone.info()); } catch { return; }
+  try { phoneWas = phone.info(); i = JSON.parse(phoneWas); } catch { return; }
   if (!i) return;
   const b = i.backup, sw = (flag, on, label, sub = "") =>
     `<label class="switch"><input type="checkbox" data-flag="${flag}" ${on ? "checked" : ""}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span></label>`;
