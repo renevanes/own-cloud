@@ -1,0 +1,11 @@
+{
+ "Ongeldige dienst: {0}": "Invalid service: {0}",
+ "Dienst bestaat al: {0}": "Service already exists: {0}",
+ "Een koppeling werkt niet meer": "A connection no longer works",
+ "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen.": "For example because a key was revoked or has expired.",
+ "Je servers worden nog bijgewerkt. Koppelingen instellen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can set up connections once all data servers run the latest version.",
+ "Koppeling {0} mag niet naar {1}": "Connection {0} may not contact {1}",
+ "{0} gaf geen leesbaar antwoord": "{0} did not give a readable answer",
+ "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.": "The key is no longer accepted. Create a new one and enter it here.",
+ "Deze koppeling bestaat niet meer": "This connection no longer exists"
+}
