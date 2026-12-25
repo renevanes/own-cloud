@@ -57,13 +57,13 @@ export const inTaal = (t: Tekst | undefined, taal: string): string => (typeof t 
 
 /** Dingen die in het afgesloten venster niet werken. Geen beveiliging (die zit in het venster zelf), wel handig om vooraf te weten. */
 export function waarschuwingen(html: string): string[] {
-  const uit: string[] = [], zonder = html.replace(/<!--[\s\S]*?-->/g, "");
-  if (/<script\b[^>]*\bsrc=/i.test(zonder)) uit.push("A <script src> will not load: put the code in the file");
-  if (/<link\b[^>]*\brel=["']?stylesheet/i.test(zonder)) uit.push("A linked stylesheet will not load: put it in a <style>");
-  if (/<img\b[^>]*\bsrc=["']?https?:/i.test(zonder)) uit.push("Pictures from the internet will not load: use a data: address");
-  if (/<iframe\b/i.test(zonder)) uit.push("An iframe will stay empty");
-  if (/(?<![.\w])fetch\s*\(|XMLHttpRequest|new WebSocket/.test(zonder)) uit.push("The page has no network: use cloud.api() and cloud.fetch()");
-  if (/\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/.test(zonder)) uit.push("Browser storage is closed: use cloud.storage");
-  if (/(?<![.\w])(?:alert|confirm|prompt)\s*\(/.test(zonder)) uit.push("alert, confirm and prompt do nothing here: show it in the page");
+  const uit: string[] = [];
+  if (/<script\b[^>]*\bsrc=/i.test(html)) uit.push("A <script src> will not load: put the code in the file");
+  if (/<link\b[^>]*\brel=["']?stylesheet/i.test(html)) uit.push("A linked stylesheet will not load: put it in a <style>");
+  if (/<img\b[^>]*\bsrc=["']?https?:/i.test(html)) uit.push("Pictures from the internet will not load: use a data: address");
+  if (/<iframe\b/i.test(html)) uit.push("An iframe will stay empty");
+  if (/(?<![.\w])fetch\s*\(|XMLHttpRequest|new WebSocket/.test(html)) uit.push("The page has no network: use cloud.api() and cloud.fetch()");
+  if (/\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/.test(html)) uit.push("Browser storage is closed: use cloud.storage");
+  if (/(?<![.\w])(?:alert|confirm|prompt)\s*\(/.test(html)) uit.push("alert, confirm and prompt do nothing here: show it in the page");
   return uit;
 }
