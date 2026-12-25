@@ -22,7 +22,7 @@ registreerInstelling({ id: "proef-kleur", naam: "Proefkleur", uitleg: "", soort:
 registreerOnderdeel({ id: "proefuren", naam: "Uren schrijven", uitleg: "Per klant.", voor: ["zelfstandige"] });
 
 /** Precies wat de leider elk kwartier doet, zonder een heel cluster. */
-const melding = () => (ClusterService.prototype as any).reportToDienst.call({ getSetting: (k: string) => getSetting(k), nodes: () => [], recoveryInfo: () => null }, []) as Promise<void>;
+const melding = () => (ClusterService.prototype as any).reportToDienst.call({ dienst: (ClusterService.prototype as any).dienst, getSetting: (k: string) => getSetting(k), nodes: () => [], recoveryInfo: () => null }, []) as Promise<void>;
 const regel = (b: unknown, auth = beheer) => d.api("PUT", "/v1/admin/regels", b, auth);
 
 before(async () => {

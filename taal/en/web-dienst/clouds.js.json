@@ -32,5 +32,8 @@
  "De laatste 30 dagen: {0}% van de meldingen was gezond{1}.": "The last 30 days: {0}% of the reports were healthy{1}.",
  "(de klant ziet dit niet, maar mag het wel opvragen)": "(the customer does not see this, but may request it)",
  "Notitie bewaren": "Save note",
- "Notitie verwijderen?": "Delete note?"
+ "Notitie verwijderen?": "Delete note?",
+ "{0}, van {1} mensen in {2} clouds die dit zelf aanzetten.": "{0}, from {1} people in {2} clouds who turned this on themselves.",
+ "Je ziet dit zodra er in een maand {0} clouds meedoen. Mensen kiezen dat zelf, en je ziet nooit van wie iets komt.": "You'll see this once {0} clouds take part in a month. People choose that themselves, and you never see who something came from.",
+ "Wat mensen gebruiken": "What people use"
 }

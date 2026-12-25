@@ -16,6 +16,8 @@ import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 import { telDag } from "./werkplek/clouds.js";
 import { bewaarKent, voorCloud } from "./regels/kern.js";
+import { UserError } from "./billing.js";
+import { telGebruik } from "./werkplek/gebruik.js";
 import { oordeelLink } from "./werkplek/hulp.js";
 import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode } from "./wederverkoop/kern.js";
 
@@ -333,9 +335,9 @@ type NeedAuth = (req: FastifyRequest, reply: FastifyReply) => CustomerRow | null
 
 export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpError: HttpError, needAuth: NeedAuth) {
   const db = ctx.db;
-  const limits = { tickets: new RateLimit(10, 60 * 60_000), replies: new RateLimit(60, 60 * 60_000), health: new RateLimit(120, 60 * 60_000), invite: new RateLimit(30, 60_000) };
+  const limits = { tickets: new RateLimit(10, 60 * 60_000), replies: new RateLimit(60, 60 * 60_000), health: new RateLimit(120, 60 * 60_000), gebruik: new RateLimit(10, 24 * 60 * 60_000), invite: new RateLimit(30, 60_000) };
   const fail = (reply: FastifyReply, e: unknown) => {
-    if (e instanceof SupportError) return httpError(reply, e.status, e.message);
+    if (e instanceof SupportError || e instanceof UserError) return httpError(reply, e.status, e.message);
     throw e;
   };
 
@@ -406,10 +408,21 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
   });
 
   // ── Gezondheid: de cloud meldt zich met zijn DNS-token (zoals bij de DNS-proxy) ──
-  app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/health", async (req, reply) => {
+  const vanCloud = (req: { headers: { authorization?: string }; params: { id: string } }) => {
     const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
     const o = m ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined) : undefined;
-    if (!o || o.id !== req.params.id || o.status === "suspended") return httpError(reply, 403, "Geen geldige toegang");
+    return o && o.id === req.params.id && o.status !== "suspended" ? o : null;
+  };
+  /** Welke functies er gebruikt worden, opgeteld en alleen van wie dat aanzette (werkplek/gebruik.ts). Wie het stuurde wordt niet bewaard. */
+  app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/gebruik", async (req, reply) => {
+    const o = vanCloud(req);
+    if (!o) return httpError(reply, 403, "Geen geldige toegang");
+    if (!limits.gebruik.ok(o.id)) return httpError(reply, 429, "Te veel meldingen; eens per maand is genoeg");
+    try { telGebruik(ctx, req.body); return { ok: true }; } catch (e) { return fail(reply, e); }
+  });
+  app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/health", async (req, reply) => {
+    const o = vanCloud(req);
+    if (!o) return httpError(reply, 403, "Geen geldige toegang");
     if (!limits.health.ok(o.id)) return httpError(reply, 429, "Te veel meldingen; eens per minuut is genoeg");
     let h;
     try { h = sanitizeHealth(req.body); } catch (e) { return fail(reply, e); }
