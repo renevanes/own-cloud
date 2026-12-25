@@ -24,6 +24,7 @@ export const MENU = {
     { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
+    { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten", als: ["lid", "gasten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "sleutel", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok", als: ["lid", "logboek"], ook: true },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd", als: ["lid", "logboek"], ook: true },
@@ -64,6 +65,7 @@ export const MENU = {
   ] },
   mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },
+    { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "sleutel" },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "beveiligd" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok" },

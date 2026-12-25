@@ -74,5 +74,13 @@
  "{0} zette inloggen met {1} aan": "{0} turned on logging in with {1}",
  "{0} zette inloggen met {1} uit": "{0} turned off logging in with {1}",
  "{0} liet het programma {1} toe om hier in te loggen": "{0} allowed the program {1} to log in here",
- "{0} haalde het programma {1} weg": "{0} removed the program {1}"
+ "{0} haalde het programma {1} weg": "{0} removed the program {1}",
+ "Weghalen doe je bij <a>Gasten</a>.": "You can remove them under <a>Guests</a>.",
+ "toegang voorbij": "access has ended",
+ "zonder einddatum": "no end date",
+ "uitgenodigd door {0}": "invited by {0}",
+ "Gasten van buiten": "Guests from outside",
+ "Zij zien alleen wat met hen gedeeld is.{0}": "They only see what is shared with them.{0}",
+ "{0} nodigde {1} uit als gast": "{0} invited {1} as a guest",
+ "{0} haalde de gast {1} weg": "{0} removed the guest {1}"
 }

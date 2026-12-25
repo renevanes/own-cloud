@@ -60,8 +60,11 @@ export function getUser(id: number): User | null {
   return r && r.status !== "removed" ? fromRow(r) : null;
 }
 
-/** Een extra postvak staat ook in users, maar is geen mens: nooit om op in te loggen, uit te nodigen of mee te tellen. */
-const MENS = "status != 'removed' AND id NOT IN (SELECT user_id FROM postvakken)";
+/**
+ * Een extra postvak staat ook in users, maar is geen mens: nooit om op in te loggen, uit te nodigen of mee te tellen. Een gast is
+ * wel een mens, maar hoort niet bij de cloud (src/gasten): hij staat nergens tussen de gebruikers.
+ */
+const MENS = "status != 'removed' AND id NOT IN (SELECT user_id FROM postvakken) AND id NOT IN (SELECT user_id FROM gasten)";
 
 /** Alle gebruikers (zonder verwijderde en zonder extra postvakken), eigenaar eerst. */
 export function listUsers(): User[] {
@@ -70,7 +73,7 @@ export function listUsers(): User[] {
 }
 
 export function hasExtraUsers(): boolean {
-  return !!db.prepare(`SELECT 1 FROM users WHERE ${MENS} LIMIT 1`).get();
+  return !!db.prepare("SELECT 1 FROM users WHERE status != 'removed' AND id NOT IN (SELECT user_id FROM postvakken) LIMIT 1").get(); // ook een gast vult zijn adres in
 }
 
 /** Een wegwerpadres (mail/wegwerp.ts), ook als het uitstaat. */
@@ -111,7 +114,9 @@ export function findLogin(login: string): User | null {
   const local = l.includes("@") ? (l.endsWith("@" + mailDomain()) || config.mailDomains.includes(l.split("@")[1]) ? l.split("@")[0] : null) : l;
   const rows = db.prepare(`SELECT * FROM users WHERE ${MENS}`).all() as UserRow[];
   const r = rows.find((x) => x.localpart === local) ?? (!l.includes("@") ? rows.find((x) => x.name.toLowerCase() === l) : undefined);
-  return r ? fromRow(r) : null;
+  if (r || !l.includes("@")) return r ? fromRow(r) : null;
+  const g = db.prepare("SELECT u.* FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE g.email = ?").get(l) as UserRow | undefined; // een gast: met zijn eigen mailadres
+  return g ? fromRow(g) : null;
 }
 
 // ───────── Limiet ─────────

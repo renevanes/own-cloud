@@ -11,6 +11,7 @@ import {
 } from "./users.js";
 import { publicBase } from "./settingsRoutes.js";
 import { postvak } from "./postvakken/toegang.js";
+import { gast } from "./groepen/index.js";
 import { adresMis, zetAdres } from "./inloggen/bedrijf.js";
 import { rolVan } from "./rollen/index.js";
 import { schrijf } from "./rollen/logboek.js";
@@ -116,7 +117,7 @@ export function usersRoutes(app: FastifyInstance) {
     const n = Number(id);
     if (n === OWNER_ID) return { error: "Dit is je eigen account. Dat regel je bij Account." };
     const r = Number.isInteger(n) ? userRow(n) : undefined;
-    if (!r || r.status === "removed" || postvak(n)) return { error: "Deze gebruiker bestaat niet" };
+    if (!r || r.status === "removed" || postvak(n) || gast(n)) return { error: "Deze gebruiker bestaat niet" };
     return { row: r };
   };
 

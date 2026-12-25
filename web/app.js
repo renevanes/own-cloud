@@ -129,6 +129,7 @@ async function boot() {
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   if (r.tweedeStap?.nu) return features.eisen.eerst();
+  if (me.gast) return features.gasten.scherm();
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
   $$("[data-owner]").forEach((el) => (el.hidden = !isOwner()));

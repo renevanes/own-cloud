@@ -6,10 +6,11 @@
  * kan diegene alleen nog bij Beveiliging, om hem in te stellen.
  */
 import type { FastifyInstance } from "fastify";
-import { passwordHashOf, requireAuth, zetEisen } from "../auth.js";
+import { passwordHashOf, requireAuth } from "../auth.js";
 import { geldt, registreerInstelling } from "../beleid/index.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
+import { regels } from "../inlogregels.js";
 import { requireRecht } from "../rollen/index.js";
 import { getUser, listUsers } from "../users.js";
 import { hasMfa } from "./account.js";
@@ -42,13 +43,13 @@ export function moetTweedeStap(id: number, nu = Date.now()): { tot: number; nu: 
 }
 
 /** Wat dan nog mag: zien wie je bent, de tweede stap of een wachtwoord instellen, en uitloggen. Geen app-wachtwoorden: die gaan om de tweede stap heen. */
-const MAG = /^\/api\/(?:me|logout|taal|security\/mfa\/(?:enrol|confirm)|settings\/password)(?:\?|$)/;
+const MAG = /^\/api\/(?:me|logout|settings\/taal|security\/mfa\/(?:enrol|confirm)|settings\/password)(?:\?|$)/;
 const LEZEN = /^\/api\/(?:security(?:\/(?:check|passkeys|bedrijf|telefoon))?|beleid\/mij|doen)(?:\?|$)/;
-zetEisen({
+regels.eisen = {
   dagen: (id) => geldt("ingelogd-blijven", id).waarde as number,
   nodig: (id) => geldt("tweede-stap", id).waarde === true, wacht: (id) => moetTweedeStap(id),
   dicht: (id, method, url) => !(MAG.test(url) || (method === "GET" && LEZEN.test(url))) && !!moetTweedeStap(id)?.nu,
-});
+};
 
 export function eisenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);

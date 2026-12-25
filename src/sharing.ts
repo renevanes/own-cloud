@@ -6,6 +6,8 @@ import { findLogin, getUser, listUsers } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
 import { runtime } from "./cluster/runtime.js";
+import { gast } from "./groepen/index.js";
+import { regels, VOOR_GASTEN } from "./inlogregels.js";
 import { meld } from "./meldingen/index.js";
 import { uitTeam } from "./taken/team.js";
 import { vertaalBericht } from "./taal/berichten.js";
@@ -94,7 +96,9 @@ const naamVan = (kind: SharedKind, id: number) => naam(kind, id) ?? "";
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Met wie je kunt delen: iedereen met een actief account in deze cloud, behalve jijzelf. */
-  app.get("/api/sharing/people", async (req) => listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })));
+  const gastenVan = (me: number) => (db.prepare("SELECT g.user_id AS id, u.name, g.email AS address FROM gasten g JOIN users u ON u.id = g.user_id AND u.status IN ('invited','active') WHERE (? = 1 OR g.door = ?) AND (g.tot IS NULL OR g.tot > ?) ORDER BY u.name COLLATE NOCASE").all(me, me, Date.now()) as { id: number; name: string; address: string }[]).map((g) => ({ ...g, gast: true as const }));
+  app.get("/api/sharing/people", async (req) => listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address, gast: undefined as true | undefined }))
+    .concat(regels.gasten.magUitnodigen(uid(req)) ? gastenVan(uid(req)) : []));
   app.get("/api/sharing", async (req) => db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(uid(req), uid(req)).map((s: any) => ({
     ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name,
     name: naam(s.kind, s.resource_id) ?? "Verwijderd",
@@ -107,11 +111,15 @@ export function sharingRoutes(app: FastifyInstance) {
     const nodig = NODIG[b.kind];
     if (nodig && runtime.featureMissing(nodig.functie)) return reply.code(503).header("Retry-After", "30").send({ error: nodig.nog });
     const member = findLogin(b.member);
-    if (!member || member.id === owner || member.status !== "active") return reply.code(400).send({ error: "Kies een actieve andere gebruiker van deze cloud" });
+    const buiten = member ? gast(member.id) : undefined; // een gast mag je al iets geven voordat hij zijn wachtwoord koos
+    if (buiten && !(regels.gasten.magUitnodigen(owner) && VOOR_GASTEN.includes(b.kind))) return reply.code(403).send({ error: regels.gasten.magUitnodigen(owner) ? "Dit kun je niet met een gast delen" : "Je mag hier geen gasten uitnodigen. De eigenaar van de cloud kan dat aanzetten." });
+    if (!member || member.id === owner || (member.status !== "active" && !(buiten && member.status === "invited"))) return reply.code(400).send({ error: "Kies een actieve andere gebruiker van deze cloud" });
     const previous = db.prepare("SELECT id FROM resource_shares WHERE kind=? AND resource_id=? AND member_id=?").get(b.kind, b.resourceId, member.id) as { id: string } | undefined;
     const id = previous?.id ?? crypto.randomUUID();
     db.prepare("INSERT INTO resource_shares VALUES (?,?,?,?,?,?,'invited',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET role=excluded.role,status='invited'")
       .run(id, b.kind, b.resourceId, owner, member.id, b.role, Date.now());
+    // Een gast is al uitgenodigd: hij hoeft niet per map nog eens ja te zeggen.
+    if (buiten) { db.prepare("UPDATE resource_shares SET status='accepted' WHERE id=?").run(id); if (b.kind === "tasklist" && b.role === "read") uitTeam(b.resourceId, member.id); return { ok: true, id }; }
     meld(member.id, "delen.uitnodiging", { titel: vertaalBericht(taalVoor(member.id), `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met je`), vertaald: true, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
     return { ok: true, id };
   });

@@ -14,6 +14,7 @@ import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
+import { gast } from "../groepen/index.js";
 import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
 import { lees, schrijf, type Groep } from "./logboek.js";
 
@@ -27,6 +28,9 @@ export function overzicht(nu = Date.now()) {
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
   ];
   return {
+    // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
+    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
+      .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
     mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name) })),
     delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
       .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
@@ -51,7 +55,7 @@ export function toegangRoutes(app: FastifyInstance) {
     preHandler: requireOwner, schema: { body: object({ rol: { type: "string", enum: ROLLEN }, tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["rol"]) },
   }, async (req, reply) => {
     const id = Number(req.params.id), row = userRow(id), dicht = rollenDicht();
-    if (id === OWNER_ID || !row || row.status === "removed" || postvak(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
+    if (id === OWNER_ID || !row || row.status === "removed" || postvak(id) || gast(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
     if (dicht) return reply.code(409).send({ error: dicht });
     const tot = req.body.rol === "lid" ? null : req.body.tot ?? null;
     if (tot !== null && tot <= Date.now()) return reply.code(400).send({ error: "Kies een einddatum die nog komt" });

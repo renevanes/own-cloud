@@ -47,6 +47,7 @@ import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
 import { eisenRoutes } from "./security/eisen.js";
+import { gastenBeheer } from "./gasten/index.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
 import { postvakRoutes } from "./postvakken/routes.js";
@@ -220,7 +221,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
-  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s));
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));

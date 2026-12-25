@@ -7,6 +7,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { regels } from "../inlogregels.js";
 import { createToken, passwordHashOf, requireAuth, requireOwner, setSessionCookie, uid, verifyPassword } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { open, seal } from "../cluster/crypto.js";
@@ -193,7 +194,7 @@ export async function bedrijfRoutes(app: FastifyInstance) {
     });
     s.put<{ Params: { id: string }; Body: { adres: string } }>("/api/users/:id/bedrijfsadres", { schema: { body: object({ adres: string(254) }, ["adres"]) } }, async (req) => {
       eis(); const id = Number(req.params.id), r = userRow(id);
-      if (id === OWNER_ID || !r || r.status === "removed" || postvak(id)) throw fout(400, "Bij deze persoon kan dat niet");
+      if (id === OWNER_ID || !r || r.status === "removed" || postvak(id) || regels.gasten.is(id)) throw fout(400, "Bij deze persoon kan dat niet");
       zetAdres(id, req.body.adres); return toon(req);
     });
   });

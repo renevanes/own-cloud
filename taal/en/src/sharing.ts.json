@@ -17,5 +17,7 @@
  "een takenlijst": "a task list",
  "een notitie": "a note",
  "Je servers worden nog bijgewerkt. Adresboeken delen kan daarna.": "Your servers are still being updated. You can share address books after that.",
- "een adresboek": "an address book"
+ "een adresboek": "an address book",
+ "Dit kun je niet met een gast delen": "You cannot share this with a guest",
+ "Je mag hier geen gasten uitnodigen. De eigenaar van de cloud kan dat aanzetten.": "You may not invite guests here. The owner of the cloud can turn this on."
 }

@@ -72,3 +72,12 @@
 /* Verplichte tweede inlogstap (web/features/eisen.js). */
 .stap-codes { columns: 2; margin: 0; padding: 12px; border-radius: 12px; border: 1px solid currentColor; font-size: 13px; }
 #stapDlg img { border-radius: 12px; background: #fff; }
+
+/* Het scherm van een gast (web/features/gasten.js). */
+.gast { max-width: 760px; margin: 0 auto; padding: 16px 16px 60px; }
+.gast h1 { font-size: 22px; margin: 0; }
+.gast .feature-list .link { text-align: left; }
+.gast-notitie { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gast h2 { margin: 0; font-size: 18px; }
+.gast #gastInhoud > .row { align-items: center; margin: 12px 0; }
+#gastDlg .copyline + .row { margin-top: 16px; }
