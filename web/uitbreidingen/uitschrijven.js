@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
-import { dagKort, duurTekst, kopieer, lokaal, maakBasis } from "/shared/persoonlijk.js";
+import { dagKort, kopieer, lokaal, maakBasis } from "/shared/persoonlijk.js";
 import { naarGeluid, neemOp } from "./uitschrijven/opname.js";
 
 const API = "/api/uitschrijven", STUK = 4 * 1024 ** 2, TALEN = { nl: "Nederlands", en: "Engels", de: "Duits", fr: "Frans", auto: "Zelf herkennen" };
@@ -20,7 +20,7 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
 
   const status = (x) => bezig?.id === x.id ? esc(bezig.tekst) : x.stand === "klaar" ? esc(x.begin || "Geen spraak gehoord") : x.stand === "mis" ? esc(x.fout) : x.stand === "sturen" ? "Nog niet uitgeschreven"
     : x.deel === undefined ? "In de rij" : `Uitschrijven, ${Math.floor(x.deel * 100)}%`;
-  const rij = (x) => b.rij({ id: x.id, icoon: x.stand === "mis" ? "let-op" : x.stand === "klaar" ? "tekst" : "klok", titel: x.naam, sub: `${esc([dagKort(x.op), x.duur ? duurTekst(x.duur) : ""].filter(Boolean).join(", "))} · ${status(x)}` });
+  const rij = (x) => b.rij({ id: x.id, icoon: x.stand === "mis" ? "let-op" : x.stand === "klaar" ? "tekst" : "klok", titel: x.naam, sub: `${esc([dagKort(x.op), x.duur ? klok(x.duur) : ""].filter(Boolean).join(", "))} · ${status(x)}` });
   function model() {
     if (!st.kan) return `<section class="ps-kaart"><p>Uitschrijven werkt niet op dit soort server.</p></section>`;
     if (st.stand === "ophalen") return `<section class="ps-kaart"><p role="status">Je cloud haalt het spraakmodel op, ${Math.floor((st.deel ?? 0) * 100)}%.</p></section>`;
@@ -100,7 +100,7 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
       const geluid = await naarGeluid(blob);
       for (let p = 0; p < geluid.byteLength; p += STUK) {
         o.tekst = `Versturen, ${Math.floor((p / geluid.byteLength) * 100)}%`; if (!open) lijst();
-        await vraag(`${API}/${gesprek.id}` + "/geluid?" + new URLSearchParams({ vanaf: p, klaar: p + STUK >= geluid.byteLength ? 1 : 0 }), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: geluid.slice(p, p + STUK) });
+        await vraag([API, gesprek.id, "geluid"].join("/") + "?" + new URLSearchParams({ vanaf: p, klaar: p + STUK >= geluid.byteLength ? 1 : 0 }), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: geluid.slice(p, p + STUK) });
       }
       bezig = null; melding("Je cloud schrijft het gesprek uit. Je krijgt een melding als het klaar is.");
     } finally { if (bezig === o) bezig = null; await laad().catch(() => {}); }
@@ -114,9 +114,9 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
     const oud = open; open = x; if (oud.stand === x.stand && oud.naam === x.naam && x.stand === "klaar" && b.vak.querySelector("[data-tekst]")) return;
     const klaar = x.stand === "klaar", tekst = () => open.zinnen.map((z) => z[1]).join("\n"), opnieuw = x.opname && x.stand !== "wacht";
     b.teken(`${b.kop(esc(x.naam), klaar && x.zinnen.length && { doe: "kopieer", icoon: "kopieer", naam: "Tekst kopiëren" }, { doe: "meer", icoon: "puntjes", naam: "Meer" })}
-      <p class="muted">${esc([datumTijd(x.op), x.duur ? duurTekst(x.duur) : ""].filter(Boolean).join(" · "))}</p>
+      <p class="muted">${esc([datumTijd(x.op), x.duur ? klok(x.duur) : ""].filter(Boolean).join(" · "))}</p>
       ${x.opname ? `<audio controls preload="metadata" src="${esc(x.opname)}"></audio>` : `<p class="muted">De opname staat niet meer in Bestanden.</p>`}
-      ${klaar && x.zinnen.length ? `<ol class="us-tekst" data-tekst>${x.zinnen.map(([van, t], i) => `<li><button type="button" data-doe="spring" data-id="${i}"><time>${klok(van)}</time><span>${esc(t)}</span></button></li>`).join("")}</ol>`
+      ${klaar && x.zinnen.length ? `<ol class="us-tekst" data-tekst data-geen-icoon>${x.zinnen.map(([van, t], i) => `<li><button type="button" data-doe="spring" data-id="${i}"><time>${klok(van)}</time><span>${esc(t)}</span></button></li>`).join("")}</ol>`
         : `<section class="ps-kaart" data-tekst><p role="status">${klaar ? "Er is geen spraak gehoord. Luister of de stemmen te horen zijn, of kies een andere taal bij Instellingen." : status(x)}</p></section>`}
       ${opnieuw && !klaar ? `<div class="row-actions">${b.knop({ doe: "opnieuw", icoon: "herhaal", tekst: "Uitschrijven", vol: true, uit: st?.stand !== "klaar" })}</div>` : ""}`,
     {
