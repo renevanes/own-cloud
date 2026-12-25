@@ -45,6 +45,7 @@ import { meldingRoutes } from "./meldingen/routes.js";
 import { standRoutes } from "./stand.js";
 import { indelingRoutes } from "./indeling.js";
 import { meldRonde } from "./meldingen/rondes.js";
+import { noodhulpRoutes } from "./noodhulp/index.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
@@ -229,7 +230,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
-  await app.register(async (s) => veiligheidRoutes(s));
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => noodhulpRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s));

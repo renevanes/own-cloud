@@ -1,12 +1,14 @@
 {
-  "Er is één probleem met je cloud": "There is one problem with your cloud",
-  "Er zijn {0} problemen met je cloud": "There are {0} problems with your cloud",
-  "Eén punt van je cloud vraagt aandacht": "One point of your cloud needs attention",
-  "{0} punten van je cloud vragen aandacht": "{0} points of your cloud need attention",
-  "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.": "Your cloud is working normally. Health shows what can be improved.",
-  "Overstappen afmaken": "Finish switching",
-  "Er staat nog één ding open, zoals oude mail of foto's ophalen.": "One thing is still open, such as fetching old mail or photos.",
-  "Er staan nog {0} dingen open, zoals oude mail of foto's ophalen.": "{0} things are still open, such as fetching old mail or photos.",
-  "Kies waarvoor je je cloud gebruikt": "Choose what you use your cloud for",
-  "Dan staan de onderdelen aan die bij je passen.": "Then the parts that suit you are turned on."
+ "Er is één probleem met je cloud": "There is one problem with your cloud",
+ "Er zijn {0} problemen met je cloud": "There are {0} problems with your cloud",
+ "Eén punt van je cloud vraagt aandacht": "One point of your cloud needs attention",
+ "{0} punten van je cloud vragen aandacht": "{0} points of your cloud need attention",
+ "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.": "Your cloud is working normally. Health shows what can be improved.",
+ "Overstappen afmaken": "Finish switching",
+ "Er staat nog één ding open, zoals oude mail of foto's ophalen.": "One thing is still open, such as fetching old mail or photos.",
+ "Er staan nog {0} dingen open, zoals oude mail of foto's ophalen.": "{0} things are still open, such as fetching old mail or photos.",
+ "Kies waarvoor je je cloud gebruikt": "Choose what you use your cloud for",
+ "Dan staan de onderdelen aan die bij je passen.": "Then the parts that suit you are turned on.",
+ "{0} wil je helpen met het beheer": "{0} wants to help you with management",
+ "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.": "Say yes or no. If you don't respond, management opens by itself after 7 days."
 }

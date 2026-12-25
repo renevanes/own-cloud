@@ -4,6 +4,7 @@ import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
 import { gebruikOpen } from "./gebruik/index.js";
 import { previousHealth } from "./health.js";
+import { noodhulpVraagt } from "./noodhulp/index.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
 import { OWNER_ID } from "./users.js";
@@ -26,6 +27,8 @@ function alles(userId: number): Ding[] {
     if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
   }
   if (userId === OWNER_ID && gebruikOpen()) uit.push({ id: "cloud:gebruik", soort: "cloud", titel: "Kies waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", naar: "gebruik", weg: true });
+  const helper = userId === OWNER_ID && noodhulpVraagt();
+  if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: true });
   const over = openPunten(userId);

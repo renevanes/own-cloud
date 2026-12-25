@@ -162,7 +162,7 @@ async function main() {
   // In een eigen container zet Docker de cloud na het stoppen meteen weer aan (restart: unless-stopped).
   if (process.env.NODE_ENV === "production" && fs.existsSync("/.dockerenv")) {
     const { bewakingBron } = await import("./bewaking.js");
-    bewakingBron.herstart = () => { svc.event("herstart", "Je cloud is opnieuw gestart op verzoek van de eigenaar"); process.exit(0); };
+    bewakingBron.herstart = () => { svc.event("herstart", "Je cloud is opnieuw gestart op verzoek"); process.exit(0); };
   }
   const { timeMachine } = await import("./cluster/timemachine.js");
   timeMachine.svc = svc;
