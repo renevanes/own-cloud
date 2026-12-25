@@ -15,6 +15,7 @@ import { utcToWall } from "../calendar/recurrence.js";
 import { runtime } from "../cluster/runtime.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { alleOnderdelen, onderdeelAan, registreerGrens, voorAnderen } from "../gebruik/index.js";
 import { groepenVan, ledenVan } from "../groepen/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
@@ -32,7 +33,7 @@ type Niveau = keyof typeof NIVEAUS;
 export interface Regels { user_id: number; niveau: Niveau; mail: "goed" | "iedereen"; buiten: "vragen" | "mag"; stil_aan: number; stil_van: string; stil_tot: string; geboren: string | null }
 interface Vraag { id: string; user_id: number; soort: "adres" | "delen"; wat: string; naam: string; stand: "open" | "goed" | "nee"; at: number }
 
-registreerVertrek({ id: "kinderen", naam: "Afspraken van een kind", tabellen: ["kinderen", "kind_vragen", "mail_wacht"], eigen: true });
+registreerVertrek({ id: "kinderen", naam: "Afspraken van een kind", tabellen: ["kinderen", "kind_vragen", "kind_onderdelen", "mail_wacht"], eigen: true });
 registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen of iets delen buiten de cloud." });
 registreerSoort({ id: "gezin.antwoord", onderdeel: "gezin", naam: "Antwoord van je ouders", uitleg: "Je ouders gaven antwoord op je vraag, of veranderden een afspraak." });
 
@@ -44,6 +45,10 @@ export function regelsVan(id: number): Regels | null {
   const r = db.prepare("SELECT * FROM kinderen WHERE user_id=?").get(id) as Regels | undefined;
   return r && oudersVan(id).length ? r : null;
 }
+/** Onderdelen die een ouder uitzette. Gezin zelf blijft altijd: daar staan de afspraken. */
+const uitVoor = (id: number) => db.prepare("SELECT deel FROM kind_onderdelen WHERE user_id=?").pluck().all(id) as string[];
+registreerGrens((deel, id) => deel !== "thuis" && uitVoor(id).includes(deel) && regelsVan(id) !== null);
+const delenVoor = (id: number) => { const uit = uitVoor(id); return alleOnderdelen().filter((o) => o.id !== "thuis" && onderdeelAan(o.id) && voorAnderen(o)).map((o) => ({ id: o.id, naam: o.naam, mag: !uit.includes(o.id) })); };
 /** Is het nu stil voor dit kind? Komt bovenop de stille uren die het zelf koos. */
 export function kindStil(id: number, at: number, tz = "Europe/Amsterdam"): boolean {
   const r = regelsVan(id); if (!r?.stil_aan) return false;
@@ -167,18 +172,22 @@ export function kindRoutes(app: FastifyInstance) {
   const tijd = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
   app.get("/api/gezin/leden", async (req) => {
     const t = thuis(req);
-    return { ouder: t.ouder, ik: t.ik, leden: t.leden.map((l) => ({ ...l, eigenaar: l.id === OWNER_ID, ...(t.ouder && !l.ouder || l.id === t.ik ? { afspraken: toon(l.id), vragen: vragenVan(l.id, "open") } : {}) })) };
+    return { ouder: t.ouder, ik: t.ik, leden: t.leden.map((l) => ({ ...l, eigenaar: l.id === OWNER_ID, ...(t.ouder && !l.ouder || l.id === t.ik ? { afspraken: toon(l.id), delen: l.id === OWNER_ID ? [] : delenVoor(l.id), vragen: vragenVan(l.id, "open") } : {}) })) };
   });
   app.get<{ Params: { id: string } }>("/api/gezin/leden/:id/adressen", async (req) => { const t = thuis(req), id = Number(req.params.id) === t.ik ? t.ik : kind(ouder(req), req.params.id); return { goed: vragenVan(id, "goed"), nee: vragenVan(id, "nee") }; });
   /** Afspraken zetten of wijzigen. Wat je niet meestuurt volgt het gekozen niveau, of blijft zoals het was. */
-  app.put<{ Params: { id: string }; Body: { niveau: Niveau; mail?: Regels["mail"]; buiten?: Regels["buiten"]; stil?: { van: string; tot: string } | null; geboren?: string | null } }>("/api/gezin/leden/:id/afspraken", {
-    schema: { body: object({ niveau: { type: "string", enum: Object.keys(NIVEAUS) }, mail: { type: "string", enum: ["goed", "iedereen"] }, buiten: { type: "string", enum: ["vragen", "mag"] }, stil: { ...object({ van: tijd, tot: tijd }, ["van", "tot"]), type: ["object", "null"] }, geboren: { type: ["string", "null"], pattern: "^(19|20)\\d\\d-(0[1-9]|1[0-2])$" } }, ["niveau"]) },
+  app.put<{ Params: { id: string }; Body: { niveau: Niveau; mail?: Regels["mail"]; buiten?: Regels["buiten"]; stil?: { van: string; tot: string } | null; geboren?: string | null; delen?: Record<string, boolean> } }>("/api/gezin/leden/:id/afspraken", {
+    schema: { body: object({ niveau: { type: "string", enum: Object.keys(NIVEAUS) }, mail: { type: "string", enum: ["goed", "iedereen"] }, buiten: { type: "string", enum: ["vragen", "mag"] }, stil: { ...object({ van: tijd, tot: tijd }, ["van", "tot"]), type: ["object", "null"] }, geboren: { type: ["string", "null"], pattern: "^(19|20)\\d\\d-(0[1-9]|1[0-2])$" }, delen: { type: "object", maxProperties: 60, additionalProperties: { type: "boolean" } } }, ["niveau"]) },
   }, async (req) => {
     eis(); const t = ouder(req), id = kind(t, req.params.id), b = req.body, oud = regelsVan(id), basis = oud?.niveau === b.niveau ? oud : NIVEAUS[b.niveau];
     const stil = b.stil === undefined ? basis : { stil_aan: b.stil ? 1 : 0, stil_van: b.stil?.van ?? basis.stil_van, stil_tot: b.stil?.tot ?? basis.stil_tot };
+    // Wie een groep beheert, kan er iemand bij zetten. De eigenaar van de cloud bepaalt daarom de eerste keer of iemand hier een kind is.
+    if (!oud && t.ik !== OWNER_ID) throw fout(403, "De eigenaar van de cloud maakt de eerste afspraken met iemand. Daarna kun jij ze ook aanpassen.");
+    if (b.delen && Object.keys(b.delen).some((d) => d === "thuis" || !alleOnderdelen().some((o) => o.id === d))) throw fout(400, "Dit onderdeel bestaat niet");
     if (b.stil && b.stil.van === b.stil.tot) throw fout(400, "Kies twee verschillende tijden");
     db.prepare(`INSERT INTO kinderen VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET niveau=excluded.niveau, mail=excluded.mail, buiten=excluded.buiten, stil_aan=excluded.stil_aan, stil_van=excluded.stil_van, stil_tot=excluded.stil_tot, geboren=excluded.geboren, door=excluded.door`)
       .run(id, b.niveau, b.mail ?? basis.mail, b.buiten ?? basis.buiten, stil.stil_aan, stil.stil_van, stil.stil_tot, b.geboren === undefined ? oud?.geboren ?? null : b.geboren, Date.now(), t.ik);
+    for (const [deel, mag] of Object.entries(b.delen ?? {})) db.prepare(mag ? "DELETE FROM kind_onderdelen WHERE user_id=? AND deel=?" : "INSERT OR IGNORE INTO kind_onderdelen VALUES (?,?)").run(id, deel);
     meld(id, "gezin.antwoord", { titel: "Je ouders hebben jullie afspraken aangepast", link: "thuis/leden" });
     if ((b.mail ?? basis.mail) !== "goed") await laatDoor(id);
     return toon(id);
@@ -186,7 +195,7 @@ export function kindRoutes(app: FastifyInstance) {
   /** Loslaten: vanaf nu beslist het kind alles zelf. */
   app.delete<{ Params: { id: string } }>("/api/gezin/leden/:id/afspraken", async (req) => {
     eis(); const id = kind(ouder(req), req.params.id);
-    db.transaction(() => { db.prepare("DELETE FROM kinderen WHERE user_id=?").run(id); db.prepare("DELETE FROM kind_vragen WHERE user_id=?").run(id); })();
+    db.transaction(() => { db.prepare("DELETE FROM kinderen WHERE user_id=?").run(id); db.prepare("DELETE FROM kind_vragen WHERE user_id=?").run(id); db.prepare("DELETE FROM kind_onderdelen WHERE user_id=?").run(id); })();
     meld(id, "gezin.antwoord", { titel: "Je beslist vanaf nu alles zelf", link: "thuis/leden" });
     await laatDoor(id); return { ok: true };
   });

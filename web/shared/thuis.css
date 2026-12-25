@@ -36,3 +36,4 @@
 .thuis-kop { margin: 18px 0 4px; font-size: 15px; } .thuis-afspraken .thuis-regel > .ic { width: 20px; height: 20px; color: var(--muted); }
 #thuisDlg [data-regels] { display: grid; gap: 12px; } #thuisDlg [data-regels][hidden] { display: none; }
 .thuis-code { margin: 6px 0; font-size: 34px; font-weight: 600; letter-spacing: 2px; text-align: center; font-variant-numeric: tabular-nums; } .thuis-qr { display: block; margin: 0 auto 10px; border-radius: var(--radius-s); }
+.thuis-delenlijst { margin: 8px 0; } .thuis-delenlijst summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
