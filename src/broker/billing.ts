@@ -2,9 +2,12 @@
  * Zelf je abonnement regelen: overzicht (betalingen, facturen, machtiging), bundel wisselen, betaalmethode
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
+import { APART, isApart, nietApart } from "./apart/index.js";
 import { nietErbij } from "./regels/kern.js";
+import { bedragVoor, metRuimte, ruimteView } from "./ruimte/index.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
+import { heeftSamen } from "./samen/index.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
 import type { Bundle } from "./config.js";
@@ -55,7 +58,7 @@ export function pickMandate(mandates: any[], preferId?: string | null) {
 }
 
 const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && (o.status === "ready" || o.status === "cancelled");
-const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && !!o.kit_enc && !orderState(o).cleanedAt;
+const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && (!!o.kit_enc || isApart(o)) && !orderState(o).cleanedAt;
 
 /** Mislukte incasso's die nog niet alsnog betaald zijn. */
 export function unsettled(ctx: Ctx, orderId: string) {
@@ -94,9 +97,9 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       if (m) mandate = { method: String(m.method), label: mandateLabel(m), status: String(m.status) };
     } catch (e) { event(ctx.db, o.id, "billing-mandate-error", (e as Error).message); }
   }
-  const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
+  const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle','klus') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
-  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o));
+  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o)), opslag = ruimteView(ctx, o);
   return {
     orderId: o.id,
     status: o.status,
@@ -114,11 +117,14 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       invoiceId: r.invoice_id,
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
-    bundles: ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
-    users: { included: b?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
+    ...(isApart(o) ? { alleenHulp: true } : {}),
+    bundles: isApart(o) ? [] : ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
+    users: isApart(o) ? null : { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
+    ...(opslag ? { opslag } : {}),
     canResume: canResume(o),
     domainTransferable: transferable(o),
     herroepen: herroepView(ctx, o),
+    ...(heeftSamen(ctx, o.id) ? { samen: true } : {}),
     ...(verdeling ? { verdeling } : {}),
     ...(straks ? { nieuwePrijs: { value: straks.nieuw, vanaf: straks.ingang } } : {}),
   };
@@ -130,7 +136,8 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
     const b = bundleOf(ctx, bundleId);
-    if (!b) throw new UserError(400, "Deze bundel bestaat niet");
+    if (!b || b.id === APART) throw new UserError(400, "Deze bundel bestaat niet");
+    nietApart(o);
     if (b.id === o.bundle) throw new UserError(400, "Je hebt deze bundel al");
     // Je cloud haalt zelf geen servers weg; anders blijven die draaien (en kosten ze geld) zonder dat iemand het ziet.
     if (b.includes.dataServers === 1 && (bundleOf(ctx, o.bundle)?.includes.dataServers ?? 1) > 1) throw new UserError(409, "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.");
@@ -139,7 +146,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");
     // Extra gebruikers gaan mee naar de nieuwe bundel (tegen de prijs per extra gebruiker van die bundel).
     const extra = b.extraUserMonthly ? o.extra_users : 0;
-    const amount = amountFor(b, extra);
+    const amount = bedragVoor(ctx, o.id, b, extra);
     const sub = await ctx.apis.mollie.updateSubscription(cust.mollie_customer_id, o.mollie_subscription_id, {
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
@@ -180,7 +187,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     if (o.status !== "ready") throw new UserError(409, "Je kunt gebruikers alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
     const cust = getCustomer(ctx.db, o.customer_id)!;
     if (!o.mollie_subscription_id || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement wordt nog aangemaakt. Probeer het zo opnieuw.");
-    const amount = amountFor(b, count);
+    const amount = bedragVoor(ctx, o.id, b, count);
     const sub = await ctx.apis.mollie.updateSubscription(cust.mollie_customer_id, o.mollie_subscription_id, {
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
@@ -190,16 +197,16 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     zelfGekozen(ctx, o.id);
     if (o.kit_enc) saveKit(ctx, o.id);
     event(ctx.db, o.id, "users-changed", { from: o.extra_users, to: count, amount, effective });
-    const users = b.includes.users + count;
+    const inBundel = metRuimte(ctx, o.id, b).includes.users, users = inBundel + count;
     await mailKlant(ctx.mail, cust, "Het aantal gebruikers van je cloud is gewijzigd",
-      `Hallo,\n\nIn je cloud voor ${o.domain} kunnen nu ${users} gebruikers een eigen mailbox, agenda en foto's hebben (${b.includes.users} bij je bundel${count ? ` en ${count} extra` : ""}).\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
-    return { ok: true, users: { included: b.includes.users, extra: count, total: users }, amount: { currency: "EUR" as const, value: amount }, effective };
+      `Hallo,\n\nIn je cloud voor ${o.domain} kunnen nu ${users} gebruikers een eigen mailbox, agenda en foto's hebben (${inBundel} bij je bundel${count ? ` en ${count} extra` : ""}).\n\nVanaf ${dateNl(effective)} betaal je ${euro(amount)} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst`);
+    return { ok: true, users: { included: inBundel, extra: count, total: users }, amount: { currency: "EUR" as const, value: amount }, effective };
   });
 }
 
 // ───────── Betalen in de checkout van Mollie ─────────
 
-function recordPayment(ctx: Ctx, o: OrderRow, p: any, kind: "mandate" | "settle", covers?: string[]) {
+export function recordPayment(ctx: Ctx, o: OrderRow, p: any, kind: "mandate" | "settle" | "klus", covers?: string[]) {
   ctx.db.prepare(`INSERT INTO payments (id, order_id, status, sequence_type, subscription_id, amount, updated_at, kind, description, created_at, covers)
     VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
     .run(p.id, o.id, p.status ?? "open", p.sequenceType ?? null, p.amount?.value ?? null, Date.now(), kind, p.description ?? null, Date.now(), covers ? JSON.stringify(covers) : null);

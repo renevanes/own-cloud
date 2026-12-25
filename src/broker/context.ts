@@ -1,3 +1,4 @@
+import { APART, apartBundel } from "./apart/index.js";
 import type { BrokerConfig, Bundle } from "./config.js";
 import type { Apis } from "./apis.js";
 import type { Mailer } from "./mail.js";
@@ -17,7 +18,7 @@ export interface Ctx {
 
 export interface StepView { id: string; label: string; state: "wait" | "busy" | "done" | "fail"; detail?: string }
 
-export function bundleOf(ctx: Ctx, id: string): Bundle | undefined { return ctx.cfg.bundles.find((b) => b.id === id); }
+export function bundleOf(ctx: Ctx, id: string): Bundle | undefined { return id === APART ? apartBundel(ctx) : ctx.cfg.bundles.find((b) => b.id === id); }
 
 const STEP_LABELS = (mode: OrderRow["domain_mode"]): [string, string][] => [
   ["payment", "Betaling"],
@@ -73,4 +74,13 @@ export function paidThrough(subscriptionStart: string | null, today = todayNl())
   let k = 0;
   while (addMonths(subscriptionStart, k) <= today && k < 1200) k++;
   return addMonths(subscriptionStart, k);
+}
+
+/** Een domeinnaam zoals een klant hem invult, en of hij klopt. */
+export const DOMAIN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+export function normDomain(s: unknown) {
+  const d = String(s ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  let eind = d.length;
+  while (eind && (d[eind - 1] === "/" || d[eind - 1] === ".")) eind--;
+  return d.slice(0, eind);
 }

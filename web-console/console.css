@@ -90,6 +90,13 @@ label small { color: var(--muted); }
 .items .flag { font-size: 20px; color: var(--muted); }
 .items .sub { grid-column: 2; color: var(--muted); font-size: 13px; }
 .items .end { grid-column: 3; grid-row: 1 / span 2; }
+.items li:not(:has(.flag)) { grid-template-columns: 1fr auto; }
+.items li:not(:has(.flag)) .sub { grid-column: 1; }
+.items li:not(:has(.flag)) .end { grid-column: 2; }
+.samen .check { flex-wrap: nowrap; align-items: flex-start; }
+.samen .radios > * { flex: 0 1 auto; }
+.samen .items .wens .end { grid-column: 1 / -1; grid-row: auto; display: flex; gap: 16px; }
+.samen .items .wens form { grid-column: 1 / -1; }
 .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .offer { text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); display: grid; gap: 2px; }
 .offer small { color: var(--muted); }

@@ -3,6 +3,7 @@
  * technische gezondheid die clouds zelf melden. Van een cloud bewaren we alleen techniek (versie, gezond, problemen,
  * opslaggebruik, aantal gebruikers, servers) — nooit mail, agenda of foto's.
  */
+import { kijkRuimte } from "./ruimte/index.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type CustomerRow, type OrderRow, getOrder, getCustomer, event, sha256 } from "./db.js";
@@ -15,11 +16,12 @@ import { taalVan } from "../taal/index.js";
 import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 import { telDag } from "./werkplek/clouds.js";
+import { apartVoorbij } from "./apart/index.js";
 import { bewaarKent, voorCloud } from "./regels/kern.js";
 import { UserError } from "./billing.js";
 import { telGebruik } from "./werkplek/gebruik.js";
 import { oordeelLink } from "./werkplek/hulp.js";
-import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode } from "./wederverkoop/kern.js";
+import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode, zetDoor } from "./wederverkoop/kern.js";
 
 export class SupportError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
@@ -189,7 +191,8 @@ async function notifyStaff(ctx: Ctx, t: TicketRow, cust: CustomerRow, text: stri
   for (const to of eigen.length ? eigen : staffInbox(ctx)) await trySend(ctx.mail, to, subject, body);
 }
 
-export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any) {
+/** `naarDienst`: slaat de wederverkoper over, voor iets waar de Dienst zelf over gaat. */
+export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any, naarDienst = false) {
   const subject = cleanText(body?.subject, 140).replace(/\n/g, " ");
   const message = cleanText(body?.message, 5000);
   if (!subject || !message) throw new SupportError(400, "Vul een onderwerp en je vraag in");
@@ -204,6 +207,7 @@ export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any) {
   ctx.db.prepare("INSERT INTO tickets (id, customer_id, order_id, subject, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?)").run(id, cust.id, orderId, subject, now, now);
   ctx.db.prepare("INSERT INTO ticket_messages (ticket_id, author, body, at) VALUES (?, 'customer', ?, ?)").run(id, message, now);
   const t = ctx.db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as TicketRow;
+  if (naarDienst) zetDoor(ctx.db, t.id);
   await notifyStaff(ctx, t, cust, message, true);
   return t;
 }
@@ -269,7 +273,7 @@ export function recordHealth(ctx: Ctx, o: OrderRow, h: ReturnType<typeof sanitiz
     nodes = excluded.nodes, unhealthy_since = excluded.unhealthy_since`)
     .run(o.id, now, h.version, h.healthy ? 1 : 0, JSON.stringify(h.problems), h.storageUsedBytes, h.users, JSON.stringify(h.nodes), since);
   if (h.recovery) ctx.db.prepare("UPDATE health SET recovery=? WHERE order_id=?").run(JSON.stringify(h.recovery), o.id);
-  telDag(ctx, o.id, h, now);
+  telDag(ctx, o.id, h, now); kijkRuimte(ctx, o, h.storageUsedBytes);
   if (prev && !!prev.healthy !== h.healthy) event(ctx.db, o.id, h.healthy ? "health-ok" : "health-problem", h.problems.slice(0, 5));
 }
 
@@ -411,7 +415,7 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
   const vanCloud = (req: { headers: { authorization?: string }; params: { id: string } }) => {
     const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
     const o = m ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined) : undefined;
-    return o && o.id === req.params.id && o.status !== "suspended" ? o : null;
+    return o && o.id === req.params.id && o.status !== "suspended" && !apartVoorbij(o) ? o : null;
   };
   /** Welke functies er gebruikt worden, opgeteld en alleen van wie dat aanzette (werkplek/gebruik.ts). Wie het stuurde wordt niet bewaard. */
   app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/gebruik", async (req, reply) => {

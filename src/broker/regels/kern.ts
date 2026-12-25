@@ -5,6 +5,7 @@
  * Welke instellingen en onderdelen er zijn, vertellen de clouds zelf bij hun gezondheidsmelding (src/beleid/dienst.ts). Zo hoeft
  * hier niets bij als de cloud iets nieuws krijgt. Het antwoord op die melding bevat de regels; de cloud past ze zelf toe.
  */
+import { isApart } from "../apart/index.js";
 import crypto from "node:crypto";
 import type { Ctx } from "../context.js";
 import type { Db, OrderRow } from "../db.js";
@@ -92,6 +93,8 @@ export function nietErbij(ctx: Ctx, bundel: string): string[] {
 // ───────── Voor één cloud ─────────
 
 export function voorCloud(ctx: Ctx, o: Pick<OrderRow, "id" | "bundle">) {
+  // Een cloud die van de klant zelf is, krijgt geen regels van de aanbieder.
+  if (isApart(o)) return { instellingen: {}, onderdelen: {}, stand: "" };
   const groep = ctx.db.prepare("SELECT groep_id FROM klantgroep_clouds WHERE order_id = ?").pluck().get(o.id) as string | undefined;
   const instellingen = Object.fromEntries(Object.entries({ ...regelsVan(ctx.db, ""), ...(groep ? regelsVan(ctx.db, groep) : {}) }).sort(([a], [b]) => (a < b ? -1 : 1)));
   const onderdelen = Object.fromEntries(zonder(ctx.db, o.bundle).map((id) => [id, false]));

@@ -7,6 +7,15 @@ import { icoon } from "./iconen.js";
 
 /** Van boven naar beneden: de eerste die past wint. Bijzondere woorden staan dus boven algemene. */
 const REGELS = [
+  ["taken", /^klussen( en collectief)?$/],
+  ["personen", /^(collectief|aan al mijn klanten)$/],
+  ["plus", /^lid worden$/],
+  ["kosten", /^toezeggen$/],
+  ["schrijf", /^opschrijven$/],
+  ["doorsturen", /^doorzetten/],
+  ["bericht", /aankondigen$/],
+  ["vink", /^akkoord$/],
+  ["sluit", /ontbinden$|^ontbinding/],
   ["bon", /^(offertes|crediteren|doorberekenen|aan klanten|per maand|geld)$/],
   ["klok", /^(urenbriefjes|hele week invullen)$/],
   ["bedrijf", /^(leveranciers|werk|per klant)$/],
@@ -113,6 +122,7 @@ const REGELS = [
 
 /** Dezelfde iconen bij Engelse knoppen; de namen horen bij REGELS hierboven. */
 const ENGELS = [
+  ["taken", /^jobs( and collective)?$/], ["personen", /^collective$/], ["plus", /^become a member$/], ["kosten", /^pledge$/], ["vink", /^agree(d)?$/],
   ["vingerafdruk", /fingerprint/],
   ["wissel", /^hand over/], ["oog", /^look(ing)? along/], ["hulp", /^questions$/],
   ["ververs", /^(working|one moment|again|refresh|renew|resume|reopen|restart|\d+%)|try again|^new (link|recovery code)/],

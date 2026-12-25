@@ -208,6 +208,7 @@ function switchTab(target) {
   if (!TABS.includes(tab) || $(`.tabs [data-tab="${tab}"]`)?.hidden && tab !== "nodes") tab = "vandaag"; // ook een onderdeel dat uit staat
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
   if (["meldingen", "thuis", "werk", "deel"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  const album = tab === "fotos" && sub === "album" ? Number(String(target).split("/")[2]) : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
   if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
@@ -221,6 +222,7 @@ function switchTab(target) {
     const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts.load, nodes: initNodes, instellingen: initSettings })).get(tab);
     if (typeof eerste === "function") eerste();
   }
+  if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
   features.verversen.open(tab); features.cijfers.open(tab, sub);
   if (tab === "instellingen") showSettings(sub || "meer");
   features.bovenbalk.open(tab); features.menu.tandwiel(tab);

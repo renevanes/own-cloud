@@ -897,6 +897,18 @@ Met **Meekijken…** op de pagina van een klant krijgt een medewerker (recht `ti
 de cloud van die klant met een bewijs dat tien minuten en één keer werkt. De cloud vraagt met zijn eigen sleutel bij
 `POST /v1/orders/:id/helper` wie dat is. Zonder de code die de klant zelf maakt, geeft de link niets. Zie DIENSTVERLENERS.md.
 
+### Klussen en het collectief
+
+Beide staan uit tot de aanbieder ze aanzet, en staan los van het abonnement. De klant vindt ze bij Abonnement (`src/broker/samen`).
+
+- **Klussen**: meedenken, overzetten of laten bouwen. De klant vraagt (het gesprek loopt als hulpvraag), de aanbieder doet een voorstel:
+  een schatting in kwartieren of een vaste prijs. Pas na akkoord op dat bedrag begint het werk; meer tijd vraagt een nieuw akkoord.
+  Zonder "begin meteen" kan er in de bedenktijd geen tijd worden geschreven. De klant betaalt als het klaar is en krijgt een factuur.
+  Stopt hij, dan betaalt hij wat er gedaan is. Een wederverkoper krijgt hier geen aandeel van. Het slot op bestellen geldt ook hier.
+- **Collectief**: een afspraak, geen rechtsvorm. Leden sturen wensen in (de aanbieder bekijkt ze eerst), stemmen, en kunnen samen een
+  wens betalen. Een toezegging is terug te nemen tot de bouw begint en altijd 14 dagen; is er meer toegezegd dan nodig, dan betaalt
+  ieder naar verhouding minder. De cijfers van een afgelopen jaar rekent de Dienst uit; vaste lasten en inkoopvoordeel vult de aanbieder in.
+
 ### Regels en pakketten
 
 Bij **Regels en pakketten** (recht `offering`) kies je per instelling of de klant hem zelf kiest, of hij vooraf ingevuld is, of vastgezet, voor
@@ -1016,6 +1028,22 @@ krijgt het bedrag **huidige bundelprijs + count × extraUserMonthly** vanaf de v
 pakket krijgt meteen `users` = inbegrepen + extra. Let op: daarmee gaat de klant ook naar de huidige bundelprijs als je die
 intussen hebt veranderd. Bij bundel wisselen gaan de extra gebruikers mee (tegen de prijs van de nieuwe bundel; heeft die
 bundel geen prijs per extra gebruiker, dan vervallen ze). De cloud moet de limiet zelf afdwingen met `kit.users`.
+
+### Extra opslag en ruimte per klant
+
+Staat uit tot je het aanzet bij Aanbod (`src/broker/ruimte`). Een klant koopt dan bij in stappen van 100 GB. Zonder eigen prijs betaalt hij
+de geschatte kosten met btw: opslag per GB, keer het aantal kopieën. Wie al kocht houdt zijn prijs, ook als hij daarna van bundel wisselt;
+de jaarlijkse herziening telt de extra opslag mee. Minder nemen kan alleen als het gebruikte erin past. Op de pagina van een klant geef je
+opslag of gebruikers zonder kosten; dat verandert zijn bedrag niet, ook niet bij een herziening. Bij 90% en bij vol krijgt de klant één
+bericht. Er wordt nooit iets geblokkeerd, gewist of vanzelf bijgekocht.
+
+### Alleen hulp
+
+Voor wie zijn servers, opslag en adres op eigen naam heeft en die zelf betaalt (`src/broker/apart`). Staat uit tot je het aanzet bij Aanbod,
+met een vast bedrag per maand (vooraf ingevuld: 7,50 met btw, een eigen aanname). De klant bestelt het in de beheerapp van zijn cloud
+(`src/console/hulp.ts`, `web-console/hulp.js`). De Dienst maakt niets aan en krijgt geen sleutel: alleen een code waarmee de cloud zijn
+gezondheid meldt. Met die code kom je niet bij DNS of iets anders. Regels van de aanbieder, een ander pakket, opschorten en opruimen gelden
+hier niet, updates volgt de cloud zoals elke eigen cloud, en na opzeggen blijft alles draaien. Bestellen valt onder hetzelfde slot als de bundels.
 
 ### Gezondheid van clouds
 

@@ -8,6 +8,9 @@ import { TALEN } from "./shared/talen.js";
 import { clouds, klantWerk } from "./clouds.js";
 import { klantRegels, regels } from "./regels.js";
 import { prijs } from "./prijs.js";
+import { opslagAanbod, ruimteKlant } from "./ruimte.js";
+import { hulpAanbod } from "./apart.js";
+import { collectief, klus, klussen } from "./samen.js";
 import { hulpvragen, hulpvraag, antwoorden } from "./hulp.js";
 import { wederverkopers, wederverkoper } from "./wederverkopers.js";
 import { eigen, eigenKlant, eigenVragen, eigenVraag, eigenUitnodigingen, eigenBerichten, eigenAandeel } from "./eigen.js";
@@ -49,7 +52,7 @@ const ROLE_TEXT = {
   financien: "Betalingen, facturen, achterstanden, terugbetalen en omzet.",
 };
 const SEVERITY = { info: "Info", onderhoud: "Onderhoud", storing: "Storing" };
-const KIND = { first: "Eerste betaling", recurring: "Maandelijks", settle: "Achterstand", mandate: "Betaalmethode", other: "Overig" };
+const KIND = { first: "Eerste betaling", recurring: "Maandelijks", settle: "Achterstand", klus: "Klus", mandate: "Betaalmethode", other: "Overig" };
 const PAY_STATUS = { paid: "Betaald", open: "Open", pending: "Bezig", failed: "Mislukt", canceled: "Geannuleerd", expired: "Verlopen", charged_back: "Teruggeboekt", authorized: "Goedgekeurd" };
 const AUDIT = {
   login: "Ingelogd", logout: "Uitgelogd", "second-factor-add": "Tweede stap ingesteld", "second-factor-remove": "Tweede stap verwijderd",
@@ -61,6 +64,9 @@ const AUDIT = {
   "ticket-reply": "Hulpvraag beantwoord", "ticket-close": "Hulpvraag gesloten", "ticket-reopen": "Hulpvraag heropend",
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
   "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd", "prijs-tonen": "Verdeling van de prijs getoond of verborgen", "prijs-herzien": "Prijsherziening aangekondigd", "prijs-ingetrokken": "Prijsherziening ingetrokken",
+  "extra-opslag": "Extra opslag ingesteld", ruimte: "Ruimte van klant gewijzigd",
+  "klus-instelling": "Klussen ingesteld", "klus-nieuw": "Klus gemaakt van hulpvraag", "klus-voorstel": "Voorstel voor klus gedaan", "klus-uren": "Tijd bij klus geschreven", "klus-uren-weg": "Tijd bij klus verwijderd", "klus-meer": "Meer tijd voor klus gevraagd", "klus-klaar": "Klus afgerond", "klus-afgewezen": "Klus afgewezen",
+  "collectief-instelling": "Collectief ingesteld", "wens-nieuw": "Wens toegevoegd", "wens-gewijzigd": "Wens gewijzigd", jaarcijfers: "Jaarcijfers gepubliceerd",
   "adres-vrijgeven": "Gratis adres vrijgegeven (adressendienst)",
   "meekijken": "Link om mee te kijken gemaakt", "regel": "Regel gewijzigd", "bundel-onderdelen": "Onderdelen van bundel gewijzigd", "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
   "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
@@ -317,7 +323,7 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "prijs", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "klussen", "klus", "collectief", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "prijs", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
@@ -327,6 +333,7 @@ const PAGES = [
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
   { id: "wederverkopers", label: "Wederverkopers", icon: "personen", perm: "wederverkoop" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
+  { id: "klussen", label: "Klussen", icon: "lijst", perm: "tickets" },
   { id: "herroepingen", label: "Herroepingen", icon: "terug", perm: "customers.read", count: "herroepingen" },
   { id: "datalekken", label: "Datalekken", icon: "vraag", perm: "announcements", count: "incidenten" },
   { id: "berichten", label: "Berichten", icon: "bericht", perm: "announcements.read" },
@@ -335,6 +342,7 @@ const PAGES = [
   { id: "aanbod", label: "Aanbod", icon: "pakket", perm: "offering" },
   { id: "prijs", label: "Prijs en herziening", icon: "euro", perm: "offering" },
   { id: "regels", label: "Regels en pakketten", icon: "slot", perm: "offering" },
+  { id: "collectief", label: "Collectief", icon: "personen", perm: "offering" },
   { id: "uitnodigingen", label: "Uitnodigingen", icon: "kaartje", perm: "invites" },
   { id: "huisstijl", label: "Huisstijl", icon: "palet", perm: "brand" },
   { id: "voorwaarden", label: "Voorwaarden en privacy", icon: "recht", perm: "brand" },
@@ -351,7 +359,7 @@ const PAGES = [
 ];
 let counts = {};
 function renderNav(current) {
-  const parent = { klant: "klanten", hulpvraag: "hulpvragen", antwoorden: "hulpvragen", wederverkoper: "wederverkopers", "eigen-klant": "eigen", "eigen-vraag": "eigen-vragen", datalek: "datalekken" }[current] ?? current;
+  const parent = { klant: "klanten", hulpvraag: "hulpvragen", antwoorden: "hulpvragen", klus: "klussen", wederverkoper: "wederverkopers", "eigen-klant": "eigen", "eigen-vraag": "eigen-vragen", datalek: "datalekken" }[current] ?? current;
   $("#nav").innerHTML = PAGES.filter((p) => can(p.perm) && (!p.when || p.when())).map((p) =>
     `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${icoon(p.icon)}<span class="grow">${esc(p.label)}</span>${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
 }
@@ -375,7 +383,7 @@ async function route() {
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   let [page = "overzicht", arg] = pageOf(location.hash) ?? [];
   if (page === "overzicht" && can("eigen")) page = "eigen"; // een wederverkoper begint bij zijn eigen klanten
-  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), prijs: () => prijs(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), prijs: () => prijs(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), klussen: () => klussen(gereedschap), klus: (id) => klus(gereedschap, id), collectief: () => collectief(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -495,7 +503,7 @@ async function klant(id) {
       <dt>Marge</dt><dd class="${c.margin && Number(c.margin) < 0 ? "neg" : ""}">${euro(c.margin)}</dd></dl>
       <div class="actions"><button class="btn small" id="servers">Servers bij Scaleway bekijken</button></div><div id="serverList"></div>`;
   }
-  html += `<h2>Groep en notities</h2><div id="werk"></div><h2>Regels</h2><div id="regels"></div>`;
+  html += `<h2>Groep en notities</h2><div id="werk"></div><h2>Regels</h2><div id="regels"></div><h2>Ruimte</h2><div id="ruimte"></div>`;
   html += `<h2>Klaarzetten</h2><ol class="progress">${d.steps.map((s) => `<li class="${esc(s.state)}"><span class="pip" aria-hidden="true"></span><span>${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
   const t = d.technical;
   html += `<h2>Techniek</h2><dl class="facts"><dt>Scaleway-project</dt><dd class="mono">${esc(t.projectId ?? "—")}</dd><dt>Toegangssleutel</dt><dd class="mono">${esc(t.apiKey ?? "—")}</dd>
@@ -516,6 +524,7 @@ async function klant(id) {
   root.innerHTML = html;
   await klantWerk(gereedschap, o, $("#werk"));
   await klantRegels(gereedschap, o, $("#regels"));
+  await ruimteKlant(gereedschap, o, $("#ruimte"));
 
   const ACT = {
     suspend: ["Opschorten?", `De toegangssleutel van ${o.domain} wordt ingetrokken en de servers gaan uit. De gegevens blijven bewaard. De klant krijgt een mail.`, "Opschorten", true],
@@ -869,11 +878,13 @@ async function aanbod() {
     <div class="placement" id="pl-${esc(b.id)}" hidden></div></form>`;
   root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf iets wijzigen, of tot je het herziet bij <a class="link" href="#/prijs">Prijs en herziening</a>.</p>
     <div class="fields">${r.bundles.map(bundleForm).join("")}</div>
+    <h2>Extra opslag</h2><div id="opslagExtra"></div><h2>Alleen hulp</h2><div id="alleenHulp"></div>
     <h2>Nieuwe bundel</h2><form class="panel fields" id="nb">
       <div class="row"><label>Code <small>(kleine letters, bijv. gezin)</small><input name="id" pattern="[a-z0-9][a-z0-9-]{0,31}" required></label><label>Naam<input name="title" required></label><label>Prijs (€ p/m)<input name="monthly" required inputmode="decimal"></label></div>
       <div class="row"><label>Gebruikers<input name="users" type="number" min="1" value="1"></label><label>Prijs extra gebruiker<input name="extra" inputmode="decimal"></label>
         <label>Servers en opslag zoals<select name="like">${r.bundles.map((b) => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join("")}</select></label></div>
       <div class="row"><button class="btn primary">Toevoegen</button></div><p class="msg" id="nbm"></p></form>`;
+  await opslagAanbod(gereedschap, $("#opslagExtra")); await hulpAanbod(gereedschap, $("#alleenHulp"));
   const money = (v) => String(v ?? "").trim().replace(",", ".").replace(/^(\d+)$/, "$1.00").replace(/^(\d+\.\d)$/, "$10");
   $$("form.bundle").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();

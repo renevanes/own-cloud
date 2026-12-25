@@ -1,0 +1,11 @@
+{
+ "Klanten kunnen opslag bijkopen": "Customers can buy extra storage",
+ "Prijs per {0} GB per maand, met btw": "Price per {0} GB per month, including VAT",
+ "De geschatte kosten met btw: {0}. Wie al opslag kocht, houdt zijn prijs.": "The estimated costs including VAT: {0}. Anyone who already bought storage keeps their price.",
+ "{0} GB opslag.": "{0} GB of storage.",
+ "{0} van {1} GB in gebruik.": "{0} of {1} GB in use.",
+ "Daarvan is {0} GB bijgekocht.": "Of this, {0} GB was bought as extra.",
+ "Extra opslag zonder kosten, in GB": "Extra storage free of charge, in GB",
+ "Extra gebruikers zonder kosten": "Extra users free of charge",
+ "(leeg: de geschatte kosten)": "(empty: the estimated costs)"
+}

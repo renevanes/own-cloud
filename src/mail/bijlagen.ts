@@ -13,6 +13,7 @@ import { ensureLocal } from "../blobs.js";
 import { spoolUpload } from "../work.js";
 import { access } from "../bestanden/delen.js";
 import { addFile, blocked, cleanName, fail, liveFolder, uploadDir, type FileRow } from "../bestanden/store.js";
+import { bestandErbij } from "../delen/erbij.js";
 import { sendContent } from "../bestanden/routes.js";
 import { addPhotoFromFile, isMediaFile } from "../photos/store.js";
 
@@ -71,6 +72,7 @@ export function bijlageRoutes(app: FastifyInstance) {
         }
         if (eigenaar() !== owner) throw fail(404, "Deze map bestaat niet meer");
         const r = addFile(tmp, { owner, parent: map, name: naam, size, sha256 });
+        if (!r.duplicate) bestandErbij(r.file.id, ik);
         return { id: r.file.id, naam: r.file.name, dubbel: r.duplicate };
       } finally { release(); }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -6,6 +6,7 @@ import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { herhaalt } from "./herhaal.js";
+import { erbij } from "../delen/erbij.js";
 import { bewaarDagen } from "../prullenbak.js";
 import { blocked, checkZone, complete, fail, formatDay, parseDay, REPEATS, type Repeat, type TaskRow } from "./store.js";
 import { mensenIn, metTeam, STANDEN, teamKlaar, teamRoutes, zetTeam, type Stand } from "./team.js";
@@ -142,6 +143,7 @@ export function takenRoutes(app: FastifyInstance) {
       const r = db.prepare(`INSERT INTO tasks (user_id, list_id, title, note, due, remind_at, repeat, repeat_day, tz, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
         .run(n.user_id, n.list_id, n.title, n.note, n.due, n.remind_at, n.repeat, n.repeat_day, n.tz, now, now);
       const t = own(req, r.lastInsertRowid);
+      if (t.list_id !== null) erbij("tasklist", t.list_id, [t.id], uid(req));
       zetTeam(uid(req), t, req.body);
       return compleet(t);
     })();
@@ -154,6 +156,7 @@ export function takenRoutes(app: FastifyInstance) {
       db.prepare("UPDATE tasks SET user_id=@user_id, list_id=@list_id, title=@title, note=@note, due=@due, remind_at=@remind_at, reminded_at=@reminded_at, repeat=@repeat, repeat_day=@repeat_day, tz=@tz, updated=@updated WHERE id=@id")
         .run({ ...n, updated: Date.now(), id: t.id });
       const nu = own(req, t.id);
+      if (nu.list_id !== null && nu.list_id !== t.list_id) erbij("tasklist", nu.list_id, [t.id], uid(req));
       zetTeam(uid(req), nu, req.body);
       return compleet(nu);
     })();

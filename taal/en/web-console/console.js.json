@@ -922,5 +922,12 @@
  "Zonder {0}": "Without {0}",
  "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}",
  "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. De opslag en de back-ups zijn versleuteld met jouw sleutel. De aanbieder beheert de servers en ziet in zijn beheer alleen techniek. Je kunt later overstappen.": "A provider takes care of your servers, storage, address and mail, for a fixed amount per month. The storage and backups are encrypted with your key. The provider manages the servers and only sees technical details in its admin. You can switch later.",
- "Vanaf je eerste betaling op of na {0} betaal je {1} per maand.": "From your first payment on or after {0} you pay {1} per month."
+ "Vanaf je eerste betaling op of na {0} betaal je {1} per maand.": "From your first payment on or after {0} you pay {1} per month.",
+ "Klussen en collectief": "Jobs and collective",
+ "{0} GB opslag.": "{0} GB of storage.",
+ "{0} van {1} GB opslag in gebruik.": "{0} of {1} GB of storage in use.",
+ "Je cloud heeft nu {0} GB opslag. Vanaf {1} betaal je {2} per maand.": "Your cloud now has {0} GB of storage. From {1} you pay {2} per month.",
+ "De hulp stopt meteen en je krijgt alles terug wat je hebt betaald. Je cloud blijft gewoon draaien.": "The help stops right away and you get back everything you paid. Your cloud simply keeps running.",
+ "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien.": "Cancel the help?\n\nYou can ask for help until the end of the paid period. After that your cloud simply keeps running.",
+ "Opgezegd. Je kunt nog om hulp vragen tot {0}.": "Cancelled. You can still ask for help until {0}."
 }

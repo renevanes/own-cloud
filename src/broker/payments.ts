@@ -2,12 +2,14 @@
  * Mollie: eerste betaling (iDEAL e.d.) → machtiging → maandelijkse incasso. De webhook vertelt alleen
  * een id; de echte status halen we altijd zelf op bij Mollie.
  */
+import { isApart } from "./apart/index.js";
 import crypto from "node:crypto";
 import { type OrderRow, type PaymentKind, type PaymentRow, getOrder, getCustomer, setStatus, event } from "./db.js";
 import { type Ctx, bundleOf, setStep, withLock, todayNl, addMonths } from "./context.js";
 import { provisionOrder } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { invoicePayment, periodStartFor, toCents, fromCents } from "./invoice.js";
+import { verwerkBetaling } from "./samen/klussen.js";
 import { vergoedingVan } from "./wederverkoop/vergoeding.js";
 
 export const FAILED = ["failed", "canceled", "expired", "charged_back"];
@@ -50,6 +52,7 @@ function kindOf(p: any, o: OrderRow): PaymentKind {
   const purpose = p.metadata?.purpose;
   if (purpose === "mandate") return "mandate";
   if (purpose === "settle") return "settle";
+  if (purpose === "klus") return "klus";
   if (p.subscriptionId) return "recurring";
   if (p.id === o.mollie_payment_id) return "first";
   return "other";
@@ -102,11 +105,12 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
     }
     if (kind === "mandate") { if (p.status === "paid") await mandatePaid(ctx, o, p); return; }
     if (kind === "settle") { if (p.status === "paid") await settlePaid(ctx, o, p); else if (p.status === "charged_back") await nietBetaald(ctx, o, p); return; }
+    if (kind === "klus") return klusBetaald(ctx, o, p);
     if (kind !== "recurring") { event(ctx.db, o.id, "webhook-other", { id: p.id, status: p.status }); return; }
     // Maandelijkse incasso
     if (p.status === "paid") {
       event(ctx.db, o.id, "recurring-paid", { id: p.id });
-      if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+      if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
       await invoicePayment(ctx, o, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
     } else if (FAILED.includes(p.status)) {
       await nietBetaald(ctx, o, p);
@@ -133,9 +137,24 @@ async function nietBetaald(ctx: Ctx, o: OrderRow, p: any) {
     `Betaling ${p.id} (${p.status}) voor bestelling ${o.id} (${o.domain}, ${cust.email}).\nOpschorten na de wachttijd: npm run dienst:cli -- opschorten ${o.id}`);
 }
 
+/** Een klus staat los van het abonnement: mislukt het betalen, dan blijft de klus gewoon te betalen. */
+async function klusBetaald(ctx: Ctx, o: OrderRow, p: any) {
+  const r = verwerkBetaling(ctx, o, p);
+  if (r === "betaald") await invoicePayment(ctx, o, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
+  if (r !== "dubbel" || isDone(ctx, p.id)) return;
+  event(ctx.db, o.id, "klus-dubbel", { id: p.id });
+  try {
+    await refundPayment(ctx, ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(p.id) as PaymentRow, { description: "Dubbel betaald: we storten dit terug", key: `dubbel-${p.id}` });
+    markDone(ctx, p.id);
+  } catch (e) {
+    event(ctx.db, o.id, "refund-error", (e as Error).message);
+    await trySend(ctx.mail, ctx.cfg.adminEmail, `Dubbele betaling terugstorten: ${o.domain}`, `Een klus is twee keer betaald (${p.id}). Terugstorten lukte niet vanzelf. Doe het zelf in het beheer, bij Betalingen.`);
+  }
+}
+
 /** Een terugboeking is weer ongedaan gemaakt en er staat niets meer open: weer "klaar". */
 async function weerInOrde(ctx: Ctx, o: OrderRow) {
-  if (o.status === "payment_problem" && !openstaand(ctx, o.id).length) setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+  if (o.status === "payment_problem" && !openstaand(ctx, o.id).length) setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
 }
 
 /** Wat nog betaald moet worden: mislukte incasso's en teruggeboekte betalingen. */
@@ -175,7 +194,7 @@ async function settlePaid(ctx: Ctx, o: OrderRow, p: any) {
   if (!isDone(ctx, p.id)) {
     const ids: string[] = row.covers ? JSON.parse(row.covers) : [];
     for (const id of ids) ctx.db.prepare("UPDATE payments SET settled_by = ? WHERE id = ? AND settled_by IS NULL").run(p.id, id);
-    if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+    if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
     markDone(ctx, p.id);
     event(ctx.db, o.id, "settled", { id: p.id, covers: ids });
   }

@@ -8,6 +8,7 @@ import { addPhotoFromFile, isMediaFile } from "./store.js";
 import { ensureLocal } from "../blobs.js";
 import { accessiblePhoto, resourceAccess, stopDelen, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
+import { erbij } from "../delen/erbij.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
 import { fotosMet } from "./inhoud/index.js";
@@ -112,7 +113,7 @@ export function photoRoutes(app: FastifyInstance) {
         try {
           const r = await addPhotoFromFile(tmp, { filename: part.filename }, { move: true, userId, reserved: true });
           // Opnieuw kijken: het delen kan tijdens een lange upload gestopt zijn.
-          if (album && resourceAccess("album", album, userId, true)) addToAlbum.run(album, r.id, userId);
+          if (album && resourceAccess("album", album, userId, true) && addToAlbum.run(album, r.id, userId).changes) erbij("album", Number(album), [r.id], userId);
           results.push({ filename: part.filename, ...r });
         } catch (e) {
           results.push({ filename: part.filename, error: (e as Error).message });
@@ -171,7 +172,7 @@ export function photoRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { photo_ids: number[] } }>("/api/albums/:id/photos", async (req, reply) => {
     const me = uid(req);
     if (!resourceAccess("album", req.params.id, me, true)) return reply.code(404).send({ error: "Niet gevonden" });
-    db.transaction(() => { for (const pid of req.body?.photo_ids ?? []) addToAlbum.run(req.params.id, pid, me); })();
+    db.transaction(() => erbij("album", Number(req.params.id), (req.body?.photo_ids ?? []).filter((pid) => addToAlbum.run(req.params.id, pid, me).changes), me))();
     return { ok: true };
   });
 

@@ -170,9 +170,9 @@ export interface FotoRij { id: number; sha256: string; path: string; thumb_path:
 export const fotoRij = (id: unknown) => db.prepare("SELECT id, sha256, path, thumb_path, mime, size, filename, is_video FROM photos WHERE id=?").get(id) as FotoRij | undefined;
 
 /** Het bestand om te tonen of te downloaden. `schoon` = altijd opnieuw gemaakt, dus zonder plaats en andere gegevens uit het origineel. */
-export async function beeld(p: FotoRij, maat: Maat, o: { schoon?: boolean; zonderBewerking?: boolean } = {}): Promise<{ file: string; mime: string } | null> {
+export async function beeld(p: FotoRij, maat: Maat, o: { schoon?: boolean; zonderBewerking?: boolean; recept?: Recept } = {}): Promise<{ file: string; mime: string } | null> {
   if (p.is_video) return null;
-  const recept = o.zonderBewerking ? null : receptVan(p.id);
+  const recept = o.zonderBewerking ? null : o.recept ?? receptVan(p.id);
   if (maat === "mini" && !recept && p.thumb_path) { const f = await ensureLocal(p.thumb_path); if (f) return { file: f, mime: "image/webp" }; }
   const naam = `${p.sha256}${recept ? "-" + crypto.createHash("sha256").update(JSON.stringify(recept)).digest("hex").slice(0, 16) : ""}-${maat}${maat === "vol" ? ".jpg" : ".webp"}`;
   const uit = { file: path.join(MAP, naam), mime: maat === "vol" ? "image/jpeg" : "image/webp" };

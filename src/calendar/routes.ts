@@ -12,6 +12,7 @@ import { eisRuimteVrij } from "./samen.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
+import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
 
 interface EventInput {
   calendar_id?: number; title?: string; description?: string | null; location?: string | null;
@@ -112,6 +113,7 @@ export function calendarRoutes(app: FastifyInstance) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         crypto.randomUUID(), cal, b.title, b.description ?? null, b.location ?? null, b.start, b.end,
         b.all_day ? 1 : 0, b.all_day ? null : (b.tz ?? "Europe/Amsterdam"), b.rrule || null, b.reminder_min ?? null, Date.now(), resourceOwner("calendar", cal));
+      erbij("calendar", cal, [Number(r.lastInsertRowid)], me);
       return { id: Number(r.lastInsertRowid) };
     });
 
@@ -134,7 +136,7 @@ export function calendarRoutes(app: FastifyInstance) {
         all_day=@all_day, tz=@tz, rrule=@rrule, reminder_min=@reminder_min, user_id=@user_id, updated=@updated WHERE id=@id`).run({
         id: cur.id, calendar_id: next.calendar_id, title: next.title, description: next.description, location: next.location, start: next.start, end: next.end,
         all_day: next.all_day, tz: next.tz, rrule: next.rrule, reminder_min: next.reminder_min, user_id: resourceOwner("calendar", next.calendar_id), updated,
-      }); eisRuimteVrij(cur.id); })();
+      }); eisRuimteVrij(cur.id); if (next.calendar_id !== cur.calendar_id) erbij("calendar", next.calendar_id, [cur.id], me); })();
       reply.header("ETag", revisionTag("event", cur.id, updated));
       return { ok: true, updated };
     });
@@ -155,7 +157,9 @@ export function calendarRoutes(app: FastifyInstance) {
       const me = uid(req);
       const calendar = req.body.calendar_id ?? defaultCalendar(me);
       if (!resourceAccess("calendar", calendar, me, true)) throw Object.assign(new Error("Deze agenda kan je niet wijzigen"), { statusCode: 403 });
-      return importIcs(req.body.ics, calendar, resourceOwner("calendar", calendar)!);
+      const na = laatsteAfspraak(), r = importIcs(req.body.ics, calendar, resourceOwner("calendar", calendar)!);
+      afsprakenErbij(calendar, na, me);
+      return r;
     });
 
     api.get("/api/calendar/export.ics", async (req, reply) => {
