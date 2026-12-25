@@ -78,4 +78,9 @@ export function paidThrough(subscriptionStart: string | null, today = todayNl())
 
 /** Een domeinnaam zoals een klant hem invult, en of hij klopt. */
 export const DOMAIN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-export const normDomain = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/.]+$/, "");
+export function normDomain(s: unknown) {
+  const d = String(s ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  let eind = d.length;
+  while (eind && (d[eind - 1] === "/" || d[eind - 1] === ".")) eind--;
+  return d.slice(0, eind);
+}
