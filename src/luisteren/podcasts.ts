@@ -23,7 +23,7 @@ export const PODCAST_FEATURE = "podcasts-v1";
 luisterDeel("podcasts", "Podcasts", "Volgen, luisteren en verdergaan waar je was, op je telefoon en je computer.", "geluid");
 registreerSoort({ id: "podcasts.nieuw", onderdeel: "luisteren", naam: "Nieuwe aflevering van een podcast", uitleg: "Alleen van podcasts waarbij je dat aanzet.", standaard: { belang: "stil" } });
 
-const MIN = 60_000, UUR = 36e5, DAG = 864e5, MAX_PODCASTS = 300, MAX_AFLEVERINGEN = 300, HEEL = 40, ELKE = 3 * UUR;
+const MIN = 60_000, UUR = 36e5, DAG = 864e5, MAX_PODCASTS = 300, MAX_AFLEVERINGEN = 300, HEEL = 40, ELKE = UUR;
 /** na: wat er vanzelf komt als een aflevering klaar is. Spoelen in seconden. */
 interface Keuzes { na: "stop" | "hierna" | "zelfde" | "nieuw"; terug: number; vooruit: number; snelheid: number; reclame: boolean }
 const keuzes = eigenKeuzes<Keuzes>("podcasts", { na: "zelfde", terug: 15, vooruit: 30, snelheid: 1, reclame: true });
@@ -84,7 +84,7 @@ export async function podcastRonde(nu = Date.now()) {
   if (bezig || !runtime.isLeader() || blocked(PODCAST_FEATURE) || !onderdeelAan("podcasts")) return;
   bezig = true;
   try {
-    await samen(db.prepare("SELECT * FROM podcasts WHERE gevolgd IS NOT NULL AND volgende <= ? ORDER BY volgende LIMIT 20").all(nu) as Podcast[], nu);
+    await samen((db.prepare("SELECT * FROM podcasts WHERE gevolgd IS NOT NULL AND volgende <= ? ORDER BY volgende LIMIT 40").all(nu) as Podcast[]).filter((p) => onderdeelAan("podcasts", p.user_id)).slice(0, 20), nu);
     // Alleen even bekeken en nooit geluisterd: na een maand opruimen.
     db.prepare(`DELETE FROM podcasts WHERE gevolgd IS NULL AND gemaakt < ? AND NOT EXISTS (SELECT 1 FROM podcast_afleveringen a WHERE a.podcast_id = podcasts.id
       AND (EXISTS (SELECT 1 FROM podcast_stand s WHERE s.aflevering_id = a.id) OR EXISTS (SELECT 1 FROM podcast_hierna h WHERE h.aflevering_id = a.id)))`).run(nu - 30 * DAG);

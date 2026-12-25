@@ -90,7 +90,7 @@ function maak(kit, delen) {
   /** Wat aan staat ook bewaren voor als er geen verbinding is (web/sw.js). */
   const bewaar = () => navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: "uitbreidingen", ids: me()?.onderdelen ?? [] })).catch(() => {});
 
-  return { laad, show, leave, toon, bewaar };
+  return { laad, show, leave, toon, bewaar, ververs: () => open?.ververs?.() };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

@@ -10,7 +10,7 @@ import { icoon } from "./iconen.js";
  */
 const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const klok = (s) => { const n = Math.max(0, Math.round(s || 0)), p = (x) => String(x).padStart(2, "0"); return n >= 3600 ? `${Math.floor(n / 3600)}:${p(Math.floor(n / 60) % 60)}:${p(n % 60)}` : `${Math.floor(n / 60)}:${p(n % 60)}`; };
+export const klok = (s) => { const n = Math.max(0, Math.floor(s || 0)), p = (x) => String(x).padStart(2, "0"); return n >= 3600 ? `${Math.floor(n / 3600)}:${p(Math.floor(n / 60) % 60)}:${p(n % 60)}` : `${Math.floor(n / 60)}:${p(n % 60)}`; };
 export const beeldVak = (url, naam = "geluid", klas = "") => `<span class="hoes ${klas}">${icoon(naam)}${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>`;
 // Een plaatje dat er niet is: dan zie je het icoon eronder.
 document.addEventListener("error", (e) => { if (e.target.tagName === "IMG" && e.target.closest(".hoes")) e.target.remove(); }, true);

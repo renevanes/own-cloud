@@ -56,7 +56,7 @@ test("zoeken, volgen, verdergaan waar je was, en elk zijn eigen lijst", async ()
 
 test("nieuwe afleveringen komen vanzelf, met een melding als je dat wilt", async () => {
   const nu = Date.now(), { id } = db.prepare("SELECT id FROM podcasts").get() as any; ok(await call("PATCH", `/api/podcasts/${id}`, { melding: true, snelheid: 1.5, begin: 20 }));
-  gevraagd = []; await podcastRonde(nu + UUR); assert.equal(gevraagd.length, 0, "nog niet aan de beurt");
+  gevraagd = []; await podcastRonde(nu + UUR / 2); assert.equal(gevraagd.length, 0, "nog niet aan de beurt");
   await podcastRonde(nu + 4 * UUR); assert.deepEqual([gevraagd.length, gevraagd[0].headers["if-none-match"]], [1, '"v1"']);
   items.unshift({ g: "b", t: "Twee", d: nu - UUR }, { g: "c", t: "Drie", d: nu - 2 * UUR }); await podcastRonde(nu + 8 * UUR);
   const o = ok(await call("GET", "/api/podcasts")); assert.deepEqual([o.nieuw.map((x: any) => x.titel), o.podcasts[0].nieuw], [["Twee", "Drie"], 2]);

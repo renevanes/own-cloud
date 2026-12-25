@@ -14,8 +14,7 @@ export const blocked = (feature: string) => runtime.featuresBlocked()
 
 /** Alle onderdelen van dit pakket zijn een proef, met een eigen scherm in web/uitbreidingen. */
 export function luisterDeel(id: string, naam: string, uitleg: string, icoon: string) {
-  const uitbreiding = { label: "proef", pakket: "luisteren", scherm: true } as const;
-  registreerOnderdeel({ id, naam, uitleg, voor: [], ...uitbreiding, ...{ icoon } });
+  registreerOnderdeel({ id, naam, uitleg, voor: [], label: "proef", pakket: "luisteren", icoon, scherm: true });
 }
 
 /** Inloggen, het onderdeel aan, en schrijven pas als elke server de tabellen kent. */

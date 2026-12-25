@@ -3,11 +3,13 @@ import type { AddressInfo } from "node:net";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../src/db.js";
 import { bronnen } from "../../src/luisteren/podcasts.js";
+import { servers } from "../../src/luisteren/radio.js";
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 
 /** Een nagebootste wereld om naar te luisteren: podcasts met echt geluid (een zachte toon) en de zoekdienst. */
 const TOON = (() => { const n = 8000 * 90, b = Buffer.alloc(44 + n, 128); b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); return b; })();
 const NAMEN = ["De Ochtend van Morgen", "Tuin & Zo", "Verhalen uit de Polder", "Sterrenkijkers", "Het Grote Gesprek", "Fietsen met Wind Mee", "Keukengeheimen"];
+const ZENDERS = ["Radio Polder", "Klassiek 24", "Jazz aan Zee", "Nieuwsradio", "Radio Tulp", "Dansvloer FM", "Kustradio", "Radio Noord"];
 
 export async function luisterProef(app: FastifyInstance) {
   let basis = "";
@@ -15,6 +17,7 @@ export async function luisterProef(app: FastifyInstance) {
   const site = http.createServer((req, res) => {
     const u = req.url!, n = Number(/^\/feed\/(\d)/.exec(u)?.[1]);
     if (u.startsWith("/feed/")) return res.writeHead(200, { "content-type": "application/rss+xml" }).end(feed(n));
+    if (u.startsWith("/json/stations")) return res.end(JSON.stringify(ZENDERS.filter((z) => z.toLowerCase().includes((new URL(u, basis).searchParams.get("name") ?? "").toLowerCase())).map((name) => ({ name, url_resolved: `https://stroom.test/${ZENDERS.indexOf(name)}`, favicon: `https://beeld.test/${ZENDERS.indexOf(name)}.svg`, countrycode: "NL", tags: "pop,news" }))));
     if (u === "/hoofd.json") return res.end(JSON.stringify({ chapters: [{ startTime: 0, title: "Begin" }, { startTime: 20, title: "Reclame" }, { startTime: 40, title: "Het gesprek" }] }));
     if (u === "/lijst") return res.end(JSON.stringify({ feed: { results: NAMEN.map((_, i) => ({ id: String(i) })) } }));
     if (u.startsWith("/zoek")) return res.end(JSON.stringify({ results: NAMEN.map((naam, i) => ({ collectionId: i, feedUrl: `${basis}/feed/${i}`, collectionName: naam, artistName: "Omroep Proef", artworkUrl600: `https://beeld.test/${i}.svg`, primaryGenreName: "Samenleving" })) }));
@@ -23,6 +26,7 @@ export async function luisterProef(app: FastifyInstance) {
   });
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r)); site.unref(); basis = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
   bronnen.zoek = bronnen.opzoek = `${basis}/zoek`; bronnen.lijst = `${basis}/lijst`;
+  servers.lijst = [basis];
   // Alleen de tests van dit pakket halen iets van deze computer zelf op.
   app.post("/__test/luisteren", async () => { lokaalVoorTests(true); return { basis }; });
   app.get("/__test/podcaststand", async () => db.prepare("SELECT plek, klaar FROM podcast_stand ORDER BY gewijzigd DESC").all());
