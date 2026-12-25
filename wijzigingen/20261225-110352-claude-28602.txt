@@ -1,3 +1,0 @@
-Taken: deel een lijst met een collega en zet bij een taak wie hem doet. Diegene krijgt een melding, en jij hoort het als hij klaar is
-Taken: reageer op een taak, zodat het overleg bij de taak staat
-Taken: bekijk een lijst als bord en schuif taken van Te doen naar Klaar

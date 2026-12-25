@@ -1,1 +1,0 @@
-De kluis werkt nu ook zonder internet in de app: je kunt alles lezen en wijzigen, en het gaat vanzelf naar je cloud zodra je weer verbinding hebt
