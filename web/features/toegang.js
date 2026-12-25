@@ -13,7 +13,7 @@ const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", uitbreidingen: "een uitbreiding" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", uitbreidingen: "een uitbreiding" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {

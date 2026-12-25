@@ -53,7 +53,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "DELETE /api/uitbreidingen/:id": { voor: (req) => naamUitbreiding("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "uitbreiding-weg", detail: naam }) },
   "POST /api/sleutels": { doe: (req) => ({ soort: "sleutel-bij", detail: body(req).naam }) },
   "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
-  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"),
+  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
   "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
 };
 

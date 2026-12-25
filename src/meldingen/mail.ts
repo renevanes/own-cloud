@@ -1,3 +1,4 @@
+import { contactAccessSql } from "../contacten/boeken.js";
 import { db } from "../db.js";
 import { postvak, wieMelden } from "../postvakken/toegang.js";
 import { meld } from "./index.js";
@@ -22,7 +23,7 @@ export function nieuweMail(berichten: { userId: number; id: number }[], terug = 
       const van = (m.from_addr ?? "").toLowerCase(), k = keuze(lees(userId), soort("mail.nieuw")!), belangrijk = klopt(k.belangrijk, van);
       if (!terug && !belangrijk) {
         if (klopt(k.nooit, van) || k.van === "gekozen") continue;
-        if (k.van === "contacten" && !db.prepare("SELECT 1 FROM contacts WHERE user_id = ? AND lower(email) = ?").get(userId, van)) continue;
+        if (k.van === "contacten" && !db.prepare(`SELECT 1 FROM contacts c WHERE ${contactAccessSql("c")} AND lower(email) = ?`).get(userId, userId, van)) continue;
       }
       meld(userId, terug ? "mail.terug" : "mail.nieuw", { vertaald: true, titel: m.from_name || m.from_addr || zeg("Onbekend"), tekst: `${m.subject || zeg("(geen onderwerp)")}${box === userId ? "" : ` (${postvak(box)?.name})`}`, link: `mail/${id}`, bericht: id, altijd: !terug && belangrijk, sleutel: `mail:${id}${terug ? `:${now}` : ""}` }, now);
     } catch (e) { console.error("melding van mail:", (e as Error).message); }

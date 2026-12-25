@@ -1787,6 +1787,7 @@ async function helpPanel(box, fail) {
   const STATUS = { open: "wacht op antwoord", beantwoord: "beantwoord", answered: "beantwoord", closed: "is afgesloten", gesloten: "is afgesloten" };
   box.innerHTML = `<form class="fields" id="tf"><h3 style="margin:0">Nieuwe vraag</h3>
       ${hulp?.antwoordDagen ? `<p class="muted" style="margin:0">${hulp.antwoordDagen === 1 ? "Je krijgt binnen 1 werkdag antwoord." : `Je krijgt binnen ${hulp.antwoordDagen} werkdagen antwoord.`}</p>` : ""}
+      ${hulp?.contact ? `<p class="muted" style="margin:0">${esc(hulp.contact.naam)} helpt je.${hulp.contact.email ? ` <a href="mailto:${esc(hulp.contact.email)}">${esc(hulp.contact.email)}</a>` : ""}${hulp.contact.telefoon ? ` · <a href="tel:${esc(hulp.contact.telefoon.replace(/[^+0-9]/g, ""))}">${esc(hulp.contact.telefoon)}</a>` : ""}</p>` : ""}
       <label>Onderwerp<input name="subject" maxlength="120" required></label>
       <label>Je vraag<textarea name="message" rows="4" maxlength="5000" required></textarea></label>
       <div><button class="btn primary">Versturen</button></div></form>

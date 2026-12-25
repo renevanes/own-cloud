@@ -7,6 +7,7 @@ import { leesLokaal } from "../blobs.js";
 import { OWNER_ID, getUser, recipientUser, wegwerpadres } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
 import { ROBOT } from "./away.js";
+import { contactAccessSql } from "../contacten/boeken.js";
 import { detailsVan } from "../contacten/kaart.js";
 import { senderFor } from "./send.js";
 
@@ -66,7 +67,7 @@ export function suggest(userId: number, q: string, limit = 6, person = userId): 
   if (!words.length) return [];
   const mine = isMine(userId);
   const matches = (a: Addr) => { const hay = plat(`${a.name} ${a.address}`); return words.every((w) => hay.startsWith(w) || hay.includes(" " + w) || a.address.toLowerCase().includes(w)); };
-  const contacts = (db.prepare("SELECT name, email AS address FROM contacts WHERE user_id=? AND email != '' ORDER BY name COLLATE NOCASE").all(person) as Addr[]).filter(matches);
+  const contacts = (db.prepare(`SELECT name, email AS address FROM contacts c WHERE ${contactAccessSql("c")} AND email != '' ORDER BY name COLLATE NOCASE`).all(person, person) as Addr[]).filter(matches);
   const written = new Map<string, Addr & { n: number }>();
   for (const r of db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 1000").all(userId) as Row[])
     for (const a of [...parse(r.to_addrs), ...parse(r.cc_addrs)]) {
@@ -82,7 +83,7 @@ export function suggest(userId: number, q: string, limit = 6, person = userId): 
 /** De groepen uit je contacten, met van iedereen het eerste adres: zo mail je een hele groep in één keer. */
 export function groepen(person: number): { naam: string; adressen: string[] }[] {
   const uit = new Map<string, { naam: string; adressen: string[] }>();
-  for (const c of db.prepare("SELECT name, email AS address, vcard FROM contacts WHERE user_id=? AND email != '' AND vcard LIKE '%CATEGORIES%' ORDER BY name COLLATE NOCASE").all(person) as (Addr & { vcard: string })[])
+  for (const c of db.prepare(`SELECT name, email AS address, vcard FROM contacts c WHERE ${contactAccessSql("c")} AND email != '' AND vcard LIKE '%CATEGORIES%' ORDER BY name COLLATE NOCASE`).all(person, person) as (Addr & { vcard: string })[])
     for (const naam of detailsVan(c.vcard).groepen) { const k = naam.toLowerCase(), g = uit.get(k) ?? { naam, adressen: [] }; g.adressen.push(formatAddress(c)); uit.set(k, g); }
   return [...uit.values()].sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
 }

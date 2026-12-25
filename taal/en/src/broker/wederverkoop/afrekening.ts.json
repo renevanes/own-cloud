@@ -1,0 +1,5 @@
+{
+ "Alleen een maand die voorbij is kun je afrekenen": "You can only settle a month that has ended",
+ "Deze maand is al afgerekend": "This month has already been settled",
+ "datum;domein;soort;bedrag excl. btw;percentage;aandeel": "date;domain;type;amount excl. VAT;percentage;share"
+}
