@@ -70,9 +70,9 @@ async function findLeader(h: Harness, token: string): Promise<NodeRow> {
  * Een wijziging sturen zoals een toestel dat doet: zegt de cloud "nog niet bevestigd", dan hetzelfde verzoek met hetzelfde nummer opnieuw
  * (api() onthoudt het nummer, dus hij gebeurt maar één keer). Elk ander antwoord telt meteen. De oorzaak uit het logboek komt in de uitvoer.
  */
-async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body: unknown) {
+async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body?: unknown, method = "POST") {
   return waitFor(`bevestiging van ${pad}`, async () => {
-    const r = await api(n.api_url, pad, { method: "POST", token, body });
+    const r = await api(n.api_url, pad, { method, token, body });
     if (!r.json?.uncertain) return r;
     const log = path.join(path.dirname(nodeDirs(h)[n.id]), "node.log");
     console.log(`${pad}: opnieuw sturen.`, fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter((l) => l.includes("[bevestigen]")).slice(-3).join(" | ") : "");
@@ -272,24 +272,24 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     const tandarts = evs.find((e: { title: string }) => e.title === "Tandarts");
     const photo = (await api(leader.api_url, "/api/photos", { token })).json[0];
     // Bestanden: een document in een map, dat daarna echt weg is (map verwijderd en prullenbak geleegd).
-    const folder = (await api(leader.api_url, "/api/bestanden/map", { method: "POST", token, body: { naam: "Belangrijk" } })).json;
+    const folder = (await bevestigd(h, leader, "/api/bestanden/map", token, { naam: "Belangrijk" })).json;
     const fd = new FormData(); fd.append("file", new Blob(["het testament"]), "testament.txt");
     const up = await (await fetch(`${leader.api_url}/api/bestanden/upload?map=${folder.id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd })).json() as { id: number }[];
-    const contact = (await api(leader.api_url, "/api/contacts", { method: "POST", token, body: { name: "Loodgieter Jansen", phone: "010-7654321" } })).json;
-    const lijst = (await api(leader.api_url, "/api/taken/lijsten", { method: "POST", token, body: { naam: "Klussen" } })).json;
-    const taak = (await api(leader.api_url, "/api/taken", { method: "POST", token, body: { titel: "Kraan maken", lijst: lijst.id } })).json;
-    const notitie = (await api(leader.api_url, "/api/notities", { method: "POST", token, body: { titel: "Wifi", tekst: "eerste versie" } })).json;
+    const contact = (await bevestigd(h, leader, "/api/contacts", token, { name: "Loodgieter Jansen", phone: "010-7654321" })).json;
+    const lijst = (await bevestigd(h, leader, "/api/taken/lijsten", token, { naam: "Klussen" })).json;
+    const taak = (await bevestigd(h, leader, "/api/taken", token, { titel: "Kraan maken", lijst: lijst.id })).json;
+    const notitie = (await bevestigd(h, leader, "/api/notities", token, { titel: "Wifi", tekst: "eerste versie" })).json;
     await new Promise((r) => setTimeout(r, 1500)); // zeker na de laatste wijziging
     const before = Date.now();
     await new Promise((r) => setTimeout(r, 1500));
-    assert.equal((await api(leader.api_url, `/api/events/${tandarts.id}`, { method: "DELETE", token })).status, 200);
-    assert.equal((await api(leader.api_url, `/api/photos/${photo.id}`, { method: "DELETE", token })).status, 200);
-    for (let i = 0; i < 2; i++) assert.equal((await api(leader.api_url, `/api/bestanden/${folder.id}`, { method: "DELETE", token })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/events/${tandarts.id}`, token, undefined, "DELETE")).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/photos/${photo.id}`, token, undefined, "DELETE")).status, 200);
+    for (let i = 0; i < 2; i++) assert.equal((await bevestigd(h, leader, `/api/bestanden/${folder.id}`, token, undefined, "DELETE")).status, 200);
     assert.equal((await api(leader.api_url, `/api/bestanden/${up[0].id}`, { token })).status, 404);
     assert.equal((await api(leader.api_url, `/api/contacts/${contact.id}`, { method: "DELETE", token, headers: { "if-match": `"contact-${contact.id}-1"` } })).status, 200);
-    assert.equal((await api(leader.api_url, `/api/taken/lijsten/${lijst.id}`, { method: "DELETE", token })).status, 200);
-    assert.equal((await api(leader.api_url, `/api/taken/${taak.id}`, { method: "DELETE", token })).status, 200);
-    assert.equal((await api(leader.api_url, `/api/notities/${notitie.id}`, { method: "PATCH", token, body: { tekst: "per ongeluk overschreven", basis: notitie.gewijzigd } })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/taken/lijsten/${lijst.id}`, token, undefined, "DELETE")).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/taken/${taak.id}`, token, undefined, "DELETE")).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/notities/${notitie.id}`, token, { tekst: "per ongeluk overschreven", basis: notitie.gewijzigd }, "PATCH")).status, 200);
     const info = (await api(leader.api_url, "/api/timemachine", { token })).json;
     assert.equal(info.available, true);
     const prev = await waitFor("voorbeeld", async () => {
