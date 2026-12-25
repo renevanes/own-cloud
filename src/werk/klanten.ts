@@ -25,7 +25,8 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { blocked, fail, werkSetup, OPEN_UREN } from "./basis.js";
 
-const DAG = 864e5, MAX_KLANTEN = 5000;
+const DAG = 864e5;
+export const MAX_KLANTEN = 5000;
 export const STATUS = ["nieuw", "actief", "archief"] as const;
 const CONTACT = ["bellen", "bezoek", "bericht", "anders"] as const;
 const KOPPEL = ["taak", "notitie", "agenda"] as const;
@@ -40,7 +41,7 @@ export interface ProjectRij { id: string; user_id: number; klant_id: string; naa
 /** Bij deze aanbieders heeft iedereen een adres: een heel domein is dan geen klant. */
 const VOOR_IEDEREEN = new Set("gmail.com,googlemail.com,outlook.com,outlook.nl,hotmail.com,hotmail.nl,live.com,live.nl,msn.com,icloud.com,me.com,mac.com,yahoo.com,yahoo.nl,proton.me,protonmail.com,gmx.com,gmx.net,kpnmail.nl,kpnplanet.nl,planet.nl,hetnet.nl,home.nl,ziggo.nl,ziggomail.com,xs4all.nl,casema.nl,chello.nl,upcmail.nl,quicknet.nl,telfort.nl,tele2.nl,solcon.nl,zeelandnet.nl,online.nl,caiway.nl,freedom.nl".split(","));
 const domeinVan = (adres: string) => adres.slice(adres.lastIndexOf("@") + 1);
-function schoneAdressen(invoer: string[]): string[] {
+export function schoneAdressen(invoer: string[]): string[] {
   const uit = new Set<string>();
   for (const ruw of invoer) {
     const a = ruw.trim().toLowerCase(); if (!a) continue;

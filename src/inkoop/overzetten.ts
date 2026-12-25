@@ -25,12 +25,12 @@ const dicht = () => !!runtime.featuresBlocked() || !!runtime.featureMissing(OVER
 
 export interface Regel { sha: string; naam: string; leverancier: string; nummer: string; datum: string | null; vervalt: string | null; betaald: string | null; incl: number | null; btw: number | null; categorie: string; soort: string; notitie: string; bron: string; voldaan: boolean }
 /** Een csv met puntkomma's en aanhalingstekens, zoals Tools en Excel hem schrijven. */
-export function leesCsv(tekst: string): string[][] {
+export function leesCsv(tekst: string, scheiding = ";"): string[][] {
   const rijen: string[][] = [[""]]; let binnen = false; const t = tekst.replace(/^\ufeff/, "");
   for (let i = 0; i < t.length; i++) {
     const c = t[i], rij = rijen[rijen.length - 1];
     if (binnen) { if (c !== '"') rij[rij.length - 1] += c; else if (t[i + 1] === '"') { rij[rij.length - 1] += '"'; i++; } else binnen = false; }
-    else if (c === '"') binnen = true; else if (c === ";") rij.push(""); else if (c === "\n") rijen.push([""]); else if (c !== "\r") rij[rij.length - 1] += c;
+    else if (c === '"') binnen = true; else if (c === scheiding) rij.push(""); else if (c === "\n") rijen.push([""]); else if (c !== "\r") rij[rij.length - 1] += c;
   }
   return rijen.filter((r) => r.length > 1 || r[0] !== "");
 }

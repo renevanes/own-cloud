@@ -9,6 +9,7 @@ import { createGeld } from "./geld.js";
 import { createInkoop } from "./inkoop.js";
 import { createOffertes } from "./offertes.js";
 import { createMijnWeek } from "./mijnweek.js";
+import { createInlezen } from "./klantlijst.js";
 import { createWerkuren, UREN_SOORT } from "./werkuren.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
 
@@ -88,9 +89,9 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   async function klantenLijst() {
     const q = st.zoek.trim().toLowerCase(), alle = st.klanten.filter((k) => (st.soort === "archief") === (k.status === "archief") && (!q || [k.naam, k.plaats, k.nummer, ...k.adressen].some((s) => s.toLowerCase().includes(q))));
     const n = perBlad(), bladen = Math.max(1, Math.ceil(alle.length / n)); st.blad = Math.min(st.blad, bladen - 1);
-    if (!st.klanten.length) return leeg("bedrijf", "Nog geen klanten. Eigen Cloud zet alle mail, afspraken en uren per klant bij elkaar.", '<button type="button" class="primary" data-doe="voorstelklant">Kiezen uit mijn mail</button><button type="button" class="ghost" data-doe="nieuweklant">Zelf invullen</button>');
+    if (!st.klanten.length) return leeg("bedrijf", "Nog geen klanten. Eigen Cloud zet alle mail, afspraken en uren per klant bij elkaar.", '<button type="button" class="primary" data-doe="voorstelklant">Kiezen uit mijn mail</button><button type="button" class="ghost" data-doe="klantlijst">Uit een lijst</button><button type="button" class="ghost" data-doe="nieuweklant">Zelf invullen</button>');
     const archief = st.klanten.some((k) => k.status === "archief");
-    return `<div class="werk-zoek"><input id="werkZoek" type="search" placeholder="Zoek een klant" aria-label="Zoek een klant" value="${esc(st.zoek)}">${archief ? `<select data-soort aria-label="Welke klanten"><option value="actief">Lopend</option><option value="archief" ${st.soort === "archief" ? "selected" : ""}>Archief</option></select>` : ""}<button type="button" class="ghost icoonknop" data-doe="voorstelklant" aria-label="Kiezen uit mijn mail">${icoon("mail")}</button></div>
+    return `<div class="werk-zoek"><input id="werkZoek" type="search" placeholder="Zoek een klant" aria-label="Zoek een klant" value="${esc(st.zoek)}">${archief ? `<select data-soort aria-label="Welke klanten"><option value="actief">Lopend</option><option value="archief" ${st.soort === "archief" ? "selected" : ""}>Archief</option></select>` : ""}<button type="button" class="ghost icoonknop" data-doe="voorstelklant" aria-label="Kiezen uit mijn mail">${icoon("mail")}</button><button type="button" class="ghost icoonknop" data-doe="klantlijst" aria-label="Uit een lijst">${icoon("bestand")}</button></div>
       <ul class="file-list" id="klantLijst">${alle.slice(st.blad * n, (st.blad + 1) * n).map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), [k.status === "nieuw" ? STATUS.nieuw : "", k.laatst ? `Laatste contact: ${geleden(k.laatst)}` : "Nog geen contact"].filter(Boolean).join(" · "), k.openMinuten ? uurTekst(k.openMinuten) : "")).join("") || `<li class="files-empty">Geen klant gevonden.</li>`}</ul>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${st.blad ? "" : "disabled"}>Vorige</button><span class="muted">${st.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${st.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
   }
@@ -320,7 +321,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   // ───────── Tikken ─────────
   const probeer = async (wat) => { try { await wat(); } catch (err) { zeg(err.message); } };
   const DOE = {
-    start: klokVenster, klokwijzig: klokVenster, stop, inzicht: () => inzicht(), nieuweklant: () => klantVenster(), voorstelklant: voorstelKlant, mijnweek: () => mijnWeek.open(),
+    start: klokVenster, klokwijzig: klokVenster, stop, inzicht: () => inzicht(), nieuweklant: () => klantVenster(), voorstelklant: voorstelKlant, klantlijst: () => klantLijst.open(), mijnweek: () => mijnWeek.open(),
     voorstellen: () => voorstellen(verder(dagVan(new Date()), -30), dagVan(new Date())), voorstellenweek: () => voorstellen(st.week, verder(st.week, 6)),
     stil: () => { st.klanten.sort((a, b) => (a.laatst ?? 0) - (b.laatst ?? 0)); venster(`<h3>Lang niet gesproken</h3><ul class="file-list">${st.klanten.filter((k) => k.contactDagen && k.status !== "archief" && (k.laatst ?? 0) < Date.now() - k.contactDagen * DAG).slice(0, 8).map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), k.laatst ? geleden(k.laatst) : "Nog geen contact")).join("")}</ul>`); $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-klant]"); if (b) { dlg.close(); ga(`klant/${b.dataset.klant}`); } }; },
     afrekenen: () => facturen.nieuw(null, true), afrekenklant: () => facturen.nieuw(st.klant), factuurerbij: () => facturen.nieuw(st.klant), offerteerbij: () => offertes.nieuw(), weekstaat: () => werkuren.weekstaat(st.week), afspraakvast: () => werkuren.afspraakVenster(), briefjes: () => werkuren.briefjes(st.klant), naarfacturen: () => ga("facturen"), bonerbij: () => inkoop.erbij(), nakijken: () => ga("inkoop"),
@@ -339,6 +340,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   const offertes = createOffertes({ api, esc, st, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, perBlad, probeer, titel, klantVenster, facturen }, delen); facturen.metOffertes(offertes);
   const inkoop = createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen);
   const werkuren = createWerkuren({ api, esc, st, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, probeer, verder, facturen }, delen);
+  const klantLijst = createInlezen({ api, esc, zeg, venster, dlg, ga });
   const mijnWeek = createMijnWeek({ api, esc, naam, rij, venster, dlg, ga, probeer, maandag, verder });
   const geld = createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel });
   balk.innerHTML = Object.entries(DELEN).map(([id, l]) => `<button type="button" data-deel="${id}">${l}</button>`).join("");
