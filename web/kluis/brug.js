@@ -25,7 +25,7 @@ const pauze = (ms) => new Promise((r) => setTimeout(r, ms));
  * Een verzoek aan de cloud. `body` is een object (JSON) of bytes. Elk verzoek van de kluis mag herhaald worden: valt de
  * verbinding weg of is de tweede kopie nog niet bevestigd, dan proberen we het vanzelf een paar keer opnieuw.
  */
-export async function api(method, path, body) {
+export async function api(method, path, body, pogingen = 5) {
   const bytes = body instanceof Uint8Array, data = body === undefined ? (method === "GET" ? undefined : new TextEncoder().encode("{}")) : bytes ? body : new TextEncoder().encode(JSON.stringify(body));
   for (let poging = 1; ; poging++) {
     let r = null;
@@ -34,7 +34,7 @@ export async function api(method, path, body) {
     let antwoord = null;
     if (r && /json/.test(r.soort)) try { antwoord = JSON.parse(new TextDecoder().decode(r.data)); } catch { /* geen geldig antwoord */ }
     if (status >= 200 && status < 300) return antwoord ?? r.data;
-    if ((status === 0 || status === 429 && bytes || status >= 502) && poging < 5) { await pauze(700 * poging); continue; }
+    if ((status === 0 || status === 429 && bytes || status >= 502) && poging < pogingen) { await pauze(700 * poging); continue; }
     throw Object.assign(new Error(antwoord?.error ?? (status === 401 ? "Niet ingelogd" : status ? "Dat lukte niet. Probeer het zo opnieuw." : "Geen verbinding met je cloud.")), { status });
   }
 }
