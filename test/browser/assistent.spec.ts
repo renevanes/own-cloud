@@ -92,6 +92,10 @@ test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe k
   await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
   // Stoppen met ophalen zet de assistent niet uit, maar gaat terug naar het oude model.
   await page.locator("[data-weg='cloud:mini2']").click(); await expect(page.locator(".ai-model").first()).toContainText(", in gebruik"); expect(puts.at(-1)).toEqual({ model: "mini" });
+<<<<<<< HEAD
   // Er kan nog een verzoek onderweg zijn; dat mag de test niet laten vallen als hij al klaar is.
   await context.unrouteAll({ behavior: "ignoreErrors" });
+=======
+  await context.unrouteAll({ behavior: "ignoreErrors" }); // het scherm kijkt zelf nog eens hoe ver het is; dat mag het einde van de proef niet storen
+>>>>>>> 2263bd45 (Proef van de assistent eindigt niet meer midden in een verzoek)
 });
