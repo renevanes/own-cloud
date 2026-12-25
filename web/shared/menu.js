@@ -22,6 +22,7 @@ export const MENU = {
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
     { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
+    { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "sleutel", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok", als: ["lid", "logboek"], ook: true },

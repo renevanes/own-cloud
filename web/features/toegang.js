@@ -12,7 +12,7 @@ const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", prullenbak: "alles in de prullenbak" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", prullenbak: "alles in de prullenbak" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -32,7 +32,8 @@ export function createToegang({ api, esc, me, section }) {
     wie.innerHTML = `<h2>Wie heeft toegang</h2><p class="muted">Je ziet hier dat er iets gedeeld wordt, niet wat erin staat.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       <h3 data-state="${d.mensen.length}">Mensen</h3><ul class="feature-list">${d.mensen.map(persoon).join("")}</ul>${d.beheer ? '<p class="muted">Een rol geef je bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>' : ""}
       <h3 data-state="${d.delen.length}">Met elkaar gedeeld</h3>${d.delen.length ? `<ul class="feature-list">${d.delen.map((s) => { const zin = `${s.van} deelt ${wat(s.soort)} met ${s.met}`; return rij(zin, s.open ? "nog niet aangenomen" : s.wijzigen ? "mag wijzigen" : "alleen bekijken", intrek(d, "delen", s.id, zin)); }).join("")}</ul>` : "<p>Niemand deelt iets met een ander.</p>"}
-      <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}`;
+      <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}
+      ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
@@ -67,6 +68,9 @@ export function createToegang({ api, esc, me, section }) {
       case "link-bij": return `${a} maakte een link naar ${w}`;
       case "link-weg": return `${a} trok de link naar ${w} in`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
+      case "meekijk-open": return `${a} laat iemand meekijken`;
+      case "meekijk-begin": return `${a} begon met meekijken bij ${b}`;
+      case "meekijk-stop": return r.wie === r.over ? `${a} stopte het meekijken` : `${a} was klaar met meekijken bij ${b}`;
       case "weg": return `${a} verwijderde ${w}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;

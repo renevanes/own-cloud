@@ -17,7 +17,10 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
    notities voor collega's, vaste antwoorden, cijfers en het oordeel van de klant; een openbare storingspagina.
 2. **Wederverkopers** (`src/broker/wederverkoop`, `web-dienst/wederverkopers.js`, `web-dienst/eigen.js`): eigen klanten, eigen naam en contact, eigen medewerkers die alleen die klanten zien, en een overzicht van hun
    aandeel per maand. De Dienst betaalt niets vanzelf uit.
-3. **Meekijken met toestemming**: in de cloud zelf, dus ook te gebruiken zonder aanbieder.
+3. **Meekijken met toestemming** (`src/meekijken`, `web/features/meekijken.js`; bewijs van de Dienst: `src/broker/meekijken.ts`): in de cloud
+   zelf, dus ook te gebruiken zonder aanbieder. De klant kiest onderdelen en duur en geeft een code door die één keer werkt. De helper opent
+   `/d/meekijken` en ziet eigen pagina's die alleen lezen. De klant krijgt een melding, ziet elke stap terug en kan meteen stoppen. Opent een
+   medewerker de pagina vanuit de Dienst, dan bevestigt de Dienst wie hij is; het bewijs geeft zelf geen toegang.
 4. **Regels en pakketten**: per klantgroep regels, en per bundel welke onderdelen erbij horen.
 
 ## Aannames
@@ -32,3 +35,8 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
 - De klant van een wederverkoper sluit zijn abonnement bij de Dienst, met de prijzen en voorwaarden van de Dienst. De wederverkoper krijgt een
   percentage; standaard staat er 10%. Eigen prijzen per wederverkoper kunnen later.
 - Een klant hoort bij hooguit één wederverkoper. Gaat hij over, dan telt een betaling voor wie hem had op het moment van betalen.
+- Meekijken duurt 1 uur, 4 uur of 1 dag, vanaf het maken van de code. Er loopt er één tegelijk. Het logboek ervan blijft een jaar staan.
+- Een helper ziet nooit inhoud: van mail de afzender, het onderwerp en de datum, van een afspraak de titel en de tijd, van bestanden de naam, van
+  foto's alleen aantallen. De kluis, wachtwoorden en sleutels zijn er nooit bij. Techniek staat vooraf aan, de rest kiest de klant zelf.
+- Een helper wijzigt niets. Hij kan een tip in tekst sturen; de klant doet het zelf.
+- De eigenaar van een cloud ziet bij Wie heeft toegang wie er meekijkt en kan het stoppen. Met de instelling `meekijken` kan een laag het verbieden.

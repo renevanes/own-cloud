@@ -60,7 +60,7 @@ const AUDIT = {
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
   "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd",
   "adres-vrijgeven": "Gratis adres vrijgegeven (adressendienst)",
-  "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
+  "meekijken": "Link om mee te kijken gemaakt", "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
   "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
   "antwoord-bewaard": "Vast antwoord bewaard", "antwoord-weg": "Vast antwoord verwijderd", storingspagina: "Storingspagina aan of uit gezet",
   "wederverkoper-nieuw": "Wederverkoper toegevoegd", "wederverkoper-wijzig": "Wederverkoper gewijzigd", "wederverkoper-clouds": "Klanten van wederverkoper gekozen", "wederverkoper-betaald": "Aandeel als betaald vastgelegd", "ticket-doorgezet": "Hulpvraag doorgezet",

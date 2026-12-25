@@ -29,6 +29,7 @@ import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
 import { registerWerkplek } from "./werkplek/index.js";
 import { registerWederverkoop } from "./wederverkoop/index.js";
+import { registerMeekijken } from "./meekijken.js";
 import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
 import { pakOp, werkView } from "./werkplek/hulp.js";
@@ -221,6 +222,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerIncidenten(app, ctx, admin);
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
   registerWederverkoop(app, ctx, admin, httpError);
+  registerMeekijken(app, ctx, admin, httpError);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {

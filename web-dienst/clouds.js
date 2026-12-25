@@ -1,5 +1,7 @@
 // Alle klantclouds op één scherm, klantgroepen, en het blokje groep en notities op de pagina van een klant.
 
+import { meekijkBlok, meekijkKnop } from "./meekijken.js";
+
 export const cloudRegel = (g, c, href = `#/klant/${c.id}`) => {
   const { esc, dt, bytes, euro, can } = g;
   const feiten = [
@@ -73,10 +75,11 @@ export async function klantWerk(g, o, el) {
   const r = await api(`/v1/admin/clouds/${encodeURIComponent(o.id)}/werk`);
   const n = r.dagen.reduce((a, d) => a + d.meldingen, 0), goed = r.dagen.reduce((a, d) => a + d.gezond, 0), mis = r.dagen.filter((d) => d.gezond < d.meldingen).length;
   const teken = (notities) => {
-    el.innerHTML = `${n ? `<p class="hint">De laatste 30 dagen: ${(Math.floor((goed / n) * 1000) / 10).toLocaleString("nl-NL")}% van de meldingen was gezond${mis ? (mis === 1 ? ", met op 1 dag een probleem" : `, met op ${mis} dagen een probleem`) : ""}.</p>` : ""}
+    el.innerHTML = `${meekijkBlok(can("tickets") && ["ready", "payment_problem"].includes(o.status))}${n ? `<p class="hint">De laatste 30 dagen: ${(Math.floor((goed / n) * 1000) / 10).toLocaleString("nl-NL")}% van de meldingen was gezond${mis ? (mis === 1 ? ", met op 1 dag een probleem" : `, met op ${mis} dagen een probleem`) : ""}.</p>` : ""}
       ${can("customers.act") && r.groepen.length ? `<label>Klantgroep<select id="kg"><option value="">Geen</option>${r.groepen.map((x) => `<option value="${esc(x.id)}"${x.id === r.groep?.id ? " selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>` : r.groep ? `<p>${esc(r.groep.naam)}</p>` : ""}
       <ul class="list">${notities.map((x) => `<li><div class="item"><span class="sub" style="white-space:pre-wrap">${esc(x.body)}</span><span class="end"><small class="muted">${esc(x.door ?? "")} ${dt(x.at)}</small>${can("tickets") && (x.staffId === g.me().staff.id || g.me().staff.role === "eigenaar") ? `<button class="btn small" data-nweg="${x.id}">Verwijderen</button>` : ""}</span></div></li>`).join("")}</ul>
       ${can("tickets") ? `<form class="fields" id="nf" style="margin-top:10px"><label>Nieuwe notitie <small>(de klant ziet dit niet, maar mag het wel opvragen)</small><textarea name="body" required maxlength="2000"></textarea></label><div class="row"><button class="btn">Notitie bewaren</button></div></form>` : ""}`;
+    meekijkKnop(g, el, `/v1/admin/clouds/${encodeURIComponent(o.id)}/meekijken`);
     const kg = $("#kg", el), nf = $("#nf", el);
     if (kg) kg.onchange = () => busy(null, async () => { await api("/v1/admin/clouds/groep", { body: { groepId: kg.value || null, orderIds: [o.id] } }); toast("Opgeslagen"); });
     if (nf) nf.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => teken((await api(`/v1/admin/klanten/${o.customer.id}/notities`, { body: formObj(nf) })).notities)); };

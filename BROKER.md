@@ -870,6 +870,12 @@ blijft de contractpartij; dat staat ook op de uitnodigingspagina.
   Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
 - Een wederverkoper ziet e-mailadressen van klanten. Sluit dus een verwerkersovereenkomst met hem en noem hem in je privacyverklaring.
 
+### Meekijken bij een klant
+
+Met **Meekijken…** op de pagina van een klant krijgt een medewerker (recht `tickets`, of een wederverkoper bij zijn eigen klant) een link naar
+de cloud van die klant met een bewijs dat tien minuten en één keer werkt. De cloud vraagt met zijn eigen sleutel bij
+`POST /v1/orders/:id/helper` wie dat is. Zonder de code die de klant zelf maakt, geeft de link niets. Zie DIENSTVERLENERS.md.
+
 ### Rollen
 
 | Rol | Mag |

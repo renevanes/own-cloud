@@ -45,3 +45,15 @@ input[type="file"] { padding: 9px; width: 100%; }
 textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
 button.licht { background: var(--sunk); color: var(--text); }
 .vang { position: absolute; left: -9999px; }
+/* Meekijken met toestemming (src/meekijken/paginas.ts). */
+main.meekijk { width: min(100%, 760px); align-self: start; }
+.meekijk h2 { font-size: var(--fs-1); margin: 22px 0 4px; overflow-wrap: anywhere; }
+.meekijk ul { max-height: none; }
+.meekijk li { padding: 10px 0; justify-content: space-between; }
+.meekijk li a { padding: 0; }
+.meekijk li b { white-space: normal; overflow-wrap: anywhere; }
+.meekijk li > small { flex: none; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
+.meekijk .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meekijk .tabs { margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+.meekijk .tabs a { padding: 8px 12px; border-radius: var(--radius); background: var(--sunk); color: var(--text); text-decoration: none; font-size: var(--fs-small); }
+.meekijk .tabs [aria-current] { background: var(--accent); color: var(--accent-ink); }
