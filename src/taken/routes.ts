@@ -4,6 +4,7 @@ import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
+import { herhaalt } from "./herhaal.js";
 import { blocked, checkZone, complete, fail, formatDay, parseDay, REPEATS, TRASH_DAYS, type Repeat, type TaskRow } from "./store.js";
 import { mensenIn, metTeam, STANDEN, teamKlaar, teamRoutes, zetTeam, type Stand } from "./team.js";
 
@@ -193,7 +194,7 @@ export function notitieRoutes(app: FastifyInstance) {
   /** Van wie de notitie is (null = van jou), of je hem deelt, en wat je ermee mag. Bovenaan zetten is alleen van de eigenaar. */
   const delen = (req: FastifyRequest, n: NoteRow) => {
     const [d] = withSharing("note", [{ id: n.id, ownerId: n.user_id }], uid(req)), eigen = n.user_id === uid(req);
-    return { ...short(n), vast: eigen && !!n.pinned, eigenaar: d.ownerName, gedeeld: d.shared, schrijven: eigen || resourceAccess("note", n.id, uid(req), true), deling: d.shareId };
+    return { ...short(n), vast: eigen && !!n.pinned, eigenaar: d.ownerName, gedeeld: d.shared, schrijven: eigen || resourceAccess("note", n.id, uid(req), true), deling: d.shareId, herhaal: herhaalt(n.id) };
   };
   /** Zonder de tekst zelf: antwoorden op wijzigingen worden bewaard om dubbel werk te voorkomen. */
   const short = (n: NoteRow) => ({ id: n.id, titel: n.title, vast: !!n.pinned, gewijzigd: n.updated, weg: n.deleted_at });

@@ -1,0 +1,18 @@
+/* Afvinklijstjes in een notitie (features/lijstjes.js) en de lijst van komende afspraken (features/agendalijst.js). */
+#noteLijst { flex: 1; min-height: 0; overflow: auto; }
+#noteLijst p { margin: 10px 2px 4px; font-weight: 600; }
+#noteLijst .punt { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 4px 2px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+#noteLijst .punt .vak { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--muted); border-radius: 6px; }
+#noteLijst .punt .vak svg { width: 16px; height: 16px; stroke-width: 3; }
+#noteLijst .punt[aria-checked=true] .vak { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+#noteLijst .punt[aria-checked=true] > span:last-child { color: var(--muted); text-decoration: line-through; }
+#noteLijst form { display: flex; gap: 8px; padding: 8px 0; }
+#noteLijst form input { flex: 1; min-width: 0; }
+#noteLijst[hidden], #noteText[hidden], #noteDoen[hidden] { display: none; }
+#noteDoen { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
+#noteDoen .ghost { padding: 6px 8px; font-size: 14px; }
+#noteDoen select { width: auto; max-width: 220px; font-size: 14px; }
+.cal-grid .day:has(.weeknr) { position: relative; }
+.cal-grid .weeknr { position: absolute; right: 4px; top: 4px; font-size: 10px; color: var(--muted); }
+.day-list.lijst .dag { margin: 16px 0 6px; font-size: 14px; }
+.day-list.lijst .dag:first-of-type { margin-top: 6px; }

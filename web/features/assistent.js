@@ -68,10 +68,10 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${bron}</div>`;
   }
   function kaart(b, i) {
-    const p = b.kaart, notitie = p.soort === "notitie", w = notitie ? "" : wanneer(p);
+    const p = b.kaart, onthoud = p.soort === "onthoud", notitie = p.soort === "notitie" || onthoud, w = notitie ? "" : wanneer(p);
     if (b.gedaan) return `<div class="ai-hij">${esc(b.gedaan)}</div>`;
-    return `<div class="ai-kaart"><p><b>${notitie ? "Notitie" : p.soort === "taak" ? "Taak" : "Afspraak"}${w ? `: ${esc(w)}` : ""}</b><br>${esc(notitie ? p.tekst : p.titel)}</p>
-      <div class="row-actions"><button type="button" class="primary" data-doe="${i}">Toevoegen</button>${notitie ? "" : `<button type="button" class="ghost" data-pas="${i}">Aanpassen</button>`}<button type="button" class="ghost" data-toch="${i}">Toch een vraag</button></div></div>`;
+    return `<div class="ai-kaart"><p><b>${onthoud ? "Dit onthoudt de assistent" : notitie ? "Notitie" : p.soort === "taak" ? "Taak" : "Afspraak"}${w ? `: ${esc(w)}` : ""}</b><br>${esc(notitie ? p.tekst : p.titel)}</p>
+      <div class="row-actions"><button type="button" class="primary" data-doe="${i}">${onthoud ? "Onthouden" : "Toevoegen"}</button>${onthoud ? `<button type="button" class="ghost" data-notitie="${i}">Als notitie</button>` : notitie ? "" : `<button type="button" class="ghost" data-pas="${i}">Aanpassen</button>`}<button type="button" class="ghost" data-toch="${i}">Toch een vraag</button></div></div>`;
   }
   function teken(naarOnder = true) {
     const p = plekken(), nu = plek();
@@ -172,13 +172,19 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   $("#aiNieuw").onclick = () => { stop(); st.beurten = []; st.bezig = null; teken(); veld.focus(); };
   gesprek.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    const d = b.dataset, nr = Number(d.doe ?? d.pas ?? d.toch), item = st.beurten[nr];
+    const d = b.dataset, nr = Number(d.doe ?? d.pas ?? d.toch ?? d.notitie), item = st.beurten[nr];
     try {
       if (d.vraag) vraag(d.vraag);
       else if (d.haal) await haal(d.haal, d.model);
       else if (d.bron) { const [i, n] = d.bron.split(":"), r = st.beurten[i].bronnen[n]; await verlaat(); if (openers[r.soort]) await openers[r.soort](r, [r]); else if (r.naar) await wijsAan(r); }
       else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
       else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
+      else if (d.notitie) { item.kaart.soort = "notitie"; teken(); }
+      else if (d.doe && item.kaart.soort === "onthoud") {
+        b.disabled = true; if (!st.cloud) await laad(); if (!st.cloud) throw new Error(st.fout);
+        st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body: { onthoud: [...(st.cloud.mijn.onthoud ?? []), item.kaart.tekst].slice(-40) } });
+        item.gedaan = "Dat onthoud ik. Je vindt het terug bij Instellingen, Assistent."; teken();
+      }
       else if (d.doe) {
         b.disabled = true;
         if (item.kaart.soort === "notitie") { const n = await api("/api/notities", { method: "POST", body: { titel: "", tekst: item.kaart.tekst } }); melding("Notitie erbij.", () => api(`/api/notities/${n.id}`, { method: "DELETE" })); }
@@ -224,7 +230,8 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
       ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${teKiezen(c.modellen.map((m) => ({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : m.id === c.cloud.gebruikt?.id ? { stand: "klaar", tijdelijk: true } : { stand: "uit" }) })), c.cloud.model?.id).map((m) => modelRegel({ ...m, aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
       <h3 data-state="${c.mijn.soorten.length} van ${Object.keys(SOORT).length}">Wat hij mag lezen</h3><div class="phone-block">${Object.entries(SOORT).map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
-        <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>`;
+        <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>
+      ${c.mijn.onthoud ? `<h3 data-state="${c.mijn.onthoud.length || "Niets"}">Wat hij onthoudt</h3><div>${c.mijn.onthoud.length ? `<ul class="feature-list">${c.mijn.onthoud.map((x, i) => `<li><span class="grow">${esc(x)}</span><button type="button" class="ghost" data-vergeet="${i}" aria-label="Vergeten: ${esc(x)}">Vergeten</button></li>`).join("")}</ul>` : ""}<p class="muted">Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.</p></div>` : ""}`;
     root.insertAdjacentHTML("beforeend", `<h3 data-state="${zwevendAan() ? "Aan" : "Uit"}">Zwevend icoon</h3><div class="phone-block"><label class="switch"><input type="checkbox" id="aiZwevend" ${zwevendAan() ? "checked" : ""}><span><b>Icoon op elk scherm</b><small>Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.</small></span></label></div>`);
     foldSections(root, fold);
     root.querySelector("#aiZwevend").onchange = (e) => { zetZwevend(e.target.checked); const v = e.target.closest("details")?.querySelector(".fold-state"); if (v) v.textContent = e.target.checked ? "Aan" : "Uit"; };
@@ -234,6 +241,8 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort) }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
   }
   root.addEventListener("click", async (e) => {
+    const v = e.target.closest("[data-vergeet]");
+    if (v) { v.disabled = true; try { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body: { onthoud: st.cloud.mijn.onthoud.filter((_, i) => i !== Number(v.dataset.vergeet)) } }); } catch (err) { melding(err.message); } tekenInstellingen(); return; }
     const b = e.target.closest("[data-kies], [data-weg]"); if (!b) return;
     const [waar, id] = (b.dataset.kies ?? b.dataset.weg).split(":"); b.disabled = true;
     try {
