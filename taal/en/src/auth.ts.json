@@ -16,5 +16,6 @@
  "Vul de code uit je authenticator-app of een herstelcode in.": "Enter the code from your authenticator app or a recovery code.",
  "Deze uitnodiging is verlopen of al gebruikt. Vraag de eigenaar om een nieuwe.": "This invitation has expired or was already used. Ask the owner for a new one.",
  "Gekozen via de uitnodiging": "Chosen through the invitation",
- "Niet ingelogd": "Not signed in"
+ "Niet ingelogd": "Not signed in",
+ "Stel eerst de tweede inlogstap in. Dat staat bij Beveiliging.": "First set up the second login step. You will find it under Security."
 }

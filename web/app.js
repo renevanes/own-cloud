@@ -48,6 +48,7 @@ async function api(path, opts = {}) {
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
+  if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
   if (!res.ok) throw Object.assign(new Error(data?.error || res.statusText), { status: res.status, ...data });
   return data;
 }
@@ -127,6 +128,7 @@ async function boot() {
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
+  if (r.tweedeStap?.nu) return features.eisen.eerst();
   features.boot();
   document.documentElement.classList.toggle("not-owner", !isOwner());
   $$("[data-owner]").forEach((el) => (el.hidden = !isOwner()));

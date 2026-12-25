@@ -21,7 +21,7 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
-import { esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
+import { esc, html, LINK_DAYS, linkHooguit, linkPaginas, linksOn, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
 import { addFile, blocked, childByName, cleanName, createFolder, fail, getFile, uploadDir, type FileRow } from "./store.js";
 
 export const ONTVANG_FEATURE = "ontvangen-v1";
@@ -44,7 +44,7 @@ export function ontvangRoutes(app: FastifyInstance) {
     return f;
   };
   app.get<Vraag>("/api/bestanden/:id/ontvangen", async (req) => ({
-    linksAan: linksOn(), dagen: LINK_DAYS,
+    linksAan: linksOn(), dagen: Math.min(LINK_DAYS, linkHooguit(uid(req))), hooguit: linkHooguit(uid(req)),
     links: (db.prepare("SELECT * FROM ontvang_links WHERE file_id=? AND expires>? ORDER BY created").all(mijn(req).id, Date.now()) as LinkRow[])
       .map((l) => ({ id: l.id, verloopt: l.expires, aantal: l.aantal, grootte: l.bytes, max: l.max_bytes, laatst: l.laatst })),
   }));

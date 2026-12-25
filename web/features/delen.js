@@ -58,7 +58,7 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
     const r = await api(`${pad(f)}/delen`);
     if (!r.linksAan) return switchOn(f);
     open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>${f.soort === "album" ? '<p class="muted">Wie de link heeft, ziet alleen jouw eigen foto\'s in dit album, zonder de plaats waar ze gemaakt zijn.</p>' : ""}
-      <form><label>Hoe lang werkt de link?<select name="dagen">${[[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <form><label>Hoe lang werkt de link?<select name="dagen">${[[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].filter(([n]) => n <= (r.hooguit ?? 90)).map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Wachtwoord (mag leeg blijven)<input name="wachtwoord" maxlength="200" autocomplete="off" autocapitalize="none"></label><p class="error" role="alert"></p>
       <div class="row">${me().owner ? '<button type="button" class="ghost danger" data-uit>Alle links uitzetten</button>' : ""}<span class="grow"></span><button class="primary">Link maken</button></div></form>`);
     $("form").onsubmit = async (e) => {

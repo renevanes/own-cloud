@@ -10,7 +10,6 @@
  "Passkey toevoegen": "Add passkey",
  "Passkeys": "Passkeys",
  "Log in met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord en zonder code uit een app.{0}": "Sign in with the fingerprint, face or PIN of your phone or computer, without a password and without a code from an app.{0}",
- "Ingeschakeld · {0} herstelcodes over.": "Turned on · {0} recovery codes left.",
  "Voeg een authenticator-app toe, met herstelcodes voor als je je telefoon kwijt bent.": "Add an authenticator app, with recovery codes for when you lose your phone.",
  "Tweede stap uitschakelen": "Turn off second step",
  "Authenticator instellen": "Set up authenticator",
@@ -90,5 +89,7 @@
  "Samen": "Together",
  "Adresboek": "Address book",
  "Een adresboek": "An address book",
- "Open Contacten, maak of kies een adresboek en kies Delen en wijzigen": "Open Contacts, create or choose an address book and choose Share and edit"
+ "Open Contacten, maak of kies een adresboek en kies Delen en wijzigen": "Open Contacts, create or choose an address book and choose Share and edit",
+ "In deze cloud is dit verplicht.": "This is required in this cloud.",
+ "Ingeschakeld · {0} herstelcodes over.{1}": "Turned on · {0} recovery codes left.{1}"
 }

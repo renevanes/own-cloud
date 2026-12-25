@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db, getSetting, setSetting } from "../db.js";
 import { config } from "../config.js";
-import { createToken, passwordHashOf, requireAuth, setSessionCookie, uid, verifyPassword } from "../auth.js";
+import { createToken, passwordHashOf, requireAuth, setSessionCookie, uid, verifyPassword, tweedeStapNodig } from "../auth.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { seal, open } from "../cluster/crypto.js";
 import { base32Encode, otpauthUri, verifyTotp } from "./totp.js";
@@ -65,7 +65,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
   };
   app.get("/api/security", async (req) => {
     const row = mfa(uid(req));
-    return { mfa: !!row?.secret, recoveryCodes: row ? (JSON.parse(row.recovery) as string[]).length : 0,
+    return { mfa: !!row?.secret, mfaNodig: tweedeStapNodig(uid(req)), recoveryCodes: row ? (JSON.parse(row.recovery) as string[]).length : 0,
       sessions: db.prepare("SELECT id,label,created,last_used AS lastUsed,expires FROM auth_sessions WHERE user_id = ? AND revoked = 0 AND generation = ? AND expires > ? ORDER BY created DESC").all(uid(req), getUser(uid(req))!.sessionGen, Date.now())
         .map((s: any) => ({ ...s, current: s.id === req.sessionId })),
       credentials: db.prepare("SELECT id,label,scopes,created,expires FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ?").all(uid(req), getUser(uid(req))!.sessionGen, Date.now()),
@@ -127,6 +127,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
   });
   app.post<{ Body: { password: string; code?: string } }>("/api/security/mfa/disable", { schema: { body: sensitive } }, async (req, reply) => {
     const id = uid(req);
+    if (tweedeStapNodig(id)) return reply.code(403).send({ error: "De tweede inlogstap is in deze cloud verplicht" });
     if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     db.transaction(() => { db.prepare("DELETE FROM user_mfa WHERE user_id = ?").run(id); revokeAll(id); })();
     log(req, "tweestap-uit");

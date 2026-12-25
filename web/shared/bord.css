@@ -68,3 +68,7 @@
 .veel-lijst { max-height: 46vh; overflow: auto; }
 .veel-bestand { cursor: pointer; }
 .veel-bestand:focus-within { outline: 2px solid var(--accent); }
+
+/* Verplichte tweede inlogstap (web/features/eisen.js). */
+.stap-codes { columns: 2; margin: 0; padding: 12px; border-radius: 12px; border: 1px solid currentColor; font-size: 13px; }
+#stapDlg img { border-radius: 12px; background: #fff; }

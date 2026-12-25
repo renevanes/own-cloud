@@ -97,6 +97,16 @@ export function createToken(user: Pick<User, "id" | "sessionGen"> = getUser(OWNE
   return `${payload}.${sign(payload)}`;
 }
 
+/** Wat een cloud van iemand eist bij het inloggen; src/security/eisen.ts vult het in, zodat dit bestand geen instellingen hoeft te kennen. */
+let eisen = {
+  dagen: (_id: number): number => SESSION_DAYS, dicht: (_id: number, _method: string, _url: string): boolean => false,
+  nodig: (_id: number): boolean => false, wacht: (_id: number): { tot: number; nu: boolean } | null => null,
+};
+export const zetEisen = (e: typeof eisen) => { eisen = e; };
+/** Is een tweede inlogstap verplicht, en tot wanneer heeft iemand die hem mist nog de tijd? */
+export const tweedeStapNodig = (id: number) => eisen.nodig(id);
+export const wachtOpTweedeStap = (id: number) => eisen.wacht(id);
+
 /** Geeft het gebruikers-id van een geldig token, of null. */
 export function tokenUser(token: string | undefined): number | null {
   if (!token) return null;
@@ -121,7 +131,9 @@ export function tokenUser(token: string | undefined): number | null {
     const s = db.prepare("SELECT user_id,generation,expires,revoked FROM auth_sessions WHERE id = ?").get(parts[2]) as { user_id: number; generation: number; expires: number; revoked: number } | undefined;
     if (!s || s.revoked || s.user_id !== id || s.generation !== r.sessionGen || s.expires <= Date.now()) return null;
   }
-  return id;
+  // Korter ingelogd blijven geldt ook voor wie al was ingelogd.
+  const dagen = eisen.dagen(id);
+  return dagen < SESSION_DAYS && Number(exp) - (SESSION_DAYS - dagen) * 864e5 <= Date.now() ? null : id;
 }
 
 export function tokenFrom(req: FastifyRequest): string | undefined {
@@ -133,6 +145,7 @@ export function tokenFrom(req: FastifyRequest): string | undefined {
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   const id = tokenUser(tokenFrom(req));
   if (id === null) return reply.code(401).send({ error: "Niet ingelogd" });
+  if (eisen.dicht(id, req.method, req.url)) return reply.code(403).send({ error: "Stel eerst de tweede inlogstap in. Dat staat bij Beveiliging.", tweedeStap: true });
   const box = kiesPostvak(id, req.url);
   if (box === null) return reply.code(404).send({ error: "Dit postvak bestaat niet meer, of je hebt er geen toegang meer toe" });
   req.userId = box;
@@ -248,7 +261,7 @@ export function authRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req);
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), tweedeStap: eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

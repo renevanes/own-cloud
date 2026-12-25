@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import ICAL from "ical.js";
 import { db } from "./db.js";
-import { requireAuth, tokenFrom, tokenUser, uid } from "./auth.js";
+import { requireAuth, tokenFrom, tokenUser, wachtOpTweedeStap, uid } from "./auth.js";
 import { appCredential } from "./security/appCredentials.js";
 import { getUser } from "./users.js";
 import { visitorKey } from "./net.js";
@@ -123,7 +123,7 @@ function collectionProps(name: string, kind: "calendar" | "addressbook", tag: st
 
 async function davUser(req: FastifyRequest, reply: FastifyReply) {
   const session = tokenUser(tokenFrom(req));
-  if (session !== null) return { id: session, scopes: ["caldav", "carddav"] };
+  if (session !== null && !wachtOpTweedeStap(session)?.nu) return { id: session, scopes: ["caldav", "carddav"] };
   const h = req.headers.authorization ?? "";
   if (h.startsWith("Basic ") && h.length < 2048) {
     const credential = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = credential.indexOf(":");

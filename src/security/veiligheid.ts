@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { requireAuth, requireOwner, uid } from "../auth.js";
+import { requireAuth, requireOwner, uid, wachtOpTweedeStap } from "../auth.js";
 import { db } from "../db.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { previousHealth, type Status } from "../health.js";
@@ -14,7 +14,7 @@ import { regels } from "./logboek.js";
  * Veiligheidscheck: in één scherm wat er goed staat en wat je zelf beter kunt zetten. Alles komt uit wat de cloud al weet;
  * er gaat niets naar buiten. `naar` is het scherm waar je het oplost, `actie` een knop op dit scherm zelf.
  */
-export interface Punt { id: string; status: Status; titel: string; uitleg: string; naar?: string; actie?: "uitloggen" }
+export interface Punt { id: string; status: Status; titel: string; uitleg: string; naar?: string; actie?: "uitloggen"; /** Verplicht: kan niet van de lijst met wat er nog moet. */ moet?: boolean }
 
 const OUD_MS = 60 * 864e5;
 /** Punten uit de gezondheidscontrole die over beveiliging gaan. */
@@ -30,7 +30,9 @@ export function punten(id: number, now = Date.now()): Punt[] {
   const zet = (p: Punt) => void uit.push(p);
   const mfa = db.prepare("SELECT secret,recovery FROM user_mfa WHERE user_id=?").get(id) as { secret: string | null; recovery: string } | undefined;
   const passkeys = db.prepare("SELECT COUNT(*) FROM passkeys WHERE user_id=?").pluck().get(id) as number;
-  zet(mfa?.secret ? { id: "tweestap", status: "ok", titel: "De tweede inlogstap staat aan", uitleg: "Met alleen je wachtwoord komt niemand binnen." }
+  const wacht = wachtOpTweedeStap(id), dagen = wacht ? Math.max(1, Math.ceil((wacht.tot - now) / 864e5)) : 0;
+  if (wacht) zet({ id: "tweestap", status: "fail", titel: "Stel de tweede inlogstap in", uitleg: `In deze cloud is dat verplicht. ${wacht.nu ? "Daarna kun je weer overal bij." : dagen === 1 ? "Doe je het niet, dan kun je er morgen nergens meer bij." : `Doe je het niet, dan kun je er over ${dagen} dagen nergens meer bij.`}`, naar: "beveiliging", moet: true });
+  else zet(mfa?.secret ? { id: "tweestap", status: "ok", titel: "De tweede inlogstap staat aan", uitleg: "Met alleen je wachtwoord komt niemand binnen." }
     : { id: "tweestap", status: "warn", titel: "Zet de tweede inlogstap aan", uitleg: `Nu is je wachtwoord genoeg om in te loggen${passkeys ? ", ook al heb je een passkey" : ""}. Met een tweede stap heeft een ander daar niets aan.`, naar: "beveiliging" });
   if (mfa?.secret) {
     const over = (JSON.parse(mfa.recovery) as string[]).length;

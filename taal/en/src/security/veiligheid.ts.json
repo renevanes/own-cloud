@@ -45,5 +45,10 @@
  "apparaten": "devices",
  "herstelcode": "recovery code",
  "herstelcodes": "recovery codes",
- "Niemand zonder account kan bij je bestanden en foto's.": "Nobody without an account can get to your files and photos."
+ "Niemand zonder account kan bij je bestanden en foto's.": "Nobody without an account can get to your files and photos.",
+ "Stel de tweede inlogstap in": "Set up the second login step",
+ "Daarna kun je weer overal bij.": "After that you have access to everything again.",
+ "Doe je het niet, dan kun je er morgen nergens meer bij.": "If you don't, you will lose access to everything tomorrow.",
+ "Doe je het niet, dan kun je er over {0} dagen nergens meer bij.": "If you don't, you will lose access to everything in {0} days.",
+ "In deze cloud is dat verplicht. {0}": "This is required in this cloud. {0}"
 }
