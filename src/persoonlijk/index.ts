@@ -6,6 +6,7 @@ import { autoRoutes, klembordRoutes, parkeerRonde, routeRoutes, ruimKlembord } f
 import { checkinRonde, gezondheidRoutes } from "./gezondheid.js";
 import { muziekRoutes } from "./muziek.js";
 import { pakketRonde, pakketRoutes } from "./pakketten/index.js";
+import { reisverzoekRoutes } from "./reisverzoek.js";
 import { signaalRonde, signaalRoutes } from "./signalen/index.js";
 import { toiletRoutes } from "./toiletten.js";
 import { ruimGeluid, uitschrijfRonde, uitschrijfRoutes } from "./uitschrijven/index.js";
@@ -15,7 +16,7 @@ import { veiligOpenenRoutes } from "./veiligopenen.js";
 FEATURES.push(PERSOONLIJK_FEATURE);
 
 export async function persoonlijkRoutes(app: FastifyInstance) {
-  for (const routes of [pakketRoutes, signaalRoutes, autoRoutes, routeRoutes, klembordRoutes, toiletRoutes, muziekRoutes, veiligOpenenRoutes, gezondheidRoutes, uitschrijfRoutes]) await app.register(async (s) => routes(s));
+  for (const routes of [pakketRoutes, signaalRoutes, autoRoutes, routeRoutes, klembordRoutes, toiletRoutes, muziekRoutes, veiligOpenenRoutes, gezondheidRoutes, uitschrijfRoutes, reisverzoekRoutes]) await app.register(async (s) => routes(s));
 }
 /** Vaste rondes; alleen de leidende server doet iets. */
 export function persoonlijkRondes(app: FastifyInstance) {
