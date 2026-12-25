@@ -1,11 +1,12 @@
 import { icoon } from "/shared/iconen.js";
+import { delen, maak as maakPdf } from "/shared/pdfbladen.js";
 import { beeldVerschil, verschil } from "/shared/verschil.js";
 
 /**
- * Meer met een pdf: vergelijken met een andere, en de foto's eruit halen. Er verandert niets aan de pdf zelf.
+ * Meer met een pdf: splitsen in losse bestanden, vergelijken met een andere, en de foto's eruit halen. Er verandert niets aan de pdf zelf.
  * `doc` is een geopend document van PDF.js; `open(bytes)` opent er nog een.
  */
-const MAX_FOTOS = 200, MAX_BEELD = 60, BREED = 500;
+const MAX_FOTOS = 200, MAX_BEELD = 60, MAX_DELEN = 100, BREED = 500;
 
 /** De woorden van een document, met per woord op welke bladzijde het staat. */
 async function woorden(doc) {
@@ -77,6 +78,26 @@ export function maakMeer({ api, esc, laadPdfjs }) {
     };
   }
 
+  // ───────── Splitsen ─────────
+
+  /** Elk deel wordt een eigen bestand naast deze pdf. De pdf zelf blijft zoals hij is. */
+  function splits(bytes, aantal, naam, map) {
+    venster("Splitsen", `<form><p class="pb-uitleg muted" role="status">Elk deel wordt een eigen bestand. Deze pdf blijft zoals hij is.</p><label>Welke delen? Er zijn ${aantal} bladzijden.<input name="v" autocomplete="off" placeholder="1-3, 4-6"></label><p class="muted">Laat het leeg om van elke bladzijde een eigen bestand te maken.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Splitsen</button></div></form>`);
+    const mijn = beurt, form = $("form"); form.elements.v.focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const lijst = delen(form.elements.v.value, aantal), fout = $(".error"), knop = $(".primary"); if (!lijst) { fout.textContent = "Schrijf het zo: 1-3, 4-6"; return; }
+      if (lijst.length > MAX_DELEN) { fout.textContent = `Hooguit ${MAX_DELEN} delen tegelijk. Schrijf hierboven welke delen je wilt.`; return; }
+      fout.textContent = ""; knop.disabled = true; form.elements.v.disabled = true;
+      try {
+        for (const [i, d] of lijst.entries()) {
+          $(".pb-uitleg").textContent = `Bewaren… ${i + 1} van ${lijst.length}`; const heet = `${naam} (${d.length === 1 ? d[0] + 1 : `${d[0] + 1}-${d.at(-1) + 1}`}).pdf`, fd = new FormData();
+          fd.append("file", new Blob([await maakPdf([bytes], d.map((n) => ({ bron: 0, n, draai: 0 })))], { type: "application/pdf" }), heet); const [r] = await api(`/api/bestanden/upload${map ? `?map=${map}` : ""}`, { method: "POST", body: fd }); if (r?.fout) throw new Error(r.fout); if (mijn !== beurt) return;
+        }
+        venster("Splitsen", `<p role="status">${lijst.length === 1 ? "Klaar. Er staat 1 nieuw bestand bij Bestanden." : `Klaar. Er staan ${lijst.length} nieuwe bestanden bij Bestanden.`}</p>`);
+      } catch (err) { if (mijn !== beurt) return; fout.textContent = err.message; knop.disabled = form.elements.v.disabled = false; }
+    };
+  }
+
   // ───────── Vergelijken ─────────
 
   /** Kies de andere pdf en laat zien wat er anders is. De pdf die open staat is de nieuwe. */
@@ -113,9 +134,9 @@ export function maakMeer({ api, esc, laadPdfjs }) {
   }
 
   /** De keuze zelf. */
-  function kies({ doc, id, naam, map, open }) {
-    venster("Meer", `<ul class="files-acts">${[["vergelijk", "kopieer", "Vergelijken met een andere pdf"], ["fotos", "foto", "Foto's eruit halen"]].map(([k, i, t]) => `<li><button type="button" class="meer-row" data-kies="${k}">${icoon(i)}<span class="grow">${t}</span></button></li>`).join("")}</ul>`);
-    $("ul").onclick = (e) => { const k = e.target.closest("[data-kies]")?.dataset.kies; if (k === "fotos") fotos(doc, naam, map); else if (k) vergelijk(doc, id, open); };
+  function kies({ doc, bytes, id, naam, map, open }) {
+    venster("Meer", `<ul class="files-acts">${[...(doc.numPages > 1 ? [["splits", "kopieer", "Splitsen in losse bestanden"]] : []), ["vergelijk", "wissel", "Vergelijken met een andere pdf"], ["fotos", "foto", "Foto's eruit halen"]].map(([k, i, t]) => `<li><button type="button" class="meer-row" data-kies="${k}">${icoon(i)}<span class="grow">${t}</span></button></li>`).join("")}</ul>`);
+    $("ul").onclick = (e) => { const k = e.target.closest("[data-kies]")?.dataset.kies; if (k === "fotos") fotos(doc, naam, map); else if (k === "splits") splits(bytes, doc.numPages, naam, map); else if (k) vergelijk(doc, id, open); };
   }
   return { kies, dicht: () => { if (dlg.open) dlg.close(); } };
 }

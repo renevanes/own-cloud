@@ -1,0 +1,16 @@
+{
+ "Je prijs verandert op {0}": "Your price changes on {0}",
+ "Vanaf je eerste betaling op of na {0} betaal je {1} per maand. Nu is dat {2}. De geschatte kosten voor je servers, opslag, betalingen en domeinnaam gaan van {3} naar {4} per maand, zonder btw. Onze eigen vergoeding blijft gelijk. Wil je dit niet? Dan kun je tot die tijd kosteloos opzeggen in de app, onder Abonnement.": "From your first payment on or after {0} you pay {1} per month. Now it is {2}. The estimated costs for your servers, storage, payments and domain name go from {3} to {4} per month, excluding VAT. Our own fee stays the same. Don't want this? Until then you can cancel free of charge in the app, under Subscription.",
+ "Je prijs verandert toch niet": "Your price is not changing after all",
+ "De aangekondigde prijswijziging gaat niet door. Je blijft {0} per maand betalen.": "The announced price change will not happen. You keep paying {0} per month.",
+ "Kies een ingangsdatum": "Choose a start date",
+ "De nieuwe prijs kan op zijn vroegst ingaan op {0}": "The new price can take effect on {0} at the earliest",
+ "Kies een datum binnen een jaar": "Choose a date within a year",
+ "In je voorwaarden staat nog niet dat je de prijs één keer per jaar herziet. Publiceer eerst de nieuwe tekst.": "Your terms do not yet say that you review the price once a year. First publish the new text.",
+ "Bevestig dat je voorwaarden dit toestaan en dat een jurist ze heeft nagekeken": "Confirm that your terms allow this and that a lawyer has checked them",
+ "Er verandert voor niemand iets": "Nothing changes for anyone",
+ "De bedragen zijn intussen veranderd. Kijk de lijst opnieuw na.": "The amounts have changed in the meantime. Check the list again.",
+ "Hallo,\n\n{0}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\n{0}\n\nRegards,\nEigen Cloud Dienst",
+ "Deze herziening bestaat niet of is al ingetrokken": "This review does not exist or has already been withdrawn",
+ "Voor een deel van je klanten is het nieuwe bedrag al ingesteld. Intrekken kan niet meer.": "The new amount has already been set for some of your customers. It can no longer be withdrawn."
+}

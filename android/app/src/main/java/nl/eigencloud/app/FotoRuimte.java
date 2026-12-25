@@ -59,7 +59,7 @@ final class FotoRuimte {
     static synchronized void zoek(Context c) {
         if (bezig || !kan()) return;
         bezig = true; gedaan = 0; totaal = 0; fout = null; gevonden = null;
-        Context app = c.getApplicationContext();
+        Context app = Clouds.vast(c);
         Thread t = new Thread(() -> {
             try { gevonden = zoekNu(app); } catch (IOException | RuntimeException e) { fout = e.getMessage() == null ? "Zoeken lukte niet" : e.getMessage(); } finally { bezig = false; }
         }, "foto-ruimte");
@@ -67,9 +67,25 @@ final class FotoRuimte {
         t.start();
     }
 
+    /**
+     * Waar een foto allemaal moet staan voordat hij van de telefoon mag: in deze cloud, en in elke andere cloud waar je foto's ook naartoe
+     * gaan. Anders mist die andere cloud ze voorgoed.
+     */
+    private static List<CloudApi> clouds(Context c) throws IOException {
+        List<CloudApi> uit = new ArrayList<>();
+        for (int nr : Clouds.alle(c)) {
+            Context hier = Clouds.in(c, nr);
+            if (nr != Clouds.nr(c) && !Prefs.flag(hier, Prefs.BACKUP_PHOTOS)) continue;
+            CloudApi api = CloudApi.fromApp(hier);
+            if (api == null) throw new IOException(nr == Clouds.nr(c) ? "Log opnieuw in in de app" : "Je foto's gaan ook naar " + Clouds.naam(hier) + ". Log daar eerst weer in.");
+            uit.add(api);
+        }
+        if (uit.isEmpty()) throw new IOException("Log opnieuw in in de app");
+        return uit;
+    }
+
     private static List<Foto> zoekNu(Context c) throws IOException {
-        CloudApi api = CloudApi.fromApp(c);
-        if (api == null) throw new IOException("Log opnieuw in in de app");
+        List<CloudApi> clouds = clouds(c);
         ContentResolver cr = c.getContentResolver();
         boolean origineel = c.checkSelfPermission("android.permission.ACCESS_MEDIA_LOCATION") == PackageManager.PERMISSION_GRANTED;
         String voor = String.valueOf(System.currentTimeMillis() / 1000 - DAGEN * 86400L);
@@ -100,15 +116,25 @@ final class FotoRuimte {
                 if (f.sha == null) continue;
                 nieuw.put(f.sleutel, f.sha);
                 groep.add(f);
-                if (groep.size() == PER_VRAAG) { inCloud(api, groep, uit); groep.clear(); }
+                if (groep.size() == PER_VRAAG) { inAlle(clouds, groep, uit); groep.clear(); }
                 if (uit.size() >= PER_KEER) break;
             }
-            if (uit.size() < PER_KEER) inCloud(api, groep, uit);
+            if (uit.size() < PER_KEER) inAlle(clouds, groep, uit);
         } finally {
             if (gedaan < totaal) for (Map.Entry<String, String> e : bekend.entrySet()) nieuw.putIfAbsent(e.getKey(), e.getValue());
             schrijfSommen(c, nieuw);
         }
         return uit.size() > PER_KEER ? new ArrayList<>(uit.subList(0, PER_KEER)) : uit;
+    }
+
+    private static void inAlle(List<CloudApi> clouds, List<Foto> groep, List<Foto> uit) throws IOException {
+        List<Foto> over = groep;
+        for (CloudApi api : clouds) {
+            List<Foto> hier = new ArrayList<>();
+            inCloud(api, over, hier);
+            over = hier;
+        }
+        uit.addAll(over);
     }
 
     /** Welke van deze foto's staan veilig in de cloud (src/photos/bewerken.ts, /api/photos/aanwezig). */
@@ -133,10 +159,8 @@ final class FotoRuimte {
     static PendingIntent wis(Context c) throws IOException {
         List<Foto> l = gevonden;
         if (!kan() || l == null || l.isEmpty()) return null;
-        CloudApi api = CloudApi.fromApp(c);
-        if (api == null) throw new IOException("Log opnieuw in in de app");
         List<Foto> zeker = new ArrayList<>();
-        inCloud(api, l, zeker);
+        inAlle(clouds(c), l, zeker);
         // Intussen bewerkt of al weg: dan niet meer dezelfde foto.
         List<Uri> uris = new ArrayList<>();
         for (Foto f : zeker) if (f.sleutel.equals(sleutelNu(c.getContentResolver(), f.uri))) uris.add(f.uri);

@@ -170,6 +170,14 @@ test("de toegang binnen de cloud bestaat alleen tijdens het verzoek, en een nieu
   deleteUserData(2); assert.equal(db.prepare("SELECT COUNT(*) FROM koppelsleutels WHERE user_id = 2").pluck().get(), 0);
 });
 
+test("team: wie er niet is, zonder waarom, en de mededelingen", async () => {
+  const lezer = maakSleutel(1, "Rooster", ["team:read"], null).token, dagen = "from=2027-03-01&to=2027-03-31"; await api("GET", `/absences?${dagen}`, undefined, 404, lezer);
+  await eigen("PUT", "/api/gebruik", { soort: "bedrijf" }); assert.equal((await eigen("POST", "/api/team/verlof", { soort: "ziek", van: "2027-03-08", tot: "2027-03-09" })).statusCode, 200); assert.equal((await eigen("POST", "/api/team/mededelingen", { titel: "Dicht", tekst: "Vrijdag" })).statusCode, 200);
+  await api("GET", "/absences", undefined, 400, lezer); await api("GET", "/tasks", undefined, 403, lezer);
+  const [a] = (await api("GET", `/absences?${dagen}`, undefined, 200, lezer)).items; assert.deepEqual([a.person_id, a.from, a.to, a.half_day], [1, "2027-03-08", "2027-03-09", false]); assert.doesNotMatch(JSON.stringify(a), /ziek|sick/);
+  const [m] = (await api("GET", "/announcements", undefined, 200, lezer)).items; assert.deepEqual([m.title, m.group, m.read], ["Dicht", null, true]); await eigen("PUT", "/api/gebruik", { soort: "alleen" });
+});
+
 test("werk: klanten, uren en facturen", async () => {
   await api("GET", "/clients", undefined, 404); // wie Werk niet gebruikt, heeft daar niets
   await eigen("PUT", "/api/gebruik", { soort: "zelfstandige" });

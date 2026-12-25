@@ -16,6 +16,7 @@ const { db, setSetting } = await import("../../src/db.js");
 const { registreerOnderdeel } = await import("../../src/gebruik/index.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
 const { leesNieuwsbrieven } = await import("../../src/mail/nieuwsbrieven.js");
+const { verversEigenaar } = await import("../../src/users.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const app = await buildApp();
@@ -23,6 +24,7 @@ app.post("/__test/reset", async () => {
   db.pragma("foreign_keys=OFF");
   for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
+  verversEigenaar(); // een vorige proef kan de cloud hebben overgedragen
   setPassword("browser-test-password");
   const token = createToken(undefined, "Chrome Linux");
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));

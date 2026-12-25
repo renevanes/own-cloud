@@ -11,6 +11,7 @@ import { db } from "../db.js";
 import { importIcs } from "../calendar/ics.js";
 import { importGmailMbox } from "./gmail.js";
 import { importTakeoutPhotos } from "./photos.js";
+import { OWNER_ID } from "../users.js";
 
 const [kind, target] = process.argv.slice(2);
 if (!kind || !target || !fs.existsSync(target)) {
@@ -36,8 +37,8 @@ switch (kind) {
       : [target];
     for (const file of files) {
       const name = path.basename(file, ".ics").replace(/@.*$/, "");
-      let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = 1").get(name) as { id: number } | undefined;
-      if (!cal) cal = { id: Number(db.prepare("INSERT INTO calendars (name, color) VALUES (?, ?)").run(name, "#" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0")).lastInsertRowid) };
+      let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = ?").get(name, OWNER_ID) as { id: number } | undefined;
+      if (!cal) cal = { id: Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(name, "#" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0"), OWNER_ID).lastInsertRowid) };
       const r = importIcs(fs.readFileSync(file, "utf8"), cal.id);
       console.log(`📅 ${name}: ${r.added} nieuw, ${r.updated} bijgewerkt, ${r.skipped} overgeslagen`);
     }

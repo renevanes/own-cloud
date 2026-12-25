@@ -97,7 +97,7 @@ public final class RadioWekker extends BroadcastReceiver {
         am.cancel(p);
         if (op == Long.MAX_VALUE) return;
         // setAlarmClock: Android laat hem altijd op tijd gaan, en toont het wekkertje bovenin.
-        if (precies(c)) am.setAlarmClock(new AlarmManager.AlarmClockInfo(op, Notify.openApp(c, "#deel/radio/wekker", WekkerService.ID)), p);
+        if (precies(c)) am.setAlarmClock(new AlarmManager.AlarmClockInfo(op, openen(c)), p);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, op, p);
     }
 
@@ -122,6 +122,16 @@ public final class RadioWekker extends BroadcastReceiver {
     static void straks(Context c, String id) {
         bewaar(c, "straks", Json.obj("id", id, "op", System.currentTimeMillis() + 10 * MIN));
         plan(c);
+    }
+
+    /** Het scherm met de wekkers. Niet via {@link Notify}: die kijkt bij welke cloud iets hoort, en dat is dicht zolang de telefoon op slot is. */
+    static PendingIntent openen(Context c) {
+        return PendingIntent.getActivity(c, WekkerService.ID, new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_HASH, "#deel/radio/wekker").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void wis(Context c) {
+        try { bewaar(c, "lijst", Json.obj()); bewaar(c, "straks", Json.obj()); plan(c); } catch (IllegalStateException e) { Foutlogboek.draad(c, e); }
     }
 
     // ───────── Voor de webpagina ─────────

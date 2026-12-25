@@ -32,5 +32,8 @@
  "Er is geen mail.": "There is no mail.",
  "Deze mail is er niet meer.": "This email is no longer here.",
  "Van": "From",
- "Deze bijlage is er niet meer.": "This attachment is no longer here."
+ "Deze bijlage is er niet meer.": "This attachment is no longer here.",
+ "Zo ziet {0} het straks.": "This is how {0} will see it.",
+ "Stoppen": "Stop",
+ "Dit is er niet, of je bent niet ingelogd.": "This does not exist, or you are not signed in."
 }

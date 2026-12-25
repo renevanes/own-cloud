@@ -679,8 +679,26 @@ Scaleway. Een oudere console of app kent `providers` niet en kan een bundel met 
 
 In `bundles.json`: gebruik alleen regio's die de console kent (`nl-ams-1`, `nl-ams-2`, `nl-ams-3`, `fr-par-1`, `pl-waw-1`) en
 controleer of het formaat in die zone te koop is. Een prijswijziging geldt voor nieuwe bestellingen;
-lopende Mollie-abonnementen houden hun bedrag (ook als de klant later van bundel wisselt en terug, krijgt hij
+lopende Mollie-abonnementen houden hun bedrag tot de jaarlijkse herziening, zie hieronder (ook als de klant later van bundel wisselt en terug, krijgt hij
 de prijs die op dat moment in `bundles.json` staat).
+
+## Eerlijke prijs: verdeling en herziening
+
+In het beheer onder **Prijs en herziening** (`src/broker/prijs`, `web-dienst/prijs.js`).
+
+- **Verdeling.** Klanten zien bij elk pakket, bij hun abonnement en op de factuur waar hun geld heen gaat: servers, opslag, betaling en
+  domeinnaam, onze vergoeding en btw. De kosten zijn de schattingen van het scherm Kosten. Op de factuur staan ze zoals ze waren toen er
+  betaald werd. Een nieuwe Dienst laat de verdeling zien; een Dienst die al klanten had, zet dat zelf aan. Zijn de kosten hoger dan de
+  prijs, of kennen we een prijs niet, dan ziet de klant geen verdeling.
+- **Herziening.** Hooguit één keer per jaar gaat het bedrag van lopende abonnementen mee met de kosten, omhoog en omlaag. Per cloud
+  staat in `prijs_basis` bij welke servers en kosten zijn bedrag hoort; alleen het verschil met nu telt (plus btw), dus de vergoeding
+  blijft gelijk. Een eigenaar bekijkt de lijst en bevestigt hem. Niets gaat vanzelf in. Klanten krijgen minstens 60 dagen vooraf bericht
+  in de app, en per mail als de Dienst mail verstuurt. Intrekken kan tot het eerste bedrag is ingesteld.
+- **Mollie.** Een nieuw bedrag in een abonnement geldt volgens Mollie voor alle toekomstige betalingen
+  (<https://docs.mollie.com/reference/update-subscription>). De Dienst zet het daarom pas om als `nextPaymentDate` op of na de
+  ingangsdatum valt. Wisselt een klant voor die tijd zelf van bundel of gebruikers, dan vervalt de wijziging voor hem.
+- De voorbeeldvoorwaarden (paragraaf 3) beschrijven dit. Zonder die afspraak in de gepubliceerde tekst kan een herziening niet. Laat
+  een jurist de tekst nakijken; zolang mail dicht is, is een bericht in de app misschien niet genoeg.
 
 ## Wat er gebeurt na betaling
 
@@ -867,8 +885,10 @@ blijft de contractpartij; dat staat ook op de uitnodigingspagina.
   routes staan onder `/v1/admin/eigen/…` en zoeken alleen binnen hun klanten. `test/dienst-wederverkoop.test.ts` loopt alle routes na.
 - **Klanten**: wie bestelt met een code van een wederverkoper hoort vanzelf bij hem. Je kunt een klant ook met de hand koppelen.
 - **Vragen** gaan eerst naar hem (uit te zetten); hij kan ze doorzetten. De Dienst ziet alle vragen.
-- **Aandeel**: een percentage van wat klanten betalen, excl. btw, min wat terugging. Een ander percentage geldt vanaf de volgende maand. De
-  Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
+- **Aandeel**: een percentage (standaard 25%) van onze vergoeding: wat er van een betaling overblijft na btw en de geschatte kosten, min wat
+  terugging. De vergoeding ligt vast op het moment van betalen (`wederverkoop/vergoeding.ts`) en is nooit minder dan nul. Is de prijs van een
+  server nog niet ingevuld bij Kosten, dan kun je die maand nog niet afrekenen. Een ander percentage geldt vanaf de volgende maand. Afspraken
+  van eerder gaan over de omzet tot je ze zelf omzet. De Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
 - Een wederverkoper ziet e-mailadressen van klanten. Sluit dus een verwerkersovereenkomst met hem en noem hem in je privacyverklaring.
 
 ### Meekijken bij een klant

@@ -1,13 +1,14 @@
 {
-  "Log opnieuw in in de app. Daarna gaan je back-ups vanzelf verder.": "Log in to the app again. Your backups then continue by themselves.",
-  "Je cloud was niet bereikbaar. Het versturen gaat later vanzelf verder.": "Your cloud could not be reached. Sending continues by itself later.",
-  "Back-ups van andere apps komen niet aan": "Backups from other apps aren't arriving",
-  "Je cloud is nog niet bijgewerkt. Daarna gaan je back-ups vanzelf verder.": "Your cloud hasn't been updated yet. After that your backups continue by themselves.",
-  "niet alle delen kwamen aan": "not all parts arrived",
-  "Dit bestand is nu niet uit je cloud te halen": "This file can't be fetched from your cloud right now",
-  "Het ophalen uit je cloud werd onderbroken": "Fetching from your cloud was interrupted",
-  "Zet eerst Deze telefoon als bewaarplek aan": "First turn on This phone as a storage place",
-  "niet alles kwam op de telefoon aan": "not everything arrived on the phone",
-  "de inhoud klopt niet": "the content doesn't match",
-  "De proef is niet gelukt: {0}": "The test failed: {0}"
+ "Log opnieuw in in de app. Daarna gaan je back-ups vanzelf verder.": "Log in to the app again. Your backups then continue by themselves.",
+ "Je cloud was niet bereikbaar. Het versturen gaat later vanzelf verder.": "Your cloud could not be reached. Sending continues by itself later.",
+ "Back-ups van andere apps komen niet aan": "Backups from other apps aren't arriving",
+ "Je cloud is nog niet bijgewerkt. Daarna gaan je back-ups vanzelf verder.": "Your cloud hasn't been updated yet. After that your backups continue by themselves.",
+ "niet alle delen kwamen aan": "not all parts arrived",
+ "Dit bestand is nu niet uit je cloud te halen": "This file can't be fetched from your cloud right now",
+ "Het ophalen uit je cloud werd onderbroken": "Fetching from your cloud was interrupted",
+ "Zet eerst Deze telefoon als bewaarplek aan": "First turn on This phone as a storage place",
+ "niet alles kwam op de telefoon aan": "not everything arrived on the phone",
+ "de inhoud klopt niet": "the content doesn't match",
+ "De proef is niet gelukt: {0}": "The test failed: {0}",
+ "De bewaarplek staat al aan bij {0}. Zet hem daar eerst uit.": "The storage place is already on at {0}. Turn it off there first."
 }

@@ -224,7 +224,6 @@
  "Opslag (GB)": "Storage (GB)",
  "Servers: {0}. Geschatte kosten {1} per maand; marge {2} excl. btw.": "Servers: {0}. Estimated costs {1} per month; margin {2} excl. VAT.",
  "Servers en opslag wijzigen": "Change servers and storage",
- "Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf van bundel wisselen of gebruikers bijkopen.": "Your plans and prices. A new price applies to new orders; existing customers keep their amount until they change plan or buy extra users themselves.",
  "Nieuwe bundel": "New plan",
  "(kleine letters, bijv. gezin)": "(lowercase letters, e.g. family)",
  "Prijs (€ p/m)": "Price (€ per month)",
@@ -571,5 +570,9 @@
  "Onderdelen van bundel gewijzigd": "Parts of plan changed",
  "Regels en pakketten": "Rules and plans",
  "Regels": "Rules",
- "Je ziet alleen techniek. Mail, agenda en foto's van de klant staan niet in dit beheer.": "You only see technical details. The customer's mail, calendar and photos are not in this admin."
+ "Je ziet alleen techniek. Mail, agenda en foto's van de klant staan niet in dit beheer.": "You only see technical details. The customer's mail, calendar and photos are not in this admin.",
+ "Verdeling van de prijs getoond of verborgen": "Price breakdown shown or hidden",
+ "Prijsherziening aangekondigd": "Price review announced",
+ "Prijsherziening ingetrokken": "Price review withdrawn",
+ "Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf iets wijzigen, of tot je het herziet bij <a>Prijs en herziening</a>.": "Your plans and prices. A new price applies to new orders; existing customers keep their amount until they change something themselves, or until you review it under <a>Price and review</a>."
 }

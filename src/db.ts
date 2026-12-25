@@ -181,8 +181,9 @@ CREATE TABLE IF NOT EXISTS cluster_events (
 );
 `);
 
-if (!db.prepare("SELECT 1 FROM calendars WHERE user_id = 1 LIMIT 1").get() && process.env.EIGEN_ROLE !== "replica") {
-  try { db.prepare("INSERT INTO calendars (name, color) VALUES (?, ?)").run("Persoonlijk", "#3f6f4a"); } catch { /* replica: komt via replicatie */ }
+const eigenaar = Number((db.prepare("SELECT value FROM settings WHERE key = 'owner_id'").get() as { value: string } | undefined)?.value) || 1;
+if (!db.prepare("SELECT 1 FROM calendars WHERE user_id = ? LIMIT 1").get(eigenaar) && process.env.EIGEN_ROLE !== "replica") {
+  try { db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run("Persoonlijk", "#3f6f4a", eigenaar); } catch { /* replica: komt via replicatie */ }
 }
 
 export function getSetting(key: string): string | undefined {

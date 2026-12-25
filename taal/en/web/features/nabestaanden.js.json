@@ -29,5 +29,7 @@
  "Vink minstens één ding aan.": "Tick at least one thing.",
  "Een nieuw blad maken voor {0}? Het oude blad werkt dan niet meer.": "Make a new sheet for {0}? The old sheet will then stop working.",
  "{0} weghalen? Het blad met de code werkt dan niet meer.": "Remove {0}? The sheet with the code will then stop working.",
- "De aanvraag is gestopt.": "The request has been stopped."
+ "De aanvraag is gestopt.": "The request has been stopped.",
+ "Bekijk wat deze persoon straks ziet": "See what this person will see later",
+ "Sla wijzigingen eerst op": "Save your changes first"
 }

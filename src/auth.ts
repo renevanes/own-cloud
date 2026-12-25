@@ -25,7 +25,7 @@ import { teMakkelijk } from "./security/wachtwoord.js";
 
 declare module "fastify" {
   interface FastifyRequest {
-    /** Ingelogde gebruiker (gezet door requireAuth). 1 = eigenaar. */
+    /** Ingelogde gebruiker (gezet door requireAuth). */
     userId?: number;
     /** De mens achter dit verzoek. Alleen bij mail kan userId een extra postvak zijn (src/postvakken/toegang.ts). */
     personId?: number;
@@ -89,7 +89,7 @@ export function createToken(user: Pick<User, "id" | "sessionGen"> = getUser(OWNE
   const exp = String(Date.now() + SESSION_DAYS * 864e5);
   const who = `${user.id}-${user.sessionGen}`;
   if (runtime.featuresBlocked()) {
-    if (user.id === OWNER_ID && !user.sessionGen) return `${exp}.${sign(exp)}`;
+    if (user.id === 1 && OWNER_ID === 1 && !user.sessionGen) return `${exp}.${sign(exp)}`;
     return `${exp}.${who}.${sign(`${exp}.${who}`)}`;
   }
   const id = crypto.randomBytes(16).toString("hex");
@@ -114,7 +114,7 @@ export function tokenUser(token: string | undefined): number | null {
   const good = sign(payload);
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   if (!(Number(exp) > Date.now())) return null;
-  if (who === null) return getUser(OWNER_ID)!.sessionGen === 0 ? OWNER_ID : null;
+  if (who === null) return OWNER_ID === 1 && getUser(1)!.sessionGen === 0 ? 1 : null; // van vóór er gebruikers waren: toen was er alleen gebruiker 1
   const m = /^(\d+)-(\d+)$/.exec(who);
   if (!m) return null;
   const id = Number(m[1]);

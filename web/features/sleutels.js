@@ -1,7 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 
 /** De rechten per onderdeel. Bekijken zit in wijzigen, dus één keuze per onderdeel is genoeg. */
-export const DELEN = [["calendar", "Agenda", "agenda"], ["tasks", "Taken", "taken"], ["notes", "Notities", "notitie"], ["contacts", "Contacten", "contacten"], ["files", "Bestanden", "map"], ["photos", "Foto's", "foto"], ["work", "Werk", "bon"], ["mail", "Mail", "mail"], ["notify", "Meldingen", "bel"], ["webhooks", "Seintjes", "wissel"]];
+export const DELEN = [["calendar", "Agenda", "agenda"], ["tasks", "Taken", "taken"], ["notes", "Notities", "notitie"], ["contacts", "Contacten", "contacten"], ["files", "Bestanden", "map"], ["photos", "Foto's", "foto"], ["work", "Werk", "bon"], ["team", "Team", "personen"], ["mail", "Mail", "mail"], ["notify", "Meldingen", "bel"], ["webhooks", "Seintjes", "wissel"]];
 const KEUZES = { read: "Bekijken", write: "Bekijken en wijzigen", draft: "Concepten klaarzetten", send: "Mij een melding sturen", "webhooks:write": "Krijgen bij wijzigingen" };
 const datum = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 /** "Agenda, Mail": waar iets bij mag, kort genoeg voor een regel in een lijst. */

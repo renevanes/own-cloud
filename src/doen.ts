@@ -3,11 +3,14 @@ import { object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
 import { previousHealth } from "./health.js";
+import { bedrijfOpen } from "./bedrijfinrichten.js";
 import { nogOpen } from "./inrichten/index.js";
+import { noodhulpVraagt } from "./noodhulp/index.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
 import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
+import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
@@ -30,7 +33,12 @@ function alles(userId: number): Ding[] {
   }
   const kiezen = nogOpen(userId);
   if (kiezen) uit.push({ id: "mij:inrichten", soort: "mij", titel: "Stel je werkomgeving in", uitleg: kiezen === 1 ? "Nog één keuze, al ingevuld." : `Nog ${kiezen} keuzes, al ingevuld.`, naar: "inrichten", weg: true });
+  const stappen = userId === OWNER_ID ? bedrijfOpen() : 0;
+  if (stappen) uit.push({ id: "cloud:bedrijf", soort: "cloud", titel: "Je bedrijf inrichten", uitleg: stappen === 1 ? "Nog één stap, zoals mensen toevoegen of teams maken." : `Nog ${stappen} stappen, zoals mensen toevoegen en teams maken.`, naar: "bedrijfinrichten", weg: true });
+  const helper = userId === OWNER_ID && noodhulpVraagt();
+  if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
+  if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
   const over = openPunten(userId);

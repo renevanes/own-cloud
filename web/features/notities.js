@@ -1,9 +1,10 @@
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
+import { createLijstje } from "./lijstjes.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin }) {
+export function createNotities({ api, esc, gezin, vandaag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
@@ -40,15 +41,25 @@ export function createNotities({ api, esc, gezin }) {
   /** Een notitie van een ander die je alleen mag bekijken. */
   const kijken = () => cur?.schrijven === false;
   const dirty = () => !!cur && !cur.weg && !kijken() && (titel.value !== cur.titel || tekst.value !== cur.tekst);
-  function paint() {
+  function paint(opnieuw = false) {
     tab.classList.toggle("reading", !!cur); $("#noteEditor").hidden = !cur; $("#noteNone").hidden = !!cur;
     if (!cur) return;
     titel.readOnly = tekst.readOnly = !!cur.weg || kijken();
     $("#noteShare").hidden = !cur.id || !!cur.weg || !!cur.eigenaar;
     $("#notePin").hidden = !cur.id || !!cur.weg || !!cur.eigenaar; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
+    lijstje.toon(cur, !cur.weg && !kijken(), opnieuw);
     $("#noteBack").hidden = !cur.weg; $("#noteDelete").hidden = !cur.id; $("#noteDelete").setAttribute("aria-label", cur.eigenaar ? "Niet meer met mij delen" : cur.weg ? "Definitief verwijderen" : "Naar de prullenbak");
   }
   const say = (text) => { state.textContent = text; };
+  const lijstje = createLijstje({
+    esc, tekstvak: tekst,
+    schrijf(t) { if (t === tekst.value) return; tekst.value = t; typed(); },
+    async herhaal(elke) {
+      try { const r = await api(`/api/notities/${cur.id}/herhaal`, { method: "PUT", body: { elke, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); cur.herhaal = r.herhaal; say(elke ? "Dit lijstje gaat vanzelf weer open." : "Het lijstje blijft zoals het is."); return true; }
+      catch (err) { say(err.message); return false; }
+    },
+    async herinner() { await save(); vandaag().aanpassen({ soort: "taak", titel: (titel.value.trim() || tekst.value.trim().split("\n")[0].replace(/^[☐☑]\s*/, "") || "Notitie").slice(0, 200) }, () => say("De herinnering staat bij je taken.")); },
+  });
 
   /** Bewaren wat er nu staat. Steeds één tegelijk; typte je intussen door, dan volgt er vanzelf nog een. */
   async function save() {
@@ -85,7 +96,7 @@ export function createNotities({ api, esc, gezin }) {
   titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
   document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); });
 
-  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : n.eigenaar ? (n.schrijven ? `Van ${n.eigenaar}` : `Van ${n.eigenaar}, alleen kijken`) : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(); }
+  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : n.eigenaar ? (n.schrijven ? `Van ${n.eigenaar}` : `Van ${n.eigenaar}, alleen kijken`) : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(true); }
   async function open(id, again = false) {
     if (id === "nieuw") { edit({ id: null, titel: "", tekst: "" }); titel.focus(); return; }
     try {
@@ -131,4 +142,4 @@ export function createNotities({ api, esc, gezin }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag }) };

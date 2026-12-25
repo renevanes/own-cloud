@@ -1,9 +1,10 @@
 import { icoon } from "/shared/iconen.js";
+import { LEESBAAR } from "/shared/leesdoc.js";
 import { bytes } from "/shared/weergave.js";
 
 const PER_KEER = 60;
-/** Word, Excel en tekst toont Bestanden zelf (bewerken.js); de rest van wat te zien is zegt de server (soort). */
-const LEESBAAR = /\.(docx|xls[xm])$/i;
+/** Documenten toont Bestanden zelf (bewerken.js en leesdoc.js); de rest van wat te zien is zegt de server (soort). */
+const TEZIEN = (naam) => /\.(docx|xls[xm])$/i.test(naam) || LEESBAAR.test(naam);
 
 /**
  * Bijlagen en je cloud: een bijlage bekijken of bewaren in Bestanden of bij je foto's (src/mail/bijlagen.ts), en andersom iets uit
@@ -26,7 +27,7 @@ export function createBijlagen({ api, esc, melding }, delen) {
   let hier = [];
   function rij(m) {
     hier = m.attachments; if (!hier.length) return "";
-    return `<div class="atts">${hier.map((a, i) => `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || LEESBAAR.test(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${hier.length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>`;
+    return `<div class="atts">${hier.map((a, i) => `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || TEZIEN(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${hier.length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>`;
   }
   function tik(e) {
     const b = e.target.closest("[data-bijlage],[data-bijlage-meer],[data-bijlage-alles]"); if (!b) return false;

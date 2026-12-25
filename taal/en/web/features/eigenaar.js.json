@@ -1,0 +1,21 @@
+{
+ "Code van je tweede stap (als je die hebt)": "Code from your second step (if you have one)",
+ "Je vroeg {0} om de cloud over te nemen. Tot het antwoord er is, verandert er niets.": "You asked {0} to take over the cloud. Nothing changes until they answer.",
+ "De vraag vervalt op {0}.": "The request expires on {0}.",
+ "Er is nog niemand met een eigen account en wachtwoord. <a>Voeg iemand toe</a>.": "There is nobody with their own account and password yet. <a>Add someone</a>.",
+ "Wie wordt de eigenaar?": "Who will be the owner?",
+ "De ander beheert de mensen, de kosten en de servers, en kan jouw account sluiten.": "They manage the people, the costs and the servers, and can close your account.",
+ "Je kunt dit zelf niet terugdraaien. Alleen de nieuwe eigenaar kan de cloud teruggeven.": "You cannot undo this yourself. Only the new owner can give the cloud back.",
+ "Onderdelen die alleen voor de eigenaar aan staan, zie je daarna niet meer. Wat erin staat, blijft bewaard.": "You will no longer see parts that are on for the owner only. What is in them is kept.",
+ "Mail naar een adres dat niet bestaat, komt bij de ander binnen.": "Mail to an address that does not exist goes to them.",
+ "Wat je zelf nog doorgeeft": "What you still pass on yourself",
+ "De herstelsleutel en de sleutels van je aanbieders. Die staan in Beheer op je telefoon.": "The recovery key and your providers' keys. They are in Beheer on your phone.",
+ "Het account bij je aanbieder of je abonnement, want de rekening blijft anders bij jou komen.": "The account with your provider or your subscription, because otherwise the bill keeps coming to you.",
+ "Vragen": "Ask",
+ "Iemand anders wordt de baas over deze cloud. Jij blijft lid, met je eigen mail, foto's en bestanden.": "Someone else will be in charge of this cloud. You stay a member, with your own mail, photos and files.",
+ "Je vraag is verstuurd.": "Your request has been sent.",
+ "{0} vraagt of jij de cloud overneemt. Jij beheert dan de mensen, de kosten, de servers en de back-ups.": "{0} is asking you to take over the cloud. You will then manage the people, the costs, the servers and the backups.",
+ "Ieders mail, foto's en bestanden blijven van henzelf, ook die van {0}. Vraag ook om de herstelsleutel en de sleutels van de aanbieders. De vraag vervalt op {1}.": "Everyone's mail, photos and files stay their own, including {0}'s. Also ask for the recovery key and the providers' keys. The request expires on {1}.",
+ "Ik neem de cloud over": "I am taking over the cloud",
+ "Liever niet": "Rather not"
+}

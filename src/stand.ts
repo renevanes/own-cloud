@@ -33,7 +33,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["persoonlijk", "'persoonlijk'", EIGENAAR],
   ...["boodschappen", "boodschap_eerder", "recepten", "weekmenu", "klusjes", "klus_gedaan", "zakgeld", "zakgeld_vast", "prikbord", "gezin_gegevens"].map((t): [string, string, string] => [t, "'thuis'", EIGENAAR]), // van de groep
-  ["kind_vragen", "'thuis'", EIGENAAR, "groep_id FROM groep_leden WHERE user_id = {rij}.user_id"], ["kinderen", "'thuis'", EIGENAAR],
+  ["kind_vragen", "'thuis'", EIGENAAR, "groep_id FROM groep_leden WHERE user_id = {rij}.user_id"], ["kinderen", "'thuis'", EIGENAAR], ["kind_onderdelen", "'thuis'", EIGENAAR],
   ["groep_leden", "'thuis'", "{rij}.groep_id"],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
