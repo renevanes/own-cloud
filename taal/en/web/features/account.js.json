@@ -87,5 +87,8 @@
  "Niemand kan dan nog iets boeken op {0}. Doorgaan?": "Nobody can book anything on {0} after this. Continue?",
  "De link naar {0} werkt dan niet meer. Doorgaan?": "The link to {0} will stop working. Continue?",
  "Download alle eigen mail, agenda's, contacten, foto's, albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.": "Download all your own mail, calendars, contacts, photos, albums, files with their old versions, notes, tasks, mail settings, drafts and outbox. The zip file contains the original files and a SHA-256 checklist. Account secrets and import archives that have not been processed are not included.",
- "Samen": "Together"
+ "Samen": "Together",
+ "Adresboek": "Address book",
+ "Een adresboek": "An address book",
+ "Open Contacten, maak of kies een adresboek en kies Delen en wijzigen": "Open Contacts, create or choose an address book and choose Share and edit"
 }

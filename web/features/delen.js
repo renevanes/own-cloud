@@ -3,12 +3,13 @@ import { createOntvangen } from "./ontvangen.js";
 
 const RECHTEN = {
   file: ["Alleen kijken", "Samen wijzigen"], calendar: ["Alleen bekijken", "Samen wijzigen"], album: ["Alleen bekijken", "Ook foto's toevoegen"],
+  addressbook: ["Alleen bekijken", "Samen wijzigen"],
   tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"],
 };
 
 /**
  * Delen met mensen in dezelfde cloud: wie erbij kan, iemand uitnodigen en het delen stoppen. Voor een bestand of map ("file"),
- * een agenda ("calendar"), een album ("album"), een takenlijst ("tasklist") of een notitie ("note"); `samen` = mag de ander ook wijzigen.
+ * een agenda ("calendar"), een album ("album"), een takenlijst ("tasklist"), een adresboek ("addressbook") of een notitie ("note"); `samen` = mag de ander ook wijzigen.
  */
 export function createMensen({ api, esc, me, dialog, open, changed }) {
   const $ = (s) => dialog.querySelector(s), error = (err) => { $(".error").textContent = err.message; };

@@ -16,6 +16,7 @@ import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 import { telDag } from "./werkplek/clouds.js";
 import { oordeelLink } from "./werkplek/hulp.js";
+import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode } from "./wederverkoop/kern.js";
 
 export class SupportError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
@@ -61,7 +62,11 @@ export function inviteState(i: InviteRow | undefined, now = Date.now()): { valid
   return { valid: true };
 }
 
-export const getInvite = (ctx: Ctx, code: unknown) => ctx.db.prepare("SELECT * FROM invites WHERE code = ?").get(normCode(code)) as InviteRow | undefined;
+export function getInvite(ctx: Ctx, code: unknown): InviteRow | undefined {
+  const i = ctx.db.prepare("SELECT * FROM invites WHERE code = ?").get(normCode(code)) as InviteRow | undefined;
+  // Staat de wederverkoper uit, dan werken zijn codes ook even niet.
+  return i && vanCode(ctx.db, i.code)?.actief === 0 ? { ...i, revoked_at: i.revoked_at ?? Date.now() } : i;
+}
 
 /** Bij een bestelling: code controleren en meetellen. Geeft de genormaliseerde code terug. */
 export function useInvite(ctx: Ctx, code: unknown): string {
@@ -152,7 +157,6 @@ export const TICKET_STATUS: Record<TicketRow["status"], string> = { open: "Wacht
 const cleanText = (v: unknown, max: number) => String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
 
 export function ticketView(ctx: Ctx, t: TicketRow, forStaff = false) {
-  const brand = getBrand(ctx).name;
   const msgs = ctx.db.prepare("SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id").all(t.id) as MessageRow[];
   const cust = forStaff ? getCustomer(ctx.db, t.customer_id) : undefined;
   return {
@@ -163,7 +167,7 @@ export function ticketView(ctx: Ctx, t: TicketRow, forStaff = false) {
       const s = m.staff_id ? getStaff(ctx, m.staff_id) : undefined;
       return {
         from: m.author, body: m.body, at: m.at,
-        name: m.author === "customer" ? (forStaff ? cust?.email ?? "" : "Jij") : forStaff ? s?.name || s?.email || "" : s?.name ? `${s.name} (${brand})` : brand,
+        name: m.author === "customer" ? (forStaff ? cust?.email ?? "" : "Jij") : forStaff ? s?.name || s?.email || "" : s?.name ? `${s.name} (${naamVan(ctx, s.id)})` : naamVan(ctx, m.staff_id),
       };
     }),
   };
@@ -177,8 +181,9 @@ const staffInbox = (ctx: Ctx) => {
 
 async function notifyStaff(ctx: Ctx, t: TicketRow, cust: CustomerRow, text: string, isNew: boolean) {
   const subject = `${isNew ? "Nieuwe hulpvraag" : "Reactie op hulpvraag"}: ${t.subject}`;
-  const body = `${cust.email} schreef${t.order_id ? ` (bestelling ${t.order_id})` : ""}:\n\n${text}\n\nBeantwoorden in het beheer: ${ctx.cfg.publicUrl}/beheer/#/hulpvraag/${t.id}`;
-  for (const to of staffInbox(ctx)) await trySend(ctx.mail, to, subject, body);
+  const w = helper(ctx.db, t), eigen = w ? postbus(ctx.db, w) : [];
+  const body = `${cust.email} schreef${t.order_id ? ` (bestelling ${t.order_id})` : ""}:\n\n${text}\n\nBeantwoorden in het beheer: ${ctx.cfg.publicUrl}/beheer/#/${eigen.length ? "eigen-vraag" : "hulpvraag"}/${t.id}`;
+  for (const to of eigen.length ? eigen : staffInbox(ctx)) await trySend(ctx.mail, to, subject, body);
 }
 
 export async function createTicket(ctx: Ctx, cust: CustomerRow, body: any) {
@@ -218,7 +223,7 @@ export async function staffReply(ctx: Ctx, s: StaffRow, t: TicketRow, body: any)
   ctx.db.prepare("INSERT INTO ticket_messages (ticket_id, author, staff_id, body, at) VALUES (?, 'staff', ?, ?, ?)").run(t.id, s.id, message, now);
   ctx.db.prepare("UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?").run(close ? "closed" : "answered", now, t.id);
   const cust = getCustomer(ctx.db, t.customer_id)!;
-  const brand = getBrand(ctx).name;
+  const brand = naamVan(ctx, s.id);
   await mailKlant(ctx.mail, cust, (vast) => `Antwoord op je vraag: ${vast(t.subject)}`,
     (vast) => close
       ? `Hallo,\n\n${s.name ? `${vast(s.name)} van ${vast(brand)}` : vast(brand)} heeft je vraag beantwoord:\n\n${vast(message)}\n\nJe kunt reageren in de Eigen Cloud-app, onder Hulp.\n\nBen je goed geholpen? Laat het weten:\n${vast(oordeelLink(ctx, t.id))}\n\nGroet,\n${vast(brand)}`
@@ -339,14 +344,14 @@ export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpErro
     const i = getInvite(ctx, req.params.code);
     const st = inviteState(i);
     const b = st.valid && i?.bundle ? bundleOf(ctx, i.bundle) : undefined;
-    return { valid: st.valid, ...(st.valid ? { code: i!.code } : { reason: st.reason }), brand: getBrand(ctx), ...(b ? { bundle: publicBundle(b) } : {}) };
+    return { valid: st.valid, ...(st.valid ? { code: i!.code } : { reason: st.reason }), brand: merkVoor(ctx, i && vanCode(ctx.db, i.code)), ...(b ? { bundle: publicBundle(b) } : {}) };
   });
 
   // Pagina achter de uitnodigingslink: uitleg, de app downloaden, en een knop die de app met deze aanbieder opent.
   app.get<{ Params: { code: string } }>("/uitnodiging/:code", async (req, reply) => {
     const i = getInvite(ctx, req.params.code);
     const st = inviteState(i);
-    const brand = getBrand(ctx);
+    const brand = merkVoor(ctx, i && vanCode(ctx.db, i.code)), leverancier = "leverancier" in brand ? brand.leverancier : undefined;
     const e = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
     const app = `eigencloud://uitnodiging?dienst=${encodeURIComponent(ctx.cfg.publicUrl)}&code=${encodeURIComponent(i?.code ?? "")}`;
     const accent = brand.accentColor && /^#[0-9a-f]{6}$/i.test(brand.accentColor) ? brand.accentColor : "#0c6b4e";
@@ -355,7 +360,7 @@ export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpErro
 <style>body{font:17px/1.55 system-ui,sans-serif;margin:0;background:#f3f5f2;color:#1d2b24}main{max-width:520px;margin:8vh auto;padding:0 20px}h1{font-size:30px;line-height:1.15}.btn{display:inline-block;background:${accent};color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}.muted{color:#5d6b63}ol{padding-left:22px}code{font-size:20px;letter-spacing:.06em}img{max-height:56px}</style></head>
 <body><main>${brand.logoUrl ? `<img src="${e(brand.logoUrl)}" alt="">` : ""}
 ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
-<p>Met Eigen Cloud heb je je eigen mail, agenda en foto's, op servers in Europa en versleuteld met jouw sleutel. ${vast(e(brand.name))} regelt de techniek.</p>
+<p>Met Eigen Cloud heb je je eigen mail, agenda en foto's, op servers in Europa en versleuteld met jouw sleutel. ${vast(e(leverancier ?? brand.name))} regelt de techniek.</p>${leverancier ? `<p>${vast(e(brand.name))} helpt je op weg en beantwoordt je vragen. Je abonnement sluit je bij ${vast(e(leverancier))}.</p>` : ""}
 <ol><li>Installeer de app Eigen Cloud: <a href="https://github.com/renevanes/own-cloud/releases/latest/download/Eigen-Cloud.apk">downloaden voor Android</a>.</li>
 <li>Kom terug naar deze pagina en tik op de knop:</li></ol>
 <p><a class="btn" href="${e(app)}">Openen in de app</a></p>
@@ -372,7 +377,7 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
   app.get("/v1/tickets", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;
     const rows = db.prepare("SELECT * FROM tickets WHERE customer_id = ? ORDER BY updated_at DESC").all(c.id) as TicketRow[];
-    return { hulp: { antwoordDagen: getAfspraken(ctx).antwoordDagen }, tickets: rows.map((t) => { const v = ticketView(ctx, t); return { ...v, messages: undefined, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { hulp: { antwoordDagen: getAfspraken(ctx).antwoordDagen, contact: contactVoor(db, c.id) }, tickets: rows.map((t) => { const v = ticketView(ctx, t); return { ...v, messages: undefined, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   });
   app.post<{ Body: any }>("/v1/tickets", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;
