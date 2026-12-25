@@ -103,6 +103,7 @@ export function createNotities({ api, esc, gezin }) {
   $("#noteShare").onclick = act(async () => gezin().deel({ kind: "note", id: cur.id, naam: cur.titel || "Notitie zonder titel" }));
   $("#noteDelete").onclick = act(async () => {
     if (cur.eigenaar) {
+      if (!cur.deling) return say("Deze notitie komt uit een groep. Alleen wie hem deelt kan daarmee stoppen.");
       if (!confirm("Deze notitie verdwijnt bij jou. De eigenaar houdt hem. Doorgaan?")) return;
       await api(`/api/sharing/${cur.deling}`, { method: "DELETE" }); edit(null); return go();
     }

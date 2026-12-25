@@ -26,14 +26,18 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
     const state = { invited: ", nog niet aangenomen", declined: ", afgewezen" };
     open(`<div class="row"><h3 class="grow">Delen met iemand in je cloud</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
       <ul class="files-acts">${now.map((s) => `<li class="deel-rij"><span class="grow"><b>${esc(s.member ?? "Onbekend")}</b><small>${esc((s.role === "write" ? write : read) + (state[s.status] ?? ""))}</small></span><button type="button" class="ghost danger" data-weg="${esc(s.id)}">${s.status === "accepted" ? "Stoppen" : "Intrekken"}</button></li>`).join("")}</ul>
-      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.gast ? "gast, " : ""}${esc(p.address)})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
+      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.groep ? "groep" : `${p.gast ? "gast, " : ""}${esc(p.address)}`})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
         : `<p>${everyone.length ? "Je deelt dit al met iedereen in je cloud." : `Er is nog niemand anders in je cloud.${me().owner ? "" : " De eigenaar kan iemand toevoegen."}`}</p><p class="error" role="alert"></p>${everyone.length || !me().owner ? "" : '<div class="row"><span class="grow"></span><a class="btn primary" href="#instellingen/gebruikers" data-close>Iemand toevoegen</a></div>'}`}`);
     if (me().gasten && GAST.has(kind)) {
       dialog.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="link" data-gast>Nodig iemand van buiten uit</button></div>`);
       $("[data-gast]").onclick = () => { dialog.close(); gasten().nodigUit({ kind, id, naam, samen, rechten: [read, write] }, changed); };
     }
     const hier = $("ul"), again = () => people({ kind, id, naam, samen, vorige: hier });
-    const form = $("form"); if (form) form.onsubmit = async (e) => {
+    const form = $("form");
+    // Een groep hoeft niets aan te nemen: die kan er meteen bij.
+    const knop = () => { form.querySelector("button.primary").textContent = form.elements.member.value.startsWith("groep:") ? "Delen" : "Uitnodigen"; };
+    if (form) { knop(); form.onchange = knop; }
+    if (form) form.onsubmit = async (e) => {
       e.preventDefault(); const el = e.target.elements;
       try { await api("/api/sharing", { method: "POST", body: { kind, resourceId: id, member: el.member.value, role: el.role.value } }); changed(); await again(); } catch (err) { error(err); }
     };

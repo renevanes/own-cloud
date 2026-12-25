@@ -19,5 +19,9 @@
  "Je servers worden nog bijgewerkt. Adresboeken delen kan daarna.": "Your servers are still being updated. You can share address books after that.",
  "een adresboek": "an address book",
  "Dit kun je niet met een gast delen": "You cannot share this with a guest",
- "Je mag hier geen gasten uitnodigen. De eigenaar van de cloud kan dat aanzetten.": "You may not invite guests here. The owner of the cloud can turn this on."
+ "Je mag hier geen gasten uitnodigen. De eigenaar van de cloud kan dat aanzetten.": "You may not invite guests here. The owner of the cloud can turn this on.",
+ "Kies een groep waar je zelf in zit": "Choose a group you are in yourself",
+ "{0} deelt {1} met de groep {2}": "{0} shares {1} with the group {2}",
+ "{0} kan hier al bij via de groep {1}": "{0} already has access through the group {1}",
+ "Dit komt uit een groep. Een beheerder van de groep kan je eruit halen.": "This comes from a group. A manager of the group can take you out."
 }
