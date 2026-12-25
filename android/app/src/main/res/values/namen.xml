@@ -7,6 +7,7 @@
     <string name="naam_goedkeuren">Inloggen goedkeuren</string>
     <string name="naam_betalen">Betalen</string>
     <string name="naam_facturen">Facturen ophalen</string>
+    <string name="naam_later">Later lezen in Eigen Cloud</string>
     <string name="naam_delen">Bestanden in Eigen Cloud</string>
     <string name="naam_telefoon">Op deze telefoon</string>
     <string name="naam_gmail">Gmail op deze telefoon</string>

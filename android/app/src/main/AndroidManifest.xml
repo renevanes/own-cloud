@@ -212,6 +212,19 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- "Delen met Later lezen": een link uit een browser of een andere app -->
+        <activity-alias
+            android:name=".ShareLink"
+            android:targetActivity=".ShareActivity"
+            android:exported="true"
+            android:label="@string/naam_later">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".SyncJob"
             android:exported="false"

@@ -95,6 +95,20 @@ public final class SyncJob extends JobService {
                 .build());
     }
 
+    /** Een gedeelde link naar Later lezen in de cloud van deze Context. Zonder verbinding gaat hij zodra die er weer is, ook na opnieuw opstarten. */
+    static void shareLink(Context c, GedeeldeLink link) {
+        PersistableBundle extras = new PersistableBundle();
+        extras.putString("link", link.url);
+        extras.putString("titel", link.titel);
+        extras.putInt("cloud", Clouds.nr(c));
+        int id = SHARE_BASE + (int) (System.currentTimeMillis() % 100_000);
+        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(id, new ComponentName(c, SyncJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .setExtras(extras)
+                .build());
+    }
+
     @Override
     public boolean onStartJob(JobParameters params) {
         Context c = getApplicationContext();
@@ -106,6 +120,17 @@ public final class SyncJob extends JobService {
                     jobFinished(params, false);
                 }
             }, "eigen-seintje").start();
+            return true;
+        }
+        if (params.getExtras().containsKey("link")) { // klein werk: niet achter een lange foto-back-up aansluiten
+            new Thread(() -> {
+                boolean again = true;
+                try {
+                    again = bewaarLink(Clouds.in(c, params.getExtras().getInt("cloud", 0)), params.getExtras().getString("link"), params.getExtras().getString("titel"));
+                } finally {
+                    jobFinished(params, again);
+                }
+            }, "eigen-link").start();
             return true;
         }
         stopped = false;
@@ -125,6 +150,7 @@ public final class SyncJob extends JobService {
     @Override
     public boolean onStopJob(JobParameters params) {
         if (params.getJobId() == PUSH || params.getJobId() == VINK) return false;
+        if (params.getExtras().containsKey("link")) return true;
         stopped = true;
         return true; // later opnieuw
     }
@@ -206,6 +232,29 @@ public final class SyncJob extends JobService {
             Prefs.setStr(c, "contacts.error", e.getMessage());
         }
         return api;
+    }
+
+    /** Geeft true als het later nog eens moet. Lukt het, dan volstaat de tekst die je bij het delen zag; lukt het niet, dan zeggen we waarom. */
+    private static boolean bewaarLink(Context c, String url, String titel) {
+        if (Clouds.weg(c)) return false;
+        String uitleg, naar = "";
+        CloudApi api = CloudApi.fromApp(c);
+        if (api == null) uitleg = Taal.t(c, "Open eerst Eigen Cloud en log in");
+        else try {
+            api.sendJson("POST", "/api/later-lezen", nl.eigencloud.core.Json.obj("url", url, "titel", titel == null ? "" : titel));
+            return false;
+        } catch (CloudApi.NotLoggedIn e) {
+            uitleg = Taal.t(c, "Open eerst Eigen Cloud en log in");
+        } catch (CloudApi.Refused e) {
+            if (!e.definitief()) return true;
+            uitleg = e.getMessage();
+            if (e.status == 404) naar = "#instellingen/uitbreidingen"; // het onderdeel staat uit
+        } catch (IOException e) {
+            return true;
+        }
+        Notify.show(c, Notify.ID_LINK, Notify.builder(c, Notify.STATUS).setContentTitle(Taal.t(c, "De link is niet bewaard in Later lezen")).setContentText(uitleg)
+                .setStyle(new android.app.Notification.BigTextStyle().bigText(uitleg + "\n" + url)).setContentIntent(Notify.openApp(c, naar, 6)).setAutoCancel(true).build());
+        return false;
     }
 
     private boolean shareUpload(Context c, ClipData clip, boolean files) {

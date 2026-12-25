@@ -5,7 +5,7 @@ const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000;
 const SCHERMEN = {
   vandaag: ["mail", "agenda", "taken", "notities", "fotos", "thuis"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
   taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"], werk: ["werk", "agenda", "taken", "mail"],
-  deel: ["podcasts", "radio", "nieuws", "ereader", "spotify", "vragenlijsten"], // de uitbreiding die open staat
+  deel: ["podcasts", "radio", "nieuws", "ereader", "spotify", "later-lezen", "vragenlijsten"], // de uitbreiding die open staat
 };
 const DEEL = { contacten: "contacts", deel: "uitbreidingen" }; // het onderdeel heet anders dan het scherm
 

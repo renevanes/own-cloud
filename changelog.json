@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.162",
+    "date": "2026-12-25",
+    "changes": [
+      "Nieuw bij Uitbreidingen: Later lezen. Bewaar een webpagina met de tekst erbij en lees hem wanneer het jou uitkomt, ook zonder internet",
+      "Op je telefoon kies je in een andere app Delen en dan Later lezen; de pagina staat dan in je cloud",
+      "Bladwijzers uit je browser neem je in één keer over, met de mappen, en je vindt alles terug met zoeken",
+      "Je cloud weigert nu nog strenger om adressen in een eigen netwerk op te halen",
+      "Het scherm Op deze telefoon blijft niet meer af en toe leeg als je het opent"
+    ]
+  },
+  {
+    "version": "1.161",
+    "date": "2026-12-25",
+    "changes": [
+      "Klanten van een aanbieder kunnen opslag bijkopen per 100 GB en krijgen een seintje als hun opslag vol raakt. Er gaat nooit iets vanzelf weg of duurder worden",
+      "Een aanbieder kan één klant extra opslag of gebruikers geven zonder kosten",
+      "Regel je je cloud zelf? Dan kun je een aanbieder vragen om te helpen, voor een vast bedrag per maand. Je servers blijven op jouw naam en de aanbieder krijgt geen sleutel. Een aanbieder zet dit zelf aan bij Aanbod",
+      "Zet een ander iets in een gedeeld album, een gedeelde agenda, map, takenlijst of adresboek, dan krijg je daar een melding van. Veertig foto's tegelijk zijn één melding, en je kunt het per onderdeel uitzetten bij Instellingen, Meldingen",
+      "Zoeken vindt nu ook je albums zelf: een tik opent het album",
+      "Als je al je gegevens downloadt, zitten bewerkte foto's er ook in zoals jij ze maakte, naast het origineel"
+    ]
+  },
+  {
     "version": "1.160",
     "date": "2026-12-25",
     "changes": [
