@@ -12,7 +12,8 @@
  *   cost_notified      welke waarschuwingen deze maand al verstuurd zijn
  */
 import type { FastifyInstance } from "fastify";
-import { requireAuth, requireOwner, uid } from "./auth.js";
+import { requireAuth, uid } from "./auth.js";
+import { heeftRecht, metRecht, requireRecht } from "./rollen/index.js";
 import { integer, list, object, string } from "./apiContract.js";
 import { euro, parseBudget, r2, type ProviderCost } from "./cluster/costs.js";
 import { runtime } from "./cluster/runtime.js";
@@ -141,7 +142,8 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
   }
 
   const oud = json<{ maand?: string; al?: string[] }>("cost_notified", {}), al = new Set(oud.maand === maand ? oud.al : []), nieuw: [string, number, string, string][] = [];
-  const wat = (key: string, id: number, onderwerp: string, tekst: string) => { if (!al.has(key)) nieuw.push([key, id, onderwerp, tekst]); };
+  // Wat de hele cloud aangaat, gaat ook naar wie betaalt.
+  const wat = (key: string, id: number, onderwerp: string, tekst: string) => { if (!al.has(key)) for (const wie of id === OWNER_ID && key !== `eigenaar:${OWNER_ID}` ? metRecht("kosten") : [id]) nieuw.push([key, wie, onderwerp, tekst]); };
   if (o.niveau === "over") wat("totaal:over", OWNER_ID, "Je cloud komt boven je budget", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
   else if (o.niveau === "bijna") wat("totaal:bijna", OWNER_ID, "Je budget is bijna op", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
   for (const a of o.aanbieders) {
@@ -170,9 +172,9 @@ export function kostenRoutes(app: FastifyInstance) {
   const stand = async (vers = false) => (await kostenBron.stand?.(vers)) ?? null;
   const geschiedenis = () => Object.entries(json<Record<string, Maand>>("cost_history", {})).sort(([a], [b]) => b.localeCompare(a));
 
-  /** De eigenaar ziet alles; een gebruiker alleen zijn eigen deel, en alleen als de eigenaar dat aanzet. */
+  /** De eigenaar en een betaler zien alles; een gebruiker alleen zijn eigen deel, en alleen als de eigenaar dat aanzet. */
   app.get<{ Querystring: { vers?: string } }>("/api/kosten", async (req) => {
-    const id = uid(req), eigenaar = id === OWNER_ID;
+    const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const o = overzicht(await stand(eigenaar && req.query.vers === "1"));
     if (eigenaar) return { eigenaar, zichtbaar: true, ...o, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: geschiedenis().map(([maand, m]) => ({ maand, bedrag: m.total, verbruikt: m.spent })) };
@@ -182,7 +184,7 @@ export function kostenRoutes(app: FastifyInstance) {
   });
 
   app.put<{ Body: { budget?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
-    preHandler: requireOwner,
+    preHandler: requireRecht("kosten"),
     schema: { body: object({ budget: nullableBedrag, gebruikersZien: { type: "boolean" },
       posten: list(object({ naam: { ...string(60), minLength: 1 }, bedrag: { type: "number", exclusiveMinimum: 0, maximum: 100_000 }, per: { type: "string", enum: ["maand", "jaar"] } }, ["naam", "bedrag", "per"]), MAX_ITEMS) }) },
   }, async (req) => {
@@ -196,7 +198,7 @@ export function kostenRoutes(app: FastifyInstance) {
   });
 
   app.put<{ Params: { id: number }; Body: { budget: number | null } }>("/api/kosten/gebruikers/:id", {
-    preHandler: requireOwner, schema: { params: object({ id: integer(1) }, ["id"]), body: object({ budget: nullableBedrag }, ["budget"]) },
+    preHandler: requireRecht("kosten"), schema: { params: object({ id: integer(1) }, ["id"]), body: object({ budget: nullableBedrag }, ["budget"]) },
   }, async (req, reply) => {
     if (!getUser(req.params.id)) return reply.code(404).send({ error: "Deze gebruiker bestaat niet" });
     setSetting(`cost_budget:${req.params.id}`, String(parseBudget(req.body.budget) ?? ""));

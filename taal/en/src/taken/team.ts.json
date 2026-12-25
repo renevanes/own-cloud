@@ -12,5 +12,6 @@
  "Schrijf eerst een reactie": "Write a comment first",
  "Er staan te veel reacties bij deze taak. Maak een nieuwe taak.": "This task has too many comments. Create a new task.",
  "{0} reageerde op een taak": "{0} commented on a task",
- "Deze reactie is er niet meer, of is niet van jou": "This comment no longer exists, or isn't yours"
+ "Deze reactie is er niet meer, of is niet van jou": "This comment no longer exists, or isn't yours",
+ "Taken die iemand doet": "Tasks someone is doing"
 }

@@ -1,0 +1,30 @@
+# Fundament: meer mensen in één cloud
+
+Afspraken voor alles wat voor gezinnen, zelfstandigen, bedrijven, dienstverleners en bouwers gemaakt wordt. Gebruik wat hier
+staat en maak geen eigen versie. Mist er iets, breid het hier uit.
+
+| Wat | Waar | Hoe je het gebruikt |
+|---|---|---|
+| Rollen | `src/rollen/index.ts`, tabel `rollen` | `heeftRecht(userId, "kosten")`, `requireRecht("logboek")` als `preHandler`. Nieuw recht of nieuwe rol: één regel bij `RECHTEN`. |
+| Logboek van de cloud | `src/rollen/logboek.ts`, tabel `cloud_log` | Een route: één regel bij `HANDELINGEN`. Iets zonder route: `schrijf(wie, { soort, over, detail })`; `wie` is een gebruiker of de naam van iemand van buiten. Iemands eigen regels: `lees({ over: userId, aantal })`. Zet de soort ook in `GROEPEN` en de zin in `web/features/toegang.js`. |
+| Wie heeft toegang | `src/rollen/toegang.ts` | Nieuwe manier van delen of een sleutel voor een ander: erbij in `overzicht()`, met intrekken. |
+| Groepen | `src/groepen/index.ts`, tabellen `groepen` en `groep_leden` | `groepenVan(person)`, `ledenVan(id)`, `isGroepslid(id, person)`, `beheertGroep(id, person)`. |
+| Gasten | tabel `gasten` | `gast(userId)`. |
+| Soort gebruik | `src/gebruik/index.ts` | `registreerOnderdeel({ id, naam, uitleg, voor: ["gezin"] })` in je eigen bestand, `requireOnderdeel("id")` op je routes, `als: ["deel-id"]` in het menu, `me().onderdelen` in de webapp. Wat niet in een pakket zit, zet de Dienst uit met de instelling `onderdelen_dienst`. |
+| Instellingen met lagen | `src/beleid/index.ts` | `registreerInstelling({ … })` en `geldt("id", userId)` geeft `{ waarde, stand, laag }`. Lagen: dienst, cloud, groep, persoon. Zetten: `zetBeleid("dienst", { id: { stand: "verplicht", waarde } })`. |
+| Vertrek en overdracht | `src/vertrek/index.ts` | `registreerVertrek({ id, naam, tabellen: ["klanten"] })`: wissen en overdragen gaan dan vanzelf mee. |
+
+## Regels
+
+- **De eigenaar is gebruiker 1** en mag alles. Verder is iedereen lid, met hooguit één rol. Een rol kan een einddatum hebben.
+- **Een rol opent nooit wat een ander bewaart.** Ook de eigenaar ziet geen mail, foto's of bestanden van een ander. Wil je dat
+  iemand ergens bij kan, dan deelt degene van wie het is dat zelf, of het is van een groep.
+- **Een groep is een rij in `users` zonder wachtwoord**, met een rij in `postvakken` (net als een extra postvak) en een in `groepen`.
+  Een groep kan dus eigenaar zijn van een map, agenda, takenlijst en mail. Leden krijgen toegang via `resource_shares`
+  (meteen aangenomen) en `postvak_leden`. Vraag toegang altijd via `resourceAccess` en de `…AccessSql` in `src/sharing.ts`.
+- **Een gast is een rij in `users` zonder adres in deze cloud**, met een rij in `gasten`. Een gast ziet alleen wat met hem gedeeld is.
+- **Het logboek noemt nooit een inhoud**: geen namen van bestanden, onderwerpen of bedragen, wel welke soort en wie.
+- **Uitzetten verbergt, het wist niets.** Een onderdeel weer aanzetten geeft alles terug.
+- **Eigen gegevens per persoon** in een nieuwe tabel: kolom `user_id`, en aanmelden met `registreerVertrek`.
+- **Servers met verschillende versies draaien naast elkaar.** Nieuw schrijven pas als elke server het kent: eigen naam in `FEATURES`
+  (`src/cluster/updates.ts`) en `runtime.featureMissing(…)`.

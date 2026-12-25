@@ -15,6 +15,7 @@ import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { registreerVertrek } from "../vertrek/index.js";
 import { fail, type TaskRow } from "./store.js";
 
 export const STANDEN = ["", "bezig", "wacht"] as const;
@@ -25,6 +26,12 @@ const MAX_REACTIES = 500;
 registreerSoort({ id: "taken.toegewezen", onderdeel: "taken", naam: "Een taak voor jou", uitleg: "Iemand zet jouw naam bij een taak in een gedeelde lijst." });
 registreerSoort({ id: "taken.klaar", onderdeel: "taken", naam: "Een taak die je uitdeelde is klaar", uitleg: "Diegene heeft hem afgevinkt.", standaard: { belang: "stil" } });
 registreerSoort({ id: "taken.reactie", onderdeel: "taken", naam: "Reactie bij een taak", uitleg: "Bij een taak die van jou is, die jij doet of waar je zelf iets bij schreef." });
+
+// De taken zelf zijn dan al gewist of van een ander; wat iemand bij een taak van een ander schreef, blijft daar staan.
+registreerVertrek({ id: "taken-team", naam: "Taken die iemand doet", eigen: true, wissen: (wie) => {
+  db.prepare("UPDATE taak_team SET wie = NULL, door = NULL WHERE wie = ?").run(wie);
+  for (const tabel of ["taak_team", "taak_reacties"]) db.prepare(`DELETE FROM ${tabel} WHERE task_id NOT IN (SELECT id FROM tasks)`).run();
+} });
 
 const teamBlocked = () => (runtime.featureMissing("taken-samen-v1") ? "Je servers worden nog bijgewerkt. Taken verdelen kan daarna." : null);
 const eis = () => { const why = teamBlocked(); if (why) throw fail(503, why); };

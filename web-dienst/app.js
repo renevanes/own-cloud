@@ -5,6 +5,8 @@ import { kort, bladeren } from "./kort.js";
 import { icoon, vulIconen } from "./iconen.js";
 import { volgKnoppen } from "./knopiconen.js";
 import { TALEN } from "./shared/talen.js";
+import { clouds, klantWerk } from "./clouds.js";
+import { hulpvragen, hulpvraag, antwoorden } from "./hulp.js";
 vulIconen();
 volgKnoppen();
 
@@ -56,6 +58,9 @@ const AUDIT = {
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
   "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd",
   "adres-vrijgeven": "Gratis adres vrijgegeven (adressendienst)",
+  "groep-zet": "Klantgroep gekozen", "groep-nieuw": "Klantgroep gemaakt", "groep-naam": "Klantgroep hernoemd", "groep-weg": "Klantgroep verwijderd",
+  "notitie-nieuw": "Notitie bij klant", "notitie-weg": "Notitie verwijderd", "ticket-werk": "Hulpvraag verdeeld", "ticket-notitie": "Notitie bij hulpvraag",
+  "antwoord-bewaard": "Vast antwoord bewaard", "antwoord-weg": "Vast antwoord verwijderd", storingspagina: "Storingspagina aan of uit gezet",
   "juridisch-change": "Voorwaarden of privacy gepubliceerd",
 };
 
@@ -307,12 +312,13 @@ $("#logoutBtn").onclick = async () => {
   location.hash = "#/overzicht";
   renderLogin();
 };
-const KNOWN_PAGES = ["overzicht", "klanten", "klant", "hulpvragen", "hulpvraag", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "herroepingen", "berichten", "geld", "kosten", "aanbod", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 // ───────── Navigatie ─────────
 
 const PAGES = [
   { id: "overzicht", label: "Overzicht", icon: "overzicht", perm: "announcements.read" },
+  { id: "clouds", label: "Alle clouds", icon: "server", perm: "health" },
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
   { id: "herroepingen", label: "Herroepingen", icon: "terug", perm: "customers.read", count: "herroepingen" },
@@ -332,7 +338,7 @@ const PAGES = [
 ];
 let counts = {};
 function renderNav(current) {
-  const parent = { klant: "klanten", hulpvraag: "hulpvragen", datalek: "datalekken" }[current] ?? current;
+  const parent = { klant: "klanten", hulpvraag: "hulpvragen", antwoorden: "hulpvragen", datalek: "datalekken" }[current] ?? current;
   $("#nav").innerHTML = PAGES.filter((p) => can(p.perm) && (!p.when || p.when())).map((p) =>
     `<a href="#/${p.id}"${p.id === parent ? ' aria-current="page"' : ""}>${icoon(p.icon)}<span class="grow">${esc(p.label)}</span>${p.count && counts[p.count] ? `<span class="count">${counts[p.count]}</span>` : ""}</a>`).join("");
 }
@@ -355,7 +361,7 @@ async function route() {
   // "#klanten" (zonder schuine streep) werkt ook: dat maakt de console in de app.
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   const [page = "overzicht", arg] = pageOf(location.hash) ?? [];
-  const known = { overzicht, klanten, klant, hulpvragen, hulpvraag, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  const known = { overzicht, clouds: () => clouds(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();
@@ -364,6 +370,8 @@ async function route() {
   root.focus({ preventScroll: true });
 }
 const rerender = () => route();
+/** Voor de pagina's in een eigen bestand. */
+const gereedschap = { $, $$, esc, root, api, can, busy, toast, confirmDlg, formDlg, formObj, euro, dt, bytes, icoon, monthName, rerender, me: () => me };
 
 // ───────── Overzicht ─────────
 
@@ -471,6 +479,7 @@ async function klant(id) {
       <dt>Marge</dt><dd class="${c.margin && Number(c.margin) < 0 ? "neg" : ""}">${euro(c.margin)}</dd></dl>
       <div class="actions"><button class="btn small" id="servers">Servers bij Scaleway bekijken</button></div><div id="serverList"></div>`;
   }
+  html += `<h2>Groep en notities</h2><div id="werk"></div>`;
   html += `<h2>Klaarzetten</h2><ol class="progress">${d.steps.map((s) => `<li class="${esc(s.state)}"><span class="pip" aria-hidden="true"></span><span>${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
   const t = d.technical;
   html += `<h2>Techniek</h2><dl class="facts"><dt>Scaleway-project</dt><dd class="mono">${esc(t.projectId ?? "—")}</dd><dt>Toegangssleutel</dt><dd class="mono">${esc(t.apiKey ?? "—")}</dd>
@@ -489,6 +498,7 @@ async function klant(id) {
   if (d.otherOrders.length) html += `<h2>Andere bestellingen van deze klant</h2><ul class="list">${d.otherOrders.map((x) => `<li><a href="#/klant/${esc(x.id)}"><span class="title">${esc(x.domain)}</span><span class="sub">${esc(x.bundleTitle)}</span><span class="end">${statusChip(x.status, x.statusLabel)}</span></a></li>`).join("")}</ul>`;
   html += `<h2>Gebeurtenissen</h2><ul class="events">${d.events.slice(0, 40).map((e) => `<li><time>${dt(e.at)}</time>${esc(e.kind)}${e.detail ? ` <code>${esc(e.detail.slice(0, 200))}</code>` : ""}</li>`).join("") || `<li class="muted">Nog niets.</li>`}</ul>`;
   root.innerHTML = html;
+  await klantWerk(gereedschap, o, $("#werk"));
 
   const ACT = {
     suspend: ["Opschorten?", `De toegangssleutel van ${o.domain} wordt ingetrokken en de servers gaan uit. De gegevens blijven bewaard. De klant krijgt een mail.`, "Opschorten", true],
@@ -579,38 +589,6 @@ async function herroepingen() {
     const v = await formDlg("Niet uitvoeren?", "Alleen als de klant dit niet zelf heeft gevraagd, of als de bedenktijd voorbij was. Laat het de klant zelf ook weten.", `<label>Reden<input name="note" required minlength="5" maxlength="500"></label>`, "Afsluiten");
     if (v) await busy(btn, async () => { await api(`/v1/admin/herroepingen/${btn.dataset.niet}/afsluiten`, { body: { note: v.note } }); toast("Afgesloten"); rerender(); });
   });
-}
-
-// ───────── Hulpvragen ─────────
-
-async function hulpvragen() {
-  const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
-  const status = q.get("status") ?? "active";
-  const r = await api(`/v1/admin/tickets?status=${encodeURIComponent(status)}`);
-  const tabs = [["active", "Lopend"], ["open", "Wacht op ons"], ["answered", "Beantwoord"], ["closed", "Gesloten"], ["all", "Alle"]];
-  root.innerHTML = `<h1>Hulpvragen</h1><p class="lead">Vragen van klanten uit de app. Je antwoord gaat per mail naar de klant en staat in de app.</p>
-    <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/hulpvragen?status=${k}"${k === status ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
-    <ul class="list">${r.tickets.map((t) => `<li><a href="#/hulpvraag/${esc(t.id)}"><span class="title">${esc(t.subject)}</span>
-      <span class="sub">${esc(t.customer.email)}${t.domain ? ` · ${esc(t.domain)}` : ""} · ${dt(t.updatedAt)} · ${t.count === 1 ? "1 bericht" : `${t.count} berichten`}</span>
-      <span class="end"><span class="chip ${t.status === "open" ? "warn" : t.status === "answered" ? "ok" : ""}">${esc(t.statusLabel)}</span>${t.teLaat ? `<span class="chip bad">Te laat</span>` : ""}</span></a></li>`).join("") || `<li class="empty">Geen hulpvragen.</li>`}</ul>`;
-}
-
-async function hulpvraag(id) {
-  const t = await api(`/v1/admin/tickets/${encodeURIComponent(id)}`);
-  root.innerHTML = `<p><a class="link" href="#/hulpvragen">${icoon("links", "klein")} Alle hulpvragen</a></p><h1>${esc(t.subject)}</h1>
-    <p class="lead"><span class="chip ${t.status === "open" ? "warn" : ""}">${esc(t.statusLabel)}</span> ${esc(t.customer.email)}${t.orderId ? ` · <a class="link" href="#/klant/${esc(t.orderId)}">${esc(t.domain ?? t.orderId)}</a>` : ""}</p>
-    <ul class="thread" data-per="3" data-eind>${t.messages.map((m) => `<li class="${m.from}"><span class="who">${esc(m.name || (m.from === "customer" ? "Klant" : "Medewerker"))} · ${dt(m.at)}</span>${esc(m.body)}</li>`).join("")}</ul>
-    <form class="panel fields" id="f"><label>Je antwoord<textarea name="message" required maxlength="5000"></textarea></label>
-      <div class="row"><button class="btn primary" name="go" value="send">Versturen</button><button class="btn" name="go" value="close">Versturen en sluiten</button>
-      <span class="grow"></span>${t.status === "closed" ? `<button type="button" class="btn small" id="reopen">Heropenen</button>` : `<button type="button" class="btn small" id="close">Sluiten zonder antwoord</button>`}</div></form>`;
-  $("#f").onsubmit = async (e) => {
-    e.preventDefault();
-    const close = e.submitter?.value === "close";
-    await busy(e.submitter, async () => { await api(`/v1/admin/tickets/${t.id}/messages`, { body: { message: formObj(e.target).message, close } }); toast("Verstuurd"); rerender(); });
-  };
-  const c = $("#close"), ro = $("#reopen");
-  if (c) c.onclick = () => busy(c, async () => { await api(`/v1/admin/tickets/${t.id}/close`, { body: {} }); rerender(); });
-  if (ro) ro.onclick = () => busy(ro, async () => { await api(`/v1/admin/tickets/${t.id}/reopen`, { body: {} }); rerender(); });
 }
 
 // ───────── Klaar voor klanten ─────────
@@ -720,6 +698,7 @@ async function datalek(id) {
 
 async function berichten() {
   const r = await api("/v1/admin/announcements");
+  const pagina = await api("/v1/admin/storingspagina");
   let customers = [];
   if (can("announcements") && can("customers.read")) customers = (await api("/v1/admin/customers?status=ready,payment_problem,provisioning,suspended&limit=500")).orders;
   const STATE = { actief: "ok", gepland: "", afgelopen: "" };
@@ -734,23 +713,37 @@ async function berichten() {
         <div class="row"><label>Vanaf <small>(leeg = meteen)</small><input type="datetime-local" name="startsAt"></label><label>Tot <small>(leeg = tot je het beëindigt)</small><input type="datetime-local" name="endsAt"></label></div>
         <fieldset style="border:0;padding:0;margin:0" class="fields"><legend class="hint">Voor wie</legend>
           <label class="check"><input type="radio" name="audience" value="all" checked> Alle klanten</label>
+          ${pagina.groepen.length ? `<label class="check"><input type="radio" name="audience" value="groep"> Een klantgroep</label><select name="groepId" id="kiesgroep" aria-label="Klantgroep" hidden>${pagina.groepen.map((x) => `<option value="${esc(x.id)}">${esc(x.naam)}</option>`).join("")}</select>` : ""}
           <label class="check"><input type="radio" name="audience" value="orders"> Alleen bepaalde klanten</label>
           <div class="picklist" id="pick" hidden>${customers.map((o) => `<label class="check"><input type="checkbox" name="order" value="${esc(o.id)}"> ${esc(o.domain)} <small class="muted">${esc(o.customer.email)}</small></label>`).join("") || `<span class="muted">Geen actieve klanten.</span>`}</div>
         </fieldset>
+        ${pagina.aan ? `<label class="check" id="opPagina" hidden><input type="checkbox" name="openbaar" checked> Ook op de openbare storingspagina</label>` : ""}
         <div class="row"><button class="btn primary">Plaatsen</button></div><p class="msg" id="m"></p>
       </form></details>` : ""}
     <h2>Alle berichten</h2>
     <ul class="list" data-per="4">${r.announcements.map((a) => `<li><div class="item"><span class="title">${esc(a.title)} ${a.auto ? `<span class="chip">automatisch</span>` : ""}</span>
       <span class="sub">${esc(SEVERITY[a.severity])} · ${a.orderIds ? `${a.orderIds.length === 1 ? "1 klant" : `${a.orderIds.length} klanten`}` : "alle klanten"} · ${dt(a.startsAt ?? a.createdAt)}${a.endsAt ? ` tot ${dt(a.endsAt)}` : ""}<br>${esc(a.body.slice(0, 240))}</span>
-      <span class="end"><span class="chip ${STATE[a.state]}">${esc(STATE_TEKST[a.state] ?? a.state)}</span>${a.state !== "afgelopen" && can("announcements") ? `<button class="btn small" data-end="${esc(a.id)}">Beëindigen</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen berichten.</li>`}</ul>`;
+      <span class="end"><span class="chip ${STATE[a.state]}">${esc(STATE_TEKST[a.state] ?? a.state)}</span>${a.state !== "afgelopen" && can("announcements") ? `<button class="btn small" data-end="${esc(a.id)}">Beëindigen</button>` : ""}</span></div></li>`).join("") || `<li class="empty">Nog geen berichten.</li>`}</ul>
+    <h2>Openbare storingspagina</h2><p class="hint">${pagina.aan ? `Iedereen kan op <a class="link" href="${esc(pagina.url)}" target="_blank" rel="noopener">${esc(pagina.url)}</a> zien of er een storing is, ook als de eigen cloud niet werkt.` : "Een pagina zonder inloggen waar klanten zien of er een storing of onderhoud is, ook als hun eigen cloud niet werkt. Alleen berichten aan alle klanten komen erop, en je kiest het per bericht."}</p>
+    ${can("announcements") ? `<div class="actions"><button class="btn" id="pagina">${pagina.aan ? "Uitzetten" : "Aanzetten"}</button></div>` : ""}`;
+  const pk = $("#pagina");
+  if (pk) pk.onclick = () => busy(pk, async () => { await api("/v1/admin/storingspagina", { method: "PUT", body: { aan: !pagina.aan } }); rerender(); });
   const f = $("#f");
   if (f) {
-    $$("input[name=audience]", f).forEach((x) => x.onchange = () => { $("#pick").hidden = formObj(f).audience !== "orders"; });
+    const bij = () => {
+      const v = formObj(f), kg = $("#kiesgroep"), op = $("#opPagina");
+      $("#pick").hidden = v.audience !== "orders";
+      if (kg) kg.hidden = v.audience !== "groep";
+      if (op) op.hidden = v.audience !== "all" || v.severity === "info";
+    };
+    $$("input[type=radio]", f).forEach((x) => { x.onchange = bij; });
     f.onsubmit = async (e) => {
       e.preventDefault();
       const v = formObj(f);
       const body = { title: v.title, body: v.body, severity: v.severity, startsAt: v.startsAt ? new Date(v.startsAt).getTime() : null, endsAt: v.endsAt ? new Date(v.endsAt).getTime() : null };
       if (v.audience === "orders") { body.audience = "orders"; body.orderIds = $$("input[name=order]:checked", f).map((x) => x.value); }
+      else if (v.audience === "groep") body.groepId = v.groepId;
+      else if (v.openbaar && v.severity !== "info") body.openbaar = true;
       await busy(f.querySelector("button.primary"), async () => {
         try { await api("/v1/admin/announcements", { body }); toast("Bericht geplaatst"); rerender(); } catch (err) { setMsg($("#m"), err.message); }
       });
