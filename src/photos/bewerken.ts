@@ -7,6 +7,7 @@ import { list, object } from "../apiContract.js";
 import { absData, ensureLocal } from "../blobs.js";
 import { staatHier } from "../ingepakt.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { accessiblePhoto } from "../sharing.js";
 import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from "./beeld.js";
 import { sendFileRange } from "./routes.js";
@@ -15,6 +16,7 @@ export const FOTO_FEATURE = "fotos-bewerken-v1";
 export const fotoBlocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FOTO_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
 /** Rechttrekken en zwart maken. Een server die dat nog niet kent zou de foto zonder zwarte vlakken laten zien. */
 export const VLAK_FEATURE = "fotos-zwart-v1";
+FEATURES.push(VLAK_FEATURE);
 const vierhoek = { type: "array", minItems: 8, maxItems: 8, items: { type: "number", minimum: 0, maximum: 1 } } as const;
 const schuif = { type: "integer", minimum: -100, maximum: 100 } as const;
 

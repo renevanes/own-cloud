@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.152",
+    "date": "2026-12-25",
+    "changes": [
+      "Nieuw bij Instellingen: Koppelingen. Daar werk je samen met diensten die je al gebruikt. De eerste is videobellen, met je eigen vaste link of een Jitsi-server. Boekhouden en betalen volgen.",
+      "Maak een groep, zoals je gezin of je team, met een eigen map, agenda, takenlijst, fotoalbum en desgewenst een eigen mailadres. Wie erbij komt heeft meteen alles van de groep, en je kunt ook iets van jezelf met een hele groep delen",
+      "Bij Instellingen, Koppelen en uitbreiden, maak je sleutels waarmee een ander programma bij je agenda, taken, notities, contacten, bestanden, foto's of mail kan. Je kiest per onderdeel wat het mag en trekt een sleutel in wanneer je wilt.",
+      "Voor bouwers staat er een volledige uitleg van het koppelvlak op /api/v1 van je cloud. Mail versturen kan er bewust niet mee, alleen een concept klaarzetten.",
+      "Bij Instellingen, Koppelen en uitbreiden, stel je seintjes in: een ander programma hoort het dan meteen als er iets verandert in je agenda, taken, notities, contacten, bestanden of foto's, of als er mail binnenkomt.",
+      "Apps van anderen: voeg kleine apps toe aan je cloud, en zie vooraf wat ze willen. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat. Weekblad, Lijst plakken en Weer staan klaar.",
+      "Zelf iets bouwen op Eigen Cloud: er is een handleiding met voorbeelden."
+    ]
+  },
+  {
     "version": "1.151",
     "date": "2026-12-25",
     "changes": [
