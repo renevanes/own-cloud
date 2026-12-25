@@ -160,7 +160,7 @@ export async function drainInkoop(budget = 2000): Promise<void> {
   bezig = true;
   const eind = Date.now() + budget;
   try {
-    for (const u of listUsers().filter((x) => x.status === "active")) {
+    for (const u of listUsers().filter((x) => x.status === "active" && onderdeelAan("werk", x.id))) {
       // Loopt het bij één iemand vast (geen ruimte meer), dan gaat het bij de anderen gewoon door.
       try { await ronde(u, eind); } catch (e) { console.error("inkoop:", (e as Error).message); }
     }
@@ -330,7 +330,7 @@ export function inkoopRoutes(app: FastifyInstance) {
 }
 
 zoekbron({ soort: "inkoop", titel: "Facturen van leveranciers", icoon: "bon", zoek(me, woorden, aantal, vanaf) {
-  if (!onderdeelAan("werk") || !getUser(me)) return { totaal: 0, items: [] };
+  if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
   const raak = (db.prepare("SELECT * FROM inkoop WHERE user_id = ? AND status IN ('nieuw','goed') ORDER BY datum DESC, gemaakt DESC").all(me) as Rij[]).filter((r) => { const t = plat(`${r.leverancier} ${r.nummer} ${r.notitie} ${r.incl === null ? "" : (r.incl / 100).toFixed(2).replace(".", ",")}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((r) => ({ id: r.id, titel: r.leverancier || r.naam, sub: [r.nummer, r.datum].filter(Boolean).join(" · "), naar: `#werk/inkoop/${r.id}` })) };
 } });

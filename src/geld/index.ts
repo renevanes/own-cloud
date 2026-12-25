@@ -109,7 +109,7 @@ export function geldRonde(nu = Date.now()) {
   if (!runtime.isLeader() || dicht() || !onderdeelAan("werk")) return;
   const dag = new Date(nu).toISOString().slice(0, 10), d = Number(dag.slice(8));
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
-    if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue; gekeken.set(me, nu);
+    if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue; gekeken.set(me, nu); if (!onderdeelAan("werk", me)) continue;
     const taal = taalVoor(me), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), geld = (c: number) => (c / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: "EUR" });
     for (const f of openFacturen(me)) if (f.vervalt <= erbij(dag, -3) && f.vervalt > erbij(dag, -60)) meld(me, "werk.telaat", { titel: zeg("Nog niet betaald"), tekst: `${f.naam}, ${f.nummer}, ${geld(f.open)}`, vertaald: true, link: `werk/factuur/${f.id}`, sleutel: `telaat:${f.id}` }, nu);
     for (const r of teBetalen(me)) if (r.vervalt && r.vervalt <= erbij(dag, 3) && r.vervalt > erbij(dag, -14)) meld(me, "werk.betalen", { titel: zeg("Een factuur betalen"), tekst: `${r.leverancier}, ${(r.incl / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: r.valuta })}`, vertaald: true, link: "werk/betalen", sleutel: `betalen:${r.id}` }, nu);

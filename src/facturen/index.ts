@@ -324,7 +324,7 @@ export function factuurRoutes(app: FastifyInstance) {
 }
 
 zoekbron({ soort: "facturen", titel: "Facturen", icoon: "bon", zoek(me, woorden, aantal, vanaf) {
-  if (!onderdeelAan("werk") || !getUser(me)) return { totaal: 0, items: [] };
+  if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
   const raak = (db.prepare("SELECT f.id, f.nummer, f.datum, f.kenmerk, f.incl, f.regels, k.naam FROM facturen f JOIN klanten k ON k.id = f.klant_id WHERE f.user_id = ? AND f.nummer IS NOT NULL ORDER BY f.datum DESC, f.volg DESC").all(me) as { id: string; nummer: string; datum: string; kenmerk: string; incl: number; regels: string; naam: string }[])
     .filter((f) => { const t = plat(`${f.nummer} ${f.naam} ${f.kenmerk} ${(f.incl / 100).toFixed(2).replace(".", ",")} ${(JSON.parse(f.regels) as Regel[]).map((r) => r.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((f) => ({ id: f.id, titel: f.nummer, sub: `${f.naam} · ${f.datum}`, naar: `#werk/factuur/${f.id}` })) };
