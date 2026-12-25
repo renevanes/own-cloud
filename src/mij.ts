@@ -8,6 +8,7 @@ import { heeftRegels } from "./beleid/index.js";
 import { groepenVan } from "./groepen/index.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
+import { noodhulp } from "./noodhulp/stand.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
 import { regels } from "./inlogregels.js";
 import { OWNER_ID } from "./users.js";
@@ -18,6 +19,7 @@ export const overMij = (id: number, persoon: number) => ({
   cijfers: meetMee(id),
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
+  ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
   ...(vertrekGevraagd(id) ? { vertrek: true } : {}),
   ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),

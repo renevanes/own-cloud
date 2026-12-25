@@ -51,6 +51,7 @@ test("na het aannemen is de ander de eigenaar, houdt iedereen zijn gegevens en o
   const agenda = ok(await call("POST", "/api/calendars", { name: "Samen", color: "#112233" })).id; const s = ok(await call("POST", "/api/sharing", { kind: "calendar", resourceId: agenda, member: "tim", role: "write" })).id; ok(await call("POST", `/api/sharing/${s}/respond`, { accept: true }, tim));
   ok(await call("PUT", `/api/users/${timId}/rol`, { rol: "betaler" })); setSetting(`storage_limit:${timId}`, "1000000"); setSetting("gmail_password", "geheim"); setSetting("alert_email", "oud@elders.test"); setSetting("owner_session_gen", "0"); owner = createToken();
   const exp = String(Date.now() + 1e9), oudste = `${exp}.${crypto.createHmac("sha256", config.sessionSecret).update(exp).digest("base64url")}`; assert.equal(tokenUser(oudste), 1);
+  ok(await call("PUT", "/api/noodhulp", { wie: noorId }));
   db.prepare("INSERT INTO app_credentials VALUES ('nas',1,'x','Kopie thuis','[\"thuiskopie\"]',1,?,0)").run(Date.now() + 1e9);
 
   ok(await call("POST", "/api/eigenaar", { naar: timId, password: WW }));
@@ -69,7 +70,7 @@ test("na het aannemen is de ander de eigenaar, houdt iedereen zijn gegevens en o
   assert.equal(users.recipientUser("owner@baas.test"), 1); assert.equal(users.recipientUser("tim@baas.test"), timId);
   const zonder = await mail("Zonder adres"); assert.equal(db.prepare("SELECT user_id FROM messages WHERE id=?").pluck().get(zonder), timId);
   for (const k of ["gmail_password", "alert_email", `storage_limit:${timId}`, "eigenaar_vraag"]) assert.equal(getSetting(k), undefined, k);
-  for (const t of ["rollen", "app_credentials"]) assert.equal(db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get(), 0, t);
+  for (const t of ["rollen", "app_credentials", "noodhulp"]) assert.equal(db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get(), 0, t);
   assert.ok(ok(await call("GET", "/api/logboek", undefined, tim)).regels.some((x: any) => x.soort === "eigenaar"));
 });
 

@@ -56,5 +56,12 @@
  "Delen met een link uit": "Sharing with a link off",
  "Sleutel van aanbieder ingevuld": "Provider key entered",
  "Sleutel van aanbieder weggehaald": "Provider key removed",
- "Nieuwe eigenaar gevraagd": "New owner asked"
+ "Nieuwe eigenaar gevraagd": "New owner asked",
+ "Noodhulp aangewezen": "",
+ "Noodhulp weggehaald": "",
+ "Noodhulp gevraagd": "",
+ "Noodhulp goedgevonden": "",
+ "Noodhulp vanzelf geopend": "",
+ "Noodhulp gestopt": "",
+ "Noodhulp deed iets": ""
 }

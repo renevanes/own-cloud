@@ -15,6 +15,7 @@ import { gmailConfig } from "../gmail/sync.js";
 import { regels } from "../inlogregels.js";
 import { bronnen } from "../mail/kopie.js";
 import { meld } from "../meldingen/index.js";
+import { stop as stopNoodhulp } from "../noodhulp/index.js";
 import { schrijf } from "../rollen/logboek.js";
 import { secondFactor } from "../security/account.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -53,6 +54,7 @@ function eerst(): string | null {
 /** Draagt de cloud over. Wie kan, is al gecontroleerd. */
 export function draagCloudOver(naar: number) {
   db.transaction(() => {
+    stopNoodhulp(); // loopt die, dan hoort de helper het
     const oud = getUser(OWNER_ID)!, rij = userRow(naar)!, adres = getUser(naar)!.address, nu = Date.now();
     const begin = db.prepare("SELECT MIN(created) FROM users").pluck().get() as number; // de vorige eigenaar was er het eerst
     db.prepare("DELETE FROM users WHERE id=?").run(naar);
@@ -71,7 +73,7 @@ export function draagCloudOver(naar: number) {
       setSetting(`inkoop:${id}`, JSON.stringify({ mail: aan, ...k }));
     }
     // Wie de vorige eigenaar voor noodhulp koos, koos hij. De nieuwe eigenaar kiest zelf.
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='noodhulp'").get()) db.prepare("DELETE FROM noodhulp").run();
+    db.prepare("DELETE FROM noodhulp").run();
     db.prepare("DELETE FROM settings WHERE key=?").run(VRAAG);
     setSetting("owner_id", String(naar));
   }).immediate();

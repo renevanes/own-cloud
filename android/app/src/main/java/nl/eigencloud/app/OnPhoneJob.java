@@ -60,10 +60,10 @@ public final class OnPhoneJob extends JobService {
                 if (id == TAKEOUT) {
                     more = TakeoutRun.run(c, () -> stopped, deadline);
                 } else if (id == PHOTOS) {
-                    PhotoLibrary.sync(c, () -> stopped, deadline, true);
+                    fotos(c, deadline, true);
                 } else {
                     if (CalendarBackup.due(c)) CalendarBackup.run(c);
-                    PhotoLibrary.sync(c, () -> stopped, deadline - 2 * 60_000L, false);
+                    fotos(c, deadline - 2 * 60_000L, false);
                 }
             } catch (RuntimeException e) {
                 // volgende ronde opnieuw
@@ -75,6 +75,15 @@ public final class OnPhoneJob extends JobService {
             }
         });
         return true;
+    }
+
+    /** De foto's van al je clouds, met voor elke cloud een eerlijk deel van de tijd. */
+    private void fotos(Context c, long deadline, boolean force) {
+        java.util.List<Integer> alle = Clouds.alle(c);
+        for (int i = 0; i < alle.size() && !stopped; i++) {
+            long nu = System.currentTimeMillis();
+            PhotoLibrary.sync(Clouds.in(c, alle.get(i)), () -> stopped, nu + (deadline - nu) / (alle.size() - i), force);
+        }
     }
 
     @Override

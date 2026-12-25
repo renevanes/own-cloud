@@ -35,6 +35,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, uitbreidbaar: () => !!me()?.uitbreidbaar, browser: () => !phone,
+    noodhulp: () => !!me()?.noodhulp,
     groep: () => !!me()?.groepen?.length,
     vertrek: () => !!me()?.vertrek,
     gevraagd: () => !!me()?.eigenaarGevraagd,
@@ -74,7 +75,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     try { info = JSON.parse(phone?.info?.() ?? "null") ?? {}; } catch { info = {}; }
     const m = MENU[id], naam = me()?.name || me()?.address || "", mis = id === "meer" && me()?.owner && ["fail", "warn"].includes(stand().cls);
     const apps = id === "meer" ? delen.indeling.onderMeer() : [];
-    vakken[id].innerHTML = `${id === "meer" ? `<a class="meer-me" href="#instellingen/ik"><span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>Account en beveiliging</small></span>${icoon("rechts", "chev")}</a>` : ""}
+    vakken[id].innerHTML = `${id === "meer" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
       ${mis || m.stand ? status() : ""}
       ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => `<a href="${k.adres ?? `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`).join("")}</nav>` : ""}
       ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}
@@ -85,6 +86,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   const bij = () => { const id = $(".settings-sec:not([hidden])")?.dataset.sec; if (!$("#tab-instellingen").hidden && vakken[id]) teken(id); };
 
   $("#tab-instellingen").addEventListener("click", (e) => {
+    if (e.target.closest("[data-wissel]")) return delen.wissel.open();
     const el = e.target.closest("[data-regel]"); if (!el) return;
     const [id, i] = el.dataset.regel.split("."), r = MENU[id].regels[i];
     if (r.doe) return DOE[r.doe]();

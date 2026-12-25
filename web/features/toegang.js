@@ -14,6 +14,11 @@ export const ROL = {
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
 const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", keuken: "een keukenscherm" };
+const NOOD = { rust: "aangewezen als noodhulp", wacht: "vraagt nu om noodhulp", open: "helpt nu met het beheer" };
+const NOOD_DOET = {
+  herstart: "de cloud opnieuw starten", "update:run": "de cloud bijwerken", "snapshot:run": "een back-up maken", "drill:run": "een back-up testen",
+  "dns:publish": "de adressen van de cloud herstellen", "dkim:generate": "de handtekening op de mail herstellen", "ptr:set": "de namen van de servers herstellen",
+};
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -27,7 +32,7 @@ export function createToegang({ api, esc, me, section }) {
   const intrek = (d, soort, id, naam) => (d.beheer ? `<button type="button" class="ghost danger" data-soort="${esc(soort)}" data-weg="${esc(id)}" aria-label="${esc(naam)}: intrekken">Intrekken</button>` : "");
   function persoon(p) {
     const rol = p.eigenaar ? "Eigenaar" : ROL[p.rol][0], stand = { invited: "uitgenodigd", disabled: "uitgeschakeld" }[p.status];
-    return rij(p.naam, [p.tot ? `${rol} tot en met ${dag(p.tot)}` : rol, stand, p.postvakken.length && `ook in postvak ${p.postvakken.join(", ")}`, p.groepen.length && `in groep ${p.groepen.join(", ")}`].filter(Boolean).join(" · "));
+    return rij(p.naam, [p.tot ? `${rol} tot en met ${dag(p.tot)}` : rol, stand, NOOD[p.noodhulp], p.postvakken.length && `ook in postvak ${p.postvakken.join(", ")}`, p.groepen.length && `in groep ${p.groepen.join(", ")}`].filter(Boolean).join(" · "));
   }
   function teken(d, tekst = "") {
     wie.innerHTML = `<h2>Wie heeft toegang</h2><p class="muted">Je ziet hier dat er iets gedeeld wordt, niet wat erin staat.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
@@ -94,6 +99,13 @@ export function createToegang({ api, esc, me, section }) {
       case "app-weg": return `${a} haalde app ${r.detail} weg`;
       case "sleutel-bij": return `${a} gaf programma ${r.detail} een sleutel`;
       case "sleutel-weg": return `${a} trok de sleutel van programma ${r.detail} in`;
+      case "noodhulp-bij": return `${a} koos ${b} als noodhulp`;
+      case "noodhulp-weg": return `${a} haalde ${b} weg als noodhulp`;
+      case "noodhulp-vraagt": return `${a} vroeg om het beheer over te nemen`;
+      case "noodhulp-ja": return `${a} liet ${b} bij het beheer`;
+      case "noodhulp-open": return `${a} kan bij het beheer, want de eigenaar reageerde niet`;
+      case "noodhulp-stop": return `${a} stopte de noodhulp`;
+      case "noodhulp-doet": return `${a} liet als noodhulp ${NOOD_DOET[r.detail] ?? "iets herstellen"}`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
       case "dienst-regels": return "Je aanbieder wijzigde de regels of het pakket van deze cloud";
       case "meekijk-open": return `${a} laat iemand meekijken`;

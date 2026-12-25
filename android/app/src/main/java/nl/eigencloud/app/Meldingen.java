@@ -2,6 +2,7 @@ package nl.eigencloud.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
+import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -23,13 +24,14 @@ import nl.eigencloud.core.Json;
 final class Meldingen {
     private Meldingen() {}
 
-    private static final String NA = "meldingen.na", NIEUW = "meldingen.cloud", OVER = "meldingen.overgezet", KANAAL = "m1.";
+    private static final String NA = "meldingen.na", NIEUW = "meldingen.cloud", OVER = "meldingen.overgezet";
 
     /** Heeft de cloud deze meldingen al? Zo niet, dan kijkt de app zelf naar mail en gezondheid ({@link Watch}). */
     static boolean nieuw(Context c) { return Prefs.num(c, NIEUW) == 1; }
 
     /** Ophalen en tonen wat er te melden is, en weghalen wat je intussen elders al zag. Niet op de UI-thread. */
-    static synchronized void sync(Context c, CloudApi api) throws IOException {
+    static synchronized void sync(Context context, CloudApi api) throws IOException {
+        Context c = Clouds.vast(context);
         boolean aan = Prefs.flag(c, Prefs.NOTIFY);
         String na = Prefs.str(c, NA);
         // Zonder "na" (nieuw op deze telefoon, of meldingen staan hier uit) alleen onthouden waar we zijn: niet alles van vroeger melden.
@@ -54,7 +56,8 @@ final class Meldingen {
     }
 
     /** Alles bijwerken na een wijziging in de app. */
-    static void ververs(Context c) {
+    static void ververs(Context context) {
+        Context c = Clouds.vast(context);
         new Thread(() -> {
             try {
                 CloudApi api = CloudApi.fromApp(c);
@@ -66,11 +69,13 @@ final class Meldingen {
     }
 
     /** Uitgelogd of losgekoppeld: niets van die cloud meer in beeld, en bij een volgende opnieuw beginnen. */
-    static synchronized void forget(Context c) {
+    static synchronized void forget(Context context) {
+        Context c = Clouds.vast(context);
         opruimen(c, null);
         Bereikbaar.weer(c);
         Prefs.setStr(c, NA, null);
         zet(c, false);
+        if (!Clouds.merk(c).isEmpty()) c.getSystemService(NotificationManager.class).deleteNotificationChannelGroup(Clouds.merk(c)); // met de kanalen erin
     }
 
     private static void zet(Context c, boolean nieuw) {
@@ -94,15 +99,24 @@ final class Meldingen {
     // ───────── Tonen ─────────
 
     /** Het kanaal van een soort, bij het gekozen belang. Android laat het belang van een bestaand kanaal niet wijzigen; het vorige gaat dus weg. */
-    static String kanaal(Context c, String soort, String belang, String naam) {
+    static String kanaal(Context context, String soort, String belang, String naam) {
+        Context c = Clouds.vast(context);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        String id = KANAAL + soort + "." + belang;
+        String voor = voor(c) + soort + ".", id = voor + belang;
         for (NotificationChannel k : nm.getNotificationChannels())
-            if (k.getId().startsWith(KANAAL + soort + ".") && !k.getId().equals(id)) nm.deleteNotificationChannel(k.getId());
-        nm.createNotificationChannel(new NotificationChannel(id, naam, "stil".equals(belang) ? NotificationManager.IMPORTANCE_LOW
-                : "dringend".equals(belang) ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT));
+            if (k.getId().startsWith(voor) && !k.getId().equals(id)) nm.deleteNotificationChannel(k.getId());
+        NotificationChannel nieuw = new NotificationChannel(id, naam, "stil".equals(belang) ? NotificationManager.IMPORTANCE_LOW
+                : "dringend".equals(belang) ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
+        if (!Clouds.merk(c).isEmpty()) { // onder een eigen kop, want deze soorten staan er al voor je eerste cloud
+            nm.createNotificationChannelGroup(new NotificationChannelGroup(Clouds.merk(c), Clouds.naam(c)));
+            nieuw.setGroup(Clouds.merk(c));
+        }
+        nm.createNotificationChannel(nieuw);
         return id;
     }
+
+    /** Zo beginnen de kanalen van deze cloud: elke cloud heeft zijn eigen keuzes. */
+    private static String voor(Context c) { return Clouds.merk(c).isEmpty() ? "m1." : "m1" + Clouds.merk(c); }
 
     /** Titel, tekst en wat er op het vergrendelscherm mag staan, voor een melding of een herinnering uit de cloud. */
     static Notification.Builder bouw(Context c, Object m) {
@@ -122,30 +136,31 @@ final class Meldingen {
                 .setContentIntent(Notify.openApp(c, "#" + link, 2_000_000 + (int) (id.longValue() % 1_000_000)));
         // Van meer meldingen tegelijk geeft alleen de eerste geluid.
         if (beurt > 0) b.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
-        if ("mail.nieuw".equals(soort)) b.setGroup("mail");
-        else if (beurt > 0) b.setGroup("los");
-        c.getSystemService(NotificationManager.class).notify("m" + id.longValue(), Notify.ID_FEED, b.build());
+        if ("mail.nieuw".equals(soort)) b.setGroup(Clouds.merk(c) + "mail");
+        else if (beurt > 0) b.setGroup(Clouds.merk(c) + "los");
+        c.getSystemService(NotificationManager.class).notify(Clouds.merk(c) + "m" + id.longValue(), Notify.ID_FEED, b.build());
     }
 
     /** Meer mails bij elkaar onder één kop. */
     private static void bundel(Context c, List<Object> nieuw) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         Set<String> mail = new HashSet<>(); // wat net getoond is, staat soms nog niet bij de actieve meldingen
-        String k = null;
-        for (Object m : nieuw) if ("mail.nieuw".equals(Json.str(m, "soort"))) { mail.add("m" + Json.num(m, "id").longValue()); k = KANAAL + "mail.nieuw." + Json.str(m, "belang"); }
-        for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == Notify.ID_FEED && "mail".equals(s.getNotification().getGroup())) { mail.add(s.getTag()); if (k == null) k = s.getNotification().getChannelId(); }
-        if (mail.size() < 2 || !Notify.allowed(c)) { nm.cancel(Notify.ID_FEED_MAIL); return; }
-        nm.notify(Notify.ID_FEED_MAIL, Notify.builder(c, k).setContentTitle(Taal.t(c, mail.size() + " nieuwe berichten")).setGroup("mail").setGroupSummary(true)
+        String k = null, merk = Clouds.merk(c);
+        for (Object m : nieuw) if ("mail.nieuw".equals(Json.str(m, "soort"))) { mail.add(merk + "m" + Json.num(m, "id").longValue()); k = voor(c) + "mail.nieuw." + Json.str(m, "belang"); }
+        for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == Notify.ID_FEED && (merk + "mail").equals(s.getNotification().getGroup())) { mail.add(s.getTag()); if (k == null) k = s.getNotification().getChannelId(); }
+        if (mail.size() < 2 || !Notify.allowed(c)) { Notify.cancel(c, Notify.ID_FEED_MAIL); return; }
+        Notify.show(c, Notify.ID_FEED_MAIL, Notify.builder(c, k).setContentTitle(Taal.t(c, mail.size() + " nieuwe berichten")).setGroup(merk + "mail").setGroupSummary(true)
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(Notify.openApp(c, "#mail", 1)).build());
     }
 
     /** Alleen wat in de cloud nog openstaat mag blijven staan; null = alles weg. */
     private static void opruimen(Context c, List<Object> open) {
         Set<String> blijft = new HashSet<>();
-        if (open != null) for (Object id : open) if (id instanceof Number) blijft.add("m" + ((Number) id).longValue());
+        String merk = Clouds.merk(c) + "m";
+        if (open != null) for (Object id : open) if (id instanceof Number) blijft.add(merk + ((Number) id).longValue());
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == Notify.ID_FEED && !blijft.contains(s.getTag())) nm.cancel(s.getTag(), Notify.ID_FEED);
-        if (open == null) nm.cancel(Notify.ID_FEED_MAIL);
+        for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == Notify.ID_FEED && s.getTag() != null && s.getTag().startsWith(merk) && !blijft.contains(s.getTag())) nm.cancel(s.getTag(), Notify.ID_FEED);
+        if (open == null) Notify.cancel(c, Notify.ID_FEED_MAIL);
     }
 
     /** Geluid en trillen van één soort: dat regelt Android zelf, op het scherm van dat kanaal. */

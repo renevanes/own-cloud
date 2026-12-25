@@ -34,7 +34,8 @@ import nl.eigencloud.core.fotos.TakeoutImport;
 final class PhotoLibrary {
     private PhotoLibrary() {}
 
-    static File root(Context c) { return new File(new File(c.getFilesDir(), "telefoon"), "fotos"); }
+    /** Voor elke cloud een eigen map. */
+    static File root(Context c) { return new File(new File(c.getFilesDir(), "telefoon"), "fotos" + Clouds.achter(c)); }
 
     private static File miniDir(Context c) { return new File(root(c), "mini"); }
 
@@ -69,9 +70,11 @@ final class PhotoLibrary {
 
     private static List<CloudPhotos.Photo> index;
     private static Map<Long, CloudPhotos.Photo> byId;
+    /** Van welke cloud dit overzicht is. */
+    private static int vanCloud;
 
     static synchronized List<CloudPhotos.Photo> index(Context c) {
-        if (index != null) return index;
+        if (index != null && vanCloud == Clouds.nr(c)) return index;
         List<CloudPhotos.Photo> out = new ArrayList<>();
         File f = new File(root(c), "index.json");
         if (f.isFile()) {
@@ -82,11 +85,12 @@ final class PhotoLibrary {
                 out.clear();
             }
         }
-        setIndex(out);
+        setIndex(c, out);
         return out;
     }
 
-    private static void setIndex(List<CloudPhotos.Photo> l) {
+    private static void setIndex(Context c, List<CloudPhotos.Photo> l) {
+        vanCloud = Clouds.nr(c);
         index = l;
         byId = new HashMap<>();
         for (CloudPhotos.Photo p : l) byId.put(p.id, p);
@@ -105,7 +109,7 @@ final class PhotoLibrary {
         File tmp = new File(dir, "index.json.tmp");
         try (OutputStream o = new FileOutputStream(tmp)) { o.write(Bytes.utf8(Json.stringify(json))); }
         if (!tmp.renameTo(new File(dir, "index.json"))) throw new IOException("Overzicht bewaren lukt niet");
-        setIndex(l);
+        setIndex(c, l);
     }
 
     // ───────── Wat er al staat ─────────
@@ -350,7 +354,7 @@ final class PhotoLibrary {
             File idx = new File(root(c), "index.json");
             long l = idx.length();
             if (idx.delete()) n += l;
-            setIndex(new ArrayList<>());
+            setIndex(c, new ArrayList<>());
             OnPhonePrefs.setNum(c, OnPhonePrefs.PH_INDEXED, 0);
         }
         return n;

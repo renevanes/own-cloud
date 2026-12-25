@@ -1,0 +1,4 @@
+De app kan met meer clouds tegelijk verbonden zijn, bijvoorbeeld die van jezelf en die van je werk. Tik bij Meer op je naam om er een toe te voegen of te wisselen.
+Foto's, agenda, contacten en meldingen lopen voor elke cloud door, ook als een andere open is. Elke cloud houdt zijn eigen keuzes, en bij een melding staat van welke cloud hij komt.
+Deel je iets vanuit een andere app en heb je meer clouds, dan kies je in welke cloud het komt.
+Loskoppelen haalt alleen die ene cloud van je telefoon; je andere clouds blijven zoals ze zijn.

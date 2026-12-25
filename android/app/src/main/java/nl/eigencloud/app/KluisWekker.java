@@ -23,6 +23,7 @@ public final class KluisWekker extends BroadcastReceiver {
     /** Los van de nummers in Notify, met een eigen kanaal. */
     private static final String KANAAL = "kluis";
     private static final int MAX = 40, ID = 24;
+    private static final String CLOUD = "cloud";
 
     /** tijden = een lijst met milliseconden, bijvoorbeeld "[1790000000000]". */
     static void zet(Context c, String tijden) {
@@ -37,8 +38,12 @@ public final class KluisWekker extends BroadcastReceiver {
         plan(c);
     }
 
+    /** Voor al je clouds: na herstarten van de telefoon of bijwerken van de app. */
+    static void planAlles(Context c) { for (int nr : Clouds.alle(c)) plan(Clouds.in(c, nr)); }
+
     /** Laat zien wat nu af moet gaan en zet de wekker voor het volgende tijdstip. */
-    static synchronized void plan(Context c) {
+    static synchronized void plan(Context context) {
+        Context c = Clouds.vast(context);
         String s = Prefs.str(c, LIST);
         List<Object> l = s == null ? null : Json.asList(Json.parse(s)), straks = new ArrayList<>();
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
@@ -54,13 +59,14 @@ public final class KluisWekker extends BroadcastReceiver {
             meld(c);
         }
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        PendingIntent ring = PendingIntent.getBroadcast(c, 0, new Intent(c, KluisWekker.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent ring = PendingIntent.getBroadcast(c, Clouds.nr(c), new Intent(c, KluisWekker.class).putExtra(CLOUD, Clouds.nr(c)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (next == Long.MAX_VALUE) am.cancel(ring);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, ring); // op de minuut hoeft niet
     }
 
     /** Uitgelogd: de tijdstippen horen bij de kluis van die cloud. */
-    static void forget(Context c) {
+    static void forget(Context context) {
+        Context c = Clouds.vast(context);
         Prefs.setStr(c, LIST, null);
         plan(c);
         Notify.cancel(c, ID);
@@ -68,12 +74,13 @@ public final class KluisWekker extends BroadcastReceiver {
 
     private static void meld(Context c) {
         String tekst = Taal.t(c, "Een document in je kluis verloopt binnenkort. Open je kluis om te zien welk.");
-        PendingIntent open = PendingIntent.getActivity(c, ID, KluisActivity.intent(c, "stamgegevens").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // De kluis hoort bij de cloud die open is; met meer clouds dus eerst de goede openen.
+        PendingIntent open = Clouds.meer(c) ? Notify.openApp(c, null, ID) : PendingIntent.getActivity(c, ID, KluisActivity.intent(c, "stamgegevens").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         c.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(KANAAL, Taal.t(c, "Documenten die verlopen"), NotificationManager.IMPORTANCE_DEFAULT));
         Notify.show(c, ID, Notify.builder(c, KANAAL).setContentTitle(Taal.t(c, "Kluis")).setContentText(tekst)
                 .setStyle(new Notification.BigTextStyle().bigText(tekst)).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(open).build());
     }
 
     @Override
-    public void onReceive(Context c, Intent intent) { plan(c.getApplicationContext()); }
+    public void onReceive(Context c, Intent intent) { plan(Clouds.in(c, intent.getIntExtra(CLOUD, 0))); }
 }

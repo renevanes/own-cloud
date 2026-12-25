@@ -43,7 +43,6 @@
  "Nog een cloud": "Another cloud",
  "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.": "You rarely need this. Your current cloud simply keeps working.",
  "Een andere cloud openen": "Open another cloud",
- "Met een adres of een uitnodiging": "With an address or an invitation",
  "Zelf een cloud starten": "Start your own cloud",
  "In vier stappen, vanaf deze telefoon": "In four steps, from this phone",
  "Clouds aanbieden aan klanten": "Offer clouds to customers",
@@ -128,5 +127,9 @@
  "De belangrijkste keuzes op een rij": "The main choices in one list",
  "Werkomgeving": "Workspace",
  "Je bedrijf inrichten": "Set up your company",
- "Wat er nog te doen is, stap voor stap": "What is left to do, step by step"
+ "Wat er nog te doen is, stap voor stap": "What is left to do, step by step",
+ "Erbij in deze app, met een adres of een uitnodiging": "Added to this app, with an address or an invitation",
+ "Noodhulp": "Emergency help",
+ "Helpen met het beheer van deze cloud": "Help manage this cloud",
+ "Wie het beheer overneemt als jij er niet bent": "Who takes over management when you're away"
 }

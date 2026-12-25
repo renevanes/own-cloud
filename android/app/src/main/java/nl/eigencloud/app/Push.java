@@ -59,6 +59,12 @@ final class Push {
 
     static String token(Context c) { return Prefs.str(c, TOKEN); }
 
+    /** Elke cloud heeft een eigen aanmelding; van welke is deze? null: van geen enkele. */
+    static Context van(Context c, String token) {
+        for (int nr : Clouds.alle(c)) if (token != null && token.equals(token(Clouds.in(c, nr)))) return Clouds.in(c, nr);
+        return null;
+    }
+
     static Object status(Context c) {
         String d = distributor(c);
         String label = null;

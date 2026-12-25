@@ -13,8 +13,6 @@
  "Andere cloud verbinden": "Connect another cloud",
  "Je cloud is nu niet bereikbaar.": "Your cloud cannot be reached right now.",
  "Nieuwe cloud opzetten": "Set up a new cloud",
- "De app kan met één cloud tegelijk verbonden zijn.": "The app can be connected to one cloud at a time.",
- "Deze telefoon eerst loskoppelen van {0}?\n\nJe cloud zelf blijft gewoon bestaan. Daarna kies je een andere.": "Disconnect this phone from {0} first?\n\nYour cloud itself simply stays. After that you choose another one.",
  "vandaag om {0}": "today at {0}",
  "{0}-{1} om {2}": "{0}-{1} at {2}",
  "Je hebt de nieuwste versie. Laatst gekeken: {0}.": "You have the newest version. Last checked: {0}.",
@@ -28,5 +26,8 @@
  "De app helemaal opnieuw instellen?\n\nDe app vergeet je cloud, je inlog, de beheerkluis en alle instellingen, alsof hij net is geïnstalleerd. Je cloud zelf en je foto's daarin blijven bestaan. Voor het beheer heb je daarna je herstelsleutel nodig.": "Set up the app from scratch?\n\nThe app forgets your cloud, your sign-in, the management vault and all settings, as if it was just installed. Your cloud itself and the photos in it stay. After that you need your recovery key for the management.",
  "Werk de app bij om het beheer van je dienst te openen.": "Update the app to open the management of your service.",
  "{0} beheren": "Manage {0}",
- "Versie {0} wordt geïnstalleerd…": "Installing version {0}…"
+ "Versie {0} wordt geïnstalleerd…": "Installing version {0}…",
+ "Hier moet je opnieuw inloggen": "You need to log in again here",
+ "Die komt erbij. Je wisselt met een tik op je naam bij Meer.": "It is added. You switch by tapping your name under More.",
+ "Andere cloud openen": "Open another cloud"
 }

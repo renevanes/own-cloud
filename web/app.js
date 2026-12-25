@@ -1645,6 +1645,7 @@ function renderPhone() {
   const backupLine = !b.photos ? "" : b.blocker ? `<p class="phone-state warn">${esc(b.blocker)}${b.pending > 0 ? ` · nog ${b.pending} te gaan` : ""}</p>`
     : `<p class="phone-state${stuck ? " warn" : ""}">${stuck ? `${esc(stuck)} · ` : ""}${b.pending > 0 ? `Nog ${b.pending} te gaan · ` : b.failed ? "" : "Alles staat erin · "}laatste back-up ${when(b.last)}${b.failed ? ` · ${b.failed} ${b.failed === 1 ? "bestand kon" : "bestanden konden"} niet mee` : ""}</p>`;
   box.innerHTML = `
+    ${features.wissel.uitleg()}
     ${i.backgroundLogin ? "" : `<p class="note">Log hier één keer in en sluit de app niet af met uitloggen: dan kan de app op de achtergrond je foto's, agenda en mail bijwerken.</p>`}
     ${i.backgroundLogin && i.sync?.error ? `<p class="phone-state warn">${esc(i.sync.error)}</p>` : ""}
     <div class="phone-block">
@@ -1723,5 +1724,5 @@ function renderPhone() {
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
   $("#phoneAllow")?.addEventListener("click", () => phone.allowInstalls());
   $("#phoneNews")?.addEventListener("click", () => phone.whatsNew());
-  $("#phoneForget").onclick = () => { if (confirm("Deze telefoon loskoppelen?\n\nDe app vergeet het adres en je inlog. Je cloud zelf blijft gewoon bestaan.")) phone.forget(); };
+  $("#phoneForget").onclick = () => { if (features.wissel.loskoppelen()) phone.forget(); };
 }
