@@ -5,7 +5,7 @@
 export const FUNCTIES: Record<string, string> = {
   vandaag: "Vandaag", meldingen: "Meldingen", mail: "Mail", agenda: "Agenda", fotos: "Foto's", bestanden: "Bestanden", taken: "Taken", notities: "Notities",
   contacten: "Contacten", zoeken: "Zoeken", assistent: "Assistent", nodes: "Servers", delen: "Samen", uitbreidingen: "Uitbreidingen", koppelingen: "Koppelingen",
-  apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
+  apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", automatisch: "Automatisch", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
   gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Overstappen van Google", indeling: "Indeling", weergave: "Weergave en regio",
   werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", postvakken: "Postvakken",
   gasten: "Gasten", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten", inrichten: "Werkomgeving", bedrijfinrichten: "Je bedrijf inrichten",
