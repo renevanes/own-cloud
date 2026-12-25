@@ -30,7 +30,7 @@ app.post("/__test/reset", async () => {
   return { token, id };
 });
 // Een onderdeel dat bij een soort gebruik hoort, om het keuzescherm mee te proberen. Blijft bestaan zolang de server draait.
-app.post("/__test/onderdeel", async () => { try { registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "Alleen in deze proef.", voor: ["zelfstandige"] }); } catch { /* er al */ } setSetting("doen_weg:1", '["cloud:gebruik"]'); return { ok: true }; });
+app.post("/__test/onderdeel", async () => { try { registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "Alleen in deze proef.", voor: ["zelfstandige"] }); } catch { /* er al */ } setSetting("doen_weg:1", '["mij:inrichten"]'); return { ok: true }; });
 // Twee uitbreidingen; de code van het scherm geeft de proef zelf (test/browser/uitbreidingen.spec.ts).
 app.post("/__test/uitbreiding", async () => {
   try {

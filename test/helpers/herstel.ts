@@ -54,8 +54,13 @@ export async function maakEnVerlies(base: string, stores: StoreConfig[], extra: 
       return r.json;
     };
     const stuur = async (p: string, naam: string, type: string, inhoud: Buffer, t = token) => {
-      const fd = new FormData(); fd.append("file", new Blob([new Uint8Array(inhoud)], { type }), naam);
-      const r = await fetch(url + p, { method: "POST", body: fd, headers: { authorization: `Bearer ${t}` } }); if (!r.ok) throw new Error(`${p}: ${r.status} ${await r.text()}`); return r.json() as Promise<any>;
+      // Zegt de cloud "nog niet bevestigd" (een drukke machine), dan nog eens, zoals een mens dat doet. Een dubbel bestand maakt voor deze proef niet uit.
+      return waitFor(`uploaden van ${naam}`, async () => {
+        const fd = new FormData(); fd.append("file", new Blob([new Uint8Array(inhoud)], { type }), naam);
+        const r = await fetch(url + p, { method: "POST", body: fd, headers: { authorization: `Bearer ${t}` } }), tekst = await r.text();
+        if (r.status === 503 && tekst.includes('"uncertain":true')) return null;
+        if (!r.ok) throw new Error(`${p}: ${r.status} ${tekst}`); return JSON.parse(tekst);
+      }, 60_000) as Promise<any>;
     };
     token = (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: WW } }); return r.status === 200 && r.json; }, 60_000)).token;
 
