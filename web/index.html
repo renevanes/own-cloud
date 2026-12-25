@@ -85,6 +85,7 @@
     <p id="offlineBanner" class="health-banner" role="status" hidden></p>
     <main id="tab-contacten" class="tab contacts" hidden>
       <h2>Contacten</h2><p class="muted">Je eigen adresboek. Gebruik CardDAV bij Beveiliging om het met je telefoon of computer te synchroniseren.</p>
+      <div id="contactInvites"></div>
       <form id="contactForm" class="form narrow-form"><input name="id" type="hidden"><input name="revision" type="hidden">
         <label>Naam<input name="name" required maxlength="1000"></label><label>E-mailadres<input name="email" type="email" maxlength="320"></label><label>Telefoon<input name="phone" type="tel" maxlength="100"></label>
         <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div>

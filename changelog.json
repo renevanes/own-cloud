@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.150",
+    "date": "2026-12-25",
+    "changes": [
+      "Voor aanbieders: alle clouds van je klanten op één scherm, met wat aandacht vraagt, wie misschien vertrekt, de marge en de groei",
+      "Voor aanbieders: klantgroepen, ook om een bericht aan een deel van je klanten te sturen, en notities bij een klant",
+      "Voor aanbieders: hulpvragen verdelen over medewerkers, voorrang geven, vaste antwoorden gebruiken en zien of klanten goed geholpen zijn",
+      "Voor aanbieders: een openbare storingspagina, die ook werkt als de cloud van een klant niet bereikbaar is",
+      "Bij Mijn cloud kies je waarvoor je je cloud gebruikt: alleen, met je gezin, als zelfstandige of met een bedrijf. Dat zet de onderdelen aan die erbij passen, en elk onderdeel kun je zelf aan- of uitzetten"
+    ]
+  },
+  {
     "version": "1.149",
     "date": "2026-12-25",
     "changes": [
