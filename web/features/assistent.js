@@ -4,6 +4,7 @@ import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 import { zetZwevend, zwevendAan } from "./zwevend.js";
 import { opdracht } from "./opdracht.js";
+import { onthoudvoorstel } from "./onthoudvoorstel.js";
 import { direct, leestTerug, maakPraten, praatDoor, zetDirect, zetDoor, zetTerug } from "./praten.js";
 import { wanneer } from "./vandaag.js";
 import { wijsAan } from "./wijzen.js";
@@ -68,9 +69,12 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     if (b.kaart) return `<div class="ai-ik">${esc(b.vraag)}</div>${kaart(b, i)}`;
     const wacht = b === st.bezig && (!b.antwoord || tussen(b)) ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
     const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(ICOON(r.soort))}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
-    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${b === st.bezig && tussen(b) ? "" : opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}</div>`;
+    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${b === st.bezig && tussen(b) ? "" : opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}${b !== st.bezig ? voorstel(b, i) : ""}</div>`;
   }
   const acties = (b, i) => `<div class="ai-acties">${praten.kanLezen() ? `<button type="button" class="ghost icoonknop" data-lees="${i}" aria-label="${praten.leest(b) ? "Stoppen met voorlezen" : "Voorlezen"}">${icoon(praten.leest(b) ? "stop" : "voorlezen")}</button>` : ""}<button type="button" class="ghost icoonknop" data-kopie="${i}" aria-label="Antwoord kopiëren">${icoon("kopieer")}</button><button type="button" class="ghost icoonknop" data-bewaar="${i}" aria-label="Bewaren als notitie">${icoon("notitie")}</button></div>`;
+  /** Vertelde je iets blijvends over jezelf? Hij bewaart het pas na een tik op Onthouden. */
+  const voorstel = (b, i) => (!b.voorstel ? "" : b.onthouden ? `<small>${esc(b.onthouden)}</small>`
+    : `<div class="ai-kaart"><p><b>Zal ik dit onthouden?</b><br>${esc(b.voorstel)}</p><div class="row-actions"><button type="button" class="primary" data-onthoud="${i}">Onthouden</button><button type="button" class="ghost" data-laat="${i}">Nee</button></div></div>`);
   function kaart(b, i) {
     const p = b.kaart, onthoud = p.soort === "onthoud", notitie = p.soort === "notitie" || onthoud, w = notitie ? "" : wanneer(p);
     if (b.gedaan) return `<div class="ai-hij">${esc(b.gedaan)}</div>`;
@@ -172,8 +176,16 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     } catch (e) { if (tussen(b)) b.antwoord = ""; if (!b.gestopt) b.fout = e.message; }
     if (st.bezig === b) st.bezig = null;
     if (b.gestopt) b.let = "Gestopt.";
+    if (b.antwoord && !b.over && st.cloud?.mijn.onthoud) b.voorstel = onthoudvoorstel(b.vraag, [...st.cloud.mijn.onthoud, st.cloud.mijn.over, ...geweigerd]);
     teken();
     if (b.gesproken && b.antwoord && !b.gestopt && (leestTerug() || praatDoor()) && zichtbaar()) praten.lees(b, () => teken(false), () => { if (praatDoor() && zichtbaar() && !st.bezig && !document.hidden) praten.verder(); });
+  }
+  /** Wat je in dit gesprek niet wilde laten onthouden; dat vraagt hij niet nog eens. */
+  const geweigerd = [];
+  async function onthoud(tekst) {
+    if (!st.cloud) await laad(); if (!st.cloud) throw new Error(st.fout);
+    st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body: { onthoud: [...(st.cloud.mijn.onthoud ?? []), tekst].slice(-40) } });
+    return "Dat onthoud ik. Je vindt het terug bij Instellingen, Assistent.";
   }
   function stop() { const b = st.bezig; if (!b) return; b.gestopt = true; b.stop?.abort(); if (!b.stop) { st.bezig = null; b.let = "Gestopt."; teken(); } }
   function vraag(tekst, gesproken = false) {
@@ -200,13 +212,13 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
       else if (d.lees) praten.lees(st.beurten[d.lees], () => teken(false));
       else if (d.kopie) { await navigator.clipboard.writeText(st.beurten[d.kopie].antwoord.trim()); melding("Gekopieerd."); }
       else if (d.bewaar) { const x = st.beurten[d.bewaar], n = await api("/api/notities", { method: "POST", body: { titel: x.vraag.slice(0, 120), tekst: x.antwoord.trim() } }); melding("Notitie erbij.", () => api(`/api/notities/${n.id}`, { method: "DELETE" })); }
+      else if (d.onthoud) { const x = st.beurten[d.onthoud]; b.disabled = true; x.onthouden = await onthoud(x.voorstel); teken(false); }
+      else if (d.laat) { const x = st.beurten[d.laat]; geweigerd.push(x.voorstel); x.voorstel = null; teken(false); }
       else if (d.toch) { item.kaart = null; st.beurten.splice(nr, 1); st.beurten.push(item); await beantwoord(item); }
       else if (d.pas) await vandaag.aanpassen(item.kaart, () => { item.gedaan = "Opgeslagen."; teken(); });
       else if (d.notitie) { item.kaart.soort = "notitie"; teken(); }
       else if (d.doe && item.kaart.soort === "onthoud") {
-        b.disabled = true; if (!st.cloud) await laad(); if (!st.cloud) throw new Error(st.fout);
-        st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body: { onthoud: [...(st.cloud.mijn.onthoud ?? []), item.kaart.tekst].slice(-40) } });
-        item.gedaan = "Dat onthoud ik. Je vindt het terug bij Instellingen, Assistent."; teken();
+        b.disabled = true; item.gedaan = await onthoud(item.kaart.tekst); teken();
       }
       else if (d.doe) {
         b.disabled = true;
