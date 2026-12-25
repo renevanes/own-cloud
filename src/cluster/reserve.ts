@@ -6,6 +6,7 @@
 import { lastSeq } from "./changelog.js";
 import type { ClusterConfig, Policy } from "./config.js";
 import { geenLeider } from "./fence.js";
+import { createJob } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { HOOFD } from "./updates.js";
 
@@ -33,11 +34,17 @@ export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
   const [eerste] = o.policy.placement, hoofd = svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.provider === eerste?.provider && n.region === eerste.region);
   if (hoofd && !svc.getSetting(HOOFD)) svc.setSettingRaw(HOOFD, hoofd.id);
 
+  // Staat de getuige ergens anders dan je nu koos, dan verhuist hij: eerst de nieuwe erbij, dan de oude weg. Na een mislukking niet meteen weer.
+  const plek = o.policy.placement.find((p) => p.kind === "witness"), goed = (n: { provider: string; region: string | null }) => !plek || (n.provider === plek.provider && n.region === plek.region);
+  const verkeerd = svc.nodes("status = 'ready' AND kind = 'witness'").find((n) => !goed(n));
+  const bezig = svc.db.prepare("SELECT 1 FROM cluster_jobs WHERE (type IN ('move','spawn','remove') AND status IN ('pending','running')) OR (type = 'move' AND status = 'failed' AND updated > ?)").get(Date.now() - 30 * 60_000);
+  if (plek && verkeerd && !bezig) createJob(svc, "move", { nodeId: verkeerd.id, to: plek, kind: "witness" });
+
   const nodes = svc.nodes("status IN ('provisioning','syncing','ready')"), laatste = lastSeq(svc.db);
   const bij = (id: string) => id === svc.self.id || (svc.raft.peers.get(id)?.ackSeq ?? -1) >= laatste;
-  const klaar = (kind: "data" | "witness") => nodes.filter((n) => n.kind === kind && n.status === "ready" && (kind === "witness" || bij(n.id))).length;
+  const klaar = (kind: "data" | "witness") => nodes.filter((n) => n.kind === kind && n.status === "ready" && (kind === "witness" ? goed(n) : bij(n.id))).length;
   const fouten = svc.db.prepare("SELECT COUNT(*) AS n FROM cluster_jobs WHERE type = 'spawn' AND (status = 'failed' OR error IS NOT NULL) AND updated > ?").get(Date.now() - 30 * 60_000) as { n: number };
-  return { ok: true, klaar: klaar("data") >= policy.minDataNodes && klaar("witness") >= policy.witnesses, fouten: fouten.n,
+  return { ok: true, klaar: klaar("data") >= policy.minDataNodes && klaar("witness") >= policy.witnesses && !verkeerd, fouten: fouten.n,
     servers: nodes.map((n) => ({ kind: n.kind, region: n.region, status: n.status, hoofd: n.id === svc.self.id })) };
 }
 

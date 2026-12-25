@@ -153,7 +153,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       await zetReserveAan({
         c, masterKey, geheim: sleutel.secretKey, project, hoofdRegio: ZONE, size: server ? await kant.scaleway.beheer.size(server) : "",
         reserve: bijUpcloud ? { provider: "upcloud", region: "de-fra1", velden: upVelden } : { provider: "scaleway", region: "fr-par-1", velden: {} },
-        getuige: o.hetznerToken ? { provider: "hetzner", region: "nbg1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
+        getuige: o.hetznerToken ? { provider: "hetzner", region: "hel1", velden: { token: o.hetznerToken } } : { provider: "scaleway", region: "pl-waw-1", velden: {} },
         vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
       });
       return { domein, draait: true, ip: oudIp! };

@@ -30,6 +30,12 @@ test("reserve: één server wordt hoofdcloud, reserve en getuige", { skip: proce
   assert.deepEqual(klaar.servers.map((s: { kind: string }) => s.kind).sort(), ["data", "data", "witness"]);
   assert.equal(klaar.servers.length, 3, "opnieuw vragen maakt geen extra servers");
 
+  // Een andere plek voor de getuige: hij verhuist, de rest blijft staan.
+  const elders: ReserveOpdracht = { ...reserve, policy: { ...reserve.policy, placement: [...reserve.policy.placement.slice(0, 2), { ...plek("hel", "witness"), country: "FI" }] } };
+  assert.equal((await stuur(elders)).json.klaar, false, "pas klaar als hij verhuisd is");
+  const verhuisd = await waitFor("getuige verhuisd", async () => { const r = await stuur(elders).catch(() => null); return r?.json?.klaar && r.json; }, 120_000, 1000);
+  assert.deepEqual(verhuisd.servers.map((s: { kind: string; region: string }) => s.kind === "witness" ? s.region : s.kind).sort(), ["data", "data", "hel"]);
+
   // Van hoofdcloud wisselen met een ondertekende opdracht, zoals 'overname-proef' doet.
   const hoofdOpdracht = (x: { id?: string }, proof = adminProof(hoofd, { hoofd: x })) => api(url, BACKUP_ROUTE, { method: "POST", body: { hoofd: x, proof } });
   assert.equal((await hoofdOpdracht({}, adminProof("00".repeat(32), { hoofd: {} }))).status, 403);
