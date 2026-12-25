@@ -92,4 +92,6 @@ test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe k
   await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
   // Stoppen met ophalen zet de assistent niet uit, maar gaat terug naar het oude model.
   await page.locator("[data-weg='cloud:mini2']").click(); await expect(page.locator(".ai-model").first()).toContainText(", in gebruik"); expect(puts.at(-1)).toEqual({ model: "mini" });
+  // Het scherm vraagt de stand nog eens op; zo'n vraag die nog loopt als de proef klaar is, telt niet als fout.
+  await context.unrouteAll({ behavior: "ignoreErrors" });
 });
