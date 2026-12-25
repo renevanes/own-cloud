@@ -37,7 +37,7 @@ export function netteLink(invoer: string): string {
   try { u = new URL(/^[a-z][a-z\d+.-]*:/i.test(s) && !/^[^/]+:\d+(?:\/|$)/.test(s) ? s : `https://${s}`); } catch { throw fail(400, "Dit is geen geldig webadres"); }
   if (!/^https?:$/.test(u.protocol) || !u.hostname) throw fail(400, "Dit is geen geldig webadres");
   if (u.username || u.password) throw fail(400, "Haal eerst het wachtwoord uit het adres");
-  u.hash = u.hash.split(":~:text=")[0]; // een stuk tekst dat de browser geel maakt
+  u.hash = u.hash.slice(1).split(":~:text=")[0]; // een stuk tekst dat de browser geel maakt
   return schoon(u.href);
 }
 const siteVan = (url: string) => new URL(url).hostname.replace(/^www\./, "");
