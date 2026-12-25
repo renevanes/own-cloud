@@ -189,8 +189,8 @@ export function mapVoor(me: number, delen: string[]): number {
 export const kwartaalMap = (me: number, dag: string, soort: "Inkoop" | "Verkoop") => mapVoor(me, ["Administratie", dag.slice(0, 4), `Kwartaal ${Math.ceil(Number(dag.slice(5, 7)) / 3)}`, soort]);
 export const bestandsnaam = (delen: string[], ext: string) => cleanName(`${[...delen.join(" ").replace(/[/\\\p{C}]/gu, "-").replace(/\s+/g, " ").trim()].slice(0, 110).join("")}${ext}`);
 /** Zet een kopie van iets op schijf in de bewaarmap. `vervang`: een bestand met die naam krijgt de nieuwe inhoud. */
-export async function legNeer(me: number, bron: string | Buffer, map: number, naam: string, vervang = false): Promise<FileRow> {
-  const inhoud = typeof bron === "string" ? fs.readFileSync(bron) : bron, dir = uploadDir(), tmp = path.join(dir, "0"), plek = reserveSpace(me, inhoud.length);
+export async function legNeer(me: number, inhoud: Buffer, map: number, naam: string, vervang = false): Promise<FileRow> {
+  const dir = uploadDir(), tmp = path.join(dir, "0"), plek = reserveSpace(me, inhoud.length);
   try { fs.writeFileSync(tmp, inhoud); return addFile(tmp, { owner: me, parent: map, name: naam, size: inhoud.length, sha256: crypto.createHash("sha256").update(inhoud).digest("hex") }, vervang).file; }
   finally { plek(); fs.rmSync(dir, { recursive: true, force: true }); }
 }
@@ -204,9 +204,9 @@ async function berg(r: Rij): Promise<void> {
   else {
     const pad = db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.ding) as string | undefined, local = r.soort === "mail" && pad ? await ensureLocal(pad) : null;
     if (!local) throw fail(404, "Het bestand is er niet meer. Waarschijnlijk is de mail weggegooid.");
-    f = await legNeer(me, local, map, naam);
+    f = await legNeer(me, fs.readFileSync(local), map, naam);
     const xml = r.xml ? db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.xml) as string | undefined : undefined, xmlLocal = xml ? await ensureLocal(xml) : null;
-    if (xmlLocal) bewaar((await legNeer(me, xmlLocal, map, bestandsnaam([r.datum!, r.leverancier, r.nummer], ".xml"))).id, me, wat, tot);
+    if (xmlLocal) bewaar((await legNeer(me, fs.readFileSync(xmlLocal), map, bestandsnaam([r.datum!, r.leverancier, r.nummer], ".xml"))).id, me, wat, tot);
   }
   db.transaction(() => { db.prepare("UPDATE inkoop SET file_id = ? WHERE id = ?").run(f!.id, r.id); db.prepare("UPDATE bewaard SET tot = ? WHERE wat = ?").run(tot, wat); bewaar(f!.id, me, wat, tot); })();
 }

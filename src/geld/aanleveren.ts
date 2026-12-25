@@ -93,7 +93,8 @@ export function aanleverRoutes(app: FastifyInstance) {
   });
   app.put<{ Body: { per?: Keuze["per"]; mail?: string } }>("/api/aanleveren/keuze", { schema: { body: object({ per: { type: "string", enum: ["kwartaal", "maand", "nooit"] }, mail: { type: "string", maxLength: 200 } }) } }, async (req) => {
     const me = uid(req), k = keuze(me), mail = (req.body.mail ?? k.mail).trim();
-    if (mail && !/^[^\s<>",;@]+@[^\s<>",;@]+\.[^\s<>",;@]+$/.test(mail)) throw fail(400, "Dit is geen mailadres.");
+    const [naam, domein, ...meer] = mail.split("@");
+    if (mail && (!naam || meer.length || /[\s<>",;]/.test(mail) || !domein?.includes(".") || domein.split(".").some((d) => !d))) throw fail(400, "Dit is geen mailadres.");
     const nieuw = { ...k, per: req.body.per ?? k.per, mail }; setSetting(sleutel(me), JSON.stringify(nieuw)); return { per: nieuw.per, mail };
   });
 }
