@@ -135,7 +135,6 @@
  "Wie hoort erbij": "Family members",
  "Een vraag van je kind": "A question from your child",
  "{0} vragen van je kinderen": "{0} questions from your children",
- "Mailen met iemand of iets delen": "Emailing someone or sharing something",
  "Jong": "Young",
  "Tot een jaar of twaalf. Mailen kan met het gezin en met wie jij goedkeurt.": "Up to about twelve. Can email the family and people you approve.",
  "Opgroeiend": "Growing up",
@@ -190,5 +189,19 @@
  "Wat moet er gebeuren": "What needs to be done",
  "En nog {0} hierna.": "And {0} more after this.",
  "Je hebt nog geen gezin. Maak er een en kies wie erbij hoort.": "You don't have a family yet. Create one and choose who belongs to it.",
- "Gezin maken": "Create family"
+ "Gezin maken": "Create family",
+ "Er staat iets klaar om goed te keuren": "Something is waiting for your approval",
+ "Wil dit onderdeel gebruiken": "Wants to use this part",
+ "Ruimte en kosten": "Space and costs",
+ "Hoeveel ieder bewaart": "How much everyone stores",
+ "Vragen": "Ask",
+ "Staat nog uit": "Still off",
+ "Kind toevoegen": "Add a child",
+ "De afspraken zijn nog niet gemaakt: {0} Tik op de naam om het nog eens te doen.": "The agreements have not been made yet: {0} Tap the name to try again.",
+ "{0} hoort erbij": "{0} is part of the family",
+ "Hiermee logt {0} in:": "{0} signs in with this:",
+ "Schrijf het wachtwoord over. Later is het niet meer te zien.": "Write down the password. You cannot see it again later.",
+ "Foto's {0} · Mail {1} · Bestanden {2}": "Photos {0} · Mail {1} · Files {2}",
+ "Van een deel van de cloud is de prijs onbekend. Dat telt niet mee.": "The price of part of the cloud is unknown. That is not included.",
+ "We hebben het je ouders gevraagd.": "We have asked your parents."
 }

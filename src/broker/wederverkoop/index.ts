@@ -14,6 +14,7 @@ import { cloudsView, dagen } from "../werkplek/clouds.js";
 import { type AdminHandler, type HttpError, inhoud } from "../werkplek/index.js";
 import { teLaat } from "../gereed.js";
 import { afrekening, csv, regels, zetBetaald } from "./afrekening.js";
+import { perBundel } from "./vergoeding.js";
 import { type Wederverkoper, alle, bewaar, eigenOrder, helper, kaart, koppel, nodig, orderIds, vanCode, vanMedewerker, vanOrder, zetDoor } from "./kern.js";
 
 type Met = { Params: Record<string, string>; Body: any; Querystring: Record<string, string> };
@@ -27,12 +28,12 @@ export function registerWederverkoop(app: FastifyInstance, ctx: Ctx, admin: Admi
 
   // ───────── Voor de Dienst ─────────
 
-  app.get("/v1/admin/wederverkopers", admin("wederverkoop", async () => ({ wederverkopers: alle(db).map((w) => kaart(db, w)) })));
+  app.get("/v1/admin/wederverkopers", admin("wederverkoop", async () => ({ wederverkopers: alle(db).map((w) => kaart(db, w)), bundels: perBundel(ctx) })));
   app.post<Met>("/v1/admin/wederverkopers", admin<Met>("customers.act", async (s, req) => { const w = bewaar(db, inhoud(req)); audit(ctx, s, "wederverkoper-nieuw", w.id, { naam: w.naam }); return kaart(db, w); }));
   app.get<Met>("/v1/admin/wederverkopers/:id", admin<Met>("wederverkoop", async (s, req) => {
     const w = nodig(db, req.params.id), van = new Set(orderIds(db, w.id));
     const orders = db.prepare("SELECT id, domain, status FROM orders WHERE status NOT IN ('failed', 'awaiting_payment', 'cancelled') ORDER BY domain").all() as { id: string; domain: string; status: string }[];
-    return { ...kaart(db, w), medewerkers: medewerkers(w), ...(can(s.role, "money") ? { afrekening: afrekening(ctx, w) } : {}), clouds: orders.map((o) => ({ ...o, bij: van.has(o.id) ? w.naam : vanOrder(db, o.id)?.naam ?? null, eigen: van.has(o.id) })) };
+    return { ...kaart(db, w), bundels: perBundel(ctx), medewerkers: medewerkers(w), ...(can(s.role, "money") ? { afrekening: afrekening(ctx, w) } : {}), clouds: orders.map((o) => ({ ...o, bij: van.has(o.id) ? w.naam : vanOrder(db, o.id)?.naam ?? null, eigen: van.has(o.id) })) };
   }));
   app.put<Met>("/v1/admin/wederverkopers/:id", admin<Met>("customers.act", async (s, req) => { const w = bewaar(db, inhoud(req), req.params.id); audit(ctx, s, "wederverkoper-wijzig", w.id, inhoud(req)); return kaart(db, w); }));
   app.put<Met>("/v1/admin/wederverkopers/:id/clouds", admin<Met>("customers.act", async (s, req) => {
@@ -147,6 +148,6 @@ export function registerWederverkoop(app: FastifyInstance, ctx: Ctx, admin: Admi
     return { berichten: berichten(w) };
   }));
 
-  app.get("/v1/admin/eigen/afrekening", eigen(async (_s, w) => ({ ...afrekening(ctx, w), aandeel: kaart(db, w).aandeel, leverancier: ctx.cfg.company.name })));
+  app.get("/v1/admin/eigen/afrekening", eigen(async (_s, w) => ({ ...afrekening(ctx, w), aandeel: kaart(db, w).aandeel, over: kaart(db, w).over, leverancier: ctx.cfg.company.name })));
   app.get("/v1/admin/eigen/afrekening/:maand", eigen(async (_s, w, req, reply) => bestand(reply, w, maandUit(req.params.maand))));
 }

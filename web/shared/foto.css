@@ -27,4 +27,4 @@
 .bw-balk .pf-schuif input { --line: #ffffff40; --panel: #0a0d0c; }
 #bewerkDlg .viewer-bar { position: relative; z-index: 1; background: #0a0d0c; }
 .bw-balk .ghost:disabled { background: none; opacity: .45; }
-.bw-balk .row { gap: 4px; } .bw-balk .row .ghost { padding-left: 10px; padding-right: 10px; }
+.bw-balk .row { gap: 4px; } .bw-gewoon .row { gap: 0; justify-content: space-between; } .bw-balk .bw-gewoon .row .ghost { gap: 6px; padding: 8px; font-size: 14px; white-space: nowrap; } .bw-balk .row .ghost { padding-left: 10px; padding-right: 10px; }

@@ -11,6 +11,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { helptNu } from "../noodhulp/stand.js";
 import { OWNER_ID, getUser } from "../users.js";
 
 export const ROLLEN_FEATURE = "rollen-v1";
@@ -24,7 +25,7 @@ export function rolVan(userId: number, nu = Date.now()): { rol: Rol; tot: number
   const r = db.prepare("SELECT rol, tot FROM rollen WHERE user_id = ?").get(userId) as { rol: string; tot: number | null } | undefined;
   return r && Object.hasOwn(RECHTEN, r.rol) && (r.tot === null || r.tot > nu) ? { rol: r.rol as Rol, tot: r.tot } : { rol: "lid", tot: null };
 }
-export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || (RECHTEN[rolVan(userId).rol] as readonly Recht[]).includes(recht);
+export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || (RECHTEN[rolVan(userId).rol] as readonly Recht[]).includes(recht) || helptNu(userId); // noodhulp leest mee zolang het open staat
 
 export function zetRol(userId: number, rol: Rol, tot: number | null) {
   if (rol === "lid") db.prepare("DELETE FROM rollen WHERE user_id = ?").run(userId);

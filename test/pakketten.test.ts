@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/broker/config.js";
 import { createBroker } from "../src/broker/app.js";
-import { estimateCost } from "../src/broker/admin.js";
+import { estimateCost } from "../src/broker/prijs/kosten.js";
 import { changeBundle } from "../src/broker/billing.js";
 import { normalizeCosts } from "../src/broker/brand.js";
 import { subverwerkers, voorbeeld } from "../src/broker/juridisch.js";

@@ -14,5 +14,8 @@
  "{0} mensen zijn toegevoegd.": "{0} people have been added.",
  "{0} Geef ieder zijn eigen link. Hij werkt één keer en is een week geldig. Wie een bedrijfsaccount heeft, kan daar meteen mee inloggen.": "{0} Give everyone their own link. It works once and is valid for a week. Anyone with a company account can log in with that right away.",
  "Alle links als bestand": "All links as a file",
- "Veel mensen tegelijk toevoegen": "Add many people at once"
+ "Veel mensen tegelijk toevoegen": "Add many people at once",
+ "Ook groep, rol of ruimte": "Group, role or storage too",
+ "Zet er nog drie vakken achter: de groepen (met een komma ertussen), de rol (lid, betaler of controleur) en hoeveel GB iemand mag gebruiken. Wat je leeg laat, blijft gewoon.": "Add three more columns: the groups (separated by commas), the role (member, payer or auditor) and how many GB someone may use. Leave a column empty for the usual setting.",
+ "Sanne de Boer; sanne; ; Verkoop, Kantoor; lid; 50": "Sanne de Boer; sanne; ; Sales, Office; member; 50"
 }

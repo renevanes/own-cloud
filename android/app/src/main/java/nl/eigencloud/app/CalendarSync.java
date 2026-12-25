@@ -30,7 +30,6 @@ import nl.eigencloud.core.Json;
 final class CalendarSync {
     private CalendarSync() {}
 
-    static final String ACCOUNT = "Eigen Cloud";
     private static final long PAST = 60L * 86_400_000, FUTURE = 330L * 86_400_000;
 
     static boolean permitted(Context c) {
@@ -38,40 +37,41 @@ final class CalendarSync {
                 && c.checkSelfPermission("android.permission.WRITE_CALENDAR") == PackageManager.PERMISSION_GRANTED;
     }
 
-    private static Uri asSync(Uri u) {
+    /** {@code rekening}: het account van deze cloud op de telefoon ({@link Clouds#rekening}). */
+    private static Uri asSync(Uri u, String rekening) {
         return u.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
-                .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, ACCOUNT)
+                .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, rekening)
                 .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL).build();
     }
 
-    private static long calendarId(ContentResolver cr, boolean create) {
+    private static long calendarId(ContentResolver cr, String rekening, boolean create) {
         try (Cursor cur = cr.query(CalendarContract.Calendars.CONTENT_URI, new String[]{CalendarContract.Calendars._ID},
                 CalendarContract.Calendars.ACCOUNT_NAME + " = ? AND " + CalendarContract.Calendars.ACCOUNT_TYPE + " = ?",
-                new String[]{ACCOUNT, CalendarContract.ACCOUNT_TYPE_LOCAL}, null)) {
+                new String[]{rekening, CalendarContract.ACCOUNT_TYPE_LOCAL}, null)) {
             if (cur != null && cur.moveToFirst()) return cur.getLong(0);
         }
         if (!create) return -1;
         ContentValues v = new ContentValues();
-        v.put(CalendarContract.Calendars.ACCOUNT_NAME, ACCOUNT);
+        v.put(CalendarContract.Calendars.ACCOUNT_NAME, rekening);
         v.put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
         v.put(CalendarContract.Calendars.NAME, "eigen-cloud");
-        v.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "Eigen Cloud");
+        v.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, rekening);
         v.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xff3f6f4a);
         v.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
-        v.put(CalendarContract.Calendars.OWNER_ACCOUNT, ACCOUNT);
+        v.put(CalendarContract.Calendars.OWNER_ACCOUNT, rekening);
         v.put(CalendarContract.Calendars.VISIBLE, 1);
         v.put(CalendarContract.Calendars.SYNC_EVENTS, 1);
         v.put(CalendarContract.Calendars.CALENDAR_TIME_ZONE, TimeZone.getDefault().getID());
-        Uri u = cr.insert(asSync(CalendarContract.Calendars.CONTENT_URI), v);
+        Uri u = cr.insert(asSync(CalendarContract.Calendars.CONTENT_URI, rekening), v);
         return u == null ? -1 : ContentUris.parseId(u);
     }
 
     /** Agenda van de telefoon weghalen (als je de koppeling uitzet). */
-    static void remove(Context c) {
+    static void remove(Context c, String rekening) {
         if (!permitted(c)) return;
         ContentResolver cr = c.getContentResolver();
-        long id = calendarId(cr, false);
-        if (id >= 0) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id)), null, null);
+        long id = calendarId(cr, rekening, false);
+        if (id >= 0) cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id), rekening), null, null);
     }
 
     /** Een rij die op de telefoon is gemaakt, gewijzigd of verwijderd. */
@@ -92,7 +92,7 @@ final class CalendarSync {
         return ms;
     }
 
-    private static List<Local> dirty(ContentResolver cr, long cal) {
+    private static List<Local> dirty(ContentResolver cr, String rekening, long cal) {
         String[] cols = {CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA3, CalendarContract.Events.DELETED,
                 CalendarContract.Events.TITLE, CalendarContract.Events.EVENT_LOCATION, CalendarContract.Events.DESCRIPTION,
                 CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY,
@@ -100,7 +100,7 @@ final class CalendarSync {
                 CalendarContract.Events.ORIGINAL_ID, CalendarContract.Events.ORIGINAL_INSTANCE_TIME, CalendarContract.Events.STATUS};
         List<Local> out = new ArrayList<>();
         // Eerst de afspraken zelf, daarna de uitzonderingen op een herhaling (die verwijzen ernaar).
-        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), cols,
+        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI, rekening), cols,
                 CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DIRTY + " = 1", new String[]{String.valueOf(cal)},
                 CalendarContract.Events.ORIGINAL_ID + " IS NOT NULL, " + CalendarContract.Events._ID)) {
             while (cur != null && cur.moveToNext()) {
@@ -144,11 +144,11 @@ final class CalendarSync {
      * weg op de telefoon; het ophalen zet hem terug zoals de cloud hem nu heeft. Is de cloud niet bereikbaar, dan blijft
      * alles staan voor de volgende ronde. Geeft het aantal verwerkte rijen terug.
      */
-    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, long cal) throws IOException {
+    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, String rekening, long cal) throws IOException {
         String problem = null;
         int handled = 0;
         Map<Long, String> made = new HashMap<>(); // rij van een nieuwe afspraak → nummer in de cloud
-        for (Local l : dirty(cr, cal)) {
+        for (Local l : dirty(cr, rekening, cal)) {
             String id = l.key == null ? null : l.key.substring(0, l.key.indexOf(':') < 0 ? l.key.length() : l.key.indexOf(':'));
             String occurrence = l.key == null || l.key.indexOf(':') < 0 ? null : l.key.substring(l.key.indexOf(':') + 1);
             Map<String, Object> body = Json.obj("title", l.title, "location", l.location, "description", l.description,
@@ -176,7 +176,7 @@ final class CalendarSync {
                 // Bijv. een gedeelde agenda die je alleen mag lezen: de cloud wint, de telefoon volgt weer.
                 if (!(l.deleted && e.status == 404)) problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
             }
-            cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, l.row)), null, null);
+            cr.delete(asSync(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, l.row), rekening), null, null);
             handled++;
         }
         Prefs.setStr(c, "calendar.error", problem);
@@ -205,13 +205,15 @@ final class CalendarSync {
             events = kept;
         }
         ContentResolver cr = c.getContentResolver();
-        long cal = calendarId(cr, true);
+        if (Clouds.weg(c)) return -1; // intussen losgekoppeld: de agenda niet opnieuw maken
+        String rekening = Clouds.rekening(c);
+        long cal = calendarId(cr, rekening, true);
         if (cal < 0) throw new IOException("Agenda aanmaken op de telefoon lukt niet");
         // Oudere versies maakten de agenda alleen-lezen; nu mag je hem op de telefoon wijzigen.
         ContentValues access = new ContentValues();
         access.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
-        cr.update(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal)), access, null, null);
-        if (pushLocal(c, api, cr, cal) > 0) {
+        cr.update(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal), rekening), access, null, null);
+        if (pushLocal(c, api, cr, rekening, cal) > 0) {
             events = Json.asList(api.getJson("/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE)));
             if (events == null) throw new IOException("Onverwacht antwoord van /api/events");
             if (!skip.isEmpty()) {
@@ -225,7 +227,7 @@ final class CalendarSync {
         Map<String, long[]> have = new HashMap<>();
         Map<String, String> haveHash = new HashMap<>();
         java.util.Set<String> busy = new java.util.HashSet<>(); // net op de telefoon gewijzigd: pas de volgende ronde
-        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI), new String[]{CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA2, CalendarContract.Events.DIRTY},
+        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI, rekening), new String[]{CalendarContract.Events._ID, CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.SYNC_DATA2, CalendarContract.Events.DIRTY},
                 CalendarContract.Events.CALENDAR_ID + " = ?", new String[]{String.valueOf(cal)}, null)) {
             while (cur != null && cur.moveToNext()) {
                 if (cur.getInt(3) == 1) { if (!cur.isNull(1)) busy.add(cur.getString(1)); continue; }
@@ -276,15 +278,15 @@ final class CalendarSync {
         try {
             ArrayList<ContentProviderOperation> batch = new ArrayList<>();
             for (Uri d : deletes) {
-                batch.add(ContentProviderOperation.newDelete(asSync(d)).build());
+                batch.add(ContentProviderOperation.newDelete(asSync(d, rekening)).build());
                 if (batch.size() >= 200) { cr.applyBatch(CalendarContract.AUTHORITY, batch); batch = new ArrayList<>(); }
             }
             for (int i = 0; i < inserts.size(); i++) {
                 int index = batch.size();
-                batch.add(ContentProviderOperation.newInsert(asSync(CalendarContract.Events.CONTENT_URI)).withValues(inserts.get(i)).build());
+                batch.add(ContentProviderOperation.newInsert(asSync(CalendarContract.Events.CONTENT_URI, rekening)).withValues(inserts.get(i)).build());
                 Integer rem = reminders.get(i);
                 if (rem != null) {
-                    batch.add(ContentProviderOperation.newInsert(asSync(CalendarContract.Reminders.CONTENT_URI))
+                    batch.add(ContentProviderOperation.newInsert(asSync(CalendarContract.Reminders.CONTENT_URI, rekening))
                             .withValueBackReference(CalendarContract.Reminders.EVENT_ID, index)
                             .withValue(CalendarContract.Reminders.MINUTES, rem)
                             .withValue(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)

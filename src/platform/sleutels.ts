@@ -22,6 +22,7 @@ export const RECHTEN = {
   "files:read": "Je bestanden bekijken en ophalen", "files:write": "Bestanden toevoegen, verplaatsen en verwijderen",
   "photos:read": "Je foto's bekijken en ophalen",
   "work:read": "Je klanten, uren en facturen bekijken", "work:write": "Klanten en uren bijhouden en een conceptfactuur klaarzetten",
+  "team:read": "Zien wie er niet is en welke mededelingen er zijn",
   "mail:read": "Je mail lezen", "mail:draft": "Een concept klaarzetten; jij verstuurt het zelf",
   "notify:send": "Je een melding sturen",
   "webhooks:write": "Een seintje krijgen als er iets verandert waar het bij mag",

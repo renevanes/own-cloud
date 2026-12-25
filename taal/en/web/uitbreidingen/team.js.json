@@ -16,5 +16,13 @@
  "{0} van de {1} zijn er vandaag.": "{0} of {1} are in today.",
  "Niemand heeft vrij of is ziek gemeld.": "Nobody is on leave or reported sick.",
  "Voeg eerst collega's toe bij <a>Gebruikers</a>.": "First add colleagues under <a>Users</a>.",
- "Geen verbinding. Probeer het straks opnieuw.": "No connection. Try again later."
+ "Geen verbinding. Probeer het straks opnieuw.": "No connection. Try again later.",
+ "1 gesprek wacht op antwoord": "1 conversation is waiting for a reply",
+ "{0} gesprekken wachten op antwoord": "{0} conversations are waiting for a reply",
+ "{0} van niemand": "{0} with nobody",
+ "{0} van jou": "{0} with you",
+ "Gedeelde post": "Shared mail",
+ "de oudste is van vandaag": "the oldest is from today",
+ "de oudste is van gisteren": "the oldest is from yesterday",
+ "de oudste is {0} dagen oud": "the oldest is {0} days old"
 }

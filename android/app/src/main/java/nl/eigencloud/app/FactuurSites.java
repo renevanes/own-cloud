@@ -23,7 +23,14 @@ import nl.eigencloud.core.Json;
 final class FactuurSites {
     private FactuurSites() {}
 
-    private static final String NAAM = "websites";
+    /** Elke cloud heeft zijn eigen lijst. */
+    private static String naam(Context c) { return "websites" + Clouds.achter(c); }
+
+    /** De taak loopt zolang er bij een van je clouds een website bekend is. */
+    static void plan(Context c) {
+        for (int nr : Clouds.alle(c)) if (!bekend(Clouds.in(c, nr)).isEmpty()) { FactuurJob.schedule(c); return; }
+        FactuurJob.cancel(c);
+    }
 
     static final class Gegevens {
         final String gebruiker, wachtwoord;
@@ -37,7 +44,7 @@ final class FactuurSites {
     }
 
     private static Map<String, Object> alles(Context c) {
-        String s = DeviceSecrets.get(c, NAAM);
+        String s = DeviceSecrets.get(c, naam(c));
         Map<String, Object> m = s == null ? null : Json.asMap(Json.parse(s));
         return m != null && String.valueOf(Prefs.cloudUrl(c)).equals(Json.str(m, "cloud")) && Json.map(m, "sites") != null ? m : Json.obj("cloud", Prefs.cloudUrl(c), "sites", Json.obj());
     }
@@ -59,21 +66,22 @@ final class FactuurSites {
         Map<String, Object> m = alles(c), sites = Json.map(m, "sites");
         if (g == null) sites.remove(id);
         else sites.put(id, Json.obj("gebruiker", g.gebruiker, "wachtwoord", g.wachtwoord, "domeinen", new ArrayList<Object>(g.domeinen)));
-        boolean ok = DeviceSecrets.put(c, NAAM, sites.isEmpty() ? null : Json.stringify(m));
-        if (sites.isEmpty()) FactuurJob.cancel(c); else if (ok) FactuurJob.schedule(c);
+        boolean ok = DeviceSecrets.put(c, naam(c), sites.isEmpty() ? null : Json.stringify(m));
+        plan(c);
         return ok;
     }
 
     static void vergeet(Context c, String id) { zet(c, id, null); }
 
     static void vergeetAlles(Context c) {
-        DeviceSecrets.remove(c, NAAM);
-        FactuurJob.cancel(c);
+        DeviceSecrets.remove(c, naam(c));
+        plan(c);
     }
 
     /** Het venster waarin je ze opschrijft. */
     static void vraag(Activity a, String id, String naam, List<String> domeinen, Runnable daarna) {
-        Gegevens nu = van(a, id);
+        Context hier = Clouds.vast(a);
+        Gegevens nu = van(hier, id);
         float dp = a.getResources().getDisplayMetrics().density;
         LinearLayout vak = new LinearLayout(a);
         vak.setOrientation(LinearLayout.VERTICAL);
@@ -96,7 +104,7 @@ final class FactuurSites {
                     String w = wachtwoord.getText().toString(), g = gebruiker.getText().toString().trim();
                     // Een ander domein dan toen: het oude wachtwoord gaat daar niet vanzelf mee naartoe.
                     boolean zelfde = nu != null && nu.domeinen.containsAll(domeinen);
-                    Context c = a.getApplicationContext();
+                    Context c = hier;
                     new Thread(() -> {
                         zet(c, id, new Gegevens(g, w.isEmpty() && zelfde ? nu.wachtwoord : w, domeinen));
                         a.runOnUiThread(daarna);

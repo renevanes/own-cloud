@@ -1,4 +1,0 @@
-Nieuw bij Werk: facturen van leveranciers. Eigen Cloud haalt ze uit je mail en leest het bedrag, de datum en het nummer; jij kijkt ze alleen na
-Van een bon maak je een foto. Verbeter je iets, dan gaat het bij de volgende factuur van die leverancier vanzelf goed
-Wat je goedkeurt en je eigen facturen staan per kwartaal in Bestanden bij Administratie, en kunnen daar zeven jaar niet per ongeluk weg
-Staat er een ander rekeningnummer op dan je van een leverancier gewend bent, of is een factuur dubbel, dan zie je dat meteen

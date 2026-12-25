@@ -125,14 +125,14 @@ final class PhotoBackup {
         if (kinds(c).length == FotoMappen.SOORTEN.length) for (String map : mappen) FotoMappen.ingehaald(c, map);
     }
 
-    static Result run(Context c, CloudApi api, Cancel cancel) {
+    /** {@code deadline}: tot dan; daarna is een andere cloud aan de beurt, of gaat het de volgende ronde verder. */
+    static Result run(Context c, CloudApi api, Cancel cancel, long deadline) {
         Result res = new Result();
         String why = blocker(c);
         if (why != null) { res.stopped = why; return res; }
         java.util.Set<String> inhalen = FotoMappen.inhalen(c); // wat tijdens deze ronde aan gaat, komt de volgende keer
         int total = pending(c, inhalen);
         if (total <= 0) return res;
-        long deadline = System.currentTimeMillis() + 8 * 60_000; // JobScheduler geeft ongeveer 10 minuten
         int done = 0;
         boolean original = Build.VERSION.SDK_INT >= 29 && c.checkSelfPermission("android.permission.ACCESS_MEDIA_LOCATION") == PackageManager.PERMISSION_GRANTED;
         ContentResolver cr = c.getContentResolver();

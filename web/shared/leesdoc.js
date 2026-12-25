@@ -1,19 +1,24 @@
 /**
  * Documenten lezen die we niet bewerken: oud Word, Excel en PowerPoint (.doc, .xls, .ppt), OpenDocument (.odt, .ods, .odp),
- * PowerPoint (.pptx) en rtf. Alleen de tekst met eenvoudige opmaak, geen plaatjes. Overgenomen uit de Documentlezer van René Tools.
+ * PowerPoint (.pptx), rtf, een bewaarde e-mail, een zip en een webpagina (leesmail.js). Tekst met eenvoudige opmaak, en met `beelden` ook de
+ * plaatjes die erin zitten. Overgenomen uit de Documentlezer van René Tools.
  *
  * Het resultaat is een lijst blokken, zonder scherm, zodat de server er ook de tekst om te zoeken uit haalt (src/documenttekst.ts):
- *   { soort: "kop"|"alinea"|"punt"|"sectie", niveau, stukken: [{ t, b, i, u, s, link }] } of { soort: "tabel", rijen: [[stukken]] }
- * Een bestand van een ander kan kapot of kwaadaardig zijn: elke lus heeft een grens en er komt alleen tekst uit, nooit HTML.
+ *   { soort: "kop"|"alinea"|"punt"|"sectie", niveau, stukken: [{ t, b, i, u, s, link }] } of { soort: "tabel", rijen: [[stukken]] },
+ *   { soort: "beeld", type, bytes } of { soort: "bestand", naam, grootte, i } (bestanden[i].haal() geeft de inhoud)
+ * Een bestand van een ander kan kapot of kwaadaardig zijn: elke lus heeft een grens en er komt nooit HTML uit.
  */
 import { Zip } from "./zip.js";
 
-export const LEESBAAR = /\.(docm|doc|dot|rtf|odt|ott|ods|ots|odp|otp|xls|xlt|ppt|pps|pptx|ppsx)$/i;
-const MAX_TEKENS = 2_000_000, MAX_BLOKKEN = 20_000, MAX_RIJEN = 2_000, MAX_KOLOMMEN = 60;
+export const LEESBAAR = /\.(docm|doc|dot|rtf|odt|ott|ods|ots|odp|otp|xls|xlt|ppt|pps|pptx|ppsx|eml|msg|zip|html?|xml)$/i;
+const MAX_TEKENS = 2_000_000, MAX_BLOKKEN = 20_000, MAX_RIJEN = 2_000, MAX_KOLOMMEN = 60, MAX_BEELDEN = 200;
 const KAPOT = "Dit bestand is beschadigd of kan hier niet worden gelezen.", DICHT = "Dit bestand is beveiligd met een wachtwoord.";
 
 class Model {
-  blokken = []; tekens = 0; afgekapt = false;
+  blokken = []; tekens = 0; afgekapt = false; bestanden = []; beelden = 0;
+  constructor(metBeeld) { this.metBeeld = metBeeld; }
+  /** De bytes van een plaatje, of waar het in de zip staat. */
+  beeld(waar) { if (this.metBeeld && waar && this.beelden < MAX_BEELDEN) { this.beelden++; this.blokken.push(typeof waar === "string" ? { soort: "beeld", pad: waar } : { soort: "beeld", bytes: waar }); } }
   vol() { if (this.tekens > MAX_TEKENS || this.blokken.length > MAX_BLOKKEN) this.afgekapt = true; return this.afgekapt; }
   erbij(soort, inhoud, niveau = 0) {
     const stukken = netjes(inhoud); if (!stukken.length || this.vol()) return;
@@ -35,23 +40,29 @@ function netjes(inhoud) {
   return uit.some((x) => x.t.trim()) ? uit : [];
 }
 
-export async function leesDocument(buffer, naam) {
-  const b = new Uint8Array(buffer), m = new Model();
+/** Wat voor plaatje het is, naar de eerste bytes. Andere soorten (oude Windows-tekeningen, svg) laten we weg. */
+const beeldSoort = (b) => (b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b[0] === 0x47 && b[1] === 0x49 ? "image/gif" : b[0] === 0x52 && b[8] === 0x57 ? "image/webp" : "");
+
+export async function leesDocument(buffer, naam, { beelden = false } = {}) {
+  const b = new Uint8Array(buffer), m = new Model(beelden), mail = () => import("./leesmail.js"), eind = /\.(\w+)$/.exec(naam)?.[1].toLowerCase();
   try {
     if (b[0] === 0x7b && b[1] === 0x5c) rtf(b, m); // {\rtf, ook als het .doc heet
-    else if (b[0] === 0x50 && b[1] === 0x4b) await ingepakt(b, m);
+    else if (b[0] === 0x50 && b[1] === 0x4b) { if (eind === "zip") (await mail()).zipLijst(Zip.lees(b), m); else await ingepakt(b, m); }
     else if (b[0] === 0xd0 && b[1] === 0xcf) {
       const f = new Oud(b);
-      if (f.heeft("WordDocument")) doc(f, m); else if (f.heeft("Workbook") || f.heeft("Book")) xls(f, m); else if (f.heeft("PowerPoint Document")) ppt(f, m); else throw new Error(f.heeft("EncryptedPackage") ? DICHT : KAPOT);
-    } else throw new Error(KAPOT);
+      if (f.heeft("WordDocument")) doc(f, m); else if (f.heeft("Workbook") || f.heeft("Book")) xls(f, m); else if (f.heeft("PowerPoint Document")) ppt(f, m); else if (f.heeft("__properties_version1.0")) (await mail()).msg(f, m); else throw new Error(f.heeft("EncryptedPackage") ? DICHT : KAPOT);
+    } else if (/^html?$/.test(eind)) (await mail()).webpagina(b, m); else if (eind === "xml") { for (const r of (await mail()).ontcijferTekst(b, b[0] === 0xff ? "utf-16le" : "").split(/\r?\n/)) m.erbij("alinea", r); }
+    else if (eind === "eml" && (await mail()).isMail(b)) (await mail()).eml(b, m); else throw new Error(KAPOT);
   } catch (e) { if (e instanceof RangeError || e instanceof TypeError) throw new Error(KAPOT); throw e; }
-  return { blokken: m.blokken, afgekapt: m.afgekapt, naam };
+  const blokken = m.blokken.filter((x) => x.soort !== "beeld" || (x.type = beeldSoort(x.bytes ?? [])));
+  return { blokken, bestanden: m.bestanden, afgekapt: m.afgekapt, naam };
 }
 /** Alleen de tekst, om in te zoeken. */
-export const platteTekst = ({ blokken }) => blokken.map((b) => (b.soort === "tabel" ? b.rijen.map((r) => r.map((c) => c.map((x) => x.t).join("")).join(" ")).join("\n") : b.stukken.map((x) => x.t).join(""))).join("\n");
+export const platteTekst = ({ blokken }) => blokken.map((b) => (b.soort === "beeld" ? "" : b.soort === "bestand" ? b.naam : b.soort === "tabel" ? b.rijen.map((r) => r.map((c) => c.map((x) => x.t).join("")).join(" ")).join("\n") : b.stukken.map((x) => x.t).join(""))).join("\n");
 
-/** Zet de blokken in `vak`, met textContent: wat er ook in het bestand staat, het blijft tekst. */
-export function toonDocument({ blokken, afgekapt }, vak) {
+const omvang = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1000))} kB` : `${(n / 1e6).toFixed(1).replace(".", ",")} MB`);
+/** Zet de blokken in `vak`, met textContent: wat er ook in het bestand staat, het blijft tekst. `open(bestand)`: iemand tikt op een bijlage. */
+export function toonDocument({ blokken, afgekapt, bestanden = [] }, vak, open) {
   const maak = (soort, ouder) => ouder.appendChild(document.createElement(soort));
   const schrijf = (stukken, el) => {
     for (const x of stukken) {
@@ -60,6 +71,8 @@ export function toonDocument({ blokken, afgekapt }, vak) {
     }
   };
   for (const b of blokken) {
+    if (b.soort === "beeld") { const img = maak("img", vak), url = URL.createObjectURL(new Blob([b.bytes], { type: b.type })); img.alt = ""; img.onload = () => URL.revokeObjectURL(url); img.onerror = () => { URL.revokeObjectURL(url); img.remove(); }; img.src = url; continue; }
+    if (b.soort === "bestand") { const k = maak("button", vak); k.type = "button"; k.className = "ld-bestand"; maak("b", k).textContent = b.naam; maak("small", k).textContent = omvang(b.grootte); if (open) k.onclick = () => open(bestanden[b.i]); else k.disabled = true; continue; }
     if (b.soort === "tabel") { const t = maak("table", Object.assign(maak("div", vak), { className: "ld-tabel" })); for (const r of b.rijen) { const tr = maak("tr", t); for (const c of r) schrijf(c, maak("td", tr)); } continue; }
     const el = maak(b.soort === "kop" ? `h${Math.min(6, b.niveau + 1)}` : b.soort === "sectie" ? "h2" : "p", vak); if (b.soort === "sectie") el.className = "ld-sectie";
     if (b.soort === "punt") { el.className = "ld-punt"; el.style.marginLeft = `${(b.niveau + 1) * 22}px`; } schrijf(b.stukken, el);
@@ -73,7 +86,7 @@ const LETTER = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const ontcijfer = (s) => s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(\w{2,4}));/gi, (h, x, d, n) => { if (n) return LETTER[n] ?? h; const c = x ? parseInt(x, 16) : Number(d); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ""; });
 /** Loopt door de XML: begin(naam, attr), eind(naam) en tekst(t). De namen zijn zonder voorvoegsel, attr("style-name") ook. */
 function xml(bron, { begin, eind, tekst }) {
-  for (const [, dicht, naam, rest, leeg, los] of bron.matchAll(/<!--[\s\S]*?-->|<[?!][^>]*>|<(\/?)([\w:.-]+)((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g)) {
+  for (const [, dicht, naam, rest, leeg, los] of bron.matchAll(/<!--[\s\S]*?-->|<[?!][^<>]*>|<(\/?)([\w:.-]+)((?:[^<>"']|"[^"<]*"|'[^'<]*')*?)(\/?)>|([^<]+)/g)) {
     if (los !== undefined) { tekst?.(ontcijfer(los)); continue; } if (!naam) continue;
     const kort = naam.slice(naam.indexOf(":") + 1); if (dicht) { eind?.(kort); continue; }
     begin?.(kort, (a) => { const m = new RegExp(`(?:^|\\s|:)${a}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(rest); return m ? ontcijfer(m[1] ?? m[2]) : ""; }); if (leeg) eind?.(kort);
@@ -82,18 +95,26 @@ function xml(bron, { begin, eind, tekst }) {
 const link = (h) => (/^(https?:|mailto:)/i.test(h) ? h : "");
 
 async function ingepakt(b, m) {
-  const zip = Zip.lees(b);
+  const zip = Zip.lees(b); await uitgepakt(zip, m); let over = 80e6; const gehad = new Map();
+  for (const x of m.blokken) { if (!x.pad) continue; if (!gehad.has(x.pad)) { over -= zip.delen.get(x.pad)?.grootte ?? 0; gehad.set(x.pad, over > 0 ? await zip.bytes(x.pad).catch(() => null) : null); } x.bytes = gehad.get(x.pad) ?? []; }
+}
+/** Naar welk bestand een nummer wijst (r:embed), bij Word en PowerPoint. */
+async function wijzers(zip, van) {
+  const uit = new Map(), map = van.slice(0, van.lastIndexOf("/") + 1); xml((await zip.tekst(`${map}_rels/${van.slice(map.length)}.rels`)) ?? "", { begin(n, a) { if (n === "Relationship") uit.set(a("[Ii]d"), a("Target").startsWith("/") ? a("Target").slice(1) : new URL(a("Target"), `http://x/${map}`).pathname.slice(1)); } }); return uit;
+}
+async function uitgepakt(zip, m) {
   if (zip.heeft("content.xml")) { if (/<(\w+:)?encryption-data/.test((await zip.tekst("META-INF/manifest.xml")) ?? "")) throw new Error(DICHT); return odf(await zip.tekst("content.xml"), (await zip.tekst("styles.xml")) ?? "", m); }
   const dias = [...zip.delen.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((x, y) => parseInt(x.slice(16), 10) - parseInt(y.slice(16), 10));
-  if (dias.length) { for (const [i, n] of dias.entries()) { m.erbij("sectie", `Dia ${i + 1}`); dia(await zip.tekst(n), m); if (m.vol()) return; } return; }
-  if (zip.heeft("word/document.xml")) return word(await zip.tekst("word/document.xml"), m);
+  if (dias.length) { for (const [i, n] of dias.entries()) { m.erbij("sectie", `Dia ${i + 1}`); dia(await zip.tekst(n), m, m.metBeeld ? await wijzers(zip, n) : null); if (m.vol()) return; } return; }
+  if (zip.heeft("word/document.xml")) return word(await zip.tekst("word/document.xml"), m, m.metBeeld ? await wijzers(zip, "word/document.xml") : null);
   throw new Error(KAPOT);
 }
 /** Een dia: per vorm de alinea's; een titel wordt een kop, een tabel blijft een tabel. */
-function dia(bron, m) {
+function dia(bron, m, wijst) {
   let titel = false, al = null, opmaak = {}, inT = false, rijen = null, rij = null, cel = null;
   xml(bron, {
     begin(n, a) {
+      if (n === "blip") { m.beeld(wijst?.get(a("embed"))); return; }
       if (n === "sp") titel = false; else if (n === "ph") titel = /itle$/.test(a("type")); else if (n === "tbl") rijen = []; else if (n === "tr" && rijen) rij = []; else if (n === "tc" && rij) cel = [];
       else if (n === "p") al = []; else if (n === "rPr") opmaak = { b: a("b") === "1", i: a("i") === "1", u: !["", "none"].includes(a("u")) }; else if (n === "r") opmaak = {}; else if (n === "t") inT = true; else if (n === "br") al?.push({ t: "\n" });
     },
@@ -105,11 +126,12 @@ function dia(bron, m) {
   });
 }
 /** Word met macro's (.docm): de tekst, zonder ooit iets uit te voeren. */
-function word(bron, m) {
+function word(bron, m, wijst) {
   let al = [], o = {}, inT = false, inR = false, kop = 0, rijen = null, rij = null, cel = null, diep = 0;
   const uit = (a) => !["0", "false", "none"].includes(a("val"));
   xml(bron, {
     begin(n, a) {
+      if (n === "blip") { m.beeld(wijst?.get(a("embed"))); return; }
       if (n === "p") { al = []; kop = 0; } else if (n === "pStyle") kop = Number(/^(?:heading|kop)\s?(\d)$/i.exec(a("val"))?.[1] ?? 0); else if (n === "r") { o = {}; inR = true; } else if (n === "t") inT = true; else if (n === "tab" && inR) al.push({ t: "\t" }); else if (n === "br") al.push({ t: "\n" });
       else if (inR && ["b", "i", "u"].includes(n)) o[n] = uit(a); else if (inR && n === "strike") o.s = uit(a); else if (n === "tbl" && !diep++) rijen = []; else if (n === "tr" && diep === 1) rij = []; else if (n === "tc" && diep === 1) cel = [];
     },
@@ -138,7 +160,7 @@ function odf(bron, stijlBron, m) {
   const keer = (v) => Math.max(1, Math.min(100_000, Number.parseInt(v, 10) || 1));
   xml(bron, {
     begin(n, a) {
-      if (n === "body") body = true; if (!body || m.vol()) return;
+      if (n === "body") body = true; if (!body || m.vol()) return; if (n === "image") { if (!notitie) m.beeld(a("href").replace(/^\.\//, "")); return; }
       if (n === "h" || n === "p") { erin(a); alineas.push({ stukken: [], kop: n === "h" ? Math.min(6, keer(a("outline-level"))) : titel ? 2 : 0 }); } else if (n === "span") erin(a); else if (n === "a") href = link(a("href"));
       else if (n === "s") erbij(" ".repeat(Math.min(100, keer(a("(?:text:)?c"))))); else if (n === "tab") erbij("\t"); else if (n === "line-break") erbij("\n"); else if (n === "note" || n === "annotation") notitie++; else if (n === "list") lijst++;
       else if (n === "spreadsheet") blad = true; else if (n === "presentation") vertoning = true; else if (n === "page" && vertoning) m.erbij("sectie", a("(?:draw:)?name") || "Dia"); else if (n === "frame") titel = a("class") === "title";
@@ -203,8 +225,8 @@ class Oud {
     }
     if (items[0]?.soort !== 5) throw new Error(KAPOT);
     const mini = this.keten(v.getInt32(0x3c, true)), mv = new DataView(mini.buffer); this.minifat = Int32Array.from({ length: mini.length >> 2 }, (_, k) => mv.getInt32(k * 4, true)); this.mini = this.keten(items[0].start);
-    const gezien = new Set(), rij = [items[0].kind];
-    while (rij.length) { const i = rij.pop(), it = items[i]; if (!it || gezien.has(i)) continue; gezien.add(i); if (it.soort === 2 && !this.paden.has(it.naam)) this.paden.set(it.naam, it); rij.push(it.links, it.rechts); } // alleen wat bovenin staat
+    const gezien = new Set(), rij = [[items[0].kind, ""]];
+    while (rij.length) { const [i, map] = rij.pop(), it = items[i]; if (!it || gezien.has(i)) continue; gezien.add(i); if (it.soort === 2 && !this.paden.has(map + it.naam)) this.paden.set(map + it.naam, it); else if (it.soort === 1) rij.push([it.kind, `${map}${it.naam}/`]); rij.push([it.links, map], [it.rechts, map]); }
   }
   bij(s) { return (s + 1) * this.sector; }
   keten(start, klein = false) {

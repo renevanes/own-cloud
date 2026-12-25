@@ -6,6 +6,19 @@
   var info = {};
   try { info = JSON.parse(phone.info()) || {}; } catch (e) { info = {}; }
 
+  var clouds = [];
+  try { clouds = JSON.parse(phone.clouds()) || []; } catch (e) { clouds = []; }
+
+  /** Eén van je clouds, om te openen. */
+  function cloudKnop(c) {
+    var b = document.createElement("button"), naam = document.createElement("b"), wie = document.createElement("span");
+    b.className = "choice"; naam.textContent = c.naam; wie.className = "muted";
+    wie.textContent = c.ingelogd ? c.wie || "" : "Hier moet je opnieuw inloggen";
+    b.append(naam, wie);
+    b.addEventListener("click", function () { phone.wissel(c.nr); });
+    return b;
+  }
+
   // Kluis op deze telefoon: beheer van je cloud; alleen een Dienst (nog geen cloud): toch een eigen cloud maken.
   function setup() {
     if (info.console && info.dienstOnly) {
@@ -83,12 +96,13 @@
     $(".ask").textContent = "Wat wil je doen?";
     if (!info.console) $("#setup b").textContent = "Nieuwe cloud opzetten";
     $("#haveCloud b").textContent = "Andere cloud verbinden";
-    $("#haveCloud .muted").textContent = "De app kan met één cloud tegelijk verbonden zijn.";
-    // Eerst netjes loskoppelen: anders gaan bijvoorbeeld je foto's ongemerkt naar de andere cloud.
-    $("#haveCloud").addEventListener("click", function (e) {
-      e.stopImmediatePropagation();
-      if (confirm("Deze telefoon eerst loskoppelen van " + host + "?\n\nJe cloud zelf blijft gewoon bestaan. Daarna kies je een andere.")) phone.forget();
-    });
+    // Hij komt erbij: elke cloud houdt zijn eigen inlog en keuzes, en wat van de ene is komt niet in de andere.
+    $("#haveCloud .muted").textContent = "Die komt erbij. Je wisselt met een tik op je naam bij Meer.";
+    if (clouds.length > 1) {
+      $("#backToCloud").hidden = true;
+      $("#clouds").hidden = false;
+      clouds.forEach(function (c) { $("#clouds").append(cloudKnop(c)); });
+    }
   }
 
   // ── Over Eigen Cloud ──
@@ -224,7 +238,9 @@
   $("#dienstOwn").addEventListener("click", openProvider);
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
   $("#retry").addEventListener("click", function () { phone.retry(); });
-  $("#other").addEventListener("click", function () { phone.forget(); });
+  // Met meer clouds is een andere openen genoeg; heb je er maar één, dan is dit de weg om een verkeerd adres kwijt te raken.
+  if (clouds.length > 1) $("#other").textContent = "Andere cloud openen";
+  $("#other").addEventListener("click", function () { if (clouds.length > 1) { location.href = "/start.html?#keuzes"; } else phone.forget(); });
 
   // ── Op deze telefoon: agenda, foto's en opslag (OnPhoneActivity) ──
   var onPhone = typeof phone.openOnPhone === "function";

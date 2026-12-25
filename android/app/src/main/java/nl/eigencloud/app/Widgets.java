@@ -43,7 +43,7 @@ import nl.eigencloud.core.Json;
 final class Widgets {
     private Widgets() {}
 
-    static final String VINK = "nl.eigencloud.app.WIDGET_VINK", KLOK = "nl.eigencloud.app.WIDGET_KLOK", GEZET = "nl.eigencloud.app.WIDGET_GEZET", BESLOTEN = "besloten";
+    static final String VINK = "nl.eigencloud.app.WIDGET_VINK", KLOK = "nl.eigencloud.app.WIDGET_KLOK", GEZET = "nl.eigencloud.app.WIDGET_GEZET", BESLOTEN = "besloten", CLOUD = "cloud";
     static final long BEDENKTIJD = 6_000;
     private static final String AGENDA = "widget.agenda", TAKEN = "widget.taken", VAN = "widget.van", KLAAR = "widget.klaar", UIT = "widget.uit";
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
@@ -100,7 +100,7 @@ final class Widgets {
         for (int id : ids) e.remove("besloten." + id);
         e.apply();
         if (staatEr(c)) return;
-        synchronized (STAND) { leeg(c); } // geen widget meer: ook geen gegevens
+        synchronized (STAND) { for (int nr : Clouds.alle(c)) leeg(Clouds.in(c, nr)); } // geen widget meer: ook geen gegevens
         c.getSystemService(AlarmManager.class).cancel(klok(c));
     }
 
@@ -117,7 +117,7 @@ final class Widgets {
 
     /** Op de achtergrond bijwerken; {@code na}: eerst zo lang wachten (wat je net wijzigde moet eerst in de cloud staan). */
     static void ververs(Context context, long na) {
-        Context c = context.getApplicationContext();
+        Context c = Clouds.vast(context.getApplicationContext());
         if (!staatEr(c)) return;
         POOL.execute(() -> {
             try {
@@ -139,6 +139,7 @@ final class Widgets {
             synchronized (STAND) { mijn = beurt; }
             if (api.afgemeld()) return; // begonnen vóór het uitloggen
             verstuur(c, api, mijn);
+            if (Clouds.nr(c) != Clouds.actief(c)) return; // staat niet op het beginscherm: alleen wat je er al had afgevinkt
             WidgetTekst w = tekst(c);
             Map<Long, String> kleur = new HashMap<>();
             for (Object a : Json.asList(api.getJson("/api/calendars"))) kleur.put(Json.num(a, "id").longValue(), Json.str(a, "color"));
@@ -221,6 +222,12 @@ final class Widgets {
         }
     }
 
+    /** Je opende een andere cloud: op het beginscherm staat steeds de cloud die open is. */
+    static void gewisseld(Context context) {
+        teken(context);
+        ververs(context, 0);
+    }
+
     /** Uitgelogd of losgekoppeld: niets van die cloud meer op het beginscherm. */
     static void forget(Context c) {
         synchronized (STAND) { leeg(c); Prefs.setStr(c, UIT, null); }
@@ -250,7 +257,8 @@ final class Widgets {
     private static WidgetTekst tekst(Context c) { return new WidgetTekst(System.currentTimeMillis(), TimeZone.getDefault(), DateFormat.is24HourFormat(c), Taal.van(c)); }
 
     /** Alle widgets opnieuw tekenen uit wat op de telefoon staat, en de klok zetten op het volgende moment dat er iets verandert. */
-    static void teken(Context c) {
+    static void teken(Context context) {
+        Context c = Clouds.telefoon(context); // altijd de cloud die open is
         int[] agenda = ids(c, AgendaWidget.class), taken = ids(c, TakenWidget.class);
         if (agenda.length + taken.length == 0) return;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
@@ -322,8 +330,8 @@ final class Widgets {
         r.setImageViewResource(R.id.vink, x.klaar ? R.drawable.widget_klaar : R.drawable.widget_open);
         r.setContentDescription(R.id.vink, Taal.t(c, x.klaar ? "Terugzetten" : "Klaar") + ": " + x.titel);
         if (x.klaar) r.setInt(R.id.titel, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG | Paint.ANTI_ALIAS_FLAG);
-        Intent i = new Intent(c, TakenWidget.class).setAction(VINK).setData(Uri.fromParts("taak", x.id + ":" + x.datum, null));
-        r.setOnClickPendingIntent(R.id.vink, PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Intent i = new Intent(c, TakenWidget.class).setAction(VINK).setData(Uri.fromParts("taak", x.id + ":" + x.datum, null)).putExtra(CLOUD, Clouds.nr(c));
+        r.setOnClickPendingIntent(R.id.vink, PendingIntent.getBroadcast(c, Clouds.nr(c), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         return r;
     }
 

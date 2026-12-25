@@ -19,6 +19,7 @@ import { getUser } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
+import { betaalAdres } from "./betaaladres.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
@@ -73,6 +74,8 @@ export function stukVan(r: Rij): Stuk {
   const oud = r.credit_van ? db.prepare("SELECT nummer, datum FROM facturen WHERE id = ?").get(r.credit_van) as { nummer: string; datum: string } | undefined : undefined;
   return { soort: r.soort, nummer: r.nummer, datum, vervalt: r.vervalt ?? dagErbij(datum, r.dagen), van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: regelsVan(r), ...kop, creditVan: oud ?? null, definitief: r.definitief };
 }
+/** Een definitieve factuur, voor onderdelen eromheen (src/geld/betaallink.ts). */
+export const stukBij = (me: number, id: string) => { const r = factuurVan(me, id); if (!r.definitief) throw fail(409, "Deze factuur is nog niet definitief"); return stukVan(r); };
 const pdfVan = (r: Rij) => pdfMet(stukVan(r), r.maker);
 /** Met het logo van wie hem maakte. */
 export function pdfMet(s: Stuk, maker: number) {
@@ -115,7 +118,7 @@ function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
   const herinnerd = db.prepare("SELECT dag FROM factuur_herinneringen WHERE factuur_id = ? ORDER BY dag, gemaakt").pluck().all(id) as string[];
   return { ...kort(r), herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
-    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`,
+    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s, betaalAdres(id, r.open)), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length, betaalAdres(id, r.open)) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`, betaallink: betaalAdres(id, r.open) || null,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
 

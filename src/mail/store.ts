@@ -6,7 +6,7 @@ import { gesprekVerhuist } from "../postvakken/team.js";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
-import { getUser, removeUnreferencedFiles } from "../users.js";
+import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, relData } from "../blobs.js";
 
 export type Folder = "inbox" | "sent" | "archive" | "trash" | "spam" | "drafts";
@@ -60,9 +60,9 @@ export const eigenId = (raw: Buffer, key = crypto.createHash("sha256").update(ra
 /** Bewaart een ruw RFC 822-bericht. Geeft het nieuwe id terug, of null als het al bestond. */
 export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Promise<number | null> {
   const m = await simpleParser(raw, { skipImageLinks: true });
-  let userId = opts.userId ?? 1;
+  let userId = opts.userId ?? OWNER_ID;
   if (getUser(userId)?.status === "removed") {
-    if (opts.inbound) userId = 1;
+    if (opts.inbound) userId = OWNER_ID;
     else throw Object.assign(new Error("Dit account is verwijderd"), { statusCode: 401 });
   }
 
