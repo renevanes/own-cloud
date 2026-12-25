@@ -9,7 +9,7 @@ export function createMijnWeek({ api, esc, naam, rij, venster, dlg, ga, probeer,
     const nu = dagVan(new Date()), w = await api(`/api/werk/week?van=${van}&vandaag=${nu}`), deze = van === maandag(nu), top = Math.max(480, ...w.dagen.map((d) => d.minuten)), kort = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "short" });
     const verschil = w.minuten - w.vorige, regels = [
       w.leeg.length ? rij('data-naar="uren"', w.leeg.length === 1 ? "Eén dag zonder uren" : `${w.leeg.length} dagen zonder uren`, w.leeg.map(kort).join(", "), "", "let-op") : "",
-      ...w.budget.map((p) => rij(`data-naar="klant/${p.klant}"`, esc(p.naam), p.minuten >= p.budget ? "De afgesproken uren zijn op" : "Bijna alle afgesproken uren gebruikt", `${uurTekst(p.minuten)} / ${uurTekst(p.budget)}`, "klok")),
+      ...w.budget.map((p) => rij(`data-naar="klant/${p.klant}"`, esc(p.naam), p.minuten >= p.budget ? "Afgesproken uren op" : "Uren bijna op", `${uurTekst(p.minuten)} / ${uurTekst(p.budget)}`, "klok")),
       ...w.offertes.map((o) => rij(`data-naar="offerte/${o.id}"`, `Offerte ${esc(o.nummer)}`, `${esc(naam(o.klant))}, geldig tot en met ${dagTekst(o.tot)}`, "", "tekst")),
       w.open ? rij('data-naar="facturen"', "Nog op een factuur te zetten", "", uurTekst(w.open), "bon") : "",
       w.straks.betalen ? rij('data-naar="betalen"', w.straks.betalen === 1 ? "Eén factuur te betalen" : `${w.straks.betalen} facturen te betalen`, "Binnen een week", "", "betaal") : "",

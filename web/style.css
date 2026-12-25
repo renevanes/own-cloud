@@ -1044,6 +1044,7 @@ details.fold[open] { padding-bottom: 14px; }
   .nodes-fold .tech { display: none; }
   .nodes-fold .log { max-height: 280px; }
 }
+.regel-zin { display: flex; gap: 8px; margin: 8px 0; } .regel-zin input { flex: 1; min-width: 0; } .regel-idee { padding: 12px; margin: 8px 0; border: 1px solid var(--line, var(--border)); border-radius: 12px; } .regel-idee p { margin: 0 0 8px; } .regel-idee small { color: var(--muted); }
 .regel-veld { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; }
 .label-keuze, .label-lijst { max-height: 40vh; overflow-y: auto; }
 

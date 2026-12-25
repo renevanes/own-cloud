@@ -59,6 +59,7 @@ import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
 import { seintjesRonde } from "./platform/seintjes.js";
 import { installSeintjes } from "./platform/veranderd.js";
 import { vindSleutel } from "./platform/sleutels.js";
+import { gewoonRoutes } from "./mail/gewoon.js";
 import { regelRoutes } from "./mail/regels.js";
 import { labelRoutes } from "./mail/labels.js";
 import { wegwerpRoutes } from "./mail/wegwerp.js";
@@ -246,7 +247,7 @@ export async function buildApp() {
   await app.register(async (s) => postvakRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
   await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
-  await app.register(async (s) => regelRoutes(s));
+  await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
   await app.register(async (s) => wegwerpRoutes(s));
