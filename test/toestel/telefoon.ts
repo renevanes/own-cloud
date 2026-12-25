@@ -219,9 +219,11 @@ const toPhone = (file: string, name: string) => {
   adb("push", file, `/sdcard/DCIM/Camera/${name}`);
   sh(`content call --uri content://media --method scan_file --arg /sdcard/DCIM/Camera/${name}`);
 };
-/** De back-up gaat alleen over wifi, en de emulator zit soms op zijn mobiele netwerk. Dan verbinden we de wifi opnieuw. */
+/** De back-up gaat alleen over wifi, en de emulator springt soms naar zijn mobiele netwerk. Dat zetten we uit; helpt dat niet, dan verbinden we de wifi opnieuw. */
 async function opWifi() {
-  const wacht = async () => (await info()).backup.blocker === "Wacht op wifi";
+  // Ook even zonder netwerk telt als wachten: anders gaan we door terwijl de wifi nog moet terugkomen.
+  const wacht = async () => !!(await info()).backup.blocker;
+  sh("svc data disable"); await sleep(1500);
   for (let i = 0; i < 3 && await wacht(); i++) {
     sh("svc wifi disable"); await sleep(2000); sh("svc wifi enable");
     for (let n = 0; n < 20 && await wacht(); n++) await sleep(1000);
