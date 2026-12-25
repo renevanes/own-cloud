@@ -102,6 +102,7 @@ import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
 import { purgeTrash } from "./bestanden/store.js";
+import { eindeRonde } from "./delen/einde.js";
 import { taalSchermen } from "./taal/index.js";
 import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
@@ -328,7 +329,7 @@ export async function buildApp() {
   snoozeTimer.unref(); app.addHook("onClose", async () => { clearInterval(snoozeTimer); });
   const reminderTimer = setInterval(() => { try { drainReminders(); } catch (e) { console.error("herinneringen:", (e as Error).message); } }, 10_000);
   reminderTimer.unref(); app.addHook("onClose", async () => { clearInterval(reminderTimer); });
-  const meldTimer = setInterval(() => { try { meldRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
+  const meldTimer = setInterval(() => { try { meldRonde(); eindeRonde(); } catch (e) { console.error("meldingen:", (e as Error).message); } }, 15_000);
   installSeintjes(); const seintjeTimer = setInterval(() => void seintjesRonde().catch((e) => console.error("seintjes:", (e as Error).message)), 5_000); seintjeTimer.unref(); app.addHook("onClose", async () => { clearInterval(seintjeTimer); });
   const nieuwsTimer = setInterval(() => void leesNieuwsbrieven().catch((e) => console.error("nieuwsbrieven:", (e as Error).message)), 10_000);
   nieuwsTimer.unref(); app.addHook("onClose", async () => { clearInterval(nieuwsTimer); });

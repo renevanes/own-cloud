@@ -119,5 +119,10 @@
  "Zij zien alleen wat met hen gedeeld is.{0}": "They only see what is shared with them.{0}",
  "{0} nodigde {1} uit als gast": "{0} invited {1} as a guest",
  "{0} haalde de gast {1} weg": "{0} removed the guest {1}",
- "Meekijken": "Looking along"
+ "Meekijken": "Looking along",
+ "{0} droeg de cloud over aan {1}": "{0} handed the cloud over to {1}",
+ "{0} sloeg het logboek op als lijst": "{0} saved the log as a list",
+ "Opslaan als lijst": "Save as a list",
+ "Je rol, je groepen, en wat er met je gedeeld of ingetrokken is.": "Your role, your groups, and what was shared with you or revoked.",
+ "Voor jou geregeld": "Arranged for you"
 }

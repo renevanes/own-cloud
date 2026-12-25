@@ -14,6 +14,7 @@ import { vertaalBericht } from "./taal/berichten.js";
 import { taalVoor } from "./taal/gebruiker.js";
 import { deelMetGroep, delingId, delingVan, delingenVan, groepVanRij, stopDeling, uitGroep, werkBij } from "./groepen/delen.js";
 import { groep, groepenVan, isGroepslid, ledenVan } from "./groepen/index.js";
+import { eindeMis, eindes, zetEinde } from "./delen/einde.js";
 
 export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook";
 const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken" } as const;
@@ -111,16 +112,19 @@ export function sharingRoutes(app: FastifyInstance) {
   app.get("/api/sharing", async (req) => {
     const me = uid(req), rijen = (db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(me, me) as any[]).filter((s) => s.member_id === me || !uitGroep(s.id));
     const groepen = delingenVan({ owner: me }).map((d) => ({ ...d, id: delingId(d), member_id: d.groep_id, status: "accepted" }));
+    const tot = eindes();
     return [...groepen, ...rijen].map((s: any) => ({
-      ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name, ...(s.member_id === me && uitGroep(s.id) ? { groep: groepVanRij(s.id) } : {}),
+      ...s, tot: tot.get(s.member_id === me && uitGroep(s.id) ? s.id.slice(0, s.id.lastIndexOf(":")) : s.id) ?? null, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name, ...(s.member_id === me && uitGroep(s.id) ? { groep: groepVanRij(s.id) } : {}),
       name: naam(s.kind, s.resource_id) ?? "Verwijderd",
     }));
   });
-  app.post<{ Body: { kind: SharedKind; resourceId: number; member: string; role: "read" | "write" } }>("/api/sharing", {
-    schema: { body: object({ kind: { enum: Object.keys(TABLE) }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
+  app.post<{ Body: { kind: SharedKind; resourceId: number; member: string; role: "read" | "write"; tot?: number | null } }>("/api/sharing", {
+    schema: { body: object({ kind: { enum: Object.keys(TABLE) }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] }, tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["kind", "resourceId", "member", "role"]) },
   }, async (req, reply) => {
     const b = req.body, owner = uid(req);
     if (resourceOwner(b.kind, b.resourceId) !== owner) return reply.code(403).send({ error: "Alleen de eigenaar kan dit delen" });
+    const mis = eindeMis(b.tot);
+    if (mis) return reply.code(400).send({ error: mis });
     const nodig = NODIG[b.kind];
     if (nodig && runtime.featureMissing(nodig.functie)) return reply.code(503).header("Retry-After", "30").send({ error: nodig.nog });
     if (uitGroep(b.member)) {
@@ -128,6 +132,7 @@ export function sharingRoutes(app: FastifyInstance) {
       if (!g || !isGroepslid(g.id, owner)) return reply.code(400).send({ error: "Kies een groep waar je zelf in zit" });
       const al = delingVan(delingId({ groep_id: g.id, kind: b.kind, resource_id: b.resourceId }));
       const id = deelMetGroep({ groep_id: g.id, kind: b.kind, resource_id: b.resourceId, owner_id: owner, role: b.role });
+      zetEinde(id, b.tot);
       if (!al) for (const l of ledenVan(g.id)) if (l.id !== owner) meld(l.id, "delen.uitnodiging", { titel: vertaalBericht(taalVoor(l.id), `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met de groep ${g.naam}`), vertaald: true, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
       return { ok: true, id };
     }
@@ -140,6 +145,7 @@ export function sharingRoutes(app: FastifyInstance) {
     const id = previous?.id ?? crypto.randomUUID();
     db.prepare("INSERT INTO resource_shares VALUES (?,?,?,?,?,?,'invited',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET role=excluded.role,status='invited'")
       .run(id, b.kind, b.resourceId, owner, member.id, b.role, Date.now());
+    zetEinde(id, b.tot);
     // Een gast is al uitgenodigd: hij hoeft niet per map nog eens ja te zeggen.
     if (buiten) { db.prepare("UPDATE resource_shares SET status='accepted' WHERE id=?").run(id); if (b.kind === "tasklist" && b.role === "read") uitTeam(b.resourceId, member.id); return { ok: true, id }; }
     meld(member.id, "delen.uitnodiging", { titel: vertaalBericht(taalVoor(member.id), `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met je`), vertaald: true, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
