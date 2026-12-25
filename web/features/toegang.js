@@ -68,6 +68,7 @@ export function createToegang({ api, esc, me, section }) {
       case "link-bij": return `${a} maakte een link naar ${w}`;
       case "link-weg": return `${a} trok de link naar ${w} in`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
+      case "dienst-regels": return "Je aanbieder wijzigde de regels of het pakket van deze cloud";
       case "meekijk-open": return `${a} laat iemand meekijken`;
       case "meekijk-begin": return `${a} begon met meekijken bij ${b}`;
       case "meekijk-stop": return r.wie === r.over ? `${a} stopte het meekijken` : `${a} was klaar met meekijken bij ${b}`;

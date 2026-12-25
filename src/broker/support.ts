@@ -15,6 +15,7 @@ import { taalVan } from "../taal/index.js";
 import { getBrand, publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 import { telDag } from "./werkplek/clouds.js";
+import { bewaarKent, voorCloud } from "./regels/kern.js";
 import { oordeelLink } from "./werkplek/hulp.js";
 import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode } from "./wederverkoop/kern.js";
 
@@ -412,8 +413,8 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
     if (!limits.health.ok(o.id)) return httpError(reply, 429, "Te veel meldingen; eens per minuut is genoeg");
     let h;
     try { h = sanitizeHealth(req.body); } catch (e) { return fail(reply, e); }
-    recordHealth(ctx, o, h);
+    recordHealth(ctx, o, h); bewaarKent(ctx, o.id, (req.body as any)?.kent);
     await checkHealth(ctx, o.id);
-    return { ok: true, next: 300 };
+    return { ok: true, next: 300, regels: voorCloud(ctx, o) };
   });
 }

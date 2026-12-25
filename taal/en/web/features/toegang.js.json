@@ -74,5 +74,6 @@
  "Meekijken": "Look along",
  "{0} begon met meekijken bij {1}": "{0} started looking along with {1}",
  "{0} stopte het meekijken": "{0} stopped looking along",
- "{0} was klaar met meekijken bij {1}": "{0} finished looking along with {1}"
+ "{0} was klaar met meekijken bij {1}": "{0} finished looking along with {1}",
+ "Je aanbieder wijzigde de regels of het pakket van deze cloud": "Your provider changed the rules or the plan of this cloud"
 }

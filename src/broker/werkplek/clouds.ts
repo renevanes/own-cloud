@@ -9,6 +9,7 @@ import { UserError, unsettled } from "../billing.js";
 import { compareVersions } from "../../version.js";
 import { type HealthRow } from "../support.js";
 import { teLaat } from "../gereed.js";
+import { wisGroepRegels } from "../regels/kern.js";
 import { getStaff, type StaffRow } from "../staff.js";
 import { fromCents, toCents, vatSplit } from "../invoice.js";
 
@@ -59,6 +60,7 @@ export function bewaarGroep(ctx: Ctx, naamRaw: unknown, id?: string) {
 }
 export function wisGroep(ctx: Ctx, id: string) {
   if (!ctx.db.prepare("DELETE FROM klantgroepen WHERE id = ?").run(id).changes) throw new UserError(404, "Deze groep bestaat niet");
+  wisGroepRegels(ctx.db, id);
 }
 /** Zet clouds in een groep (null = uit hun groep). Een cloud zit in hooguit één groep, zodat er later één stel regels geldt. */
 export function zetGroep(ctx: Ctx, orderIds: unknown, groepId: string | null) {

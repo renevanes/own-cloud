@@ -52,6 +52,8 @@ function keuzes(sleutel = "onderdelen"): Record<string, boolean> {
 }
 export const inPakket = (id: string) => keuzes(PAKKET)[id] !== false;
 export const alleOnderdelen = () => [...onderdelen.values()];
+/** Wat de aanbieder uit het pakket haalde (beleid/dienst.ts). */
+export const zetPakket = (p: Record<string, unknown>) => setSetting(PAKKET, JSON.stringify(Object.fromEntries(Object.entries(p).filter(([id, aan]) => /^[a-z][a-z-]{1,39}$/.test(id) && aan === false).slice(0, 100))));
 
 /** Huurt de eigenaar deze cloud bij een aanbieder? */
 const klant = () => !!getSetting("dienst_report");

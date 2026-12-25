@@ -21,7 +21,9 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
    zelf, dus ook te gebruiken zonder aanbieder. De klant kiest onderdelen en duur en geeft een code door die één keer werkt. De helper opent
    `/d/meekijken` en ziet eigen pagina's die alleen lezen. De klant krijgt een melding, ziet elke stap terug en kan meteen stoppen. Opent een
    medewerker de pagina vanuit de Dienst, dan bevestigt de Dienst wie hij is; het bewijs geeft zelf geen toegang.
-4. **Regels en pakketten**: per klantgroep regels, en per bundel welke onderdelen erbij horen.
+4. **Regels en pakketten** (`src/broker/regels`, `web-dienst/regels.js`; in de cloud `src/beleid/dienst.ts`): per instelling vrij laten, vooraf
+   invullen of vastzetten, voor alle klanten of voor één klantgroep, en per bundel welke onderdelen erbij horen. De clouds vertellen zelf welke
+   instellingen en onderdelen ze kennen; een nieuwe `registreerInstelling` of `registreerOnderdeel` staat dus vanzelf in het beheer.
 
 ## Aannames
 
@@ -40,3 +42,6 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
   foto's alleen aantallen. De kluis, wachtwoorden en sleutels zijn er nooit bij. Techniek staat vooraf aan, de rest kiest de klant zelf.
 - Een helper wijzigt niets. Hij kan een tip in tekst sturen; de klant doet het zelf.
 - De eigenaar van een cloud ziet bij Wie heeft toegang wie er meekijkt en kan het stoppen. Met de instelling `meekijken` kan een laag het verbieden.
+- Een regel voor een klantgroep gaat voor de regel voor alle klanten. Een wederverkoper stelt geen regels in.
+- Haalt een aanbieder een onderdeel uit een bundel, dan geldt dat ook voor bestaande klanten. Er gaat niets weg, en het beheer waarschuwt ervoor.
+- Neemt een cloud afscheid van zijn aanbieder, dan vervallen de regels vanzelf.
