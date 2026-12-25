@@ -40,6 +40,7 @@ export function createThuis({ api, esc, agenda, me }) {
   async function teken() {
     const mij = ++beurt, hier = st.deel;
     try {
+      if (!st.g) plusKnop.hidden = keuzeKnop.hidden = true; // pas te gebruiken als bekend is wie er in het gezin zitten
       if (!st.g || hier === "week") { const g = await haal(`/api/gezin?van=${st.van}`); if (mij !== beurt) return; st.g = g; }
       const er = !!st.g.gezin;
       for (const b of balk.children) { b.setAttribute("aria-pressed", String(b.dataset.deel === (ONDER[hier] ?? hier))); if (b.dataset.deel === "boodschappen" && st.g.boodschappen !== undefined) b.dataset.aantal = st.g.boodschappen || ""; }
