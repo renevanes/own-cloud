@@ -121,6 +121,7 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     for (let rest = newer; rest.length && !stopped; stopped = o.stop()) {
       const n = await batch(client, o, rest, (uid) => { state.lastUid = uid; }, () => o.save(state), settled);
       rest = rest.slice(n);
+      report();
     }
     while (older.length && !stopped) {
       const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false, true);

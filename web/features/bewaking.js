@@ -15,7 +15,7 @@ const duur = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)), u = Math.
 const dagNaam = (d) => new Date(`${d}T12:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 const kort = (ms) => `${new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}, ${tijd(ms)}`;
 
-export function createBewaking({ api, esc, section }) {
+export function createBewaking({ api, esc, section, houdBij }) {
   const root = section("bewaking", "Bewaking en beheer"), fold = {}, toon = { storing: PER_PAGINA, log: PER_PAGINA }, grafiek = { maat: "cpu", periode: "dag" };
   let b = null, gezond = null, wacht = 0;
   const $ = (s) => root.querySelector(s);
@@ -147,6 +147,14 @@ export function createBewaking({ api, esc, section }) {
       b = x; gezond = g; teken(melding);
     } catch (e) { if (beurt === wacht) root.innerHTML = `<h2>Bewaking en beheer</h2><p class="error">${esc(e.message)}</p>`; }
   }
+  // Een back-up of test die loopt: het scherm ziet zelf dat hij klaar is.
+  houdBij("bewaking", async (knop) => {
+    if (knop) { await laad(); return false; }
+    if (!b) return false;
+    const nu = (await api("/api/bewaking")).werk;
+    if (JSON.stringify(nu) !== JSON.stringify(b.werk)) await laad();
+    return nu.opdrachten.some((o) => o.status !== "failed");
+  });
   return { show: (name) => { if (name !== "bewaking") return; toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking en beheer</h2><p class="muted">Bezig met laden…</p>`; laad(); } };
 }
 

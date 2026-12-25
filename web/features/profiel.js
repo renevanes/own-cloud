@@ -12,7 +12,7 @@ const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { weekday: "long", d
  * Profiel: wat je belangrijk vindt aan de plek van je cloud, het advies dat daaruit volgt, en of je cloud dat zelf uitvoert. De
  * afweging zelf maakt de server (src/cluster/afweging.ts); hier staat alleen het scherm.
  */
-export function createProfiel({ api, esc, section, me }) {
+export function createProfiel({ api, esc, section, me, houdBij }) {
   const root = section("profiel", "Profiel"), fold = { open: "Advies" }, pad = "/api/cluster/profiel";
   let p = null;
 
@@ -121,7 +121,9 @@ export function createProfiel({ api, esc, section, me }) {
   }
 
   async function laad() {
-    p = await api(pad);
+    p = await api(pad); toonAlles();
+  }
+  function toonAlles() {
     if (p.enabled) return teken();
     root.innerHTML = `<h2>Profiel</h2><p class="muted">${p.beheerd ? "Je aanbieder regelt waar je cloud draait." : "Deze cloud draait op een eigen server. Daar valt niets te kiezen."}</p>`;
   }
@@ -130,6 +132,13 @@ export function createProfiel({ api, esc, section, me }) {
     if (!p) root.innerHTML = `<h2>Profiel</h2><p class="muted">Prijzen ophalen…</p>`;
     try { await laad(); } catch (e) { root.innerHTML = `<h2>Profiel</h2><p class="error">${esc(e.message)}</p>`; }
   }
+  // Terwijl je cloud servers maakt of weghaalt, zie je elke stap vanzelf. Anders alleen met de knop: prijzen veranderen niet elke minuut.
+  houdBij("profiel", async (knop) => {
+    if (!me()?.owner || !p || !knop && !FASE[p.werk?.fase]) return false;
+    const was = JSON.stringify(p), nieuw = await api(pad);
+    if (knop || JSON.stringify(nieuw) !== was) { p = nieuw; toonAlles(); }
+    return !!FASE[p.werk?.fase];
+  });
   return { show: (naam) => (naam === "profiel" ? render() : undefined) };
 }
 

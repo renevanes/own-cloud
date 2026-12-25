@@ -4,6 +4,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { tokenFrom, tokenUser } from "../auth.js";
 import { ensureLocal } from "../blobs.js";
 import { esc, html, linkPaginas, size, zegIn } from "../bestanden/linkslot.js";
 import { sendContent } from "../bestanden/routes.js";
@@ -23,9 +24,9 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { schrijf } from "../rollen/logboek.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
-import { DAG, delenVan, nabestaandenDicht, opCode, opId, stand, stop, vraagAan, type Deel, type Nabestaande } from "./index.js";
+import { DAG, OPEN_DAGEN, delenVan, nabestaandenDicht, opCode, opId, stand, stop, vraagAan, type Deel, type Nabestaande } from "./index.js";
 
-const PAD = "/d/nabestaanden", KOEKJE = "nabestaande", PER = 60;
+const PAD = "/d/nabestaanden", KOEKJE = "nabestaande", PROEF = "proef:", PER = 60;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });
 const NAAM: Record<Deel, string> = { fotos: "Foto's", bestanden: "Bestanden", contacten: "Contacten", agenda: "Agenda", notities: "Notities", mail: "Mail" };
 const MAPPEN = { inbox: "Postvak in", sent: "Verzonden", archive: "Archief" } as const;
@@ -40,9 +41,19 @@ function wieIsDit(req: FastifyRequest): Nabestaande | null {
   return a.length === b.length && crypto.timingSafeEqual(a, b) ? n : null;
 }
 
+/** Iemand bekijkt zelf vooraf wat deze nabestaande straks ziet. Het koekje zegt alleen om wie het gaat; het werkt zolang je zelf bent ingelogd. */
+function voorbeeldVan(req: FastifyRequest): Nabestaande | null {
+  const given = req.cookies[KOEKJE] ?? ""; if (!given.startsWith(PROEF)) return null;
+  const n = opId(given.slice(PROEF.length)); return n && tokenUser(tokenFrom(req)) === n.user_id ? n : null;
+}
+
 export async function nabestaandenPaginas(app: FastifyInstance) {
   linkPaginas(app);
   const stil = { logLevel: "silent" as const };
+  app.addHook("onSend", async (req, reply, payload) => {
+    const n = typeof payload === "string" && String(reply.getHeader("content-type")).startsWith("text/html") ? voorbeeldVan(req) : null, z = zegIn(reply);
+    return n ? (payload as string).replace("<body>", () => `<body><p class="voorbeeld"><span>${z(`Zo ziet ${esc(n.naam)} het straks.`)}</span><a href="${PAD}/voorbeeld">${z("Stoppen")}</a></p>`) : payload;
+  });
   app.addHook("onRequest", async (req) => { checkRateLimit(`nabestaande:${visitorKey(req.ip)}`, 6000); });
   const datum = (req: FastifyRequest, ms: number, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Date(ms).toLocaleDateString(streek(taalVan(req)), { timeZone: "Europe/Amsterdam", ...o });
   const vanWie = (n: Nabestaande) => getUser(n.user_id)!.name;
@@ -56,20 +67,20 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
   const start = (q: unknown) => Math.max(0, Math.floor(Number(q)) || 0);
   /** Alleen als de wachttijd voorbij is en dit deel is aangevinkt. Anders overal hetzelfde antwoord. */
   const mag = (req: FastifyRequest, deel: Deel) => {
-    const n = wieIsDit(req);
-    if (!n || stand(n) !== "open" || !delenVan(n).includes(deel)) throw fout(404, "Dit is er niet, of je kunt er niet meer bij. Begin opnieuw met de code van het blad.");
+    const proef = voorbeeldVan(req), n = proef ?? wieIsDit(req);
+    if (!n || !proef && stand(n) !== "open" || !delenVan(n).includes(deel)) throw fout(404, "Dit is er niet, of je kunt er niet meer bij. Begin opnieuw met de code van het blad.");
     return n;
   };
 
   const vraagCode = (reply: FastifyReply, mis = false, z = zegIn(reply)) => html(reply.code(mis ? 403 : 200), z("Voor nabestaanden"), `<h1>${z("Voor nabestaanden")}</h1><p>${z("Heb je een blad met een code gekregen van iemand die er niet meer is? Vul die code hier in.")}</p><form method="post" action="${PAD}"><label>${z("Code van het blad")}<input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>${mis ? `<p class="fout" role="alert">${z("Deze code klopt niet. Kijk of je alles goed hebt overgenomen.")}</p>` : ""}<button>${z("Verder")}</button></form>`);
 
   app.get(PAD, stil, async (req, reply) => {
-    const n = wieIsDit(req), z = zegIn(reply);
+    const proef = voorbeeldVan(req), n = proef ?? wieIsDit(req), z = zegIn(reply);
     if (!n) return vraagCode(reply);
-    const s = stand(n), naam = esc(vanWie(n));
+    const s = proef ? "open" : stand(n), naam = esc(vanWie(n));
     if (s === "rust") return html(reply, z("Voor nabestaanden"), `<h1>${z(`De gegevens van ${naam}`)}</h1><p>${z(`${naam} heeft jou gekozen om hierbij te kunnen als er iets gebeurt. We gaan eerst na of ${naam} er echt niet meer is. Dat duurt ${n.dagen} dagen.`)}</p><p>${z("Komt er in die tijd geen reactie, dan kun je hier 90 dagen alles bekijken en downloaden wat voor jou is aangevinkt.")}</p><form method="post" action="${PAD}/vraag"><label>${z("Je naam")}<input name="naam" required maxlength="80" value="${esc(n.naam)}"></label><button>${z("Toegang vragen")}</button></form>`);
     if (s === "wacht") return html(reply, z("Voor nabestaanden"), `<h1>${z("Je vraag is binnen")}</h1><p>${z(`Komt er geen reactie, dan kun je hier vanaf ${datum(req, n.vanaf!)} verder. Bewaar het blad met de code goed.`)}</p><p>${z("Heb je hulp nodig of heeft het haast? Vraag het degene die deze cloud beheert.")}</p><form method="post" action="${PAD}/terug"><button class="licht">${z("Toch niet, trek mijn vraag in")}</button></form>`);
-    if (!n.geopend && runtime.isLeader() && !nabestaandenDicht()) {
+    if (!proef && !n.geopend && runtime.isLeader() && !nabestaandenDicht()) {
       db.prepare("UPDATE nabestaanden SET geopend=? WHERE id=?").run(Date.now(), n.id);
       schrijf(n.aanvrager ?? n.naam, { soort: "nabestaande-binnen", over: n.user_id });
     }
@@ -79,8 +90,15 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
       contacten: () => tel("SELECT COUNT(*) FROM contacts WHERE user_id=?"), agenda: () => tel("SELECT COUNT(*) FROM events WHERE user_id=?"),
       notities: () => tel("SELECT COUNT(*) FROM user_notes WHERE user_id=? AND deleted_at IS NULL"), mail: () => tel("SELECT COUNT(*) FROM messages WHERE user_id=? AND folder IN ('inbox','sent','archive')"),
     };
-    return html(reply, vanWie(n), `<h1>${z(`De gegevens van ${naam}`)}</h1><p>${z("Gecondoleerd met je verlies. Neem rustig de tijd.")}</p><ul>${delenVan(n).map((d) => `<li><a href="${PAD}/${d}"><b>${z(NAAM[d])}</b></a><small>${aantal[d]().toLocaleString(streek(taalVan(req)))}</small></li>`).join("")}</ul><p class="klein">${z(`Je kunt hier terecht tot ${datum(req, n.tot!)}. Download voor die tijd wat je wilt bewaren.`)}</p>`);
+    return html(reply, vanWie(n), `<h1>${z(`De gegevens van ${naam}`)}</h1><p>${z("Gecondoleerd met je verlies. Neem rustig de tijd.")}</p><ul>${delenVan(n).map((d) => `<li><a href="${PAD}/${d}"><b>${z(NAAM[d])}</b></a><small>${aantal[d]().toLocaleString(streek(taalVan(req)))}</small></li>`).join("")}</ul><p class="klein">${z(`Je kunt hier terecht tot ${datum(req, proef ? Date.now() + OPEN_DAGEN * DAG : n.tot!)}. Download voor die tijd wat je wilt bewaren.`)}</p>`);
   });
+
+  app.get<{ Params: { id: string } }>(`${PAD}/voorbeeld/:id`, stil, async (req, reply) => {
+    const n = opId(req.params.id); if (!n || tokenUser(tokenFrom(req)) !== n.user_id) throw fout(404, "Dit is er niet, of je bent niet ingelogd.");
+    reply.setCookie(KOEKJE, PROEF + n.id, { path: PAD, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 3600 });
+    return reply.redirect(PAD, 303);
+  });
+  app.get(`${PAD}/voorbeeld`, stil, async (_req, reply) => { reply.clearCookie(KOEKJE, { path: PAD }); return reply.redirect("/#instellingen/nabestaanden", 303); });
 
   app.post<{ Body: { code?: string } }>(PAD, stil, async (req, reply) => {
     checkRateLimit(`nabestaandecode:${visitorKey(req.ip)}`, 10);

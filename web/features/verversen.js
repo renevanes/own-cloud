@@ -1,9 +1,9 @@
 import { melding } from "./melding.js";
 
-const ELKE = 10_000, EVEN = 2_000;
+const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000;
 /** Per scherm: van welke onderdelen het iets laat zien (src/stand.ts). Verandert daar iets, dan haalt het scherm het opnieuw op. */
 const SCHERMEN = {
-  vandaag: ["mail", "agenda", "taken", "notities", "fotos"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
+  vandaag: ["mail", "agenda", "taken", "notities", "fotos", "thuis"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
   taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"], werk: ["werk", "agenda", "taken", "mail"],
   deel: ["podcasts", "radio", "nieuws", "ereader", "spotify"], // de uitbreiding die open staat
 };
@@ -47,11 +47,34 @@ export function createVerversen({ api, ververs }, delen) {
     return bezig ??= (async () => { try { if (vraag) await haalStand(); await bij(); } catch { /* straks weer */ } })().finally(() => { bezig = null; });
   }
 
+  // ───────── Werk dat loopt (houdBij) ─────────
+  /** Elk scherm of venster met iets wat even duurt: `waar` zegt of je het ziet, `haal` haalt de stand op. */
+  const volgers = [], plekken = {};
+  let sectie = null;
+  function houdBij(waar, haal) {
+    const v = { waar, haal, gezien: false, vanaf: 0, loopt: false };
+    if (typeof waar === "string") { plekken[waar] = v; v.waar = () => tab === "instellingen" && sectie === waar; }
+    volgers.push(v);
+  }
+  async function haalBij(v) {
+    v.loopt = true;
+    try { v.vanaf = await v.haal(false) ? 0 : Date.now() + ELKE; } catch { /* straks weer */ } finally { v.loopt = false; }
+  }
+  function volgRonde(meteen = false) {
+    if (!zichtbaar()) return;
+    for (const v of volgers) {
+      if (!v.waar()) { v.gezien = false; continue; }
+      if (!v.gezien && !meteen) { v.gezien = true; v.vanaf = 0; continue; } // net geopend: het scherm haalde zichzelf al op
+      if (!v.loopt && (meteen || Date.now() >= v.vanaf)) void haalBij(v);
+    }
+  }
+
   async function zelf() {
     if (knoppen[0].classList.contains("draait")) return;
     knoppen.forEach((k) => k.classList.add("draait"));
     const naam = tab, klaar = new Promise((r) => setTimeout(r, 600)); // zo zie je dat er iets gebeurt
     try {
+      if (tab === "instellingen") { await plekken[sectie]?.haal(true); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
       await bezig; await haalStand();
       const wil = SCHERMEN[naam] && nu(naam);
       if (naam === "zoeken") await delen.zoeken.show(); else if (await doe(naam) !== false || await doe(naam) !== false) gezien[naam] = wil;
@@ -61,12 +84,21 @@ export function createVerversen({ api, ververs }, delen) {
   }
   knoppen.forEach((k) => (k.onclick = zelf));
 
-  setInterval(kijk, ELKE);
-  document.addEventListener("visibilitychange", () => kijk());
-  addEventListener("online", () => kijk());
+  setInterval(kijk, ELKE); setInterval(volgRonde, SNEL);
+  document.addEventListener("visibilitychange", () => { kijk(); volgRonde(true); });
+  addEventListener("online", () => { kijk(); volgRonde(true); });
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") kijk(); });
 
   return {
+    /**
+     * Voor werk dat even duurt, zoals mail ophalen. `waar` is de naam van een scherm bij Instellingen (dan staat ook de knop erbij)
+     * of een functie die zegt of je het ziet. `haal(knop)` haalt de stand op en tekent hem; geeft hij true, dan loopt er nog iets en
+     * vragen we het elke drie seconden, anders elke tien. `knop` is true als je zelf op verversen tikte. Teken nooit over een
+     * formulier heen waar iemand in typt.
+     */
+    houdBij,
+    /** Je opent een scherm bij Instellingen. */
+    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam])); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */
     open(naam) {
       const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";
@@ -81,4 +113,4 @@ export function createVerversen({ api, ververs }, delen) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createVerversen };
+export const onderdeel = { maak: createVerversen, instellingen: (d, naam) => d.sectie(naam) };

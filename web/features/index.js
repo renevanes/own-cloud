@@ -16,7 +16,7 @@ export function createFeatures(context) {
     if (klaar.has(naam)) return klaar.get(naam);
     if (bezig.has(naam)) throw new Error(`Onderdelen hebben elkaar over en weer nodig: ${[...bezig, naam].join(", ")}`);
     bezig.add(naam);
-    const deel = gevonden[naam].maak({ ...context, section }, delen);
+    const deel = gevonden[naam].maak({ ...context, section, houdBij: (...a) => delen.verversen.houdBij(...a) }, delen);
     bezig.delete(naam); klaar.set(naam, deel); return deel;
   };
   for (const naam of namen) Object.defineProperty(delen, naam, { enumerable: true, get: () => geef(naam) });
