@@ -58,8 +58,9 @@ wanbetaling, de btw en je eigen tijd.
   staan alleen als hash opgeslagen.
 - **Wat als de dienst gehackt wordt?** Dan kan een aanvaller met jouw organisatiesleutels bij Scaleway,
   Openprovider en deSEC: servers en buckets van klanten weggooien of uitzetten, DNS omleggen, domeinen
-  verhuizen, en de projectsleutels uit het pakket lezen. Hij kan de **gegevens van klanten niet lezen**:
-  die zijn versleuteld met hun hoofdsleutel. De back-ups staan met object-lock 30 dagen vast.
+  verhuizen, en de projectsleutels uit het pakket lezen. De **opslag en back-ups van klanten** kan hij niet lezen:
+  die zijn versleuteld met hun hoofdsleutel. Maar wie de accounts van de servers heeft, kan een draaiende server overnemen en
+  daar wel bij de inhoud (TRUST.md). De back-ups staan met object-lock 30 dagen vast.
   Bescherm de dienst dus goed: eigen server, alleen poort 443 open, updates, 2FA op alle accounts,
   en een aparte API-sleutel voor de dienst (niet je eigen beheerderssleutel).
 - **Mollie-webhook.** De dienst gelooft de webhook nooit: hij haalt de status altijd zelf op bij Mollie.
@@ -1190,7 +1191,8 @@ Zolang je geen eigen link hebt (Huisstijl of `BROKER_TERMS_URL`/`BROKER_PRIVACY_
   geldt mogelijk verlegging; voor consumenten elders in de EU het btw-tarief van hun land (OSS).
 - **Verwerkersovereenkomst**: je verwerkt persoonsgegevens (e-mailadres, houdergegevens, betaalgegevens via
   Mollie). Bied klanten een verwerkersovereenkomst aan (de Dienst maakt een voorbeeld, zie hierboven) en sluit er zelf een
-  met Scaleway en Openprovider (meestal via hun voorwaarden). De inhoud van de cloud kun je niet lezen; zeg dat ook zo.
+  met Scaleway en Openprovider (meestal via hun voorwaarden). Beloof niet dat je de inhoud niet *kunt* lezen: dat geldt voor de
+  opslag, de back-ups en de Kluis, niet voor een draaiende server in jouw account (TRUST.md). De voorbeeldteksten zeggen het zo.
 - **Privacyverklaring**: welke gegevens, waarom, hoe lang (bijv. houdergegevens zolang het domein loopt,
   boekhouding 7 jaar), en wie de subverwerkers zijn (Mollie, Openprovider, deSEC, Scaleway).
 - **Algemene voorwaarden**: opzegtermijn, wat er gebeurt bij wanbetaling (opschorten na X dagen),

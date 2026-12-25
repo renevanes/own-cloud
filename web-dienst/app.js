@@ -484,7 +484,7 @@ async function klant(id) {
     <dl class="facts"><dt>Laatste melding</dt><dd>${dt(h.reportedAt)}</dd><dt>Versie</dt><dd>${esc(h.version ?? "—")}</dd>
     <dt>Opslag in gebruik</dt><dd>${bytes(h.storageUsedBytes)}</dd><dt>Gebruikers</dt><dd>${h.users ?? "—"}</dd>
     <dt>Servers</dt><dd>${h.nodes.map((n) => `${esc(n.id)} (${esc(n.region)}): ${esc(n.status)}`).join("<br>") || "—"}</dd></dl>`;
-  html += `<p class="hint">Je ziet alleen techniek. Mail, agenda en foto's van de klant kan de dienst niet lezen.</p></section></div>`;
+  html += `<p class="hint">Je ziet alleen techniek. Mail, agenda en foto's van de klant staan niet in dit beheer.</p></section></div>`;
 
   if (d.costs) {
     const c = d.costs;

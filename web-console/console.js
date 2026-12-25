@@ -828,7 +828,7 @@ function aanbiederBrands(list, p) {
 function chooseAanbieder(list) {
   root.innerHTML = wizardShell("regelen", `
     <h1>Kies een aanbieder</h1>
-    <p class="lead">Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. Je gegevens blijven versleuteld met jouw sleutel; ook de aanbieder kan ze niet lezen. Je kunt later overstappen.</p>
+    <p class="lead">Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. De opslag en de back-ups zijn versleuteld met jouw sleutel. De aanbieder beheert de servers en ziet in zijn beheer alleen techniek. Je kunt later overstappen.</p>
     <div class="choices" id="alist">${list.map((a, i) => aanbiederChoice(a, i, "a")).join("")}</div>
     <form class="fields" id="cf" style="margin-top:22px"><label>Heb je een uitnodigingscode?<div class="paste"><input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="bijv. ABCD-1234"><button class="btn">Gebruiken</button></div></label><p class="msg"></p></form>
     <p class="advanced"><button class="link" id="zelfKiezen">Zelf regelen, zonder aanbieder</button></p>`);

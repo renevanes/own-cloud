@@ -165,7 +165,6 @@
  "vanaf {0} per maand": "from {0} a month",
  "nu niet bereikbaar": "cannot be reached now",
  "Kies een aanbieder": "Choose a provider",
- "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. Je gegevens blijven versleuteld met jouw sleutel; ook de aanbieder kan ze niet lezen. Je kunt later overstappen.": "A provider arranges your servers, storage, address and mail, for a fixed amount a month. Your data stays encrypted with your key; the provider cannot read it either. You can switch later.",
  "Heb je een uitnodigingscode?": "Do you have an invitation code?",
  "bijv. ABCD-1234": "e.g. ABCD-1234",
  "Zelf regelen, zonder aanbieder": "Arrange it yourself, without a provider",
@@ -921,5 +920,6 @@
  "Je krijgt binnen {0} werkdagen antwoord.": "You will get a reply within {0} working days.",
  "{0} helpt je.{1}{2}": "{0} helps you.{1}{2}",
  "Zonder {0}": "Without {0}",
- "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}"
+ "{0} — {1} per maand{2}{3}": "{0} — {1} per month{2}{3}",
+ "Een aanbieder regelt je servers, opslag, adres en mail, voor een vast bedrag per maand. De opslag en de back-ups zijn versleuteld met jouw sleutel. De aanbieder beheert de servers en ziet in zijn beheer alleen techniek. Je kunt later overstappen.": "A provider takes care of your servers, storage, address and mail, for a fixed amount per month. The storage and backups are encrypted with your key. The provider manages the servers and only sees technical details in its admin. You can switch later."
 }
