@@ -215,7 +215,7 @@ function switchTab(target) {
     const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts.load, nodes: initNodes, instellingen: initSettings })).get(tab);
     if (typeof eerste === "function") eerste();
   }
-  features.verversen.open(tab);
+  features.verversen.open(tab); features.cijfers.open(tab, sub);
   if (tab === "instellingen") showSettings(sub || "meer");
   features.bovenbalk.open(tab); features.menu.tandwiel(tab);
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
