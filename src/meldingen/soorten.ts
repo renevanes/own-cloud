@@ -54,6 +54,7 @@ registreerSoort({ id: "agenda.dag", onderdeel: "agenda", naam: "Overzicht van je
 registreerSoort({ id: "taken.herinnering", onderdeel: "taken", naam: "Herinnering aan een taak", uitleg: "Op het moment dat je bij de taak koos.", standaard: { belang: "dringend", altijd: true } });
 registreerSoort({ id: "fotos.toen", onderdeel: "fotos", naam: "Op deze dag", uitleg: "Foto's die je in een eerder jaar op deze dag maakte.", opties: ["tijd"], standaard: { telefoon: false, computer: false, lijst: false, belang: "stil", tijd: "10:00" } });
 registreerSoort({ id: "delen.uitnodiging", onderdeel: "delen", naam: "Iemand deelt iets met je", uitleg: "Een agenda, album, map, bestand, takenlijst of notitie." });
+registreerSoort({ id: "delen.groep", onderdeel: "delen", naam: "Je zit in een nieuwe groep", uitleg: "Iemand zette je in een groep, zoals je gezin of je team." });
 registreerSoort({ id: "delen.antwoord", onderdeel: "delen", naam: "Antwoord op wat jij deelt", uitleg: "Iemand neemt je uitnodiging aan of slaat hem af.", standaard: { belang: "stil" } });
 registreerSoort({ id: "delen.ingetrokken", onderdeel: "delen", naam: "De eigenaar stopte iets wat jij deelt", uitleg: "Een link of iets wat je met een ander deelde." });
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" } });

@@ -14,14 +14,15 @@ import { db } from "../db.js";
  * req.personId blijft de mens. Alle andere onderdelen (agenda, foto's, bestanden, beheer) zien altijd de mens.
  */
 export const POSTVAKKEN_FEATURE = "postvakken-v1";
-export type PostvakSoort = "adres" | "kopie";
+/** "groep" = een groep zonder adres (src/groepen): die heeft geen mail en staat niet tussen de postvakken. */
+export type PostvakSoort = "adres" | "kopie" | "groep";
 export interface Postvak { id: number; kind: PostvakSoort; address: string | null; name: string; localpart: string | null }
 
 const SELECT = "SELECT p.user_id AS id, p.kind, p.address, u.name, u.localpart FROM postvakken p JOIN users u ON u.id = p.user_id";
 export const postvak = (id: number) => db.prepare(`${SELECT} WHERE p.user_id = ?`).get(id) as Postvak | undefined;
-export const allePostvakken = () => db.prepare(`${SELECT} ORDER BY p.kind, u.name COLLATE NOCASE, p.user_id`).all() as Postvak[];
+export const allePostvakken = () => db.prepare(`${SELECT} WHERE p.kind != 'groep' ORDER BY p.kind, u.name COLLATE NOCASE, p.user_id`).all() as Postvak[];
 export const postvakkenVan = (person: number) =>
-  db.prepare(`${SELECT} JOIN postvak_leden l ON l.postvak_id = p.user_id WHERE l.user_id = ? ORDER BY p.kind, u.name COLLATE NOCASE, p.user_id`).all(person) as Postvak[];
+  db.prepare(`${SELECT} JOIN postvak_leden l ON l.postvak_id = p.user_id WHERE l.user_id = ? AND p.kind != 'groep' ORDER BY p.kind, u.name COLLATE NOCASE, p.user_id`).all(person) as Postvak[];
 export const isLid = (postvakId: number, person: number) => !!db.prepare("SELECT 1 FROM postvak_leden l JOIN postvakken p ON p.user_id = l.postvak_id WHERE l.postvak_id = ? AND l.user_id = ?").get(postvakId, person);
 /** Het eigen postvak eerst, dan de extra postvakken waar deze persoon in mag. */
 export const mijnPostvakken = (person: number) => [person, ...postvakkenVan(person).map((p) => p.id)];

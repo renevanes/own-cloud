@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { uid } from "../auth.js";
+import { groep } from "../groepen/index.js";
 import { getUser } from "../users.js";
 import { lijstLeden } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
@@ -38,8 +39,8 @@ const eis = () => { const why = teamBlocked(); if (why) throw fail(503, why); };
 const naam = (id: number) => getUser(id)?.name || "Iemand";
 const teamVan = (id: number) => db.prepare("SELECT * FROM taak_team WHERE task_id = ?").get(id) as Team | undefined;
 
-/** Wie een taak in deze lijst kan doen: de eigenaar en wie erin mag schrijven. */
-export const mensenIn = (lijst: number | null, eigenaar: number) => [eigenaar, ...lijstLeden(lijst)];
+/** Wie een taak in deze lijst kan doen: de eigenaar en wie erin mag schrijven. Bij de lijst van een groep alleen de leden. */
+export const mensenIn = (lijst: number | null, eigenaar: number) => [...(groep(eigenaar) ? [] : [eigenaar]), ...lijstLeden(lijst)];
 
 /** Wat een scherm erbij wil weten, voor een hele bladzijde taken tegelijk. */
 export function metTeam<T extends { id: number }>(rijen: T[]) {
