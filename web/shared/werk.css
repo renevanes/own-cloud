@@ -40,6 +40,7 @@
 #inkoopForm { display: grid; gap: 12px; max-width: 560px; } #inkoopForm > * { margin: 0; } #inkoopForm details > label, #inkoopForm details > .row { margin-top: 10px; } #inkoopForm summary { padding: 6px 0; cursor: pointer; }
 .inkoop-kijk { width: 100%; justify-content: flex-start; } .inkoop-kijk .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 400; }
 .inkoop-let { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--sunk); font-size: 14px; } .inkoop-let svg { flex: none; width: 18px; height: 18px; } .inkoop-let.erg { background: color-mix(in srgb, var(--danger) 12%, var(--panel)); } .inkoop-let.erg svg { color: var(--danger); }
-.inkoop-naast { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; gap: 24px; } .inkoop-naast iframe { width: 100%; height: calc(100vh - 190px); min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.inkoop-naast { display: grid; grid-template-columns: minmax(300px, 1fr) 1.4fr; gap: 24px; align-items: start; } .inkoop-naast iframe { width: 100%; height: calc(100vh - 190px); min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+#tab-werk > :has(.inkoop-naast) { max-width: 1200px; }
 .werk-kant { max-width: 420px; } #tab-werk .note svg { width: 16px; height: 16px; vertical-align: -3px; }
 #werkDlg a.file-row { display: flex; align-items: center; color: var(--text); text-decoration: none; }
