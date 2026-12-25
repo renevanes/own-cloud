@@ -35,26 +35,41 @@ export function veiligAdres(adres: string, basis?: URL): URL {
   return u;
 }
 
-export interface Antwoord { status: number; type: string; tekst: string }
-export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number } = {}): Promise<Antwoord> {
-  let u = veiligAdres(adres); const signaal = AbortSignal.timeout(o.tijd ?? 30_000);
-  try {
-    for (let keer = 0; ; keer++) {
-      const r = await undiciFetch(u, { method: o.formulier === undefined ? "GET" : "POST", body: o.formulier, redirect: "manual", signal: signaal, dispatcher: agent,
-        headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }) } });
-      const naar = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
-      if (naar) {
-        await r.body?.cancel();
-        if (keer >= (o.doorverwijzen ?? 5)) throw mis("Dit adres stuurt steeds door naar een ander adres");
-        u = veiligAdres(naar, u); continue;
-      }
-      const max = o.max ?? 10 * 1024 ** 2, stukken: Uint8Array[] = []; let n = 0;
-      if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max) throw mis("Dit is te groot om op te halen"); stukken.push(s); }
-      return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: Buffer.concat(stukken).toString("utf8") };
-    }
-  } catch (e) {
-    if ((e as { statusCode?: number }).statusCode) throw e;
-    const code = ((e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code) as string | undefined;
-    throw mis(code === "EPRIVATE" ? "Dit adres is niet via internet te bereiken" : code === "ENOTFOUND" ? "Dit adres bestaat niet" : (e as Error).name === "TimeoutError" ? "Dit adres antwoordt niet op tijd" : "Dit adres is nu niet te bereiken");
+type Ruw = Awaited<ReturnType<typeof undiciFetch>>;
+interface Vraag { accept?: string; tijd?: number; formulier?: string; doorverwijzen?: number; koppen?: Record<string, string> }
+/** De fout in gewone taal, voor wie het adres invulde. */
+function inGewoneTaal(e: unknown): Error {
+  if ((e as { statusCode?: number }).statusCode) return e as Error;
+  const code = ((e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code) as string | undefined;
+  return mis(code === "EPRIVATE" ? "Dit adres is niet via internet te bereiken" : code === "ENOTFOUND" ? "Dit adres bestaat niet" : (e as Error).name === "TimeoutError" ? "Dit adres antwoordt niet op tijd" : "Dit adres is nu niet te bereiken");
+}
+/** Volgt doorverwijzingen en controleert elk adres opnieuw. `u` is het adres waar het antwoord echt vandaan kwam. */
+async function volg(adres: string, o: Vraag, signaal: AbortSignal): Promise<{ r: Ruw; u: URL }> {
+  let u = veiligAdres(adres);
+  for (let keer = 0; ; keer++) {
+    const r = await undiciFetch(u, { method: o.formulier === undefined ? "GET" : "POST", body: o.formulier, redirect: "manual", signal: signaal, dispatcher: agent,
+      headers: { "User-Agent": "EigenCloud", ...(o.accept ? { Accept: o.accept } : {}), ...(o.formulier === undefined ? {} : { "Content-Type": "application/x-www-form-urlencoded" }), ...o.koppen } });
+    const naar = r.status >= 300 && r.status < 400 && r.status !== 304 ? r.headers.get("location") : null;
+    if (!naar) return { r, u };
+    await r.body?.cancel();
+    if (keer >= (o.doorverwijzen ?? 5)) throw mis("Dit adres stuurt steeds door naar een ander adres");
+    u = veiligAdres(naar, u);
   }
+}
+
+export interface Antwoord { status: number; type: string; tekst: string; data: Buffer; adres: string; etag: string }
+export async function haalOp(adres: string, o: Vraag & { max?: number } = {}): Promise<Antwoord> {
+  try {
+    const { r, u } = await volg(adres, o, AbortSignal.timeout(o.tijd ?? 30_000));
+    const max = o.max ?? 10 * 1024 ** 2, stukken: Uint8Array[] = []; let n = 0;
+    if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max) throw mis("Dit is te groot om op te halen"); stukken.push(s); }
+    const data = Buffer.concat(stukken);
+    return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: data.toString("utf8"), data, adres: u.href, etag: r.headers.get("etag") ?? "" };
+  } catch (e) { throw inGewoneTaal(e); }
+}
+/** Iets groots of eindeloos (geluid) dat je zelf uitleest. Stop met `stop`; `tijd` geldt alleen tot het antwoord begint. */
+export async function haalStroom(adres: string, o: Vraag & { stop: AbortSignal }): Promise<Ruw> {
+  const begin = new AbortController(), klok = setTimeout(() => begin.abort(new DOMException("te laat", "TimeoutError")), o.tijd ?? 20_000);
+  try { return (await volg(adres, { doorverwijzen: 10, ...o }, AbortSignal.any([o.stop, begin.signal]))).r; }
+  catch (e) { throw inGewoneTaal(e); } finally { clearTimeout(klok); }
 }

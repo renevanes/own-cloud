@@ -50,6 +50,8 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
+  podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",

@@ -1,0 +1,10 @@
+import type { FastifyInstance } from "fastify";
+import { podcastRonde, podcastRoutes } from "./podcasts.js";
+
+/** Sluit het pakket Luisteren en lezen aan op de server: de routes, en de rondes die bijhouden wat er nieuw is. */
+export async function luisteren(app: FastifyInstance) {
+  await app.register(async (s) => podcastRoutes(s));
+  const rondes = { podcasts: podcastRonde };
+  const timers = Object.entries(rondes).map(([naam, ronde]) => setInterval(() => void ronde().catch((e) => console.error(`${naam}:`, (e as Error).message)), 60_000).unref());
+  app.addHook("onClose", async () => timers.forEach(clearInterval));
+}

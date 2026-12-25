@@ -106,6 +106,7 @@ app.post("/__test/bewaking", async () => {
   b.bewakingBron.herstart = () => { herstarts++; };
   return { ok: true };
 });
+await (await import("./luisteren.js")).luisterProef(app);
 app.get("/__test/herstarts", async () => ({ herstarts }));
 await app.listen({ port: 4137, host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };

@@ -27,10 +27,11 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
+  ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["meldingen", "'meldingen'", EIGENAAR],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
+const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "podcasts"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note" };
 

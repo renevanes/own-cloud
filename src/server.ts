@@ -91,6 +91,7 @@ import { drainDocumenten } from "./documenttekst.js";
 import { kijker, wijzers } from "./wegwijzer/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
+import { luisteren } from "./luisteren/index.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -175,7 +176,7 @@ export async function buildApp() {
     // De kluis is een eigen pagina met een strengere regel: niets van buiten, en niet in een ander scherm te tonen.
     if (req.url.startsWith("/kluis/")) reply.header("Content-Security-Policy", KLUIS_CSP).header("X-Frame-Options", "DENY").header("Cross-Origin-Opener-Policy", "same-origin").header("Cache-Control", "no-cache");
     // Een bestand van de gebruiker zelf krijgt een strengere regel mee (src/bestanden/routes.ts).
-    if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
+    if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; media-src 'self' blob: https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
     if (req.url.startsWith("/api/") || req.url.startsWith("/ical/")) reply.header("Cache-Control", "no-store");
     if (req.url.startsWith("/api/")) reply.header("X-Eigen-Api-Version", "1");
     return payload;
@@ -249,6 +250,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
+  await luisteren(app);
   await app.register(async (s) => kluisRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);

@@ -94,6 +94,12 @@ public final class MainActivity extends Scherm {
     }
 
     @Override
+    protected void onDestroy() {
+        Speler.stop(this);
+        super.onDestroy();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
@@ -517,6 +523,15 @@ public final class MainActivity extends Scherm {
         public void widget(String soort) {
             if (!trusted()) return;
             main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+        }
+
+        /** Wat er speelt (web/shared/speler.js), als json; {} = niets meer. */
+        @JavascriptInterface
+        public void speler(String json) {
+            if (!trusted() || json == null || json.length() > 20_000) return;
+            Object s;
+            try { s = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (s instanceof Map) main.post(() -> Speler.stand(getApplicationContext(), Json.asMap(s), MainActivity.this::event));
         }
 
         /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */
