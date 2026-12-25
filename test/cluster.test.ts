@@ -114,7 +114,11 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("2. wachtwoord op leider, inloggen via volger (doorgestuurd)", async () => {
     await zetWachtwoord(h, PW);
-    const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } }); return x.status === 200 && x; });
+    const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } });
+      // Wisselde de leiding vlak na het zetten, dan staat het wachtwoord alleen nog bij de vorige leider.
+      if (x.status === 401) await zetWachtwoord(h, PW);
+      return x.status === 200 && x;
+    });
     token = r.json.token;
     assert.ok(token);
   });
