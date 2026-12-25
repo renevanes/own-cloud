@@ -14,5 +14,6 @@
  "Een concept klaarzetten; jij verstuurt het zelf": "Prepare a draft; you send it yourself",
  "Je een melding sturen": "Send you a notification",
  "Je servers worden nog bijgewerkt. Sleutels maken kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can create keys once all data servers run the newest version.",
- "Sleutels": "Keys"
+ "Sleutels": "Keys",
+ "Een seintje krijgen als er iets verandert waar het bij mag": "Get a signal when something it may use changes"
 }

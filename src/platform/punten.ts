@@ -11,7 +11,9 @@ import type { FastifyRequest } from "fastify";
 import { meld } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser } from "../users.js";
-import type { Recht, Sleutel } from "./sleutels.js";
+import { een, maakSeintje, seintjesVan, toon, verwijder } from "./seintjes.js";
+import { SOORTEN } from "./veranderd.js";
+import { magDit, type Recht, type Sleutel } from "./sleutels.js";
 import type { Veld, Velden } from "./velden.js";
 
 export type Obj = Record<string, any>;
@@ -96,6 +98,8 @@ const MAPPEN = Object.fromEntries(["inbox", "sent", "archive", "drafts", "spam",
 const CONCEPT: Velden = {
   to: { in: "to", type: "list", uitleg: "Recipients", max: 100 }, cc: { in: "cc", type: "list", uitleg: "Copy recipients", max: 100 }, subject: tekst("subject", "Subject", { max: 10_000 }), text: tekst("text", "Body as plain text", { max: 2_000_000 }),
 };
+
+const WEBHOOK: Velden = { id: tekst("id", "Identifier"), url: tekst("adres", "Where it goes"), events: { in: "soorten", type: "list", uitleg: "Which events" }, active: ja("aan", "False after days without a good answer"), last_error: tekst("fout", "Last problem", { leeg: true }) };
 
 // ───────── Wat er kan ─────────
 
@@ -194,6 +198,20 @@ export const PUNTEN: Punt[] = [
   { methode: "GET", pad: "/attachments/{id}", groep: "Mail", recht: "mail:read", titel: "Download an attachment", bestand: (id) => `/api/mail/attachments/${id}` },
   { methode: "POST", pad: "/drafts", groep: "Mail", recht: "mail:draft", titel: "Prepare a draft", uitleg: "The draft waits in the cloud; only the person can send it. There is no way to send mail with a key.", body: CONCEPT, uit: { id: tekst("id", "Identifier") },
     doe: (v) => v.binnen("PUT", `/api/mail/drafts/${crypto.randomUUID()}`, v.body) },
+
+  { methode: "GET", pad: "/webhooks", groep: "Webhooks", recht: "webhooks:write", titel: "List the webhooks of this key", uit: WEBHOOK, lijst: true, async doe(v) { return { items: seintjesVan(v.userId, v.sleutel.id).map(toon) }; } },
+  { methode: "POST", pad: "/webhooks", groep: "Webhooks", recht: "webhooks:write", titel: "Be told when something changes",
+    uitleg: `We send a \`ping\` first; answer with a 2xx status. After that you get \`{ "type": "task.created", "timestamp": "…", "data": { "id": 12 } }\`, signed according to Standard Webhooks with the \`secret\` you get once. The message only says what changed; fetch it with your key. An answer outside 2xx is tried again for about three days, 410 stops at once. You may only listen to parts your key can read. Events: ${Object.keys(SOORTEN).map((s) => `\`${s}\``).join(", ")}.`,
+    body: { url: tekst("adres", "https address to send to", { max: 2000, min: 1 }), events: { in: "soorten", type: "list", uitleg: "Which events", max: 50 } }, verplicht: ["url", "events"], uit: { ...WEBHOOK, secret: tekst("geheim", "Check signatures with this. Shown only now") },
+    async doe(v) {
+      checkRateLimit(`seintjes:${v.userId}`, 30);
+      const soorten = v.body.soorten as string[], vreemd = soorten.find((s) => !Object.hasOwn(SOORTEN, s)), mist = soorten.find((s) => !vreemd && !magDit(v.sleutel.rechten, SOORTEN[s]));
+      if (!soorten.length || vreemd) throw fout(400, `Unknown event: ${vreemd ?? ""}`);
+      if (mist) throw fout(403, `Deze sleutel mist het recht ${SOORTEN[mist]}`);
+      const { rij, geheim } = await maakSeintje(v.userId, { naam: v.sleutel.naam, adres: v.body.adres, soorten, sleutelId: v.sleutel.id });
+      return { ...toon(rij), geheim };
+    } },
+  { methode: "DELETE", pad: "/webhooks/{id}", groep: "Webhooks", recht: "webhooks:write", titel: "Stop a webhook", async doe(v) { verwijder(een(v.userId, v.id, v.sleutel.id)); } },
 
   { methode: "POST", pad: "/notifications", groep: "Notifications", recht: "notify:send", titel: "Notify the person", uitleg: "Shows up in their notifications and, if they want, on their phone and computer. At most 30 an hour.", body: { title: tekst("titel", "Title", { max: 200, min: 1 }), text: tekst("tekst", "Text", { max: 500 }) }, verplicht: ["title"], uit: { shown: ja("ok", "False when the person turned these notifications off") },
     async doe(v) {

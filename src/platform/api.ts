@@ -39,7 +39,7 @@ export function apiRoutes(app: FastifyInstance) {
     app.route<{ Params: { id: string }; Querystring: Obj; Body: Obj }>({
       method: p.methode, url,
       schema: { ...(p.query ? { querystring: schema(p.query, p.verplicht && !p.body ? p.verplicht : []) } : {}), ...(p.body ? { body: schema(p.body, p.verplicht) } : {}),
-        ...(p.pad.includes("{id}") ? { params: { type: "object", properties: { id: { type: "string", pattern: p.groep === "Contacts" ? "^[A-Za-z0-9@._:-]{1,200}$" : "^[1-9]\\d{0,14}$" } } } } : {}) },
+        ...(p.pad.includes("{id}") ? { params: { type: "object", properties: { id: { type: "string", pattern: p.groep === "Contacts" || p.groep === "Webhooks" ? "^[A-Za-z0-9@._:-]{1,200}$" : "^[1-9]\\d{0,14}$" } } } } : {}) },
       // Vóór het lezen van de inhoud: wie geen sleutel heeft, krijgt niets gecontroleerd.
       onRequest: async (req, reply) => {
         const s = wieMetSleutel(req);

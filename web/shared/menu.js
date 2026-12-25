@@ -39,6 +39,7 @@ export const MENU = {
   verbinden: { naam: "Koppelen en uitbreiden", onder: "voorkeuren", regels: [
     { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
     { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
+    { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "wissel" },
   ] },
   bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },

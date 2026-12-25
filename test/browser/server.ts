@@ -5,6 +5,7 @@ process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
+import { lokaalVoorTests } from "../../src/veiligophalen.js";
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
 const postvak = await fakePostvak("rene@kpnmail.nl", { password: "postvak-wachtwoord" }), microsoft = await fakeMicrosoft("toegang");
 process.env.GMAIL_IMAP_HOST = "127.0.0.1"; process.env.GMAIL_IMAP_PORT = "1"; // nooit naar het echte Gmail
@@ -26,6 +27,9 @@ app.post("/__test/reset", async () => {
   return { token, id };
 });
 // Een cloud waar nog geen enkele mail in staat.
+// Een ander programma op deze computer, dat elk seintje aanneemt.
+app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });
+app.post("/__test/haak", async () => ({ ok: true }));
 app.post("/__test/leeg", async () => { db.prepare("DELETE FROM messages").run(); return { ok: true }; });
 // Een uitnodiging in de inbox, over drie dagen om 10 uur.
 app.post("/__test/invite", async () => {

@@ -1,8 +1,8 @@
 import { icoon } from "/shared/iconen.js";
 
 /** De rechten per onderdeel. Bekijken zit in wijzigen, dus één keuze per onderdeel is genoeg. */
-export const DELEN = [["calendar", "Agenda", "agenda"], ["tasks", "Taken", "taken"], ["notes", "Notities", "notitie"], ["contacts", "Contacten", "contacten"], ["files", "Bestanden", "map"], ["photos", "Foto's", "foto"], ["mail", "Mail", "mail"], ["notify", "Meldingen", "bel"]];
-const KEUZES = { read: "Bekijken", write: "Bekijken en wijzigen", draft: "Concepten klaarzetten", send: "Mij een melding sturen" };
+export const DELEN = [["calendar", "Agenda", "agenda"], ["tasks", "Taken", "taken"], ["notes", "Notities", "notitie"], ["contacts", "Contacten", "contacten"], ["files", "Bestanden", "map"], ["photos", "Foto's", "foto"], ["mail", "Mail", "mail"], ["notify", "Meldingen", "bel"], ["webhooks", "Seintjes", "wissel"]];
+const KEUZES = { read: "Bekijken", write: "Bekijken en wijzigen", draft: "Concepten klaarzetten", send: "Mij een melding sturen", "webhooks:write": "Krijgen bij wijzigingen" };
 const datum = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 /** "Agenda, Mail": waar iets bij mag, kort genoeg voor een regel in een lijst. */
 export const kort = (rechten) => DELEN.filter(([id]) => rechten.some((r) => r.startsWith(`${id}:`))).map(([, naam]) => naam).join(", ");
@@ -33,7 +33,7 @@ export function createSleutels({ api, esc, section }) {
   function maak() {
     const mogelijk = data.rechten.map((r) => r.id);
     open(`${kop("Sleutel maken")}<form class="form"><label>Voor welk programma?<input name="naam" maxlength="80" required placeholder="Bijvoorbeeld: Kassa"></label>
-      <fieldset class="recht-keuze"><legend>Waar mag het bij?</legend>${DELEN.map(([id, naam]) => `<label><span class="grow">${esc(naam)}</span><select data-recht="${id}"><option value="">Nee</option>${mogelijk.filter((r) => r.startsWith(`${id}:`)).map((r) => `<option value="${r}">${esc(KEUZES[r.split(":")[1]])}</option>`).join("")}${id === "mail" ? '<option value="mail:read mail:draft">Lezen en concepten</option>' : ""}</select></label>`).join("")}</fieldset>
+      <fieldset class="recht-keuze"><legend>Waar mag het bij?</legend>${DELEN.map(([id, naam]) => `<label><span class="grow">${esc(naam)}</span><select data-recht="${id}"><option value="">Nee</option>${mogelijk.filter((r) => r.startsWith(`${id}:`)).map((r) => `<option value="${r}">${esc(KEUZES[r] ?? KEUZES[r.split(":")[1]])}</option>`).join("")}${id === "mail" ? '<option value="mail:read mail:draft">Lezen en concepten</option>' : ""}</select></label>`).join("")}</fieldset>
       <label>Hoe lang?<select name="dagen"><option value="30">Een maand</option><option value="365" selected>Een jaar</option><option value="">Tot ik hem intrek</option></select></label>
       <label>Je wachtwoord<input name="password" type="password" autocomplete="current-password" required></label>${data.tweestap ? '<label>Tweede inlogcode<input name="code" autocomplete="one-time-code" required></label>' : ""}
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Sleutel maken</button></div></form>`);

@@ -26,5 +26,7 @@
  "Gemaakt op {0}, geldig tot je hem intrekt.": "Created on {0}, valid until you revoke it.",
  "Mag dit": "May do this",
  "Deze sleutel intrekken? Het programma kan dan meteen nergens meer bij.": "Revoke this key? The program loses access right away.",
- "De sleutel is ingetrokken.": "The key has been revoked."
+ "De sleutel is ingetrokken.": "The key has been revoked.",
+ "Seintjes": "Signals",
+ "Krijgen bij wijzigingen": "Receive on changes"
 }

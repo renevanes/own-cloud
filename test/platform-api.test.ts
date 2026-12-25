@@ -173,7 +173,7 @@ test("de toegang binnen de cloud bestaat alleen tijdens het verzoek, en een nieu
 test("de beschrijving is te lezen zonder sleutel, en elk punt is hierboven geprobeerd", async () => {
   const r = await app.inject("/api/v1/openapi.json"); assert.equal(r.json().openapi, "3.1.0");
   const h = await app.inject("/api/v1"); assert.equal(h.statusCode, 200); assert.ok(!h.body.includes("<script")); for (const p of PUNTEN) assert.ok(h.body.includes(`<code>${p.pad}</code>`));
-  // Deze sturen een bestand door langs dezelfde weg als /files/{id}/content.
+  // Webhooks staan in seintjes.test.ts. Deze sturen een bestand door langs dezelfde weg als /files/{id}/content.
   const zelfdeWeg = ["GET /photos/{id}/thumbnail", "GET /photos/{id}/content", "GET /attachments/{id}"];
-  assert.deepEqual(PUNTEN.map((p) => `${p.methode} ${p.pad}`).filter((x) => !geraakt.has(x) && !zelfdeWeg.includes(x)), []);
+  assert.deepEqual(PUNTEN.map((p) => `${p.methode} ${p.pad}`).filter((x) => !geraakt.has(x) && !zelfdeWeg.includes(x) && !x.includes("/webhooks")), []);
 });

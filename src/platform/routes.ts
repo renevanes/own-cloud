@@ -8,9 +8,25 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { fout } from "./punten.js";
+import { dicht, een, maakSeintje, seintjesVan, toon, verwijder, zetAan } from "./seintjes.js";
+import { SOORTEN } from "./veranderd.js";
 import { ALLE, blocked, maakSleutel, RECHTEN, sleutelsVan, trekIn, type Recht } from "./sleutels.js";
 
 const MAX = 30;
+
+/** Seintjes die je zelf instelt, voor een programma dat geen sleutel heeft om dat te doen. */
+export function seintjeRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.addHook("preHandler", async (req) => { if (req.method !== "GET") checkRateLimit(`seintjes:${uid(req)}`, 30); });
+  app.get("/api/seintjes", async (req) => ({ reden: dicht(), soorten: Object.keys(SOORTEN), seintjes: seintjesVan(uid(req)).map(toon) }));
+  app.post<{ Body: { naam: string; adres: string; soorten: string[] } }>("/api/seintjes", {
+    schema: { body: object({ naam: { ...string(80), minLength: 1 }, adres: string(2000), soorten: { type: "array", minItems: 1, maxItems: 50, items: { enum: Object.keys(SOORTEN) } } }, ["naam", "adres", "soorten"]) },
+  }, async (req) => { const { rij, geheim } = await maakSeintje(uid(req), req.body); return { ...toon(rij), geheim }; });
+  app.patch<{ Params: { id: string }; Body: { aan: boolean } }>("/api/seintjes/:id", { schema: { body: object({ aan: { type: "boolean" } }, ["aan"]) } }, async (req) => {
+    await zetAan(een(uid(req), req.params.id), req.body.aan); return toon(een(uid(req), req.params.id));
+  });
+  app.delete<{ Params: { id: string } }>("/api/seintjes/:id", async (req) => { verwijder(een(uid(req), req.params.id)); return { ok: true }; });
+}
 
 /** Je eigen sleutels voor andere programma's: bekijken, maken en intrekken. */
 export function sleutelRoutes(app: FastifyInstance) {

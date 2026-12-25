@@ -23,6 +23,7 @@ export const RECHTEN = {
   "photos:read": "Je foto's bekijken en ophalen",
   "mail:read": "Je mail lezen", "mail:draft": "Een concept klaarzetten; jij verstuurt het zelf",
   "notify:send": "Je een melding sturen",
+  "webhooks:write": "Een seintje krijgen als er iets verandert waar het bij mag",
 } as const;
 export type Recht = keyof typeof RECHTEN;
 export const ALLE = Object.keys(RECHTEN) as Recht[];
