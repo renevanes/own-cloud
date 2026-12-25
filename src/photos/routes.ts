@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile } from "./store.js";
 import { ensureLocal } from "../blobs.js";
-import { accessiblePhoto, resourceAccess, withSharing } from "../sharing.js";
+import { accessiblePhoto, resourceAccess, stopDelen, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
@@ -184,7 +184,7 @@ export function photoRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>("/api/albums/:id", async (req, reply) => {
     const r = db.prepare("DELETE FROM albums WHERE id = ? AND user_id = ?").run(req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
-    db.prepare("DELETE FROM resource_shares WHERE kind='album' AND resource_id=?").run(req.params.id);
+    stopDelen("album", Number(req.params.id));
     return { ok: true };
   });
 }
