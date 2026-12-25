@@ -1,0 +1,96 @@
+/**
+ * Groepen: een gezin of team met een eigen map, agenda, takenlijst, fotoalbum en postvak (src/groepen). De eigenaar van de cloud
+ * maakt ze en ziet ze allemaal; een ander ziet de groepen waar hij in zit, en kiest als beheerder wie erbij hoort.
+ */
+import { icoon } from "/shared/iconen.js";
+import { datumTijd } from "/shared/weergave.js";
+import { melding } from "./melding.js";
+
+const SOORT = { groep: "Groep", gezin: "Gezin", team: "Team" };
+const DEEL = {
+  file: ["Een map", "bestand", "Map openen", (id) => `bestanden/${id}`], calendar: ["Een agenda", "agenda", "Agenda openen", () => "agenda"],
+  tasklist: ["Een takenlijst", "taken", "Taken openen", () => "taken"], album: ["Een fotoalbum", "foto", "Foto's openen", () => "fotos"],
+};
+
+function maak({ api, esc, me, section }) {
+  const root = section("groepen", "Groepen"), dialog = document.createElement("dialog"); dialog.className = "dlg groep-dlg"; document.body.append(dialog);
+  let data = null;
+  const kop = (titel) => `<div class="row"><h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>`;
+  const fout = '<p class="error" role="alert"></p>', mensen = (n) => `${n} ${n === 1 ? "persoon" : "mensen"}`;
+  const actie = (id, beeld, naam, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(beeld)}<span class="grow">${naam}</span></button></li>`;
+  function open(html) { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); }
+  dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
+  const mislukt = (err) => { const p = dialog.querySelector(".error"); if (dialog.open && p) p.textContent = err.message; else melding(err.message); };
+
+  function neem(d) {
+    data = d; me().groepen = d.groepen.filter((g) => g.lid).map(({ id, naam, soort }) => ({ id, naam, soort }));
+    root.innerHTML = `<h2>Groepen</h2><p class="muted">Een gezin of team met een eigen map, agenda en meer. Wie erbij komt, heeft meteen alles van de groep.</p>
+      <ul class="meer-group">${d.groepen.map((g) => `<li><button type="button" class="meer-row" data-open="${g.id}">${icoon("personen")}<span class="grow">${esc(g.naam)}<small>${esc([g.soort !== "groep" && SOORT[g.soort], mensen(g.leden.length)].filter(Boolean).join(" · "))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || `<li class="muted postvak-leeg">${d.maken ? "Er is nog geen groep." : "Je zit nog niet in een groep. De eigenaar van je cloud kan er een maken."}</li>`}</ul>
+      ${d.maken ? `${d.reden ? `<p class="muted">${esc(d.reden)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${d.reden ? "disabled" : ""}>Nieuwe groep</button></div>` : ""}`;
+  }
+  root.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if ("nieuw" in b.dataset) formulier(); else if (b.dataset.open) toon(Number(b.dataset.open));
+  };
+  async function laad() { try { neem(await api("/api/groepen")); } catch (err) { root.innerHTML = `<h2>Groepen</h2><p class="error">${esc(err.message)}</p>`; } }
+
+  /** Eén groep: wie erin zit, en wat de groep samen heeft. */
+  function toon(id) {
+    const g = data.groepen.find((x) => x.id === id); if (!g) return dialog.close();
+    const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
+    open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}</p>` : ""}
+      <ul class="files-acts">${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
+      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+    dialog.querySelector("ul").onclick = (e) => {
+      const a = e.target.closest("[data-act]")?.dataset.act;
+      if (a === "wijzig") formulier(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
+    };
+  }
+
+  function formulier(g) {
+    const lid = (id) => g?.leden.find((l) => l.id === id), eigen = me().id;
+    // Wie uitgeschakeld is, staat niet bij de mensen om te kiezen, maar mag wel in de groep blijven.
+    const lijst = [...data.mensen, ...(g?.leden ?? []).filter((l) => !data.mensen.some((m) => m.id === l.id))];
+    open(`${kop(g ? "Groep wijzigen" : "Nieuwe groep")}<form><label>Naam<input name="naam" required maxlength="60" autocomplete="off" value="${esc(g?.naam ?? "")}" placeholder="Bijvoorbeeld Thuis"></label>
+      <label>Soort<select name="soort">${Object.entries(SOORT).map(([k, n]) => `<option value="${k}" ${k === (g?.soort ?? data.soort) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <fieldset class="postvak-leden"><legend>Wie erin zit</legend>${lijst.map((m) => { const nu = lid(m.id), aan = g ? !!nu : m.id === eigen; return `<div class="row"><label class="check grow"><input type="checkbox" name="lid" value="${m.id}" ${aan ? "checked" : ""}> ${esc(m.naam)}</label><label class="check" ${aan ? "" : "hidden"}><input type="checkbox" data-beheer="${m.id}" ${(g ? nu?.beheer : aan) ? "checked" : ""}> Beheerder</label></div>`; }).join("")}</fieldset>
+      <fieldset class="postvak-leden"><legend>Wat de groep samen heeft</legend>${Object.entries(DEEL).map(([k, [naam]]) => `<label class="check"><input type="checkbox" name="deel" value="${k}" ${!g || g.delen[k] ? "checked" : ""} ${g?.delen[k] ? "disabled" : ""}> ${naam}</label>`).join("")}</fieldset>
+      ${data.maken && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span></label>` : ""}
+      ${fout}<div class="row"><span class="grow"></span><button class="primary">${g ? "Opslaan" : "Maken"}</button></div></form>`);
+    const form = dialog.querySelector("form"), f = form.elements;
+    form.onchange = (e) => { if (e.target.name === "lid") form.querySelector(`[data-beheer="${e.target.value}"]`).parentElement.hidden = !e.target.checked; };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const knop = form.querySelector("button.primary"); knop.disabled = true;
+      const leden = [...form.querySelectorAll("[name=lid]:checked")].map((v) => ({ id: Number(v.value), beheer: form.querySelector(`[data-beheer="${v.value}"]`).checked }));
+      const delen = [...form.querySelectorAll("[name=deel]:checked:not(:disabled)")].map((v) => v.value), adres = f.adres?.value.trim();
+      try {
+        neem(await api(g ? `/api/groepen/${g.id}` : "/api/groepen", { method: g ? "PATCH" : "POST", body: { naam: f.naam.value, soort: f.soort.value, leden, delen, ...(adres ? { adres } : {}) } }));
+        dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
+      } catch (err) { knop.disabled = false; mislukt(err); }
+    };
+  }
+
+  function verwijder(g) {
+    open(`${kop("Groep verwijderen")}<form><p>Alles van de groep gaat weg, voor iedereen: de map, de agenda, de taken en de mail. Ieders eigen foto's blijven bewaard. Dit kun je niet terugdraaien.</p>
+      <label>Typ ter bevestiging ${esc(g.naam)}<input name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>${fout}<div class="row"><span class="grow"></span><button class="primary danger">Verwijderen</button></div></form>`);
+    dialog.querySelector("form").onsubmit = async (e) => {
+      e.preventDefault();
+      try { neem(await api(`/api/groepen/${g.id}`, { method: "DELETE", body: { confirm: e.target.elements.confirm.value } })); dialog.close(); melding("De groep is verwijderd."); } catch (err) { mislukt(err); }
+    };
+  }
+
+  async function prullenbak(g) {
+    const { items } = await api(`/api/groepen/${g.id}/prullenbak`);
+    open(`${kop("Terughalen")}${items.length ? `<ul class="files-acts kies">${items.map((f) => `<li class="deel-rij"><span class="grow"><b>${esc(f.naam)}</b><small>${esc(datumTijd(f.weg))}</small></span><button type="button" class="ghost" data-terug="${f.id}">Terugzetten</button></li>`).join("")}</ul>` : "<p>Er ligt niets in de prullenbak van deze groep.</p>"}${fout}`);
+    const ul = dialog.querySelector("ul"); if (ul) ul.onclick = async (e) => {
+      const b = e.target.closest("[data-terug]"); if (!b) return;
+      b.disabled = true;
+      try { await api(`/api/groepen/${g.id}/prullenbak/${b.dataset.terug}`, { method: "POST", body: {} }); await prullenbak(g); melding("Teruggezet."); } catch (err) { b.disabled = false; mislukt(err); }
+    };
+  }
+
+  return { show: laad };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "groepen") d.show(); } };

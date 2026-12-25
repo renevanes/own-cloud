@@ -6,6 +6,7 @@ import { runtime } from "../cluster/runtime.js";
 import { bronnen } from "../mail/kopie.js";
 import { gmailConfig } from "../gmail/sync.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, storageUsage, usersBlocked } from "../users.js";
+import { groep } from "../groepen/index.js";
 import { POSTVAKKEN_FEATURE, allePostvakken, isLid, postvak, postvakkenVan, type Postvak, type PostvakSoort } from "./toegang.js";
 
 const MAX_POSTVAKKEN = 50;
@@ -52,7 +53,7 @@ export function postvakRoutes(app: FastifyInstance) {
   function overview(me: number) {
     const mine = new Set(postvakkenVan(me).map((p) => p.id)), owner = me === OWNER_ID, self = getUser(me)!, usage = owner ? storageUsage() : null;
     const show = (p: Postvak) => ({
-      id: p.id, name: p.name, kind: p.kind, address: p.kind === "kopie" ? p.address : `${p.localpart}@${mailDomain()}`, member: mine.has(p.id),
+      id: p.id, name: p.name, kind: p.kind, address: p.kind === "kopie" ? p.address : `${p.localpart}@${mailDomain()}`, member: mine.has(p.id), groep: !!groep(p.id),
       members: (db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ? ORDER BY user_id").pluck().all(p.id) as number[]).map((id) => ({ id, name: getUser(id)?.name ?? "Onbekend" })),
       // Hoeveel er ongelezen is, gaat alleen de mensen in het postvak aan.
       ...(mine.has(p.id) ? { unread: unread(p.id), notify: !!db.prepare("SELECT notify FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").pluck().get(p.id, me) } : {}),
@@ -65,6 +66,8 @@ export function postvakRoutes(app: FastifyInstance) {
     };
   }
   const need = (id: string) => { const p = /^\d{1,15}$/.test(id) ? postvak(Number(id)) : undefined; if (!p) throw fail("Dit postvak bestaat niet meer", 404); return p; };
+  /** Wie in het postvak van een groep mag en hoe het heet, regel je bij de groep. */
+  const los = (id: string) => { const p = need(id); if (groep(p.id)) throw fail("Dit postvak hoort bij een groep. Je regelt het bij Groepen.", 409); return p; };
   const naam = (s: string) => { const n = s.replace(/[\r\n]/g, " ").trim(); if (!n) throw fail("Geef het postvak een naam"); return n; };
 
   app.get("/api/postvakken", async (req) => overview(uid(req)));
@@ -83,7 +86,7 @@ export function postvakRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string }; Body: { name?: string; members?: number[] } }>("/api/postvakken/:id", {
     preHandler: requireOwner, schema: { body: object({ name: string(60), members: list(integer(1), 200) }) },
   }, async (req) => {
-    const p = need(req.params.id), { name, members } = req.body;
+    const p = los(req.params.id), { name, members } = req.body;
     db.transaction(() => {
       if (name !== undefined) db.prepare("UPDATE users SET name = ?, updated = ? WHERE id = ?").run(naam(name), Date.now(), p.id);
       if (members) zetLeden(p.id, members);
@@ -103,7 +106,7 @@ export function postvakRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string }; Body: { confirm: string } }>("/api/postvakken/:id", {
     preHandler: requireOwner, schema: { body: object({ confirm: string(320) }, ["confirm"]) },
   }, async (req) => {
-    const p = need(req.params.id), address = (p.kind === "kopie" ? p.address ?? "" : `${p.localpart}@${mailDomain()}`).toLowerCase();
+    const p = los(req.params.id), address = (p.kind === "kopie" ? p.address ?? "" : `${p.localpart}@${mailDomain()}`).toLowerCase();
     if (req.body.confirm.trim().toLowerCase() !== address) throw fail(`Typ ter bevestiging het adres ${address}`);
     const source = bronVan(p.id);
     if (source) throw fail(`Er wordt nog mail uit ${source} naar dit postvak gekopieerd. Haal dat eerst weg bij Andere mail kopiëren of Gmail.`, 409);

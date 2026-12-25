@@ -9,6 +9,8 @@ import { integer, object } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
+import { delingId, delingenVan, uitGroep } from "../groepen/delen.js";
+import { alleGroepen, groepenVan, ledenVan } from "../groepen/index.js";
 import { stopEen } from "../sharing.js";
 import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
@@ -27,9 +29,11 @@ export function overzicht(nu = Date.now()) {
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
   ];
   return {
-    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name) })),
-    delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
-      .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
+    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
+    groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
+    delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false })),
+      ...(db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
+        .filter((s) => !uitGroep(s.id)).map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" }))],
     links, linksAan: linksOn(),
   };
 }

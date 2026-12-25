@@ -12,6 +12,7 @@ import { ingelogd, noteer } from "./security/logboek.js";
 import { strafpunt } from "./security/blokkade.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
 import { gebruik, onderdelenAan } from "./gebruik/index.js";
+import { groepenVan } from "./groepen/index.js";
 import { heeftRecht } from "./rollen/index.js";
 import { indelingVan } from "./indeling.js";
 import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
@@ -247,7 +248,7 @@ export function authRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req);
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(), groepen: groepenVan(u.id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────

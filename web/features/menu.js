@@ -34,7 +34,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   };
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
-    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
+    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, groep: () => !!me()?.groepen?.length, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */

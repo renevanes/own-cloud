@@ -129,10 +129,10 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   }
 
   async function toon(b) {
-    const beheer = data.manage, verstuurt = b.member && b.kind === "adres", prefs = metPostvak("/api/mail/prefs", b.id);
+    const beheer = data.manage && !b.groep, verstuurt = b.member && b.kind === "adres", prefs = metPostvak("/api/mail/prefs", b.id);
     const teken = verstuurt ? (await api(prefs).catch(() => null))?.signature ?? "" : "";
     dialog.innerHTML = `${kop(b.name)}<p class="muted">${esc(b.address)}</p><form>
-      ${beheer ? `<label>Naam<input name="name" required maxlength="60" autocomplete="off" value="${esc(b.name)}"></label>${wie(b.members.map((m) => m.id))}` : `<p>Samen met ${esc(b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ") || "niemand anders")}.</p>`}
+      ${beheer ? `<label>Naam<input name="name" required maxlength="60" autocomplete="off" value="${esc(b.name)}"></label>${wie(b.members.map((m) => m.id))}` : `<p>Samen met ${esc(b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ") || "niemand anders")}.</p>${b.groep ? '<p class="muted">Dit postvak is van een groep. Wie erin mag, regel je bij <a href="#instellingen/groepen" data-close>Groepen</a>.</p>' : ""}`}
       ${b.member ? `<label class="check"><input type="checkbox" name="notify" ${b.notify ? "checked" : ""}> Meldingen bij nieuwe mail</label>` : ""}
       ${verstuurt ? `<label>Handtekening<textarea name="signature" rows="2" maxlength="2000">${esc(teken)}</textarea></label>
         <details><summary>In een mailprogramma</summary><p class="muted">Voeg een account toe met ${esc(b.address)} en je eigen app-wachtwoord. Dat maak je bij Beveiliging.</p></details>` : ""}

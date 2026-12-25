@@ -1,0 +1,14 @@
+{
+  "Je servers worden nog bijgewerkt. Groepen maken kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can make groups once all data servers run the latest version.",
+  "Kies minstens één persoon voor deze groep": "Choose at least one person for this group",
+  "Geef de groep een naam": "Give the group a name",
+  "Je zit nu in de groep {0}": "You are now in the group {0}",
+  "Wat de groep deelt, staat meteen bij jou.": "What the group shares is available to you right away.",
+  "Deze groep bestaat niet meer": "This group no longer exists",
+  "Alleen wie in de groep zit kan dit": "Only people in the group can do this",
+  "Alleen een beheerder van de groep kan dit": "Only a manager of the group can do this",
+  "Je kunt hooguit {0} groepen maken": "You can make at most {0} groups",
+  "Alleen de eigenaar van de cloud geeft een groep een adres": "Only the owner of the cloud can give a group an address",
+  "Deze groep heeft al een adres": "This group already has an address",
+  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm"
+}
