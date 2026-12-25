@@ -28,6 +28,7 @@ import { usersRoutes } from "./usersRoutes.js";
 import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
 import { gebruikRoutes } from "./gebruik/index.js";
+import { uitbreidingRoutes } from "./gebruik/uitbreidingen.js";
 import { toegangRoutes } from "./rollen/toegang.js";
 import { installCloudlog } from "./rollen/logboek.js";
 import { bewakingRoutes, installBewaking } from "./bewaking.js";
@@ -205,6 +206,7 @@ export async function buildApp() {
   await app.register(async (s) => kostenRoutes(s));
   await app.register(async (s) => toegangRoutes(s));
   await app.register(async (s) => gebruikRoutes(s));
+  await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => bewakingRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
