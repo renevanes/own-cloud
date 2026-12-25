@@ -72,8 +72,7 @@ final class Taal {
         String koek = "taal=" + (auto ? "" : taal) + "; Path=/; Max-Age=" + (auto ? 0 : 31536000) + "; SameSite=Lax";
         CookieManager cm = CookieManager.getInstance();
         cm.setCookie(Assets.ORIGIN, koek);
-        String cloud = Prefs.cloudUrl(c);
-        if (cloud != null) cm.setCookie(cloud, koek);
+        for (int nr : Clouds.alle(c)) cm.setCookie(Prefs.cloudUrl(Clouds.in(c, nr)), koek);
         return true;
     }
 }

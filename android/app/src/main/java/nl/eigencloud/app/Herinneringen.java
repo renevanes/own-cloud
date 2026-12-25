@@ -26,10 +26,12 @@ import nl.eigencloud.core.Json;
 public final class Herinneringen extends BroadcastReceiver {
     private static final String LIST = "taken.herinneringen", SHOWN = "taken.getoond";
     private static final String RING = "nl.eigencloud.app.HERINNERING", DONE = "nl.eigencloud.app.TAAK_KLAAR", LATER = "nl.eigencloud.app.TAAK_LATER";
+    private static final String CLOUD = "cloud";
     private static final long HOUR = 3600_000L;
 
     /** Ophalen wat er komt, en de wekker daarop zetten. Niet op de UI-thread. */
-    static void sync(Context c, CloudApi api) throws IOException {
+    static void sync(Context context, CloudApi api) throws IOException {
+        Context c = Clouds.vast(context);
         if (aan(c)) {
             Object r = api.getOrNull("/api/meldingen/wekkers"); // met je keuzes bij Meldingen al toegepast
             Prefs.setStr(c, LIST, Json.stringify(r != null ? r : api.getJson("/api/taken/herinneringen")));
@@ -51,8 +53,12 @@ public final class Herinneringen extends BroadcastReceiver {
     /** Je agenda staat ook in de agenda-app van de telefoon, en die herinnert je al aan deze afspraak. */
     private static boolean dubbel(Context c, Object w) { return Json.truthy(Json.path(w, "eigen")) && Prefs.flag(c, Prefs.CALENDAR) && CalendarSync.permitted(c); }
 
+    /** Voor al je clouds: na herstarten van de telefoon of bijwerken van de app. */
+    static void planAlles(Context c) { for (int nr : Clouds.alle(c)) plan(Clouds.in(c, nr)); }
+
     /** Laat zien wat nu af moet gaan, haalt weg wat klaar is, en zet de wekker voor de volgende. */
-    static synchronized void plan(Context c) {
+    static synchronized void plan(Context context) {
+        Context c = Clouds.vast(context);
         boolean on = aan(c);
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
         Set<String> before = keys(c), after = new HashSet<>();
@@ -74,7 +80,7 @@ public final class Herinneringen extends BroadcastReceiver {
         Prefs.setStr(c, SHOWN, Json.stringify(new ArrayList<Object>(after)));
 
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        PendingIntent ring = PendingIntent.getBroadcast(c, 0, new Intent(c, Herinneringen.class).setAction(RING), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent ring = PendingIntent.getBroadcast(c, Clouds.nr(c), new Intent(c, Herinneringen.class).setAction(RING).putExtra(CLOUD, Clouds.nr(c)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (next == Long.MAX_VALUE) { am.cancel(ring); return; }
         // Mag de app geen precieze wekker zetten, dan kiest Android zelf een moment er vlak na.
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, ring);
@@ -82,7 +88,8 @@ public final class Herinneringen extends BroadcastReceiver {
     }
 
     /** Uitgelogd of losgekoppeld: geen taken van die cloud meer op deze telefoon. */
-    static void forget(Context c) {
+    static void forget(Context context) {
+        Context c = Clouds.vast(context);
         Prefs.setStr(c, LIST, null);
         plan(c);
     }
@@ -100,7 +107,7 @@ public final class Herinneringen extends BroadcastReceiver {
     }
 
     private static void cancel(Context c, String key) {
-        c.getSystemService(NotificationManager.class).cancel(key, Notify.ID_TASK);
+        c.getSystemService(NotificationManager.class).cancel(Clouds.merk(c) + key, Notify.ID_TASK);
         if (key.startsWith("taak:")) c.getSystemService(NotificationManager.class).cancel(key.substring(5), Notify.ID_TASK); // van voor deze versie van de app
     }
 
@@ -115,17 +122,19 @@ public final class Herinneringen extends BroadcastReceiver {
         if (text != null) b.setContentText(Taal.t(c, text)).setStyle(new Notification.BigTextStyle().bigText(Taal.t(c, text)));
         if (taak != null) b.addAction(new Notification.Action.Builder(null, Taal.t(c, "Klaar"), action(c, DONE, key)).build())
                 .addAction(new Notification.Action.Builder(null, Taal.t(c, "Over een uur"), action(c, LATER, key)).build());
-        c.getSystemService(NotificationManager.class).notify(key, Notify.ID_TASK, b.build());
+        c.getSystemService(NotificationManager.class).notify(Clouds.merk(c) + key, Notify.ID_TASK, b.build());
     }
 
     private static PendingIntent action(Context c, String what, String key) {
-        Intent i = new Intent(c, Herinneringen.class).setAction(what).setData(Uri.fromParts("taak", key, null));
-        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent i = new Intent(c, Herinneringen.class).setAction(what).setData(Uri.fromParts("taak", key, null)).putExtra(CLOUD, Clouds.nr(c));
+        return PendingIntent.getBroadcast(c, Clouds.nr(c), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        Context c = context.getApplicationContext();
+        // Zonder nummer: nog gezet door een app van voor meer clouds, dus voor de eerste.
+        Context c = Clouds.in(context, intent.getIntExtra(CLOUD, 0));
+        if (Clouds.weg(c)) return;
         String what = intent.getAction(), key = intent.getData() == null ? null : intent.getData().getSchemeSpecificPart();
         if (!DONE.equals(what) && !LATER.equals(what)) { plan(c); return; }
         if (key == null) return;

@@ -11,9 +11,9 @@ import android.content.Intent;
 public final class PushReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        Context c = context.getApplicationContext();
         String token = intent.getStringExtra("token");
-        if (token == null || !token.equals(Push.token(c)) || intent.getAction() == null) return;
+        Context c = Push.van(context.getApplicationContext(), token);
+        if (c == null || intent.getAction() == null) return;
         switch (intent.getAction()) {
             case "org.unifiedpush.android.connector.NEW_ENDPOINT": {
                 String endpoint = intent.getStringExtra("endpoint");

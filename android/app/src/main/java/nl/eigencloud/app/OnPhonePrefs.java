@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 /**
  * Instellingen van "Agenda en foto's op deze telefoon" (eigen bestand, los van {@link Prefs}, zodat de onderdelen
- * elkaar niet in de weg zitten).
+ * elkaar niet in de weg zitten). Ook hier staat wat bij een cloud hoort voor elke cloud apart.
  */
 final class OnPhonePrefs {
     private OnPhonePrefs() {}
@@ -35,28 +35,30 @@ final class OnPhonePrefs {
 
     // Uit Google Foto's halen
     static final String TK_WIFI = "takeout.wifi";
+    /** Naar welke cloud de foto's uit Google gaan: die waarin je de bestanden koos. */
+    static final String TK_CLOUD = "takeout.cloud";
 
     static SharedPreferences get(Context c) { return c.getApplicationContext().getSharedPreferences("telefoon", Context.MODE_PRIVATE); }
 
     static boolean flag(Context c, String key) {
         boolean def = key.equals(CAL_BACKUP) || key.equals(CAL_SKIP_FOLLOWED) || key.equals(TK_WIFI);
-        return get(c).getBoolean(key, def);
+        return get(c).getBoolean(Prefs.naam(c, key), def);
     }
 
-    static void setFlag(Context c, String key, boolean v) { get(c).edit().putBoolean(key, v).apply(); }
+    static void setFlag(Context c, String key, boolean v) { if (Prefs.mag(c, key)) get(c).edit().putBoolean(Prefs.naam(c, key), v).apply(); }
 
     static int integer(Context c, String key) {
         int def = key.equals(CAL_MONTHS) || key.equals(PH_MONTHS) ? 12 : key.equals(CAL_KEEP) ? 14 : key.equals(PH_MAX_GB) ? 5 : 0;
-        return get(c).getInt(key, def);
+        return get(c).getInt(Prefs.naam(c, key), def);
     }
 
-    static void setInt(Context c, String key, int v) { get(c).edit().putInt(key, v).apply(); }
+    static void setInt(Context c, String key, int v) { if (Prefs.mag(c, key)) get(c).edit().putInt(Prefs.naam(c, key), v).apply(); }
 
-    static long num(Context c, String key) { return get(c).getLong(key, 0); }
+    static long num(Context c, String key) { return get(c).getLong(Prefs.naam(c, key), 0); }
 
-    static void setNum(Context c, String key, long v) { get(c).edit().putLong(key, v).apply(); }
+    static void setNum(Context c, String key, long v) { if (Prefs.mag(c, key)) get(c).edit().putLong(Prefs.naam(c, key), v).apply(); }
 
-    static String str(Context c, String key) { return get(c).getString(key, null); }
+    static String str(Context c, String key) { return get(c).getString(Prefs.naam(c, key), null); }
 
-    static void setStr(Context c, String key, String v) { get(c).edit().putString(key, v).apply(); }
+    static void setStr(Context c, String key, String v) { if (Prefs.mag(c, key)) get(c).edit().putString(Prefs.naam(c, key), v).apply(); }
 }

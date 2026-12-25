@@ -59,7 +59,7 @@ final class CloudApi {
         this.taal = taal;
     }
 
-    /** null als er nog geen cloud gekoppeld is of je niet bent ingelogd. */
+    /** De cloud van deze Context ({@link Clouds}). null als er nog geen cloud gekoppeld is of je niet bent ingelogd. */
     static CloudApi fromApp(Context c) {
         String base = Prefs.cloudUrl(c);
         if (base == null) return null;
@@ -67,8 +67,8 @@ final class CloudApi {
         return token == null || afgemeld(token) ? null : new CloudApi(base, token, Taal.nu(c));
     }
 
-    private static volatile String afgemeld;
-    private static volatile long afgemeldOm;
+    /** Sessie → wanneer je ermee uitlogde. */
+    private static final Map<String, Long> AFGEMELD = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Je logt uit. De sessie blijft nog even geldig, tot de cloud het afmelden heeft verwerkt; wat op de achtergrond loopt mag
@@ -77,16 +77,20 @@ final class CloudApi {
      */
     static void meldAf(String base) {
         if (base == null) return;
-        afgemeldOm = System.currentTimeMillis();
-        afgemeld = sessionToken(base);
+        String token = sessionToken(base);
+        if (token != null) AFGEMELD.put(token, System.currentTimeMillis());
     }
 
     boolean afgemeld() { return afgemeld(token); }
 
-    private static boolean afgemeld(String token) { return token != null && token.equals(afgemeld) && System.currentTimeMillis() - afgemeldOm < 60_000; }
+    private static boolean afgemeld(String token) {
+        Long om = token == null ? null : AFGEMELD.get(token);
+        return om != null && System.currentTimeMillis() - om < 60_000;
+    }
 
     static String sessionToken(String base) {
         String cookies;
+        if (base == null) return null;
         try { cookies = CookieManager.getInstance().getCookie(base); } catch (RuntimeException e) { return null; }
         if (cookies == null) return null;
         for (String part : cookies.split(";")) {

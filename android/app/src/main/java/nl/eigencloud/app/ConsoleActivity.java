@@ -194,13 +194,14 @@ public final class ConsoleActivity extends Scherm {
                 openExternal(Uri.parse(url));
                 return;
             }
-            Prefs.setStr(ConsoleActivity.this, Prefs.CLOUD_URL, u);
+            Clouds.kies(ConsoleActivity.this, Clouds.erbij(ConsoleActivity.this, u));
+            android.content.Context hier = Clouds.vast(ConsoleActivity.this);
             pool.execute(() -> {
                 CloudLogin.applyPending(ConsoleActivity.this, backend);
                 String pw = backend.cloudLogin(u);
                 if (pw != null) {
-                    CloudLogin.remember(ConsoleActivity.this, u, "", pw);
-                    if (CloudApi.sessionToken(u) == null) CloudLogin.again(ConsoleActivity.this, u);
+                    CloudLogin.remember(hier, u, "", pw);
+                    if (CloudApi.sessionToken(u) == null) CloudLogin.again(hier, u);
                 }
                 main.post(() -> startActivity(new Intent(ConsoleActivity.this, MainActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.EXTRA_HASH, "#mail")));

@@ -36,44 +36,43 @@ final class ContactsSync {
     private ContactsSync() {}
 
     static final String ACCOUNT_TYPE = "nl.eigencloud.app";
-    static final String ACCOUNT_NAME = "Eigen Cloud";
 
-    static Account account() { return new Account(ACCOUNT_NAME, ACCOUNT_TYPE); }
+    /** Het account van deze cloud ({@link Clouds#rekening}). */
+    static Account account(Context c) { return new Account(Clouds.rekening(c), ACCOUNT_TYPE); }
 
     static boolean permitted(Context c) {
         return c.checkSelfPermission("android.permission.READ_CONTACTS") == PackageManager.PERMISSION_GRANTED
                 && c.checkSelfPermission("android.permission.WRITE_CONTACTS") == PackageManager.PERMISSION_GRANTED;
     }
 
-    private static Uri asSync(Uri u) {
+    private static Uri asSync(Uri u, String rekening) {
         return u.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true")
-                .appendQueryParameter(RawContacts.ACCOUNT_NAME, ACCOUNT_NAME)
+                .appendQueryParameter(RawContacts.ACCOUNT_NAME, rekening)
                 .appendQueryParameter(RawContacts.ACCOUNT_TYPE, ACCOUNT_TYPE).build();
     }
 
     /** Maakt het account (eenmalig). Synchroniseren doet de app zelf, niet Android. */
     static void ensureAccount(Context c) {
         AccountManager am = AccountManager.get(c);
-        Account a = account();
-        if (am.getAccountsByType(ACCOUNT_TYPE).length == 0) am.addAccountExplicitly(a, null, (Bundle) null);
+        Account a = account(c);
+        if (!java.util.Arrays.asList(am.getAccountsByType(ACCOUNT_TYPE)).contains(a)) am.addAccountExplicitly(a, null, (Bundle) null);
         ContentResolver.setIsSyncable(a, ContactsContract.AUTHORITY, 1);
         ContentResolver.setSyncAutomatically(a, ContactsContract.AUTHORITY, false);
     }
 
     /** Contacten van de telefoon weghalen (als je de koppeling uitzet): het account gaat weg, met zijn contacten. */
-    static void remove(Context c) {
-        AccountManager am = AccountManager.get(c);
-        for (Account a : am.getAccountsByType(ACCOUNT_TYPE)) am.removeAccountExplicitly(a);
+    static void remove(Context c, String rekening) {
+        AccountManager.get(c).removeAccountExplicitly(new Account(rekening, ACCOUNT_TYPE));
     }
 
     private static final class Local { long row; String id; long revision; boolean deleted; String name = "", email = "", phone = ""; }
 
-    private static List<Local> dirty(ContentResolver cr) {
+    private static List<Local> dirty(ContentResolver cr, String rekening) {
         List<Local> out = new ArrayList<>();
         Map<Long, Local> byRow = new HashMap<>();
-        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1, RawContacts.DELETED},
+        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI, rekening), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1, RawContacts.DELETED},
                 RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ? AND " + RawContacts.DIRTY + " = 1",
-                new String[]{ACCOUNT_TYPE, ACCOUNT_NAME}, null)) {
+                new String[]{ACCOUNT_TYPE, rekening}, null)) {
             while (cur != null && cur.moveToNext()) {
                 Local l = new Local();
                 l.row = cur.getLong(0); l.id = cur.getString(1);
@@ -102,9 +101,9 @@ final class ContactsSync {
      * Wijzigingen van de telefoon naar de cloud. Wat de cloud heeft (of beslist weigert) gaat weg op de telefoon; het ophalen
      * zet het terug zoals de cloud het heeft. Is de cloud niet bereikbaar, dan blijft alles staan voor de volgende ronde.
      */
-    private static int pushLocal(Context c, CloudApi api, ContentResolver cr) throws IOException {
+    private static int pushLocal(Context c, CloudApi api, ContentResolver cr, String rekening) throws IOException {
         String problem = null;
-        List<Local> changed = dirty(cr);
+        List<Local> changed = dirty(cr, rekening);
         for (Local l : changed) {
             try {
                 if (l.id == null) {
@@ -119,7 +118,7 @@ final class ContactsSync {
                 // Bijvoorbeeld tegelijk in de cloud gewijzigd: de cloud wint, de telefoon volgt weer.
                 if (!(l.deleted && e.status == 404)) problem = "Een wijziging op de telefoon kon niet naar je cloud: " + e.getMessage();
             }
-            cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, l.row)), null, null);
+            cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, l.row), rekening), null, null);
         }
         Prefs.setStr(c, "contacts.error", problem);
         return changed.size();
@@ -127,9 +126,11 @@ final class ContactsSync {
 
     static int run(Context c, CloudApi api) throws IOException {
         if (!Prefs.flag(c, Prefs.CONTACTS) || !permitted(c)) return -1;
+        if (Clouds.weg(c)) return -1; // intussen losgekoppeld
         ensureAccount(c);
+        String rekening = Clouds.rekening(c);
         ContentResolver cr = c.getContentResolver();
-        pushLocal(c, api, cr);
+        pushLocal(c, api, cr, rekening);
         List<Object> contacts = Json.asList(api.getJson("/api/contacts"));
         if (contacts == null) throw new IOException("Onverwacht antwoord van /api/contacts");
 
@@ -137,11 +138,11 @@ final class ContactsSync {
         Map<String, Long> have = new HashMap<>();
         Map<String, String> haveHash = new HashMap<>();
         java.util.Set<String> busy = new java.util.HashSet<>(); // net op de telefoon gewijzigd: pas de volgende ronde
-        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC2, RawContacts.DIRTY},
-                RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ?", new String[]{ACCOUNT_TYPE, ACCOUNT_NAME}, null)) {
+        try (Cursor cur = cr.query(asSync(RawContacts.CONTENT_URI, rekening), new String[]{RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC2, RawContacts.DIRTY},
+                RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ?", new String[]{ACCOUNT_TYPE, rekening}, null)) {
             while (cur != null && cur.moveToNext()) {
                 if (cur.getInt(3) == 1) { if (!cur.isNull(1)) busy.add(cur.getString(1)); continue; }
-                if (cur.isNull(1) || have.containsKey(cur.getString(1))) { cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, cur.getLong(0))), null, null); continue; }
+                if (cur.isNull(1) || have.containsKey(cur.getString(1))) { cr.delete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, cur.getLong(0)), rekening), null, null); continue; }
                 have.put(cur.getString(1), cur.getLong(0));
                 haveHash.put(cur.getString(1), cur.getString(2));
             }
@@ -159,20 +160,20 @@ final class ContactsSync {
                 String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("n", name, "e", email, "p", phone, "r", revision)))).substring(0, 16);
                 Long existing = have.remove(id);
                 if (existing != null && hash.equals(haveHash.get(id))) continue;
-                if (existing != null) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, existing))).build());
+                if (existing != null) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, existing), rekening)).build());
                 int back = batch.size();
-                batch.add(ContentProviderOperation.newInsert(asSync(RawContacts.CONTENT_URI))
-                        .withValue(RawContacts.ACCOUNT_NAME, ACCOUNT_NAME).withValue(RawContacts.ACCOUNT_TYPE, ACCOUNT_TYPE)
+                batch.add(ContentProviderOperation.newInsert(asSync(RawContacts.CONTENT_URI, rekening))
+                        .withValue(RawContacts.ACCOUNT_NAME, rekening).withValue(RawContacts.ACCOUNT_TYPE, ACCOUNT_TYPE)
                         .withValue(RawContacts.SOURCE_ID, id).withValue(RawContacts.SYNC1, revision).withValue(RawContacts.SYNC2, hash).build());
-                batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI)).withValueBackReference(Data.RAW_CONTACT_ID, back)
+                batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI, rekening)).withValueBackReference(Data.RAW_CONTACT_ID, back)
                         .withValue(Data.MIMETYPE, StructuredName.CONTENT_ITEM_TYPE).withValue(StructuredName.DISPLAY_NAME, name).build());
-                if (!email.isEmpty()) batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI)).withValueBackReference(Data.RAW_CONTACT_ID, back)
+                if (!email.isEmpty()) batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI, rekening)).withValueBackReference(Data.RAW_CONTACT_ID, back)
                         .withValue(Data.MIMETYPE, Email.CONTENT_ITEM_TYPE).withValue(Email.ADDRESS, email).withValue(Email.TYPE, Email.TYPE_OTHER).build());
-                if (!phone.isEmpty()) batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI)).withValueBackReference(Data.RAW_CONTACT_ID, back)
+                if (!phone.isEmpty()) batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI, rekening)).withValueBackReference(Data.RAW_CONTACT_ID, back)
                         .withValue(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER, phone).withValue(Phone.TYPE, Phone.TYPE_MOBILE).build());
                 if (batch.size() >= 300) { cr.applyBatch(ContactsContract.AUTHORITY, batch); batch = new ArrayList<>(); }
             }
-            for (long gone : have.values()) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, gone))).build());
+            for (long gone : have.values()) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, gone), rekening)).build());
             if (!batch.isEmpty()) cr.applyBatch(ContactsContract.AUTHORITY, batch);
         } catch (android.os.RemoteException | android.content.OperationApplicationException e) {
             throw new IOException("Contacten bijwerken op de telefoon mislukt: " + e.getMessage(), e);

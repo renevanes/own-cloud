@@ -89,7 +89,7 @@ export const MENU = {
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, laten slapen en sleutels doe je op je telefoon", icoon: "telefoon", als: ["browser"], ook: true },
   ] },
   nieuw: { naam: "Nog een cloud", onder: "mijncloud", uitleg: "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.", regels: [
-    { doe: "andere", naam: "Een andere cloud openen", sub: "Met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },
+    { doe: "andere", naam: "Een andere cloud openen", sub: "Erbij in deze app, met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },
     { doe: "starten", naam: "Zelf een cloud starten", sub: "In vier stappen, vanaf deze telefoon", icoon: "plus", als: ["app"] },
     { doe: "aanbieder", naam: "Aanbieder worden", sub: "Clouds aanbieden aan klanten", icoon: "bedrijf", als: ["app"] },
     { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },

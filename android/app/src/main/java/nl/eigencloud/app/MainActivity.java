@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -40,6 +41,8 @@ import nl.eigencloud.core.Json;
  */
 public final class MainActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
+    /** Bij welke cloud een melding hoort ({@link Clouds}). */
+    static final String EXTRA_CLOUD = "cloud";
     private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
 
     private WebView web;
@@ -61,6 +64,8 @@ public final class MainActivity extends Scherm {
     private volatile String preset;
     /** Al vanzelf naar de voorgekozen cloud gegaan: "terug" vanaf het inlogscherm toont dan de andere keuzes. */
     private volatile boolean presetTried;
+    /** Zodra de volgende pagina er staat: "terug" gaat niet meer naar de vorige cloud. */
+    private boolean vergeetTerug;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -88,8 +93,9 @@ public final class MainActivity extends Scherm {
         if (i.getStringExtra(EXTRA_HASH) != null) Goedkeuren.opnieuw();
         if (invite(i) || link(i)) return; // de huidige pagina blijft staan; de console gaat erboven open
         // Tik op het pictogram terwijl de app nog openstaat: niet opnieuw laden, anders ben je een half geschreven mail kwijt.
+        boolean gewisseld = kies(i.getIntExtra(EXTRA_CLOUD, -1));
         String cloud = Prefs.cloudUrl(this), at = web.getUrl();
-        if (i.getStringExtra(EXTRA_HASH) == null && cloud != null && at != null && isCloud(Uri.parse(at)) && CloudApi.sessionToken(cloud) != null) return;
+        if (!gewisseld && i.getStringExtra(EXTRA_HASH) == null && cloud != null && at != null && isCloud(Uri.parse(at)) && CloudApi.sessionToken(cloud) != null) return;
         open(i);
     }
 
@@ -106,7 +112,7 @@ public final class MainActivity extends Scherm {
         super.onResume();
         CookieManager.getInstance().flush();
         // Bij openen meteen bijwerken (mail, agenda, nieuwe foto's), niet pas na een kwartier.
-        if (Prefs.cloudUrl(this) != null && CloudApi.sessionToken(Prefs.cloudUrl(this)) != null) SyncJob.runNow(this);
+        for (int nr : Clouds.alle(this)) if (CloudApi.fromApp(Clouds.in(this, nr)) != null) { SyncJob.runNow(this); break; }
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
         UpdateCheck.resumed(this);
         main.removeCallbacks(vragen);
@@ -151,7 +157,16 @@ public final class MainActivity extends Scherm {
         Widgets.ververs(this, 1_000);
     }
 
+    /** Een andere cloud openen, als die nog verbonden is. Geeft true als er echt is gewisseld. */
+    private boolean kies(int nr) {
+        if (nr == Clouds.actief(this) || !Clouds.bestaat(this, nr)) return false;
+        Clouds.kies(this, nr);
+        vergeetTerug = true;
+        return true;
+    }
+
     private void open(Intent i) {
+        if (i != null) kies(i.getIntExtra(EXTRA_CLOUD, -1));
         String cloud = Prefs.cloudUrl(this);
         preset = null;
         presetTried = false;
@@ -159,10 +174,11 @@ public final class MainActivity extends Scherm {
         String hash = i != null ? i.getStringExtra(EXTRA_HASH) : null;
         String url = cloud + "/" + (hash != null && hash.startsWith("#") ? hash : "");
         if (CloudApi.sessionToken(cloud) != null) { web.loadUrl(url); return; }
+        Context hier = Clouds.vast(this);
         // Niet (meer) ingelogd: eerst zelf inloggen met het bewaarde wachtwoord, dan pas laden (geen inlogscherm).
         new Thread(() -> {
-            CloudLogin.ensure(this, cloud);
-            main.post(() -> web.loadUrl(url));
+            CloudLogin.ensure(hier, cloud);
+            main.post(() -> { if (cloud.equals(Prefs.cloudUrl(this))) web.loadUrl(url); }); // intussen gewisseld: dan niet meer
         }, "eigen-inloggen").start();
     }
 
@@ -192,7 +208,7 @@ public final class MainActivity extends Scherm {
     /**
      * Koppellink uit je eigen cloud (Instellingen, Telefoon): {@code eigencloud://verbinden?cloud=<https-adres, url-gecodeerd>}.
      * Er staat alleen een adres in, geen wachtwoord of sleutel; inloggen doe je daarna zelf. Omdat iedereen zo'n link kan
-     * maken, vraagt de app altijd eerst of het adres klopt, en vervangt hij nooit een cloud die al verbonden is.
+     * maken, vraagt de app altijd eerst of het adres klopt. Een cloud die al verbonden is, blijft dat gewoon.
      */
     private boolean link(Intent i) {
         if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
@@ -204,15 +220,15 @@ public final class MainActivity extends Scherm {
             Toast.makeText(this, Taal.t(this, "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud."), Toast.LENGTH_LONG).show();
             return true;
         }
-        String host = url.substring("https://".length()), now = Prefs.cloudUrl(this);
-        if (now != null) {
-            Toast.makeText(this, Taal.t(this, now.equals(url) ? "Deze telefoon is al verbonden met " + host
-                    : "Deze telefoon is al verbonden met " + now.replaceFirst("^https?://", "") + ". Koppel hem eerst los bij Instellingen, Telefoon."), Toast.LENGTH_LONG).show();
+        String host = url.substring("https://".length());
+        for (int nr : Clouds.alle(this)) if (url.equals(Prefs.cloudUrl(Clouds.in(this, nr)))) {
+            Toast.makeText(this, Taal.t(this, "Deze telefoon is al verbonden met " + host), Toast.LENGTH_LONG).show();
             return true;
         }
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(Taal.t(this, "Verbinden met " + host + "?"))
-                .setMessage(Taal.t(this, "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is."))
+                .setMessage(Taal.t(this, "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.")
+                        + (Clouds.alle(this).isEmpty() ? "" : "\n\n" + Taal.t(this, "Hij komt erbij: " + Clouds.naam(this) + " blijft ook verbonden.")))
                 .setPositiveButton(Taal.t(this, "Verbinden"), (d, w) -> new Thread(() -> {
                     try {
                         connectTo(url);
@@ -225,12 +241,15 @@ public final class MainActivity extends Scherm {
         return true;
     }
 
-    /** Controleren of er een Eigen Cloud draait, hem onthouden en openen. Blokkeert: niet op de UI-thread. */
+    /** Controleren of er een Eigen Cloud draait, hem erbij zetten en openen. Blokkeert: niet op de UI-thread. */
     private void connectTo(String url) throws IOException {
         CloudApi.probe(url);
         preset = null; // een ander adres gekozen
-        Prefs.setStr(this, Prefs.CLOUD_URL, url);
-        main.post(() -> { SyncJob.schedule(this); web.loadUrl(url + "/"); });
+        main.post(() -> {
+            if (!kies(Clouds.erbij(this, url))) vergeetTerug = true;
+            SyncJob.schedule(this);
+            open(null);
+        });
     }
 
     /** Alleen een https-adres zonder inlognaam, query of anker; zonder / aan het eind. */
@@ -249,7 +268,7 @@ public final class MainActivity extends Scherm {
         String url = preset;
         if (url == null || Prefs.cloudUrl(this) != null || !(loggedIn || CloudApi.sessionToken(url) != null)) return;
         preset = null;
-        Prefs.setStr(this, Prefs.CLOUD_URL, url);
+        Clouds.erbij(this, url);
         main.post(() -> { SyncJob.schedule(this); web.clearHistory(); }); // "terug" gaat niet meer naar het startscherm
     }
 
@@ -289,6 +308,10 @@ public final class MainActivity extends Scherm {
         }
 
         @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { currentUrl = url == null ? "" : url; }
+
+        @Override public void onPageFinished(WebView v, String url) {
+            if (vergeetTerug && url != null && (Prefs.cloudUrl(MainActivity.this) == null || isCloud(Uri.parse(url)))) { vergeetTerug = false; v.clearHistory(); }
+        }
 
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
@@ -423,7 +446,7 @@ public final class MainActivity extends Scherm {
     private void enable(String flag) {
         Prefs.setFlag(this, flag, true);
         if (flag.equals(Prefs.BACKUP_PHOTOS)) SyncJob.scheduleMediaTrigger(this);
-        if (flag.equals(Prefs.PUSH)) { android.content.Context app = getApplicationContext(); new Thread(() -> Push.register(app)).start(); }
+        if (flag.equals(Prefs.PUSH)) { Context app = Clouds.vast(this); new Thread(() -> Push.register(app)).start(); }
         SyncJob.runNow(this);
     }
 
@@ -473,12 +496,13 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             main.post(() -> {
                 if (!on) {
+                    Context hier = Clouds.vast(MainActivity.this);
                     Prefs.setFlag(MainActivity.this, flag, false);
-                    if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(MainActivity.this)).start();
-                    if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(MainActivity.this)).start();
+                    if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(hier, Clouds.rekening(hier))).start();
+                    if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(hier, Clouds.rekening(hier))).start();
                     if (flag.equals(Prefs.NOTIFY_TASKS)) Herinneringen.forget(MainActivity.this);
                     if (flag.equals(Prefs.NOTIFY)) Meldingen.ververs(getApplicationContext());
-                    if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(MainActivity.this)).start();
+                    if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(hier)).start();
                     event(Json.obj("type", "changed", "flag", flag));
                     return;
                 }
@@ -539,7 +563,7 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             Widgets.ververs(MainActivity.this, 0);
             if (!Herinneringen.aan(MainActivity.this)) return;
-            android.content.Context app = getApplicationContext();
+            Context app = Clouds.vast(MainActivity.this);
             new Thread(() -> {
                 try {
                     CloudApi api = CloudApi.fromApp(app);
@@ -717,9 +741,10 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public boolean signIn() {
             if (!trusted()) return false;
-            String cloud = Prefs.cloudUrl(MainActivity.this);
-            if (!CloudLogin.mayRetry(MainActivity.this, cloud)) return false;
-            new Thread(() -> { if (CloudLogin.again(MainActivity.this, cloud)) main.post(() -> web.reload()); else event(Json.obj("type", "signIn", "ok", false)); }).start();
+            Context hier = Clouds.vast(MainActivity.this);
+            String cloud = Prefs.cloudUrl(hier);
+            if (!CloudLogin.mayRetry(hier, cloud)) return false;
+            new Thread(() -> { if (CloudLogin.again(hier, cloud)) main.post(() -> { if (Clouds.nr(hier) == Clouds.actief(hier)) web.reload(); }); else event(Json.obj("type", "signIn", "ok", false)); }).start();
             return true;
         }
 
@@ -728,12 +753,13 @@ public final class MainActivity extends Scherm {
         public void loggedIn(String user, String password, boolean owner) {
             if (!trusted() || password == null) return;
             adoptPreset(true);
-            String cloud = Prefs.cloudUrl(MainActivity.this);
+            Context hier = Clouds.vast(MainActivity.this);
+            String cloud = Prefs.cloudUrl(hier);
             new Thread(() -> {
-                CloudLogin.remember(MainActivity.this, cloud, user, password);
-                Prefs.setStr(MainActivity.this, "sync.error", null); // "Log in in de app" van een ronde vóór het inloggen
+                CloudLogin.remember(hier, cloud, user, password);
+                Prefs.setStr(hier, "sync.error", null); // "Log in in de app" van een ronde vóór het inloggen
                 SyncJob.runNow(MainActivity.this);
-                if (owner) CloudLogin.changed(MainActivity.this, cloud, password); // ook Wachtwoorden in Beheer bijhouden
+                if (owner) CloudLogin.changed(hier, cloud, password); // ook Wachtwoorden in Beheer bijhouden
             }).start();
         }
 
@@ -741,10 +767,11 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public void passwordChanged(String password, boolean owner) {
             if (!trusted() || password == null) return;
-            String cloud = Prefs.cloudUrl(MainActivity.this);
+            Context hier = Clouds.vast(MainActivity.this);
+            String cloud = Prefs.cloudUrl(hier);
             new Thread(() -> {
-                if (owner) CloudLogin.changed(MainActivity.this, cloud, password);
-                else CloudLogin.remember(MainActivity.this, cloud, null, password);
+                if (owner) CloudLogin.changed(hier, cloud, password);
+                else CloudLogin.remember(hier, cloud, null, password);
             }).start();
         }
 
@@ -759,8 +786,9 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public void loggedOut() {
             if (!trusted()) return;
-            CloudApi.meldAf(Prefs.cloudUrl(MainActivity.this));
-            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
+            Context hier = Clouds.vast(MainActivity.this);
+            CloudApi.meldAf(Prefs.cloudUrl(hier));
+            new Thread(() -> { Biometrics.forget(hier, Biometrics.KLUIS); Goedkeuren.vergeet(hier); CloudLogin.forget(hier); Herinneringen.forget(hier); Meldingen.forget(hier); Widgets.forget(hier); }).start();
         }
 
         @JavascriptInterface
@@ -781,12 +809,12 @@ public final class MainActivity extends Scherm {
                 ConsoleBackend.get(c).vault.destroy();
                 Biometrics.forget(c, Biometrics.BEHEER);
                 if ("all".equals(scope)) {
-                    Biometrics.forget(c, Biometrics.KLUIS);
-                    Goedkeuren.vergeet(c);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
-                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
-                    Push.forgetLocal(c);
+                    for (int nr : Clouds.alle(c)) Clouds.koppelLos(c, nr);
+                    new Thread(() -> { OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
+                    long teller = Clouds.actief(c); // wat nog loopt voor een oude cloud, hoort niet bij de volgende
                     Prefs.get(c).edit().clear().apply();
+                    Clouds.beginBij(c, teller);
                     Widgets.forget(c);
                     Foutlogboek.wis(c);
                     CookieManager.getInstance().removeAllCookies(null);
@@ -801,29 +829,34 @@ public final class MainActivity extends Scherm {
             });
         }
 
-        /** Loskoppelen: vergeet het adres en de sessie op deze telefoon (je cloud zelf blijft gewoon bestaan). */
+        /** Loskoppelen van de cloud die open is: het adres, de sessie en wat ervan op de telefoon stond (je cloud zelf blijft gewoon bestaan). */
         @JavascriptInterface
         public void forget() {
             if (!trusted()) return;
             main.post(() -> {
-                Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
-                Goedkeuren.vergeet(MainActivity.this);
-                Push.forgetLocal(MainActivity.this);
-                Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
-                Herinneringen.forget(MainActivity.this);
-                Meldingen.forget(MainActivity.this);
-                Widgets.forget(MainActivity.this);
-                Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
+                Clouds.koppelLos(MainActivity.this, Clouds.actief(MainActivity.this));
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;
-                Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
-                CookieManager.getInstance().removeAllCookies(null);
-                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
-                Prefs.setFlag(MainActivity.this, Prefs.CALENDAR, false);
-                Prefs.setFlag(MainActivity.this, Prefs.CONTACTS, false);
-                web.clearHistory();
-                web.loadUrl(Assets.ORIGIN + "/start.html");
+                vergeetTerug = true;
+                open(null); // je andere cloud, of het startscherm
             });
+        }
+
+        /** De clouds op deze telefoon: [{nr, naam, wie, open, ingelogd}]. */
+        @JavascriptInterface
+        public String clouds() { return trusted() ? Json.stringify(Clouds.lijst(MainActivity.this)) : "[]"; }
+
+        /** Een andere cloud openen. Op de achtergrond lopen ze allemaal door. */
+        @JavascriptInterface
+        public void wissel(int nr) {
+            if (!trusted()) return;
+            main.post(() -> { if (kies(nr) || nr == Clouds.actief(MainActivity.this)) open(null); });
+        }
+
+        /** Hoe je heet in de cloud die open is, voor in de lijst. */
+        @JavascriptInterface
+        public void wie(String naam) {
+            if (isCloud(Uri.parse(currentUrl)) && naam != null && naam.length() <= 200) Clouds.wie(MainActivity.this, naam);
         }
 
         // De assistent op deze telefoon (Assistent.java); antwoorden komen terug als gebeurtenis "ai".

@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 /**
  * Alles wat op de achtergrond gebeurt, in één taak: foto-back-up, agenda bijwerken, mail- en
  * gezondheidsmeldingen en kijken of er een nieuwe versie is. Android plant hem zuinig in (elk kwartier,
- * en meteen als er een nieuwe foto bij komt).
+ * en meteen als er een nieuwe foto bij komt). Ben je met meer clouds verbonden, dan komen ze allemaal aan de beurt ({@link Clouds}).
  */
 public final class SyncJob extends JobService {
     static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, VINK = 5, SHARE_BASE = 100;
@@ -41,7 +41,9 @@ public final class SyncJob extends JobService {
 
     /** Eenmalige taak die start zodra er een foto of video bij komt (moet na elke keer opnieuw worden ingepland). */
     static void scheduleMediaTrigger(Context c) {
-        if (!Prefs.flag(c, Prefs.BACKUP_PHOTOS)) return;
+        boolean ergens = false;
+        for (int nr : Clouds.alle(c)) ergens |= Prefs.flag(Clouds.in(c, nr), Prefs.BACKUP_PHOTOS);
+        if (!ergens) return;
         JobScheduler js = c.getSystemService(JobScheduler.class);
         js.schedule(new JobInfo.Builder(MEDIA, new ComponentName(c, SyncJob.class))
                 .addTriggerContentUri(new JobInfo.TriggerContentUri(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
@@ -79,11 +81,12 @@ public final class SyncJob extends JobService {
                 .build());
     }
 
-    /** Gedeelde foto's of bestanden uploaden; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
+    /** Gedeelde foto's of bestanden uploaden naar de cloud van deze Context; de leesrechten op de bestanden gaan via ClipData mee naar de taak. */
     static void share(Context c, ClipData clip, boolean files) {
         PersistableBundle extras = new PersistableBundle();
         extras.putBoolean("share", true);
         extras.putBoolean("files", files);
+        extras.putInt("cloud", Clouds.nr(c));
         int id = SHARE_BASE + (int) (System.currentTimeMillis() % 100_000);
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(id, new ComponentName(c, SyncJob.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -98,10 +101,7 @@ public final class SyncJob extends JobService {
         if (params.getJobId() == PUSH || params.getJobId() == VINK) { // niet achter een lange foto-back-up aansluiten
             new Thread(() -> {
                 try {
-                    CloudApi api = CloudApi.fromApp(c);
-                    if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); }
-                } catch (IOException | RuntimeException e) {
-                    // de gewone ronde (elk kwartier) kijkt ook
+                    for (int nr : Clouds.alle(c)) seintje(Clouds.in(c, nr));
                 } finally {
                     jobFinished(params, false);
                 }
@@ -112,7 +112,7 @@ public final class SyncJob extends JobService {
         POOL.execute(() -> {
             boolean again = false;
             try {
-                if (params.getExtras().getBoolean("share")) again = shareUpload(c, params.getClipData(), params.getExtras().getBoolean("files"));
+                if (params.getExtras().getBoolean("share")) again = shareUpload(Clouds.in(c, params.getExtras().getInt("cloud", 0)), params.getClipData(), params.getExtras().getBoolean("files"));
                 else again = runAll(c, params.getJobId() != PERIODIC);
             } finally {
                 if (params.getJobId() == MEDIA) scheduleMediaTrigger(c);
@@ -129,18 +129,56 @@ public final class SyncJob extends JobService {
         return true; // later opnieuw
     }
 
+    private static void seintje(Context c) {
+        try {
+            CloudApi api = CloudApi.fromApp(c);
+            if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); }
+        } catch (IOException | RuntimeException e) {
+            // de gewone ronde (elk kwartier) kijkt ook
+        }
+    }
+
     /** Geeft true als het werk nog niet af is (wordt dan later herhaald). */
-    private boolean runAll(Context c, boolean eager) {
+    private boolean runAll(Context telefoon, boolean eager) {
+        long eind = System.currentTimeMillis() + 8 * 60_000; // JobScheduler geeft ongeveer 10 minuten
+        Updater.periodic(telefoon, () -> stopped);
+        // Eerst wat snel klaar is, voor elke cloud; dan pas de foto's, want die kunnen lang duren.
+        java.util.Map<Context, CloudApi> fotos = new java.util.LinkedHashMap<>();
+        for (int nr : Clouds.alle(telefoon)) {
+            Context c = Clouds.in(telefoon, nr);
+            CloudApi api = stopped ? null : bijwerken(c, eager);
+            if (api != null) fotos.put(c, api);
+        }
+        boolean later = false;
+        int nog = 0;
+        for (Context c : fotos.keySet()) if (PhotoBackup.blocker(c) == null) nog++;
+        for (java.util.Map.Entry<Context, CloudApi> f : fotos.entrySet()) {
+            Context c = f.getKey();
+            long nu = System.currentTimeMillis();
+            // Een eerlijk deel van de tijd: een grote eerste back-up naar de ene cloud houdt de andere niet op.
+            boolean mag = PhotoBackup.blocker(c) == null;
+            PhotoBackup.Result r = PhotoBackup.run(c, f.getValue(), () -> stopped, nu + Math.max(0, eind - nu) / Math.max(1, nog));
+            if (mag) nog--;
+            Prefs.setStr(c, "backup.state", r.stopped);
+            later |= "later verder".equals(r.stopped) || "verbinding weg".equals(r.stopped);
+        }
+        return later;
+    }
+
+    /** Eén cloud bijwerken, op de foto's na. Geeft null als dat niet kon omdat je er niet bent ingelogd. */
+    private static CloudApi bijwerken(Context c, boolean eager) {
         Prefs.setNum(c, "sync.last", System.currentTimeMillis());
-        Updater.periodic(c, () -> stopped);
+        // Een cloud die niet open is, verlengt zijn sessie niet zelf: is die verlopen, dan logt de app weer in met het bewaarde wachtwoord.
+        // Een sessie die je zelf introk telt niet als verlopen; dan moet je de app eerst openen.
+        if (Clouds.nr(c) != Clouds.actief(c)) CloudLogin.ensure(c, Prefs.cloudUrl(c));
         CloudApi api = CloudApi.fromApp(c);
-        if (api == null) { Prefs.setStr(c, "sync.error", "Log in in de app om op de achtergrond bij te werken"); return false; }
+        if (api == null) { Prefs.setStr(c, "sync.error", "Log in in de app om op de achtergrond bij te werken"); return null; }
         Prefs.setStr(c, "sync.error", null);
         try {
             Meldingen.sync(c, api);
         } catch (CloudApi.NotLoggedIn e) {
             Prefs.setStr(c, "sync.error", "Log opnieuw in in de app");
-            return false;
+            return null;
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "sync.error", "Je cloud was niet bereikbaar (" + e.getMessage() + ")");
             Bereikbaar.mis(c, api.base);
@@ -155,7 +193,7 @@ public final class SyncJob extends JobService {
         } catch (IOException | RuntimeException e) {
             Widgets.teken(c); // laat zien van wanneer het is
         }
-        Foutlogboek.stuur(c, api);
+        if (Clouds.alle(c).indexOf(Clouds.nr(c)) == 0) Foutlogboek.stuur(c, api); // gaat over de telefoon: naar één cloud, de eerste
         try {
             if (eager || System.currentTimeMillis() - Prefs.num(c, "calendar.last") > 14 * 60_000L) CalendarSync.run(c, api);
         } catch (IOException | RuntimeException e) {
@@ -166,9 +204,7 @@ public final class SyncJob extends JobService {
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "contacts.error", e.getMessage());
         }
-        PhotoBackup.Result r = PhotoBackup.run(c, api, () -> stopped);
-        Prefs.setStr(c, "backup.state", r.stopped);
-        return "later verder".equals(r.stopped) || "verbinding weg".equals(r.stopped);
+        return api;
     }
 
     private boolean shareUpload(Context c, ClipData clip, boolean files) {

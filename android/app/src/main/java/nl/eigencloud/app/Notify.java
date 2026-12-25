@@ -35,9 +35,11 @@ final class Notify {
         return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Opent de cloud in de app op een bepaald onderdeel, bijvoorbeeld "#mail". */
+    /** Opent de cloud van deze Context in de app op een bepaald onderdeel, bijvoorbeeld "#mail". */
     static PendingIntent openApp(Context c, String hash, int request) {
         Intent i = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_HASH, hash).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        i.putExtra(MainActivity.EXTRA_CLOUD, Clouds.nr(c));
+        if (!Clouds.merk(c).isEmpty()) i.setData(Uri.fromParts("cloud", Clouds.merk(c), null)); // anders ziet Android geen verschil tussen twee clouds
         return PendingIntent.getActivity(c, request, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -47,13 +49,16 @@ final class Notify {
     }
 
     static Notification.Builder builder(Context c, String channel) {
-        return new Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_notify).setColor(0xff0c6b4e);
+        Notification.Builder b = new Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_notify).setColor(0xff0c6b4e);
+        return Clouds.vast(c) == c && Clouds.meer(c) ? b.setSubText(Clouds.naam(c)) : b; // bij meer clouds: van welke komt dit
     }
 
     static void show(Context c, int id, Notification n) {
         if (!allowed(c)) return;
-        c.getSystemService(NotificationManager.class).notify(id, n);
+        c.getSystemService(NotificationManager.class).notify(tag(c), id, n);
     }
 
-    static void cancel(Context c, int id) { c.getSystemService(NotificationManager.class).cancel(id); }
+    static void cancel(Context c, int id) { c.getSystemService(NotificationManager.class).cancel(tag(c), id); }
+
+    private static String tag(Context c) { String m = Clouds.merk(c); return m.isEmpty() ? null : m; }
 }

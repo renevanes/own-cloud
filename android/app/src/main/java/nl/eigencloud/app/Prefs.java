@@ -3,7 +3,10 @@ package nl.eigencloud.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Instellingen van de app (alleen op deze telefoon; Google-back-up van app-gegevens staat uit). */
+/**
+ * Instellingen van de app (alleen op deze telefoon; Google-back-up van app-gegevens staat uit). Wat bij een cloud hoort, staat er voor
+ * elke cloud apart: zie {@link Clouds} en {@link CloudSleutel}.
+ */
 final class Prefs {
     private Prefs() {}
 
@@ -45,23 +48,27 @@ final class Prefs {
 
     static SharedPreferences get(Context c) { return c.getApplicationContext().getSharedPreferences("eigen", Context.MODE_PRIVATE); }
 
-    static String cloudUrl(Context c) { return get(c).getString(CLOUD_URL, null); }
+    static String naam(Context c, String key) { return CloudSleutel.vanTelefoon(key) ? key : CloudSleutel.van(Clouds.nr(c), key); }
+
+    static boolean mag(Context c, String key) { return CloudSleutel.vanTelefoon(key) || !Clouds.weg(c); }
+
+    static String cloudUrl(Context c) { return str(c, CLOUD_URL); }
 
     /** De cloud waar deze app bij de eerste start meteen heen gaat (bij het bouwen gekozen), of null. */
     static String presetCloud() { return BuildConfig.CLOUD_URL.isEmpty() ? null : BuildConfig.CLOUD_URL; }
 
     static boolean flag(Context c, String key) {
         boolean def = key.equals(BACKUP_WIFI_ONLY) || key.equals(NOTIFY) || key.equals(NOTIFY_MAIL) || key.equals(NOTIFY_HEALTH) || key.equals(NOTIFY_TASKS) || key.equals(ERRORS) || key.equals(SLOT) || key.equals(UPDATES) || key.equals(AUTO_INSTALL) || key.equals(BACKUP_VIDEOS);
-        return get(c).getBoolean(key, def);
+        return get(c).getBoolean(naam(c, key), def);
     }
 
-    static void setFlag(Context c, String key, boolean v) { get(c).edit().putBoolean(key, v).apply(); }
+    static void setFlag(Context c, String key, boolean v) { if (mag(c, key)) get(c).edit().putBoolean(naam(c, key), v).apply(); }
 
-    static long num(Context c, String key) { return get(c).getLong(key, 0); }
+    static long num(Context c, String key) { return get(c).getLong(naam(c, key), 0); }
 
-    static void setNum(Context c, String key, long v) { get(c).edit().putLong(key, v).apply(); }
+    static void setNum(Context c, String key, long v) { if (mag(c, key)) get(c).edit().putLong(naam(c, key), v).apply(); }
 
-    static String str(Context c, String key) { return get(c).getString(key, null); }
+    static String str(Context c, String key) { return get(c).getString(naam(c, key), null); }
 
-    static void setStr(Context c, String key, String v) { get(c).edit().putString(key, v).apply(); }
+    static void setStr(Context c, String key, String v) { if (mag(c, key)) get(c).edit().putString(naam(c, key), v).apply(); }
 }

@@ -1,0 +1,9 @@
+{
+ "Deze is nu open": "Open now",
+ "Hier moet je opnieuw inloggen": "You need to log in again here",
+ "Je clouds": "Your clouds",
+ "Cloud toevoegen": "Add a cloud",
+ "Account en je clouds": "Account and your clouds",
+ "Dit zijn je keuzes voor <b>{0}</b>. Je andere clouds hebben hun eigen keuzes; die lopen gewoon door.": "These are your choices for <b>{0}</b>. Your other clouds have their own choices and simply carry on.",
+ "Deze telefoon loskoppelen van {0}?\n\nDe app vergeet het adres en je inlog, en haalt de agenda en contacten van deze cloud van je telefoon. De cloud zelf en je andere clouds blijven zoals ze zijn.": "Disconnect this phone from {0}?\n\nThe app forgets the address and your login, and removes this cloud's calendar and contacts from your phone. The cloud itself and your other clouds stay as they are."
+}
