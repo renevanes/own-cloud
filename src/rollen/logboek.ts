@@ -61,6 +61,11 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/albums/:id/links": vast("link-bij", "album"), "DELETE /api/albums/:id/links/:link": vast("link-weg", "album"),
   "POST /api/boeken": vast("link-bij", "boeken"), "DELETE /api/boeken/:id": vast("link-weg", "boeken"),
   "PATCH /api/boeken/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "boeken" }) },
+  "PUT /api/vragenlijsten/:id/delen": {
+    voor: (req) => db.prepare("SELECT token IS NOT NULL FROM vragenlijsten WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)),
+    doe: (req, _a, had) => (!!had === (body(req).dagen !== null) ? null : { soort: had ? "link-weg" : "link-bij", detail: "vragen" }),
+  },
+  "DELETE /api/vragenlijsten/:id/link": vast("link-weg", "vragen"),
   "POST /api/apps": { doe: (req) => ({ soort: "app-bij", detail: naamApp("pakket", body(req).pakket) }) },
   "DELETE /api/apps/:id": { voor: (req) => naamApp("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "app-weg", detail: naam }) },
   "POST /api/koppelingen": { doe: (_r, antwoord) => ({ soort: "koppeling-bij", detail: antwoord()?.naam }) },

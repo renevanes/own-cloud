@@ -56,6 +56,10 @@ const selections = {
   bookings: "SELECT id,pagina_id,uid,naam,gemaakt,eind,afgezegd FROM boekingen WHERE user_id=?",
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
+  questionnaires: "SELECT id,titel,uitleg,vragen,status,tot,anoniem,samen,gemaakt FROM vragenlijsten WHERE user_id=? ORDER BY gemaakt",
+  // Van een anonieme lijst pas vanaf drie antwoorden, net als op het scherm (src/vragenlijsten).
+  questionnaireAnswers: "SELECT a.lijst_id,a.naam,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE l.user_id=? AND (l.anoniem=0 OR (SELECT COUNT(*) FROM vragenlijst_antwoorden x WHERE x.lijst_id=l.id)>=3)",
+  myAnswers: "SELECT l.titel,l.vragen,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE a.user_id=?",
   books: "SELECT sha256,titel,maker,hoofdstuk,teken,deel,klaar,gelezen FROM ereader_boeken WHERE user_id=?",
   bookMarks: "SELECT sha256,hoofdstuk,van,tot,tekst,notitie,gemaakt FROM ereader_merken WHERE user_id=?",
   newsSources: "SELECT naam,url,alleen FROM nieuws_bronnen WHERE user_id=?",

@@ -1,0 +1,35 @@
+[data-deel=vragenlijsten] .chips { margin: 0 0 12px; }
+[data-deel=vragenlijsten] .chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; color: var(--text); background: var(--panel); font-size: 14px; text-decoration: none; }
+[data-deel=vragenlijsten] .chips .active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+[data-deel=vragenlijsten] .chips b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--panel); font-size: 12px; text-align: center; }
+.vl-vak { max-width: 680px; }
+.vl-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
+.vl-lijst > li + li { border-top: 1px solid var(--line); }
+.vl-lijst .meer-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.vl-lijst .meer-row b { font-weight: 500; }
+.vl-lijst .meer-row.danger { color: var(--danger); }
+.vl-lijst div.meer-row { cursor: default; background: none; }
+.vl-nr { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--sunk); color: var(--muted); font-size: 13px; }
+.vl-terug { margin: 0 0 6px; } .vl-terug a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.vl-titel { margin: 0; overflow-wrap: anywhere; } .vl-uitleg { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vl-vak .knoppenrij { display: flex; flex-wrap: wrap; gap: 8px; }
+.vl-vraag { margin: 14px 0 2px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; } .vl-vraag small { font-weight: 400; }
+.vl-staven { list-style: none; margin: 10px 0 16px; padding: 0; display: grid; gap: 12px; }
+.vl-staven li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; overflow-wrap: anywhere; }
+.vl-staven b { font-weight: 500; font-variant-numeric: tabular-nums; } .vl-staven small { color: var(--muted); font-weight: 400; }
+.vl-staven i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 / var(--deel) 100%, var(--sunk); }
+.vl-staven .meest span, .vl-staven .meest b { font-weight: 600; }
+.vl-teksten > li { display: grid; gap: 2px; padding: 10px 0; } .vl-teksten small { color: var(--muted); } .vl-teksten span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vl-blader { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; }
+.vl-antwoord { border-bottom: 1px solid var(--line); } .vl-antwoord summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; } .vl-antwoord summary b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; } .vl-antwoord summary small { color: var(--muted); }
+.vl-antwoord dl { margin: 0 0 8px; } .vl-antwoord dt { color: var(--muted); font-size: 14px; } .vl-antwoord dd { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; } .vl-antwoord .danger { margin-bottom: 10px; }
+.vl-vak .form .vl-veld { min-width: 0; margin: 0; padding: 0; border: 0; gap: 6px; overflow-wrap: anywhere; } .vl-vak .form .vl-veld legend, .vl-vak .form .vl-veld > span { padding: 0; font-size: 16px; font-weight: 600; } .vl-veld legend small, .vl-veld > span small { font-weight: 400; }
+.vl-veld .check { min-height: 44px; margin: 0; }
+.vl-cijfers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+.vl-vak .form .vl-cijfers label { position: relative; display: block; } .vl-cijfers input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.vl-cijfers span { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 16px; } .vl-cijfers :checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; } .vl-cijfers :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+#vragenVenster [hidden] { display: none; } #vragenVenster .check small { display: block; } #vragenVenster .vl-lijst { margin: 0; }
+.vl-wie { min-width: 0; margin: 0; } #vragenVenster .vl-wie { padding: 8px 14px 12px; gap: 6px; } .vl-wie .chips { margin: 0; } .vl-vinkjes { max-height: 26vh; overflow: auto; } .vl-vinkjes .check { min-height: 40px; }
+.vl-schuif { flex-wrap: wrap; align-items: center; }
+#vragenVenster > .row { margin-bottom: 12px; }
+.vl-blader .btn { color: var(--accent); }

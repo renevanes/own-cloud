@@ -149,5 +149,6 @@
  "werkt niet meer": "no longer works",
  "Koppelingen met diensten": "Connections with services",
  "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt.": "Revoke this connection? The key is erased and everything that uses it stops.",
- "{0} haalde de koppeling met {1} weg": "{0} removed the connection with {1}"
+ "{0} haalde de koppeling met {1} weg": "{0} removed the connection with {1}",
+ "een vragenlijst": "a questionnaire"
 }

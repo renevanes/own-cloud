@@ -1,0 +1,9 @@
+{
+ "Vraag {0} heeft nog geen tekst": "Question {0} has no text yet",
+ "Geef bij vraag {0} minstens twee keuzes": "Give at least two choices for question {0}",
+ "Bij vraag {0} staat dezelfde keuze er twee keer": "Question {0} has the same choice twice",
+ "Het antwoord op vraag {0} klopt niet": "The answer to question {0} is not valid",
+ "Het antwoord op vraag {0} is te lang": "The answer to question {0} is too long",
+ "Vraag {0} is nog niet ingevuld": "Question {0} has not been filled in yet",
+ "Vul minstens één vraag in": "Answer at least one question"
+}
