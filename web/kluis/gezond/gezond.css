@@ -1,0 +1,19 @@
+/* Check-in, CPAP en Slaappraat in de kluis. */
+.gz { display: grid; gap: 12px; align-content: start; }
+.gz-kaart { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.gz-kaart h2 { margin: 0; font-size: 17px; } .gz-kaart p { margin: 0; }
+.gz-titel { background: none; padding: 0; min-height: 32px; justify-content: space-between; text-align: left; font-size: 17px; font-weight: 600; }
+.gz-keuzes { display: flex; gap: 6px; } .gz-keuzes button { flex: 1; min-width: 0; padding: 4px; flex-direction: column; gap: 0; font-size: 12px; min-height: 52px; } .gz-keuzes button span { font-size: 22px; line-height: 1.2; }
+.gz-keuzes.tien { display: grid; grid-template-columns: repeat(5, 1fr); } .gz-keuzes.tien button { font-size: 16px; min-height: 42px; }
+.gz-keuzes [aria-pressed=true], .gz-tabs [aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.gz-tabs { display: flex; gap: 6px; } .gz-tabs button { min-height: 38px; border-radius: 19px; }
+.gz-maand { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; } .gz-maand th { font-size: 12px; font-weight: 500; color: var(--muted); }
+.gz-maand td { padding: 0; } .gz-maand button { width: 100%; min-height: 40px; padding: 0; flex-direction: column; gap: 0; font-size: 12px; background: none; } .gz-maand button b { font-size: 15px; font-weight: 600; line-height: 1.1; }
+.gz-maand .vraag { background: var(--sunk); } .gz-maand .in { background: color-mix(in srgb, var(--accent) var(--goed), var(--panel)); color: var(--text); } .gz-maand .nu { outline: 2px solid var(--accent); }
+.gz-cijfers { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px 12px; margin: 0; } .gz-cijfers dt { font-size: 13px; color: var(--muted); } .gz-cijfers dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gz-grafiek { width: 100%; height: auto; } .gz-grafiek rect { fill: var(--accent); } .gz-grafiek line { stroke: var(--line); } .gz-grafiek text { fill: var(--muted); font-size: 10px; }
+.gz-rij { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
+.gz-dagen { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; } .gz-dagen label { flex: 1; justify-items: center; } .gz-dagen legend { font-size: 13px; color: var(--muted); padding: 0 0 4px; }
+.gz-check { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); }
+.gz-nacht { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 24px; background: #000; color: #6d7471; text-align: center; } .gz-nacht p { margin: 0; } .gz-nacht button { background: #151918; color: #8d9692; }
+.gz-klok { font-size: 64px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; } .gz-meter { width: 160px; height: 4px; border-radius: 2px; background: #1c211f; overflow: hidden; } .gz-meter i { display: block; height: 100%; width: 0; background: #4d6f61; }

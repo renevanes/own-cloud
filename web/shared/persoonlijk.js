@@ -64,3 +64,9 @@ export const dagKort = (ms) => { const d = new Date(ms); return d.toLocaleDateSt
 /** Voor een veld datetime-local, in de tijd van dit toestel. */
 export const lokaal = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000); return d.toISOString().slice(0, 16); };
 export const kopieer = async (tekst) => { try { await navigator.clipboard.writeText(tekst); return true; } catch { return false; } };
+/** Een onderdeel dat in de Kluis zit: doorsturen, met een knop voor als je terugkomt. */
+export const naarKluis = (id, naam) => ({ root }) => {
+  const adres = `/kluis/#${id}`;
+  root.innerHTML = `<div class="ps"><h2>${naam}</h2><section class="ps-kaart"><p>Dit staat versleuteld in je Kluis. Alleen jij kunt het lezen.</p><div class="row-actions"><a class="btn primary" href="${adres}">${icoon("slot")}<span>Kluis openen</span></a></div></section></div>`;
+  return { show: () => location.replace(adres) };
+};

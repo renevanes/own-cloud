@@ -82,7 +82,7 @@ export function kluisRoutes(app: FastifyInstance) {
 
   app.get("/api/kluis", async (req) => {
     const v = vaultOf(uid(req));
-    return v ? { bestaat: true, id: v.id, versie: v.versie, sleutels: JSON.parse(v.sleutels), onderdelen: onderdelenAan() } : { bestaat: false };
+    return v ? { bestaat: true, id: v.id, versie: v.versie, sleutels: JSON.parse(v.sleutels), onderdelen: onderdelenAan(uid(req)) } : { bestaat: false };
   });
   app.post<{ Body: { id: string; sleutels: object; bewijs: string } }>("/api/kluis", { schema: { body: object({ id: uuid, sleutels: keys, bewijs: b64(64, 43) }, ["id", "sleutels", "bewijs"]) } }, async (req) => {
     const { id, sleutels, bewijs } = req.body, there = vaultOf(uid(req)), now = Date.now();

@@ -295,7 +295,7 @@ public final class MainActivity extends Scherm {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             // De kluis komt uit de app zelf, nooit van de server (zie KluisActivity).
-            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this); return true; }
+            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this, u.getFragment()); return true; }
             if (isCloud(u) || Assets.ours(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { /* niets om mee te openen */ }
             return true;

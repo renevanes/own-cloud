@@ -220,3 +220,14 @@ test("uitzetten verbergt alles, en wie weggaat neemt zijn gegevens mee", async (
   ok(await call("POST", "/api/klembord", { tekst: "van lid" }, lid)); ok(await call("PUT", "/api/gebruik", { onderdelen: { klembord: false } })); assert.equal((await call("GET", "/api/klembord", undefined, lid)).statusCode, 404);
   assert.equal(db.prepare("SELECT COUNT(*) FROM persoonlijk WHERE user_id = ?").pluck().get(lidId), 1); deleteUserData(lidId); assert.equal(db.prepare("SELECT COUNT(*) FROM persoonlijk WHERE user_id = ?").pluck().get(lidId), 0);
 });
+
+test("check-in: de cloud kent alleen dagen en tijden, en herinnert één keer per moment", async () => {
+  const { checkinRonde } = await import("../src/persoonlijk/gezondheid.js"), zet = (body: unknown) => call("PUT", "/api/kluis/checkin-wekker", body), moment = { dagen: [1, 2, 3, 4, 5], maanddag: 0, tijd: "21:00" };
+  ok(await zet({ momenten: [moment], zone: "Europe/Amsterdam" }), 404); // staat nog uit
+  ok(await call("PUT", "/api/uitbreidingen/checkin", { aan: true })); ok(await zet({ momenten: [{ ...moment, vraag: "Hoe voel je je?" }], zone: "Europe/Amsterdam" }), 400);
+  ok(await zet({ momenten: [moment], zone: "Europe/Amsterdam" }));
+  const op = (iso: string) => { checkinRonde(Date.parse(iso)); return meldingen("checkin.moment").length; };
+  assert.equal(op("2026-12-25T19:59:00Z"), 0); assert.equal(op("2026-12-25T20:01:00Z"), 1); assert.equal(op("2026-12-25T20:02:00Z"), 1); // 21:00 in Nederland is 20:00 UTC
+  assert.equal(op("2026-12-26T20:01:00Z"), 1); assert.equal(op("2026-12-28T20:45:00Z"), 1); // zaterdag, en te laat
+  assert.equal(op("2026-07-01T19:01:00Z"), 2); assert.equal(meldingen("checkin.moment")[0].link, "deel/checkin");
+});

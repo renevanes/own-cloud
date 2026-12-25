@@ -11,4 +11,6 @@
  *   scherm; terug = de terugknop, true als je hem zelf afhandelde; dicht = de kluis gaat op slot, gooi alles weg wat leesbaar is.
  * Een kop mag hooguit zo'n 150 kB zijn en een kluis heeft hooguit 5000 items: bundel dus kleine metingen.
  */
-export {};
+export { deel as checkin } from "./gezond/checkin.js";
+export { deel as cpap } from "./gezond/cpap.js";
+export { deel as slaappraat } from "./gezond/slaap.js";

@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -39,6 +40,7 @@ public final class KluisActivity extends Scherm {
     private static final String PAGE = Assets.ORIGIN + "/kluis/";
 
     private WebView web;
+    private final Toestemming toestemming = new Toestemming(this, Assets::ours);
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Eén tegelijk: de delen van een bestand komen zo in de goede volgorde op de telefoon. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
@@ -48,7 +50,8 @@ public final class KluisActivity extends Scherm {
     private int saveId;
     private OutputStream saving; // alleen op de draad van files
 
-    static void open(Context c) { c.startActivity(new Intent(c, KluisActivity.class)); }
+    /** deel = het scherm dat na het openen komt, zoals "checkin"; null = de lijst. */
+    static void open(Context c, String deel) { c.startActivity(new Intent(c, KluisActivity.class).putExtra("deel", deel)); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -67,6 +70,10 @@ public final class KluisActivity extends Scherm {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(PAGE); }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // Slaappraat luistert mee zolang je dat scherm open hebt.
+            @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r) { main.post(() -> toestemming.ingetrokken(r)); }
+
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
@@ -81,7 +88,8 @@ public final class KluisActivity extends Scherm {
         });
         web.addJavascriptInterface(new Bridge(), "EigenKluis");
         // Bewust geen restoreState: na een herstart van de app begint de kluis altijd op slot.
-        web.loadUrl(PAGE + "index.html");
+        String deel = getIntent().getStringExtra("deel");
+        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}") ? "#" + deel : ""));
     }
 
     @Override
@@ -98,6 +106,12 @@ public final class KluisActivity extends Scherm {
         pool.shutdown();
         web.destroy();
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        toestemming.antwoord(req);
     }
 
     @Override
