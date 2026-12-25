@@ -1,2 +1,2 @@
-Uitbreidingen: voeg extra onderdelen toe, ook van anderen. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat. Weekblad, Lijst plakken en Weer staan klaar.
+Apps van anderen: voeg kleine apps toe aan je cloud, en zie vooraf wat ze willen. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat. Weekblad, Lijst plakken en Weer staan klaar.
 Zelf iets bouwen op Eigen Cloud: er is een handleiding met voorbeelden.

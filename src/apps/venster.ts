@@ -1,8 +1,8 @@
-// taal: niet vertalen (code die in het venster van een uitbreiding draait)
+// taal: niet vertalen (code die in het venster van een app draait)
 /**
- * Het afgesloten venster. Een uitbreiding draait in een iframe met een eigen, lege herkomst: ze kan niet bij het scherm eromheen, niet bij
- * cookies of opslag, en heeft geen netwerk. Alles gaat via berichten aan het scherm eromheen (web/features/uitbreidingen.js), dat elk verzoek
- * met alleen de toegestane rechten aan de server geeft. Dit stukje staat vóór de uitbreiding en maakt daar `cloud` van.
+ * Het afgesloten venster. Een app draait in een iframe met een eigen, lege herkomst: hij kan niet bij het scherm eromheen, niet bij
+ * cookies of opslag, en heeft geen netwerk. Alles gaat via berichten aan het scherm eromheen (web/features/apps.js), dat elk verzoek
+ * met alleen de toegestane rechten aan de server geeft. Dit stukje staat vóór de app en maakt daar `cloud` van.
  */
 const BRUG = `(() => {
   const wacht = new Map(), ouder = window.parent; let nr = 0, info;

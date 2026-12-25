@@ -1,15 +1,15 @@
 // taal: niet vertalen (fouten voor bouwers, in het Engels)
 /**
- * Een uitbreiding is één HTML-bestand met alles erin. Bovenaan staat wat het is en wat het nodig heeft:
+ * Een app is één HTML-bestand met alles erin. Bovenaan staat wat het is en wat het nodig heeft:
  *
  *   <script type="application/json" id="eigen-cloud">{ "id": "nl.voorbeeld.weer", "name": "Weer", "version": "1.0.0", … }</script>
  *
- * Dit bestand heeft geen andere onderdelen van de cloud nodig, zodat ook de controle voor bouwers het gebruikt (scripts/uitbreiding.ts).
+ * Dit bestand heeft geen andere onderdelen van de cloud nodig, zodat ook de controle voor bouwers het gebruikt (scripts/app.ts).
  */
 import crypto from "node:crypto";
 
 export const MAX_BESTAND = 1024 * 1024;
-/** Wat een uitbreiding kan vragen. Zichzelf aanmelden voor seintjes kan niet: er draait niets als het venster dicht is. */
+/** Wat een app kan vragen. Zichzelf aanmelden voor seintjes kan niet: er draait niets als het venster dicht is. */
 export const VRAAGBAAR = ["calendar:read", "calendar:write", "tasks:read", "tasks:write", "notes:read", "notes:write", "contacts:read", "contacts:write", "files:read", "files:write", "photos:read", "mail:read", "mail:draft", "notify:send"] as const;
 export type Tekst = string | { nl?: string; en?: string };
 export interface Geheim { id: string; name: Tekst; host: string; help?: Tekst }

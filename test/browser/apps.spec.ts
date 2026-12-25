@@ -16,15 +16,15 @@ const lukt = [], probeer = async (naam, f) => { try { await f(); lukt.push(naam)
 })();
 </script>`;
 
-test("een uitbreiding toevoegen en gebruiken, en ze kan het venster niet uit", async ({ page, request }) => {
+test("een app toevoegen en gebruiken, en hij kan het venster niet uit", async ({ page, request }) => {
   const errors: string[] = [], weg: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("dialog", (d) => d.accept());
   await page.route("https://example.com/**", (r) => { weg.push(r.request().url()); return r.fulfill({ body: "weg" }); });
   await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/");
   await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
   const plaat = async (n: string) => { if (process.env.PLAATJES) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.PLAATJES}/${n}.png` }); } };
-  await page.goto("/#instellingen/verbinden"); await page.reload(); await page.locator('a.meer-row[href="#instellingen/uitbreidingen"]:visible').click();
-  const scherm = page.locator('.settings-sec[data-sec="uitbreidingen"]'), dlg = page.locator("#uitbreidingDlg"), venster = page.locator("#uitbreidingVenster"), binnen = page.frameLocator("#uitbreidingVenster iframe");
-  await expect(scherm.locator("[data-erbij]")).toHaveCount(3); await plaat("uitbreidingen");
+  await page.goto("/#instellingen/verbinden"); await page.reload(); await page.locator('a.meer-row[href="#instellingen/apps"]:visible').click();
+  const scherm = page.locator('.settings-sec[data-sec="apps"]'), dlg = page.locator("#appDlg"), venster = page.locator("#appVenster"), binnen = page.frameLocator("#appVenster iframe");
+  await expect(scherm.locator("[data-erbij]")).toHaveCount(3); await plaat("apps");
 
   await scherm.locator("[data-erbij]", { hasText: "Lijst plakken" }).click(); await expect(dlg).toContainText("Kan niets naar buiten sturen"); await dlg.locator("button.primary").click();
   await scherm.locator("[data-open]", { hasText: "Lijst plakken" }).click(); await binnen.locator("#tekst").fill("- Melk\n2. Brood\n\n[ ] Kaas"); await expect(binnen.locator("#maak")).toHaveText("3 taken maken"); await plaat("lijst-plakken");
@@ -49,13 +49,13 @@ test("een uitbreiding toevoegen en gebruiken, en ze kan het venster niet uit", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(errors).toEqual([]);
 });
 
-test("van alles wat een uitbreiding probeert, lukt alleen wat mag", async ({ page, request }) => {
+test("van alles wat een app probeert, lukt alleen wat mag", async ({ page, request }) => {
   await request.post("/__test/reset"); await page.goto("/");
   await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
   await page.evaluate(async (html) => {
     const post = (u: string, b: object) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
-    const u = await post("/api/uitbreidingen/bekijk", { html }); await post("/api/uitbreidingen", { pakket: u.pakket, rechten: ["tasks:write"] });
+    const u = await post("/api/apps/bekijk", { html }); await post("/api/apps", { pakket: u.pakket, rechten: ["tasks:write"] });
   }, UITBREKER.replace('location.href = "https://example.com/?gestolen";', ""));
-  await page.goto("/#instellingen/uitbreidingen"); await page.reload(); await page.locator("[data-open]").click();
-  await expect(page.frameLocator("#uitbreidingVenster iframe").locator("#uit")).toHaveText("Klaar: [] 1");
+  await page.goto("/#instellingen/apps"); await page.reload(); await page.locator("[data-open]").click();
+  await expect(page.frameLocator("#appVenster iframe").locator("#uit")).toHaveText("Klaar: [] 1");
 });

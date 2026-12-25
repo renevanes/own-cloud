@@ -27,7 +27,7 @@ COPY package.json LICENSE ./
 COPY motor ./motor
 COPY kern/ai-modellen.json ./kern/
 COPY web ./web
-COPY uitbreidingen ./uitbreidingen
+COPY apps ./apps
 COPY web-dienst ./web-dienst
 COPY taal ./taal
 # Android-app voor de eerste installatie vanaf je eigen cloud (door de CI gevuld; leeg = geen download)

@@ -6,7 +6,7 @@ import { tokenFrom, tokenUser } from "../auth.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { strafpunt } from "../security/blokkade.js";
-import { alsSleutel } from "../uitbreidingen/index.js";
+import { alsSleutel } from "../apps/index.js";
 import { openBinnen } from "./binnen.js";
 import { bladzijde, omschrijving, status } from "./openapi.js";
 import { fout, PUNTEN, type Obj } from "./punten.js";
@@ -21,8 +21,8 @@ const PER_MINUUT = 300;
 /** Wie is dit, en mag dit? Alles onder /api/v1 gaat hierlangs. */
 export type Wie = (req: FastifyRequest) => Sleutel | null;
 const wieMetSleutel: Wie = (req) => {
-  // Het scherm vraagt iets namens een uitbreiding die open is: ingelogd als jezelf, maar met alleen de rechten van die uitbreiding.
-  const nr = req.headers["x-uitbreiding"], me = typeof nr === "string" ? tokenUser(tokenFrom(req)) : null;
+  // Het scherm vraagt iets namens een app die open is: ingelogd als jezelf, maar met alleen de rechten van die app.
+  const nr = req.headers["x-app"], me = typeof nr === "string" ? tokenUser(tokenFrom(req)) : null;
   if (typeof nr === "string") return me === null ? null : alsSleutel(me, nr);
   return vindSleutel(req.headers.authorization?.replace(/^Bearer /, ""));
 };
@@ -97,7 +97,7 @@ function stuurDoor(app: FastifyInstance, req: FastifyRequest, reply: FastifyRepl
   reply.raw.once("close", b.dicht);
   req.raw.url = url;
   req.raw.headers.authorization = `Bearer ${b.token}`;
-  delete req.raw.headers.cookie; delete req.raw.headers["x-uitbreiding"];
+  delete req.raw.headers.cookie; delete req.raw.headers["x-app"];
   reply.hijack();
   app.routing(req.raw, reply.raw);
   return reply;

@@ -1,9 +1,9 @@
-/** Controleert een uitbreiding vóór je haar deelt: npm run uitbreiding -- mijn-uitbreiding.html (zie BOUWEN.md). */
+/** Controleert een app vóór je hem deelt: npm run app -- mijn-app.html (zie BOUWEN.md). */
 import fs from "node:fs";
-import { inTaal, leesManifest, vingerafdruk, waarschuwingen } from "../src/uitbreidingen/manifest.js";
+import { inTaal, leesManifest, vingerafdruk, waarschuwingen } from "../src/apps/manifest.js";
 
 const bestanden = process.argv.slice(2);
-if (!bestanden.length) { console.error("Usage: npm run uitbreiding -- <file.html> [more files]"); process.exit(2); }
+if (!bestanden.length) { console.error("Usage: npm run app -- <file.html> [more files]"); process.exit(2); }
 let mis = false;
 for (const b of bestanden) {
   try {

@@ -1,8 +1,8 @@
 {
- "Uitbreidingen": "Extensions",
+ "Apps": "Apps",
  "Proef": "Trial",
  "Privé": "Private",
- "Uitbreidingen staan uit in deze cloud.": "Extensions are turned off in this cloud.",
+ "Apps staan uit in deze cloud.": "Apps are turned off in this cloud.",
  "Staat niet meer in de lijst": "No longer on the list",
  "Er is een nieuwe versie": "There is a new version",
  "{0}: instellingen": "{0}: settings",
@@ -11,7 +11,7 @@
  "Extra onderdelen, ook van anderen. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.": "Extra parts, also made by others. They run in a sealed window and can only reach what you allow.",
  "Versie {0}, van {1}": "Version {0}, by {1}",
  ". Niet gecontroleerd door Eigen Cloud.": ". Not checked by Eigen Cloud.",
- "Deze uitbreiding hoeft niet bij je gegevens.": "This extension doesn't need your data.",
+ "Deze app hoeft niet bij je gegevens.": "This app doesn't need your data.",
  "Kan gegevens sturen naar: {0}": "Can send data to: {0}",
  "Kan niets naar buiten sturen.": "Can't send anything outside.",
  "Blijft zoals het is": "Stays as it is",
@@ -19,7 +19,7 @@
  "Voeg alleen iets toe van iemand die je vertrouwt. Je ziet zo wat het wil, voordat je ja zegt.": "Only add something from someone you trust. You'll see what it wants before you say yes.",
  "Of een bestand": "Or a file",
  "Zelf bouwen": "Build your own",
- "Deze uitbreiding staat niet in de lijst van deze cloud en opent daarom niet.": "This extension isn't on this cloud's list, so it won't open.",
+ "Deze app staat niet in de lijst van deze cloud en opent daarom niet.": "This app isn't on this cloud's list, so it won't open.",
  "Nieuwe versie {0} bekijken": "View new version {0}",
  "Zoeken naar een nieuwe versie": "Look for a new version",
  "Nergens bij": "Nothing",
@@ -29,8 +29,8 @@
  "Je hebt de nieuwste versie": "You have the latest version",
  "Uit de lijst gehaald.": "Removed from the list.",
  "Iedereen in je cloud kan dit nu toevoegen.": "Everyone in your cloud can now add this.",
- "Deze uitbreiding verwijderen? Wat ze zelf bewaarde gaat ook weg.": "Remove this extension? What it saved itself is removed too.",
+ "Deze app verwijderen? Wat ze zelf bewaarde gaat ook weg.": "Remove this app? What it saved itself is removed too.",
  "Jij kunt altijd alles toevoegen. Dit geldt voor de anderen in je cloud.": "You can always add anything. This applies to the others in your cloud.",
  "De inhoud van cloud.fetch moet tekst zijn": "The body of cloud.fetch must be text",
- "Deze uitbreiding probeerde naar een ander adres te gaan en is gesloten.": "This extension tried to go to another address and was closed."
+ "Deze app probeerde naar een ander adres te gaan en is gesloten.": "This app tried to go to another address and was closed."
 }

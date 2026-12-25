@@ -6,14 +6,14 @@ Er zijn drie manieren om iets te maken dat met iemands Eigen Cloud werkt. Kies d
 
 | Je wilt | Gebruik | Waar draait jouw code |
 | --- | --- | --- |
-| Een extra scherm in de cloud | Een **uitbreiding** (één HTML-bestand) | In een afgesloten venster bij de gebruiker |
+| Een extra scherm in de cloud | Een **app** (één HTML-bestand) | In een afgesloten venster bij de gebruiker |
 | Een eigen programma of site dat bij gegevens kan | Een **sleutel** en het koppelvlak `/api/v1` | Bij jou |
 | Iets doen zodra er iets verandert | Een **seintje** (webhook) | Bij jou |
 
 Code van een ander draait nooit op de server van de cloud, en er is geen recht om mail naar buiten te sturen: een programma kan een concept
 klaarzetten, de gebruiker verstuurt het.
 
-## Een uitbreiding in vijf minuten
+## Een app in vijf minuten
 
 Zet dit in `hallo.html`:
 
@@ -35,16 +35,16 @@ Zet dit in `hallo.html`:
 </script>
 ```
 
-1. Controleer het bestand: `npm run uitbreiding -- hallo.html` (in een kopie van deze repository).
-2. Ga in je cloud naar Instellingen, Koppelen en uitbreiden, Uitbreidingen. Kies *Van een adres of bestand*.
-3. Je ziet wat de uitbreiding wil. Zeg ja en open haar.
+1. Controleer het bestand: `npm run app -- hallo.html` (in een kopie van deze repository).
+2. Ga in je cloud naar Instellingen, Koppelen en uitbreiden, Apps van anderen. Kies *Van een adres of bestand*.
+3. Je ziet wat de app wil. Zeg ja en open hem.
 
 Zet je het bestand op een eigen `https://`-adres, dan kan iedereen het daarvandaan toevoegen en vindt de cloud daar ook je volgende versie.
-Drie voorbeelden om van te leren staan in [`uitbreidingen/`](uitbreidingen): `weekblad.html` (lezen), `lijst-plakken.html` (schrijven) en
+Drie voorbeelden om van te leren staan in [`apps/`](apps): `weekblad.html` (lezen), `lijst-plakken.html` (schrijven) en
 `weer.html` (gegevens van buiten, met eigen opslag).
 
 De eigenaar van een cloud bepaalt wat anderen mogen toevoegen: niets, alleen uit de lijst (zo staat het vanzelf) of ook van een eigen adres.
-Een uitbreiding in de lijst van Eigen Cloud zelf krijgen? Zet haar met een pull request in `uitbreidingen/`.
+Een app in de lijst van Eigen Cloud zelf krijgen? Zet hem met een pull request in `apps/`.
 
 De naslag hieronder is in het Engels: het manifest, `cloud`, sleutels en seintjes.
 
@@ -56,16 +56,16 @@ Three ways to make something that works with someone's cloud. Pick the lightest 
 
 | You want | Use | Where your code runs |
 | --- | --- | --- |
-| An extra screen in the cloud | An **extension** (one HTML file) | In a sealed window on the user's device |
+| An extra screen in the cloud | An **app** (one HTML file) | In a sealed window on the user's device |
 | Your own program or site that reaches data | A **key** and the API at `/api/v1` | With you |
 | To act as soon as something changes | A **webhook** | With you |
 
 Third-party code never runs on the cloud's server. There is no right to send mail: a program can prepare a draft, the user sends it.
 
-## Extensions
+## Apps
 
-An extension is one HTML file of at most 1 MB with everything in it. The example above is complete. Check yours with
-`npm run uitbreiding -- file.html`; it prints what the cloud will read and warns about things that won't work.
+An app is one HTML file of at most 1 MB with everything in it. The example above is complete. Check yours with
+`npm run app -- file.html`; it prints what the cloud will read and warns about things that won't work.
 
 ### Manifest
 
@@ -114,10 +114,10 @@ stays too, unless it would go to a different host.
 
 ### How far the protection goes
 
-The server checks every request against the rights the user gave, whatever the window sends. What an extension may read *and* may send to its
-hosts, it can send there: that is why both are shown before the user says yes. An extension that tries to go to another
+The server checks every request against the rights the user gave, whatever the window sends. What an app may read *and* may send to its
+hosts, it can send there: that is why both are shown before the user says yes. An app that tries to go to another
 address is closed. Two gaps remain in browsers that do not support `Connection-Allowlist`: they may look up the name of that address first, and
-WebRTC, which is switched off inside the window, cannot be ruled out completely. So only add an extension with access to private data if you trust its maker.
+WebRTC, which is switched off inside the window, cannot be ruled out completely. So only add an app with access to private data if you trust its maker.
 
 ## The API
 

@@ -38,7 +38,7 @@ export const MENU = {
   ] },
   verbinden: { naam: "Koppelen en uitbreiden", onder: "voorkeuren", regels: [
     { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
-    { sec: "uitbreidingen", naam: "Uitbreidingen", sub: "Extra onderdelen, ook van anderen", icoon: "pakket" },
+    { sec: "apps", naam: "Apps van anderen", sub: "Kleine apps die anderen maakten", icoon: "pakket" },
     { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
     { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "wissel" },
   ] },

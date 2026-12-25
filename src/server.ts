@@ -53,7 +53,7 @@ import { bijlageRoutes } from "./mail/bijlagen.js";
 import { deellinkRoutes } from "./deellinks.js";
 import { koppelingRoutes } from "./koppelingen/routes.js";
 import { apiRoutes } from "./platform/api.js";
-import { uitbreidingRoutes } from "./uitbreidingen/routes.js";
+import { appRoutes } from "./apps/routes.js";
 import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
 import { seintjesRonde } from "./platform/seintjes.js";
 import { installSeintjes } from "./platform/veranderd.js";
@@ -139,9 +139,9 @@ export async function buildApp() {
     const target = runtime.leaderApiUrl();
     if (target) return proxyTo(target, runtime.apiServername, req, reply);
   });
-  // Wat een uitbreiding vraagt (src/uitbreidingen) mag alleen bij het koppelvlak uitkomen, hoe het adres ook is geschreven.
+  // Wat een app vraagt (src/apps) mag alleen bij het koppelvlak uitkomen, hoe het adres ook is geschreven.
   app.addHook("onRequest", async (req, reply) => {
-    if (req.headers["x-uitbreiding"] !== undefined && !req.routeOptions.url?.startsWith("/api/v1/")) return reply.code(403).send({ error: "Een uitbreiding kan hier niet bij" });
+    if (req.headers["x-app"] !== undefined && !req.routeOptions.url?.startsWith("/api/v1/")) return reply.code(403).send({ error: "Een app kan hier niet bij" });
   });
   app.addHook("preValidation", async (req, reply) => {
     if (runtime.featuresBlocked() && ((!["GET", "HEAD"].includes(req.method) && /^\/api\/(security|sharing|contacts|import|settings\/password|photos\/\d+\/(tags|ocr)|mail\/(send|outbox|drafts|rules|filter))/.test(req.url)) || ["PUT", "DELETE", "MKCALENDAR"].includes(req.method) && req.url.startsWith("/dav/"))) {
@@ -228,7 +228,7 @@ export async function buildApp() {
   await app.register(async (s) => gemakRoutes(s));
   await app.register(async (s) => postvakRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
-  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => uitbreidingRoutes(s)); await app.register(async (s) => apiRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s));
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
