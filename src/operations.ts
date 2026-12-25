@@ -11,7 +11,7 @@ export function installOperations(app: FastifyInstance) {
     // De kluis (en de back-ups van andere apps) mag elk verzoek zelf herhalen, en een wachtwoord of bewijs hoort niet in een hash in de database.
     if (/^\/api\/(?:kluis|appbackups)(?:\/|\?|$)/.test(req.url)) return;
     // Antwoorden met een geheim (sessie, app-wachtwoord, deellink) mogen niet in de database terechtkomen; vragen aan de assistent ook niet.
-    if (/^\/api\/(?:login|logout|invite|security|settings\/password|assistent|(?:bestanden|albums)\/\d+\/(?:links|ontvangen))(?:\/|\?|$)/.test(req.url)) return;
+    if (/^\/api\/(?:login|logout|invite|security|settings\/password|assistent|koppelingen|sleutels|seintjes|apps|v1|(?:bestanden|albums)\/\d+\/(?:links|ontvangen))(?:\/|\?|$)/.test(req.url)) return;
     if (Buffer.isBuffer(req.body)) return;
     if (runtime.featuresBlocked()) return;
     const key = req.headers["idempotency-key"] ?? crypto.randomUUID();

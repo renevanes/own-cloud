@@ -1,0 +1,63 @@
+import { icoon } from "/shared/iconen.js";
+
+const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"], videobellen: ["Videobellen", "film"] };
+
+/** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
+export function createKoppelingen({ api, esc, section }) {
+  const root = section("koppelingen", "Koppelingen"), dialog = document.createElement("dialog");
+  dialog.className = "dlg"; dialog.id = "koppelDlg"; document.body.append(dialog);
+  let data = null;
+  const $ = (s) => dialog.querySelector(s), dienst = (id) => data.diensten.find((d) => d.id === id);
+  const rij = (attr, icon, naam, sub, extra = "") => `<li><button type="button" class="meer-row" ${attr}>${icoon(icon)}<span class="grow">${esc(naam)}${sub ? `<small${extra}>${esc(sub)}</small>` : ""}</span>${icoon("rechts", "chev")}</button></li>`;
+  const stand = (k) => (k.fout ? "Werkt niet meer" : k.van ? `Van ${k.van}, voor iedereen` : k.gedeeld ? "Voor iedereen in je cloud" : dienst(k.dienst).naam);
+
+  function teken(tekst = "") {
+    root.innerHTML = `<h2>Koppelingen</h2><p class="muted">Werk samen met diensten die je al gebruikt. Je sleutels staan versleuteld in je cloud.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
+      ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}
+      ${data.koppelingen.length ? `<ul class="meer-group">${data.koppelingen.map((k) => rij(`data-open="${esc(k.id)}"`, k.fout ? "let-op" : SOORT[k.soort][1], k.naam, stand(k), k.fout ? ' class="error"' : "")).join("")}</ul>` : `<p class="muted">Je hebt nog niets gekoppeld.</p>`}
+      <div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reden ? "disabled" : ""}>Koppeling toevoegen</button></div>`;
+  }
+  root.onclick = (e) => { const b = e.target.closest("button"); if (!b || !data) return; if ("nieuw" in b.dataset) kies(); else if (b.dataset.open) toon(data.koppelingen.find((k) => k.id === b.dataset.open)); };
+
+  const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-act="terug" aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
+  const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
+  dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest('[data-act="sluit"]')) dialog.close(); else if (e.target.closest('[data-act="terug"]')) kies(); });
+  /** Doet iets op de server, haalt de lijst opnieuw op en sluit het venster. Lukt het niet, dan staat er waarom. */
+  async function doe(werk, tekst) {
+    const knoppen = [...dialog.querySelectorAll("button")]; knoppen.forEach((b) => { b.disabled = true; }); $(".error").textContent = "";
+    try { await werk(); data = await api("/api/koppelingen"); teken(tekst); dialog.close(); } catch (err) { $(".error").textContent = err.message; } finally { knoppen.forEach((b) => { b.disabled = false; }); }
+  }
+
+  function kies() {
+    const soorten = Object.keys(SOORT).filter((s) => data.diensten.some((d) => d.soort === s));
+    open(`${kop("Koppeling toevoegen")}${soorten.map((s) => `<h4>${SOORT[s][0]}</h4><ul class="files-acts">${data.diensten.filter((d) => d.soort === s).map((d) => rij(`data-dienst="${esc(d.id)}"`, SOORT[s][1], d.naam, "")).join("")}</ul>`).join("")}`);
+    dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => formulier(dienst(b.dataset.dienst)); });
+  }
+  const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ?? "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;
+  function formulier(d, k) {
+    open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
+      <form class="form">${d.velden.map((v) => invoer(v, k)).join("")}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
+      ${data.eigenaar ? `<label class="check"><input type="checkbox" name="_gedeeld" ${k?.gedeeld ? "checked" : ""}> Iedereen in je cloud mag dit gebruiken</label>` : ""}
+      <p class="error" role="alert"></p><div class="row">${k ? '<button type="button" class="ghost danger" data-act="weg">Verwijderen</button>' : ""}<span class="grow"></span><button class="primary">${k ? "Opslaan" : "Testen en opslaan"}</button></div></form>`);
+    $("form").onsubmit = (e) => {
+      e.preventDefault(); const f = e.target.elements, velden = Object.fromEntries(d.velden.map((v) => [v.id, f[v.id].value])), gedeeld = f._gedeeld?.checked;
+      doe(() => (k ? api(`/api/koppelingen/${k.id}`, { method: "PATCH", body: { naam: f._naam.value, velden, gedeeld } }) : api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden, gedeeld } })), k ? "Opgeslagen." : "Gekoppeld.");
+    };
+    const weg = $('[data-act="weg"]');
+    if (weg) weg.onclick = () => { if (confirm("Deze koppeling verwijderen? De sleutel wordt gewist.")) doe(() => api(`/api/koppelingen/${k.id}`, { method: "DELETE" }), "Verwijderd."); };
+  }
+  function toon(k) {
+    const d = dienst(k.dienst);
+    if (k.vanMij) return formulier(d, k);
+    open(`${kop(k.naam)}<p class="muted">${esc(d.uitleg)}</p><p>${esc(`${k.van} heeft dit voor iedereen in deze cloud ingesteld.`)}</p>`);
+  }
+
+  return { async show(naam) {
+    if (naam !== "koppelingen") return;
+    if (!data) root.innerHTML = '<h2>Koppelingen</h2><p class="muted">Laden…</p>';
+    try { data = await api("/api/koppelingen"); teken(); } catch (err) { root.innerHTML = `<h2>Koppelingen</h2><p class="error">${esc(err.message)}</p>`; }
+  } };
+}
+
+/** Hoe dit onderdeel in de app komt: zie index.js. */
+export const onderdeel = { maak: createKoppelingen, instellingen: (k, naam) => k.show(naam) };
