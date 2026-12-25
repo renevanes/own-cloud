@@ -1,4 +1,0 @@
-Radio: je kunt live radio pauzeren en tot een uur terugspoelen
-Radiowekker in de app: word wakker met je zender, ook als de telefoon net opnieuw is opgestart; doet de zender het niet, dan hoor je de wekkertoon
-Podcasts: viel je misschien in slaap, dan zet je hem terug naar de plek waar je nog wakker was
-De speler heeft een eigen volumeregeling, en kan als klein balkje boven andere apps of vensters blijven staan
