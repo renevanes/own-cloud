@@ -6,6 +6,7 @@ import { werkplekTabellen } from "./werkplek/tabellen.js";
 import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
 import { meekijkTabellen } from "./meekijken.js";
 import { regelTabellen } from "./regels/kern.js";
+import { prijsTabellen } from "./prijs/kern.js";
 
 export type OrderStatus = "awaiting_payment" | "paid" | "provisioning" | "ready" | "failed" | "payment_problem" | "cancelled" | "suspended";
 /** sub = gratis adres onder de zone van de dienst (naam.<BROKER_FREE_ZONE>). */
@@ -181,7 +182,7 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
-  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db);
+  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db);
   return db;
 }
 
