@@ -5,6 +5,7 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { erbij } from "../delen/erbij.js";
 
 /**
  * Adresboeken naast je eigen contacten, om te delen met anderen in je cloud (src/sharing.ts, soort "addressbook"). Een contact in
@@ -40,13 +41,13 @@ export function magWijzigen(contact: string, wie: number): number | null {
   if (van === undefined) return null;
   return van === wie ? wie : eigenaarVan(boekVan(contact)!, wie);
 }
-/** Zet een contact in een adresboek, of met null terug in de eigen contacten van wie het doet. Geeft de eigenaar daarna. */
-export function zetInBoek(contact: string, boek: number | null, wie: number): number {
+/** Zet een contact in een adresboek, of met null terug in de eigen contacten van wie het doet. Geeft de eigenaar daarna. `terug` = ongedaan maken: dat is voor niemand nieuw. */
+export function zetInBoek(contact: string, boek: number | null, wie: number, terug = false): number {
   const van = boek === null ? wie : eigenaarVan(boek, wie);
   // Eerst los van het oude adresboek, zodat ook dat bij iedereen ververst (src/stand.ts).
   db.prepare("DELETE FROM contact_boek WHERE contact_id=?").run(contact);
   db.prepare("DELETE FROM contact_resources WHERE id=?").run(contact); // de bestandsnaam voor adresboek-apps geldt per adresboek
-  if (boek !== null) db.prepare("INSERT INTO contact_boek VALUES (?,?)").run(contact, boek);
+  if (boek !== null) { db.prepare("INSERT INTO contact_boek VALUES (?,?)").run(contact, boek); if (!terug) erbij("addressbook", boek, [contact], wie); }
   db.prepare("UPDATE contacts SET user_id=? WHERE id=? AND user_id!=?").run(van, contact, van);
   return van;
 }

@@ -63,3 +63,18 @@ test("computer: zoeken staat in de balk en opent met Ctrl+K", async ({ page }) =
   await page.goBack(); await expect(regel(page, "mail", "Lissabon plannen")).toBeVisible();
   await page.goBack(); await expect(page.locator("#tab-vandaag")).toBeVisible();
 });
+
+test("een album openen vanuit zoeken en vanuit een melding", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const album = (await (await request.post("/api/albums", { headers: hoofd, data: { name: "Portugal 2026" } })).json()).id, fotos = await (await request.get("/api/photos", { headers: hoofd })).json();
+  expect((await request.post(`/api/albums/${album}/photos`, { headers: hoofd, data: { photo_ids: [fotos[0].id] } })).ok()).toBeTruthy();
+  await page.locator("#zoekKnop").click(); await page.locator("#zoekQ").fill("portugal");
+  await expect(regel(page, "albums", "Portugal 2026")).toContainText("1 foto"); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/album-zoeken.png` });
+  await regel(page, "albums", "Portugal 2026").click();
+  await expect(page.locator("#albumBar h2")).toContainText("Portugal 2026"); await expect(page.locator("#photoGrid .ph")).toHaveCount(1); expect(page.url()).toMatch(/#fotos$/);
+  await page.locator('[data-album="terug"]').click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(fotos.length);
+  await page.goBack(); await expect(page.locator("#tab-zoeken")).toBeVisible();
+  // Zo komt een tik op een melding binnen; de foto's zijn dan al eens geladen.
+  await page.goto(`/#meldingen/fotos/album/${album}`); await expect(page.locator("#albumBar h2")).toContainText("Portugal 2026"); await expect(page.locator("#photoGrid .ph")).toHaveCount(1);
+  await page.goto("/#fotos/album/999999"); await expect(page.locator("#photoGrid .ph")).toHaveCount(fotos.length); await expect(page.getByText("Dit album is er niet meer.")).toBeVisible();
+});

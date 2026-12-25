@@ -64,7 +64,7 @@ test("een ander vindt niets van jou, en gedeeld pas na aannemen en tot je stopt 
   const delen = [await deel("calendar", agenda), await deel("album", album), await deel("file", map)];
   assert.deepEqual(await vind("kwartet", member), {}, "een uitnodiging alleen is niet genoeg");
   for (const d of delen) await d.neemAan();
-  assert.deepEqual(await vind("kwartet", member), { agenda: ["Kwartet samen"], bestanden: ["Kwartet samen"], fotos: ["kwartet-samen.jpg"] });
+  assert.deepEqual(await vind("kwartet", member), { agenda: ["Kwartet samen"], bestanden: ["Kwartet samen"], albums: ["Kwartet"], fotos: ["kwartet-samen.jpg"] });
   assert.deepEqual(await vind("geheim", member), {});
   const file = (await zoek("kwartet", member, "&soort=bestanden"))[0].items[0];
   assert.deepEqual([file.id, file.map, file.sub], [diep, map, "in Muziek · van Rene".replace("Rene", file.sub.split("van ")[1])]);
@@ -83,7 +83,7 @@ test("namen van personen en albums van een ander lekken niet via een gedeelde fo
   const pe = Number(db.prepare("INSERT INTO face_people (user_id, name, created) VALUES (1,'Annemiek',1)").run().lastInsertRowid);
   db.prepare("INSERT INTO faces (photo_id,user_id,x,y,w,h,score,embedding,person_id,created) VALUES (?,1,0,0,1,1,1,'',?,1)").run(p, pe);
   await (await deel("album", album)).neemAan();
-  assert.deepEqual([await vind("annemiek"), await vind("verrassing"), await vind("vrij", member)], [{ fotos: ["strand.jpg"] }, { fotos: ["strand.jpg"] }, { fotos: ["strand.jpg"] }]);
+  assert.deepEqual([await vind("annemiek"), await vind("verrassing"), await vind("vrij", member)], [{ fotos: ["strand.jpg"] }, { albums: ["Verrassing"], fotos: ["strand.jpg"] }, { albums: ["Vrij"], fotos: ["strand.jpg"] }]);
   assert.deepEqual([await vind("annemiek", member), await vind("verrassing", member)], [{}, {}]);
   ok(await call("DELETE", `/api/photos/${p}`)); assert.deepEqual([await vind("strand"), await vind("strand", member)], [{}, {}], "prullenbak telt niet mee");
 });
