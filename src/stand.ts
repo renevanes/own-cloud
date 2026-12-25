@@ -16,6 +16,7 @@ import { db } from "./db.js";
 const EIGENAAR = "{rij}.user_id";
 const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album' THEN 'fotos' WHEN 'tasklist' THEN 'taken' WHEN 'note' THEN 'notities' WHEN 'addressbook' THEN 'contacten' ELSE 'bestanden' END)";
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
+const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deelt, telt de eigenaar mee
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR], ["radio_zenders", "'radio'", EIGENAAR],
@@ -27,7 +28,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["files", "'bestanden'", EIGENAAR],
-  ["tasks", "'taken'", EIGENAAR], ["task_lists", "'taken'", EIGENAAR],
+  ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];

@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/contacten.css">
   <link rel="stylesheet" href="shared/boeken.css">
+  <link rel="stylesheet" href="shared/bord.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
 </head>
 <body>
@@ -221,12 +222,14 @@
         <h2>Taken</h2>
         <select id="taskView" aria-label="Welke taken"></select>
         <button type="button" id="taskListEdit" class="ghost icoonknop" aria-label="Lijst wijzigen" hidden><i data-icoon="schrijf"></i></button>
+        <button type="button" id="taskBordKnop" class="ghost icoonknop" aria-label="Als bord" title="Als bord" aria-pressed="false" hidden><i data-icoon="bord"></i></button>
         <button type="button" id="taskListNew" class="ghost" aria-label="Nieuwe lijst"><i data-icoon="plus"></i>Lijst</button>
       </div>
       <div id="taskInvites"></div>
       <form id="taskForm" class="taak-nieuw"><input name="titel" maxlength="500" placeholder="Nieuwe taak" aria-label="Nieuwe taak" autocomplete="off" enterkeyhint="done">
         <button type="button" id="taskMore" class="ghost icoonknop" aria-label="Met datum en herinnering"><i data-icoon="bel"></i></button><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <ul id="taskList" class="file-list taken"></ul>
+      <div id="taskBord" hidden></div>
       <div class="files-pager" id="taskPager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
     </main>
 
