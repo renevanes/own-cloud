@@ -1,5 +1,8 @@
 {
   "Onderdeel {0} kan niet of bestaat al": "Part {0} isn't possible or already exists",
   "Dit onderdeel staat uit in deze cloud. De eigenaar kan het aanzetten.": "This part is turned off in this cloud. The owner can turn it on.",
-  "Dit onderdeel bestaat niet": "This part doesn't exist"
+  "Dit onderdeel bestaat niet": "This part doesn't exist",
+  "Documenten": "Documents",
+  "Luisteren en lezen": "Listening and reading",
+  "Dit onderdeel staat voor jou uit. Kijk bij Uitbreidingen.": "This part is off for you. Have a look under Extensions."
 }

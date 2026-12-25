@@ -22,7 +22,7 @@ export function createFeatures(context) {
   for (const naam of namen) Object.defineProperty(delen, naam, { enumerable: true, get: () => geef(naam) });
   namen.forEach(geef);
   return Object.assign(Object.create(delen), {
-    boot: () => { delen.meldingen.aantal(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
+    boot: () => { delen.meldingen.aantal(); delen.uitbreidingen.bewaar(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
     settings: (naam) => { for (const n of namen) gevonden[n].instellingen?.(delen[n], naam); },
   });
 }

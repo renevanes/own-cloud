@@ -34,7 +34,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   };
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
-    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
+    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, uitbreidbaar: () => !!me()?.uitbreidbaar, browser: () => !phone,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */
@@ -71,7 +71,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const apps = id === "meer" ? delen.indeling.onderMeer() : [];
     vakken[id].innerHTML = `${id === "meer" ? `<a class="meer-me" href="#instellingen/ik"><span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>Account en beveiliging</small></span>${icoon("rechts", "chev")}</a>` : ""}
       ${mis || m.stand ? status() : ""}
-      ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => `<a href="${k.id === "kluis" ? "/kluis/" : `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`).join("")}</nav>` : ""}
+      ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => `<a href="${k.adres ?? `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`).join("")}</nav>` : ""}
       ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}
       ${lijst(id)}
       ${m.voet ? `<a class="menu-voet" href="#instellingen/${m.voet.sec}">${esc(m.voet.naam)}</a>` : ""}`;

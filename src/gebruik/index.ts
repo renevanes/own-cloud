@@ -4,19 +4,38 @@
  *
  * Een nieuw onderdeel meldt zich in zijn eigen bestand aan met registreerOnderdeel({ … }) en beschermt zijn routes met
  * requireOnderdeel("…"). In het menu: als: ["deel-<id>"]; in de webapp: me().onderdelen.includes("<id>").
+ *
+ * Er kiezen er drie: de aanbieder (pakket), de eigenaar (bestaat het in deze cloud, en ook voor de anderen) en jijzelf. Een
+ * onderdeel met een `pakket` staat bij Uitbreidingen (./uitbreidingen.ts); de rest bij Soort gebruik.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireAuth, requireOwner } from "../auth.js";
+import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object } from "../apiContract.js";
+import { geldt, registreerInstelling } from "../beleid/index.js";
 import { db, getSetting, setSetting } from "../db.js";
+import { OWNER_ID } from "../users.js";
 
 export const GEBRUIK = ["alleen", "gezin", "zelfstandige", "bedrijf"] as const;
 export type Gebruik = (typeof GEBRUIK)[number];
-export interface Onderdeel { id: string; naam: string; uitleg: string; /** Bij welk gebruik het vanzelf aan staat. */ voor: readonly Gebruik[] }
+export const PAKKETTEN = [["documenten", "Documenten"], ["luisteren", "Luisteren en lezen"], ["persoonlijk", "Persoonlijk"]] as const;
+/** proef = werkt, maar kan nog veranderen. prive = gemaakt voor één cloud: nooit bij klanten van een aanbieder, en alleen voor de eigenaar tot die het openzet. */
+export type Label = "stabiel" | "proef" | "prive";
+export interface Onderdeel {
+  id: string; naam: string; uitleg: string;
+  /** Bij welk gebruik het vanzelf aan staat. */
+  voor: readonly Gebruik[];
+  /** Zonder label is het stabiel. */
+  label?: Label;
+  pakket?: (typeof PAKKETTEN)[number][0];
+  /** Een naam uit web/shared/iconen.js. */
+  icoon?: string;
+  /** Heeft een eigen scherm in web/uitbreidingen/<id>.js, dat pas laadt als het nodig is. */
+  scherm?: boolean;
+}
 
 const onderdelen = new Map<string, Onderdeel>();
 export function registreerOnderdeel(o: Onderdeel) {
-  if (!/^[a-z][a-z-]{1,29}$/.test(o.id) || onderdelen.has(o.id)) throw new Error(`Onderdeel ${o.id} kan niet of bestaat al`);
+  if (!/^[a-z][a-z-]{1,24}$/.test(o.id) || onderdelen.has(o.id)) throw new Error(`Onderdeel ${o.id} kan niet of bestaat al`);
   onderdelen.set(o.id, o);
 }
 
@@ -31,22 +50,63 @@ export function gebruik(): Gebruik | null {
 function keuzes(sleutel = "onderdelen"): Record<string, boolean> {
   try { return JSON.parse(getSetting(sleutel) || "{}"); } catch { return {}; }
 }
-const inPakket = (id: string) => keuzes(PAKKET)[id] !== false;
-export function onderdeelAan(id: string): boolean {
-  const o = onderdelen.get(id), soort = gebruik();
-  return !!o && inPakket(id) && (keuzes()[id] ?? (!!soort && o.voor.includes(soort)));
-}
-/** Valt er iets te kiezen, en koos de eigenaar nog niet? */
-export const gebruikOpen = () => onderdelen.size > 0 && gebruik() === null;
-export const onderdelenAan = () => [...onderdelen.keys()].filter(onderdeelAan);
+export const inPakket = (id: string) => keuzes(PAKKET)[id] !== false;
+export const alleOnderdelen = () => [...onderdelen.values()];
 
-export const requireOnderdeel = (id: string) => async (_req: FastifyRequest, reply: FastifyReply) => {
+/** Huurt de eigenaar deze cloud bij een aanbieder? */
+const klant = () => !!getSetting("dienst_report");
+export const toontProef = () => { const s = getSetting("onderdelen_proef"); return s ? s === "1" : !klant(); };
+/** Is dit onderdeel er in deze cloud te kiezen? */
+export const teKiezen = (o: Onderdeel) => inPakket(o.id) && !(o.label === "prive" && klant()) && !(o.label === "proef" && !toontProef());
+const ANDEREN = "onderdelen_anderen";
+export const voorAnderen = (o: Onderdeel) => keuzes(ANDEREN)[o.id] ?? o.label !== "prive";
+
+/** Zonder gebruiker: staat het aan in deze cloud? Met gebruiker: ook voor diegene? */
+export function onderdeelAan(id: string, userId?: number): boolean {
+  const o = onderdelen.get(id), soort = gebruik();
+  if (!o || !teKiezen(o) || !(keuzes()[id] ?? (!!soort && o.voor.includes(soort)))) return false;
+  return userId === undefined || ((userId === OWNER_ID || voorAnderen(o)) && zelfAan(id, userId));
+}
+/** Wat iemand voor zichzelf koos staat bij de instellingen met lagen (src/beleid), zodat een groep of bedrijf het ook kan vastzetten. */
+export const instellingVan = (id: string) => `deel-${id}`;
+const aangemeld = new Set<string>();
+const zelfAan = (id: string, userId: number) => { meldInstellingenAan(); return geldt(instellingVan(id), userId).waarde === true; };
+/** Heeft een laag hierboven het voor iemand vastgezet? */
+export const vastgezet = (id: string, userId: number) => { meldInstellingenAan(); return geldt(instellingVan(id), userId).stand === "verplicht"; };
+/** Niet bij het aanmelden zelf: dan zijn de bestanden nog aan het laden en kan src/beleid er nog niet zijn. */
+function meldInstellingenAan() {
+  for (const o of onderdelen.values()) if (!aangemeld.has(o.id)) {
+    aangemeld.add(o.id);
+    registreerInstelling({ id: instellingVan(o.id), naam: o.naam, uitleg: o.uitleg, soort: "aan", standaard: true, elders: true, strengst: (a, b) => a && b });
+  }
+}
+export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: boolean }) {
+  db.transaction(() => {
+    if (keuze.aan !== undefined) setSetting("onderdelen", JSON.stringify({ ...keuzes(), [id]: keuze.aan }));
+    if (keuze.anderen !== undefined) setSetting(ANDEREN, JSON.stringify({ ...keuzes(ANDEREN), [id]: keuze.anderen }));
+  })();
+}
+
+/** Valt er iets te kiezen, en koos de eigenaar nog niet? */
+export const gebruikOpen = () => alleOnderdelen().some((o) => !o.pakket) && gebruik() === null;
+export const onderdelenAan = (userId?: number) => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId));
+/** De onderdelen met een eigen scherm die voor iemand aan staan: de webapp maakt er een knop van en laadt ze als je ze opent. */
+export const schermenVan = (userId: number) => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId)).map(({ id, naam, icoon }) => ({ id, naam, icoon: icoon ?? "pakket" }));
+
+/** Uitbreidingen: de eigenaar ziet alles wat er te kiezen is, een ander alleen wat de eigenaar aanbiedt. */
+export const keuzeVoor = (userId: number) => alleOnderdelen().filter((o) => o.pakket && (userId === OWNER_ID ? teKiezen(o) : onderdeelAan(o.id) && voorAnderen(o)));
+export const uitbreidbaar = (userId: number) => keuzeVoor(userId).length > 0 || (userId === OWNER_ID && alleOnderdelen().some((o) => o.pakket && inPakket(o.id) && !(o.label === "prive" && klant())));
+
+/** Na requireAuth. Kijkt ook naar wat iemand voor zichzelf koos. */
+export const requireOnderdeel = (id: string) => async (req: FastifyRequest, reply: FastifyReply) => {
   if (!onderdeelAan(id)) return reply.code(404).send({ error: "Dit onderdeel staat uit in deze cloud. De eigenaar kan het aanzetten." });
+  if (!onderdeelAan(id, uid(req))) return reply.code(404).send({ error: "Dit onderdeel staat voor jou uit. Kijk bij Uitbreidingen." });
 };
 
 export function gebruikRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const stand = () => ({ soort: gebruik(), delen: [...onderdelen.values()].map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })) });
+  meldInstellingenAan();
+  const stand = () => ({ soort: gebruik(), delen: alleOnderdelen().filter((o) => !o.pakket && (teKiezen(o) || !inPakket(o.id))).map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })), onderdelen: onderdelenAan(OWNER_ID) });
   app.get("/api/gebruik", { preHandler: requireOwner }, async () => stand());
   /** Alleen wat je meestuurt verandert. Een ander soort gebruik laat staan wat je zelf aan- of uitzette. */
   app.put<{ Body: { soort?: Gebruik; onderdelen?: Record<string, boolean> } }>("/api/gebruik", {
