@@ -4,6 +4,7 @@
  */
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { groep, ledenVan } from "../groepen/index.js";
 import { delingVan } from "../groepen/delen.js";
 import { meld } from "../meldingen/index.js";
 import { stopEen } from "../sharing.js";
@@ -32,6 +33,8 @@ export function eindeRonde(nu = Date.now()) {
     db.transaction(() => { if (deling || los) stopEen(id); zetEinde(id, null); })();
     if (!deling && !los) continue; // eerder al gestopt
     const van = (deling ?? los)!.owner_id, met = getUser(deling ? deling.groep_id : los!.member_id)?.name ?? "";
-    meld(van, "delen.ingetrokken", { titel: vertaalBericht(taalVoor(van), `Delen met ${met} is gestopt`), vertaald: true, tekst: vertaalBericht(taalVoor(van), "De einddatum die je koos is voorbij.", { los: true }), link: "instellingen/delen" });
+    // Was het van een groep, dan horen de beheerders van die groep het.
+    for (const wie of groep(van) ? ledenVan(van).filter((l) => l.beheer).map((l) => l.id) : [van])
+      meld(wie, "delen.ingetrokken", { titel: vertaalBericht(taalVoor(wie), `Delen met ${met} is gestopt`), vertaald: true, tekst: vertaalBericht(taalVoor(wie), "De einddatum die je koos is voorbij.", { los: true }), link: "instellingen/delen" });
   }
 }

@@ -11,5 +11,6 @@
  "Eerste werkdag": "First working day",
  "Laatste werkdag": "Last working day",
  "Weer zoals het was": "Back to the original",
- "Eén taak per regel. Het getal ervoor is het aantal dagen na de eerste of laatste werkdag; met een min ervoor is het eerder.": "One task per line. The number in front is the number of days after the first or last working day; with a minus sign it is earlier."
+ "Eén taak per regel. Het getal ervoor is het aantal dagen na de eerste of laatste werkdag; met een min ervoor is het eerder.": "One task per line. The number in front is the number of days after the first or last working day; with a minus sign it is earlier.",
+ "Het account zelf draag je over of sluit je bij <a>Gebruikers</a>.": "You hand over or close the account itself under <a>Users</a>."
 }

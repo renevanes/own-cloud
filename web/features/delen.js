@@ -24,7 +24,7 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
   return async function people({ kind, id, naam, samen = true, vorige = null }) {
     const [all, everyone] = await Promise.all([api("/api/sharing"), api("/api/sharing/people")]);
     if (vorige && !(dialog.open && vorige.isConnected)) return; // intussen gesloten, of er staat al iets anders in het venster
-    const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.owner_id === me().id), [read, write] = RECHTEN[kind];
+    const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.beheer && s.member_id !== me().id), [read, write] = RECHTEN[kind];
     const others = everyone.filter((p) => !now.some((s) => s.member_id === p.id && s.status !== "declined"));
     const state = { invited: ", nog niet aangenomen", declined: ", afgewezen" };
     open(`<div class="row"><h3 class="grow">Delen met iemand in je cloud</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
@@ -64,7 +64,9 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   const pad = (f) => `/api/${f.soort === "album" ? "albums" : "bestanden"}/${f.id}`;
 
   const vraagRij = `<li><button type="button" class="meer-row" data-wie="ontvangen">${icoon("ophalen")}<span class="grow">Bestanden ontvangen<small>Laat een ander iets in deze map zetten, ook zonder account</small></span>${icoon("rechts", "chev")}</button></li>`;
+  /** `f.van` = de naam van de groep waar dit van is: een beheerder deelt dat met mensen, niet met een link. */
   function start(f) {
+    if (f.van) return people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" }).catch(error);
     open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
       <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li>${f.isMap ? vraagRij : ""}</ul><p class="error" role="alert"></p>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : b.dataset.wie === "ontvangen" ? ontvangen(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };

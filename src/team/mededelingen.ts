@@ -27,6 +27,7 @@ function toon(r: Rij, ik: number) {
   return { id: r.id, titel: r.titel, tekst: r.tekst, bevestig: !!r.bevestig, gemaakt: r.created, van: naam(r.user_id), groep: r.groep_id === null ? null : groep(r.groep_id)?.naam ?? null, gelezen: r.user_id === ik || g.has(ik), beheer: !!voor,
     ...(voor ? { aantal: voor.length, gelezenDoor: voor.filter((m) => g.has(m.id)).length, nogNiet: voor.filter((m) => !g.has(m.id)).map((m) => m.naam), herinnerd: r.herinnerd } : {}) };
 }
+/** De eigenaar kan een ander worden: daarom pas bij het vragen ingevuld. */
 const voorMij = () => `(m.user_id = @ik OR @ik = ${OWNER_ID} OR m.groep_id IS NULL OR EXISTS (SELECT 1 FROM groep_leden l WHERE l.groep_id = m.groep_id AND l.user_id = @ik))`;
 export const openMededelingen = (ik: number) => db.prepare(`SELECT COUNT(*) FROM mededelingen m WHERE m.user_id <> @ik AND (m.groep_id IS NULL OR EXISTS (SELECT 1 FROM groep_leden l WHERE l.groep_id = m.groep_id AND l.user_id = @ik))
   AND m.created >= COALESCE((SELECT created FROM users WHERE id = @ik), 0) AND NOT EXISTS (SELECT 1 FROM mededeling_gelezen g WHERE g.mededeling_id = m.id AND g.user_id = @ik)`).pluck().get({ ik }) as number;

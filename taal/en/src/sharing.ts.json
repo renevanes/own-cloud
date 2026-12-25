@@ -23,5 +23,6 @@
  "Kies een groep waar je zelf in zit": "Choose a group you are in yourself",
  "{0} deelt {1} met de groep {2}": "{0} shares {1} with the group {2}",
  "{0} kan hier al bij via de groep {1}": "{0} already has access through the group {1}",
- "Dit komt uit een groep. Een beheerder van de groep kan je eruit halen.": "This comes from a group. A manager of the group can take you out."
+ "Dit komt uit een groep. Een beheerder van de groep kan je eruit halen.": "This comes from a group. A manager of the group can take you out.",
+ "Deze groep heeft dit al": "This group already has this"
 }
