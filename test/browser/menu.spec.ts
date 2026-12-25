@@ -22,7 +22,7 @@ const alsApp = (page: Page, info: object) => page.addInitScript((i) => {
 
 test("de eigenaar: Meer is kort, en Mijn cloud staat een laag dieper met een weg terug", async ({ page }) => {
   await inloggen(page); await page.locator('[data-tab="instellingen"]').click();
-  expect(await rijen(page)).toEqual(["Samen", "Instellingen", "Mijn cloud", "Hulp"]);
+  expect(await rijen(page)).toEqual(["Samen", "Waar alles staat", "Instellingen", "Mijn cloud", "Hulp"]);
   await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Mijn cloud");
   expect(await rijen(page)).toEqual(["Kosten", "Mensen", "Soort gebruik", "Servers en aanbieders", "Back-ups en updates", "Mailadres en verzenden", "Bewaking"]);
   await scherm(page).locator('a[href="#instellingen/mensen"]').click(); await scherm(page).locator('a[href="#instellingen/gebruikers"]').click();
@@ -37,7 +37,7 @@ test("een gezinslid ziet niets van het beheer, ook niet via een oude link", asyn
   await page.evaluate(async () => { const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false }) }); if (!r.ok) throw new Error(await r.text()); });
   const c = await browser.newContext({ viewport: { width: 360, height: 740 } }), ander = await c.newPage(); ander.on("pageerror", (e) => fouten.push(e.message));
   await inloggen(ander, { user: "sanne", password: "sanne-password" }); await naar(ander, "instellingen");
-  expect(await rijen(ander)).toEqual(["Samen", "Instellingen", "Hulp"]); await expect(scherm(ander).locator(".meer-status")).toHaveCount(0);
+  expect(await rijen(ander)).toEqual(["Samen", "Waar alles staat", "Instellingen", "Hulp"]); await expect(scherm(ander).locator(".meer-status")).toHaveCount(0);
   for (const sec of ["mijncloud", "mensen", "gebruikers", "clouds", "bewaking", "mail", "gmail", "gezondheid"]) {
     await naar(ander, `instellingen/${sec}`); await expect(ander.locator("#schermTitel"), sec).toHaveText("Meer"); await expect(ander.locator("#meerList"), sec).toBeVisible();
   }
