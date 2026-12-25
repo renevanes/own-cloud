@@ -1,3 +1,0 @@
-Nieuw onder Meer: Waar alles staat. Je ziet op welke plekken je gegevens staan, en wat er gebeurt als een stad, land of cloudbedrijf wegvalt
-Je ziet ook wat nog niet sterk is, en wanneer een andere server het werk even doet
-Kopie thuis: laat je eigen NAS elke nacht een versleutelde kopie van je hele cloud ophalen, ook terug te halen zonder cloud
