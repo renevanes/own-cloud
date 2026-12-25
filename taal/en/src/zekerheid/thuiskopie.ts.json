@@ -1,0 +1,19 @@
+{
+ "Kopie thuis": "Home copy",
+ "Je NAS kan er niet meer bij, omdat je wachtwoord is gewijzigd of de toegang is ingetrokken. Maak bij Kopie thuis een nieuw wachtwoord voor je NAS.": "Your NAS no longer has access, because your password was changed or access was withdrawn. Create a new password for your NAS under Home copy.",
+ "Ingesteld. De eerste keer ophalen is nog niet klaar.": "Set up. The first download isn't finished yet.",
+ "Je NAS heeft nog niet alles opgehaald. Kijk op je NAS of de taak loopt.": "Your NAS hasn't fetched everything yet. Check on your NAS that the task is running.",
+ "De kopie op je NAS is {0} dagen oud. Kijk of je NAS aanstaat en of de taak nog loopt.": "The copy on your NAS is {0} days old. Check that your NAS is on and the task is still running.",
+ "Minder dan een dag oud": "Less than a day old",
+ "Eén dag oud": "One day old",
+ "{0} dagen oud": "{0} days old",
+ "De back-up is nu niet te lezen. Probeer het later opnieuw.": "The backup can't be read right now. Try again later.",
+ "Er ging iets mis aan onze kant": "Something went wrong on our side",
+ "Gebruik het wachtwoord van Kopie thuis.": "Use the password from Home copy.",
+ "Deze kopie is alleen om op te halen": "This copy can only be downloaded",
+ "Deze cloud heeft nog geen back-up buiten de server": "This cloud has no backup outside the server yet",
+ "Dit is een map. Koppel dit adres op je NAS als WebDAV.": "This is a folder. Connect this address on your NAS as WebDAV.",
+ "Dit bestand is nu niet op te halen": "This file can't be downloaded right now",
+ "{0} is niet compleet": "{0} is not complete",
+ "Deze cloud heeft nog geen back-up buiten de server. Regel dat eerst.": "This cloud has no backup outside the server yet. Arrange that first."
+}

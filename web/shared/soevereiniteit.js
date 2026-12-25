@@ -185,6 +185,8 @@ export const MAATSTAVEN = [
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const vlag = (cc) => (/^[A-Z]{2}$/.test(cc ?? "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
+/** De landen van de EU; Noorwegen, IJsland, Liechtenstein en Zwitserland horen bij Europa maar niet bij de EU. */
+export const inEu = (land) => EUROPA.has(land) && !["IS", "LI", "NO", "CH"].includes(land);
 const landNaam = (cc) => new Intl.DisplayNames("nl", { type: "region" }).of(cc);
 const dag = (d) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, (m || 1) - 1, dd || 1).toLocaleDateString("nl-NL", { year: "numeric", ...(m ? { month: "short" } : {}), ...(dd ? { day: "numeric" } : {}) }); };
 

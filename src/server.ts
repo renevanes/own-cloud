@@ -95,6 +95,8 @@ import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
+import { zekerheidRoutes } from "./zekerheid/routes.js";
+import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes, purgeLinks } from "./bestanden/delen.js";
 import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
@@ -229,7 +231,7 @@ export async function buildApp() {
   await app.register(async (s) => vertrekRoutes(s));
   await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
-  await app.register(async (s) => bewakingRoutes(s));
+  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => telefoonRoutes(s));
@@ -279,7 +281,7 @@ export async function buildApp() {
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
   await app.register(persoonlijkRoutes); persoonlijkRondes(app);
-  await app.register(bestandenDavRoutes);
+  await app.register(bestandenDavRoutes); await app.register(thuisDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
   app.addHook("onClose", async () => { clearInterval(outboxTimer); });

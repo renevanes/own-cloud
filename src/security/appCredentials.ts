@@ -4,7 +4,7 @@ import { findLogin, getUser, mailDomain } from "../users.js";
 import { postvak, postvakOpAdres } from "../postvakken/toegang.js";
 import { wieHeeft } from "../domeinen/index.js";
 
-export type AppScope = "caldav" | "carddav" | "mail" | "bestanden";
+export type AppScope = "caldav" | "carddav" | "mail" | "bestanden" | "thuiskopie";
 
 /** Controleert een app-wachtwoord (uit Account → Beveiliging). Geeft gebruiker en rechten, of null. */
 export function appCredential(login: string, secret: string): { id: number; scopes: string[] } | null {

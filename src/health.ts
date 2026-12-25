@@ -8,6 +8,7 @@ import { db, getSetting, setSetting } from "./db.js";
 import { mailSettings, ownAddress } from "./mail/send.js";
 import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
+import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
@@ -326,6 +327,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     checks.push({ id: "backup.files", group: "Back-up", title: "Bestanden naar de opslag", status: age > 30 * 60_000 ? "warn" : "ok",
       detail: r.pendingBlobs ? `${r.pendingBlobs} bestanden wachten; oudste ${Math.floor(age / 60_000)} minuten` : "Geen bestanden in de uploadwachtrij" });
   }
+  const thuis = thuisCheck(); if (thuis) checks.push(thuis);
   const drillOk = !!cluster.lastDrill?.ok && drillAge! < cluster.drillEveryDays * 2;
   checks.push({ id: "backup.drill", group: "Back-up", title: "Herstel getest (brandoefening)", status: cluster.lastDrill && !cluster.lastDrill.ok ? "fail" : drillOk ? "ok" : "warn",
     detail: cluster.lastDrill ? `${cluster.lastDrill.ok ? "Geslaagd" : "Mislukt"} — ${Math.round(drillAge! * 24) < 24 ? "vandaag" : Math.round(drillAge!) + " dagen geleden"}` : "Nog nooit getest",
