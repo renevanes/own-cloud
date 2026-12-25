@@ -34,9 +34,10 @@ export function createOudeFacturen({ api, esc, zeg, venster, dlg, ga, teken }) {
   async function leesPdfs(pdfs) {
     const uit = []; let stop = false;
     venster(`<h3>Pdf's lezen</h3><progress max="${pdfs.length}" value="0" aria-label="Gelezen"></progress><p class="muted" data-nu></p>`, { daarna: async () => {} });
-    const balk = dlg.querySelector("progress"); dlg.addEventListener("close", () => { stop = true; }, { once: true });
+    const balk = dlg.querySelector("progress"), dicht = () => { if (!dlg.open) stop = true; }; // het vorige venster meldt soms nu pas dat het dicht is
+    dlg.addEventListener("close", dicht);
     for (const p of pdfs) {
-      if (stop) return teken();
+      if (stop) { dlg.removeEventListener("close", dicht); return teken(); }
       dlg.querySelector("[data-nu]").textContent = p.name;
       try {
         const r = await fetch(`/api/facturen-inlezen/pdf?naam=${encodeURIComponent(p.name.slice(-300))}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: p }), u = await r.json().catch(() => ({}));
@@ -44,7 +45,7 @@ export function createOudeFacturen({ api, esc, zeg, venster, dlg, ga, teken }) {
       } catch { uit.push({ status: "nee", naam: p.name, reden: "Geen verbinding" }); }
       balk.value = uit.length;
     }
-    if (stop) return teken(); // net gesloten bij de laatste
+    dlg.removeEventListener("close", dicht); if (stop) return teken(); // net gesloten bij de laatste
     klaar(uit);
   }
   function klaar(uit) {
