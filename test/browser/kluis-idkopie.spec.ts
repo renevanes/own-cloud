@@ -25,6 +25,7 @@ test("een paspoort afschermen: voorstellen, zelf een vlak, watermerk, en de pdf 
 });
 test("op zijn kop gefotografeerd wordt rechtgezet; draaien neemt de vlakken mee", async ({ page }) => {
   await kluisMaken(page, auth, "#id-kopie"); const w = page.waitForEvent("filechooser"); await page.locator("#kiesfoto").click(); await (await w).setFiles("test/helpers/strook/td1-gedraaid.jpg"); const s = page.locator(".zwart[aria-label^=Strook]"); await expect(s).toBeVisible({ timeout: 25_000 });
-  const plek = async () => { const a = (await s.boundingBox())!, b = (await page.locator(".papier").boundingBox())!; return [(a.x - b.x) / b.width, (a.y - b.y) / b.height, a.width / b.width]; }; const [x, y, b] = await plek(); expect(x).toBeLessThan(0.02); expect(y!).toBeGreaterThan(0.4); expect(b!).toBeGreaterThan(0.95);
+  // In één keer meten: het vlak wordt bij draaien opnieuw getekend.
+  const plek = () => page.evaluate(() => { const [a, b] = [".zwart[aria-label^=Strook]", ".papier"].map((q) => document.querySelector(q)!.getBoundingClientRect()) as [DOMRect, DOMRect]; return [(a.x - b.x) / b.width, (a.y - b.y) / b.height, a.width / b.width]; }); const [x, y, b] = await plek(); expect(x).toBeLessThan(0.02); expect(y!).toBeGreaterThan(0.4); expect(b!).toBeGreaterThan(0.95);
   await knop(page, "Kwartslag draaien").click(); await expect.poll(async () => (await plek())[2]!).toBeLessThan(0.6); const [x2, y2] = await plek(); expect(x2).toBeLessThan(0.02); expect(y2).toBeLessThan(0.02);
 });
