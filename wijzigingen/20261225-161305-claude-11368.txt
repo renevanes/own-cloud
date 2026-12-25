@@ -1,2 +1,0 @@
-Laat je cloud dingen vanzelf doen: bij Instellingen, Automatisch maak je regels zoals facturen uit je mail in een map bewaren, met een taak om te betalen
-Er staan negen voorbeelden klaar, ook voor afspraken, taken en bestanden. Een regel stuurt nooit iets naar buiten

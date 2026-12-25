@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.159",
+    "date": "2026-12-25",
+    "changes": [
+      "Nieuw bij Uitbreidingen: vragenlijsten en peilingen. Prik een datum, verzamel aanmeldingen of vraag wat mensen ergens van vonden.",
+      "Je deelt een vragenlijst met mensen in je cloud of met een link, ook anoniem, en ziet de uitslag meteen. De antwoorden kun je opslaan voor Excel.",
+      "Laat je cloud dingen vanzelf doen: bij Instellingen, Automatisch maak je regels zoals facturen uit je mail in een map bewaren, met een taak om te betalen",
+      "Er staan negen voorbeelden klaar, ook voor afspraken, taken en bestanden. Een regel stuurt nooit iets naar buiten"
+    ]
+  },
+  {
     "version": "1.158",
     "date": "2026-12-25",
     "changes": [
