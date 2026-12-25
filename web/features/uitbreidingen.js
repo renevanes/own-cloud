@@ -70,6 +70,7 @@ function maak(kit, delen) {
     root.innerHTML = `<h2>Uitbreidingen</h2><p class="muted">Zet aan wat je wilt gebruiken. Wat uit staat wordt niet geladen; je gegevens blijven bewaard.</p>
       ${stand.pakketten.length > 1 ? `<div class="ub-pakketten" role="tablist">${stand.pakketten.map((x) => `<button type="button" role="tab" aria-selected="${x === p}" data-pakket="${esc(x.id)}">${esc(x.naam)}</button>`).join("")}</div>` : ""}
       ${p ? `<ul class="ub-lijst">${p.delen.map(rij).join("")}</ul>` : `<p class="muted">Er is nu niets om uit te kiezen.</p>`}
+      <p><a href="#instellingen/apps">Apps van anderen</a></p>
       ${stand.eigenaar ? `<label class="check"><input type="checkbox" data-proef ${stand.proef ? "checked" : ""}><span>Ook proefonderdelen<small class="muted" style="display:block">Die werken, maar kunnen nog veranderen.</small></span></label>` : ""}`;
   }
   function neem(nieuw) {
