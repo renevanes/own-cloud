@@ -23,7 +23,8 @@ const json = async <T>(adres: string): Promise<T> => {
 export async function zoekDeuren(adres: string, verwacht?: string, nu = Date.now()): Promise<Deuren> {
   const had = deuren.get(adres);
   if (had && had.tot > nu && (!verwacht || had.d.issuer === verwacht)) return had.d;
-  const d = await json<Deuren>(`${adres.replace(/\/+$/, "")}/.well-known/openid-configuration`);
+  let kaal = adres; while (kaal.endsWith("/")) kaal = kaal.slice(0, -1);
+  const d = await json<Deuren>(`${kaal}/.well-known/openid-configuration`);
   if (typeof d?.issuer !== "string" || /[{}]/.test(d.issuer) || (verwacht && d.issuer !== verwacht)) throw fout("Dit adres hoort niet bij één bedrijf of klopt niet meer. Controleer het bij je aanbieder.");
   for (const k of ["authorization_endpoint", "token_endpoint", "jwks_uri"] as const) { if (typeof d[k] !== "string") throw fout("Op dit adres kun je niet inloggen. Controleer het adres."); d[k] = veiligAdres(d[k]).href; }
   deuren.set(adres, { d, tot: nu + UUR });

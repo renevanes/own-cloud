@@ -130,7 +130,7 @@ test("instellingen met lagen: verplicht wint van boven, anders telt je eigen keu
   zetBeleid("groep:901", { "proef-link": { stand: "verplicht", waarde: true } }); zetBeleid("groep:902", { "proef-link": { stand: "verplicht", waarde: false } }); assert.deepEqual(nu(), [false, "verplicht", "groep"]);
   ok(await call("PUT", "/api/beleid/mij", { id: "proef-link", waarde: true }, tim), 403);
   zetBeleid("dienst", { "proef-link": { stand: "verplicht", waarde: true } }); assert.deepEqual(nu(), [true, "verplicht", "dienst"]);
-  ok(await call("PUT", "/api/beleid", { id: "proef-link", stand: "vrij" }), 403); assert.equal(ok(await call("GET", "/api/beleid")).instellingen.find((i: any) => i.id === "proef-link").dienst.waarde, true);
+  ok(await call("PUT", "/api/beleid", { id: "proef-link", stand: "vrij" }), 403); assert.equal(ok(await call("GET", "/api/beleid")).instellingen.find((i: { id: string }) => i.id === "proef-link").dienst.waarde, true);
   ok(await call("PUT", "/api/beleid", { id: "proef-link", stand: "voor", waarde: "ja" }), 403); zetBeleid("dienst", { "proef-link": null });
   ok(await call("PUT", "/api/beleid", { id: "proef-link", stand: "voor", waarde: "ja" }), 400); ok(await call("GET", "/api/beleid", undefined, tim), 403);
 });

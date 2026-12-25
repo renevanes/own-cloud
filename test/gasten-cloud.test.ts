@@ -58,10 +58,10 @@ test("al het andere is dicht, ook wat later nog bijkomt", async () => {
     ["GET", "/api/calendars"], ["POST", "/api/calendars", { name: "x" }], ["GET", "/api/contacts"], ["GET", "/api/photos"], ["POST", "/api/sharing", { kind: "file", resourceId: map, member: "rene", role: "read" }], ["GET", "/api/sharing/people"],
     ["POST", "/api/gasten", { naam: "a", email: "a@b.test", dagen: 7 }], ["GET", "/api/gasten"], ["POST", "/api/security/credentials", { password: W, label: "x", scopes: ["mail"] }], ["GET", "/api/users"], ["GET", "/api/toegang"], ["GET", "/api/beleid/mij"]];
   for (const [m, u, b] of dicht) { const r = await call(m, u, b, gast); assert.equal(r.statusCode, 403, `${m} ${u}: ${r.statusCode} ${r.body.slice(0, 80)}`); }
-  // Elk adres in de broncode dat iets ophaalt: alleen deze zijn voor een gast.
+  // Elk adres in de broncode dat iets ophaalt: alleen deze zijn voor een gast. De uitleg bij /api/v1 is voor iedereen, zonder inloggen.
   const open = ["/api/me", "/api/stand", "/api/security", "/api/sharing", "/api/bestanden/gedeeld", "/api/events", "/api/albums", "/api/taken/lijsten"], paden = new Set<string>();
   for (const f of fs.readdirSync("src", { recursive: true }) as string[]) if (f.endsWith(".ts") && !/^(broker|console|adressen)/.test(f)) for (const m of fs.readFileSync(path.join("src", f), "utf8").matchAll(/\.get(?:<[^"]*)?\("(\/api\/[^":*]*)"/g)) paden.add(m[1]);
-  assert.ok(paden.size > 60, String(paden.size)); const zonder = /^\/api\/(?:login|invite|cluster\/local|health)/, mis: string[] = [];
+  assert.ok(paden.size > 60, String(paden.size)); const zonder = /^\/api\/(?:login|invite|cluster\/local|health|v1(?:\/openapi\.json)?$)/, mis: string[] = [];
   for (const u of paden) if (!open.includes(u) && !zonder.test(u)) { const r = await call("GET", u, undefined, gast); if (![400, 401, 403].includes(r.statusCode)) mis.push(`${u} ${r.statusCode}`); }
   assert.deepEqual(mis, []);
   assert.equal((await upload("/api/bestanden/upload", gast)).statusCode, 403);

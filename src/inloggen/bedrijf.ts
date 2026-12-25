@@ -204,7 +204,7 @@ export async function bedrijfRoutes(app: FastifyInstance) {
 export function adresMis(adres: string, id = 0): string | null {
   if (!adres) return null;
   if (!kan()) return "Je servers worden nog bijgewerkt. Een bedrijfsadres invullen kan daarna.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres)) return `Dit is geen e-mailadres: ${adres}`;
+  if (adres.length > 320 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(adres)) return `Dit is geen e-mailadres: ${adres}`;
   return db.prepare("SELECT 1 FROM inlog_adressen WHERE adres = ? AND user_id <> ?").get(adres, id) ? `${adres} staat al bij iemand anders` : null;
 }
 /** Leeg haalt het weg. Een bestaande koppeling blijft: die hangt aan het account zelf, niet aan het adres. */
