@@ -10,6 +10,7 @@ import {
 } from "./users.js";
 import { publicBase } from "./settingsRoutes.js";
 import { postvak } from "./postvakken/toegang.js";
+import { rolVan } from "./rollen/index.js";
 import { VERSION } from "./version.js";
 
 export function usersRoutes(app: FastifyInstance) {
@@ -30,7 +31,7 @@ export function usersRoutes(app: FastifyInstance) {
       users: listUsers().map((u) => ({
         id: u.id, name: u.name, address: u.address, owner: u.owner, status: u.status,
         inviteExpires: u.status === "invited" ? rows.get(u.id)?.invite_expires ?? null : null,
-        created: rows.get(u.id)?.created ?? null,
+        created: rows.get(u.id)?.created ?? null, ...rolVan(u.id),
         storage: usage.get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 },
         limit: storageLimit(u.id), ownLimit: getSetting(`storage_limit:${u.id}`) !== undefined,
       })),

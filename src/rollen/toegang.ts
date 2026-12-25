@@ -1,0 +1,72 @@
+/**
+ * Wie waarbij kan in deze cloud, op één plek: rollen, postvakken, wat mensen met elkaar delen en links naar buiten. De eigenaar
+ * en de controleur zien het; alleen de eigenaar trekt iets in. Wát er gedeeld wordt staat er niet bij, alleen welke soort:
+ * van wie het is, ziet het zelf bij Samen.
+ */
+import type { FastifyInstance } from "fastify";
+import { requireAuth, requireOwner, uid } from "../auth.js";
+import { integer, object } from "../apiContract.js";
+import { linksOn } from "../bestanden/linkslot.js";
+import { db } from "../db.js";
+import { meld } from "../meldingen/index.js";
+import { stopEen } from "../sharing.js";
+import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
+import { postvak, postvakkenVan } from "../postvakken/toegang.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
+import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
+import { lees, schrijf, type Groep } from "./logboek.js";
+
+/** Tabellen met links naar buiten. Een boekingspagina gaat uit in plaats van weg, net als bij Samen. */
+const LINKS = { file: "file_links", album: "album_links", ontvangen: "ontvang_links" } as const;
+const naam = (id: number) => getUser(id)?.name ?? "";
+
+export function overzicht(nu = Date.now()) {
+  const links = [
+    ...Object.entries(LINKS).flatMap(([soort, tabel]) => (db.prepare(`SELECT id, user_id, expires FROM ${tabel} WHERE expires > ? ORDER BY expires`).all(nu) as { id: string; user_id: number; expires: number }[]).map((l) => ({ soort, id: l.id, van: naam(l.user_id), tot: l.expires as number | null }))),
+    ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
+  ];
+  return {
+    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name) })),
+    delen: (db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
+      .map((s) => ({ id: s.id, soort: s.kind, van: naam(s.owner_id), met: naam(s.member_id), wijzigen: s.role === "write", open: s.status === "invited" })),
+    links, linksAan: linksOn(),
+  };
+}
+
+export function toegangRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+
+  app.get("/api/toegang", { preHandler: requireRecht("logboek") }, async (req) => ({ ...overzicht(), beheer: uid(req) === OWNER_ID }));
+  app.get<{ Querystring: { groep?: Groep; aantal?: number } }>("/api/logboek", {
+    preHandler: requireRecht("logboek"), schema: { querystring: object({ groep: { type: "string", enum: ["mensen", "delen", "inloggen", "weg"] }, aantal: { ...integer(1), maximum: 1000 } }) },
+  }, async (req) => {
+    const r = lees({ groep: req.query.groep, aantal: req.query.aantal ?? 20 }), taal = taalVan(req);
+    return { ...r, regels: r.regels.map((x) => (x.soort.startsWith("veilig-") ? { ...x, detail: vertaalBericht(taal, x.detail, { los: true }) } : x)) }; // "Chrome op Windows"
+  });
+
+  app.put<{ Params: { id: string }; Body: { rol: Rol; tot?: number | null } }>("/api/users/:id/rol", {
+    preHandler: requireOwner, schema: { body: object({ rol: { type: "string", enum: ROLLEN }, tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["rol"]) },
+  }, async (req, reply) => {
+    const id = Number(req.params.id), row = userRow(id), dicht = rollenDicht();
+    if (id === OWNER_ID || !row || row.status === "removed" || postvak(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
+    if (dicht) return reply.code(409).send({ error: dicht });
+    const tot = req.body.rol === "lid" ? null : req.body.tot ?? null;
+    if (tot !== null && tot <= Date.now()) return reply.code(400).send({ error: "Kies een einddatum die nog komt" });
+    zetRol(id, req.body.rol, tot);
+    return { ok: true, ...rolVan(id) };
+  });
+
+  /** Intrekken namens de cloud. Wie het deelde, krijgt daar bericht van. */
+  app.delete<{ Params: { soort: string; id: string } }>("/api/toegang/:soort/:id", { preHandler: requireOwner }, async (req, reply) => {
+    const { soort, id } = req.params, me = uid(req);
+    let van: number | undefined, detail = soort;
+    if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; } }
+    else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
+    else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
+    if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });
+    schrijf(me, { soort: "ingetrokken", over: van, detail });
+    if (van !== me) meld(van, "delen.ingetrokken", { eigen: true, titel: "De eigenaar van de cloud stopte iets wat jij deelde", tekst: "Bij Samen zie je wat je nog deelt.", link: "instellingen/delen" });
+    return { ok: true };
+  });
+}
