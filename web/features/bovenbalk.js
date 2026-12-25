@@ -11,15 +11,15 @@ function maak() {
   function bij() {
     if (!tab) return;
     const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = !!sec && sec.dataset.sec !== "meer";
-    const kop = diep ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : $(`#tab-${tab}`).querySelector(":scope > h2, .files-head h2");
-    const naam = diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tekst($(`.tabs [data-tab="${tab}"] span`));
+    const kop = diep ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2")].find((h) => !h.closest("[hidden]"));
+    const naam = diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
     if (titel.textContent !== naam) titel.textContent = naam;
     kop?.classList.toggle("dubbel", tekst(kop) === naam);
     terug.hidden = !diep;
   }
   // Een onderdeel tekent zijn kopje soms pas later, en in een map of de prullenbak verandert het.
   const kijker = new MutationObserver(bij);
-  for (const el of [instellingen, $("#filesTitle"), $("#notesTitle"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
+  for (const el of [instellingen, $("#tab-deel"), $("#filesTitle"), $("#notesTitle"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
 
   return { open(naam) { tab = naam; bij(); } };
 }

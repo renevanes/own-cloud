@@ -196,15 +196,16 @@ async function showInvite(code) {
 
 // ───────────── Tabs ─────────────
 const loaded = {};
-const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "werk", "nodes", "instellingen", "zoeken", "assistent"];
+const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "werk", "nodes", "instellingen", "zoeken", "assistent", "deel"];
 function switchTab(target) {
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab) || $(`.tabs [data-tab="${tab}"]`)?.hidden && tab !== "nodes") tab = "vandaag"; // ook een onderdeel dat uit staat
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
-  if (["meldingen", "werk"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  if (["meldingen", "deel", "werk"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
-  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (tab === "deel" ? `deel-${sub.split("/")[0]}` : tab)));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
   features.terug.open(location.hash);
@@ -221,6 +222,7 @@ function switchTab(target) {
   $("#belKnop").classList.toggle("active", tab === "meldingen");
   $("#assistentKnop").classList.toggle("active", tab === "assistent");
   if (tab === "zoeken") features.zoeken.show();
+  if (tab === "deel") return features.uitbreidingen.show(sub);
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
   if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "werk"].includes(tab)) return features[tab].show(sub);
 }

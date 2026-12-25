@@ -148,7 +148,7 @@ export function contactRonde(nu = Date.now()) {
   if (!runtime.isLeader() || blocked() || !onderdeelAan("werk")) return;
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
     if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue;
-    gekeken.set(me, nu);
+    gekeken.set(me, nu); if (!onderdeelAan("werk", me)) continue;
     const klanten = alleKlanten(me).filter((k) => k.contact_dagen && k.status !== "archief"); if (!klanten.length) continue;
     const laatst = laatsteContact(me, klanten, nu), taal = taalVoor(me);
     for (const k of klanten) {
@@ -319,7 +319,7 @@ export function klantRoutes(app: FastifyInstance) {
 }
 
 zoekbron({ soort: "klanten", titel: "Klanten", icoon: "bedrijf", zoek(me, woorden, aantal, vanaf) {
-  if (!onderdeelAan("werk") || !getUser(me)) return { totaal: 0, items: [] };
+  if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
   const raak = alleKlanten(me).filter((k) => { const t = plat(`${k.naam} ${adressenVan(k).join(" ")} ${k.telefoon} ${k.plaats} ${k.kvk} ${k.btw} ${k.nummer} ${k.notitie}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((k) => ({ id: k.id, titel: k.naam, sub: [k.plaats, adressenVan(k)[0]].filter(Boolean).join(" · "), naar: `#werk/klant/${k.id}` })) };
 } });

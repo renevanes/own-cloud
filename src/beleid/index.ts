@@ -27,6 +27,8 @@ export interface Instelling {
   strengst?: (a: any, b: any) => Waarde;
   /** Iemand kan dit niet zelf kiezen; alleen de lagen erboven. */
   alleenBeheer?: boolean;
+  /** Kiezen gaat op een ander scherm (Uitbreidingen); dan staat hij niet nog eens in de lijst van iemand zelf. */
+  elders?: boolean;
 }
 export interface Regel { stand: "voor" | "verplicht"; waarde: Waarde }
 export interface Geldt { waarde: Waarde; stand: Stand; laag: Laag }
@@ -65,6 +67,13 @@ export function zetBeleid(waar: Waar, nieuw: Record<string, Regel | null>) {
   setSetting(sleutel(waar), JSON.stringify(alles));
 }
 
+/** De eigen keuze van iemand; null = weer zoals het ingevuld is. Kijk zelf eerst of het niet verplicht is. */
+export function zetEigen(userId: number, id: string, waarde: Waarde | null) {
+  const alles = lees<Waarde>(`mij:${userId}`);
+  if (waarde === null) delete alles[id]; else alles[id] = waarde;
+  setSetting(sleutel(`mij:${userId}`), JSON.stringify(alles));
+}
+
 /** Wat er voor deze persoon geldt, en welke laag dat bepaalt. */
 export function geldt(id: string, userId: number): Geldt {
   const i = instellingen.get(id);
@@ -87,7 +96,7 @@ const toon = (i: Instelling) => ({ id: i.id, naam: i.naam, uitleg: i.uitleg, soo
 const waarde = {}; // wat kan, hangt van de instelling af: past()
 export function beleidRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const mij = (id: number) => alleInstellingen().filter((i) => !i.alleenBeheer).map((i) => ({ ...toon(i), ...geldt(i.id, id) }));
+  const mij = (id: number) => alleInstellingen().filter((i) => !i.alleenBeheer && !i.elders).map((i) => ({ ...toon(i), ...geldt(i.id, id) }));
 
   app.get("/api/beleid/mij", async (req) => ({ instellingen: mij(uid(req)) }));
   /** null = weer zoals het voor je ingevuld is. */
@@ -95,13 +104,11 @@ export function beleidRoutes(app: FastifyInstance) {
     const me = uid(req), i = instellingen.get(req.body.id);
     if (!i || i.alleenBeheer || (req.body.waarde !== null && !past(i, req.body.waarde))) return reply.code(400).send({ error: "Deze instelling bestaat niet of kan dit niet zijn" });
     if (geldt(i.id, me).stand === "verplicht") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
-    const alles = lees<Waarde>(`mij:${me}`);
-    if (req.body.waarde === null) delete alles[i.id]; else alles[i.id] = req.body.waarde;
-    setSetting(sleutel(`mij:${me}`), JSON.stringify(alles));
+    zetEigen(me, i.id, req.body.waarde);
     return { instellingen: mij(me) };
   });
 
-  const cloud = () => { const [van, dienst] = [beleidVan("cloud"), beleidVan("dienst")]; return { instellingen: alleInstellingen().map((i) => ({ ...toon(i), cloud: van[i.id] ?? null, dienst: dienst[i.id] ?? null })) }; };
+  const cloud = () => { const [van, dienst] = [beleidVan("cloud"), beleidVan("dienst")]; return { instellingen: alleInstellingen().sort((a, b) => Number(!!a.elders) - Number(!!b.elders)).map((i) => ({ ...toon(i), cloud: van[i.id] ?? null, dienst: dienst[i.id] ?? null })) }; };
   app.get("/api/beleid", { preHandler: requireOwner }, async () => cloud());
   app.put<{ Body: { id: string; stand: Stand; waarde?: Waarde } }>("/api/beleid", {
     preHandler: requireOwner, schema: { body: object({ id: string(40), stand: { type: "string", enum: ["vrij", "voor", "verplicht"] }, waarde }, ["id", "stand"]) },
