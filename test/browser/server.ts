@@ -102,6 +102,9 @@ app.post("/__test/drain-faces", async () => ({ done: await drainFaces() }));
 // Foto's zoeken op inhoud: een nagebootst model dat elke foto een ruimtevaarder vindt.
 const { zetKijker, drainInhoud } = await import("../../src/photos/inhoud/index.js"), as = (i: number) => { const v = new Float32Array(768); v[i] = 1; return v; };
 zetKijker({ foto: async () => as(1), zin: async (zin) => as(/astronaut|ruimtevaarder/.test(zin) ? 1 : 2) });
+const { zetRekenen, leesNotities } = await import("../../src/betekenis/index.js");
+zetRekenen(async (_soort, tekst) => { const v = new Float32Array(384); v[/cadeau|verjaardag/i.test(tekst) ? 1 : /auto|garage/i.test(tekst) ? 2 : 3 + tekst.length % 300] = 1; return v; });
+app.post("/__test/lees-notities", async () => ({ done: await leesNotities(8000, Date.now() + 120_000) }));
 app.post("/__test/drain-inhoud", async () => ({ done: await drainInhoud() }));
 // De assistent met een nagebootste motor: het model lijkt opgehaald.
 const { MODELLEN, modelPad, kiesModel } = await import("../../src/assistent/modellen.js");

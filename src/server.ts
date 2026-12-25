@@ -97,6 +97,7 @@ import { exportRoutes } from "./export.js";
 import { photoToolRoutes, drainMedia } from "./photos/tools.js";
 import { faceRoutes, drainFaces } from "./photos/faces/index.js";
 import { inhoudRoutes } from "./photos/inhoud/index.js";
+import { betekenisRoutes } from "./betekenis/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { opslagRoutes } from "./opslag/index.js";
 import { startInpakken } from "./opslag/inpakken.js";
@@ -304,6 +305,7 @@ export async function buildApp() {
   await app.register(async (s) => photoToolRoutes(s));
   await app.register(async (s) => faceRoutes(s));
   await app.register(async (s) => inhoudRoutes(s));
+  await app.register(async (s) => betekenisRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
   await app.register(async (s) => opslagRoutes(s));
   await app.register(async (s) => zoekRoutes(s));

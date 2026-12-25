@@ -41,3 +41,11 @@ De assistent verstaat je met Whisper; programma en modellen staan in `spraak/` (
 foto's en op een server van 1 kern en 700 MB. Neem de kleine versie (`quantized`): de andere passen niet op 2 GB. Die kleine versie is
 zwak in Nederlands, daarom zet `src/photos/inhoud/woorden.ts` gewone woorden eerst om naar Engels. Een ander model krijgt een eigen
 `id`; de foto's worden dan vanzelf opnieuw bekeken.
+
+## Notities zoeken op betekenis
+
+`tekstzoeken.json` is het model achter het zoeken in notities (`src/betekenis`): multilingual-e5-small, 123 MB, ongeveer 350 MB geheugen.
+De workflow **Betekenis-proef** meet het met de Nederlandse en Engelse vragen uit `scripts/betekenis-proef.ts` en controleert dat onze
+woordverdeling gelijk is aan die van het origineel. René Tools gebruikt een groter model (Qwen3-Embedding, 639 MB); dat past niet naast de
+rest op een server van 2 GB. De grens in `src/betekenis/index.ts` komt uit die proef: meet opnieuw als je het model vervangt, en geef het nieuwe
+een eigen `id`; de notities worden dan vanzelf opnieuw gelezen.

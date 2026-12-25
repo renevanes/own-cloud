@@ -11,6 +11,7 @@ import { getSetting, setSetting } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { maakPlaats, notitiesOverBinnen } from "../betekenis/index.js";
 import { runtime } from "../cluster/runtime.js";
 import { checkZone } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -53,14 +54,14 @@ const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(
   over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]) }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
-export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false) {
+export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = []) {
   const m = mijn(me), naam = getUser(me)?.name, vraag = b.vraag.trim();
   if (!vraag) throw fail(400, "Stel eerst een vraag");
   const eerder = (b.gesprek ?? []).slice(-6);
   // "En morgen?" gaat over de vorige vraag: zoek dan ook op die woorden.
   const vorige = vraag.length < 40 ? eerder.filter((g) => g.rol === "ik").at(-1)?.tekst ?? "" : "";
   const tz = checkZone(b.tz || "Europe/Amsterdam");
-  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app });
+  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over });
   if (!g.bronnen.length && vorige) g = verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app });
   const zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   const systeem = zeg(`Je bent de assistent van Eigen Cloud, de privécloud van ${naam || zeg("de gebruiker")}. Je antwoordt in het Nederlands, tenzij om een andere taal wordt gevraagd. ${zeg(m.lengte === "kort" ? "Antwoord in één of twee zinnen." : m.lengte === "uitgebreid" ? "Antwoord uitgebreid, met uitleg." : "Antwoord kort en duidelijk.")}
@@ -73,9 +74,11 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
 }
 
 /** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk. `snel`: mag het model per keer wat meer lezen? */
-const klaarzetten = (req: FastifyRequest, b: Vraag, snel: boolean) => (b.over
-  ? samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) })
-  : opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req)));
+async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
+  if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
+  const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);
+  return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over);
+}
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
 const bezig = new Set<number>();
 export function assistentRoutes(app: FastifyInstance) {
@@ -117,10 +120,11 @@ export function assistentRoutes(app: FastifyInstance) {
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
     if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
-    const v = klaarzetten(req, req.body, model.kernen > 1), stop = new AbortController();
+    bezig.add(me);
+    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { bezig.delete(me); throw e; }), stop = new AbortController();
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
     const stuur = (o: object) => { if (!uit.destroyed) uit.push(`data: ${JSON.stringify(o)}\n\n`); };
-    bezig.add(me);
+    maakPlaats();
     stuur({ bronnen: v.bronnen, wachtend: wachtrij(), ...("delen" in v ? { delen: v.delen, ingekort: v.ingekort } : {}) });
     // Het lezen van een vraag kan even duren; een teken van leven houdt de verbinding open.
     const leeft = setInterval(() => { if (!uit.destroyed) uit.push(": ..\n\n"); }, 10_000);

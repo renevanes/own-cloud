@@ -140,4 +140,8 @@ export const MENU = {
     { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
     { naar: "fotos", klik: "#facesButton", naam: "Personen", sub: "Gezichten herkennen", icoon: "personen" },
   ] },
+  notitiekeuzes: { naam: "Instellingen van Notities", tab: "notities", regels: [
+    { sec: "betekenis", naam: "Notities zoeken op betekenis", sub: "Ook als je andere woorden gebruikt", icoon: "zoek" },
+    { sec: "assistent", naam: "Assistent", sub: "Welke gegevens hij mag gebruiken", icoon: "assistent", ook: true },
+  ] },
 };
