@@ -104,7 +104,7 @@ async function eenAdres(id: string, nu: number) {
     // Verandert er onderweg nog iets, dan moet daar een nieuw seintje voor komen; dit telt dus niet meer als klaarstaand.
     db.prepare("UPDATE seintjes_rij SET poging = poging + 1, volgende = ? WHERE id = ?").run(nu + MIN, b.id);
     let status = 0, tekst = "", later = 0;
-    try { const a = await verstuur(r, b.id, b.soort, b.tijd, { id: b.soort.startsWith("contact.") ? b.over : Number(b.over) }); status = a.status; tekst = `Antwoord ${status}`; later = Math.min(Number(a.kop["retry-after"]) || 0, 86_400) * 1000; }
+    try { const a = await verstuur(r, b.id, b.soort, b.tijd, { id: b.soort.startsWith("contact.") || !/^\d+$/.test(b.over) ? b.over : Number(b.over) }); status = a.status; tekst = `Antwoord ${status}`; later = Math.min(Number(a.kop["retry-after"]) || 0, 86_400) * 1000; }
     catch (e) { tekst = (e as Error).message; }
     if (runtime.enabled && !runtime.isLeader()) return;
     if (goed(status)) {

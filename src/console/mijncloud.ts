@@ -43,6 +43,8 @@ export interface Opties {
   hetznerToken?: string;
   /** Voor 'adres-volgt' en 'dns-vergelijken': de sleutels bij deSEC en OVHcloud. */
   dnsSleutels?: { desec: string; ovh: string };
+  /** Voor 'adres-volgt': één naam in een apart domein (jansen.adressen.nl) waar het domein van de cloud naar verwijst. */
+  adres?: string;
   /** Leeg: het adres van de bestaande cloud, anders het enige domein bij deSEC. */
   domein?: string;
   /** Deel vóór de @ van je adres. */

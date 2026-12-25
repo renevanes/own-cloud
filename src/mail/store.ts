@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
+import { gesprekVerhuist } from "../postvakken/team.js";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
@@ -145,7 +146,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     );
     // Antwoorden die eerder binnenkwamen dan dit bericht (kopiëren gaat van nieuw naar oud) horen bij hetzelfde gesprek.
     // De plus houdt SQLite bij de index op gesprek; anders loopt het bij elk nieuw bericht de hele mailbox langs.
-    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId);
+    if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId).changes && gesprekVerhuist(userId, m.messageId, tk);
     blobWritten(rawRel);
     for (const a of atts) {
       addAtt.run(id, a.filename, a.mime, a.size, a.rel);

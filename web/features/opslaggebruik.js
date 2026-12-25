@@ -6,7 +6,7 @@ import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 
 const NAAM = {
-  mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""],
+  mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""], appbackups: ["Back-ups van andere apps", "Ook wat ze de laatste 30 dagen opruimden"],
   import: ["Overstappen", "Opgestuurde bestanden die nog verwerkt worden"], weg: ["Prullenbak en spam", "Kun je hieronder legen"],
   database: ["Database", "Tekst van je mail, agenda, taken, contacten en de zoekindex"], app: ["De applicatie zelf", "Eigen Cloud met alles voor video, pdf en tekstherkenning"],
   assistent: ["Assistent", "Het taalmodel op je server"], tijdelijk: ["Tijdelijk", "Werkruimte en voorbeelden van foto's, ruimt zichzelf op"], resten: ["Resten", "Hoort nergens meer bij, kan weg"], oud: ["Oude databases", "Bewaard na een overname"],

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { OWNER_ID, getUser, findLogin, hasExtraUsers, userByInvite, userRow, type User } from "./users.js";
+import { regels, SESSION_DAYS } from "./inlogregels.js";
 import { hasMfa, secondFactor, revokeAll } from "./security/account.js";
 import { runtime } from "./cluster/runtime.js";
 import { visitorKey } from "./net.js";
@@ -17,10 +18,10 @@ import { heeftRecht } from "./rollen/index.js";
 import { indelingVan } from "./indeling.js";
 import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
 import { telefoonKan } from "./security/telefoon.js";
+import { knoppen } from "./inloggen/bedrijf.js";
 import { BINNEN, binnenVan } from "./platform/binnen.js";
 import { teMakkelijk } from "./security/wachtwoord.js";
 
-const SESSION_DAYS = 30;
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -118,12 +119,14 @@ export function tokenUser(token: string | undefined): number | null {
   if (!m) return null;
   const id = Number(m[1]);
   const r = getUser(id);
-  if (!r || r.status !== "active" || r.sessionGen !== Number(m[2])) return null;
+  if (!r || r.status !== "active" || r.sessionGen !== Number(m[2]) || regels.gasten.verlopen(id)) return null;
   if (parts.length === 4) {
     const s = db.prepare("SELECT user_id,generation,expires,revoked FROM auth_sessions WHERE id = ?").get(parts[2]) as { user_id: number; generation: number; expires: number; revoked: number } | undefined;
     if (!s || s.revoked || s.user_id !== id || s.generation !== r.sessionGen || s.expires <= Date.now()) return null;
   }
-  return id;
+  // Korter ingelogd blijven geldt ook voor wie al was ingelogd.
+  const dagen = regels.eisen.dagen(id);
+  return dagen < SESSION_DAYS && Number(exp) - (SESSION_DAYS - dagen) * 864e5 <= Date.now() ? null : id;
 }
 
 export function tokenFrom(req: FastifyRequest): string | undefined {
@@ -135,6 +138,8 @@ export function tokenFrom(req: FastifyRequest): string | undefined {
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   const id = tokenUser(tokenFrom(req));
   if (id === null) return reply.code(401).send({ error: "Niet ingelogd" });
+  if (regels.gasten.is(id) && !regels.gasten.mag(req)) return reply.code(403).send({ error: "Daar kun je als gast niet bij" });
+  if (regels.eisen.dicht(id, req.method, req.url)) return reply.code(403).send({ error: "Stel eerst de tweede inlogstap in. Dat staat bij Beveiliging.", tweedeStap: true });
   const box = kiesPostvak(id, req.url);
   if (box === null) return reply.code(404).send({ error: "Dit postvak bestaat niet meer, of je hebt er geen toegang meer toe" });
   req.userId = box;
@@ -194,7 +199,7 @@ const wordtBijgewerkt = () => (db.prepare("SELECT 1 FROM cluster_jobs WHERE type
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
+  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), bedrijf: knoppen(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);
@@ -227,6 +232,7 @@ export function authRoutes(app: FastifyInstance) {
     if (!verifyPassword(password, stored ?? NIEMAND) || !user || !stored || !password) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
     if (user.status === "disabled") return reply.code(403).send({ error: "Je account is uitgeschakeld. Vraag de eigenaar van de cloud om hulp." });
     if (user.status !== "active") return fail("Onjuist adres of wachtwoord");
+    if (regels.gasten.verlopen(user.id)) return reply.code(403).send({ error: "Je toegang als gast is voorbij. Vraag wie je uitnodigde om te verlengen." });
     if (hasMfa(user.id) && !secondFactor(user.id, req.body.code ?? "")) {
       return fail("Vul de code uit je authenticator-app of een herstelcode in.", { mfaRequired: true });
     }
@@ -250,7 +256,7 @@ export function authRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req);
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id), ...overMij(u.id), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingVan(u.id), tweedeStap: regels.eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id), ...overMij(u.id, persoon(req)), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
 
   // ───────── Uitnodiging: wachtwoord kiezen via een eenmalige link ─────────
@@ -260,7 +266,7 @@ export function authRoutes(app: FastifyInstance) {
     const r = userByInvite(req.params.code);
     if (!r) return reply.code(404).send({ error: expired });
     const u = getUser(r.id)!;
-    return { name: u.name, address: u.address };
+    return { name: u.name, address: u.address || regels.gasten.wie(u.id).gast?.email };
   });
 
   app.post<{ Params: { code: string }; Body: { password?: string } }>("/api/invite/:code", async (req, reply) => {

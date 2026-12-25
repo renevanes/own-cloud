@@ -12,6 +12,7 @@ import { calendarAccessSql } from "../sharing.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { assertGemak } from "./gemak.js";
 import { kanVersturen, postvak } from "../postvakken/toegang.js";
+import { extraAdressen } from "../domeinen/index.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { isLocalRecipient, ownAddress, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
@@ -80,7 +81,7 @@ async function inviteOf(messageId: number): Promise<Invite | null> {
 function myAddresses(userId: number): string[] {
   const box = postvak(userId);
   if (box?.kind === "kopie") return [(box.address ?? "").toLowerCase()];
-  const list = [getUser(userId)?.address ?? "", addressIn(senderFor(userId).from)];
+  const list = [getUser(userId)?.address ?? "", addressIn(senderFor(userId).from), ...extraAdressen(userId)];
   if (userId === OWNER_ID) list.push(ownAddress(), getSetting("gmail_address") ?? "");
   return [...new Set(list.map((a) => a.toLowerCase()).filter(Boolean))];
 }

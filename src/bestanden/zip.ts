@@ -7,13 +7,18 @@ import { boundedWork } from "../work.js";
 import { fail, type FileRow } from "./store.js";
 
 const MAX_AANTAL = 10_000;
-interface Rij { id: number; is_folder: number; path: string | null; updated: number; pad: string }
+/** `pad` is de plek in het zipbestand; `tekst` in plaats van `path` voor iets wat we zelf schrijven. */
+export interface Rij { id: number | string; is_folder: number; path: string | null; updated: number; pad: string; tekst?: string }
 
 /** `rij`: bezoekers met een link wachten op elkaar en houden de gebruikers van de cloud zelf niet op. */
 export async function stuurMap(reply: FastifyReply, map: FileRow, rij: "zip" | "ziplink") {
   const rijen = db.prepare(`WITH RECURSIVE t(id, pad) AS (SELECT id, name FROM files WHERE parent_id=? AND deleted_at IS NULL
     UNION SELECT f.id, t.pad || '/' || f.name FROM files f JOIN t ON f.parent_id=t.id WHERE f.deleted_at IS NULL)
     SELECT f.id, f.is_folder, f.path, f.updated, t.pad FROM t JOIN files f ON f.id=t.id ORDER BY t.pad LIMIT ?`).all(map.id, MAX_AANTAL + 1) as Rij[];
+  return stuurZip(reply, map.name, rijen, rij);
+}
+/** Een zipbestand met wat de aanroeper kiest. */
+export async function stuurZip(reply: FastifyReply, naam: string, rijen: Rij[], rij: "zip" | "ziplink") {
   if (!rijen.some((r) => !r.is_folder)) throw fail(404, "Deze map is leeg.");
   if (rijen.length > MAX_AANTAL) throw fail(413, "Deze map is te groot om in één keer te downloaden. Kies een map die erin zit.");
   return boundedWork(rij, 2, async () => {
@@ -23,12 +28,13 @@ export async function stuurMap(reply: FastifyReply, map: FileRow, rij: "zip" | "
     let weg = false;
     const dicht = new Promise<never>((_ok, mis) => { reply.raw.once("close", () => { weg = true; stop(); mis(new Error("Download afgebroken")); }); zip.once("error", mis); });
     dicht.catch(() => {});
-    reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(`${map.name}.zip`).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())}`).type("application/zip").send(zip);
+    reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(`${naam}.zip`).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())}`).type("application/zip").send(zip);
     try {
       for (const r of rijen) {
         // Eén voor één: een bestand uit de back-upopslag halen we pas op als het aan de beurt is.
         const klaar = new Promise<void>((ok) => { zip.once("entry", () => ok()); });
         if (r.is_folder) zip.append("", { name: `${r.pad}/`, date: new Date(r.updated) });
+        else if (r.tekst !== undefined) zip.append(r.tekst, { name: r.pad, date: new Date(r.updated) });
         else {
           const lokaal = r.path ? await ensureLocal(r.path) : null;
           if (!lokaal) throw new Error(`bestand ${r.id} ontbreekt`);

@@ -20,6 +20,9 @@
     <!-- Zonder deze weigert Android het account Eigen Cloud voor contacten (setIsSyncable). -->
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Podcasts en radio door laten spelen met het scherm uit -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -28,6 +31,14 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Voor uitbreidingen die je zelf aanzet (Toestemming.java): meeluisteren en je plek, alleen met de app open. Android vraagt het bij het eerste gebruik. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Automatische updates: de app installeert nieuwe versies van zichzelf (vanaf Android 12 zonder tik) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -36,6 +47,10 @@
     <queries>
         <intent>
             <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+        </intent>
+        <!-- Voorlezen: welke stemmen er op de telefoon staan -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -121,6 +136,14 @@
             android:label="@string/naam_betalen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize" />
 
+        <!-- Meekijken bij het ophalen van facturen bij de website van een leverancier -->
+        <activity
+            android:name=".FactuurActivity"
+            android:exported="false"
+            android:label="@string/naam_facturen"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- "Delen met Eigen Cloud" vanuit de galerij of een andere app -->
         <activity
             android:name=".ShareActivity"
@@ -185,6 +208,10 @@
             android:name=".GmailJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".FactuurJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name=".GmailFiles"
             android:authorities="nl.eigencloud.app.gmailfiles"
@@ -197,6 +224,31 @@
             android:authorities="nl.eigencloud.app.scan"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- Je cloud als bewaarplek voor andere apps. Alleen Android zelf mag erbij; een app krijgt van jou één map. -->
+        <provider
+            android:name=".Bewaarplek"
+            android:authorities="nl.eigencloud.app.bewaarplek"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <service
+            android:name=".BewaarplekWerk"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".KluisWekker"
+            android:exported="false" />
+        <!-- Podcasts en radio: de bediening in de meldingen, en doorspelen met het scherm uit -->
+        <service
+            android:name=".Speler"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".InstallReceiver"

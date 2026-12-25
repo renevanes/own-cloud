@@ -18,7 +18,9 @@ const { mijnCloud } = await import("../src/console/mijncloud.js");
 const env = (k: string) => process.env[k]?.trim() || "";
 const actie = process.argv[2] ?? "status";
 const verberg = (s: string) => {
-  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY", "HCLOUD_TOKEN", "DNS_DESEC", "DNS_OVH", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
+  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY", "HCLOUD_TOKEN", "DNS_DESEC", "DNS_OVH", "CLOUD_ADRES", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
+  const zone = env("CLOUD_ADRES").split(".").slice(1).join(".");
+  if (zone) s = s.split(zone).join("•••");
   // Foutmeldingen van opslag kunnen een bucketnaam, bestandspad of het antwoord van de aanbieder bevatten.
   s = s.replace(/<(\?xml|Error)[^]*/, "•••").replace(/eigen-cloud-(backup|tweede)-[\w-]+/g, "•••").replace(/\b(PUT|GET|HEAD|DELETE|LIST) \S+/g, "$1 •••");
   return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••").replace(/[a-z0-9.-]+\.(dedyn\.io|upcloudobjects\.com|scw\.cloud)/gi, "•••");
@@ -54,6 +56,7 @@ try {
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
   const r = await mijnCloud(actie as Actie, {
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"), backup, hetznerToken: env("HCLOUD_TOKEN"),
+    adres: env("CLOUD_ADRES") || undefined,
     dnsSleutels: env("DNS_DESEC") && env("DNS_OVH") ? { desec: env("DNS_DESEC"), ovh: env("DNS_OVH") } : undefined,
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
     log: (s) => console.log(verberg(s)), metGezondheid: actie === "status" && !!env("LEES_SLEUTEL"),

@@ -16,6 +16,7 @@ import { storeRawMessage } from "./store.js";
 import { formatAddress } from "./adressen.js";
 import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
+import { magMailen } from "../gezin/kinderen.js";
 
 type Outbox = { id: string; user_id: number; mail: string; raw_path: string; status: string; created: number; updated: number; attempts: number; error: string | null; sent_id: number | null; next_attempt: number };
 type Delivery = { address: string; status: string; attempts: number; error: string | null };
@@ -31,7 +32,7 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const hash = crypto.createHash("sha256").update(operationKey).digest("hex");
   const existing = db.prepare("SELECT id,status,sent_id FROM mail_outbox WHERE user_id=? AND request_hash=?").get(userId, hash) as { id: string; status: string; sent_id: number | null } | undefined;
   if (existing) return existing;
-  const from = senderFor(userId).from;
+  const from = senderFor(userId, mail.van).from;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
   const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
   return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined }, recipients, messageId, userId, hash, mail.sendAt);
@@ -42,6 +43,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
+  magMailen(summary.by ?? userId, recipients);
   let outside = 0;
   for (const recipient of recipients) if (!(await isLocalRecipient(recipient))) outside++;
   if (outside) assertMailOut();

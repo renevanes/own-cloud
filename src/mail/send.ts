@@ -5,7 +5,8 @@ import nodemailer from "nodemailer";
 import { config } from "../config.js";
 import { storeRawMessage } from "./store.js";
 import { getSetting } from "../db.js";
-import { OWNER_ID, getUser, listUsers, wegwerpadres } from "../users.js";
+import { OWNER_ID, getUser, listUsers, recipientUser, wegwerpadres } from "../users.js";
+import { extraAdressen, extraDomein, wieHeeft } from "../domeinen/index.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -30,6 +31,8 @@ export interface OutgoingMail {
   calendar?: { method: "REQUEST" | "CANCEL"; content: string };
   /** Automatisch bericht: geen kopie in Verzonden. */
   auto?: boolean;
+  /** Een ander adres van jezelf als afzender (src/domeinen). */
+  van?: string;
   /** Wie dit namens een gedeeld postvak verstuurt. */
   by?: number;
 }
@@ -54,16 +57,18 @@ export function ownAddress(): string {
  * Afzender en relay per gebruiker. De eigenaar gebruikt de instellingen van de cloud (ook "versturen via Gmail").
  * Een extra gebruiker verstuurt altijd vanaf zijn eigen adres, en nooit via de Gmail-koppeling van de eigenaar:
  * dan via de relay van vóór die koppeling.
+ * `van`: een extra adres van diezelfde gebruiker (src/domeinen); dat gaat ook bij de eigenaar nooit via Gmail.
  */
-export function senderFor(userId: number): { from: string; relay: string } {
-  const s = mailSettings();
-  if (userId === OWNER_ID) return s;
+export function senderFor(userId: number, van?: string): { from: string; relay: string } {
+  const s = mailSettings(), extra = van && extraAdressen(userId).find((a) => a === van.toLowerCase());
+  if (van && !extra && van.toLowerCase() !== getUser(userId)?.address && !(userId === OWNER_ID && van.toLowerCase() === envelopeFrom(s.from).toLowerCase())) throw Object.assign(new Error("Vanaf dit adres kun je niet versturen"), { statusCode: 400 });
+  if (userId === OWNER_ID && !extra) return s;
   const u = getUser(userId);
   if (!u?.address) throw Object.assign(new Error("Vanuit dit postvak kun je niet versturen"), { statusCode: 400 });
   let relay = s.relay;
   const prev = getSetting("gmail_prev_send");
   if (prev !== undefined) { try { relay = (JSON.parse(prev) as { relay?: string | null }).relay ?? config.smtpRelay; } catch { relay = config.smtpRelay; } }
-  const display = u.name ? `"${u.name.replace(/["\\\r\n]/g, "")}" <${u.address}>` : u.address;
+  const adres = extra || u.address, display = u.name ? `"${u.name.replace(/["\\\r\n]/g, "")}" <${adres}>` : adres;
   return { from: display, relay };
 }
 
@@ -74,8 +79,8 @@ function envelopeFrom(from: string) {
 
 function dkimOptions(from = mailSettings().from) {
   const domainName = envelopeFrom(from).split("@")[1];
-  // Alleen ondertekenen voor je eigen domein (niet als je via Gmail met je Gmail-adres verstuurt).
-  if (domainName?.toLowerCase() !== ownAddress().split("@")[1]?.toLowerCase()) return undefined;
+  // Alleen ondertekenen voor je eigen domeinen (niet als je via Gmail met je Gmail-adres verstuurt).
+  if (!domainName || (domainName.toLowerCase() !== ownAddress().split("@")[1]?.toLowerCase() && !extraDomein(domainName))) return undefined;
   const fromDb = getSetting("dkim_private");
   if (fromDb) return { domainName, keySelector: getSetting("dkim_selector") || config.dkimSelector, privateKey: fromDb };
   if (!config.dkimKeyFile || !fs.existsSync(config.dkimKeyFile)) return undefined;
@@ -172,6 +177,7 @@ export async function isLocalRecipient(recipient: string): Promise<boolean> {
   if (gmailMode() === "naast") return false;
   const [local, domainName] = recipient.toLowerCase().split("@");
   const name = local.replace(/\+.*$/, "");
+  if (wieHeeft(recipient) !== undefined) return recipientUser(recipient) !== null;
   return config.mailDomains.includes(domainName) && (!!wegwerpadres(local)?.aan || !!postvakOpAdres(name) || listUsers().some((u) => u.status !== "disabled" && u.localpart === name));
 }
 

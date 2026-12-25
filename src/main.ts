@@ -156,6 +156,8 @@ async function main() {
   const { clusterHealth } = await import("./settingsRoutes.js");
   clusterHealth.info = () => svc.healthInfo();
   clusterHealth.fix = (a) => svc.healthFix(a);
+  const { dienst, vraagDienst } = await import("./meekijken/dienst.js");
+  dienst.vraag = (bewijs) => vraagDienst(svc.getSetting("dienst_report"), bewijs);
   const { kostenBron } = await import("./kosten.js");
   kostenBron.stand = (vers) => svc.kostenStand(vers);
   kostenBron.verbruik = (maand) => svc.kostenVerbruik(maand);

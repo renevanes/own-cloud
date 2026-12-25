@@ -163,7 +163,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (!o.dnsSleutels) throw new Error("Zet eerst DNS_DESEC en DNS_OVH bij de geheimen in GitHub");
       if (actie === "dns-vergelijken") return { domein, draait: await vergelijkDns({ domein, sleutels: o.dnsSleutels, log: o.log }) };
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
-      await laatAdresVolgen({ c, masterKey, sleutels: o.dnsSleutels, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 10 * 60_000 });
+      await laatAdresVolgen({ adres: o.adres, c, masterKey, sleutels: o.dnsSleutels, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 10 * 60_000 });
       return { domein, draait: true };
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };

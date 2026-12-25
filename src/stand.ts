@@ -19,19 +19,25 @@ const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_
 const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deelt, telt de eigenaar mee
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
+  ["podcasts", "'podcasts'", EIGENAAR], ["podcast_afleveringen", "'podcasts'", EIGENAAR], ["podcast_stand", "'podcasts'", EIGENAAR], ["podcast_hierna", "'podcasts'", EIGENAAR], ["radio_zenders", "'radio'", EIGENAAR], ["nieuws_bronnen", "'nieuws'", EIGENAAR], ["nieuws_berichten", "'nieuws'", EIGENAAR], ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
-  ["postvak_leden", "'mail'", EIGENAAR],
-  ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["agenda_volgen", "'agenda'", EIGENAAR],
+  ["postvak_leden", "'mail'", EIGENAAR], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
+  ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["event_ruimtes", "'agenda'", "user_id FROM events WHERE id = {rij}.event_id"], ["agenda_volgen", "'agenda'", EIGENAAR],
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
   ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["files", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
+  ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["inkoop_websites", "'werk'", EIGENAAR], ["inkoop_overzet", "'werk'", EIGENAAR], ["boekhoud_over", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR], ["offertes", "'werk'", EIGENAAR], ["factuur_herhalen", "'werk'", EIGENAAR], ["klant_afspraken", "'werk'", EIGENAAR], ["urenbriefjes", "'werk'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
+  ["persoonlijk", "'persoonlijk'", EIGENAAR],
+  ...["boodschappen", "boodschap_eerder", "recepten", "weekmenu", "klusjes", "klus_gedaan", "zakgeld", "zakgeld_vast", "prikbord", "gezin_gegevens"].map((t): [string, string, string] => [t, "'thuis'", EIGENAAR]), // van de groep
+  ["kind_vragen", "'thuis'", EIGENAAR, "groep_id FROM groep_leden WHERE user_id = {rij}.user_id"], ["kinderen", "'thuis'", EIGENAAR],
+  ["groep_leden", "'thuis'", "{rij}.groep_id"],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen"] as const;
+const ONDERDELEN = ["podcasts", "radio", "nieuws", "ereader", "spotify", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "thuis", "werk"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 
@@ -53,6 +59,7 @@ function installeer() {
 /** Van wie deze persoon in dit onderdeel iets ziet: zichzelf, wie iets met hem deelt, en de postvakken waar hij in mag. */
 function wieTellen(onderdeel: Onderdeel, ik: number): number[] {
   if (onderdeel === "mail") return [ik, ...db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(ik) as number[]];
+  if (onderdeel === "thuis") return [ik, ...db.prepare("SELECT groep_id FROM groep_leden WHERE user_id = ?").pluck().all(ik) as number[]];
   const soort = GEDEELD[onderdeel];
   return soort ? [ik, ...db.prepare("SELECT DISTINCT owner_id FROM resource_shares WHERE kind = ? AND member_id = ? AND status = 'accepted'").pluck().all(soort, ik) as number[]] : [ik];
 }

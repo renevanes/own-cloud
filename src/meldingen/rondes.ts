@@ -12,6 +12,7 @@ import { agendaWekkers, type Wekker } from "./wekkers.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek } from "../taal/index.js";
+import { kindStil } from "../gezin/kinderen.js";
 
 const DAY = 864e5, HOUR = 36e5;
 const actief = () => listUsers().filter((u) => u.status === "active").map((u) => u.id);
@@ -102,7 +103,7 @@ function opslagRonde(now: number) {
 
 function naStilte(now: number) {
   for (const id of db.prepare("SELECT DISTINCT user_id FROM meldingen WHERE wacht = 1").pluck().all() as number[]) {
-    if (stilOp(lees(id), now)) continue;
+    if (stilOp(lees(id), now) || kindStil(id, now)) continue;
     const rijen = db.prepare(`SELECT m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.user_id = ? AND m.wacht = 1 AND ${OPEN_SQL} ORDER BY m.id`).all(id) as { soort: string; titel: string; tekst: string; link: string }[];
     db.prepare("UPDATE meldingen SET wacht = 0 WHERE user_id = ? AND wacht = 1").run(id);
     if (!rijen.length) continue;

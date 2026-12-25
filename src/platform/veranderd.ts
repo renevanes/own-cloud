@@ -19,6 +19,10 @@ const BRONNEN: Bron[] = [
   { tabel: "contacts", wat: "contact", recht: "contacts:read", velden: ["vcard", "name"], prullenbak: false },
   { tabel: "files", wat: "file", recht: "files:read", velden: ["name", "parent_id", "sha256"], prullenbak: true },
   { tabel: "photos", wat: "photo", recht: "photos:read", velden: ["description", "taken_at", "is_favorite"], prullenbak: true },
+  { tabel: "klanten", wat: "client", recht: "work:read", velden: ["naam", "status", "adressen", "telefoon", "plaats", "kvk", "btw", "nummer", "tarief", "notitie"], prullenbak: false },
+  { tabel: "uren", wat: "time_entry", recht: "work:read", velden: ["klant_id", "project_id", "dag", "minuten", "tekst", "declarabel", "tarief", "gefactureerd"], prullenbak: false },
+  { tabel: "facturen", wat: "invoice", recht: "work:read", velden: ["nummer", "datum", "vervalt", "incl", "definitief", "verstuurd"], prullenbak: false },
+  { tabel: "inkoop", wat: "supplier_invoice", recht: "work:read", velden: ["status", "leverancier", "nummer", "datum", "vervalt", "incl", "btw", "betaald"], prullenbak: false },
   // Alleen wat nu binnenkomt: oude mail kopiëren uit een ander postvak geeft geen duizenden seintjes.
   { tabel: "messages", wat: "message", recht: "mail:read", velden: [], prullenbak: false, alleen: [], extra: [{ actie: "received", op: "INSERT", als: "NEW.folder = 'inbox' AND NEW.date > " + VANDAAG }] },
 ];

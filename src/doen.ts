@@ -6,7 +6,9 @@ import { gebruikOpen } from "./gebruik/index.js";
 import { previousHealth } from "./health.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
+import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
+import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
  * Wat moet er nog: één lijst met wat er openstaat bij Gezondheid, de Veiligheidscheck en het overstappen. Die schermen blijven de
@@ -19,15 +21,17 @@ const sleutel = (userId: number) => `doen_weg:${userId}`;
 const weggehaald = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
 
 function alles(userId: number): Ding[] {
-  const uit: Ding[] = [];
+  const uit: Ding[] = [], vraagt = aanvraagLoopt(userId);
+  if (vraagt) uit.push({ id: "veilig:nabestaande", soort: "veilig", titel: `${vraagt} vraagt toegang als nabestaande`, uitleg: "Ben je er nog? Zeg dat dan, anders gaat de toegang vanzelf open.", naar: "nabestaanden", weg: false });
   if (userId === OWNER_ID) {
     const standen = Object.values(previousHealth()), fout = standen.filter((s) => s === "fail").length, let_op = standen.filter((s) => s === "warn").length;
     if (fout) uit.push({ id: "cloud:fout", soort: "cloud", titel: fout === 1 ? "Er is één probleem met je cloud" : `Er zijn ${fout} problemen met je cloud`, uitleg: "Bij Gezondheid staat wat er is en wat je eraan doet.", naar: "gezondheid", weg: false });
     if (let_op) uit.push({ id: "cloud:letop", soort: "cloud", titel: let_op === 1 ? "Eén punt van je cloud vraagt aandacht" : `${let_op} punten van je cloud vragen aandacht`, uitleg: "Je cloud werkt gewoon. Bij Gezondheid staat wat beter kan.", naar: "gezondheid", weg: true });
   }
   if (userId === OWNER_ID && gebruikOpen()) uit.push({ id: "cloud:gebruik", soort: "cloud", titel: "Kies waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", naar: "gebruik", weg: true });
+  if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   // Wat bij Gezondheid hoort staat hierboven al.
-  for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: true });
+  for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
   const over = openPunten(userId);
   if (over) uit.push({ id: "over", soort: "over", titel: "Overstappen afmaken", uitleg: over === 1 ? "Er staat nog één ding open, zoals oude mail of foto's ophalen." : `Er staan nog ${over} dingen open, zoals oude mail of foto's ophalen.`, naar: "overzetten", weg: true });
   return uit;

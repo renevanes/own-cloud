@@ -702,12 +702,13 @@ export class ClusterService {
 
   referencedBlobs(): string[] {
     const db = this.db!;
+    const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path FROM mail_wacht" : ""; // een oudere leider of back-up heeft die nog niet
     const rows = db.prepare(`
       SELECT raw_path AS p FROM messages WHERE raw_path IS NOT NULL
       UNION ALL SELECT path FROM attachments
       UNION ALL SELECT path FROM photos UNION ALL SELECT thumb_path FROM photos WHERE thumb_path IS NOT NULL
-      UNION ALL SELECT raw_path FROM mail_outbox UNION ALL SELECT path FROM import_chunks
-      UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM file_versions
+      UNION ALL SELECT raw_path FROM mail_outbox ${wacht} UNION ALL SELECT path FROM import_chunks
+      UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM appbackup_delen UNION ALL SELECT path FROM file_versions
       UNION ALL SELECT path FROM files WHERE path IS NOT NULL`).all() as { p: string }[];
     return rows.map((r) => r.p).filter((p) => p && !path.isAbsolute(p));
   }
@@ -1067,7 +1068,7 @@ export class ClusterService {
     for (const conf of this.cfg.dns) {
       const d = makeDns(conf);
       try {
-        for (const rec of conf.alleenAdressen ? adresRegels(ips) : health.expectedRecords(ips)) {
+        for (const rec of conf.alleenAdressen ? adresRegels(ips, conf.naam) : health.expectedRecords(ips)) {
           const r = await health.mergeApexTxt(rec);
           await d.setRecords(r.sub, r.type, r.values, r.ttl);
         }
@@ -1273,8 +1274,8 @@ export class ClusterService {
    * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
    */
   async reportToDienst(checks: health.Check[]) {
-    const r = this.dienst();
-    if (!r) return;
+    const regels = await import("../beleid/dienst.js"), r = this.dienst();
+    if (!r) { if (!this.getSetting("dienst_report")) regels.wisRegels(); return; }
     const { countUsers, storageUsage } = await import("../users.js");
     let storageUsedBytes = 0;
     for (const u of storageUsage().values()) storageUsedBytes += u.total;
@@ -1282,13 +1283,14 @@ export class ClusterService {
     const body = {
       version: VERSION(), healthy: bad.length === 0, problems: bad.map((c) => c.title).slice(0, 20), storageUsedBytes, users: countUsers(),
       nodes: this.nodes().map((n) => ({ id: n.id, region: n.region, status: n.status })),
-      recovery: this.recoveryInfo(),
+      recovery: this.recoveryInfo(), kent: regels.kent(),
     };
     const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/health`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(body), headersTimeout: 15_000, bodyTimeout: 15_000,
     });
-    await res.body.dump();
+    const antwoord = await res.body.json().catch(() => null);
     if (res.statusCode >= 300) throw new Error(`aanbieder antwoordt ${res.statusCode}`);
+    regels.pasToe(antwoord);
   }
 
   manifest(state: "awake" | "asleep" = "awake", topology?: unknown[]) {

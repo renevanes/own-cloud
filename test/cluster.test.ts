@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import Database from "better-sqlite3";
 import nodemailer from "nodemailer";
 import sharp from "sharp";
-import { api, killAll, nodeDirs, pidOf, readDb, servers, startFirstNode, waitFor, type Harness } from "./helpers/cluster.js";
+import { api, killAll, nodeDirs, pidOf, readDb, servers, startFirstNode, waitFor, zetWachtwoord, type Harness } from "./helpers/cluster.js";
 import { keysFor } from "../src/cluster/config.js";
 import { openJson } from "../src/cluster/crypto.js";
 import { restoreFromStore } from "../src/cluster/backup.js";
@@ -70,10 +70,11 @@ async function findLeader(h: Harness, token: string): Promise<NodeRow> {
  * Een wijziging sturen zoals een toestel dat doet: zegt de cloud "nog niet bevestigd", dan hetzelfde verzoek met hetzelfde nummer opnieuw
  * (api() onthoudt het nummer, dus hij gebeurt maar één keer). Elk ander antwoord telt meteen. De oorzaak uit het logboek komt in de uitvoer.
  */
-async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body?: unknown, method = "POST") {
+async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, body?: unknown, wat: { method?: string; headers?: Record<string, string> } = {}) {
   return waitFor(`bevestiging van ${pad}`, async () => {
-    const r = await api(n.api_url, pad, { method, token, body });
-    if (!r.json?.uncertain) return r;
+    const r = await api(n.api_url, pad, { method: "POST", token, body, ...wat });
+    // Op een drukke machine kan de leider even kwijt zijn dat hij het is (CLUSTER_FAST rekent in tienden van seconden): dan is er niets gewijzigd.
+    if (!r.json?.uncertain && !(r.status === 503 && /wisselt van leider/.test(r.json?.error))) return r;
     const log = path.join(path.dirname(nodeDirs(h)[n.id]), "node.log");
     console.log(`${pad}: opnieuw sturen.`, fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter((l) => l.includes("[bevestigen]")).slice(-3).join(" | ") : "");
     return null;
@@ -102,7 +103,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   const leaderApi = `http://127.0.0.1:${h.first.http}`;
 
   await t.test("2. wachtwoord op leider, inloggen via volger (doorgestuurd)", async () => {
-    execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
+    await zetWachtwoord(h, PW);
     const r = await waitFor("login via volger", async () => { const x = await api(follower.api_url, "/api/login", { method: "POST", body: { password: PW } }); return x.status === 200 && x; });
     token = r.json.token;
     assert.ok(token);
@@ -282,14 +283,14 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     await new Promise((r) => setTimeout(r, 1500)); // zeker na de laatste wijziging
     const before = Date.now();
     await new Promise((r) => setTimeout(r, 1500));
-    assert.equal((await bevestigd(h, leader, `/api/events/${tandarts.id}`, token, undefined, "DELETE")).status, 200);
-    assert.equal((await bevestigd(h, leader, `/api/photos/${photo.id}`, token, undefined, "DELETE")).status, 200);
-    for (let i = 0; i < 2; i++) assert.equal((await bevestigd(h, leader, `/api/bestanden/${folder.id}`, token, undefined, "DELETE")).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/events/${tandarts.id}`, token, undefined, { method: "DELETE" })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/photos/${photo.id}`, token, undefined, { method: "DELETE" })).status, 200);
+    for (let i = 0; i < 2; i++) assert.equal((await bevestigd(h, leader, `/api/bestanden/${folder.id}`, token, undefined, { method: "DELETE" })).status, 200);
     assert.equal((await api(leader.api_url, `/api/bestanden/${up[0].id}`, { token })).status, 404);
-    assert.equal((await api(leader.api_url, `/api/contacts/${contact.id}`, { method: "DELETE", token, headers: { "if-match": `"contact-${contact.id}-1"` } })).status, 200);
-    assert.equal((await bevestigd(h, leader, `/api/taken/lijsten/${lijst.id}`, token, undefined, "DELETE")).status, 200);
-    assert.equal((await bevestigd(h, leader, `/api/taken/${taak.id}`, token, undefined, "DELETE")).status, 200);
-    assert.equal((await bevestigd(h, leader, `/api/notities/${notitie.id}`, token, { tekst: "per ongeluk overschreven", basis: notitie.gewijzigd }, "PATCH")).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/contacts/${contact.id}`, token, undefined, { method: "DELETE", headers: { "if-match": `"contact-${contact.id}-1"` } })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/taken/lijsten/${lijst.id}`, token, undefined, { method: "DELETE" })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/taken/${taak.id}`, token, undefined, { method: "DELETE" })).status, 200);
+    assert.equal((await bevestigd(h, leader, `/api/notities/${notitie.id}`, token, { tekst: "per ongeluk overschreven", basis: notitie.gewijzigd }, { method: "PATCH" })).status, 200);
     const info = (await api(leader.api_url, "/api/timemachine", { token })).json;
     assert.equal(info.available, true);
     const prev = await waitFor("voorbeeld", async () => {

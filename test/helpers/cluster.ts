@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -88,6 +88,24 @@ export async function api(url: string, p: string, opts: { method?: string; body?
   try { json = JSON.parse(text); } catch { /* */ }
   if (r.ok || r.status < 500 && !json?.uncertain) pendingOperations.delete(fingerprint);
   return { status: r.status, json, text };
+}
+
+/**
+ * Het wachtwoord zetten zoals een beheerder dat op de server doet. Op een drukke machine kan de leider net gewisseld zijn: dan weigert die
+ * server (NOT_LEADER) en doet de server die nu leider is het. Elke andere fout telt gewoon.
+ */
+export async function zetWachtwoord(h: Harness, wachtwoord: string): Promise<void> {
+  const fout = await waitFor("wachtwoord zetten", () => {
+    for (const [id, map] of Object.entries(nodeDirs(h))) {
+      // Een getuige houdt geen gegevens bij; daar hoort het wachtwoord niet.
+      if (id !== "n-first" && readDb(map, (db) => db.prepare("SELECT kind FROM nodes WHERE id = ?").pluck().get(id)) !== "data") continue;
+      const r = spawnSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", wachtwoord], { cwd: root, env: { ...process.env, DATA_DIR: map }, encoding: "utf8" });
+      if (!r.status) return "goed";
+      if (!r.stderr.includes("NOT_LEADER")) return r.stderr || "setPassword stopte zonder uitleg";
+    }
+    return null;
+  });
+  if (fout !== "goed") throw new Error(fout);
 }
 
 export function killAll(h: Harness) {

@@ -1,0 +1,16 @@
+{
+ "Dit bestand is beschadigd of kan hier niet worden gelezen.": "This file is damaged or can't be read here.",
+ "Dit bestand is beveiligd met een wachtwoord.": "This file is protected with a password.",
+ "WordDocument": "WordDocument",
+ "Workbook": "Workbook",
+ "Book": "Book",
+ "PowerPoint Document": "PowerPoint Document",
+ "EncryptedPackage": "EncryptedPackage",
+ "Dit document is heel lang. Hier zie je het eerste deel.": "This document is very long. Here you see the first part.",
+ "In dit bestand staat geen tekst.": "There is no text in this file.",
+ "Dia {0}": "Slide {0}",
+ "Dia": "Slide",
+ "fonttbl colortbl stylesheet info pict object header footer headerl headerr headerf footerl footerr footerf listtable listoverridetable rsidtbl generator xmlnstbl themedata colorschememapping datastore latentstyles fldinst bkmkstart bkmkend footnote pgdsctbl filetbl revtbl nonshppict": "fonttbl colortbl stylesheet info pict object header footer headerl headerr headerf footerl footerr footerf listtable listoverridetable rsidtbl generator xmlnstbl themedata colorschememapping datastore latentstyles fldinst bkmkstart bkmkend footnote pgdsctbl filetbl revtbl nonshppict",
+ "Blad {0}": "Sheet {0}",
+ "EncryptedSummary": "EncryptedSummary"
+}

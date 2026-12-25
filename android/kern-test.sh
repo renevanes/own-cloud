@@ -20,7 +20,7 @@ if [ ! -f "$JAR" ]; then
   mv "$JAR.tmp" "$JAR"
 fi
 # Klassen van de app die zonder toestel te testen zijn (tests in android/app/src/jvmtest); ze gebruiken de kern.
-APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java android/app/src/main/java/nl/eigencloud/app/Storing.java android/app/src/main/java/nl/eigencloud/app/WidgetTekst.java android/app/src/main/java/nl/eigencloud/app/AppDownload.java android/app/src/main/java/nl/eigencloud/app/UpdateStand.java android/app/src/main/java/nl/eigencloud/app/SlotRegel.java android/app/src/main/java/nl/eigencloud/app/FotoKeuze.java"
+APP_ZUIVER="android/app/src/main/java/nl/eigencloud/app/FoutTekst.java android/app/src/main/java/nl/eigencloud/app/Storing.java android/app/src/main/java/nl/eigencloud/app/WidgetTekst.java android/app/src/main/java/nl/eigencloud/app/AppDownload.java android/app/src/main/java/nl/eigencloud/app/UpdateStand.java android/app/src/main/java/nl/eigencloud/app/SlotRegel.java android/app/src/main/java/nl/eigencloud/app/FotoKeuze.java android/app/src/main/java/nl/eigencloud/app/BewaarplekRegels.java android/app/src/main/java/nl/eigencloud/app/FactuurLijst.java android/app/src/main/java/nl/eigencloud/app/FactuurRegels.java"
 # kern/tests/jvm/org is een kleine org.json voor apps zonder android-all; hier geldt de echte.
 rm -rf "$OUT/classes" && mkdir -p "$OUT/classes"
 if ! javac -nowarn -encoding UTF-8 --release 11 -cp "$JAR" -sourcepath android/core/src/main/java -d "$OUT/classes" \

@@ -1,0 +1,9 @@
+{
+ "Dit is geen webadres: {0}": "This is not a web address: {0}",
+ "Gebruik een adres dat met https:// begint": "Use an address that starts with https://",
+ "Deze vraag is verlopen. Ga terug naar het programma en probeer het opnieuw.": "This request has expired. Go back to the program and try again.",
+ "Dit programma staat voor jou niet open. Vraag het aan de eigenaar van de cloud.": "This program is not open to you. Ask the owner of the cloud.",
+ "Vul het adres in waar het programma je na het inloggen verwacht": "Enter the address where the program expects you after logging in",
+ "Je kunt er hooguit {0} instellen": "You can set up {0} at most",
+ "Dit programma bestaat niet meer": "This program no longer exists"
+}

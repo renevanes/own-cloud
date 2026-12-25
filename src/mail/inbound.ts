@@ -8,6 +8,7 @@ import { nieuweMail } from "../meldingen/mail.js";
 import { replyAway, genuine } from "./away.js";
 import { noteReply } from "../calendar/gasten.js";
 import { mailEvents } from "./events.js";
+import { houdTegen } from "../gezin/kinderen.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
 
@@ -62,6 +63,7 @@ export async function deliverInbound(input: Buffer, connection: { ip?: string; h
   const notify: { userId: number; id: number }[] = [];
   for (const userId of mailboxesFor(recipients)) {
     const place = await placeMail(raw, userId, scan, sender), { folder } = place;
+    if (await houdTegen(raw, userId, place, dedupKey)) continue; // een kind, en een ouder moet nog ja zeggen
     const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
     if (id && folder === "inbox" && !place.isRead) notify.push({ userId, id });
     if (id) {

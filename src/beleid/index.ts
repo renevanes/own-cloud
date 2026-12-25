@@ -9,11 +9,11 @@
  * Verplicht: de hoogste laag wint. Anders telt je eigen keuze, dan de dichtstbijzijnde laag die iets invulde, dan de standaard.
  * Zit je in meer groepen die iets anders verplichten, dan kiest `strengst`.
  */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { db, getSetting, setSetting } from "../db.js";
-import { groepenVan } from "../groepen/index.js";
+import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
 
 export type Waarde = boolean | number | string;
 export type Laag = "dienst" | "cloud" | "groep" | "persoon" | "standaard";
@@ -92,11 +92,16 @@ export function geldt(id: string, userId: number): Geldt {
   return { waarde: i.standaard, stand, laag: "standaard" };
 }
 
-const toon = (i: Instelling) => ({ id: i.id, naam: i.naam, uitleg: i.uitleg, soort: i.soort, keuzes: i.keuzes ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer });
+/** Staat deze instelling op iemands eigen scherm: hij mag kiezen, of een laag erboven regelt het voor hem. */
+const geldtVoor = (i: Instelling, userId: number) => !i.elders && (!i.alleenBeheer || geldt(i.id, userId).stand !== "vrij");
+export const heeftRegels = (userId: number) => alleInstellingen().some((i) => geldtVoor(i, userId));
+
+const toon = (i: Instelling) => ({ id: i.id, naam: i.naam, uitleg: i.uitleg, soort: i.soort, keuzes: i.keuzes ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders });
 const waarde = {}; // wat kan, hangt van de instelling af: past()
 export function beleidRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const mij = (id: number) => alleInstellingen().filter((i) => !i.alleenBeheer && !i.elders).map((i) => ({ ...toon(i), ...geldt(i.id, id) }));
+  /** Wat je zelf mag kiezen, en wat een laag boven je voor je regelt. */
+  const mij = (id: number) => alleInstellingen().filter((i) => geldtVoor(i, id)).map((i) => ({ ...toon(i), ...geldt(i.id, id) }));
 
   app.get("/api/beleid/mij", async (req) => ({ instellingen: mij(uid(req)) }));
   /** null = weer zoals het voor je ingevuld is. */
@@ -118,5 +123,24 @@ export function beleidRoutes(app: FastifyInstance) {
     if (beleidVan("dienst")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit heeft je aanbieder vastgezet" });
     db.transaction(() => zetBeleid("cloud", { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
     return cloud();
+  });
+
+  /** Regels voor wie in een groep zit, door een beheerder van die groep. */
+  const vanGroep = (req: FastifyRequest) => {
+    const id = Number((req.params as { id: string }).id);
+    if (!Number.isInteger(id) || !groep(id)) throw Object.assign(new Error("Deze groep bestaat niet meer"), { statusCode: 404 });
+    if (!beheertGroep(id, uid(req))) throw Object.assign(new Error("Alleen een beheerder van de groep kan dit"), { statusCode: 403 });
+    return id;
+  };
+  const groepStand = (id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud().instellingen.map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };
+  app.get("/api/groepen/:id/beleid", async (req) => groepStand(vanGroep(req)));
+  app.put<{ Params: { id: string }; Body: { id: string; stand: Stand; waarde?: Waarde } }>("/api/groepen/:id/beleid", {
+    schema: { body: object({ id: string(40), stand: { type: "string", enum: ["vrij", "voor", "verplicht"] }, waarde }, ["id", "stand"]) },
+  }, async (req, reply) => {
+    const groepId = vanGroep(req), { id, stand, waarde: w } = req.body;
+    if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
+    if (beleidVan("dienst")[id]?.stand === "verplicht" || beleidVan("cloud")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit staat al vast voor de hele cloud" });
+    db.transaction(() => zetBeleid(`groep:${groepId}`, { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
+    return groepStand(groepId);
   });
 }

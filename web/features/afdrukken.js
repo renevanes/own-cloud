@@ -14,6 +14,8 @@ function createAfdrukken({ esc, melding }) {
     document.body.append(vel);
   }
   return {
+    /** Een eigen vel, bijvoorbeeld een blad met een code. */
+    print,
     knop: () => `<br><button type="button" class="link" data-afdrukken>Afdrukken</button>`,
     /** Vangt de tik op de knop hierboven in een geopend bericht. */
     tik(e, m, datum) {

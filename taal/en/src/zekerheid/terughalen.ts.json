@@ -1,0 +1,7 @@
+{
+ "In {0} staat geen kopie van een Eigen Cloud. Kies de map waar LEESMIJ.txt in staat.": "There is no copy of an Eigen Cloud in {0}. Choose the folder that contains LEESMIJ.txt.",
+ "In {0} staat al een cloud. Kies een lege map.": "There already is a cloud in {0}. Choose an empty folder.",
+ "Dit is geen herstelsleutel. Hij bestaat uit 8 groepen van 8 tekens.": "This is not a recovery key. It has 8 groups of 8 characters.",
+ "De back-up is niet te openen. Klopt de herstelsleutel? ({0})": "The backup can't be opened. Is the recovery key correct? ({0})",
+ "Er staat nog geen volledige back-up in deze map.": "There is no complete backup in this folder yet."
+}

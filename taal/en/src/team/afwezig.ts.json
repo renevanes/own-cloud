@@ -1,0 +1,19 @@
+{
+ "Iemand vraagt verlof aan of is ziek": "Someone requests leave or is sick",
+ "Als jij daarover beslist.": "If you are the one who decides.",
+ "Antwoord op je verlofaanvraag": "Answer to your leave request",
+ "Goedgekeurd of afgewezen.": "Approved or declined.",
+ "De laatste dag ligt voor de eerste": "The last day is before the first",
+ "Kies hooguit een jaar": "Choose a year at most",
+ "Een halve dag kan alleen op één dag": "Half a day only works for a single day",
+ "In deze dagen heb je al iets staan": "You already have something on these days",
+ "{0} is ziek": "{0} is sick",
+ "{0} vraagt verlof aan": "{0} requests leave",
+ "Deze aanvraag bestaat niet meer": "This request no longer exists",
+ "{0} heeft hier al over beslist": "{0} has already decided on this",
+ "Je verlof is goedgekeurd": "Your leave has been approved",
+ "Je verlof is afgewezen": "Your leave has been declined",
+ "Kies een dag na de eerste, hooguit een jaar later": "Choose a day after the first, a year later at most",
+ "{0} trekt verlof in": "{0} withdraws their leave",
+ "Dit is voor wie over verlof beslist": "This is for whoever decides on leave"
+}

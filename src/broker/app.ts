@@ -38,6 +38,7 @@ import { DienstBackup, beheerToken } from "./backup.js";
 import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
 import { dnsRelease, dnsBack } from "./overstap.js";
+import { nietErbij } from "./regels/kern.js";
 import { VERSION } from "../version.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -247,7 +248,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const brand = getBrand(ctx);
     return {
       name: brand.name,
-      bundles: cfg.bundles.map(publicBundle),
+      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id) })),
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),

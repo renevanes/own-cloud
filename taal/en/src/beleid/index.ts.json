@@ -5,5 +5,6 @@
   "Instelling {0} is niet aangemeld": "Setting {0} isn't registered",
   "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert.": "This has been fixed for you. Ask the person who manages your cloud.",
   "Kies ook wat het moet zijn": "Also choose what it should be",
-  "Dit heeft je aanbieder vastgezet": "Your provider has fixed this"
+  "Dit heeft je aanbieder vastgezet": "Your provider has fixed this",
+  "Dit staat al vast voor de hele cloud": "This is already fixed for the whole cloud"
 }

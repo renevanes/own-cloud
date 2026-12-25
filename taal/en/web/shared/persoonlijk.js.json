@@ -1,0 +1,8 @@
+{
+  "Dit toestel kan je plek niet bepalen.": "This device cannot determine your location.",
+  "Je toestel geeft je plek niet door. Sta locatie toe voor deze app of website.": "Your device does not share your location. Allow location for this app or website.",
+  "Je plek is nu niet te bepalen. Probeer het buiten of bij een raam nog eens.": "Your location cannot be determined right now. Try again outside or near a window.",
+  "geo:{0},{1}?q={2},{3}": "geo:{0},{1}?q={2},{3}",
+  "{0}:{1} uur": "{0}:{1} hours",
+  "Dit staat versleuteld in je Kluis. Alleen jij kunt het lezen.": "This is stored encrypted in your Vault. Only you can read it."
+}

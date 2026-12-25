@@ -1,0 +1,4 @@
+{
+  "In deze map staan facturen die je tot en met {0} moet bewaren. Daarom kan hij niet weg.": "This folder contains invoices you must keep through {0}. That's why it can't be deleted.",
+  "Deze factuur moet je tot en met {0} bewaren. Daarom kan het bestand niet weg of anders worden. Wil je het toch, haal de factuur dan weg bij Werk.": "You must keep this invoice through {0}. That's why the file can't be deleted or changed. If you still want to, remove the invoice in Work."
+}

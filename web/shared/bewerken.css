@@ -32,3 +32,9 @@
 .blad-tabs { display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); } .blad-tabs button { flex: none; min-height: 40px; padding: 4px 14px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; } .blad-tabs [aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
 .bewerk-knoppen { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; } .bewerk-vraag { width: min(420px, 94vw); }
 .files-soort { flex-wrap: wrap; }
+
+/* Documenten die je alleen leest (shared/leesdoc.js). */
+.leesdoc { box-sizing: border-box; width: 100%; max-width: 800px; min-height: 100%; margin: 0 auto; padding: 24px 20px 60px; background: #fff; color: #1b1b1b; font: 16px/1.5 Calibri, Carlito, "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; }
+.leesdoc :is(p, h2, h3, h4, h5, h6) { margin: 0 0 8px; white-space: pre-wrap; } .leesdoc :is(h2, h3, h4, h5, h6) { margin-top: 16px; line-height: 1.25; } .leesdoc h2 { font-size: 24px; } .leesdoc h3 { font-size: 20px; } .leesdoc :is(h4, h5, h6) { font-size: 17px; }
+.leesdoc .ld-sectie { margin-top: 28px; padding-bottom: 4px; border-bottom: 1px solid #b9bfc4; color: #55606a; font-size: 15px; } .leesdoc .ld-punt { display: list-item; list-style: disc; } .leesdoc a { color: #0b57d0; } .leesdoc .ld-let-op { color: #55606a; }
+.ld-tabel { overflow-x: auto; margin: 0 0 12px; } .ld-tabel table { border-collapse: collapse; } .ld-tabel td { min-width: 24px; padding: 4px 8px; border: 1px solid #b9bfc4; vertical-align: top; white-space: pre-wrap; overflow-wrap: normal; }

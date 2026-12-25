@@ -18,7 +18,7 @@
   .ai-zweef #app:has(#tab-mail:not([hidden], .reading)) #aiZweef { bottom: calc(144px + env(safe-area-inset-bottom)); }
   .ai-zweef #app:has(textarea:focus, input:not([type=checkbox], [type=radio], [type=button]):focus) #aiZweef { display: none; }
   /* Ruimte onderaan, zodat je alles onder het icoon vandaan kunt schuiven. Vandaag past op één scherm en blijft zo. */
-  .ai-zweef .tab:is(#tab-contacten, #tab-instellingen, #tab-taken, #tab-bestanden, #tab-meldingen, #tab-zoeken)::after { content: ""; display: block; flex: none; height: 72px; }
+  .ai-zweef .tab:is(#tab-contacten, #tab-instellingen, #tab-taken, #tab-thuis, #tab-werk, #tab-bestanden, #tab-meldingen, #tab-zoeken)::after { content: ""; display: block; flex: none; height: 72px; }
   .ai-zweef .messages { padding-bottom: 152px; }
   #aiPaneel { inset: 9dvh 0 0; width: auto; height: auto; border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
   .ai-vak { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }

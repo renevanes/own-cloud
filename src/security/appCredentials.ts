@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
 import { findLogin, getUser, mailDomain } from "../users.js";
-import { postvakOpAdres } from "../postvakken/toegang.js";
+import { postvak, postvakOpAdres } from "../postvakken/toegang.js";
+import { wieHeeft } from "../domeinen/index.js";
 
-export type AppScope = "caldav" | "carddav" | "mail" | "bestanden";
+export type AppScope = "caldav" | "carddav" | "mail" | "bestanden" | "thuiskopie";
 
 /** Controleert een app-wachtwoord (uit Account → Beveiliging). Geeft gebruiker en rechten, of null. */
 export function appCredential(login: string, secret: string): { id: number; scopes: string[] } | null {
@@ -28,7 +29,7 @@ export function appCredentialFor(login: string, secret: string, scope: AppScope)
 export function mailLogin(login: string, secret: string): { id: number; person: number } | null {
   const own = appCredentialFor(login, secret, "mail");
   if (own !== null) return { id: own, person: own };
-  const [local, domain] = login.trim().toLowerCase().split("@"), box = domain === mailDomain() ? postvakOpAdres(local) : undefined;
+  const [local, domain] = login.trim().toLowerCase().split("@"), extra = wieHeeft(login), box = extra !== undefined ? postvak(extra) : domain === mailDomain() ? postvakOpAdres(local) : undefined;
   if (!box) return null;
   // Van elk lid gelden dezelfde controles als bij inloggen met het eigen adres.
   for (const person of db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ?").pluck().all(box.id) as number[]) {

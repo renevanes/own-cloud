@@ -16,7 +16,9 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -45,6 +47,7 @@ public final class MainActivity extends Scherm {
     private WebView web;
     private WebView vel; // vasthouden tot het afdrukken klaar is
     private final Handler main = new Handler(Looper.getMainLooper());
+    private Voorlezer voorlezer;
     private ValueCallback<Uri[]> fileCallback;
     /** Waar de camera de foto neerzet, zolang hij open is. */
     private Uri cameraFoto;
@@ -91,6 +94,13 @@ public final class MainActivity extends Scherm {
         String cloud = Prefs.cloudUrl(this), at = web.getUrl();
         if (i.getStringExtra(EXTRA_HASH) == null && cloud != null && at != null && isCloud(Uri.parse(at)) && CloudApi.sessionToken(cloud) != null) return;
         open(i);
+    }
+
+    @Override
+    protected void onDestroy() {
+        Speler.stop(this);
+        if (voorlezer != null) voorlezer.dicht();
+        super.onDestroy();
     }
 
     @Override
@@ -293,7 +303,7 @@ public final class MainActivity extends Scherm {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             // De kluis komt uit de app zelf, nooit van de server (zie KluisActivity).
-            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this); return true; }
+            if (isCloud(u) && u.getPath() != null && u.getPath().matches("/kluis(/.*)?")) { KluisActivity.open(MainActivity.this, u.getFragment()); return true; }
             if (isCloud(u) || Assets.ours(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException ignored) { /* niets om mee te openen */ }
             return true;
@@ -304,7 +314,13 @@ public final class MainActivity extends Scherm {
         }
     }
 
+    private final Toestemming toestemming = new Toestemming(this, this::isCloud);
+
     private final class Chrome extends WebChromeClient {
+        @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
+        @Override public void onPermissionRequestCanceled(PermissionRequest r) { main.post(() -> toestemming.ingetrokken(r)); }
+        @Override public void onGeolocationPermissionsShowPrompt(String van, GeolocationPermissions.Callback cb) { toestemming.vraag(van, cb); }
+
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
@@ -411,7 +427,7 @@ public final class MainActivity extends Scherm {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
-        if (req != REQ_PERMS || pendingFlag == null) return;
+        if (toestemming.antwoord(req) || req != REQ_PERMS || pendingFlag == null) return;
         String flag = pendingFlag;
         pendingFlag = null;
         boolean ok = granted(permissionsFor(flag));
@@ -512,11 +528,80 @@ public final class MainActivity extends Scherm {
             });
         }
 
+        /** Je cloud als bewaarplek voor andere apps (Bewaarplek). Geeft altijd de stand terug; de proef antwoordt als event {type:"bewaarplek"}. */
+        @JavascriptInterface
+        public String bewaarplek(String doe) {
+            if (!trusted()) return "null";
+            android.content.Context c = getApplicationContext();
+            switch (String.valueOf(doe)) {
+                case "aan:1": BewaarplekWerk.zetAan(c, true); break;
+                case "aan:0": BewaarplekWerk.zetAan(c, false); break;
+                case "wifi:1": BewaarplekWerk.zetWifi(c, true); break;
+                case "wifi:0": BewaarplekWerk.zetWifi(c, false); break;
+                case "nu": BewaarplekWerk.opnieuw(c); break;
+                case "ververs": BewaarplekWerk.ververs(c); break;
+                case "proef": new Thread(() -> event(Json.obj("type", "bewaarplek", "error", Taal.t(c, BewaarplekWerk.proef(c)))), "eigen-bewaarplek-proef").start(); break;
+                default: break;
+            }
+            return Json.stringify(Taal.van(c).antwoord(BewaarplekWerk.stand(c), false));
+        }
+
         /** Een widget op het beginscherm zetten: "agenda" of "taken". */
         @JavascriptInterface
         public void widget(String soort) {
             if (!trusted()) return;
             main.post(() -> Widgets.erbij(MainActivity.this, "agenda".equals(soort)));
+        }
+
+        /** Wat er speelt (web/shared/speler.js), als json; {} = niets meer. */
+        @JavascriptInterface
+        public void speler(String json) {
+            if (!trusted() || json == null || json.length() > 20_000) return;
+            Object s;
+            try { s = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (s instanceof Map) main.post(() -> Speler.stand(getApplicationContext(), Json.asMap(s), MainActivity.this::event));
+        }
+
+        /** Voorlezen (web/shared/voorlezen.js), als json; {} = stil. */
+        @JavascriptInterface
+        public void voorlezen(String json) {
+            if (!trusted() || json == null || json.length() > 5_000_000) return;
+            Object s;
+            try { s = Json.parse(json); } catch (RuntimeException e) { return; }
+            if (s instanceof Map) main.post(() -> {
+                if (voorlezer == null) voorlezer = new Voorlezer(MainActivity.this, MainActivity.this::event);
+                voorlezer.doe(Json.asMap(s));
+            });
+        }
+
+        /** Van welke websites van leveranciers deze telefoon je gegevens heeft, en wat er nu loopt ({@link FactuurRun}). */
+        @JavascriptInterface
+        public String websites() {
+            if (!trusted()) return "null";
+            FactuurRun r = FactuurRun.LOPEND.get();
+            return Json.stringify(Json.obj("bekend", FactuurSites.bekend(MainActivity.this), "bezig", r == null ? null : Json.obj("id", r.id, "stand", r.stand())));
+        }
+
+        /** Het venster voor je gebruikersnaam en wachtwoord. De pagina krijgt ze niet te zien, alleen dat het klaar is. */
+        @JavascriptInterface
+        public void websiteGegevens(String id, String naam, String domeinen) {
+            if (!trusted() || id == null) return;
+            java.util.List<String> d = new java.util.ArrayList<>();
+            for (Object x : Json.listAt(Json.parse(domeinen))) d.add(String.valueOf(x));
+            main.post(() -> FactuurSites.vraag(MainActivity.this, id, String.valueOf(naam), d, () -> event(Json.obj("type", "website", "id", id))));
+        }
+
+        @JavascriptInterface
+        public void websiteVergeet(String id) { if (trusted()) FactuurSites.vergeet(MainActivity.this, id); }
+
+        /** Nu ophalen: op de achtergrond, of met de website in beeld. */
+        @JavascriptInterface
+        public void websiteOphalen(String id, boolean meekijken) {
+            if (!trusted() || id == null) return;
+            main.post(() -> {
+                if (meekijken) startActivity(new Intent(MainActivity.this, FactuurActivity.class).putExtra(FactuurActivity.EXTRA_ID, id));
+                else FactuurJob.nu(getApplicationContext(), id);
+            });
         }
 
         /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */
@@ -760,7 +845,7 @@ public final class MainActivity extends Scherm {
         public void loggedOut() {
             if (!trusted()) return;
             CloudApi.meldAf(Prefs.cloudUrl(MainActivity.this));
-            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
+            new Thread(() -> { Biometrics.forget(MainActivity.this, Biometrics.KLUIS); KluisWekker.forget(MainActivity.this); Goedkeuren.vergeet(MainActivity.this); CloudLogin.forget(MainActivity.this); Herinneringen.forget(MainActivity.this); Meldingen.forget(MainActivity.this); Widgets.forget(MainActivity.this); }).start();
         }
 
         @JavascriptInterface
@@ -784,7 +869,7 @@ public final class MainActivity extends Scherm {
                     Biometrics.forget(c, Biometrics.KLUIS);
                     Goedkeuren.vergeet(c);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
-                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
+                    new Thread(() -> { CalendarSync.remove(c); BewaarplekWerk.uit(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
                     Prefs.get(c).edit().clear().apply();
                     Widgets.forget(c);
@@ -807,18 +892,20 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             main.post(() -> {
                 Biometrics.forget(MainActivity.this, Biometrics.KLUIS);
+                KluisWekker.forget(MainActivity.this);
                 Goedkeuren.vergeet(MainActivity.this);
                 Push.forgetLocal(MainActivity.this);
                 Prefs.setFlag(MainActivity.this, Prefs.PUSH, false);
                 Herinneringen.forget(MainActivity.this);
                 Meldingen.forget(MainActivity.this);
                 Widgets.forget(MainActivity.this);
+                FactuurSites.vergeetAlles(MainActivity.this);
                 Prefs.setStr(MainActivity.this, Prefs.CLOUD_URL, null);
                 Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
                 preset = null;
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);
-                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
+                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); BewaarplekWerk.uit(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
                 Prefs.setFlag(MainActivity.this, Prefs.CALENDAR, false);
                 Prefs.setFlag(MainActivity.this, Prefs.CONTACTS, false);
                 web.clearHistory();

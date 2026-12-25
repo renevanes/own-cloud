@@ -1,0 +1,13 @@
+{
+  "Je servers worden nog bijgewerkt. Een domein of adres toevoegen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can add a domain or address once all data servers run the latest version.",
+  "Dit domein staat hier niet": "This domain is not listed here",
+  "10 mail.{0}": "10 mail.{0}",
+  "Vul een domein in, zoals voorbeeld.nl": "Enter a domain, such as example.com",
+  "Dit domein staat er al bij": "This domain is already listed",
+  "Je kunt hooguit {0} domeinen toevoegen": "You can add at most {0} domains",
+  "Haal eerst de adressen op dit domein weg": "First remove the addresses on this domain",
+  "Kies een domein dat bij deze cloud hoort": "Choose a domain that belongs to this cloud",
+  "Kies een persoon of postvak in deze cloud": "Choose a person or mailbox in this cloud",
+  "Je kunt hooguit {0} extra adressen maken": "You can create at most {0} extra addresses",
+  "Dit adres bestaat niet meer": "This address no longer exists"
+}

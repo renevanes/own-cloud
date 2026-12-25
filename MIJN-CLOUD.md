@@ -102,6 +102,11 @@ een server die anderhalve minuut stil is, gaat eruit en komt vanzelf terug. Ande
 4. Zet alle regels van `voorbeeld.nl` ook bij deSEC en OVHcloud, met voor `mijn` de nameservers van allebei. Kies **dns-vergelijken**:
    die vraagt elke regel op bij de oude en de nieuwe nameservers. Verhuis pas als alles gelijk is, en zet DNSSEC eerst uit.
 
+**Liever je eigen domein laten staan?** Neem een apart domein (`adressen.nl`), zet `CLOUD_ADRES` (secret of variabele) op één naam daarin,
+bijvoorbeeld `jansen.adressen.nl`, en maak de OVHcloud-zone en -sleutel voor `adressen.nl`. **adres-volgt** houdt dan alleen die naam bij.
+Zet bij `adressen.nl` de nameservers van deSEC en OVHcloud, en laat `*.mijn.voorbeeld.nl` met één CNAME naar `jansen.adressen.nl` wijzen.
+Stap 4 is dan niet nodig. De OVHcloud-sleutel in je cloud kan het hele domein `adressen.nl` wijzigen: geef hem niet aan de cloud van een ander.
+
 deSEC bewaart een adres minstens een uur, OVHcloud een minuut. Bij Hetzner kan zo'n los stukje DNS niet.
 Code: `src/cluster/adresvolgt.ts` en `src/console/adresvolgt.ts`, test: `test/adresvolgt.test.ts`.
 

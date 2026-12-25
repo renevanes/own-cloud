@@ -1,0 +1,46 @@
+/**
+ * Alles van een kwartaal bij elkaar voor je boekhouder. De facturen staan al in Bestanden, in Administratie/<jaar>/Kwartaal <n>; hier
+ * komen er twee lijsten bij. Downloaden en delen met een link gaat daarna zoals bij elke andere map. Er gaat niets vanzelf de deur uit.
+ */
+import type { FastifyInstance } from "fastify";
+import { uid } from "../auth.js";
+import { integer, object } from "../apiContract.js";
+import { INKOOP_FEATURE } from "../bestanden/bewaard.js";
+import { linksOn } from "../bestanden/linkslot.js";
+import { getFile } from "../bestanden/store.js";
+import { runtime } from "../cluster/runtime.js";
+import { db } from "../db.js";
+import { eigenFacturen, legNeer, mapVoor } from "../inkoop/index.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
+import { csv, fail, werkSetup } from "../werk/basis.js";
+import { periode } from "./btw.js";
+
+type Kwartaal = { jaar: number; kwartaal: number };
+interface Inkoop { datum: string; leverancier: string; nummer: string; incl: number | null; btw: number | null; valuta: string; betaald: string | null; categorie: string; file_id: number | null; naam: string }
+interface Verkoop { id: string; datum: string; nummer: string; soort: string; excl: number; btw: number; incl: number; kop: string; vervalt: string }
+const inkoop = (me: number, van: string, tot: string) => db.prepare("SELECT datum, leverancier, nummer, incl, btw, valuta, betaald, categorie, file_id, naam FROM inkoop WHERE user_id = ? AND status = 'goed' AND datum BETWEEN ? AND ? ORDER BY datum, gemaakt").all(me, van, tot) as Inkoop[];
+const verkoop = (me: number, van: string, tot: string) => db.prepare("SELECT id, datum, nummer, soort, excl, btw, incl, kop, vervalt FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum BETWEEN ? AND ? ORDER BY datum, definitief").all(me, van, tot) as Verkoop[];
+
+export function aanleverRoutes(app: FastifyInstance) {
+  werkSetup(app);
+  const vraag = object({ jaar: integer(2000, 2100), kwartaal: integer(1, 4) }, ["jaar", "kwartaal"]);
+  app.get<{ Querystring: Kwartaal }>("/api/aanleveren", { schema: { querystring: vraag } }, async (req) => {
+    const me = uid(req), { van, tot } = periode(req.query.jaar, req.query.kwartaal), tel = (sql: string) => db.prepare(sql).pluck().get(me, van, tot) as number;
+    return { inkoop: inkoop(me, van, tot).length, verkoop: verkoop(me, van, tot).length, linksAan: linksOn(),
+      nakijken: tel("SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'nieuw' AND (datum IS NULL OR datum BETWEEN ? AND ?)"), concepten: tel("SELECT COUNT(*) FROM facturen WHERE user_id = ? AND definitief IS NULL AND COALESCE(datum, tot) BETWEEN ? AND ?") };
+  });
+  app.post<{ Body: Kwartaal }>("/api/aanleveren", { schema: { body: vraag } }, async (req) => {
+    if (runtime.featuresBlocked() || runtime.featureMissing(INKOOP_FEATURE)) throw fail(503, "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.");
+    const me = uid(req), { jaar, kwartaal } = req.body, { van, tot } = periode(jaar, kwartaal), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), geld = (n: number | null) => (n === null ? "" : n / 100);
+    const i = inkoop(me, van, tot), v = verkoop(me, van, tot); if (!i.length && !v.length) throw fail(409, "In dit kwartaal staan geen facturen.");
+    // Een factuur van zonet staat misschien nog niet in de map.
+    for (let ronde = 0; ronde < 20 && v.some((f) => !db.prepare("SELECT 1 FROM bewaard WHERE wat = ?").get(`factuur:${f.id}`)); ronde++) await eigenFacturen(me, Date.now() + 20_000);
+    if (v.some((f) => !db.prepare("SELECT 1 FROM bewaard WHERE wat = ?").get(`factuur:${f.id}`))) throw fail(503, "Je laatste facturen worden nog opgeborgen. Probeer het over een minuut opnieuw.");
+    const map = mapVoor(me, ["Administratie", String(jaar), `Kwartaal ${kwartaal}`]), min = (f: Verkoop, n: number) => (f.soort === "credit" ? -n : n) / 100;
+    const lijst = (naam: string, koppen: string[], rijen: (string | number)[][]) => legNeer(me, Buffer.from(csv([koppen.map(zeg), ...rijen])), map, `${zeg(naam)}.csv`, true);
+    if (v.length) await lijst("Lijst aan klanten", ["Datum", "Factuurnummer", "Klant", "Zonder btw", "Btw", "Met btw", "Vervaldatum"], v.map((f) => [f.datum, f.nummer, (JSON.parse(f.kop) as { aan: { naam: string } }).aan.naam, min(f, f.excl), min(f, f.btw), min(f, f.incl), f.vervalt ?? ""]));
+    if (i.length) await lijst("Lijst van leveranciers", ["Datum", "Leverancier", "Factuurnummer", "Met btw", "Btw", "Munt", "Betaald op", "Soort", "Bestand"], i.map((f) => [f.datum, f.leverancier, f.nummer, geld(f.incl), geld(f.btw), f.valuta, f.betaald ?? "", f.categorie, (f.file_id && getFile(f.file_id)?.name) || f.naam]));
+    return { map };
+  });
+}

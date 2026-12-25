@@ -22,8 +22,9 @@ kaart=map speel=play telefoon=smartphone delen=share-2 wissel=arrow-left-right s
 gezond=activity klok=history offline=wifi-off pakket=package opslag=hard-drive fout=bug bel=bell sleutel=key-round
 wereld=globe bon=receipt ververs=refresh-cw verhuis=truck extern=arrow-up-right regels=list-filter overzicht=layout-dashboard
 vraag=message-circle bericht=megaphone euro=euro kaartje=ticket palet=palette recht=scale logboek=scroll-text
-lijst=clipboard-check bedrijf=building-2 goed=circle-check mis=circle-alert maan=moon wolk=cloud kosten=wallet
-puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
+lijst=clipboard-check
+radio=radio nieuws=newspaper boek=book-open bladwijzer=bookmark voorlezen=volume-2 muzieklijst=list-music bedrijf=building-2 goed=circle-check mis=circle-alert maan=moon wolk=cloud kosten=wallet
+huis=house puntjes=ellipsis ophalen=cloud-download map=folder bestand=file tekst=file-text geluid=music film=clapperboard
 map-erbij=folder-plus map-in=folder-input link=link computer=laptop
 taken=list-checks notitie=sticky-note vast=pin zon=sun
 assistent=sparkles stop=square scan=scan-text camera=camera draai=rotate-cw

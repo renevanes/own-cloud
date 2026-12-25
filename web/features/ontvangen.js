@@ -5,10 +5,10 @@ export function createOntvangen({ api, esc, dialog, open, changed, head, row, da
   const $ = (s) => dialog.querySelector(s);
   return async function ontvangen(f) {
     const r = await api(`/api/bestanden/${f.id}/ontvangen`);
-    if (!r.linksAan) return aanzetten(f, ontvangen, "Bestanden ontvangen");
+    if (!r.linksAan) return aanzetten(f, ontvangen, "Bestanden ontvangen", r.linksRegel);
     const wat = (l) => (l.aantal ? `${l.aantal === 1 ? "1 bestand" : `${l.aantal} bestanden`} ontvangen, ${bytes(l.grootte)} van ${bytes(l.max)}` : "Nog niets ontvangen");
     const lijst = r.links.map((l) => row(`Tot ${day(l.verloopt)}`, wat(l), l.id, "Intrekken")).join("");
-    const dagen = [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("");
+    const dagen = [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].filter(([n]) => n <= (r.hooguit ?? 90)).map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("");
     const uitleg = '<p class="muted">Wie de link heeft, zet bestanden in deze map. Zien wat erin zit, kan die persoon niet.</p>';
     const duur = `<label>Hoe lang werkt de link?<select name="dagen">${dagen}</select></label>`;
     const ruimte = '<label>Hoeveel mag erbij?<select name="gb"><option value="1">1 GB</option><option value="5" selected>5 GB</option><option value="20">20 GB</option></select></label>';

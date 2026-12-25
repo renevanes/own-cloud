@@ -99,6 +99,28 @@ const CONCEPT: Velden = {
   to: { in: "to", type: "list", uitleg: "Recipients", max: 100 }, cc: { in: "cc", type: "list", uitleg: "Copy recipients", max: 100 }, subject: tekst("subject", "Subject", { max: 10_000 }), text: tekst("text", "Body as plain text", { max: 2_000_000 }),
 };
 
+const centen = (naam: string, uitleg: string, o: Partial<Veld> = {}): Veld => getal(naam, `${uitleg}, in cents`, o), UUID = "^[0-9a-f-]{36}$";
+const KLANT: Velden = {
+  id: tekst("id", "Identifier"), name: tekst("naam", "Name", { max: 200, min: 1 }), kind: tekst("soort", "Kind", { keuze: { company: "bedrijf", person: "persoon" } }), status: tekst("status", "Status", { keuze: { new: "nieuw", active: "actief", archived: "archief" } }),
+  addresses: { in: "adressen", type: "list", uitleg: "Email addresses, or @domain for a whole company", max: 20 }, phone: tekst("telefoon", "Phone number", { max: 50 }), city: tekst("plaats", "Town", { max: 100 }),
+  registration_number: tekst("kvk", "Chamber of Commerce number", { max: 40 }), vat_number: tekst("btw", "VAT number", { max: 40 }), reference: tekst("nummer", "Your own number for this client", { max: 40 }),
+  hourly_rate: centen("tarief", "Rate per hour, or null for the usual rate", { min: 0, max: 10_000_000, leeg: true }), notes: tekst("notitie", "Notes", { max: 20_000 }),
+};
+const PROJECT: Velden = { id: tekst("id", "Identifier"), client_id: tekst("klant", "Client"), name: tekst("naam", "Name") };
+const UREN: Velden = {
+  id: tekst("id", "Identifier"), client_id: tekst("klant", "Client, or null for your own hours", { patroon: UUID, leeg: true }), project_id: tekst("project", "Project of this client", { patroon: UUID, leeg: true }), date: dag("dag", "Day"),
+  minutes: getal("minuten", "Minutes", { min: 1, max: 1440 }), description: tekst("tekst", "What you did", { max: 2000 }), billable: ja("declarabel", "Can go on an invoice"), kind: tekst("soort", "Kind", { keuze: { work: "werk", travel: "reis", admin: "admin", sales: "werving" } }),
+  hourly_rate: centen("tarief", "Rate at that time", { leeg: true }), invoiced: ja("gefactureerd", "Already on an invoice, so it can no longer change"),
+};
+const FACTUUR: Velden = {
+  id: tekst("id", "Identifier"), client_id: tekst("klant", "Client"), kind: tekst("soort", "Kind", { keuze: { invoice: "factuur", credit: "credit" } }), number: tekst("nummer", "Invoice number, or null for a draft", { leeg: true }), date: dag("datum", "Invoice date", { leeg: true }), due_on: dag("vervalt", "Pay before", { leeg: true }),
+  net: centen("excl", "Without VAT"), vat: centen("btw", "VAT"), total: centen("incl", "Total"), outstanding: centen("open", "Still to be paid"), finalised_at: tijd("definitief", "When it became final, or null for a draft", { leeg: true }),
+};
+const INKOOP: Velden = {
+  id: tekst("id", "Identifier"), status: tekst("status", "`new` waits for the person, `approved` counts", { keuze: { new: "nieuw", approved: "goed", skipped: "over", rejected: "geen" } }), supplier: tekst("leverancier", "Supplier"), number: tekst("nummer", "Invoice number"), date: dag("datum", "Invoice date", { leeg: true }), due_on: dag("vervalt", "Pay before", { leeg: true }),
+  total: centen("incl", "Total", { leeg: true }), vat: centen("btw", "VAT", { leeg: true }), currency: tekst("valuta", "Currency"), category: tekst("categorie", "Category"), paid_on: dag("betaald", "Paid on", { leeg: true }),
+};
+
 const WEBHOOK: Velden = { id: tekst("id", "Identifier"), url: tekst("adres", "Where it goes"), events: { in: "soorten", type: "list", uitleg: "Which events" }, active: ja("aan", "False after days without a good answer"), last_error: tekst("fout", "Last problem", { leeg: true }) };
 
 // ───────── Wat er kan ─────────
@@ -190,6 +212,25 @@ export const PUNTEN: Punt[] = [
   { methode: "GET", pad: "/photos/{id}/thumbnail", groep: "Photos", recht: "photos:read", titel: "Download a small preview", bestand: (id) => `/api/photos/${id}/thumb` },
   { methode: "GET", pad: "/photos/{id}/content", groep: "Photos", recht: "photos:read", titel: "Download the original", bestand: (id) => `/api/photos/${id}/original?download=1` },
   { methode: "GET", pad: "/albums", groep: "Photos", recht: "photos:read", titel: "List albums", uit: { id: nr(), name: tekst("name", "Name"), count: getal("count", "Number of photos") }, lijst: true, async doe(v) { return { items: await v.binnen("GET", "/api/albums") }; } },
+
+  { methode: "GET", pad: "/clients", groep: "Work", recht: "work:read", titel: "List clients", uitleg: "Work only answers when the person uses it. Amounts are in cents.", uit: KLANT, lijst: true, async doe(v) { return { items: (await v.binnen("GET", "/api/klanten")).items }; } },
+  { methode: "GET", pad: "/clients/{id}", groep: "Work", recht: "work:read", titel: "Get a client", uit: KLANT, doe: (v) => v.binnen("GET", `/api/klanten/${v.id}`) },
+  { methode: "POST", pad: "/clients", groep: "Work", recht: "work:write", titel: "Create a client", body: zonder(KLANT, "id"), verplicht: ["name"], uit: KLANT, doe: (v) => v.binnen("POST", "/api/klanten", v.body) },
+  { methode: "PATCH", pad: "/clients/{id}", groep: "Work", recht: "work:write", titel: "Change a client", uitleg: "Clients with hours or invoices can't be deleted; set `status` to `archived`.", body: zonder(KLANT, "id"), uit: KLANT, doe: (v) => v.binnen("PATCH", `/api/klanten/${v.id}`, v.body) },
+  { methode: "GET", pad: "/projects", groep: "Work", recht: "work:read", titel: "List open projects", uit: PROJECT, lijst: true, async doe(v) { return { items: (await v.binnen("GET", "/api/klanten")).projecten }; } },
+  { methode: "GET", pad: "/time-entries", groep: "Work", recht: "work:read", titel: "List hours, newest first", uit: UREN, lijst: true, query: { from: dag("van", "From this day"), to: dag("tot", "Up to and including this day"), client_id: tekst("klant", "Only this client", { patroon: UUID }), ...BLAD },
+    async doe(v) { const r = await v.binnen("GET", `/api/uren${vraag(v.query)}`); return { items: r.items, total: r.totaal }; } },
+  { methode: "POST", pad: "/time-entries", groep: "Work", recht: "work:write", titel: "Write hours", uitleg: "The rate follows from the project, the client or the usual rate.", body: zonder(UREN, "id", "hourly_rate", "invoiced"), verplicht: ["date", "minutes"], uit: UREN, doe: (v) => v.binnen("POST", "/api/uren", v.body) },
+  { methode: "PATCH", pad: "/time-entries/{id}", groep: "Work", recht: "work:write", titel: "Change hours", uitleg: "Hours on an invoice give 409.", body: zonder(UREN, "id", "hourly_rate", "invoiced"), uit: UREN, doe: (v) => v.binnen("PATCH", `/api/uren/${v.id}`, v.body) },
+  { methode: "DELETE", pad: "/time-entries/{id}", groep: "Work", recht: "work:write", titel: "Delete hours", doe: (v) => v.binnen("DELETE", `/api/uren/${v.id}`) },
+  { methode: "GET", pad: "/invoices", groep: "Work", recht: "work:read", titel: "List invoices", uit: FACTUUR, lijst: true, query: { show: tekst("wat", "Which ones (default all)", { keuze: { all: "alles", outstanding: "open", drafts: "concept" } }), client_id: tekst("klant", "Only this client", { patroon: UUID }), ...BLAD },
+    async doe(v) { const r = await v.binnen("GET", `/api/facturen${vraag(v.query)}`); return { items: r.items, total: r.totaal }; } },
+  { methode: "GET", pad: "/invoices/{id}", groep: "Work", recht: "work:read", titel: "Get an invoice", uit: FACTUUR, doe: (v) => v.binnen("GET", `/api/facturen/${v.id}`) },
+  { methode: "GET", pad: "/invoices/{id}/content", groep: "Work", recht: "work:read", titel: "Download an invoice as pdf", bestand: (id) => `/api/facturen/${id}/pdf?download=1` },
+  { methode: "POST", pad: "/invoices", groep: "Work", recht: "work:write", titel: "Prepare a draft invoice", uitleg: "Puts the open hours of a client on a draft. Only the person can check it, make it final and send it.", body: { client_id: tekst("klant", "Client", { patroon: UUID }), until: dag("tot", "Hours up to and including this day"), include_trips: ja("ritten", "Also the trips") }, verplicht: ["client_id"], uit: FACTUUR, doe: (v) => v.binnen("POST", "/api/facturen", v.body) },
+  { methode: "GET", pad: "/supplier-invoices", groep: "Work", recht: "work:read", titel: "List invoices you received", uitleg: "To add one, upload it to the folder Administratie/Binnen; the cloud reads it and the person checks it.", uit: INKOOP, lijst: true, query: { show: tekst("wat", "Which ones (default new)", { keuze: { new: "nieuw", approved: "goed", skipped: "over" } }), ...BLAD },
+    async doe(v) { return { items: (await v.binnen("GET", `/api/inkoop${vraag(v.query)}`)).items }; } },
+  { methode: "GET", pad: "/supplier-invoices/{id}", groep: "Work", recht: "work:read", titel: "Get an invoice you received", uit: INKOOP, doe: (v) => v.binnen("GET", `/api/inkoop/${v.id}`) },
 
   { methode: "GET", pad: "/messages", groep: "Mail", recht: "mail:read", titel: "List mail, newest first", uit: MAILREGEL, lijst: true, query: { folder: tekst("folder", "Folder (default inbox)", { keuze: MAPPEN }), q: tekst("q", "Search in all folders", { max: 500 }), ...VERDER },
     doe: (v) => verder(v, "/api/mail/messages", v.query.q ? { folder: undefined } : { folder: v.query.folder ?? "inbox" }, "date", mailRegel) },
