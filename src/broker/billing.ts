@@ -2,6 +2,7 @@
  * Zelf je abonnement regelen: overzicht (betalingen, facturen, machtiging), bundel wisselen, betaalmethode
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
+import { nietErbij } from "./regels/kern.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
 import type { Bundle } from "./config.js";
@@ -111,7 +112,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       invoiceId: r.invoice_id,
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
-    bundles: ctx.cfg.bundles.map((x) => ({ id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle })),
+    bundles: ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
     users: { included: b?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     canResume: canResume(o),
     domainTransferable: transferable(o),

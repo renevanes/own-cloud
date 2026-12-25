@@ -1,0 +1,65 @@
+// taal: niet vertalen, dit zijn namen van bedrijven en stukken van webadressen.
+/** Lijsten voor Veilig openen: organisaties die vaak nagemaakt worden (met hun eigen domeinen en de woorden waaraan je een namaak herkent), diensten die links verkorten, sites waar iedereen een pagina kan maken, en woorden van nagemaakte inlogpagina's. Overgenomen uit René Tools. */
+/** Naam, eigen domeinen, woorden, en of hetzelfde merk ook een andere landextensie mag hebben. */
+export const MERKEN = [
+  ["ING", "ing.nl ing.com ing.be ing.de", "ing", true],
+  ["Rabobank", "rabobank.nl rabobank.com", "rabobank rabo"],
+  ["ABN AMRO", "abnamro.nl abnamro.com", "abnamro abn amro"],
+  ["SNS", "snsbank.nl sns.nl", "snsbank sns"],
+  ["ASN Bank", "asnbank.nl", "asnbank asn"],
+  ["RegioBank", "regiobank.nl", "regiobank"],
+  ["Triodos", "triodos.nl triodos.com", "triodos"],
+  ["Knab", "knab.nl", "knab"],
+  ["bunq", "bunq.com bunq.me", "bunq"],
+  ["Revolut", "revolut.com revolut.me", "revolut"],
+  ["iDEAL", "ideal.nl", "ideal"],
+  ["Tikkie", "tikkie.me", "tikkie"],
+  ["PayPal", "paypal.com paypal.me", "paypal", true],
+  ["Klarna", "klarna.com", "klarna"],
+  ["Bitvavo", "bitvavo.com", "bitvavo"],
+  ["Coinbase", "coinbase.com", "coinbase"],
+  ["Binance", "binance.com", "binance"],
+  ["DigiD", "digid.nl", "digid"],
+  ["Belastingdienst", "belastingdienst.nl toeslagen.nl", "belastingdienst toeslagen"],
+  ["Rijksoverheid", "overheid.nl mijnoverheid.nl rijksoverheid.nl government.nl", "mijnoverheid rijksoverheid overheid"],
+  ["CJIB", "cjib.nl", "cjib"],
+  ["RDW", "rdw.nl", "rdw"],
+  ["UWV", "uwv.nl", "uwv"],
+  ["SVB", "svb.nl", "svb"],
+  ["PostNL", "postnl.nl", "postnl"],
+  ["DHL", "dhl.nl dhl.com dhl.de dhlparcel.nl dhlecommerce.nl", "dhl dhlparcel", true],
+  ["DPD", "dpd.nl dpd.com dpdgroup.com", "dpd", true],
+  ["GLS", "gls-info.nl gls-group.eu gls-group.com", "gls"],
+  ["bol", "bol.com", "bol"],
+  ["Marktplaats", "marktplaats.nl", "marktplaats"],
+  ["Coolblue", "coolblue.nl coolblue.be", "coolblue"],
+  ["Albert Heijn", "ah.nl", "albertheijn"],
+  ["Zalando", "zalando.nl zalando.com", "zalando", true],
+  ["Amazon", "amazon.com amazon.nl amazon.de", "amazon", true],
+  ["Thuisbezorgd", "thuisbezorgd.nl", "thuisbezorgd"],
+  ["Microsoft", "microsoft.com microsoftonline.com live.com office.com outlook.com hotmail.com microsoft365.com", "microsoft office365 outlook hotmail", true],
+  ["Apple", "apple.com icloud.com", "apple icloud", true],
+  ["Google", "google.com google.nl gmail.com youtube.com", "google gmail youtube", true],
+  ["WhatsApp", "whatsapp.com whatsapp.net wa.me", "whatsapp"],
+  ["Facebook", "facebook.com fb.com meta.com", "facebook"],
+  ["Instagram", "instagram.com", "instagram"],
+  ["Netflix", "netflix.com", "netflix", true],
+  ["KPN", "kpn.com", "kpn"],
+  ["Ziggo", "ziggo.nl", "ziggo"],
+  ["Odido", "odido.nl", "odido"],
+  ["Vodafone", "vodafone.nl vodafone.com", "vodafone", true],
+  ["Eneco", "eneco.nl", "eneco"],
+  ["Vattenfall", "vattenfall.nl vattenfall.com", "vattenfall"],
+  ["Essent", "essent.nl", "essent"],
+  ["ANWB", "anwb.nl", "anwb"],
+  ["Zilveren Kruis", "zilverenkruis.nl", "zilverenkruis"],
+  ["VGZ", "vgz.nl", "vgz"],
+  ["Menzis", "menzis.nl", "menzis"],
+].map(([naam, domeinen, woorden, landen]) => ({ naam, domeinen: domeinen.split(" "), woorden: woorden.split(" "), landen: !!landen }));
+export const VERKORTERS = new Set(`bit.ly bitly.com tinyurl.com t.co goo.gl ow.ly is.gd v.gd buff.ly cutt.ly rebrand.ly shorturl.at rb.gy t.ly tiny.cc s.id bit.do lnkd.in qrco.de u.to shorturl.asia short.io tiny.one surl.li 1url.cz clck.ru tny.im x.gd`.split(" "));
+export const PLATFORMS = new Set(`github.io web.app firebaseapp.com netlify.app vercel.app pages.dev workers.dev r2.dev blogspot.com wixsite.com weebly.com glitch.me herokuapp.com ngrok-free.app ngrok.io ngrok.app azurewebsites.net 000webhostapp.com duckdns.org ddns.net webflow.io framer.app squarespace.com carrd.co replit.app repl.co onrender.com fly.dev surge.sh sites.google.com docs.google.com drive.google.com forms.gle storage.googleapis.com firebasestorage.googleapis.com sharepoint.com onedrive.live.com 1drv.ms forms.office.com dropbox.com wetransfer.com we.tl notion.site typeform.com jotform.com ipfs.io dweb.link`.split(" "));
+export const ACHTERVOEGSELS = new Set(`co.uk org.uk ac.uk gov.uk com.au net.au org.au co.nz co.za com.br com.tr co.jp co.in com.cn com.mx com.ar co.kr com.sg com.hk com.ng com.pk com.ua com.pl com.es co.id com.my com.ph com.vn co.il com.sa com.eg`.split(" "));
+export const MISBRUIK = new Set(`top xyz icu click live buzz rest cfd sbs monster quest cyou bond tk ml ga cf gq work loan win bid zip mov su lat autos hair beauty skin makeup boats yachts mom`.split(" "));
+export const LOKWOORDEN = new Set(`login inlog inloggen signin verify verifieer verificatie secure beveilig beveiliging account update bevestig betaal betaling pakket bezorging toeslag terugbetaling restitutie klantenservice support wallet veilig bank pas inning boete`.split(" "));
+/** Extensies waaraan je een kale naam (rabo-veilig.nl/inloggen) als link herkent. */
+export const EXTENSIES = new Set(`nl be de com net org eu info io me co app xyz top online site shop store live click link ly gl gd to cc tk ml ga cf gq icu buzz cfd sbs bond vip cn ru uk fr es it biz us ws pw work support help services digital cloud page dev club life world email mobi pro fyi lat rest monster quest cyou win bid loan zip mov sh lol gle ee cz id in ms su tr pl ch at nu frl amsterdam ai`.split(" "));

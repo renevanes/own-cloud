@@ -1,0 +1,15 @@
+{
+ "In dienst": "Joining",
+ "Uit dienst": "Leaving",
+ "In of uit dienst": "Joining or leaving",
+ "Wie": "Who",
+ "Wie helpt mee": "Who helps",
+ "Lijstje aanpassen": "Edit checklist",
+ "Om wie gaat het?": "Who is it about?",
+ "Lijst maken": "Create list",
+ "Je krijgt een takenlijst met een datum per taak. Kies je één ander, dan staan de taken op diens naam.": "You get a task list with a date for each task. If you choose one other person, the tasks are assigned to them.",
+ "Eerste werkdag": "First working day",
+ "Laatste werkdag": "Last working day",
+ "Weer zoals het was": "Back to the original",
+ "Eén taak per regel. Het getal ervoor is het aantal dagen na de eerste of laatste werkdag; met een min ervoor is het eerder.": "One task per line. The number in front is the number of days after the first or last working day; with a minus sign it is earlier."
+}

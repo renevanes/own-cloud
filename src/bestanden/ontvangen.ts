@@ -21,8 +21,9 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
-import { esc, html, LINK_DAYS, linkPaginas, linksOn, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
+import { esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
 import { addFile, blocked, childByName, cleanName, createFolder, fail, getFile, uploadDir, type FileRow } from "./store.js";
+import { magDelen } from "../gezin/kinderen.js";
 
 export const ONTVANG_FEATURE = "ontvangen-v1";
 const GB = 1e9, RUIMTE = [1, 5, 20], MAX_AANTAL = 1000;
@@ -44,13 +45,13 @@ export function ontvangRoutes(app: FastifyInstance) {
     return f;
   };
   app.get<Vraag>("/api/bestanden/:id/ontvangen", async (req) => ({
-    linksAan: linksOn(), dagen: LINK_DAYS,
+    ...linkStand(uid(req)),
     links: (db.prepare("SELECT * FROM ontvang_links WHERE file_id=? AND expires>? ORDER BY created").all(mijn(req).id, Date.now()) as LinkRow[])
       .map((l) => ({ id: l.id, verloopt: l.expires, aantal: l.aantal, grootte: l.bytes, max: l.max_bytes, laatst: l.laatst })),
   }));
   /** Het antwoord bevat de link één keer; daarna is hij nergens meer op te vragen (zie ook operations.ts). */
   app.post<Vraag>("/api/bestanden/:id/ontvangen", { schema: { body: object({ dagen: linkVraag.properties.dagen, gb: integer(1, RUIMTE.at(-1)!) }) } }, async (req) => {
-    const f = mijn(req), l = nieuweLink(uid(req), { dagen: req.body.dagen });
+    const f = mijn(req); const l = nieuweLink(uid(req), { dagen: req.body.dagen }); magDelen(uid(req), `ontvangen:${f.id}`, f.name);
     db.prepare("INSERT INTO ontvang_links (id, user_id, file_id, token_hash, created, expires, max_bytes) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.created, l.expires, (req.body.gb ?? RUIMTE[1]) * GB);
     return { id: l.id, url: `${publicBase(req)}/d/ontvang/${l.token}`, verloopt: l.expires };
   });
@@ -78,7 +79,7 @@ export async function ontvangPaginas(app: FastifyInstance) {
   const find = (req: FastifyRequest<Vraag>) => {
     const l = linksOn() && /^[\w-]{43}$/.test(req.params.token) ? db.prepare("SELECT * FROM ontvang_links WHERE token_hash=?").get(sha(req.params.token)) as LinkRow | undefined : undefined;
     const root = l && l.expires > Date.now() ? getFile(l.file_id) : undefined;
-    if (!l || !root || root.deleted_at || !root.is_folder || root.user_id !== l.user_id || getUser(l.user_id)?.status !== "active") throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
+    if (!l || !linksMag(l.user_id) || !root || root.deleted_at || !root.is_folder || root.user_id !== l.user_id || getUser(l.user_id)?.status !== "active") throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
     return { link: l, root };
   };
   const VOL = "Via deze link past er niets meer bij. Laat het weten aan degene die hem stuurde.";

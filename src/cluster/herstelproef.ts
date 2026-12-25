@@ -32,7 +32,7 @@ export const verpakUitkomst = (token: string, u: ProefUitkomst) => sealJson(sleu
 export const openUitkomst = (token: string, b: Buffer) => openJson<ProefUitkomst>(sleutel(token), b, "uitkomst");
 
 /** De kopie mag niets naar buiten doen: geen mail uit de wachtrij, geen Gmail, geen meldingen. */
-function maakStil(file: string) {
+export function maakStil(file: string) {
   const db = new Database(file);
   try {
     removeReplicationTriggers(db); // schrijven mag anders alleen als leider van een cluster

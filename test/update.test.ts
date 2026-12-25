@@ -8,13 +8,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { api, killAll, readDb, startFirstNode, waitFor, nodeDirs } from "./helpers/cluster.js";
+import { api, killAll, readDb, startFirstNode, waitFor, zetWachtwoord, nodeDirs } from "./helpers/cluster.js";
 import { compareVersions } from "../src/version.js";
 import { inWindow, parseRef } from "../src/cluster/updates.js";
 import { updatePrefix as prefixFromCloudinit, userData } from "../src/cluster/cloudinit.js";
 
-const root = path.resolve(import.meta.dirname, "..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "update-"));
 const PW = "slakkenhuis-geheim";
 const releaseFile = path.join(base, "release.json");
@@ -53,7 +51,7 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
   t.after(() => { if (!process.env.KEEP) killAll(h); });
   const leaderApi = `http://127.0.0.1:${h.first.http}`;
   await waitFor("3 nodes klaar", () => (readDb(path.join(h.first.dir, "data"), (db) => db.prepare("SELECT COUNT(*) AS n FROM nodes WHERE status = 'ready'").get() as { n: number })?.n ?? 0) === 3, 120_000, 1000);
-  execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
+  await zetWachtwoord(h, PW);
   const token = (await waitFor("inloggen", async () => { const r = await api(leaderApi, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
   // Via welke node dan ook: schrijfacties gaan vanzelf naar de leider.
   const anyApi = async (p: string, opts: { method?: string; body?: unknown; timeout?: number } = {}) => {
@@ -144,7 +142,7 @@ test("cloud met één server: werkt zichzelf bij en houdt zijn gegevens", { skip
   const url = `http://127.0.0.1:${h.first.http}`;
   const db = <T>(sql: string) => readDb(path.join(h.first.dir, "data"), (d) => d.prepare(sql).get() as T);
   await waitFor("server klaar", () => db<{ n: number }>("SELECT COUNT(*) AS n FROM nodes WHERE status = 'ready'")?.n === 1);
-  execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { cwd: root, env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") } });
+  await zetWachtwoord(h, PW);
   const token = (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: PW } }); return r.status === 200 && r; })).json.token as string;
   const status = async () => (await api(url, "/api/cluster/status", { token })).json;
   assert.equal((await api(url, "/api/events", { method: "POST", token, body: { title: "Blijft staan", start: Date.UTC(2026, 10, 3, 9), end: Date.UTC(2026, 10, 3, 10) } })).status, 200);

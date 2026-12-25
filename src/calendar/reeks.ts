@@ -11,6 +11,7 @@ import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { resourceAccess, resourceOwner } from "../sharing.js";
+import { metRuimtes, ruimteMee, ruimtesTerug } from "./samen.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
 
 type Rij = EventRow & { user_id: number };
@@ -35,11 +36,11 @@ function kortIn(e: Rij, keer: number) {
 
 /** Alles wat bij deze verwijdering verandert, zoals het was: om het terug te kunnen zetten. */
 export function verwijderDeel(e: Rij, keer: number | undefined, deel: Deel): Rij[] {
-  const rij = db.prepare("SELECT * FROM events WHERE id = ?"), was = [e];
+  const rij = db.prepare("SELECT * FROM events WHERE id = ?"), was = [metRuimtes(e)];
   db.transaction(() => {
     if (keer !== undefined && e.rrule && deel === "een") { db.prepare("UPDATE events SET exdates = ?, updated = ? WHERE id = ?").run(JSON.stringify([...(JSON.parse(e.exdates) as number[]), keer]), volgendeRevisie(e), e.id); return; }
     const vanaf = keer !== undefined && deel === "volgend" && keer > e.start ? keer : -Infinity;
-    for (const l of e.rrule ? losse(e) : []) if (l.keer >= vanaf) { was.push(rij.get(l.id) as Rij); db.prepare("DELETE FROM events WHERE id = ?").run(l.id); }
+    for (const l of e.rrule ? losse(e) : []) if (l.keer >= vanaf) { was.push(metRuimtes(rij.get(l.id) as Rij)); db.prepare("DELETE FROM events WHERE id = ?").run(l.id); }
     // Een losse keer weg: de reeks telt als gewijzigd, zodat een telefoon het merkt.
     if (e.uid.includes("#")) db.prepare("UPDATE events SET updated = MAX(?, updated + 1) WHERE user_id = ? AND uid = ?").run(Date.now(), e.user_id, e.uid.split("#")[0]);
     if (vanaf === -Infinity) db.prepare("DELETE FROM events WHERE id = ?").run(e.id); else kortIn(e, vanaf);
@@ -93,7 +94,7 @@ export function reeksRoutes(app: FastifyInstance) {
     if (!resourceAccess("calendar", b.calendar_id, me, true)) throw fout("Deze agenda kan je niet wijzigen");
     if (b.end < b.start) throw fout("Eind moet na start liggen");
     validateRecurrence(b.rrule, b.tz); eisKeer(e, b.occurrence);
-    return { ok: true, id: db.transaction(() => wijzig(e, b))() };
+    return { ok: true, id: db.transaction(() => { const id = wijzig(e, b); ruimteMee(e.id, id); return id; })() };
   });
   /** Zet terug wat DELETE teruggaf (`was`). Alleen in agenda's waarin je mag schrijven, en op dezelfde uid, dus nooit dubbel. */
   app.post<{ Body: { was: Rij[] } }>("/api/events/terug", { schema: { body: object({ was: { type: "array", minItems: 1, maxItems: 1000, items: { type: "object" } } }, ["was"]) } }, async (req) => {
@@ -105,7 +106,7 @@ export function reeksRoutes(app: FastifyInstance) {
         if (typeof r.uid !== "string" || !r.uid || r.uid.length > 1000 || typeof r.title !== "string" || !Number.isSafeInteger(r.start) || !Number.isSafeInteger(r.end) || r.end < r.start || !Array.isArray(ex) || !ex.every(Number.isSafeInteger)) throw fout("Terugzetten lukt niet");
         validateRecurrence(r.rrule, r.tz);
         const s = (v: unknown) => (typeof v === "string" ? v : null);
-        schrijf({ uid: r.uid, calendar_id: r.calendar_id, title: r.title, description: s(r.description), location: s(r.location), start: r.start, end: r.end, all_day: r.all_day ? 1 : 0, tz: s(r.tz), rrule: s(r.rrule), exdates: JSON.stringify(ex), reminder_min: Number.isInteger(r.reminder_min) ? r.reminder_min : null, user_id: resourceOwner("calendar", r.calendar_id)! });
+        ruimtesTerug(schrijf({ uid: r.uid, calendar_id: r.calendar_id, title: r.title, description: s(r.description), location: s(r.location), start: r.start, end: r.end, all_day: r.all_day ? 1 : 0, tz: s(r.tz), rrule: s(r.rrule), exdates: JSON.stringify(ex), reminder_min: Number.isInteger(r.reminder_min) ? r.reminder_min : null, user_id: resourceOwner("calendar", r.calendar_id)! }), (r as { ruimtes?: unknown }).ruimtes, me);
       }
     })();
     return { ok: true };

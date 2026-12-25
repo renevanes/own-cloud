@@ -6,5 +6,6 @@
  "Die code klopt niet": "That code is not right",
  "De tweede inlogstap staat uit": "The second sign-in step is off",
  "De tweede inlogstap van je cloud is uitgezet met {0}. Inloggen kan nu met alleen je wachtwoord.": "The second sign-in step of your cloud was turned off with {0}. You can now sign in with only your password.",
- "iPhone of iPad": "iPhone or iPad"
+ "iPhone of iPad": "iPhone or iPad",
+ "De tweede inlogstap is in deze cloud verplicht": "The second login step is required in this cloud"
 }

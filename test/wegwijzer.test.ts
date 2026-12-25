@@ -22,7 +22,8 @@ test("de lijst komt uit de schermen en is in elke taal even lang", () => {
   // Elk onderdeel van Instellingen en elke soort melding staat erin.
   const html = fs.readFileSync("web/index.html", "utf8"), naar = new Set(nl.map((w) => w.naar));
   for (const m of html.matchAll(/<a href="(#instellingen\/\w+)" data-sec=/g)) assert.ok(naar.has(m[1]), m[1]);
-  for (const s of soorten()) assert.ok(nl.some((w) => w.titel === s.naam), s.naam);
+  for (const s of soorten()) assert.equal(nl.some((w) => w.titel === s.naam), !s.deel, s.naam);
+  assert.ok(wijzers({ ...eigenaar, delen: ["team"] }).some((w) => w.naar === "#deel/team/verlof"), "wat bij een onderdeel hoort, staat er pas als dat aan is");
 });
 
 test("gewone woorden vinden de goede instelling, ook met een ander woord en in het Engels", () => {

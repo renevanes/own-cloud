@@ -8,12 +8,12 @@ import { foldSections } from "./fold.js";
 import { kort } from "./sleutels.js";
 
 const PER_PAGINA = 10, DAG = 864e5;
-const ROL = {
+export const ROL = {
   lid: ["Lid", "Gebruikt alleen de eigen mail, agenda, foto's en bestanden."],
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", keuken: "een keukenscherm" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -36,7 +36,11 @@ export function createToegang({ api, esc, me, section }) {
       <h3 data-state="${d.delen.length}">Met elkaar gedeeld</h3>${d.delen.length ? `<ul class="feature-list">${d.delen.map((s) => { const zin = `${s.van} deelt ${wat(s.soort)} met ${s.met}`; return rij(zin, s.open ? "nog niet aangenomen" : s.wijzigen ? "mag wijzigen" : "alleen bekijken", intrek(d, "delen", s.id, zin)); }).join("")}</ul>` : "<p>Niemand deelt iets met een ander.</p>"}
       <h3 data-state="${d.links.length}">Links naar buiten</h3>${d.linksAan ? "" : '<p class="muted">Delen met een link staat nu uit, dus deze links werken niet.</p>'}${d.links.length ? `<ul class="feature-list">${d.links.map((l) => { const zin = `${l.van} deelt ${wat(l.soort)}`; return rij(zin, l.tot ? `tot en met ${dag(l.tot)}` : "tot iemand hem uitzet", intrek(d, l.soort, l.id, zin)); }).join("")}</ul>` : "<p>Er zijn geen links.</p>"}
       <h3 data-state="${d.sleutels.length}">Programma's met een sleutel</h3>${d.sleutels.length ? `<ul class="feature-list">${d.sleutels.map((s) => { const zin = `${s.naam}, van ${s.van}`; return rij(zin, [kort(s.rechten), s.tot && `tot en met ${dag(s.tot)}`].filter(Boolean).join(" · "), intrek(d, "sleutels", s.id, zin)); }).join("")}</ul>` : '<p class="muted">Geen enkel programma heeft een sleutel.</p>'}
-      ${d.apps.length ? `<h3 data-state="${d.apps.length}">Apps van anderen</h3><ul class="feature-list">${d.apps.map((u) => { const zin = `${u.naam}, van ${u.van}`; return rij(zin, kort(u.rechten), intrek(d, "apps", u.id, zin)); }).join("")}</ul>` : ""}`;
+      ${d.apps.length ? `<h3 data-state="${d.apps.length}">Apps van anderen</h3><ul class="feature-list">${d.apps.map((u) => { const zin = `${u.naam}, van ${u.van}`; return rij(zin, kort(u.rechten), intrek(d, "apps", u.id, zin)); }).join("")}</ul>` : ""}
+      ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
+    if (d.gasten?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.gasten.length}">Gasten van buiten</h3><p class="muted">Zij zien alleen wat met hen gedeeld is.${d.beheer ? ' Weghalen doe je bij <a href="#instellingen/gasten">Gasten</a>.' : ""}</p>
+      <ul class="feature-list">${d.gasten.map((g) => rij(g.naam, [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.door && `uitgenodigd door ${g.door}`].filter(Boolean).join(" · "))).join("")}</ul>`);
+    if (d.programmas?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.programmas.length}">Andere programma's</h3><p class="muted">Hier loggen mensen in met hun account van deze cloud. Het programma krijgt alleen hun naam, adres en groepen.</p><ul class="feature-list">${d.programmas.map((p) => rij(p.naam)).join("")}</ul>${d.beheer ? '<p class="muted">Intrekken doe je bij <a href="#instellingen/inloggen">Inloggen</a>.</p>' : ""}`);
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
@@ -65,6 +69,19 @@ export function createToegang({ api, esc, me, section }) {
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;
       case "postvak-weg": return `${a} verwijderde postvak ${r.detail || b}`;
+      case "domein-bij": return `${a} voegde het domein ${r.detail} toe`;
+      case "domein-weg": return `${a} haalde het domein ${r.detail} weg`;
+      case "adres-bij": return `${a} gaf ${b} het adres ${r.detail}`;
+      case "adres-weg": return `${a} haalde het adres ${r.detail} weg`;
+      case "regel": return r.over ? `${a} wijzigde een regel van de groep ${b}` : `${a} wijzigde een regel van de cloud`;
+      case "overdracht-vraag": return `${a} vroeg ${b} om gegevens over te dragen`;
+      case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;
+      case "gast-bij": return `${a} nodigde ${b} uit als gast`;
+      case "gast-weg": return `${a} haalde de gast ${r.detail || b} weg`;
+      case "inlog-bij": return `${a} zette inloggen met ${r.detail} aan`;
+      case "inlog-weg": return `${a} zette inloggen met ${r.detail} uit`;
+      case "programma-bij": return `${a} liet het programma ${r.detail} toe om hier in te loggen`;
+      case "programma-weg": return `${a} haalde het programma ${r.detail} weg`;
       case "groep-bij": return `${a} maakte de groep ${b}`;
       case "groep-leden": return `${a} wijzigde wie in de groep ${b} zit`;
       case "groep-weg": return `${a} verwijderde de groep ${r.detail || b}`;
@@ -78,6 +95,13 @@ export function createToegang({ api, esc, me, section }) {
       case "sleutel-bij": return `${a} gaf programma ${r.detail} een sleutel`;
       case "sleutel-weg": return `${a} trok de sleutel van programma ${r.detail} in`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
+      case "dienst-regels": return "Je aanbieder wijzigde de regels of het pakket van deze cloud";
+      case "meekijk-open": return `${a} laat iemand meekijken`;
+      case "meekijk-begin": return `${a} begon met meekijken bij ${b}`;
+      case "meekijk-stop": return r.wie === r.over ? `${a} stopte het meekijken` : `${a} was klaar met meekijken bij ${b}`;
+      case "nabestaande-vraagt": return `${a} vraagt toegang als nabestaande van ${b}`;
+      case "keuken-bij": return `${a} koppelde een keukenscherm aan ${b}`;
+      case "nabestaande-binnen": return `${a} opende als nabestaande de gegevens van ${b}`;
       case "weg": return `${a} verwijderde ${w}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;

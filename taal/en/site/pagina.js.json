@@ -1,0 +1,13 @@
+{
+ "Alles draait. Wat je opslaat staat op twee servers en in twee back-ups.": "Everything is running. What you save is on two servers and in two backups.",
+ "Je merkt niets. De twee servers met je gegevens draaien door.": "You notice nothing. The two servers with your data keep running.",
+ "De reserve heeft het overgenomen. Dat duurt meestal minder dan een minuut.": "The standby has taken over. That usually takes less than a minute.",
+ "Je merkt niets. De hoofdserver werkt door, met de scheidsrechter erbij.": "You notice nothing. The main server keeps working, together with the referee.",
+ "Alles staat uit. Komen er twee terug, dan gaat je cloud vanzelf verder. Een kopie bij je thuis zou je nu nog hebben. Daar werken we aan.": "Everything is off. If two come back, your cloud carries on by itself. You would still have a copy at home. We are working on that.",
+ "Beide servers en beide back-ups zijn even onbereikbaar. Er is niets gewist, maar je moet wachten tot er één terug is.": "Both servers and both backups are out of reach for now. Nothing has been erased, but you have to wait until one is back.",
+ "Eén server alleen stopt met opslaan, zodat er nooit twee versies ontstaan. Komt er een cloud terug, dan gaat hij verder. Anders bouw je hem elders op met je herstelsleutel.": "A single server stops saving, so there are never two versions. When a cloud returns, it carries on. Otherwise you rebuild it elsewhere with your recovery key.",
+ "Uitgevallen": "Failed",
+ "Hoofdserver": "Main server",
+ "werkt gewoon": "works as usual",
+ "wacht op je cloud": "is waiting for your cloud"
+}

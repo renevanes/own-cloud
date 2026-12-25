@@ -13,7 +13,7 @@ const date = integer(-2_208_988_800_000, 7_258_118_400_000);
 const event = { title: string(1000), description: nullableText, location: nullableText, start: date, end: date,
   calendar_id: integer(1), all_day: boolean, tz: { ...string(100), type: ["string", "null"] }, rrule: nullableText, reminder_min: { ...integer(0, 525600), type: ["integer", "null"] } };
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
-  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1),
+  subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1), van: string(320),
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
 const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["days", "label"]);
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
@@ -36,7 +36,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "PATCH /api/photos/:id": { body: object({ is_favorite: boolean, description: string(64000), taken_at: date }) },
   "POST /api/settings/password": { body: object({ current: string(1024), next: string(1024), code: string(100) }, ["current", "next"]) },
   "PUT /api/account": { body: object({ name: string(60) }, ["name"]) },
-  "POST /api/users": { body: object({ name: string(60), localpart: string(320), password: string(1024), invite: boolean }, ["name", "localpart"]) },
+  "POST /api/users": { body: object({ name: string(60), localpart: string(320), password: string(1024), invite: boolean, rol: string(20), groepen: list(integer(1), 100), ruimte: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["name", "localpart"]) },
   "POST /api/users/:id/reset": { body: object({ password: string(1024) }) },
   "PATCH /api/users/:id": { body: object({ name: string(60), disabled: boolean }) },
   "DELETE /api/users/:id": { body: object({ confirm: string(320) }, ["confirm"]) },
@@ -51,7 +51,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/mail-kopie/microsoft": { body: object({ address: string(320), appId: string(100), source: string(40) }, ["address"]) },
   "POST /api/import/uploads": { body: object({ name: string(255), size: integer(1, 1024 * 1024 * 1024 * 1024) }, ["name", "size"]) },
   "POST /api/import/start": { body: object({ ids: list({ type: "string", pattern: "^[0-9a-f]{16}$" }, 100) }) },
-  "GET /api/mail/messages": { querystring: object({ folder: string(30), q: string(1000), label: string(1000), starred: string(5), before: integer(), beforeId: integer(1), limit: integer(1, 200) }) },
+  "GET /api/mail/messages": { querystring: object({ team: { enum: ["mij", "niemand", "klaar"] }, folder: string(30), q: string(1000), label: string(1000), starred: string(5), before: integer(), beforeId: integer(1), limit: integer(1, 200) }) },
   "GET /api/photos": { querystring: object({ before: date, beforeId: integer(1), limit: integer(1, 500), album: integer(1), favorites: string(5), videos: string(5), q: string(1000), trash: string(5), tag: string(120), person: integer(1) }) },
 };
 

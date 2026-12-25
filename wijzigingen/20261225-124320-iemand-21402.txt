@@ -1,0 +1,2 @@
+Een mailregel maak je nu in gewone woorden, bijvoorbeeld: mail van KPN met een bijlage naar archief. Je ziet de regel eerst en slaat hem zelf op.
+Doe je met mail van iemand steeds hetzelfde, dan stelt je cloud daar een regel voor. Zeg je nee, dan vraagt hij het niet nog eens.

@@ -1,0 +1,29 @@
+/* Pdf bewerken (uitbreidingen/pdf.js en pdf/schrijven.js). */
+[data-deel=pdf] { max-width: 1100px; margin: 0 auto; }
+[data-deel=pdf] .files-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-deel=pdf].bezig { opacity: .6; pointer-events: none; }
+.pb-stand:empty { display: none; } .pb-stand { margin: 4px 0; }
+.pb-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.pb-blad { display: grid; gap: 4px; width: 100%; padding: 6px; border: 2px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; }
+.pb-blad:hover { background: var(--sunk); } .pb-blad[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.pb-beeld { display: grid; place-items: center; height: 130px; color: var(--muted); font-size: 12px; } .pb-beeld canvas { max-width: 100%; max-height: 130px; background: #fff; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.pb-nr { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+[data-deel=pdf] a.file-row { display: flex; color: inherit; text-decoration: none; }
+.pb-balk { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); } .pb-balk[hidden] { display: none; }
+.pb-balk button, .pb-zet button { flex: 1 0 auto; display: grid; justify-items: center; gap: 2px; min-width: 62px; min-height: 48px; padding: 6px 8px; font-size: 12px; }
+.pb-let-op { padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); }
+.pb-hulp { margin: 0; padding: 4px 14px 8px; font-size: 13.5px; text-align: center; opacity: .85; }
+.pb-schrijf .viewer-bar { padding-top: calc(10px + env(safe-area-inset-top)); }
+.pb-om { flex: 1; min-height: 0; overflow: auto; padding: 8px; } .pb-vel { position: relative; margin: 0 auto; background: #fff; user-select: none; -webkit-user-select: none; } .pb-vel > canvas { display: block; width: 100%; height: auto; pointer-events: none; }
+.pb-ding { position: absolute; touch-action: none; cursor: move; color: #000; } .pb-ding::before { content: ""; position: absolute; inset: -8px; }
+.pb-ding > :is(span, img) { position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; font-family: Helvetica, Arial, sans-serif; line-height: 1.2; white-space: pre; } .pb-ding.zwart { background: #000; }
+.pb-ding.nu { outline: 2px solid #1a8f69; outline-offset: 2px; } .pb-ding:focus-visible { outline: 2px solid #1a8f69; outline-offset: 2px; }
+.pb-weg { position: absolute; right: -22px; top: -22px; display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: #c0342a; color: #fff; } .pb-weg svg { width: 16px; height: 16px; }
+.pb-greep { position: absolute; right: -14px; bottom: -14px; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50%; background: #1a8f69; touch-action: none; cursor: nwse-resize; }
+.pb-zet { display: flex; gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; background: #0a0d0c; } .pb-zet .ghost { color: #fff; } .pb-zet [aria-pressed=true] { background: #fff; color: #000; }
+.pb-schrijf:has(.pb-zet [aria-pressed=true]) .pb-vel { touch-action: none; cursor: crosshair; }
+.pb-maat { display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: #fff; } .pb-maat[hidden] { display: none; } .pb-maat select { width: auto; background-color: #fff; color: #000; }
+.pb-teken { width: min(560px, 96vw); } .pb-teken canvas { width: 100%; height: 200px; margin: 10px 0 0; border-radius: 12px; border: 1px solid var(--line); background: #fff; touch-action: none; cursor: crosshair; }
+.pb-meer { width: min(620px, 96vw); } .pb-meer h4 { margin: 14px 0 4px; } .pb-meer .file-row { width: 100%; }
+.pb-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 10px 0; } .pb-foto { position: relative; display: grid; gap: 2px; justify-items: center; } .pb-foto img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; background: var(--sunk); } .pb-foto input { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; } .pb-foto small { color: var(--muted); }
+.pb-anders p { margin: 0; overflow-wrap: anywhere; } .pb-anders del { padding: 0 3px; border-radius: 4px; background: #ffd9d6; color: #7a1410; } .pb-anders ins { padding: 0 3px; border-radius: 4px; background: #cdeedd; color: #0c4a33; text-decoration: none; } .pb-anders canvas { width: 100%; border-radius: 8px; border: 1px solid var(--line); }

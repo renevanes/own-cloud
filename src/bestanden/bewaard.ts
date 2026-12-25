@@ -1,0 +1,24 @@
+/**
+ * De bewaarmap: facturen in Bestanden die je wettelijk moet bewaren. Zolang de termijn loopt, kan zo'n bestand niet weg en kan er geen
+ * andere inhoud in komen, ook niet vanaf je computer, door iemand met wie je de map deelt of bij het opruimen van dubbele bestanden.
+ * Hernoemen en verplaatsen mag wel. Weghalen kan alleen op de factuur zelf (src/inkoop), waar staat wat je dan weggooit.
+ */
+import { db } from "../db.js";
+import { runtime } from "../cluster/runtime.js";
+
+export const INKOOP_FEATURE = "inkoop-v1";
+/** Facturen bewaar je zeven jaar, na het jaar waar ze bij horen; die van een pand tien jaar (Belastingdienst). */
+export const JAREN = 7, JAREN_PAND = 10;
+export const bewaarTot = (dag: string, jaren = JAREN) => `${Number(dag.slice(0, 4)) + jaren}-12-31`;
+
+const kan = () => !runtime.featureMissing(INKOOP_FEATURE), vandaag = () => new Date().toISOString().slice(0, 10);
+/** Tot wanneer dit bestand, of iets in deze map, vastligt; null als het vrij is. */
+export function vastTot(id: number): string | null {
+  return kan() ? db.prepare("WITH RECURSIVE t(id) AS (SELECT ? UNION SELECT f.id FROM files f JOIN t ON f.parent_id = t.id) SELECT MAX(b.tot) FROM bewaard b JOIN t ON t.id = b.file_id WHERE b.tot >= ?").pluck().get(id, vandaag()) as string | null : null;
+}
+export function magWeg(f: { id: number; is_folder: number }) {
+  const tot = vastTot(f.id); if (!tot) return;
+  throw Object.assign(new Error(f.is_folder ? `In deze map staan facturen die je tot en met ${tot.slice(0, 4)} moet bewaren. Daarom kan hij niet weg.` : `Deze factuur moet je tot en met ${tot.slice(0, 4)} bewaren. Daarom kan het bestand niet weg of anders worden. Wil je het toch, haal de factuur dan weg bij Werk.`), { statusCode: 423 });
+}
+export const bewaar = (file: number, user: number, wat: string, tot: string) => db.prepare("INSERT INTO bewaard (file_id, user_id, wat, tot) VALUES (?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET wat = excluded.wat, tot = excluded.tot").run(file, user, wat, tot);
+export const laatVrij = (wat: string) => db.prepare("DELETE FROM bewaard WHERE wat = ?").run(wat);

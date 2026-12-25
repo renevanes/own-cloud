@@ -8,6 +8,7 @@
  * De inhoud van een bestand komt in delen. Elk deel staat op schijf onder zijn eigen SHA-256, net als Bestanden, zodat de
  * back-up en het kopiëren naar andere servers vanzelf goed gaan.
  */
+import "./onderdelen.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -82,7 +83,7 @@ export function kluisRoutes(app: FastifyInstance) {
 
   app.get("/api/kluis", async (req) => {
     const v = vaultOf(uid(req));
-    return v ? { bestaat: true, id: v.id, versie: v.versie, sleutels: JSON.parse(v.sleutels), onderdelen: onderdelenAan() } : { bestaat: false };
+    return v ? { bestaat: true, id: v.id, versie: v.versie, sleutels: JSON.parse(v.sleutels), onderdelen: onderdelenAan(uid(req)) } : { bestaat: false };
   });
   app.post<{ Body: { id: string; sleutels: object; bewijs: string } }>("/api/kluis", { schema: { body: object({ id: uuid, sleutels: keys, bewijs: b64(64, 43) }, ["id", "sleutels", "bewijs"]) } }, async (req) => {
     const { id, sleutels, bewijs } = req.body, there = vaultOf(uid(req)), now = Date.now();

@@ -7,7 +7,7 @@ import "/shared/weergave.js";
 import { icoon } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
-import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg } from "./brug.js";
+import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg, wekkers } from "./brug.js";
 import * as delen from "./delen.js";
 import { aantalDelen, bestandSleutel, DEEL, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
 import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
@@ -152,7 +152,7 @@ async function ga(hoofd) {
   main.innerHTML = `<p class="muted">Openen…</p>`;
   let alles;
   try { alles = await laad(open); } catch (err) { slotScherm(false); $(".fout").textContent = err.message; return; }
-  items = alles; kluis = open; laatst = Date.now(); toon();
+  items = alles; kluis = open; laatst = Date.now(); toon(); for (const d of DELEN) if (deelAan(d)) d.open?.(k);
   vulAan([...items.values()], () => kluis === open && !uploadt).catch(() => {});
 }
 async function laad(open = kluis) {
@@ -216,9 +216,18 @@ let deelNu = null; const gemaakt = new Map();
 const k = {
   main, $, esc, knop, icoon, venster, dag: (ms) => dag(ms), formulier, inApp,
   sluitVenster: () => { if (dialoog.open) dialoog.close(); }, dialoog,
-  naar: (h) => naar(h), items: () => [...items.values()].filter((i) => !i.weg), item: (id) => { const i = items.get(id); return i && !i.weg ? i : null; },
+  naar: (h) => naar(h), items: () => [...items.values()].filter((i) => !i.weg), item: (id) => { const i = items.get(id); return i && !i.weg ? i : null; }, inPrullenbak: () => new Set([...items.values()].filter((i) => i.weg).map((i) => i.id)), titel: (i) => titel(i),
   /** Nieuw (oud = null) of gewijzigd. `inhoud` heeft altijd soort, naam en gewijzigd. */
-  async schrijf(oud, inhoud, id) { const mijn = kluis, i = await schrijf(oud, { gewijzigd: Date.now(), ...inhoud }, id); if (kluis === mijn) items.set(i.id, i); return i; },
+  async schrijf(oud, inhoud, id) {
+    const mijn = kluis; let i; inhoud = { ...inhoud, gewijzigd: Date.now() };
+    try { i = await schrijf(oud, inhoud, id); }
+    catch (err) { // intussen op een ander apparaat gewijzigd: per veld samenvoegen
+      if (!oud || err.status !== 409) throw err;
+      const nieuw = await laad(mijn); if (kluis !== mijn) throw err; items = nieuw;
+      const nu = nieuw.get(oud.id); if (!nu || nu.weg || nu.soort !== oud.soort) throw err; i = await schrijf(nu, voegSamen(kopVan(oud), inhoud, kopVan(nu)));
+    }
+    if (kluis === mijn) items.set(i.id, i); return i;
+  },
   async wis(i) { await api("DELETE", `/api/kluis/items/${i.id}`); items.set(i.id, { ...i, weg: Date.now() }); },
   haal: (i, voortgang) => haal(i, voortgang), bekijk: (i) => bekijk(i),
   /** Een blob als bestand in de kluis; `extra` komt mee in de kop, bijvoorbeeld { bij: <id> }. */
@@ -229,6 +238,9 @@ const k = {
     const f = document.createElement("input"); f.type = "file"; f.accept = soorten; f.multiple = meer; f.hidden = true; f.id = "kies"; if (camera) f.capture = "environment";
     const uit = (x) => { kiest = false; laatst = Date.now(); f.remove(); klaar(x); }; f.onchange = () => uit([...f.files]); f.oncancel = () => uit([]); kiest = true; document.body.append(f); f.click();
   }),
+  /** Seintjes van de telefoon op een paar tijdstippen; er gaat geen enkel gegeven mee. */
+  wekkers: (tijden) => wekkers(tijden),
+  kopieer: (tekst) => kopieer(tekst),
   /** Lang rekenwerk telt als bezig zijn: de kluis gaat dan niet op slot. */
   actief: () => { laatst = Date.now(); }, isOpen: () => !!kluis,
 };
@@ -299,8 +311,9 @@ async function haal(i, voortgang) {
 const SOORT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime",
   mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav", flac: "audio/flac", opus: "audio/ogg", pdf: "application/pdf", txt: "text/plain", md: "text/plain", csv: "text/plain", log: "text/plain", json: "text/plain" };
 const soort = (naam) => { const e = /\.([a-z0-9]+)$/i.exec(naam)?.[1].toLowerCase(); return Object.hasOwn(SOORT, e ?? "") ? SOORT[e] : null; };
-const plaatje = (i) => (i.soort === "notitie" ? "notitie" : i.soort === "kapot" ? "let-op" : { image: "foto", video: "film", audio: "geluid", text: "tekst", application: "tekst" }[soort(i.naam)?.split("/")[0]] ?? "bestand");
-const titel = (i) => i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
+const plaatje = (i) => (vanDeelMet(i) ? vanDeelMet(i).icoon : i.soort === "notitie" ? "notitie" : i.soort === "kapot" ? "let-op" : { image: "foto", video: "film", audio: "geluid", text: "tekst", application: "tekst" }[soort(i.naam)?.split("/")[0]] ?? "bestand");
+const vanDeelMet = (i) => DELEN.find((d) => d.soorten?.includes(i.soort));
+const titel = (i) => vanDeelMet(i)?.titel?.(i) || i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const smal = () => matchMedia("(max-width: 900px)").matches;
 const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((innerHeight - (DELEN.some(deelAan) ? 350 : 260)) / 58))) : 50);

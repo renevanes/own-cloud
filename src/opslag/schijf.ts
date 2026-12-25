@@ -9,7 +9,7 @@ import { db } from "../db.js";
 import { staatHier } from "../ingepakt.js";
 import { removeUnreferencedFiles } from "../users.js";
 
-export const ONDERDELEN = ["mail", "fotos", "videos", "bestanden", "kluis", "database", "app", "assistent", "import", "tijdelijk", "resten", "oud", "systeem"] as const;
+export const ONDERDELEN = ["mail", "fotos", "videos", "bestanden", "kluis", "appbackups", "database", "app", "assistent", "import", "tijdelijk", "resten", "oud", "systeem"] as const;
 export type Onderdeel = (typeof ONDERDELEN)[number];
 export interface Schijf { totaal: number; vrij: number; gebruikt: number; delen: { id: Onderdeel; bytes: number; aantal: number }[]; gemeten: number; /** Zoveel scheelt inpakken, en dubbele inhoud maar één keer bewaren. */ gespaard: number }
 
@@ -38,7 +38,7 @@ function inGebruik(): Map<string, number> {
   const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel, 0 FROM blob_queue" : "";
   for (const { p, n } of db.prepare(`SELECT raw_path AS p, size AS n FROM messages WHERE raw_path IS NOT NULL UNION ALL SELECT path, size FROM attachments
     UNION ALL SELECT path, 0 FROM photos UNION ALL SELECT thumb_path, 0 FROM photos WHERE thumb_path IS NOT NULL
-    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, size FROM file_versions
+    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT raw_path, 0 FROM mail_wacht UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, 0 FROM appbackup_delen UNION ALL SELECT path, size FROM file_versions
     UNION ALL SELECT path, size FROM files WHERE path IS NOT NULL${wachtrij}`).iterate() as Iterable<{ p: string; n: number | null }>) if (n || !uit.has(p)) uit.set(p, n ?? 0);
   return uit;
 }
@@ -51,7 +51,7 @@ async function meetGegevens(now: number) {
     // Eén bestand onder twee namen neemt maar één keer ruimte in.
     if (st.nlink > 1) { if (gezien.has(st.ino)) { gespaard += opSchijf(st); return; } gezien.add(st.ino); }
     const naam = path.relative(config.dataDir, f).split(path.sep).join("/"), ingepakt = /^(mail|files)\/.*\.gz$/.test(naam), rel = ingepakt ? naam.slice(0, -3) : naam, bytes = opSchijf(st), kop = rel.split("/")[0];
-    const id: Onderdeel | null = kop === "mail" ? "mail" : kop === "photos" ? "fotos" : kop === "files" ? "bestanden" : kop === "import" ? "import" : kop === "ai-modellen" ? "assistent"
+    const id: Onderdeel | null = kop === "mail" ? "mail" : kop === "photos" ? "fotos" : kop === "files" ? "bestanden" : kop === "import" ? "import" : kop === "ai-modellen" || kop === "spraak-model" ? "assistent"
       : kop.startsWith("eigen-cloud.sqlite") ? "database" : kop === "orphans" ? "oud" : kop === "tmp" || kop === "voorbeeld" || kop === "spool" || kop.startsWith(".smtp-") ? "tijdelijk" : null;
     if (!id) return; // instellingen van de server: een paar kB, telt mee bij het systeem
     // Pas na een dag een rest: een bestand staat altijd even eerder op de schijf dan in de database.
@@ -59,11 +59,11 @@ async function meetGegevens(now: number) {
     if (INHOUD.test(rel) && (ingepakt || !jong)) los.push({ rel, bytes, id, ingepakt, jong }); else tel(id, bytes);
   });
   const gebruikt = inGebruik();
-  const video = new Set(db.prepare("SELECT path FROM photos WHERE is_video = 1").pluck().all() as string[]), kluis = new Set(db.prepare("SELECT path FROM kluis_delen").pluck().all() as string[]);
+  const video = new Set(db.prepare("SELECT path FROM photos WHERE is_video = 1").pluck().all() as string[]), kluis = new Set(db.prepare("SELECT path FROM kluis_delen").pluck().all() as string[]), apps = new Set(db.prepare("SELECT path FROM appbackup_delen").pluck().all() as string[]);
   for (const r of los) {
     if (r.ingepakt) gespaard += Math.max(0, Math.ceil((gebruikt.get(r.rel) ?? 0) / 4096) * 4096 - r.bytes);
     if (!gebruikt.has(r.rel) && !r.jong) { resten.push(r); tel("resten", r.bytes); }
-    else tel(video.has(r.rel) ? "videos" : kluis.has(r.rel) ? "kluis" : r.id, r.bytes);
+    else tel(video.has(r.rel) ? "videos" : kluis.has(r.rel) ? "kluis" : apps.has(r.rel) ? "appbackups" : r.id, r.bytes);
   }
   return { som, resten, gespaard };
 }

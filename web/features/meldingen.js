@@ -3,7 +3,7 @@ import { tijd } from "/shared/weergave.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 
-const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", fotos: "foto", delen: "delen", cloud: "server" };
+const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", cloud: "server" };
 const BELANG = { stil: "Stil: zonder geluid", gewoon: "Gewoon", dringend: "Dringend: valt extra op" };
 const VAN = { iedereen: "Iedereen", contacten: "Alleen mijn contacten", gekozen: "Alleen wie ik hieronder kies" };
 const VOORAF = { "": "Geen herinnering", 0: "Bij het begin", 10: "10 minuten vooraf", 30: "Een half uur vooraf", 60: "Een uur vooraf", 1440: "Een dag vooraf" };

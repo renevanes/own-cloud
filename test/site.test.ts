@@ -1,0 +1,55 @@
+// De openbare site (scripts/site.ts): elke link klopt, er komt niets van buiten, en er staat niets op wat er niet hoort.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { bouw, PAGINAS, REPO, verdeling } from "../scripts/site.js";
+import { HETZNER_BUNDLES } from "../src/broker/config.js";
+import { BASIS, TALEN } from "../src/taal/index.js";
+
+const doel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "site-")), "uit");
+const lees = (f: string) => fs.readFileSync(path.join(doel, f), "utf8");
+const alle = TALEN.flatMap((t) => PAGINAS.map((p) => (t === BASIS ? p : `${t}/${p}`)));
+before(() => bouw(doel));
+after(() => fs.rmSync(path.dirname(doel), { recursive: true, force: true }));
+
+test("elke pagina is er in elke taal, zonder lege plekken", () => {
+  for (const f of alle) {
+    const html = lees(f), taal = f.includes("/") ? f.split("/")[0] : BASIS;
+    assert.match(html, new RegExp(`<html lang="${taal}"`), f);
+    assert.doesNotMatch(html, /%%|undefined|NaN/, f);
+    assert.equal(html.match(/<h1>/g)?.length, 1, f);
+  }
+});
+
+test("elke link naar de site zelf en naar de broncode bestaat", () => {
+  for (const f of alle) for (const [, soort, doelwit] of lees(f).matchAll(/ (href|src|poster)="([^"]+)"/g)) {
+    if (doelwit.startsWith(`${REPO}/blob/main/`)) { assert.ok(fs.existsSync(doelwit.slice(`${REPO}/blob/main/`.length)), `${f}: ${doelwit}`); continue; }
+    if (/^https:/.test(doelwit)) { assert.equal(soort, "href", `${f} laadt iets van buiten: ${doelwit}`); assert.match(doelwit, /^https:\/\/(renevanes\.github\.io|github\.com\/renevanes)\/own-cloud/, f); continue; }
+    const [pad, anker] = doelwit.split("#"), bestand = pad ? path.join(path.dirname(f), pad) : f;
+    assert.ok(fs.existsSync(path.join(doel, bestand)), `${f}: ${doelwit}`);
+    if (anker) assert.ok(lees(bestand).includes(`id="${anker}"`), `${f}: ${doelwit}`);
+  }
+  assert.doesNotMatch(lees("stijl.css"), /url\("?(?:https?:|\/)/);
+});
+
+test("de prijzen zijn die uit de code, en bestellen staat er als nog niet mogelijk", () => {
+  for (const b of HETZNER_BUNDLES) { assert.ok(lees("prijzen.html").includes(`€&nbsp;${b.monthly.value.replace(".", ",")}`)); assert.ok(lees("en/prijzen.html").includes(`€&nbsp;${b.monthly.value}`)); }
+  assert.match(lees("prijzen.html"), /nog geen abonnement bestellen/);
+  assert.match(lees("index.html"), /Bestellen kan nog niet/);
+});
+
+test("de verdeling van de prijs telt op tot de prijs, en er blijft iets over", () => {
+  for (const b of HETZNER_BUNDLES) {
+    const v = verdeling(b);
+    assert.equal(v.servers + v.opslag + v.betaling + v.service + v.btw, v.totaal);
+    assert.ok(v.service > 0, `${b.id} levert verlies op`);
+  }
+  assert.deepEqual(verdeling(HETZNER_BUNDLES[1]), { servers: 1797, opslag: 336, betaling: 135, service: 620, btw: 607, totaal: 3495 });
+  assert.ok(lees("prijzen.html").includes("€&nbsp;42,45") && lees("prijzen.html").includes("€&nbsp;8,49"));
+});
+
+test("geen adressen van iemands eigen cloud of mail", () => {
+  for (const f of alle) assert.doesNotMatch(lees(f), /esape|mijndomein|@[\w-]+\.\w|\b\d{1,3}(?:\.\d{1,3}){3}\b/i, f);
+});

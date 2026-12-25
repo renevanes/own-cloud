@@ -24,3 +24,62 @@
   .bord-kolom { padding: 0; background: none; }
   .bord-kaart > .icoonknop { width: 44px; }
 }
+
+/* Gedeelde post verdelen (web/features/postteam.js). */
+#teamKeuze { flex-wrap: nowrap; margin: 0; padding: 6px 10px; overflow-x: auto; }
+#teamKeuze[hidden] { display: none; }
+#teamKeuze button { flex: none; min-height: 34px; }
+#teamKeuze [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.vak.klaar { background: var(--sunk); color: var(--muted); }
+.team-balk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; }
+.team-balk:empty { display: none; }
+.team-balk label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.team-balk select { width: auto; max-width: 160px; min-height: 40px; }
+.team-balk [aria-pressed=true] { color: var(--accent); }
+.team-balk p { flex-basis: 100%; margin: 0; }
+.team-balk .error:empty { display: none; }
+
+/* Samen plannen (web/features/samenplannen.js). */
+.samen-balk, .video-balk { display: flex; flex-wrap: wrap; gap: 8px; }
+.samen-balk[hidden], .video-balk[hidden] { display: none; }
+.samen-balk button { min-width: 0; }
+.samen-balk button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.samen-wie button, .samen-tab button { min-height: 40px; }
+.samen-wie [aria-pressed=true], .samen-tab [aria-selected=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.samen-hoe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.samen-hoe > label { min-width: 0; }
+#samenDlg small.bezet { color: var(--danger, #b3261e); }
+#samenDlg small.ok { color: var(--accent); }
+.samen-blader { align-items: center; margin-top: 8px; text-align: center; }
+.samen-dag { display: grid; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
+.samen-dag li { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; }
+.samen-dag li > span { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.samen-dag .uren div { position: relative; height: 18px; }
+.samen-dag .uren small { position: absolute; color: var(--muted); }
+.samen-baan { position: relative; height: 28px; border-radius: 8px; background: var(--sunk); overflow: hidden; }
+.samen-baan i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+.samen-baan i.heel { opacity: .25; }
+.samen-baan.onbekend { background: repeating-linear-gradient(45deg, var(--sunk) 0 6px, var(--line) 6px 8px); }
+
+/* Inloggen met een bedrijfsaccount en veel mensen tegelijk (web/features/inloggen.js, mensenveel.js). */
+#bedrijfLogin { display: grid; gap: 10px; }
+#bedrijfLogin[hidden] { display: none; }
+#inlogDlg .copyline input { min-width: 0; }
+.veel-lijst { max-height: 46vh; overflow: auto; }
+.veel-bestand { cursor: pointer; }
+.veel-bestand:focus-within { outline: 2px solid var(--accent); }
+
+/* Verplichte tweede inlogstap (web/features/eisen.js). */
+.stap-codes { columns: 2; margin: 0; padding: 12px; border-radius: 12px; border: 1px solid currentColor; font-size: 13px; }
+#stapDlg img { border-radius: 12px; background: #fff; }
+
+/* Het scherm van een gast (web/features/gasten.js). */
+.gast { max-width: 760px; margin: 0 auto; padding: 16px 16px 60px; }
+.gast h1 { font-size: 22px; margin: 0; }
+.gast .feature-list .link { text-align: left; }
+.gast-notitie { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gast h2 { margin: 0; font-size: 18px; }
+.gast #gastInhoud > .row { align-items: center; margin: 12px 0; }
+#gastDlg .copyline + .row { margin-top: 16px; }
+.video-balk p { margin: 0; align-self: center; }
+.settings-sec[data-sec=klaarzetten] label.check { padding: 8px 0; }

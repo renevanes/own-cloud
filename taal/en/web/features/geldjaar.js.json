@@ -1,0 +1,22 @@
+{
+  "{0} per uur": "{0} per hour",
+  "betaalt in één dag": "pays in one day",
+  "betaalt in {0} dagen": "pays in {0} days",
+  "Per klant in {0}": "Per client in {0}",
+  "Je jaar": "Your year",
+  "Eén factuurnummer ontbreekt": "One invoice number is missing",
+  "{0} factuurnummers ontbreken": "{0} invoice numbers are missing",
+  "Nummers moeten op elkaar volgen": "Numbers must follow each other",
+  "Uren zonder factuur": "Hours without an invoice",
+  "Btw-aangifte nog niet afgevinkt": "VAT return not ticked off yet",
+  "Kwartalen {0}": "Quarters {0}",
+  "Voorbij": "Over",
+  "Verlies": "Loss",
+  "Winst": "Profit",
+  "Omzet, uren en hoe snel ze betalen": "Revenue, hours and how fast they pay",
+  "Dit jaar is compleet.": "This year is complete.",
+  "Facturen in vreemd geld tellen niet mee.": "Invoices in foreign currency don't count.",
+  "Zonder btw en zonder afschrijven of aftrekposten.{0}": "Without VAT, depreciation or deductions.{0}",
+  "Een nummer ontbreekt": "A number is missing",
+  "Factuurnummers moeten zonder gaten op elkaar volgen. Maakte je een factuur in een ander programma? Bewaar die dan bij je administratie, zodat je kunt laten zien waar het nummer bleef.": "Invoice numbers must follow each other without gaps. Did you make an invoice in another program? Keep it with your records, so you can show where the number went."
+}

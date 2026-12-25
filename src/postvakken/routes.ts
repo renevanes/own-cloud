@@ -7,7 +7,9 @@ import { bronnen } from "../mail/kopie.js";
 import { gmailConfig } from "../gmail/sync.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, storageUsage, usersBlocked } from "../users.js";
 import { groep } from "../groepen/index.js";
+import { extraAdressen } from "../domeinen/index.js";
 import { POSTVAKKEN_FEATURE, allePostvakken, isLid, postvak, postvakkenVan, type Postvak, type PostvakSoort } from "./toegang.js";
+import { uitPostvak } from "./team.js";
 
 const MAX_POSTVAKKEN = 50;
 export const postvakkenBlocked = () => usersBlocked() ?? runtime.featuresBlocked()
@@ -34,7 +36,7 @@ function zetLeden(id: number, members: number[]) {
   if (!next.length) throw fail("Kies minstens één persoon voor dit postvak");
   // Wie er al in zat en nu uitgeschakeld is, mag blijven staan.
   if (next.some((m) => !allowed.has(m) && !had.includes(m))) throw fail("Kies mensen met een account in deze cloud");
-  for (const m of had) if (!next.includes(m)) db.prepare("DELETE FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").run(id, m);
+  for (const m of had) if (!next.includes(m)) { db.prepare("DELETE FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").run(id, m); uitPostvak(m, id); }
   for (const m of next) if (!had.includes(m)) db.prepare("INSERT INTO postvak_leden (postvak_id, user_id, notify, created) VALUES (?,?,1,?)").run(id, m, Date.now());
 }
 
@@ -53,14 +55,14 @@ export function postvakRoutes(app: FastifyInstance) {
   function overview(me: number) {
     const mine = new Set(postvakkenVan(me).map((p) => p.id)), owner = me === OWNER_ID, self = getUser(me)!, usage = owner ? storageUsage() : null;
     const show = (p: Postvak) => ({
-      id: p.id, name: p.name, kind: p.kind, address: p.kind === "kopie" ? p.address : `${p.localpart}@${mailDomain()}`, member: mine.has(p.id), groep: !!groep(p.id),
+      id: p.id, name: p.name, kind: p.kind, address: p.kind === "kopie" ? p.address : `${p.localpart}@${mailDomain()}`, member: mine.has(p.id), adressen: extraAdressen(p.id), groep: !!groep(p.id),
       members: (db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ? ORDER BY user_id").pluck().all(p.id) as number[]).map((id) => ({ id, name: getUser(id)?.name ?? "Onbekend" })),
       // Hoeveel er ongelezen is, gaat alleen de mensen in het postvak aan.
       ...(mine.has(p.id) ? { unread: unread(p.id), notify: !!db.prepare("SELECT notify FROM postvak_leden WHERE postvak_id = ? AND user_id = ?").pluck().get(p.id, me) } : {}),
       ...(usage ? { storage: usage.get(p.id)?.mail ?? 0, source: bronVan(p.id) ?? null } : {}),
     });
     return {
-      own: { id: me, name: self.name, address: self.address, unread: unread(me) }, domain: mailDomain(), manage: owner, reason: owner ? postvakkenBlocked() : null,
+      own: { id: me, name: self.name, address: self.address, adressen: extraAdressen(me), unread: unread(me) }, domain: mailDomain(), manage: owner, reason: owner ? postvakkenBlocked() : null,
       boxes: (owner ? allePostvakken() : postvakkenVan(me)).map(show),
       ...(owner ? { people: listUsers().map((u) => ({ id: u.id, name: u.name, address: u.address })), samen: doorElkaar() } : {}),
     };

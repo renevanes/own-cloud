@@ -239,10 +239,12 @@ export const BLOB_COLUMNS: Record<string, string[]> = {
   attachments: ["path"],
   photos: ["path", "thumb_path"],
   mail_outbox: ["raw_path"],
+  mail_wacht: ["raw_path"],
   files: ["path"],
   file_versions: ["path"],
   import_chunks: ["path"],
   kluis_delen: ["path"],
+  appbackup_delen: ["path"],
 };
 
 export function blobRefs(e: Entry): string[] {

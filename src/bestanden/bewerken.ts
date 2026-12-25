@@ -1,5 +1,5 @@
 /**
- * Een document openen om te bewerken en weer opslaan. Het wijzigen zelf gebeurt in de browser (web/shared/word.js en blad.js);
+ * Een document openen om te bewerken en weer opslaan. Het wijzigen zelf gebeurt in de browser (web/shared/word.js, blad.js en pdfbladen.js);
  * hier letten we erop dat niemand het werk van een ander overschrijft: opslaan kan alleen op de inhoud die je opende.
  */
 import fs from "node:fs";
@@ -8,13 +8,19 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
+import { registreerOnderdeel } from "../gebruik/index.js";
 import { spoolUpload } from "../work.js";
 import { access } from "./delen.js";
 import { addFile, blocked, fail, uploadDir, type FileRow } from "./store.js";
 
-const KAN = /\.(docx|xlsx|xlsm|txt|md|csv|log|ini|json|ya?ml)$/i;
+const KAN = /\.(docx|xlsx|xlsm|pdf|txt|md|csv|log|ini|json|ya?ml)$/i;
 /** Groter wordt te traag op een telefoon. */
-const MAX = 25 * 1024 ** 2;
+const MAX = 25 * 1024 ** 2, MAX_PDF = 60 * 1024 ** 2;
+
+registreerOnderdeel({
+  id: "pdf", naam: "Pdf bewerken", uitleg: "Pdf's en foto's samenvoegen, bladzijden weghalen of draaien, tekst en je handtekening erop, en stukken zwart maken.",
+  voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "schrijf", scherm: true,
+});
 
 export function bewerkenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -29,7 +35,7 @@ export function bewerkenRoutes(app: FastifyInstance) {
   /** De inhoud, met in de kop welke inhoud het is en of je mag opslaan. */
   app.get<{ Params: { id: string } }>("/api/bestanden/:id/bewerken", async (req, reply) => {
     const { file, write } = pak(req, false);
-    if (file.size > MAX) throw fail(413, "Dit bestand is te groot om hier te openen. Download het om het te openen.");
+    if (file.size > (/\.pdf$/i.test(file.name) ? MAX_PDF : MAX)) throw fail(413, "Dit bestand is te groot om hier te openen. Download het om het te openen.");
     const lokaal = file.path ? await ensureLocal(file.path) : null;
     if (!lokaal) throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar");
     return reply.header("X-Versie", file.sha256!).header("X-Schrijven", write ? "1" : "0").header("Cache-Control", "no-store").type("application/octet-stream").send(fs.createReadStream(lokaal));

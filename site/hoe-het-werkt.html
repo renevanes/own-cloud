@@ -1,0 +1,63 @@
+<title>Hoe Eigen Cloud werkt</title>
+<div class="vak lees">
+<h1>Hoe het werkt</h1>
+<p class="inleiding">"De cloud" is gewoon de computer van een ander. Eigen Cloud is software die daar een laag overheen legt: jij kiest de computers, en de software zorgt dat ze samen één cloud zijn.</p>
+
+<section id="film"><h2>De hele uitleg in twee en een halve minuut</h2>
+%%video-lang%%
+</section>
+
+<section><h2>Waar je gegevens staan</h2>
+<p>In de volledige opzet gebruik je drie clouds. Dat mogen drie aanbieders zijn, maar ook je eigen server of die van je werk.</p>
+<dl class="rij">
+  <div><dt>Hoofdserver</dt><dd>Hier werkt je app mee. Alles wat je opslaat gaat meteen door naar de reserve.</dd></div>
+  <div><dt>Reserve</dt><dd>Een tweede server met dezelfde gegevens, die het overneemt als de hoofdserver uitvalt.</dd></div>
+  <div><dt>Scheidsrechter</dt><dd>Een kleine server zonder jouw gegevens. Hij stemt mee, zodat er nooit twee servers tegelijk denken dat zij de baas zijn.</dd></div>
+  <div><dt>Twee back-ups</dt><dd>Elke paar seconden gaat wat er veranderde op slot naar twee opslagplekken. Wie die plek beheert, kan het niet lezen.</dd></div>
+</dl></section>
+
+<section id="wat-als"><h2>Wat als er iets wegvalt?</h2>
+<div class="tabel"><table>
+<thead><tr><th scope="col">Dit gaat mis</th><th scope="col">Dit merk je</th><th scope="col">Dit gebeurt er</th></tr></thead>
+<tbody>
+<tr><th scope="row">Eén server</th><td>Hooguit even wachten</td><td>De reserve neemt het over, meestal binnen een minuut. Na een kwartier wordt er een nieuwe server gemaakt. Een server thuis vervang je zelf.</td></tr>
+<tr><th scope="row">Een hele aanbieder</th><td>Hooguit even wachten</td><td>Hetzelfde, zolang je andere servers bij een andere aanbieder staan.</td></tr>
+<tr><th scope="row">Je gooit iets per ongeluk weg</th><td>Het is ook weg op de reserve</td><td>De back-up weet nog hoe het was, standaard tot 30 dagen terug.</td></tr>
+<tr><th scope="row">Twee van de drie clouds tegelijk</th><td>Je cloud staat stil</td><td>Hij gaat verder als er één terug is. Duurt dat te lang, dan bouw je hem elders op uit een back-up waar je nog bij kunt.</td></tr>
+<tr><th scope="row">Alle servers</th><td>Je cloud is weg</td><td>Met je herstelsleutel komt alles terug uit de back-up. Dat duurt uren, geen dagen.</td></tr>
+<tr><th scope="row">Je herstelsleutel én al je servers</th><td>Je gegevens zijn weg</td><td>Niemand kan ze terughalen, ook wij niet. Bewaar de sleutel op papier, op twee plekken.</td></tr>
+</tbody></table></div></section>
+
+<section id="gemeen"><h2>Wat de plekken toch delen</h2>
+<p>Meer plekken helpen alleen als ze niet om dezelfde reden uitvallen. Een paar dingen blijven gedeeld:</p>
+<ul>
+  <li><b>Je adres.</b> Er is één domeinnaam. Is die verlopen of geblokkeerd, dan vindt je app je cloud niet, ook al draait hij.</li>
+  <li><b>Je herstelsleutel.</b> Eén sleutel opent alle back-ups. Dat is veilig, tot je hem kwijtraakt.</li>
+  <li><b>De software.</b> Op alle servers draait hetzelfde programma. Een fout daarin kan ze allemaal raken. Daarom gaan updates één voor één, en keert een server terug naar de vorige versie als de nieuwe niet start.</li>
+  <li><b>Soms het land of de eigenaar.</b> Drie steden in één land vallen onder dezelfde wet. En staat alles in de EU, dan gelden overal ook de Europese regels. Kies je twee clouds van één bedrijf, dan hangen ze van dat bedrijf af.</li>
+</ul>
+<p>Een extra kopie bij je thuis, op een eigen NAS, haalt nog een afhankelijkheid weg. Daar werken we aan.</p></section>
+
+<section id="lezen"><h2>Wie kan er meelezen?</h2>
+<p>Een server moet je mail kunnen lezen om hem te sorteren en te doorzoeken. Wie de baas is over die server, kan er dus in theorie bij. Dat geldt voor de meeste maildiensten. Wij doen er dit aan:</p>
+<ul>
+  <li>Back-ups gaan pas weg als ze op slot zitten. De opslagaanbieder ziet geen inhoud.</li>
+  <li>De scheidsrechter krijgt je gegevens en de sleutel daarvan nooit.</li>
+  <li>Wat je in de <b>Kluis</b> zet, gaat op je eigen toestel op slot. Dat kan de server ook niet openen.</li>
+  <li>De assistent draait op je eigen server of telefoon. Er gaat niets naar een AI-bedrijf.</li>
+</ul></section>
+
+<section id="soeverein"><h2>Wie is de baas over de aanbieder?</h2>
+<p>Een server in Amsterdam kan van een Amerikaans bedrijf zijn. Dan geldt ook Amerikaans recht, en dat kan een bedrijf dwingen om gegevens af te geven. Daarom kijken we naar de eigenaar en niet alleen naar de plek. De zwakste schakel telt voor je hele cloud.</p>
+<div class="tabel">%%aanbieders%%</div>
+<p class="klein">Nagekeken op %%nagekeken%%. De bronnen en de regel voor het oordeel staan in <a href="%%repo%%/blob/main/SOEVEREINITEIT.md">deze uitleg</a> en in de app. "In het echt gebruikt" gaat over servers. De andere aanbieders zijn alleen nagebootst getest.</p></section>
+
+<section id="dieper"><h2>Verder lezen</h2>
+<p>Deze stukken zijn technischer en staan bij de broncode, in het Nederlands.</p>
+<ul>
+  <li><a href="%%repo%%/blob/main/CLUSTER.md">Overnemen, herstellen en verhuizen</a></li>
+  <li><a href="%%repo%%/blob/main/TRUST.md">Versleuteling en toegang</a></li>
+  <li><a href="%%repo%%/blob/main/PROVIDERS.md">Welke aanbieder wat kan</a></li>
+  <li><a href="%%repo%%/blob/main/BOUWEN.md">Zelf iets bouwen op Eigen Cloud</a></li>
+</ul></section>
+</div>

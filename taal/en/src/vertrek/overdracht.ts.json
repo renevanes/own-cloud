@@ -1,0 +1,23 @@
+{
+  "Agenda's": "Calendars",
+  "Foto's en albums": "Photos and albums",
+  "Taken en notities": "Tasks and notes",
+  "Van {0}": "From {0}",
+  "Mail van {0}": "Mail from {0}",
+  "Je servers worden nog bijgewerkt. Overdragen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Handing over is possible once all data servers run the latest version.",
+  "De eigenaar van de cloud kan niet vertrekken": "The owner of the cloud can't leave",
+  "Kies uit de lijst wat er overgaat": "Choose from the list what is handed over",
+  "Kies iemand met een account in deze cloud": "Choose someone with an account in this cloud",
+  "Je account wordt gesloten en overgedragen": "Your account will be closed and handed over",
+  "Bekijk wat er overgaat. Zeg je een week niets, dan mag het doorgaan.": "See what is handed over. If you say nothing for a week, it may go ahead.",
+  "Vraag eerst om de overdracht": "Ask for the handover first",
+  "{0} kan nu niet inloggen. Kies iemand anders.": "{0} can't log in right now. Choose someone else.",
+  "{0} wil dit niet overdragen": "{0} does not want to hand this over",
+  "{0} heeft nog niet geantwoord": "{0} has not answered yet",
+  "{0} heeft hier niet genoeg ruimte voor. Geef eerst meer opslag.": "{0} does not have enough space for this. Give more storage first.",
+  "Je kreeg de gegevens van {0}": "You received the data of {0}",
+  "Je vindt ze bij jezelf, met de naam erbij.": "You will find it among your own things, marked with the name.",
+  "Er is niets gevraagd": "Nothing has been asked",
+  "{0} vindt de overdracht goed": "{0} agrees to the handover",
+  "{0} wil niets overdragen": "{0} does not want to hand anything over"
+}

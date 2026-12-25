@@ -7,7 +7,8 @@ export const FUNCTIES: Record<string, string> = {
   contacten: "Contacten", zoeken: "Zoeken", assistent: "Assistent", nodes: "Servers", delen: "Samen", uitbreidingen: "Uitbreidingen", koppelingen: "Koppelingen",
   apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
   gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Overstappen van Google", indeling: "Indeling", weergave: "Weergave en regio",
-  telefoon: "Telefoon", bewaking: "Bewaking", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", postvakken: "Postvakken",
+  werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", postvakken: "Postvakken",
+  gasten: "Gasten", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten",
 };
 /** Een onderdeel met een eigen scherm: deel-pdf. */
 export const DEEL = /^deel-[a-z][a-z-]{1,24}$/;

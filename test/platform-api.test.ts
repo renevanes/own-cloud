@@ -170,6 +170,23 @@ test("de toegang binnen de cloud bestaat alleen tijdens het verzoek, en een nieu
   deleteUserData(2); assert.equal(db.prepare("SELECT COUNT(*) FROM koppelsleutels WHERE user_id = 2").pluck().get(), 0);
 });
 
+test("werk: klanten, uren en facturen", async () => {
+  await api("GET", "/clients", undefined, 404); // wie Werk niet gebruikt, heeft daar niets
+  await eigen("PUT", "/api/gebruik", { soort: "zelfstandige" });
+  const k = await api("POST", "/clients", { name: "Bakkerij Jansen", kind: "company", hourly_rate: 8000, addresses: ["info@bakker.test"] }, 201); assert.deepEqual([k.name, k.status, k.hourly_rate, k.addresses], ["Bakkerij Jansen", "active", 8000, ["info@bakker.test"]]);
+  assert.equal((await api("PATCH", `/clients/${k.id}`, { city: "Utrecht" }, 200)).name, "Bakkerij Jansen"); assert.equal((await api("GET", `/clients/${k.id}`, undefined, 200)).city, "Utrecht"); assert.equal((await api("GET", "/clients", undefined, 200)).items.length, 1);
+  const p = (await eigen("POST", `/api/klanten/${k.id}/projecten`, { naam: "Website" })).json(); assert.ok(p); const project = (await api("GET", "/projects", undefined, 200)).items[0]; assert.deepEqual([project.name, project.client_id], ["Website", k.id]);
+  const u = await api("POST", "/time-entries", { date: "2027-03-01", minutes: 90, client_id: k.id, project_id: project.id, description: "Ontwerp" }, 201); assert.deepEqual([u.minutes, u.billable, u.hourly_rate, u.kind, u.invoiced], [90, true, 8000, "work", false]);
+  assert.equal((await api("PATCH", `/time-entries/${u.id}`, { minutes: 120 }, 200)).minutes, 120); assert.equal((await api("GET", `/time-entries?from=2027-03-01&to=2027-03-31&client_id=${k.id}`, undefined, 200)).total, 1);
+  const weg = await api("POST", "/time-entries", { date: "2027-03-02", minutes: 5 }, 201); await api("DELETE", `/time-entries/${weg.id}`, undefined, 204);
+  const lezer = maakSleutel(1, "Lezer", ["work:read"], null).token; await api("POST", "/time-entries", { date: "2027-03-02", minutes: 5 }, 403, lezer);
+  const f = await api("POST", "/invoices", { client_id: k.id, until: "2027-03-31" }, 201); assert.deepEqual([f.number, f.net, f.finalised_at], [null, 16000, null]); await api("DELETE", `/time-entries/${u.id}`, undefined, 409);
+  assert.equal((await api("GET", "/invoices?show=drafts", undefined, 200)).total, 1); assert.equal((await api("GET", `/invoices/${f.id}`, undefined, 200, lezer)).client_id, k.id);
+  const pdf = await fetch(`${basis}/api/v1/invoices/${f.id}/content`, { headers: { authorization: `Bearer ${lezer}` } }); assert.equal(pdf.status, 200); assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), "%PDF"); geraakt.add("GET /invoices/{id}/content");
+  db.prepare("INSERT INTO inkoop (id,user_id,soort,ding,naam,leverancier,incl,btw,gemaakt,gewijzigd) VALUES ('11111111-1111-4111-8111-111111111111',1,'bestand',999,'a.pdf','KPN',4235,735,1,1)").run();
+  const i = (await api("GET", "/supplier-invoices", undefined, 200)).items[0]; assert.deepEqual([i.supplier, i.status, i.total], ["KPN", "new", 4235]); await api("GET", `/supplier-invoices/${i.id}`, undefined, 200);
+});
+
 test("de beschrijving is te lezen zonder sleutel, en elk punt is hierboven geprobeerd", async () => {
   const r = await app.inject("/api/v1/openapi.json"); assert.equal(r.json().openapi, "3.1.0");
   const h = await app.inject("/api/v1"); assert.equal(h.statusCode, 200); assert.ok(!h.body.includes("<script")); for (const p of PUNTEN) assert.ok(h.body.includes(`<code>${p.pad}</code>`));

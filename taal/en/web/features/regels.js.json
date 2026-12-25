@@ -9,7 +9,6 @@
  "{0} bevat “{1}”": "{0} contains “{1}”",
  "Je hebt nog geen regels.": "You don't have any rules yet.",
  "Regels sorteren je nieuwe mail vanzelf, ook die uit je andere postvakken.": "Rules sort your new mail automatically, including mail from your other mailboxes.",
- "Nieuwe regel": "New rule",
  "Regel verwijderd.": "Rule deleted.",
  "bevat…": "contains…",
  "Als alles klopt wat je invult": "When everything you enter matches",
@@ -29,5 +28,14 @@
  "label {0}": "label {0}",
  "gelezen": "read",
  "ster": "star",
- "{0} berichten": "{0} messages"
+ "{0} berichten": "{0} messages",
+ "Je gooide de laatste {0} berichten weg.": "You deleted the last {0} messages.",
+ "Je archiveerde de laatste {0} berichten.": "You archived the last {0} messages.",
+ "De laatste {0} berichten kregen label {1}.": "The last {0} messages got label {1}.",
+ "Regel maken voor {0}?": "Make a rule for {0}?",
+ "Bekijk regel": "View rule",
+ "Nieuwe regel in gewone woorden": "New rule in plain words",
+ "Mail van KPN naar archief": "Mail from KPN to archive",
+ "Maak regel": "Make rule",
+ "Zelf invullen": "Fill in yourself"
 }

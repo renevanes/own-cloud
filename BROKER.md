@@ -871,6 +871,19 @@ blijft de contractpartij; dat staat ook op de uitnodigingspagina.
   Dienst maakt niets vanzelf over; je legt zelf vast dat een maand betaald is.
 - Een wederverkoper ziet e-mailadressen van klanten. Sluit dus een verwerkersovereenkomst met hem en noem hem in je privacyverklaring.
 
+### Meekijken bij een klant
+
+Met **Meekijken…** op de pagina van een klant krijgt een medewerker (recht `tickets`, of een wederverkoper bij zijn eigen klant) een link naar
+de cloud van die klant met een bewijs dat tien minuten en één keer werkt. De cloud vraagt met zijn eigen sleutel bij
+`POST /v1/orders/:id/helper` wie dat is. Zonder de code die de klant zelf maakt, geeft de link niets. Zie DIENSTVERLENERS.md.
+
+### Regels en pakketten
+
+Bij **Regels en pakketten** (recht `offering`) kies je per instelling of de klant hem zelf kiest, of hij vooraf ingevuld is, of vastgezet, voor
+alle klanten of per klantgroep. Per bundel kies je welke onderdelen erbij horen; wie een bundel kiest, ziet wat er niet bij zit. Het reist mee met de
+gezondheidsmelding: de cloud stuurt in `kent` welke instellingen en onderdelen hij heeft (namen, geen keuzes van gebruikers) en krijgt in `regels`
+terug wat er geldt. Een cloud die iets nog niet kent, slaat het over tot hij is bijgewerkt.
+
 ### Rollen
 
 | Rol | Mag |

@@ -19,6 +19,7 @@ velden() { sort -u | sed 's/.*/public static final int & = 1;/' | tr '\n' ' '; }
 {
   echo "package nl.eigencloud.app; public final class R {"
   for soort in drawable layout; do echo "public static final class $soort { $(ls "$RES/$soort" | sed 's/\..*//' | velden) }"; done
+  echo "public static final class mipmap { $(ls "$RES/mipmap-anydpi-v26" | sed 's/\..*//' | velden) }"
   echo "public static final class color { $(grep -rhoP '<color name="\K\w+' "$RES/values" | velden) }"
   echo "public static final class id { $(grep -rhoP '@\+id/\K\w+' "$RES/layout" | velden) }"
   echo "}"

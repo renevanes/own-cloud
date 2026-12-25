@@ -4,6 +4,7 @@
  */
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
+import { regelLijst } from "./afspraken.js";
 import { melding } from "./melding.js";
 
 const SOORT = { groep: "Groep", gezin: "Gezin", team: "Team" };
@@ -40,10 +41,10 @@ function maak({ api, esc, me, section }) {
     const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
     open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}</p>` : ""}
       <ul class="files-acts">${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
-      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
     dialog.querySelector("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
-      if (a === "wijzig") formulier(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
+      if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
     };
   }
 
@@ -68,6 +69,13 @@ function maak({ api, esc, me, section }) {
         dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
       } catch (err) { knop.disabled = false; mislukt(err); }
     };
+  }
+
+  /** Wat iedereen in deze groep mag of moet; hetzelfde lijstje als bij de hele cloud. */
+  async function regels(g) {
+    const pad = `/api/groepen/${g.id}/beleid`, d = await api(pad);
+    open(`${kop(`Regels voor ${g.naam}`)}<div data-regels></div>`);
+    regelLijst(dialog.querySelector("[data-regels]"), { api, esc }, pad, "groep", d);
   }
 
   function verwijder(g) {

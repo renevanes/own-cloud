@@ -8,8 +8,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -35,20 +37,26 @@ import nl.eigencloud.core.Json;
  * de cloud (alleen /api/kluis, en alles is dan al versleuteld), de vingerafdruk en het bewaren van een bestand op de telefoon.
  */
 public final class KluisActivity extends Scherm {
-    private static final int REQ_FILES = 1, REQ_SAVE = 2;
+    private static final int REQ_FILES = 1, REQ_SAVE = 2, REQ_CAMERA = 3;
+    private static final String EXTRA_DEEL = "deel";
     private static final String PAGE = Assets.ORIGIN + "/kluis/";
 
     private WebView web;
+    private final Toestemming toestemming = new Toestemming(this, Assets::ours);
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Eén tegelijk: de delen van een bestand komen zo in de goede volgorde op de telefoon. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private volatile String currentUrl = "";
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraFoto;
     private int saveId;
     private OutputStream saving; // alleen op de draad van files
 
-    static void open(Context c) { c.startActivity(new Intent(c, KluisActivity.class)); }
+    /** deel = waar de kluis opent zodra hij van het slot is, bijvoorbeeld "stamgegevens"; null = de lijst. */
+    static Intent intent(Context c, String deel) { return new Intent(c, KluisActivity.class).putExtra(EXTRA_DEEL, deel); }
+
+    static void open(Context c, String deel) { c.startActivity(intent(c, deel)); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -67,9 +75,14 @@ public final class KluisActivity extends Scherm {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(PAGE); }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // Slaappraat luistert mee zolang je dat scherm open hebt.
+            @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r) { main.post(() -> toestemming.ingetrokken(r)); }
+
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
+                if (params.isCaptureEnabled() && camera()) return true; // zonder camera-app: gewoon een foto kiezen
                 try {
                     startActivityForResult(params.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_FILES);
                 } catch (RuntimeException e) {
@@ -81,7 +94,23 @@ public final class KluisActivity extends Scherm {
         });
         web.addJavascriptInterface(new Bridge(), "EigenKluis");
         // Bewust geen restoreState: na een herstart van de app begint de kluis altijd op slot.
-        web.loadUrl(PAGE + "index.html");
+        String deel = getIntent().getStringExtra(EXTRA_DEEL);
+        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}") ? "#" + deel : ""));
+    }
+
+    /** Een document fotograferen. De foto komt alleen in deze app terecht, niet in de galerij. */
+    private boolean camera() {
+        try {
+            Uri foto = ScanFoto.nieuw(this);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto);
+            i.setClipData(ClipData.newRawUri("", foto)); // zo geldt de toestemming hieronder ook voor EXTRA_OUTPUT
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i, REQ_CAMERA);
+            cameraFoto = foto;
+            return true;
+        } catch (RuntimeException | IOException e) {
+            return false;
+        }
     }
 
     @Override
@@ -101,8 +130,18 @@ public final class KluisActivity extends Scherm {
     }
 
     @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        toestemming.antwoord(req);
+    }
+
+    @Override
     protected void onActivityResult(int req, int result, Intent data) {
-        if (req == REQ_FILES && fileCallback != null) {
+        if (req == REQ_CAMERA) {
+            if (fileCallback != null) fileCallback.onReceiveValue(result == RESULT_OK && cameraFoto != null ? new Uri[] { cameraFoto } : null);
+            fileCallback = null;
+            cameraFoto = null;
+        } else if (req == REQ_FILES && fileCallback != null) {
             List<Uri> uris = new ArrayList<>();
             if (result == RESULT_OK && data != null) {
                 ClipData clip = data.getClipData();
@@ -250,6 +289,10 @@ public final class KluisActivity extends Scherm {
                 if (cm != null) cm.setPrimaryClip(clip);
             });
         }
+
+        /** Wanneer een document bijna verloopt: alleen tijdstippen, geen gegevens. */
+        @JavascriptInterface
+        public void wekkers(String tijden) { if (onOurPage()) KluisWekker.zet(KluisActivity.this, tijden); }
 
         @JavascriptInterface
         public void sluit() { if (onOurPage()) main.post(KluisActivity.this::finish); }
