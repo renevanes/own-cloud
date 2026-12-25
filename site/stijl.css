@@ -76,6 +76,7 @@ video.staand { display: none; max-width: 420px; margin-inline: auto; }
 .punten > h2 { margin-bottom: 22px; }
 .punt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px 32px; padding: 26px 0; border-top: 1px solid var(--line); }
 .punt h3 { font-size: 1.45rem; letter-spacing: -.02em; }
+.punt h3 small { display: block; margin-top: 7px; font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .punt p { max-width: 64ch; }
 .maar { margin-top: 12px; padding-left: 16px; border-left: 3px solid var(--goud); color: var(--muted); font-size: 16px; }
 
