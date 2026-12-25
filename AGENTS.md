@@ -51,6 +51,8 @@ verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels
 
 Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er niet omheen:
 
+- **De openbare site** (`site/`, uitleg in `site/LEESMIJ.md`): maak je iets af dat in `site/stand.html` bij "In de maak" of "nog niet" staat, werk die
+  pagina dan bij. Beloof er niets wat er niet is.
 - **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
 - **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in
