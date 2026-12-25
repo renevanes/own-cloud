@@ -8,6 +8,7 @@ import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
 import { exportIcs, importIcs } from "./ics.js";
 import { cancelGuests } from "./gasten.js";
 import { verwijderDeel } from "./reeks.js";
+import { eisRuimteVrij } from "./samen.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
@@ -129,11 +130,11 @@ export function calendarRoutes(app: FastifyInstance) {
       if (next.end < next.start) return reply.code(400).send({ error: "Eind moet na start liggen" });
       validateRecurrence(next.rrule, next.tz);
       const updated = Math.max(Date.now(), (cur.updated ?? 0) + 1);
-      db.prepare(`UPDATE events SET calendar_id=@calendar_id, title=@title, description=@description, location=@location, start=@start, end=@end,
+      db.transaction(() => { db.prepare(`UPDATE events SET calendar_id=@calendar_id, title=@title, description=@description, location=@location, start=@start, end=@end,
         all_day=@all_day, tz=@tz, rrule=@rrule, reminder_min=@reminder_min, user_id=@user_id, updated=@updated WHERE id=@id`).run({
         id: cur.id, calendar_id: next.calendar_id, title: next.title, description: next.description, location: next.location, start: next.start, end: next.end,
         all_day: next.all_day, tz: next.tz, rrule: next.rrule, reminder_min: next.reminder_min, user_id: resourceOwner("calendar", next.calendar_id), updated,
-      });
+      }); eisRuimteVrij(cur.id); })();
       reply.header("ETag", revisionTag("event", cur.id, updated));
       return { ok: true, updated };
     });

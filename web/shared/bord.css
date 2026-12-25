@@ -38,3 +38,25 @@
 .team-balk [aria-pressed=true] { color: var(--accent); }
 .team-balk p { flex-basis: 100%; margin: 0; }
 .team-balk .error:empty { display: none; }
+
+/* Samen plannen (web/features/samenplannen.js). */
+.samen-balk { display: flex; flex-wrap: wrap; gap: 8px; }
+.samen-balk[hidden] { display: none; }
+.samen-balk button { min-width: 0; }
+.samen-balk button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.samen-wie button, .samen-tab button { min-height: 40px; }
+.samen-wie [aria-pressed=true], .samen-tab [aria-selected=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.samen-hoe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.samen-hoe > label { min-width: 0; }
+#samenDlg small.bezet { color: var(--danger, #b3261e); }
+#samenDlg small.ok { color: var(--accent); }
+.samen-blader { align-items: center; margin-top: 8px; text-align: center; }
+.samen-dag { display: grid; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
+.samen-dag li { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; }
+.samen-dag li > span { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.samen-dag .uren div { position: relative; height: 18px; }
+.samen-dag .uren small { position: absolute; color: var(--muted); }
+.samen-baan { position: relative; height: 28px; border-radius: 8px; background: var(--sunk); overflow: hidden; }
+.samen-baan i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+.samen-baan i.heel { opacity: .25; }
+.samen-baan.onbekend { background: repeating-linear-gradient(45deg, var(--sunk) 0 6px, var(--line) 6px 8px); }

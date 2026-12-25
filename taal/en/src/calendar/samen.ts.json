@@ -1,0 +1,11 @@
+{
+ "Iemand wil een afspraak met je plannen": "Someone wants to plan an event with you",
+ "En vraagt of je laat zien wanneer je bezet bent.": "And asks you to show when you are busy.",
+ "iemand anders": "someone else",
+ "{0} is op {1}-{2}-{3} om {4} al bezet door {5}.": "{0} is already taken by {5} on {1}-{2}-{3} at {4}.",
+ "Deze ruimte bestaat niet meer": "This room no longer exists",
+ "Kies een periode van hooguit twee maanden": "Choose a period of two months at most",
+ "{0} wil een afspraak met je plannen": "{0} wants to plan an event with you",
+ "Laat je zien wanneer je bezet bent? Wat er in je agenda staat, ziet niemand.": "Will you show when you are busy? Nobody sees what is in your calendar.",
+ "Je kunt er hooguit {0} maken": "You can create {0} at most"
+}
