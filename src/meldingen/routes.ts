@@ -7,7 +7,7 @@ import { vapidPublicKey } from "../push.js";
 import { checkZone } from "../taken/store.js";
 import { telefoonGezien } from "./bereik.js";
 import { blocked, meld, OPEN_SQL, type Rij } from "./index.js";
-import { bewaar, keuze, lees, STANDAARD, stilOp, type Instellingen } from "./instellingen.js";
+import { bewaar, keuze, lees, STANDAARD, stilOp, stilVast, type Instellingen } from "./instellingen.js";
 import { toenSql } from "./rondes.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, type Keuze, type Soort } from "./soorten.js";
@@ -62,7 +62,7 @@ export function meldingRoutes(app: FastifyInstance) {
 
   const overzicht = (me: number) => {
     const { soorten: _, ...i } = lees(me), alles = lees(me);
-    return { ...i, stilNu: stilOp(alles, Date.now()), blocked: blocked(), vapid: vapidPublicKey(), onderdelen: ONDERDELEN,
+    return { ...i, stilNu: stilOp(alles, Date.now()), stilVast: stilVast(me), blocked: blocked(), vapid: vapidPublicKey(), onderdelen: ONDERDELEN,
       soorten: soorten().filter((s) => (!s.eigenaar || me === OWNER_ID) && (!s.deel || onderdeelAan(s.deel, me))).map((s) => ({ id: s.id, onderdeel: s.onderdeel, naam: s.naam, uitleg: s.uitleg, opties: s.opties ?? [], anders: !!alles.soorten[s.id], keuze: keuze(alles, s) })) };
   };
   app.get("/api/meldingen/instellingen", async (req) => overzicht(uid(req)));
@@ -72,7 +72,8 @@ export function meldingRoutes(app: FastifyInstance) {
   }, async (req) => {
     const me = uid(req), { soort: s, stil, ...rest } = req.body, i = lees(me);
     if (rest.tz !== undefined) checkZone(rest.tz);
-    Object.assign(i, rest); Object.assign(i.stil, stil);
+    if (stil && stilVast(me)) throw fout(403, "De stille uren zijn voor je vastgezet. Vraag het aan wie je cloud beheert.");
+    Object.assign(i, rest); if (stil) Object.assign(i.stil, stil, { eigen: true });
     if (s) {
       const { id, ...k } = s, d = van(me, id);
       for (const o of OPTIES) if (o in k && !d.opties?.includes(o)) throw fout(400, "Dat kan bij deze soort melding niet");
@@ -88,7 +89,7 @@ export function meldingRoutes(app: FastifyInstance) {
   app.post<{ Body: { id?: string } }>("/api/meldingen/standaard", { schema: { body: object({ id: string(60) }) } }, async (req) => {
     const me = uid(req), i = lees(me);
     if (req.body?.id) delete i.soorten[van(me, req.body.id).id];
-    bewaar(me, req.body?.id ? i : { ...structuredClone(STANDAARD), tz: i.tz });
+    bewaar(me, req.body?.id ? i : { ...structuredClone(STANDAARD), tz: i.tz }, { leeg: !req.body?.id });
     return overzicht(me);
   });
   app.post<{ Body: { id: string } }>("/api/meldingen/proef", { schema: { body: object({ id: string(60) }, ["id"]) } }, async (req) => {

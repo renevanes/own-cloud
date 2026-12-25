@@ -39,6 +39,7 @@ export const MENU = {
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   voorkeuren: { naam: "Instellingen", onder: "meer", uitleg: "Zoek je iets van Mail, Agenda of Foto's? Tik daar op het tandwiel.", regels: [
+    { sec: "inrichten", naam: "Werkomgeving", sub: "De belangrijkste keuzes op een rij", icoon: "taken" },
     { sec: "meldingen", naam: "Meldingen", sub: "Waarvan, waar en wanneer", icoon: "bel" },
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },

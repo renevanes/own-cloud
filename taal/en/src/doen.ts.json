@@ -14,5 +14,8 @@
  "{0} vraagt toegang als nabestaande": "{0} is asking for access as next of kin",
  "Ben je er nog? Zeg dat dan, anders gaat de toegang vanzelf open.": "Are you still here? Then say so, otherwise access opens by itself.",
  "Je bent gevraagd de cloud over te nemen": "You were asked to take over the cloud",
- "Bekijk wat dat betekent en zeg ja of nee.": "See what that means and say yes or no."
+ "Bekijk wat dat betekent en zeg ja of nee.": "See what that means and say yes or no.",
+ "Stel je werkomgeving in": "Set up your workspace",
+ "Nog één keuze, al ingevuld.": "One choice left, already filled in.",
+ "Nog {0} keuzes, al ingevuld.": "{0} choices left, already filled in."
 }

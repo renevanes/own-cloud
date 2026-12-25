@@ -96,8 +96,6 @@ export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: bool
 
 /** Voor een scherm dat zo heet als zijn onderdeel: bestaat het onderdeel, en staat het voor diegene uit? */
 export const staatUit = (id: string, userId?: number) => onderdelen.has(id) && !onderdeelAan(id, userId);
-/** Valt er iets te kiezen, en koos de eigenaar nog niet? */
-export const gebruikOpen = () => alleOnderdelen().some((o) => !o.pakket) && gebruik() === null;
 export const onderdelenAan = (userId?: number) => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId));
 /** De onderdelen met een eigen scherm die voor iemand aan staan: de webapp maakt er een knop van en laadt ze als je ze opent. */
 export const schermenVan = (userId: number) => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId)).map(({ id, naam, icoon }) => ({ id, naam, icoon: icoon ?? "pakket" }));

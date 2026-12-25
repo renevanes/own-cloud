@@ -48,6 +48,7 @@ import { pushRoutes } from "./push.js";
 import { meldingRoutes } from "./meldingen/routes.js";
 import { standRoutes } from "./stand.js";
 import { indelingRoutes } from "./indeling.js";
+import { inrichtenRoutes } from "./inrichten/index.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
@@ -254,6 +255,7 @@ export async function buildApp() {
   await app.register(async (s) => clusterRoutes(s));
   await app.register(async (s) => settingsRoutes(s));
   await app.register(async (s) => indelingRoutes(s));
+  await app.register(async (s) => inrichtenRoutes(s));
   await app.register(async (s) => importRoutes(s));
   await app.register(async (s) => timeMachineRoutes(s));
   await app.register(async (s) => gmailRoutes(s));
