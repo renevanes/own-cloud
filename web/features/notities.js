@@ -4,7 +4,7 @@ import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin, vandaag }) {
+export function createNotities({ api, esc, gezin, vandaag, samenvatten }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
@@ -45,6 +45,7 @@ export function createNotities({ api, esc, gezin, vandaag }) {
     tab.classList.toggle("reading", !!cur); $("#noteEditor").hidden = !cur; $("#noteNone").hidden = !!cur;
     if (!cur) return;
     titel.readOnly = tekst.readOnly = !!cur.weg || kijken();
+    $("#noteSum").hidden = !cur.id || !!cur.weg;
     $("#noteShare").hidden = !cur.id || !!cur.weg || !!cur.eigenaar;
     $("#notePin").hidden = !cur.id || !!cur.weg || !!cur.eigenaar; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
     lijstje.toon(cur, !cur.weg && !kijken(), opnieuw);
@@ -111,6 +112,7 @@ export function createNotities({ api, esc, gezin, vandaag }) {
 
   const act = (fn) => async () => { try { await save(); await fn(); load(); } catch (err) { say(err.message); } };
   $("#notePin").onclick = act(async () => { const r = await api(`/api/notities/${cur.id}`, { method: "PATCH", body: { vast: !cur.vast } }); cur.vast = r.vast; say(r.vast ? "Staat nu bovenaan" : ""); paint(); });
+  $("#noteSum").onclick = act(async () => { await save(); await samenvatten().vat("notities", cur.id); });
   $("#noteShare").onclick = act(async () => gezin().deel({ kind: "note", id: cur.id, naam: cur.titel || "Notitie zonder titel" }));
   $("#noteDelete").onclick = act(async () => {
     if (cur.eigenaar) {
@@ -142,4 +144,4 @@ export function createNotities({ api, esc, gezin, vandaag }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten }) };

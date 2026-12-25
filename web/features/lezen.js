@@ -15,7 +15,7 @@ function createLezen({ esc }) {
     kort(m, rondje, datum) {
       reader.classList.remove("meer");
       const aantal = m.thread.length > 1 ? `<span class="lees-aantal">${m.thread.length} berichten</span>` : "";
-      return `<button type="button" class="lees-kort" aria-expanded="false" title="Afzender en datum">${rondje}<b>${esc(m.from_name || m.from_addr)}</b>${aantal}<span>${esc(datum)}</span>${icoon("rechts", "klein")}</button>`;
+      return `<div class="lees-rij"><button type="button" class="lees-kort" aria-expanded="false" title="Afzender en datum">${rondje}<b>${esc(m.from_name || m.from_addr)}</b>${aantal}<span>${esc(datum)}</span>${icoon("rechts", "klein")}</button><button type="button" class="ghost icoonknop" data-samenvat aria-label="Samenvatten">${icoon("samenvatten")}</button></div>`;
     },
   };
 }

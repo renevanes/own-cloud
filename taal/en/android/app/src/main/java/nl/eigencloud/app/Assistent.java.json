@@ -9,5 +9,7 @@
  "Er staat geen taalmodel op deze telefoon.": "There is no language model on this phone.",
  "Er is nu te weinig vrij geheugen. Sluit andere apps of kies een kleiner model.": "There is not enough free memory right now. Close other apps or choose a smaller model.",
  "Deze vraag klopt niet.": "This question is not valid.",
- "Er ging iets mis.": "Something went wrong."
+ "Er ging iets mis.": "Something went wrong.",
+ "Er staat geen spraakmodel op deze telefoon.": "There is no speech model on this phone.",
+ "Er is nu te weinig vrij geheugen om je te verstaan. Sluit andere apps of typ je vraag.": "There is not enough free memory to understand you right now. Close other apps or type your question."
 }

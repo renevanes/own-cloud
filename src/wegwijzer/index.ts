@@ -31,7 +31,7 @@ export interface Wijzer {
   deel?: string;
 }
 interface Woorden { titel: Set<string>; plek: Set<string>; uitleg: Set<string> }
-export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; delen?: string[] }
+export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; delen?: string[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
   return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, delen: onderdelenAan(me), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };

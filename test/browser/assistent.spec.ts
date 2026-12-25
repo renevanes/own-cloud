@@ -89,7 +89,7 @@ test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe k
   await page.locator("[data-haal=cloud]").click(); await expect(page.locator("#aiGesprek")).not.toContainText("Nieuwer model"); await expect(page.locator("#aiForm")).toBeVisible();
   expect(puts).toEqual([{ model: "mini2" }]);
   await page.locator('#tab-assistent a[href="#instellingen/assistent"]').click(); await page.locator("details.fold summary", { hasText: "In je cloud" }).click();
-  await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
+  await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator("details.fold", { hasText: "In je cloud" }).first().locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
   // Stoppen met ophalen zet de assistent niet uit, maar gaat terug naar het oude model.
   await page.locator("[data-weg='cloud:mini2']").click(); await expect(page.locator(".ai-model").first()).toContainText(", in gebruik"); expect(puts.at(-1)).toEqual({ model: "mini" });
   // Er kan nog een verzoek onderweg zijn; dat mag de test niet laten vallen als hij al klaar is.

@@ -5,6 +5,7 @@
 import { nietErbij } from "./regels/kern.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
+import { heeftSamen } from "./samen/index.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
 import type { Bundle } from "./config.js";
@@ -94,7 +95,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       if (m) mandate = { method: String(m.method), label: mandateLabel(m), status: String(m.status) };
     } catch (e) { event(ctx.db, o.id, "billing-mandate-error", (e as Error).message); }
   }
-  const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
+  const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle','klus') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
   const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o));
   return {
@@ -119,6 +120,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     canResume: canResume(o),
     domainTransferable: transferable(o),
     herroepen: herroepView(ctx, o),
+    ...(heeftSamen(ctx, o.id) ? { samen: true } : {}),
     ...(verdeling ? { verdeling } : {}),
     ...(straks ? { nieuwePrijs: { value: straks.nieuw, vanaf: straks.ingang } } : {}),
   };
@@ -199,7 +201,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
 
 // ───────── Betalen in de checkout van Mollie ─────────
 
-function recordPayment(ctx: Ctx, o: OrderRow, p: any, kind: "mandate" | "settle", covers?: string[]) {
+export function recordPayment(ctx: Ctx, o: OrderRow, p: any, kind: "mandate" | "settle" | "klus", covers?: string[]) {
   ctx.db.prepare(`INSERT INTO payments (id, order_id, status, sequence_type, subscription_id, amount, updated_at, kind, description, created_at, covers)
     VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
     .run(p.id, o.id, p.status ?? "open", p.sequenceType ?? null, p.amount?.value ?? null, Date.now(), kind, p.description ?? null, Date.now(), covers ? JSON.stringify(covers) : null);
