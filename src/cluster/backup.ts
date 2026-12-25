@@ -14,7 +14,7 @@ import type { ObjectStore } from "./stores.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
-const pad = (n: number) => String(n).padStart(12, "0");
+export const pad = (n: number) => String(n).padStart(12, "0");
 
 /**
  * Indeling in de object-opslag (alles versleuteld met sleutels afgeleid van de hoofdsleutel):
@@ -58,10 +58,13 @@ export async function makeSnapshot(db: Database.Database, dbKey: Buffer, tmpDir 
   };
 }
 
-export async function listChain(store: ObjectStore) {
+/** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
+export async function listChain(store: ObjectStore, vanaf?: string) {
   const snapshots: SnapshotRef[] = [];
   const segments: SegmentRef[] = [];
-  for (const o of await store.list("db/")) {
+  const lijst = vanaf === undefined ? await store.list("db/")
+    : (await Promise.all(["db/snapshots/", "db/segments/"].map((map) => store.list(map, map + vanaf)))).flat();
+  for (const o of lijst) {
     let m = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/.exec(o.key);
     if (m) { snapshots.push({ key: o.key, seq: +m[1], term: +m[2], ts: +m[3] }); continue; }
     m = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/.exec(o.key);
@@ -92,7 +95,7 @@ export async function chainHealth(store: ObjectStore) {
   return { recoverable, advertised, gap: advertised > recoverable, lastSnapshotAt: Math.max(0, ...snapshots.map((s) => s.ts)), snapshots: snapshots.length, segments: segments.length };
 }
 
-async function readSegment(store: ObjectStore, dbKey: Buffer, ref: SegmentRef): Promise<Entry[]> {
+export async function readSegment(store: ObjectStore, dbKey: Buffer, ref: SegmentRef): Promise<Entry[]> {
   const buf = await store.getBuffer(ref.key);
   if (!buf || buf.length > 64 * 1024 ** 2) throw new Error(`Segment ${ref.key} ontbreekt of is te groot`);
   const entries = JSON.parse((await gunzip(await decryptBuffer(dbKey, buf), { maxOutputLength: 128 * 1024 ** 2 })).toString("utf8")) as Entry[];

@@ -1,14 +1,13 @@
 /** Profielen: de afweging zelf (zuiver), wanneer de cloud iets vanzelf doet, en het echte doorvoeren met lokale servers. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PROFIELEN, TREDEN, kenmerk, trede, weeg, type Kandidaat, type Plan, type Staat, type Voorkeur } from "../src/cluster/afweging.js";
 import { gevolgen, inHetKort } from "../src/cluster/gevolgen.js";
 import { vertaalBericht } from "../src/taal/berichten.js";
-import { api, killAll, startFirstNode, waitFor, servers } from "./helpers/cluster.js";
+import { api, killAll, startFirstNode, waitFor, zetWachtwoord, servers } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "profiel-"));
 const A: Record<string, [naam: string, oordeel: string, plekken: [string, string][]]> = {
@@ -193,7 +192,7 @@ test("doorvoeren: reserve erbij, weer weg na een geslaagde hersteltest, en terug
   const PW = "vier losse woorden achterelkaar";
   await waitFor("gestart", async () => (await api(url, "/api/health").catch(() => null))?.status, 60_000);
   const token: string = await waitFor("inloggen", async () => {
-    execFileSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", PW], { env: { ...process.env, DATA_DIR: path.join(h.first.dir, "data") }, stdio: "pipe" });
+    await zetWachtwoord(h, PW);
     return (await api(url, "/api/login", { method: "POST", body: { password: PW } })).json?.token;
   }, 60_000, 1000);
   const vraag = (method: string, p = "", body?: unknown) => api(url, pad + p, { method, body, token, timeout: 60_000 });

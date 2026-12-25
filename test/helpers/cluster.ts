@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -92,16 +92,19 @@ export async function api(url: string, p: string, opts: { method?: string; body?
 
 /**
  * Het wachtwoord zetten zoals een beheerder dat op de server doet. Op een drukke machine kan de leider net gewisseld zijn: dan weigert die
- * server (NOT_LEADER) en doet de server die nu leider is het. Elke andere fout telt gewoon.
+ * server (NOT_LEADER) en doet de server die nu leider is het. Zegt de opdracht dat het wachtwoord nog niet op een tweede plek staat
+ * (NIET_BEVESTIGD), dan geven we hem opnieuw, zoals een beheerder ook zou doen. Elke andere fout telt gewoon.
  */
 export async function zetWachtwoord(h: Harness, wachtwoord: string): Promise<void> {
-  const fout = await waitFor("wachtwoord zetten", () => {
+  const fout = await waitFor("wachtwoord zetten", async () => {
     for (const [id, map] of Object.entries(nodeDirs(h))) {
       // Een getuige houdt geen gegevens bij; daar hoort het wachtwoord niet.
       if (id !== "n-first" && readDb(map, (db) => db.prepare("SELECT kind FROM nodes WHERE id = ?").pluck().get(id)) !== "data") continue;
-      const r = spawnSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", wachtwoord], { cwd: root, env: { ...process.env, DATA_DIR: map }, encoding: "utf8" });
-      if (!r.status) return "goed";
-      if (!r.stderr.includes("NOT_LEADER")) return r.stderr || "setPassword stopte zonder uitleg";
+      // Niet synchroon: de opdracht wacht op de opslag, en een nagebootste opslag draait in dit proces.
+      const r = await new Promise<{ fout: Error | null; stderr: string }>((klaar) => execFile(process.execPath, ["--import", "tsx", "src/setPassword.ts", wachtwoord], { cwd: root, env: { ...process.env, DATA_DIR: map } }, (fout, _uit, stderr) => klaar({ fout, stderr })));
+      if (!r.fout) return "goed";
+      if (r.stderr.includes("NIET_BEVESTIGD")) console.log(`wachtwoord via ${id}: nog niet bevestigd, opnieuw`);
+      else if (!r.stderr.includes("NOT_LEADER")) return r.stderr || "setPassword stopte zonder uitleg";
     }
     return null;
   });

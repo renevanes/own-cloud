@@ -11,6 +11,7 @@ import {
   setLease, setTerm, termAt, trim, type Entry,
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
+import { SEGMENT_MAX, haalIn } from "./inhalen.js";
 import { makeSnapshot, listChain, prune, storedUpTo, uploadSegment } from "./backup.js";
 import { InArchief, makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
@@ -127,6 +128,7 @@ export class ClusterService {
     this.raft = new RaftNode(this.self, this.keys.cluster, path.join(this.dataDir, "cluster-state.json"), log, {
       leaderMembers: () => this.registryMembers(),
       onLeader: () => { this.leaderInit = false; },
+      voorSchrijven: (term) => this.inhalen(term),
       onFollower: () => { this.leaderInit = false; },
       onNeedsRestore: (reason) => this.requestRestore(reason),
       onAppended: (info) => this.onAppended(info),
@@ -482,6 +484,30 @@ export class ClusterService {
     }
   }
 
+  /** Wat het inhalen opleverde; komt in de gebeurtenissen zodra deze leider mag schrijven. */
+  private ingehaald: { aantal: number; gemist: string[] } | null = null;
+
+  /** Vóór de eerste schrijfactie als leider: bevestigde wijzigingen die alleen nog in de opslag staan alsnog overnemen (inhalen.ts). */
+  private async inhalen(term: number): Promise<boolean> {
+    // Eerste start of wekken: de database komt net uit de opslag. Een lege database handelt initLeadership af.
+    if (!this.db || !this.keys.db || this.cfg.bootstrapLeader || !lastSeq(this.db)) return true;
+    const mag = () => this.raft.role === "leader" && this.raft.term === term && !this.restoring;
+    const r = await haalIn(this.db, this.stores, this.keys.db, { maxMs: process.env.CLUSTER_FAST === "1" ? 4000 : 10_000, mag, onApplied: (e) => this.onEntryApplied(e) });
+    if (r.herstel) {
+      // Eén keer per stand: is die back-up niet te lezen, dan mag de server niet blijven herstarten.
+      const f = path.join(this.dataDir, "inhalen-geprobeerd");
+      if (!fs.existsSync(f) || fs.readFileSync(f, "utf8") !== r.herstel.sleutel) {
+        fs.writeFileSync(f, r.herstel.sleutel);
+        this.requestRestore(r.herstel.reden);
+        return false;
+      }
+      console.warn(`Herstel is al geprobeerd en hielp niet (${r.herstel.reden}); we gaan verder met wat er is`);
+    }
+    if (r.aantal) console.log(`♻️  ${this.self.id}: ${r.aantal} wijzigingen uit de opslag ingehaald (tot ${lastSeq(this.db)})`);
+    this.ingehaald = r;
+    return true;
+  }
+
   private async initLeadership() {
     const db = this.db!;
     const now = Date.now();
@@ -531,6 +557,9 @@ export class ClusterService {
     }
     this.leaderInit = true;
     { const me = this.db!.prepare("SELECT provider, region FROM nodes WHERE id = ?").get(this.self.id) as { provider: string; region: string | null } | undefined; this.event("leader", `${me ? place(me) : this.self.id} leidt nu het cluster`); }
+    if (this.ingehaald?.aantal) this.event("leader", `${this.ingehaald.aantal} wijzigingen stonden alleen nog in de opslag en zijn overgenomen`);
+    if (this.ingehaald?.gemist.length) this.event("leader", `Bij het overnemen gaf ${this.ingehaald.gemist.join(" en ")} geen antwoord; de laatste wijzigingen daar zijn niet nagekeken`, "warn");
+    this.ingehaald = null;
     // Hervat uploads vanaf wat de opslag al heeft (nooit voorbij onze eigen log: hogere seq's zijn van een afgezette leider).
     const mySeq = lastSeq(db);
     let anySnapshot = false;
@@ -571,7 +600,7 @@ export class ClusterService {
       if (upTo !== undefined && order.some((x) => (this.storeProgress.get(x.name) ?? 0) >= upTo)) break;
       if (upTo === undefined && this.paused(s.name)) continue;
       const from = this.storeProgress.get(s.name) ?? 0;
-      const entries = entriesAfter(db, from, 2000);
+      const entries = entriesAfter(db, from, SEGMENT_MAX);
       if (!entries.length && (from > 0 || !lastSeq(db))) continue;
       if (!from || entries[0].seq !== from + 1) {
         // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
@@ -902,6 +931,12 @@ export class ClusterService {
           if (typeof rel !== "string" || rel.length > 500 || path.isAbsolute(rel) || rel.includes("..") || !(await this.fetchBlob(rel))) return { ok: false };
         }
         return { ok: lastSeq(this.db) >= Number(m.seq) };
+      }
+      case "bevestig": {
+        // Van een opdracht op deze server zelf (bevestigen.ts). Staat er op die plek iets anders, dan is de wijziging bij een wissel vervallen.
+        if (!this.db || !Number.isSafeInteger(m.seq)) return { ok: false };
+        if (this.raft.isLeader() && termAt(this.db, Number(m.seq)) !== m.term) return { ok: false, kwijt: true };
+        return { ok: await this.waitDurable() };
       }
       case "clusterSummary": {
         if (!this.raft.isLeader() || !this.db) return { leader: false, leaderId: this.raft.leaderId };
