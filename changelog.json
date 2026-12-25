@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.156",
+    "date": "2026-12-25",
+    "changes": [
+      "Je cloud kan zijn adres bijhouden op een apart domein, zodat je eigen domeinnaam alleen hoeft door te verwijzen en verder blijft waar hij staat"
+    ]
+  },
+  {
     "version": "1.155",
     "date": "2026-12-25",
     "changes": [
