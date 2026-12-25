@@ -113,13 +113,14 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
     // Alleen opnieuw tekenen als er iets veranderde: anders stopt het afspelen.
     const oud = open; open = x; if (oud.stand === x.stand && oud.naam === x.naam && x.stand === "klaar" && b.vak.querySelector("[data-tekst]")) return;
     const klaar = x.stand === "klaar", tekst = () => open.zinnen.map((z) => z[1]).join("\n"), opnieuw = x.opname && x.stand !== "wacht";
-    b.teken(`${b.kop(esc(x.naam), klaar && x.zinnen.length && { doe: "kopieer", icoon: "kopieer", naam: "Tekst kopiëren" }, { doe: "meer", icoon: "puntjes", naam: "Meer" })}
+    b.teken(`${b.kop(esc(x.naam), klaar && x.zinnen.length && { doe: "samenvat", icoon: "samenvatten", naam: "Samenvatten" }, klaar && x.zinnen.length && { doe: "kopieer", icoon: "kopieer", naam: "Tekst kopiëren" }, { doe: "meer", icoon: "puntjes", naam: "Meer" })}
       <p class="muted">${esc([datumTijd(x.op), x.duur ? klok(x.duur) : ""].filter(Boolean).join(" · "))}</p>
       ${x.opname ? `<audio controls preload="metadata" src="${esc(x.opname)}"></audio>` : `<p class="muted">De opname staat niet meer in Bestanden.</p>`}
       ${klaar && x.zinnen.length ? `<ol class="us-tekst" data-tekst data-geen-icoon>${x.zinnen.map(([van, t], i) => `<li><button type="button" data-doe="spring" data-id="${i}"><time>${klok(van)}</time><span>${esc(t)}</span></button></li>`).join("")}</ol>`
         : `<section class="ps-kaart" data-tekst><p role="status">${klaar ? "Er is geen spraak gehoord. Luister of de stemmen te horen zijn, of kies een andere taal bij Instellingen." : status(x)}</p></section>`}
       ${opnieuw && !klaar ? `<div class="row-actions">${b.knop({ doe: "opnieuw", icoon: "herhaal", tekst: "Uitschrijven", vol: true, uit: st?.stand !== "klaar" })}</div>` : ""}`,
     {
+      samenvat: () => delen.samenvatten.vat("gesprek", open.id),
       kopieer: async () => melding((await kopieer(tekst())) ? "Tekst gekopieerd." : "Kopiëren lukte niet."),
       spring: (i) => { const a = b.vak.querySelector("audio"); if (a) { a.currentTime = open.zinnen[i][0] / 1000; a.play().catch(() => {}); } },
       opnieuw: () => herhaal(x), meer: () => meer(x, tekst, opnieuw && klaar),

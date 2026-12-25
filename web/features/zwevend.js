@@ -23,7 +23,7 @@ export function createZwevend({ assistent }) {
     if (!paneel.hidden) return;
     assistent.verplaats(vak); paneel.hidden = false;
     if (phoneScreen()) { achter.hidden = false; app.inert = true; history.pushState({ venster: "aiPaneel" }, ""); }
-    paneel.focus({ preventScroll: true }); assistent.toon();
+    paneel.focus({ preventScroll: true }); return assistent.toon();
   }
   function dicht() {
     if (paneel.hidden) return;

@@ -10,7 +10,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getSetting, setSetting } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
-import { list, object, string } from "../apiContract.js";
+import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { checkZone } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -19,6 +19,7 @@ import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
+import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
 const boolean = { type: "boolean" };
@@ -47,8 +48,9 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string };
-const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40) }, ["vraag"]);
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over };
+const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
+  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]) }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
 export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false) {
@@ -70,6 +72,10 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
   return { berichten, bronnen: g.bronnen, max: LENGTE[m.lengte], temp: g.bronnen.length ? 0.1 : 0.4 }; // bij vragen over je gegevens liever letterlijk dan mooi
 }
 
+/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk. `snel`: mag het model per keer wat meer lezen? */
+const klaarzetten = (req: FastifyRequest, b: Vraag, snel: boolean) => (b.over
+  ? samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) })
+  : opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req)));
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
 const bezig = new Set<number>();
 export function assistentRoutes(app: FastifyInstance) {
@@ -104,18 +110,18 @@ export function assistentRoutes(app: FastifyInstance) {
 
   spraakRoutes(app, wijzigbaar);
 
-  app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => opstellen(uid(req), req.body, 3600, undefined, taalVan(req), inApp(req)));
+  app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => klaarzetten(req, req.body, true));
 
   app.post<{ Body: Vraag }>("/api/assistent/antwoord", { schema: { body: vraagBody } }, async (req, reply) => {
     const me = uid(req), model = inGebruik();
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
     if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
-    const v = opstellen(me, req.body, model.kernen > 1 ? 3600 : 2400, undefined, taalVan(req), inApp(req)), stop = new AbortController();
+    const v = klaarzetten(req, req.body, model.kernen > 1), stop = new AbortController();
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
     const stuur = (o: object) => { if (!uit.destroyed) uit.push(`data: ${JSON.stringify(o)}\n\n`); };
     bezig.add(me);
-    stuur({ bronnen: v.bronnen, wachtend: wachtrij() });
+    stuur({ bronnen: v.bronnen, wachtend: wachtrij(), ...("delen" in v ? { delen: v.delen, ingekort: v.ingekort } : {}) });
     // Het lezen van een vraag kan even duren; een teken van leven houdt de verbinding open.
     const leeft = setInterval(() => { if (!uit.destroyed) uit.push(": ..\n\n"); }, 10_000);
     void antwoord(model, v.berichten, v, (t) => stuur({ t }), stop.signal)

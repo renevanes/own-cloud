@@ -66,9 +66,9 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   const opmaak = (t) => esc(t.trim()).replace(/^#+ +/gm, "").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^( *)[*-] +/gm, "$1• ");
   function beurt(b, i) {
     if (b.kaart) return `<div class="ai-ik">${esc(b.vraag)}</div>${kaart(b, i)}`;
-    const wacht = b === st.bezig && !b.antwoord ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
+    const wacht = b === st.bezig && (!b.antwoord || tussen(b)) ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
     const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(ICOON(r.soort))}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
-    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}</div>`;
+    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${b === st.bezig && tussen(b) ? "" : opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}</div>`;
   }
   const acties = (b, i) => `<div class="ai-acties">${praten.kanLezen() ? `<button type="button" class="ghost icoonknop" data-lees="${i}" aria-label="${praten.leest(b) ? "Stoppen met voorlezen" : "Voorlezen"}">${icoon(praten.leest(b) ? "stop" : "voorlezen")}</button>` : ""}<button type="button" class="ghost icoonknop" data-kopie="${i}" aria-label="Antwoord kopiëren">${icoon("kopieer")}</button><button type="button" class="ghost icoonknop" data-bewaar="${i}" aria-label="Bewaren als notitie">${icoon("notitie")}</button></div>`;
   function kaart(b, i) {
@@ -91,12 +91,25 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   function groei() {
     const el = gesprek.querySelector(".ai-hij:last-child .tekst"); if (!el || !st.bezig) return;
     const onder = gesprek.scrollHeight - gesprek.scrollTop - gesprek.clientHeight < 80;
-    el.innerHTML = st.bezig.antwoord ? opmaak(st.bezig.antwoord) : `<span class="muted">${st.bezig.stap}</span>`;
+    el.innerHTML = st.bezig.antwoord && !tussen(st.bezig) ? opmaak(st.bezig.antwoord) : `<span class="muted">${st.bezig.stap}</span>`;
     if (onder) gesprek.scrollTop = gesprek.scrollHeight;
   }
 
   // ───────── Een vraag stellen ─────────
   const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** Een samenvatting van één stuk. Is het te lang om in één keer te lezen, dan eerst per deel de hoofdpunten en daar één verhaal van. */
+  async function vatSamen(b, waar) {
+    const punten = [], stel = (extra) => (waar === "telefoon" ? opTelefoon : inCloud)(b, { vraag: b.vraag, tz: tz(), over: { ...b.over, ...extra } });
+    for (let d = 0; d < (b.delen ?? 1); d++) {
+      b.antwoord = ""; b.deel = d; await stel({ deel: d });
+      if (b.gestopt || b !== st.bezig || !(b.delen > 1)) return;
+      if (b.antwoord.trim()) punten.push(b.antwoord.trim().slice(0, 2000));
+    }
+    b.antwoord = ""; b.deel = null; b.stap = "Samenvatting maken…"; groei(); if (punten.length) await stel({ punten });
+    if (b.ingekort) b.let = "Dit is erg lang. De samenvatting gaat over het eerste deel.";
+  }
+  /** Een antwoord dat alleen een tussenstap is, komt niet op het scherm. */
+  const tussen = (b) => b.delen > 1 && b.deel != null;
   const eerder = (b) => st.beurten.slice(0, st.beurten.indexOf(b)).filter((x) => x.antwoord && !x.kaart).slice(-3).flatMap((x) => [{ rol: "ik", tekst: x.vraag }, { rol: "assistent", tekst: x.antwoord.slice(0, 4000) }]);
 
   async function inCloud(b, vraag) {
@@ -113,7 +126,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
       for (let i; (i = buf.indexOf("\n\n")) >= 0; buf = buf.slice(i + 2)) {
         if (!buf.startsWith("data: ")) continue;
         const o = JSON.parse(buf.slice(6, i));
-        if (o.bronnen) { b.bronnen = o.bronnen; b.stap = o.wachtend ? "Wacht op een andere vraag…" : "Aan het lezen…"; }
+        if (o.bronnen) { b.bronnen = o.bronnen; b.delen = o.delen; b.ingekort = o.ingekort; b.stap = tussen(b) ? `Deel ${b.deel + 1} van ${b.delen} lezen…` : o.wachtend ? "Wacht op een andere vraag…" : "Aan het lezen…"; }
         if (o.t) b.antwoord = (b.antwoord ?? "") + o.t;
         if (o.fout) throw new Error(o.fout);
         if (o.klaar) af = true;
@@ -127,14 +140,14 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     let v;
     try { v = await api("/api/assistent/vraag", { method: "POST", body: vraag }); }
     catch (e) {
-      if (e.status && e.status !== 503) throw e;
+      if ((e.status && e.status !== 503) || vraag.over) throw e;
       // Zonder verbinding kan hij nog wel praten en schrijven, alleen niet bij je gegevens.
       b.let = "Zonder verbinding met je cloud: dit antwoord gebruikt je gegevens niet.";
       v = { bronnen: [], max: 450, temp: 0.3, berichten: [{ role: "system", content: `Je bent de assistent van Eigen Cloud. Antwoord in het Nederlands, kort en duidelijk. Je kunt nu niet bij de agenda, mail of andere gegevens van de gebruiker; zeg dat als ernaar gevraagd wordt. Verzin niets. Vandaag is het ${new Date().toLocaleDateString("nl-NL", { dateStyle: "full" })}.` },
         ...vraag.gesprek.map((g) => ({ role: g.rol === "ik" ? "user" : "assistant", content: g.tekst.slice(0, 1200) })), { role: "user", content: vraag.vraag }] };
     }
     if (b !== st.bezig) return;
-    b.bronnen = v.bronnen; b.stap = "Aan het lezen…"; groei();
+    b.bronnen = v.bronnen; b.delen = v.delen; b.ingekort = v.ingekort; b.stap = tussen(b) ? `Deel ${b.deel + 1} van ${b.delen} lezen…` : "Aan het lezen…"; groei();
     const nr = ++st.nr;
     await new Promise((klaar, mis) => {
       const luister = (e) => {
@@ -153,9 +166,10 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     const waar = plek(); if (!waar) return;
     st.bezig = b; b.stap = "Even zoeken…"; teken();
     try {
-      await (waar === "telefoon" ? opTelefoon : inCloud)(b, { vraag: b.vraag, tz: tz(), gesprek: eerder(b) });
+      if (b.over) await vatSamen(b, waar); else await (waar === "telefoon" ? opTelefoon : inCloud)(b, { vraag: b.vraag, tz: tz(), gesprek: eerder(b) });
+      if (tussen(b)) b.antwoord = ""; // onderweg gestopt: hoofdpunten van een deel zijn nog geen samenvatting
       if (!b.antwoord && !b.gestopt) b.fout = "Er kwam geen antwoord. Probeer het anders te vragen.";
-    } catch (e) { if (!b.gestopt) b.fout = e.message; }
+    } catch (e) { if (tussen(b)) b.antwoord = ""; if (!b.gestopt) b.fout = e.message; }
     if (st.bezig === b) st.bezig = null;
     if (b.gestopt) b.let = "Gestopt.";
     teken();
@@ -283,6 +297,8 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     /** Wat er eerst moet gebeuren als een antwoord je naar een ander scherm brengt. */
     bijVerlaten(f) { verlaat = f; },
     async toon() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
+    /** Met één tik een mail, notitie of gesprek laten samenvatten (samenvatten.js). */
+    samenvat(over, tekst) { if (!plek()) return; if (st.bezig) stop(); const b = { vraag: tekst, over }; st.beurten.push(b); beantwoord(b); },
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
   };
 }
