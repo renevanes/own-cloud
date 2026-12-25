@@ -6,6 +6,9 @@ ZINNEN = ["Goedemorgen, u spreekt met de garage in Utrecht. Uw auto is klaar en 
           "Wij zijn open tot zes uur. De rekening is honderd vijftig euro, inclusief de nieuwe remblokken.",
           "Prima, dan kom ik rond half zes langs. Kan ik bij jullie ook pinnen?",
           "Natuurlijk. Vergeet uw kenteken niet door te geven aan de balie. Tot straks en een fijne dag."]
+# Zo kort als je ze tegen de assistent zegt; elk in een eigen bestand.
+VRAGEN = ["Hoe laat is het?", "Wat staat er morgen op het programma?", "Wat is de code van de wifi in het vakantiehuis?", "Zet morgen om drie uur de tandarts in mijn agenda.",
+          "Heeft de garage al gemaild over de rekening van mijn auto, en wat moet ik betalen?", "Noteer dat de sleutel bij de buren ligt."]
 
 def haal(url, doel):
     for keer in range(4):
@@ -26,11 +29,15 @@ STEMMEN = ["pim", "ronnie"]  # twee mensen, om en om
 for stem in STEMMEN:
     url = f"https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/nl/nl_NL/{stem}/medium/nl_NL-{stem}-medium.onnx"
     haal(url, f"proef/{stem}.onnx"); haal(url + ".json", f"proef/{stem}.onnx.json")
+def zeg(i, z): subprocess.run([sys.executable, "-m", "piper", "-m", f"proef/{STEMMEN[i % 2]}.onnx", "-f", "proef/zin.wav"], input=z.encode(), check=True)
+def naar16k(van, naar): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", van, "-ar", "16000", "-ac", "1", naar], check=True)
 geluid = b""
 for i, z in enumerate(ZINNEN):
-    subprocess.run([sys.executable, "-m", "piper", "-m", f"proef/{STEMMEN[i % 2]}.onnx", "-f", "proef/zin.wav"], input=z.encode(), check=True)
+    zeg(i, z)
     with wave.open("proef/zin.wav") as w: geluid += w.readframes(w.getnframes()) + bytes(w.getframerate())
     hz = w.getframerate()
 with wave.open("proef/ruw.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(hz); w.writeframes(geluid)
-subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "proef/ruw.wav", "-ar", "16000", "-ac", "1", "proef/gesprek.wav"], check=True)
+naar16k("proef/ruw.wav", "proef/gesprek.wav")
+for i, z in enumerate(VRAGEN): zeg(i, z); naar16k("proef/zin.wav", f"proef/vraag{i}.wav")
+json.dump(VRAGEN, open("proef/vragen.json", "w"))
 json.dump(ZINNEN, open("proef/zinnen.json", "w"))

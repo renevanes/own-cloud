@@ -81,7 +81,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging true
-            keepDebugSymbols += "**/libllm.so"
+            keepDebugSymbols += ["**/libllm.so", "**/libwhisper.so"]
         }
     }
 
@@ -113,6 +113,8 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
     from("../../motor/modellen.json")
     from("../../kern/ai-modellen.json")
     from("../../motor/licenties") { into "licenties" }
+    // Welke spraakmodellen hij kan ophalen om je te verstaan (spraak/LEESMIJ.md).
+    from("../../spraak/modellen.json") { rename { "spraakmodellen.json" } }
     from("src/main/www")
 }
 // Dezelfde schermen in de andere talen (taal/LEESMIJ.md). Dit is een Node-script: draai eerst `npm ci` in de hoofdmap.
@@ -130,5 +132,9 @@ def copyMotor = tasks.register("copyMotor", Sync) {
     from("../../motor/jni") { into "main" }
     ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libllm.so" } } }
     from("../../motor/linux-x64/llm") { into "debug/x86_64"; rename { "libllm.so" } }
+    // Het spraakprogramma (spraak/) op dezelfde manier.
+    from("../../spraak/whisper-arm64") { into "main/arm64-v8a"; rename { "libwhisper.so" } }
+    ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libwhisper.so" } } }
+    from("../../spraak/whisper-x64") { into "debug/x86_64"; rename { "libwhisper.so" } }
 }
 preBuild.dependsOn copyWeb, taalWeb, copyMotor

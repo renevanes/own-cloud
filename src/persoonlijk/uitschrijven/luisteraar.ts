@@ -28,6 +28,14 @@ export function opschonen(ruw: Zin[]): Zin[] {
   return uit;
 }
 
+/** De kop van een wav-bestand: 16.000 metingen per seconde, 16 bits, mono. */
+export function wavKop(bytes: number) {
+  const b = Buffer.alloc(44), hz = 16_000;
+  b.write("RIFF", 0); b.writeUInt32LE(36 + bytes, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(hz, 24); b.writeUInt32LE(hz * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(bytes, 40);
+  return b;
+}
+
 let proces: ChildProcess | null = null;
 export function stopLuisteren() { proces?.kill("SIGKILL"); }
 
@@ -51,4 +59,33 @@ export async function schrijfUit(o: { wav: string; model: string; taal: string; 
     const j = JSON.parse(fs.readFileSync(`${basis}.json`, "utf8")) as { transcription: { offsets: { from: number }; text: string }[] };
     return opschonen(j.transcription.map((s) => [s.offsets.from, s.text]));
   } finally { clearTimeout(klok); if (proces === p) proces = null; fs.rmSync(`${basis}.json`, { force: true }); }
+}
+
+/**
+ * Hoeveel van zijn venster van 30 seconden het model bekijkt (1500 = alles). Een ingesproken vraag duurt een paar seconden; de rest is
+ * stilte die wel rekentijd kost. Met ruimte over, want te krap laat het model woorden verzinnen (gemeten met Uitschrijf-proef).
+ * Het kleinste model krijgt altijd alles: dat verstaat met een deel 29% van de woorden verkeerd in plaats van 9%, en is al snel genoeg.
+ */
+const KLEIN = 100e6;
+export const venster = (seconden: number, modelGrootte: number) => (seconden > 20 || modelGrootte < KLEIN ? 0 : Math.max(512, Math.ceil(seconden * 50) + 256));
+
+/**
+ * Eén ingesproken vraag naar tekst, voor de assistent. Er komt niets op schijf: het geluid gaat erin via stdin en de tekst komt terug
+ * via stdout (met `-otxt`: bij geluid uit stdin zwijgt whisper-cli anders). `pcm` is kaal geluid: 16.000 metingen per seconde, mono, 16 bits.
+ */
+export async function verstaVraag(o: { pcm: Buffer; model: string; taal: string; signaal?: AbortSignal; kernen?: number; venster?: number }): Promise<string> {
+  const seconden = o.pcm.length / 32_000, kernen = o.kernen ?? Math.max(1, Math.min(8, os.availableParallelism() - 1)), ac = o.venster ?? venster(seconden, fs.statSync(o.model).size);
+  const p = spawn(programma(), ["-m", o.model, "-f", "-", "-l", o.taal, "-t", String(kernen), "-mc", "0", "-np", "-nt", "-otxt", ...(ac ? ["-ac", String(ac)] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" }, signal: o.signaal, killSignal: "SIGKILL" });
+  if (p.pid) {
+    try { os.setPriority(p.pid, 5); } catch { /* mag niet: dan zonder */ }
+    try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
+  }
+  let uit = ""; p.stdout!.setEncoding("utf8").on("data", (s: string) => { if (uit.length < 50_000) uit += s; });
+  p.stdin!.on("error", () => { /* het programma stopte al: de uitkomst zegt genoeg */ }); p.stdin!.write(wavKop(o.pcm.length)); p.stdin!.end(o.pcm);
+  const klok = setTimeout(() => p.kill("SIGKILL"), 120_000 + seconden * 5000);
+  try {
+    const code = await new Promise<number | null>((klaar, fout) => { p.on("error", fout); p.on("close", klaar); });
+    if (code !== 0) throw mis("Het verstaan lukte niet. Probeer het opnieuw.", 500);
+    return opschonen(uit.split("\n").map((t, i) => [i, t])).map((z) => z[1]).join(" ");
+  } finally { clearTimeout(klok); }
 }

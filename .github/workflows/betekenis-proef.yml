@@ -1,0 +1,45 @@
+# Meet notities zoeken op betekenis (src/betekenis) met het echte model: kwaliteit in het Nederlands, snelheid en geheugen op een
+# kleine server. Alleen als het rekenwerk of het model wijzigt, en met de hand.
+name: Betekenis-proef
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths: [src/betekenis/rekenen.ts, src/betekenis/stukjes.ts, motor/tekstzoeken.json, scripts/betekenis-proef.*, .github/workflows/betekenis-proef.yml]
+permissions:
+  contents: read
+concurrency:
+  group: betekenis-proef-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proef:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Model ophalen en controleren
+        run: |
+          python3 -I - <<'P'
+          import hashlib, json, os, urllib.request
+          m = json.load(open("motor/tekstzoeken.json")); os.makedirs("proef", exist_ok=True)
+          for naam, b in m["bestanden"].items():
+              d = urllib.request.urlopen(f"https://huggingface.co/{m['repo']}/resolve/{m['commit']}/{b['pad']}", timeout=600).read()
+              assert len(d) == b["grootte"] and hashlib.sha256(d).hexdigest() == b["sha256"], naam
+              open(f"proef/{naam}", "wb").write(d)
+          P
+      - name: Woordstukjes vergelijken met de officiële bibliotheek
+        run: |
+          pip install -q sentencepiece
+          npx tsx scripts/betekenis-proef.ts proef woorden > proef/onze.json
+          python3 - <<'P'
+          import json, sentencepiece
+          s = sentencepiece.SentencePieceProcessor(model_file="proef/woorden")
+          rijen = json.load(open("proef/onze.json")); echt = lambda z: [i + 1 if i else 3 for i in s.encode(z)]
+          fout = [(r["zin"], r["ids"], echt(r["zin"])) for r in rijen if echt(r["zin"]) != r["ids"]]
+          print(len(rijen), "zinnen,", len(fout), "anders", fout); raise SystemExit(bool(fout))
+          P
+      - name: Kwaliteit en snelheid op een server met 1 kern en weinig geheugen
+        if: success() || failure()
+        run: docker run --rm --cpus=1 --memory=600m --memory-swap=600m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/betekenis-proef.ts proef
