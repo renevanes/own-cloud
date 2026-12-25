@@ -9,10 +9,12 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { blocked, checkZone, fail, formatDay, nextDue, parseDay, today } from "./store.js";
 
 export const HERHAAL_FEATURE = "notitie-herhaal-v1";
+FEATURES.push(HERHAAL_FEATURE); // hier en niet in de lijst zelf: daar botst elke nieuwe regel met die van een ander
 const ELKE = ["", "dag", "werkdag", "week", "maand"] as const;
 type Elke = (typeof ELKE)[number];
 const kanNiet = () => blocked() ?? (runtime.featureMissing(HERHAAL_FEATURE) ? "Je servers worden nog bijgewerkt. Lijstjes die vanzelf weer opengaan kunnen daarna." : null);
