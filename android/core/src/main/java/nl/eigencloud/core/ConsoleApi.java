@@ -256,7 +256,7 @@ public final class ConsoleApi {
                 "quick", con == null ? null : con.get("quick"),
                 "dienst", Json.map(con, "dienst") == null ? null : Json.obj("url", Json.path(con, "dienst", "url"), "invite", Json.path(con, "dienst", "invite"),
                         "email", Json.str(con, "dienst", "email"), "loggedIn", Json.str(con, "dienst", "token") != null,
-                        "orderId", Json.str(con, "dienst", "orderId"), "bundle", Json.path(con, "dienst", "bundle"), "applied", Json.truthy(Json.path(con, "dienst", "applied"))),
+                        "orderId", Json.str(con, "dienst", "orderId"), "bundle", Json.path(con, "dienst", "bundle"), "applied", Json.truthy(Json.path(con, "dienst", "applied")), "alleenHulp", Hulp.heeftHulp(c)),
                 "maxUsers", con == null || con.get("maxUsers") == null ? (Object) 0L : con.get("maxUsers"),
                 "overstap", Json.map(con, "overstap") == null ? null : Json.obj("naar", Json.path(con, "overstap", "naar"), "stap", Json.path(con, "overstap", "stap")),
                 "alleenDienst", Json.truthy(Json.path(con, "alleenDienst")),
@@ -735,6 +735,18 @@ public final class ConsoleApi {
                 return ok(Extras.dienstSamen(base, c, null));
             case "POST /api/dienst/samen":
                 return ok(Extras.dienstSamen(base, c, b == null ? Json.obj() : b));
+            case "GET /api/dienst/hulp": {
+                Map<String, Object> r = Hulp.stand(base, c);
+                if (Json.truthy(r.get("gewijzigd"))) save();
+                return ok(Json.obj("status", r.get("status")));
+            }
+            case "POST /api/dienst/hulp": {
+                Map<String, Object> r = Hulp.bestellen(base, c, b);
+                save();
+                return ok(r);
+            }
+            case "POST /api/dienst/opslag":
+                return ok(Extras.dienstOpslag(base, c, jsNumber(b.get("gb"))));
             case "POST /api/dienst/users": {
                 Map<String, Object> r = Extras.dienstSetUsers(base, c, jsNumber(b.get("count")));
                 save();

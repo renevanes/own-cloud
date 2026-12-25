@@ -237,7 +237,7 @@ export async function prepareStore(cfg: StoreConfig): Promise<StepResult[]> {
 }
 
 /** Stuurt gewijzigde beheerinstellingen naar het draaiende cluster (ondertekend). */
-type ConsolePart = { budget?: number | null; catalog?: Parameters<typeof serverPrices>[0]; mailRelay?: string; spfExtra?: string; alertEmail?: string; extraDns?: unknown[]; maxUsers?: number; dienst?: { url?: string; orderId?: string; applied?: boolean };
+type ConsolePart = { budget?: number | null; catalog?: Parameters<typeof serverPrices>[0]; mailRelay?: string; spfExtra?: string; alertEmail?: string; extraDns?: unknown[]; maxUsers?: number; dienst?: { url?: string; orderId?: string; applied?: boolean; hulp?: string };
   aanbieder?: { url?: string; removed?: boolean; dnsRemove?: string[]; server?: { ipv4?: string; ipv6?: string } | null; adressen?: { host?: string }; dns?: { zone: string } } };
 
 /**
@@ -286,7 +286,9 @@ export function consoleSettings(c: ClusterConfig & { console?: ConsolePart }, de
   settings.max_users = String(con.maxUsers ?? 0);
   const token = c.dns.find((d) => d.type === "desec" && d.name === "dienst")?.token;
   const url = (con.dienst?.url || defaultDienst).replace(/\/$/, "");
-  settings.dienst_report = con.dienst?.orderId && con.dienst.applied && token && url ? JSON.stringify({ url, orderId: con.dienst.orderId, token }) : "";
+  // Alleen hulp van een aanbieder (src/console/hulp.ts): wel melden of het goed gaat, verder blijft het je eigen cloud.
+  settings.dienst_report = con.dienst?.orderId && con.dienst.hulp && url ? JSON.stringify({ url, orderId: con.dienst.orderId, token: con.dienst.hulp, alleenHulp: true })
+    : con.dienst?.orderId && con.dienst.applied && token && url ? JSON.stringify({ url, orderId: con.dienst.orderId, token }) : "";
   // Kosten en budget (zie costs.ts): budget per maand ("" = geen) en de maandprijzen van de formaten uit de catalogus.
   // Oudere servers bewaren onbekende instellingen alleen en doen er niets mee.
   const budget = parseBudget(con.budget);

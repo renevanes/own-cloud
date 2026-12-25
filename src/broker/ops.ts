@@ -1,4 +1,5 @@
 /** Beheerhandelingen: opzeggen (klant), opschorten, hervatten, opnieuw proberen en opruimen (CLI). */
+import { isApart, nietApart } from "./apart/index.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event } from "./db.js";
 import { type Ctx, bundleOf, setStep, getSteps, withLock, paidThrough, todayNl } from "./context.js";
 import { newApiKey, saveKit, provisionOrder, writeSecrets, isCentral, readSecrets } from "./provision.js";
@@ -24,9 +25,10 @@ export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?:
     ctx.db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ?, ends_at = ? WHERE id = ?").run(Date.now(), endsAt, o.id);
     event(ctx.db, o.id, "cancelled", { endsAt });
     if (o.paid_at && !opts.herroepen) {
-      await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd",
-        `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${endsAt}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst`);
-      await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}. Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`);
+      await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd", isApart(o)
+        ? `Hallo,\n\nJe abonnement voor hulp bij ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Tot ${endsAt} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.\n\nGroet,\nEigen Cloud Dienst`
+        : `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${endsAt}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst`);
+      await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}.${isApart(o) ? "" : ` Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`}`);
     }
     return { endsAt };
   });
@@ -58,6 +60,7 @@ export async function powerOffServer(ctx: Ctx, s: Pick<ProjectServer, "provider"
 
 /** Sleutel intrekken en servers uitzetten. Gegevens blijven staan. */
 export async function suspendOrder(ctx: Ctx, orderId: string) {
+  nietApart(getOrder(ctx.db, orderId)!);
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
     const st = orderState(o);
@@ -124,6 +127,7 @@ export async function retryOrder(ctx: Ctx, orderId: string) {
  * een overzicht van wat er zou gebeuren. Servers, volumes en buckets: zie BROKER.md (handmatig).
  */
 export async function cleanupOrder(ctx: Ctx, orderId: string, sure: boolean) {
+  nietApart(getOrder(ctx.db, orderId)!);
   const o = getOrder(ctx.db, orderId)!;
   if (o.status !== "cancelled") throw new Error(`Alleen een opgezegde bestelling kan worden opgeruimd (deze staat op '${o.status}')`);
   const st = orderState(o);

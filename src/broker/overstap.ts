@@ -6,6 +6,7 @@
  * aanbieder komen als wij de zone weghalen (dns-vrijgeven). De nieuwe aanbieder wacht daarop (WaitError in de
  * stap dns-zone). Gaat het overstappen mis, dan zet dns-terug alles weer bij ons.
  */
+import { nietApart } from "./apart/index.js";
 import { ApiError } from "./apis.js";
 import { getOrder, orderState, patchState, event } from "./db.js";
 import { type Ctx, withLock } from "./context.js";
@@ -29,6 +30,7 @@ async function opDomainId(ctx: Ctx, orderId: string): Promise<number | string | 
  * met de nieuwe sleutels van de nieuwe aanbieder bereikbaar blijft. Nog eens aanroepen kan (verandert dan niets).
  */
 export async function dnsRelease(ctx: Ctx, orderId: string, body: { overstap?: unknown }) {
+  nietApart(getOrder(ctx.db, orderId)!);
   return withLock(`dns:${orderId}`, async () => {
     const o = getOrder(ctx.db, orderId)!;
     if (o.domain_mode === "sub") {
@@ -70,6 +72,7 @@ export async function dnsRelease(ctx: Ctx, orderId: string, body: { overstap?: u
  * aanbieder hem heeft vrijgegeven), met de records die wij erin zetten (DKIM, acme), en DNSSEC weer aan.
  */
 export async function dnsBack(ctx: Ctx, orderId: string, body: { transferCode?: unknown }) {
+  nietApart(getOrder(ctx.db, orderId)!);
   return withLock(`dns:${orderId}`, async () => {
     const o = getOrder(ctx.db, orderId)!;
     if (!LIVE.includes(o.status)) throw new UserError(409, "Dit abonnement loopt niet (meer)");

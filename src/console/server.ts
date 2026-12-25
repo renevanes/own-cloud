@@ -30,6 +30,7 @@ import { makeStore, S3Store, type StoreConfig } from "../cluster/stores.js";
 import { restoreFromAny, restoreFromStore } from "../cluster/backup.js";
 import { rpc } from "../cluster/transport.js";
 import * as extras from "./extras.js";
+import { heeftHulp, hulpBestellen, hulpStand } from "./hulp.js";
 import * as aanbieder from "./aanbieder.js";
 import * as overstap from "./overstap.js";
 import * as nodig from "./benodigdheden.js";
@@ -123,7 +124,7 @@ function sanitized(c: AdminConfig) {
     domainMode: c.console.domainMode ?? "own",
     desec: c.console.desec ? { email: c.console.desec.email, at: c.console.desec.at } : null,
     quick: c.console.quick ?? null,
-    dienst: c.console.dienst ? { url: c.console.dienst.url ?? null, invite: c.console.dienst.invite ?? null, email: c.console.dienst.email ?? null, loggedIn: !!c.console.dienst.token, orderId: c.console.dienst.orderId ?? null, bundle: c.console.dienst.bundle ?? null, applied: !!c.console.dienst.applied } : null,
+    dienst: c.console.dienst ? { url: c.console.dienst.url ?? null, invite: c.console.dienst.invite ?? null, email: c.console.dienst.email ?? null, loggedIn: !!c.console.dienst.token, orderId: c.console.dienst.orderId ?? null, bundle: c.console.dienst.bundle ?? null, applied: !!c.console.dienst.applied, alleenHulp: heeftHulp(c) } : null,
     maxUsers: c.console.maxUsers ?? 0,
     overstap: c.console.overstap ? { naar: c.console.overstap.naar, stap: c.console.overstap.stap } : null,
     alleenDienst: !!c.console.alleenDienst,
@@ -851,6 +852,15 @@ export async function buildConsole() {
     });
     s.post<{ Body: Record<string, unknown> }>("/api/dienst/samen", async (req, reply) => {
       try { return await extras.dienstSamen(cfg(), req.body ?? {}); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
+    s.get("/api/dienst/hulp", async (_req, reply) => {
+      try { const r = await hulpStand(cfg()); if (r.gewijzigd) save(); return { status: r.status }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
+    s.post<{ Body: { acceptTerms?: boolean } }>("/api/dienst/hulp", async (req, reply) => {
+      try { const r = await hulpBestellen(cfg(), req.body ?? {}); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
+    s.post<{ Body: { gb?: number } }>("/api/dienst/opslag", async (req, reply) => {
+      try { return await extras.dienstOpslag(cfg(), Number(req.body?.gb)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });
     s.post<{ Body: { count?: number } }>("/api/dienst/users", async (req, reply) => {
       try { const r = await extras.dienstSetUsers(cfg(), Number(req.body?.count ?? 0)); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }

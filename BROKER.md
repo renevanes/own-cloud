@@ -1029,6 +1029,22 @@ pakket krijgt meteen `users` = inbegrepen + extra. Let op: daarmee gaat de klant
 intussen hebt veranderd. Bij bundel wisselen gaan de extra gebruikers mee (tegen de prijs van de nieuwe bundel; heeft die
 bundel geen prijs per extra gebruiker, dan vervallen ze). De cloud moet de limiet zelf afdwingen met `kit.users`.
 
+### Extra opslag en ruimte per klant
+
+Staat uit tot je het aanzet bij Aanbod (`src/broker/ruimte`). Een klant koopt dan bij in stappen van 100 GB. Zonder eigen prijs betaalt hij
+de geschatte kosten met btw: opslag per GB, keer het aantal kopieën. Wie al kocht houdt zijn prijs, ook als hij daarna van bundel wisselt;
+de jaarlijkse herziening telt de extra opslag mee. Minder nemen kan alleen als het gebruikte erin past. Op de pagina van een klant geef je
+opslag of gebruikers zonder kosten; dat verandert zijn bedrag niet, ook niet bij een herziening. Bij 90% en bij vol krijgt de klant één
+bericht. Er wordt nooit iets geblokkeerd, gewist of vanzelf bijgekocht.
+
+### Alleen hulp
+
+Voor wie zijn servers, opslag en adres op eigen naam heeft en die zelf betaalt (`src/broker/apart`). Staat uit tot je het aanzet bij Aanbod,
+met een vast bedrag per maand (vooraf ingevuld: 7,50 met btw, een eigen aanname). De klant bestelt het in de beheerapp van zijn cloud
+(`src/console/hulp.ts`, `web-console/hulp.js`). De Dienst maakt niets aan en krijgt geen sleutel: alleen een code waarmee de cloud zijn
+gezondheid meldt. Met die code kom je niet bij DNS of iets anders. Regels van de aanbieder, een ander pakket, opschorten en opruimen gelden
+hier niet, updates volgt de cloud zoals elke eigen cloud, en na opzeggen blijft alles draaien. Bestellen valt onder hetzelfde slot als de bundels.
+
 ### Gezondheid van clouds
 
 Een cloud meldt zich (bijvoorbeeld elke 5 minuten) met het DNS-token uit zijn pakket, net als bij de DNS-proxy:

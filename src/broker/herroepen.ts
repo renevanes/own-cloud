@@ -8,6 +8,7 @@
  * De openbare pagina kan ook iemand anders invullen die het adres en de domeinnaam kent; die legt het vast en bevestigt
  * het aan het mailadres van de klant, en een medewerker voert het uit in het beheer.
  */
+import { isApart } from "./apart/index.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type Db, type OrderRow, type PaymentRow, type CustomerRow, getCustomer, getOrder, event } from "./db.js";
@@ -86,10 +87,10 @@ async function bevestig(ctx: Ctx, id: string) {
   const o = getOrder(ctx.db, r.order_id)!, cust = getCustomer(ctx.db, r.customer_id)!, b = getBrand(ctx);
   const contact = b.contact.email ?? ctx.cfg.adminEmail;
   const vervolg = r.via === "app"
-    ? "We stoppen je abonnement en je cloud, en betalen alles terug wat je hebt betaald. Daarvan krijg je nog een mail."
+    ? isApart(o) ? "We stoppen je abonnement en betalen alles terug wat je hebt betaald. Je cloud blijft draaien. Daarvan krijg je nog een mail." : "We stoppen je abonnement en je cloud, en betalen alles terug wat je hebt betaald. Daarvan krijg je nog een mail."
     : "We verwerken dit zo snel mogelijk. Je krijgt dan nog een mail. Was je op tijd, dan heb je je geld uiterlijk 14 dagen na vandaag terug.";
   const ok = await mailKlant(ctx.mail, cust, "Je hebt de overeenkomst ontbonden: ontvangstbevestiging",
-    (vast) => `Hallo,\n\nWe hebben je verklaring ontvangen dat je de overeenkomst voor je Eigen Cloud ontbindt (herroept).\n\nOntvangen op: ${dateNl(todayNl(new Date(r.received_at)))} om ${tijdNl(r.received_at)} uur (Nederlandse tijd)\nNaam: ${vast(r.naam)}\nAdres van je cloud: ${vast(o.domain)}\nBestelling: ${vast(o.id)}\nKenmerk: ${vast(kenmerk(r))}\n\n${vervolg}\n\nWil je iets uit je cloud bewaren? Haal het er dan nu uit.\n\nHeb je dit niet zelf gedaan? Laat het ons dan meteen weten${contact ? ` via ${contact}` : ""}.\n\nBewaar deze mail als bewijs.\n\nGroet,\n${vast(b.name)}`);
+    (vast) => `Hallo,\n\nWe hebben je verklaring ontvangen dat je de overeenkomst voor je Eigen Cloud ontbindt (herroept).\n\nOntvangen op: ${dateNl(todayNl(new Date(r.received_at)))} om ${tijdNl(r.received_at)} uur (Nederlandse tijd)\nNaam: ${vast(r.naam)}\nAdres van je cloud: ${vast(o.domain)}\nBestelling: ${vast(o.id)}\nKenmerk: ${vast(kenmerk(r))}\n\n${vervolg}\n\n${isApart(o) ? "" : "Wil je iets uit je cloud bewaren? Haal het er dan nu uit.\n\n"}Heb je dit niet zelf gedaan? Laat het ons dan meteen weten${contact ? ` via ${contact}` : ""}.\n\nBewaar deze mail als bewijs.\n\nGroet,\n${vast(b.name)}`);
   if (ok) ctx.db.prepare("UPDATE herroepingen SET ack_at = ? WHERE id = ?").run(Date.now(), id);
 }
 
@@ -114,9 +115,9 @@ async function voerUit(ctx: Ctx, id: string) {
     event(ctx.db, o.id, "herroepen-verwerkt", { id, refunded: bedrag });
     const domein = o.domain_mode === "register" || o.domain_mode === "transfer";
     await mailKlant(ctx.mail, cust, "Je abonnement is gestopt",
-      (vast) => `Hallo,\n\nJe overeenkomst voor ${vast(o.domain)} is ontbonden en je abonnement is gestopt. Er wordt niets meer afgeschreven.\n\n${cents > 0 ? `We hebben ${euro(bedrag)} teruggestuurd, op dezelfde manier als je hebt betaald. Dat staat meestal binnen een paar werkdagen op je rekening.` : "Je had nog niets betaald, dus er is niets om terug te betalen."}\n\nWe bewaren je gegevens nog 30 dagen, zodat je ze kunt meenemen.${domein ? " Je domeinnaam blijft van jou: vraag in de app een verhuiscode aan." : ""}\n\nKenmerk: ${vast(kenmerk(r))}\n\nGroet,\n${vast(getBrand(ctx).name)}`);
+      (vast) => `Hallo,\n\nJe overeenkomst voor ${vast(o.domain)} is ontbonden en je abonnement is gestopt. Er wordt niets meer afgeschreven.\n\n${cents > 0 ? `We hebben ${euro(bedrag)} teruggestuurd, op dezelfde manier als je hebt betaald. Dat staat meestal binnen een paar werkdagen op je rekening.` : "Je had nog niets betaald, dus er is niets om terug te betalen."}\n\n${isApart(o) ? "Je cloud blijft gewoon draaien: de servers staan op jouw naam." : "We bewaren je gegevens nog 30 dagen, zodat je ze kunt meenemen."}${domein ? " Je domeinnaam blijft van jou: vraag in de app een verhuiscode aan." : ""}\n\nKenmerk: ${vast(kenmerk(r))}\n\nGroet,\n${vast(getBrand(ctx).name)}`);
     await trySend(ctx.mail, ctx.cfg.adminEmail, `Herroepen: ${o.domain}`,
-      `Bestelling ${o.id} (${cust.email}) is ontbonden binnen de bedenktijd en ${euro(bedrag)} is terugbetaald. Opruimen na 30 dagen: npm run dienst:cli -- opruimen ${o.id} --zeker`);
+      `Bestelling ${o.id} (${cust.email}) is ontbonden binnen de bedenktijd en ${euro(bedrag)} is terugbetaald.${isApart(o) ? "" : ` Opruimen na 30 dagen: npm run dienst:cli -- opruimen ${o.id} --zeker`}`);
   });
 }
 

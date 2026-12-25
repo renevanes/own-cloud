@@ -205,7 +205,7 @@ export async function dienstFinishLogin(email: string, code: string, base?: stri
 export async function dienstOrderKit(token: string, base?: string) {
   const me = await dienst("/v1/me", { token, base });
   const orders = ((me.orders ?? []) as { id: string; status: string; bundle: string; createdAt?: number }[])
-    .filter((o) => ["ready", "payment_problem", "cancelled"].includes(o.status))
+    .filter((o) => ["ready", "payment_problem", "cancelled"].includes(o.status) && o.bundle !== "alleen-hulp")
     .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   if (!orders.length) throw new Error("Bij dit e-mailadres hoort geen actief abonnement");
   const o = orders[0];
@@ -518,7 +518,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, alleenHulp: info?.alleenHulp ?? null };
 }
 
 export async function dienstInvite(base: string, code: string) {
@@ -568,6 +568,12 @@ export const dienstAnnouncements = (c: AdminConfig) => dienst("/v1/announcements
 export function dienstSamen(c: AdminConfig, body?: Record<string, unknown>) {
   const o = order(c);
   return dienst(`/v1/orders/${o.id}/samen`, { token: o.token, base: o.base, ...(body ? { body } : {}) });
+}
+
+/** Opslag bijkopen of minderen; `gb` is het totaal erbij. */
+export function dienstOpslag(c: AdminConfig, gb: number) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/opslag`, { token: o.token, base: o.base, body: { gb } });
 }
 
 /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */

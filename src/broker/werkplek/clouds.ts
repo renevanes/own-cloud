@@ -2,6 +2,7 @@
  * Alle klantclouds op één scherm: per dag bijhouden hoe het ging, klantgroepen, notities, en per cloud waarom hij aandacht
  * vraagt. Alleen techniek en abonnement; van wat iemand in zijn cloud doet, weet de Dienst niets.
  */
+import { metRuimte } from "../ruimte/index.js";
 import crypto from "node:crypto";
 import { type OrderRow, getCustomer, getOrder } from "../db.js";
 import { type Ctx, bundleOf, todayNl } from "../context.js";
@@ -136,7 +137,7 @@ export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: s
   let nieuwste: string | null = null;
   for (const o of rows) { const v = health.get(o.id)?.version; if (v && compareVersions(v, v) === 0 && (!nieuwste || (compareVersions(v, nieuwste) ?? 0) > 0)) nieuwste = v; }
   const clouds = getoond.map((o) => {
-    const h = health.get(o.id), b = bundleOf(ctx, o.bundle), rijen = dagen(ctx, o.id, 30, now);
+    const h = health.get(o.id), b = metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), rijen = dagen(ctx, o.id, 30, now);
     const limiet = (b?.includes.storageGb ?? 0) * 1e9;
     const opslagPct = h?.storage_used_bytes != null && limiet ? Math.round((h.storage_used_bytes / limiet) * 100) : null;
     const { gezondPct, stilleDagen } = verloop(rijen, now);

@@ -8,6 +8,7 @@
  * Er kiezen er drie: de aanbieder (pakket), de eigenaar (bestaat het in deze cloud, en ook voor de anderen) en jijzelf. Een
  * onderdeel met een `pakket` staat bij Uitbreidingen (./uitbreidingen.ts); de rest bij Soort gebruik.
  */
+import { huurt } from "../cluster/huurt.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object } from "../apiContract.js";
@@ -56,7 +57,7 @@ export const alleOnderdelen = () => [...onderdelen.values()];
 export const zetPakket = (p: Record<string, unknown>) => setSetting(PAKKET, JSON.stringify(Object.fromEntries(Object.entries(p).filter(([id, aan]) => /^[a-z][a-z-]{1,39}$/.test(id) && aan === false).slice(0, 100))));
 
 /** Huurt de eigenaar deze cloud bij een aanbieder? */
-const klant = () => !!getSetting("dienst_report");
+const klant = () => huurt(getSetting("dienst_report"));
 export const toontProef = () => { const s = getSetting("onderdelen_proef"); return s ? s === "1" : !klant(); };
 /** Is dit onderdeel er in deze cloud te kiezen? */
 export const teKiezen = (o: Onderdeel) => inPakket(o.id) && !(o.label === "prive" && klant()) && !(o.label === "proef" && !toontProef());
