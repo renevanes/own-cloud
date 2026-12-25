@@ -10,6 +10,8 @@ import { meld } from "./meldingen/index.js";
 import { uitTeam } from "./taken/team.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { taalVoor } from "./taal/gebruiker.js";
+import { deelMetGroep, delingId, delingVan, delingenVan, groepVanRij, stopDeling, uitGroep, werkBij } from "./groepen/delen.js";
+import { groep, groepenVan, isGroepslid, ledenVan } from "./groepen/index.js";
 
 export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook";
 const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken" } as const;
@@ -51,7 +53,7 @@ export const lijstLeden = (lijst: number | null) => (lijst === null ? [] : db.pr
 /** Het delen stopt omdat het ding zelf verdwijnt. */
 export function stopDelen(kind: SharedKind, id: number) {
   for (const s of db.prepare("SELECT kind, resource_id, member_id FROM resource_shares WHERE kind=? AND resource_id=?").all(kind, id) as Deling[]) if (kind === "tasklist") uitTeam(id, s.member_id);
-  db.prepare("DELETE FROM resource_shares WHERE kind=? AND resource_id=?").run(kind, id);
+  for (const tabel of ["resource_shares", "groep_delingen"]) db.prepare(`DELETE FROM ${tabel} WHERE kind=? AND resource_id=?`).run(kind, id);
 }
 /** Drie keer dezelfde gebruiker: van jezelf, in een album van jezelf, of in een album dat met je gedeeld is. */
 export const photoAccessSql = (alias: string) => `(${alias}.user_id=? OR (${alias}.deleted_at IS NULL AND EXISTS (
@@ -63,22 +65,25 @@ export function accessiblePhoto(id: unknown, userId: number) {
 
 type Deling = { kind: string; resource_id: number; member_id: number };
 /** Delen stopt voor iemand. Album: de foto's die diegene er zelf in zette, gaan er weer uit (ze blijven in zijn eigen foto's). Takenlijst: hij doet er geen taken meer. */
-function doetNietMeerMee(share: Deling) {
+export function doetNietMeerMee(share: Deling) {
   if (share.kind === "tasklist") uitTeam(share.resource_id, share.member_id);
   if (share.kind === "album") db.prepare("DELETE FROM album_photos WHERE album_id=? AND photo_id IN (SELECT id FROM photos WHERE user_id=?)").run(share.resource_id, share.member_id);
 }
 
-/** Eén keer delen stoppen, met alles wat daarbij hoort. Geeft terug wat het was. */
-export function stopEen(id: string) {
+/** Eén keer delen stoppen, met één persoon of met een hele groep, en alles wat daarbij hoort. Geeft terug wat het was. */
+export function stopEen(id: string): { kind: string; owner_id: number } | undefined {
+  const deling = delingVan(id);
+  if (deling) { stopDeling(deling); return deling; }
+  if (uitGroep(id)) return undefined; // één lid eruit halen gaat via de groep
   const row = db.prepare("SELECT * FROM resource_shares WHERE id=?").get(id) as { id: string; kind: string; resource_id: number; owner_id: number; member_id: number } | undefined;
-  if (row) db.transaction(() => { doetNietMeerMee(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); })();
+  if (row) db.transaction(() => { doetNietMeerMee(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); werkBij(row.kind, row.resource_id); })();
   return row;
 }
 
-/** Voor de lijsten met agenda's en albums: van wie iets is, en of de eigenaar het met iemand deelt. */
+/** Voor de lijsten met agenda's en albums: van wie iets is, en of de eigenaar het met iemand deelt. Zonder shareId kun je er niet zelf mee stoppen: het komt uit een groep. */
 export function withSharing<T extends { id: number; ownerId: number }>(kind: SharedKind, rows: T[], userId: number) {
   const shared = new Set(db.prepare("SELECT DISTINCT resource_id FROM resource_shares WHERE kind=? AND owner_id=? AND status!='declined'").pluck().all(kind, userId) as number[]);
-  const mine = new Map((db.prepare("SELECT resource_id, id FROM resource_shares WHERE kind=? AND member_id=? AND status='accepted'").all(kind, userId) as { resource_id: number; id: string }[]).map((r) => [r.resource_id, r.id]));
+  const mine = new Map((db.prepare("SELECT resource_id, id FROM resource_shares WHERE kind=? AND member_id=? AND status='accepted'").all(kind, userId) as { resource_id: number; id: string }[]).map((r) => [r.resource_id, uitGroep(r.id) ? null : r.id]));
   return rows.map((r) => ({ ...r, shared: r.ownerId === userId && shared.has(r.id), ownerName: r.ownerId === userId ? null : getUser(r.ownerId)?.name ?? "Onbekend", shareId: r.ownerId === userId ? null : mine.get(r.id) ?? null }));
 }
 
@@ -94,11 +99,19 @@ const naamVan = (kind: SharedKind, id: number) => naam(kind, id) ?? "";
 export function sharingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Met wie je kunt delen: iedereen met een actief account in deze cloud, behalve jijzelf. */
-  app.get("/api/sharing/people", async (req) => listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })));
-  app.get("/api/sharing", async (req) => db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(uid(req), uid(req)).map((s: any) => ({
-    ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name,
-    name: naam(s.kind, s.resource_id) ?? "Verwijderd",
-  })));
+  app.get("/api/sharing/people", async (req) => [
+    ...listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })),
+    ...groepenVan(uid(req)).map((g) => ({ id: g.id, name: g.naam, address: `groep:${g.id}`, groep: true })),
+  ]);
+  /** Wat je met een groep deelt is één regel, niet één per lid. Bij wat je uit een groep krijgt, staat in `groep` welke. */
+  app.get("/api/sharing", async (req) => {
+    const me = uid(req), rijen = (db.prepare("SELECT * FROM resource_shares WHERE owner_id=? OR member_id=? ORDER BY created DESC").all(me, me) as any[]).filter((s) => s.member_id === me || !uitGroep(s.id));
+    const groepen = delingenVan({ owner: me }).map((d) => ({ ...d, id: delingId(d), member_id: d.groep_id, status: "accepted" }));
+    return [...groepen, ...rijen].map((s: any) => ({
+      ...s, owner: getUser(s.owner_id)?.name, member: getUser(s.member_id)?.name, ...(s.member_id === me && uitGroep(s.id) ? { groep: groepVanRij(s.id) } : {}),
+      name: naam(s.kind, s.resource_id) ?? "Verwijderd",
+    }));
+  });
   app.post<{ Body: { kind: SharedKind; resourceId: number; member: string; role: "read" | "write" } }>("/api/sharing", {
     schema: { body: object({ kind: { enum: Object.keys(TABLE) }, resourceId: integer(1), member: string(320), role: { enum: ["read", "write"] } }, ["kind", "resourceId", "member", "role"]) },
   }, async (req, reply) => {
@@ -106,9 +119,18 @@ export function sharingRoutes(app: FastifyInstance) {
     if (resourceOwner(b.kind, b.resourceId) !== owner) return reply.code(403).send({ error: "Alleen de eigenaar kan dit delen" });
     const nodig = NODIG[b.kind];
     if (nodig && runtime.featureMissing(nodig.functie)) return reply.code(503).header("Retry-After", "30").send({ error: nodig.nog });
+    if (uitGroep(b.member)) {
+      const g = groep(Number(b.member.slice(6)));
+      if (!g || !isGroepslid(g.id, owner)) return reply.code(400).send({ error: "Kies een groep waar je zelf in zit" });
+      const al = delingVan(delingId({ groep_id: g.id, kind: b.kind, resource_id: b.resourceId }));
+      const id = deelMetGroep({ groep_id: g.id, kind: b.kind, resource_id: b.resourceId, owner_id: owner, role: b.role });
+      if (!al) for (const l of ledenVan(g.id)) if (l.id !== owner) meld(l.id, "delen.uitnodiging", { titel: vertaalBericht(taalVoor(l.id), `${getUser(owner)?.name ?? "Iemand"} deelt ${WAT[b.kind]} met de groep ${g.naam}`), vertaald: true, tekst: naamVan(b.kind, b.resourceId), link: "instellingen/delen" });
+      return { ok: true, id };
+    }
     const member = findLogin(b.member);
     if (!member || member.id === owner || member.status !== "active") return reply.code(400).send({ error: "Kies een actieve andere gebruiker van deze cloud" });
     const previous = db.prepare("SELECT id FROM resource_shares WHERE kind=? AND resource_id=? AND member_id=?").get(b.kind, b.resourceId, member.id) as { id: string } | undefined;
+    if (previous && uitGroep(previous.id)) return reply.code(409).send({ error: `${member.name} kan hier al bij via de groep ${groepVanRij(previous.id)}` });
     const id = previous?.id ?? crypto.randomUUID();
     db.prepare("INSERT INTO resource_shares VALUES (?,?,?,?,?,?,'invited',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET role=excluded.role,status='invited'")
       .run(id, b.kind, b.resourceId, owner, member.id, b.role, Date.now());
@@ -126,7 +148,9 @@ export function sharingRoutes(app: FastifyInstance) {
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {
-    if (!db.prepare("SELECT 1 FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").get(req.params.id, uid(req), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
+    const deling = delingVan(req.params.id);
+    if (!deling && uitGroep(req.params.id)) return reply.code(409).send({ error: "Dit komt uit een groep. Een beheerder van de groep kan je eruit halen." });
+    if (deling ? deling.owner_id !== uid(req) || deling.owner_id === deling.groep_id : !db.prepare("SELECT 1 FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").get(req.params.id, uid(req), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
     stopEen(req.params.id);
     return { ok: true };
   });

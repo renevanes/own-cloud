@@ -90,7 +90,7 @@ test("migratie: alles van de bestaande cloud is van de eigenaar; oude sessie, wa
   // Oude sessie (token zonder gebruiker) = eigenaar
   const me = await call(owner, "GET", "/api/me");
   assert.equal(me.statusCode, 200);
-  assert.deepEqual(me.json().user, { id: 1, name: "Rene", address: "rene@vanes.test", owner: true, costs: true, logboek: true, gebruik: null, onderdelen: [], uitbreidingen: [], uitbreidbaar: true, klant: false, sessionGeneration: 0, cloudInstance: me.json().user.cloudInstance });
+  assert.deepEqual(me.json().user, { id: 1, name: "Rene", address: "rene@vanes.test", owner: true, costs: true, logboek: true, gebruik: null, onderdelen: [], uitbreidingen: [], uitbreidbaar: true, groepen: [], klant: false, sessionGeneration: 0, cloudInstance: me.json().user.cloudInstance });
   assert.match(me.json().user.cloudInstance, /^[0-9a-f]{32}$/);
   assert.equal((await call(owner, "GET", "/api/mail/messages?folder=inbox")).json()[0].subject, "Geheim van de eigenaar");
   // Inloggen met alleen het wachtwoord, zoals voorheen
@@ -163,7 +163,7 @@ test("inloggen per gebruiker: met naam, adres of deel vóór de @", async () => 
   assert.equal((await login("rene@vanes.test", OWNER_PW)).statusCode, 200);
   assert.equal((await login("niemand", "anna-wachtwoord-1")).statusCode, 401);
   const me = (await call(as(tokens.anna), "GET", "/api/me")).json();
-  assert.deepEqual(me.user, { id: ids.anna, name: "Anna", address: "anna@vanes.test", owner: false, costs: false, logboek: false, gebruik: null, onderdelen: [], uitbreidingen: [], uitbreidbaar: false, klant: false, eigenaar: { naam: "Rene", adres: "rene@vanes.test" }, sessionGeneration: 0, cloudInstance: me.user.cloudInstance });
+  assert.deepEqual(me.user, { id: ids.anna, name: "Anna", address: "anna@vanes.test", owner: false, costs: false, logboek: false, gebruik: null, onderdelen: [], uitbreidingen: [], uitbreidbaar: false, groepen: [], klant: false, eigenaar: { naam: "Rene", adres: "rene@vanes.test" }, sessionGeneration: 0, cloudInstance: me.user.cloudInstance });
   assert.equal(me.mailFrom, "anna@vanes.test");
 });
 

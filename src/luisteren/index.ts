@@ -1,9 +1,13 @@
 import type { FastifyInstance } from "fastify";
+import { FEATURES } from "../cluster/updates.js";
 import { ereaderRoutes } from "./ereader.js";
 import { nieuwsRonde, nieuwsRoutes } from "./nieuws.js";
 import { podcastRonde, podcastRoutes } from "./podcasts.js";
 import { radioRoutes } from "./radio.js";
 import { spotifyRonde, spotifyRoutes, spotifyTerug } from "./spotify.js";
+
+/** Zo weten andere servers dat deze de onderdelen kent (cluster/updates.ts). */
+FEATURES.push("podcasts-v1", "radio-v1", "nieuws-v1", "ereader-v1", "spotify-v1");
 
 /** Sluit het pakket Luisteren en lezen aan op de server: de routes, en de rondes die bijhouden wat er nieuw is. */
 export async function luisteren(app: FastifyInstance) {

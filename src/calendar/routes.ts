@@ -9,7 +9,7 @@ import { exportIcs, importIcs } from "./ics.js";
 import { cancelGuests } from "./gasten.js";
 import { verwijderDeel } from "./reeks.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
-import { calendarAccessSql, resourceAccess, resourceOwner, withSharing } from "../sharing.js";
+import { calendarAccessSql, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 
 interface EventInput {
@@ -77,7 +77,7 @@ export function calendarRoutes(app: FastifyInstance) {
       if (count <= 1 && resourceAccess("calendar", req.params.id, me, true)) return reply.code(400).send({ error: "De laatste agenda kan niet worden verwijderd." });
       stoptVolgen(req.params.id);
       db.prepare("DELETE FROM calendars WHERE id = ? AND user_id = ?").run(req.params.id, me);
-      db.prepare("DELETE FROM resource_shares WHERE kind='calendar' AND resource_id=?").run(req.params.id);
+      stopDelen("calendar", Number(req.params.id));
       return { ok: true };
     });
 
