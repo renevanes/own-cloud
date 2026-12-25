@@ -9,7 +9,9 @@ import { etenRoutes } from "./eten.js";
 import { klusjesOp, klusRoutes, saldoVan } from "./klusjes.js";
 import { feesten, weekVan } from "./week.js";
 import { keukenPagina, keukenRoutes } from "./keuken.js";
+import { overzichtRoutes } from "./overzicht.js";
 import { briefjes, prikbordRoutes } from "./prikbord.js";
+import "./zoeken.js";
 
 export async function gezinRoutes(app: FastifyInstance) {
   await app.register(async (s) => {
@@ -27,6 +29,6 @@ export async function gezinRoutes(app: FastifyInstance) {
     /** Alleen nog de week, bij het bladeren. */
     s.get<{ Querystring: { van: string } }>("/api/gezin/week", { schema: { querystring: object({ van: DAG_PATROON, gezin: string(20) }, ["van"]) } }, async (req) => weekVan(thuis(req), req.query.van));
   });
-  for (const r of [boodschapRoutes, etenRoutes, klusRoutes, prikbordRoutes, kindRoutes, keukenRoutes]) await app.register(async (s) => r(s));
+  for (const r of [boodschapRoutes, etenRoutes, klusRoutes, prikbordRoutes, kindRoutes, overzichtRoutes, keukenRoutes]) await app.register(async (s) => r(s));
   await app.register(keukenPagina);
 }

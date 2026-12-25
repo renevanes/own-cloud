@@ -73,17 +73,20 @@ public final class Bewaarplek extends DocumentsProvider {
     public boolean onCreate() { return true; }
 
     private BewaarplekLijst lijst() throws FileNotFoundException {
-        if (!BewaarplekWerk.aan(getContext())) throw new FileNotFoundException(Taal.t(getContext(), "Zet Eigen Cloud als bewaarplek eerst aan in de app"));
-        return BewaarplekLijst.van(getContext());
+        if (!BewaarplekWerk.aan(hier())) throw new FileNotFoundException(Taal.t(hier(), "Zet Eigen Cloud als bewaarplek eerst aan in de app"));
+        return BewaarplekLijst.van(hier());
     }
+
+    /** De cloud waar deze bewaarplek bij hoort, ook als je een andere open hebt. */
+    private Context hier() { return BewaarplekWerk.plek(getContext()); }
 
     @Override
     public Cursor queryRoots(String[] projection) {
         MatrixCursor k = new MatrixCursor(projection != null ? projection : ROOT);
         k.setNotificationUri(getContext().getContentResolver(), DocumentsContract.buildRootsUri(AUTORITEIT));
-        if (!BewaarplekWerk.aan(getContext())) return k;
+        if (!BewaarplekWerk.aan(hier())) return k;
         k.newRow().add(Root.COLUMN_ROOT_ID, BASIS).add(Root.COLUMN_DOCUMENT_ID, MAP).add(Root.COLUMN_TITLE, "Eigen Cloud")
-                .add(Root.COLUMN_SUMMARY, Taal.t(getContext(), "Back-ups van andere apps")).add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+                .add(Root.COLUMN_SUMMARY, Taal.t(hier(), "Back-ups van andere apps")).add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
                 .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD).add(Root.COLUMN_MIME_TYPES, "*/*");
         return k;
     }
@@ -113,13 +116,13 @@ public final class Bewaarplek extends DocumentsProvider {
     private BewaarplekLijst.Doc doc(String id) throws FileNotFoundException {
         BewaarplekLijst.Doc d = null;
         try { if (id.startsWith(BESTAND)) d = lijst().doc(Long.parseLong(id.substring(2))); } catch (NumberFormatException e) { /* bestaat niet */ }
-        if (d == null) throw new FileNotFoundException(Taal.t(getContext(), "Dit bestand bestaat niet meer"));
+        if (d == null) throw new FileNotFoundException(Taal.t(hier(), "Dit bestand bestaat niet meer"));
         return d;
     }
 
     private String map(String id) throws FileNotFoundException {
         String pad = id.startsWith(MAP) ? id.substring(2) : null;
-        if (pad == null || !lijst().mapBestaat(pad)) throw new FileNotFoundException(Taal.t(getContext(), "Deze map bestaat niet meer"));
+        if (pad == null || !lijst().mapBestaat(pad)) throw new FileNotFoundException(Taal.t(hier(), "Deze map bestaat niet meer"));
         return pad;
     }
 
@@ -133,7 +136,7 @@ public final class Bewaarplek extends DocumentsProvider {
 
     @Override
     public Cursor queryChildDocuments(String id, String[] projection, String volgorde) throws FileNotFoundException {
-        Context c = getContext();
+        Context c = hier();
         String pad = map(id);
         BewaarplekLijst l = lijst();
         for (BewaarplekLijst.Doc d : l.in(pad)) wacht(d.id, 1500); // net dichtgedaan: de grootte klopt dan meteen
@@ -169,9 +172,9 @@ public final class Bewaarplek extends DocumentsProvider {
         String in = map(ouder), n = BewaarplekRegels.naam(naam);
         int diep = BewaarplekRegels.diepte(in);
         boolean dir = Document.MIME_TYPE_DIR.equals(mime);
-        if (diep == 0 || diep >= BewaarplekRegels.DIEP - (dir ? 2 : 1)) throw new FileNotFoundException(Taal.t(getContext(), "Hier kan niets bij"));
+        if (diep == 0 || diep >= BewaarplekRegels.DIEP - (dir ? 2 : 1)) throw new FileNotFoundException(Taal.t(hier(), "Hier kan niets bij"));
         String id = dir ? MAP + lijst().maakMap(in, n) : BESTAND + lijst().maak(in, n);
-        veranderd(getContext(), in);
+        veranderd(hier(), in);
         return id;
     }
 
@@ -182,7 +185,7 @@ public final class Bewaarplek extends DocumentsProvider {
         BewaarplekLijst.Doc d = doc(id);
         wacht(d.id, 10_000);
         // Een app hernoemt pas als hij klaar is met schrijven. Kwam er niets aan (deze app werd net bijgewerkt), dan moet hij dat weten.
-        if (doc(id).stand == BewaarplekLijst.LEEG) throw new FileNotFoundException(Taal.t(getContext(), "Het bewaren werd onderbroken. Probeer het nog eens."));
+        if (doc(id).stand == BewaarplekLijst.LEEG) throw new FileNotFoundException(Taal.t(hier(), "Het bewaren werd onderbroken. Probeer het nog eens."));
         lijst().verplaats(d.id, d.map, n);
         gewijzigd(d.map);
         return null; // zelfde nummer
@@ -191,7 +194,7 @@ public final class Bewaarplek extends DocumentsProvider {
     @Override
     public String moveDocument(String id, String van, String naar) throws FileNotFoundException {
         String doel = map(naar);
-        if (doel.isEmpty()) throw new FileNotFoundException(Taal.t(getContext(), "Hier kan niets bij"));
+        if (doel.isEmpty()) throw new FileNotFoundException(Taal.t(hier(), "Hier kan niets bij"));
         if (id.startsWith(MAP)) return verzetMap(map(id), doel, BewaarplekRegels.laatste(id.substring(2)));
         BewaarplekLijst.Doc d = doc(id);
         wacht(d.id, 10_000);
@@ -202,7 +205,7 @@ public final class Bewaarplek extends DocumentsProvider {
     }
 
     private String verzetMap(String pad, String in, String naam) throws FileNotFoundException {
-        if (BewaarplekRegels.diepte(pad) < 2 || in.equals(pad) || BewaarplekRegels.onder(pad, in)) throw new FileNotFoundException(Taal.t(getContext(), "Deze map kan niet verplaatst worden"));
+        if (BewaarplekRegels.diepte(pad) < 2 || in.equals(pad) || BewaarplekRegels.onder(pad, in)) throw new FileNotFoundException(Taal.t(hier(), "Deze map kan niet verplaatst worden"));
         String nieuw = lijst().verplaatsMap(pad, in, naam);
         gewijzigd(BewaarplekRegels.ouder(pad));
         gewijzigd(in);
@@ -215,7 +218,7 @@ public final class Bewaarplek extends DocumentsProvider {
         if (id.startsWith(MAP)) {
             String pad = map(id);
             in = BewaarplekRegels.ouder(pad);
-            if (in.isEmpty()) throw new FileNotFoundException(Taal.t(getContext(), "Een hele telefoon wis je in de app van Eigen Cloud"));
+            if (in.isEmpty()) throw new FileNotFoundException(Taal.t(hier(), "Een hele telefoon wis je in de app van Eigen Cloud"));
             lijst().verwijderMap(pad);
         } else {
             BewaarplekLijst.Doc d = doc(id);
@@ -227,8 +230,8 @@ public final class Bewaarplek extends DocumentsProvider {
     }
 
     private void gewijzigd(String map) {
-        veranderd(getContext(), map);
-        BewaarplekWerk.plan(getContext());
+        veranderd(hier(), map);
+        BewaarplekWerk.plan(hier());
     }
 
     /** Sluiten hoort Android ons net iets later dan de app zelf. Wie meteen daarna kijkt of leest, krijgt zo toch het nieuwe. */
@@ -254,13 +257,13 @@ public final class Bewaarplek extends DocumentsProvider {
         // Schrijven gaat naar een klad. Pas als de app netjes klaar is, komt dat in de plaats van wat er stond.
         String naam = "klad-" + UUID.randomUUID();
         File klad = l.bestand(naam);
-        if (klad.getParentFile().getUsableSpace() < RUIMTE) throw new FileNotFoundException(Taal.t(getContext(), "Je telefoon heeft te weinig ruimte vrij"));
+        if (klad.getParentFile().getUsableSpace() < RUIMTE) throw new FileNotFoundException(Taal.t(hier(), "Je telefoon heeft te weinig ruimte vrij"));
         synchronized (BEZIG) { BEZIG.merge(d.id, 1, Integer::sum); KLAD.add(naam); }
         try {
             if ((mode.startsWith("rw") || mode.contains("a")) && !mode.contains("t") && d.stand != BewaarplekLijst.LEEG) kopieer(inhoud(l, d, stop), klad);
             return ParcelFileDescriptor.open(klad, ParcelFileDescriptor.parseMode(mode) | ParcelFileDescriptor.MODE_CREATE, sluiter(), fout -> {
                 try {
-                    if (fout == null && BewaarplekWerk.aan(getContext())) l.geschreven(d.id, klad); else klad.delete();
+                    if (fout == null && BewaarplekWerk.aan(hier())) l.geschreven(d.id, klad); else klad.delete();
                 } catch (RuntimeException e) {
                     klad.delete();
                 } finally { klaar(d.id, naam); }
@@ -293,11 +296,11 @@ public final class Bewaarplek extends DocumentsProvider {
         if (d.stand == BewaarplekLijst.WACHT && l.bestand(d.cloud).exists()) return l.bestand(d.cloud);
         try {
             if (d.stand == BewaarplekLijst.LEEG) {
-                File leeg = new File(BewaarplekWerk.tussen(getContext()), "leeg");
+                File leeg = new File(BewaarplekWerk.tussen(hier()), "leeg");
                 new FileOutputStream(leeg).close();
                 return leeg;
             }
-            return BewaarplekWerk.haal(getContext(), d, () -> stop != null && stop.isCanceled());
+            return BewaarplekWerk.haal(hier(), d, () -> stop != null && stop.isCanceled());
         } catch (IOException e) {
             if (stop != null && stop.isCanceled()) throw new OperationCanceledException();
             throw nietGevonden(e);

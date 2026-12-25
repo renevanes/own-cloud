@@ -2,7 +2,8 @@
  * Verlof en ziekte. Verlof vraag je aan; ziek meld je. Collega's zien alleen dát iemand er niet is. Of het om verlof of ziekte gaat, en
  * wat erbij staat, zien alleen diegene zelf en wie erover beslist. Bij ziekte vragen we nooit naar een reden: dat mag een werkgever niet.
  *
- * Dagen zijn kalenderdagen ("2027-01-11"), van en tot en met. Voor het tegoed tellen maandag tot en met vrijdag.
+ * Dagen zijn kalenderdagen ("2027-01-11"), van en tot en met. Voor het tegoed tellen maandag tot en met vrijdag,
+ * behalve de dagen dat het bedrijf dicht is (./vrijedagen.ts).
  */
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
@@ -13,6 +14,7 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { OWNER_ID } from "../users.js";
 import { beslissers, collegas, DEEL, fout, leidt, magBeslissen, mensen, naam, teamAan } from "./mensen.js";
+import { vrijeDag } from "./vrijedagen.js";
 
 registreerSoort({ id: "team.verlofvraag", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt verlof aan of is ziek", uitleg: "Als jij daarover beslist." });
 registreerSoort({ id: "team.verlof", onderdeel: "team", deel: DEEL, naam: "Antwoord op je verlofaanvraag", uitleg: "Goedgekeurd of afgewezen." });
@@ -30,10 +32,10 @@ export function wegBlokken(wie: number, van: number, tot: number, tz: string): [
     .map((a): [number, number] => [wallToUtc(parseDay(a.van), tz), wallToUtc(parseDay(a.tot) + DAG, tz)]).filter(([a, b]) => a < tot && b > van);
 }
 
-/** Werkdagen (ma t/m vr) van deze periode die in dit jaar vallen. */
+/** Werkdagen (ma t/m vr, zonder vrije dagen) van deze periode die in dit jaar vallen. */
 export function werkdagen(a: Pick<Afwezig, "van" | "tot" | "half">, jaar: number): number {
   let n = 0; const eind = Math.min(parseDay(a.tot), Date.UTC(jaar, 11, 31));
-  for (let d = Math.max(parseDay(a.van), Date.UTC(jaar, 0, 1)); d <= eind; d += DAG) if (![0, 6].includes(new Date(d).getUTCDay())) n++;
+  for (let d = Math.max(parseDay(a.van), Date.UTC(jaar, 0, 1)); d <= eind; d += DAG) if (![0, 6].includes(new Date(d).getUTCDay()) && !vrijeDag(d)) n++;
   return a.half ? n / 2 : n;
 }
 function tegoed(wie: number, jaar: number) {

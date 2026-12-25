@@ -49,22 +49,19 @@ test("iets anders kiezen kan altijd en wordt onthouden", async ({ page }) => {
   expect(await calls(page)).toEqual([["connectPreset"], ["ownChoice"], ["ownChoice"], ["openConsoleAt", "#jij"]]);
 });
 
-test("vanuit je cloud naar de keuzes: niets gaat vanzelf, terug kan, en een andere cloud vraagt eerst om los te koppelen", async ({ page }) => {
+test("vanuit je cloud naar de keuzes: niets gaat vanzelf, terug kan, en een andere cloud komt erbij zonder dat je iets kwijtraakt", async ({ page }) => {
   await start(page, { preset: PRESET, presetAuto: false, cloud: PRESET }, "#keuzes");
   await expect(page.locator("#setup")).toContainText("Nieuwe cloud opzetten");
   await expect(page.locator("#provider")).toBeVisible();
   await expect(page.locator("#presetGo")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.3);
-  page.once("dialog", (d) => d.dismiss());
   await page.locator("#haveCloud").click();
-  await expect(page.locator("#connect")).toBeHidden();
+  await expect(page.locator("#connect")).toBeVisible();
   expect(await calls(page)).toEqual([]);
-  page.once("dialog", (d) => d.accept());
-  await page.locator("#haveCloud").click();
   await page.locator("#setup").click();
   await page.locator("#provider").click();
   await page.locator("#backToCloud button").click();
-  expect(await calls(page)).toEqual([["forget"], ["openConsoleAt", "#jij"], ["openConsoleAt", "#aanbieder"], ["retry"]]);
+  expect(await calls(page)).toEqual([["openConsoleAt", "#jij"], ["openConsoleAt", "#aanbieder"], ["retry"]]);
 
   // Nog niet ingelogd bij de standaardcloud: ook vanaf het inlogscherm gaat er niets vanzelf.
   await page.goto("about:blank");

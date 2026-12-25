@@ -3,10 +3,10 @@
  "Uitnodiging van {0}": "Invitation from {0}",
  "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud.": "This link is not valid. Open it again from your cloud.",
  "Deze telefoon is al verbonden met {0}": "This phone is already connected to {0}",
- "Deze telefoon is al verbonden met {0}. Koppel hem eerst los bij Instellingen, Telefoon.": "This phone is already connected to {0}. Disconnect it first under Settings, Phone.",
  "Verbinden met {0}?": "Connect to {0}?",
  "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.": "You enter your password yourself afterwards. Only continue if this is the address of your own cloud.",
  "Cookie": "Cookie",
  "Downloaden: {0}": "Downloading: {0}",
- "Kon niet kijken: {0}": "Could not check: {0}"
+ "Kon niet kijken: {0}": "Could not check: {0}",
+ "Hij komt erbij: {0} blijft ook verbonden.": "It is added: {0} stays connected too."
 }

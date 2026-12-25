@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { euro, kilometers, leesEuro, uurTekst } from "/shared/werkgetallen.js";
+import { createBetaallink } from "./betaallink.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
 
@@ -23,6 +24,7 @@ export function createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dl
   const $ = (s, el = document) => el.querySelector(s);
   const mijn = { wat: "alles", blad: 0, f: null, b: null };
   let offertes;
+  const betaal = createBetaallink({ api, esc, zeg, venster, dlg, teken, probeer });
   const land = (c) => new Intl.DisplayNames(["nl-NL"], { type: "region" }).of(c);
   const keuze = (lijst, nu) => Object.entries(lijst).map(([id, l]) => `<option value="${id}" ${id === String(nu) ? "selected" : ""}>${l}</option>`).join("");
   const datum = (d) => dagTekst(d);
@@ -59,11 +61,12 @@ export function createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dl
     const regels = regelRijen(f, vast ? "" : "data-regel", min), som = somHtml(f, min);
     const wie = `<ul class="file-list factuur-kop">${rij(vast ? `data-klant="${f.klant}"` : 'data-fdoe="klant"', esc(f.aan.naam), esc([f.aan.straat, f.aan.plaats].filter(Boolean).join(", ")) || "Adres invullen", "", "bedrijf")}
       ${vast ? "" : rij('data-fdoe="gegevens"', f.datum ? datum(f.datum) : "Datum van vandaag", [credit ? `Bij factuur ${esc(f.creditVan?.nummer ?? "")}` : f.dagen === 1 ? "Binnen één dag betalen" : `Binnen ${f.dagen} dagen betalen`, f.kenmerk && esc(f.kenmerk)].filter(Boolean).join(" · "), "", "agenda")}</ul>`;
+    if (vast) betaal.kijk(f);
     if (vast) return `<p class="factuur-stand${f.open > 0 && f.vervalt < vandaag() ? " laat" : ""}"><b>${euro(min * f.incl)}</b><span>${toestand(f)}</span></p>${f.herinnerd.length ? `<p class="muted werk-kort">${f.herinnerd.length === 1 ? "Eén herinnering gestuurd" : `${f.herinnerd.length} herinneringen gestuurd`}, de laatste ${datum(f.herinnerd.at(-1))}.</p>` : ""}
       <div class="werk-acties"><button type="button" class="ghost" data-fdoe="bekijk">${icoon("oog")}Bekijken</button><button type="button" class="ghost" data-fdoe="${f.open > 0 && f.vervalt < vandaag() ? "herinner" : "mail"}">${icoon("mail")}${f.open > 0 && f.vervalt < vandaag() ? "Herinneren" : "Mailen"}</button>${f.open > 0 ? `<button type="button" class="primary" data-fdoe="betaald">${icoon("vink")}Betaald</button>` : ""}</div>
       ${wie}<ul class="file-list">${regels}</ul>${som}
       <ul class="file-list">${f.creditVan ? rij(`data-factuur="${f.creditVan.id}"`, `Bij factuur ${esc(f.creditVan.nummer)}`, datum(f.creditVan.datum), "", "bon") : ""}${f.credits.map((c) => rij(`data-factuur="${c.id}"`, c.nummer ? `Creditfactuur ${esc(c.nummer)}` : "Creditfactuur, nog niet definitief", "", euro(-c.incl), "terugdraai")).join("")}${f.betalingen.map((b) => rij(`data-betaling="${b.id}"`, "Ontvangen", datum(b.dag), euro(b.bedrag), "vink")).join("")}</ul>
-      <div class="row-actions"><a class="btn ghost" href="/api/facturen/${f.id}/pdf?download=1" download="${esc(f.nummer)}.pdf">Pdf</a><a class="btn ghost" href="/api/facturen/${f.id}/efactuur" download="${esc(f.nummer)}.xml">E-factuur</a>${credit || f.gecrediteerd >= f.incl ? "" : `<button type="button" class="ghost" data-fdoe="credit">Crediteren</button>`}${credit ? "" : `<button type="button" class="ghost" data-fdoe="herhalen">Herhalen</button>`}</div>`;
+      <div class="row-actions"><a class="btn ghost" href="/api/facturen/${f.id}/pdf?download=1" download="${esc(f.nummer)}.pdf">Pdf</a><a class="btn ghost" href="/api/facturen/${f.id}/efactuur" download="${esc(f.nummer)}.xml">E-factuur</a>${f.open > 0 ? `<button type="button" class="ghost" data-fdoe="link">Betaallink</button>` : ""}${credit || f.gecrediteerd >= f.incl ? "" : `<button type="button" class="ghost" data-fdoe="credit">Crediteren</button>`}${credit ? "" : `<button type="button" class="ghost" data-fdoe="herhalen">Herhalen</button>`}</div>`;
     const c = f.controle;
     return `${wie}<ul class="file-list" id="factuurRegels">${regels}</ul>
       <div class="row-actions"><button type="button" class="ghost" data-fdoe="regel">Regel erbij</button>${credit ? "" : `<button type="button" class="ghost" data-fdoe="uren">Uren erbij</button>`}</div>${som}
@@ -158,7 +161,7 @@ export function createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dl
   const alsBasis = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error("De factuur kon niet worden opgehaald."); const blob = await r.blob(); return new Promise((goed, mis) => { const l = new FileReader(); l.onload = () => goed(l.result.split(",")[1]); l.onerror = () => mis(l.error); l.readAsDataURL(blob); }); };
   /** Een gewoon bericht met de pdf en de e-factuur eraan; je leest het na en verstuurt het zelf. */
   async function mail(herinnering = false) {
-    const f = mijn.f, m = herinnering ? f.herinnering : f.mail, [pdf, xml] = await Promise.all([alsBasis(`/api/facturen/${f.id}/pdf`), alsBasis(`/api/facturen/${f.id}/efactuur`)]);
+    const f = (mijn.f = await betaal.bijMail(mijn.f)), m = herinnering ? f.herinnering : f.mail, [pdf, xml] = await Promise.all([alsBasis(`/api/facturen/${f.id}/pdf`), alsBasis(`/api/facturen/${f.id}/efactuur`)]);
     await delen.mail.open({ to: m.aan, subject: m.onderwerp, text: m.tekst, na: () => api(`/api/facturen/${f.id}/verstuurd`, { method: "POST", body: { dag: vandaag(), herinnering } }).then(() => teken()), attachments: [{ filename: `${f.nummer.replace(/[^\w.-]/g, "-")}.pdf`, contentType: "application/pdf", base64: pdf }, { filename: `${f.nummer.replace(/[^\w.-]/g, "-")}.xml`, contentType: "application/xml", base64: xml }] });
   }
   /** Een vriendelijk begin, bij elke volgende keer iets dringender. */
@@ -222,7 +225,7 @@ export function createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dl
   }
 
   const DOE = {
-    nieuw: () => nieuw(st.klant), bedrijf: () => bedrijf(), klant: () => klantGegevens(mijn.f.klant, (taal) => wijzig({ taal })), gegevens, regel: () => regelVenster(factuurDoel()), herhalen: () => offertes.herhaalVenster(null, mijn.f), uren: urenErbij, definitief, betaald, mail: () => mail(), herinner,
+    nieuw: () => nieuw(st.klant), bedrijf: () => bedrijf(), klant: () => klantGegevens(mijn.f.klant, (taal) => wijzig({ taal })), gegevens, regel: () => regelVenster(factuurDoel()), herhalen: () => offertes.herhaalVenster(null, mijn.f), uren: urenErbij, definitief, betaald, link: () => betaal.open(mijn.f), mail: () => mail(), herinner,
     bekijk: () => bekijk(`/api/facturen/${mijn.f.id}/pdf`, `${mijn.f.nummer ?? "concept"}.pdf`),
     weg: () => venster(`<h3>Concept weggooien?</h3><p>${mijn.f.regels.some((r) => r.bron) ? "De uren en ritten die erop stonden, staan daarna weer open." : "Er gaat verder niets weg."}</p>`, { weg: async () => { await api(`/api/facturen/${mijn.f.id}`, { method: "DELETE" }); return () => ga("facturen"); }, wegTekst: "Weggooien", daarna: async () => {} }),
     credit: async () => { const c = await api(`/api/facturen/${mijn.f.id}/credit`, { method: "POST", body: {} }); ga(`factuur/${c.id}`); },

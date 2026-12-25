@@ -1,0 +1,13 @@
+{
+ "Betaallinks bij facturen": "Payment links for invoices",
+ "Een klant heeft online betaald": "A client paid online",
+ "Met de betaallink bij je factuur.": "Using the payment link on your invoice.",
+ "Er is te veel betaald": "Too much was paid",
+ "Je factuur is betaald": "Your invoice was paid",
+ "Kijk of je iets moet terugbetalen.": "Check whether you need to refund something.",
+ "Je servers worden nog bijgewerkt. Een betaallink maken kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can create a payment link once all data servers run the latest version.",
+ "Voor deze factuur hoeft niets meer betaald te worden": "Nothing is left to pay on this invoice",
+ "Koppel eerst een betaaldienst bij Koppelingen": "First connect a payment service under Connections",
+ "De betaallink wordt al gemaakt": "The payment link is already being created",
+ "Er is geen betaallink meer": "There is no payment link any more"
+}

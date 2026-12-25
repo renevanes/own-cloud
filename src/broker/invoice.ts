@@ -11,6 +11,8 @@ import { bedenktijdTot } from "./bedenktijd.js";
 import { mailKlant } from "./mail.js";
 import { vertaalOm, vertaalWaarde } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
+import { type Verdeling, getoond } from "./prijs/kosten.js";
+import { plekVan } from "./prijs/kern.js";
 
 // ───────── Geld en datums ─────────
 
@@ -91,6 +93,8 @@ export interface InvoiceData {
   method: string | null;
   seller: { name: string; address: string[]; kvk: string | null; vat: string | null } | null;
   customer: { name: string | null; company: string | null; address: string[]; email: string };
+  /** Waar het geld heen gaat, zoals geschat toen er betaald werd. Alleen als de aanbieder dat laat zien. */
+  verdeling?: Verdeling;
 }
 
 export interface InvoiceRow { id: string; number: string; year: number; seq: number; order_id: string; customer_id: string; payment_id: string; date: string; amount: string; data_enc: Buffer; created_at: number }
@@ -128,6 +132,7 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
   const incl = toCents(pay.amount ?? o.amount) - al;
   if (incl <= 0) return null;
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
+  const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = getoond(ctx, fromCents(incl), plekVan(ctx, o), maanden);
   const c = ctx.cfg.company;
   const date = todayNl();
   const year = Number(date.slice(0, 4));
@@ -150,6 +155,7 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
         address: reg ? [`${reg.street} ${reg.number}`.trim(), `${reg.zipcode} ${reg.city}`.trim(), ...(reg.country && reg.country !== "NL" ? [COUNTRIES[reg.country] ?? reg.country] : [])] : [],
         email: cust.email,
       },
+      ...(deel ? { verdeling: deel } : {}),
     };
     db.prepare("INSERT INTO invoices (id, number, year, seq, order_id, customer_id, payment_id, date, amount, data_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, number, year, seq, o.id, o.customer_id, pay.id, date, fromCents(incl), ctx.secrets.seal(data, `invoice:${id}`), Date.now());
@@ -182,6 +188,14 @@ const pct = (n: number) => `${String(n).replace(".", ",")}%`;
 export function renderInvoiceHtml(d: InvoiceData, taal = BASIS): string {
   return vertaalOm(taal, (vast) => pagina(d, taal, (s) => vast(esc(s))), { html: true });
 }
+const waarheen = (v: Verdeling, bedrag: (v: string) => string) => `<section class="waarheen"><div class="label">Waar je geld heen gaat</div>
+<table class="totals" style="margin-left:0">
+  <tr><td>Servers</td><td class="num">${bedrag(v.servers)}</td></tr>
+  <tr><td>Opslag</td><td class="num">${bedrag(v.opslag)}</td></tr>
+  <tr><td>Betaling en domeinnaam</td><td class="num">${bedrag(v.betaling)}</td></tr>
+  <tr><td>Onze vergoeding</td><td class="num">${bedrag(v.vergoeding)}</td></tr>
+  <tr><td>Btw</td><td class="num">${bedrag(v.btw)}</td></tr>
+</table><p class="muted">De kosten zijn een schatting van de dag waarop je betaalde.</p></section>`;
 /** `eigen`: tekst van de klant of het bedrijf zelf, die niet vertaald wordt. */
 function pagina(d: InvoiceData, taal: string, eigen: (s: unknown) => string): string {
   const bedrag = (v: string) => vertaalWaarde(taal, euro(v)), datum = (s: string) => vertaalWaarde(taal, s);
@@ -216,6 +230,7 @@ function pagina(d: InvoiceData, taal: string, eigen: (s: unknown) => string): st
   .totals td { padding:4px 0 4px 16px; }
   .totals tr.total td { border-top:2px solid var(--ink); font-weight:700; font-size:17px; padding-top:8px; }
   .paid { margin-top:10mm; padding:10px 14px; border-left:4px solid #2e7d4f; background:#eef7f1; }
+  .waarheen { margin-top:8mm; break-inside:avoid; } .waarheen .totals { margin-top:0; } .waarheen .totals td:first-child { padding-left:0; }
   .warn { display:inline-block; padding:6px 10px; background:#fff4e5; border:1px solid #f0b46a; color:#7a4100; }
   .print { position:fixed; right:16px; bottom:16px; font:inherit; padding:10px 16px; border-radius:8px; border:0; background:#1c2430; color:#fff; cursor:pointer; }
   @media (max-width:600px) { .sheet { margin:0; padding:20px 16px; min-height:0; box-shadow:none; } header, .parties { flex-direction:column; } .seller { text-align:left; } }
@@ -245,6 +260,7 @@ function pagina(d: InvoiceData, taal: string, eigen: (s: unknown) => string): st
   <tr class="total"><td>Totaal incl. btw</td><td class="num">${bedrag(d.amountIncl)}</td></tr>
 </table>
 <p class="paid">${paid}</p>
+${d.verdeling ? waarheen(d.verdeling, bedrag) : ""}
 </main>
 <button class="print" onclick="window.print()">Afdrukken</button>
 </body></html>`;

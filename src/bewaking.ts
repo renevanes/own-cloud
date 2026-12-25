@@ -18,7 +18,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { requireOwner } from "./auth.js";
 import { runtime } from "./cluster/runtime.js";
 import { config } from "./config.js";
@@ -203,6 +203,17 @@ export function bewakingControles(): Check[] {
   return out;
 }
 
+/** De cloud opnieuw starten zodra dit antwoord weg is. Kan het nu niet, dan een fout met de reden. */
+export function herstart(reply: FastifyReply) {
+  const nee = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
+  if (!bewakingBron.herstart) throw nee(400, "Deze cloud kan zichzelf niet herstarten. Doe het op de computer waar hij draait.");
+  if (db.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running')").get()) throw nee(409, "Je cloud is nog ergens mee bezig, bijvoorbeeld een back-up of een update. Probeer het zo nog eens.");
+  if (Date.now() - Number(getSetting("bewaking_herstart") ?? 0) < 2 * MIN) throw nee(409, "Je cloud is net herstart. Wacht een paar minuten.");
+  setSetting("bewaking_herstart", String(Date.now()));
+  // Pas stoppen als het antwoord weg is, en alleen als het bewaren veilig bevestigd werd.
+  reply.raw.once("finish", () => { if (reply.raw.statusCode < 400) setTimeout(() => bewakingBron.herstart?.(), 500); });
+}
+
 // ───────── Het scherm ─────────
 
 export function bewakingRoutes(app: FastifyInstance) {
@@ -228,15 +239,7 @@ export function bewakingRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post("/api/bewaking/herstart", async (_req, reply) => {
-    if (!bewakingBron.herstart) return reply.code(400).send({ error: "Deze cloud kan zichzelf niet herstarten. Doe het op de computer waar hij draait." });
-    if (db.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running')").get()) return reply.code(409).send({ error: "Je cloud is nog ergens mee bezig, bijvoorbeeld een back-up of een update. Probeer het zo nog eens." });
-    if (Date.now() - Number(getSetting("bewaking_herstart") ?? 0) < 2 * MIN) return reply.code(409).send({ error: "Je cloud is net herstart. Wacht een paar minuten." });
-    setSetting("bewaking_herstart", String(Date.now()));
-    // Pas stoppen als het antwoord weg is, en alleen als het bewaren veilig bevestigd werd.
-    reply.raw.once("finish", () => { if (reply.raw.statusCode < 400) setTimeout(() => bewakingBron.herstart?.(), 500); });
-    return { ok: true };
-  });
+  app.post("/api/bewaking/herstart", async (_req, reply) => { herstart(reply); return { ok: true }; });
 }
 
 /** Verzoeken tellen en elke paar seconden kijken of er iets te meten is. Grote bestanden en open verbindingen tellen niet als traag. */

@@ -54,12 +54,13 @@ final class OnPhoneStorage {
 
     /** Loskoppelen van je cloud: foto's uit die cloud en een lopende import weg; agenda-reservekopieën blijven. */
     static void forgetCloud(Context c) {
-        TakeoutRun.stop(c);
+        if (OnPhonePrefs.num(c, OnPhonePrefs.TK_CLOUD) == Clouds.nr(c)) TakeoutRun.stop(c);
         PhotoLibrary.free(c, "all");
     }
 
     /** "App helemaal opnieuw instellen": ook alles van "Op deze telefoon" weg. */
     static void reset(Context c) {
+        TakeoutRun.stop(c);
         forgetCloud(c);
         delete(new File(c.getFilesDir(), "telefoon"));
         OnPhonePrefs.get(c).edit().clear().apply();

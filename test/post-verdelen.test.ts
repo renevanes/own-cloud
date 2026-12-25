@@ -44,6 +44,17 @@ test("een gesprek aan iemand geven, en daarop de lijst kleiner maken", async () 
   assert.equal((await zet(eerste, { wie: 1 }, tim)).statusCode, 404);
 });
 
+test("gedeelde post in beeld: wat op antwoord wacht, van niemand en van jou", async () => {
+  const stand = async (t = owner) => ok(await call("GET", "/api/postvakken/stand", undefined, t)).vakken;
+  const [v] = await stand(sanne); assert.deepEqual([v.naam, v.open, v.niemand, v.mij, v.per], ["Info", 2, 1, 1, [{ naam: "Sanne", n: 1 }]]); assert.ok(v.oudste <= Date.now());
+  assert.equal((await stand())[0].mij, 0); assert.deepEqual(await stand(tim), [], "Tim mag niet in dit postvak");
+  const sleutel = db.prepare("SELECT thread_key FROM messages WHERE id = ?").pluck().get(eerste);
+  // Wie antwoordde, wacht zelf op antwoord: dan staat het niet meer open. Oude mail telt niet mee.
+  db.prepare("INSERT INTO messages (user_id, thread_key, folder, date, from_addr, subject, raw_path, size) SELECT user_id, thread_key, 'sent', date + 1, from_addr, subject, raw_path, size FROM messages WHERE id = ?").run(eerste); assert.equal((await stand())[0].open, 1);
+  db.prepare("DELETE FROM messages WHERE thread_key = ? AND folder = 'sent'").run(sleutel); assert.equal((await stand())[0].open, 2);
+  const toen = db.prepare("SELECT id, date FROM messages").all() as { id: number; date: number }[]; db.prepare("UPDATE messages SET date = date - ?").run(40 * 864e5); assert.deepEqual([(await stand())[0].open, (await stand())[0].oudste], [0, null]); for (const m of toen) db.prepare("UPDATE messages SET date = ? WHERE id = ?").run(m.date, m.id);
+});
+
 test("een antwoord gaat alleen naar wie het gesprek doet, en zet het weer open", async () => {
   ok(await zet(eerste, { klaar: true }, sanne)); assert.deepEqual(await lijst("mij", sanne), []); assert.deepEqual(await lijst("klaar"), ["Offerte"]);
   const nieuw = await post("a2", "Re: Offerte", "In-Reply-To: <a@buiten.test>\r\nReferences: <a@buiten.test>\r\n");

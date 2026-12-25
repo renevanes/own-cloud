@@ -5,7 +5,8 @@ import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { herhaalt } from "./herhaal.js";
-import { blocked, checkZone, complete, fail, formatDay, parseDay, REPEATS, TRASH_DAYS, type Repeat, type TaskRow } from "./store.js";
+import { bewaarDagen } from "../prullenbak.js";
+import { blocked, checkZone, complete, fail, formatDay, parseDay, REPEATS, type Repeat, type TaskRow } from "./store.js";
 import { mensenIn, metTeam, STANDEN, teamKlaar, teamRoutes, zetTeam, type Stand } from "./team.js";
 
 const MAX_TASKS = 20_000, MAX_NOTES = 10_000, MAX_LISTS = 100, MAX_TIME = 7_258_118_400_000;
@@ -83,7 +84,7 @@ export function takenRoutes(app: FastifyInstance) {
       ORDER BY user_id != ?, name COLLATE NOCASE, id`).all(me, me, me) as { id: number; name: string; ownerId: number }[];
     // eigenaar = de naam van wie de lijst is, als dat een ander is. Eerst je eigen lijsten.
     return [{ id: null, naam: "Mijn taken", open: count.get(me, null) }, ...withSharing("tasklist", lists, me).map((l) => ({ id: l.id, naam: l.name, open: count.get(l.ownerId, l.id),
-      gedeeld: l.shared, eigenaar: l.ownerName, schrijven: resourceAccess("tasklist", l.id, me, true), deling: l.shareId,
+      gedeeld: l.shared, beheer: l.beheer, eigenaar: l.ownerName, schrijven: resourceAccess("tasklist", l.id, me, true), deling: l.shareId,
       mensen: l.shared || l.shareId ? mensenIn(l.id, l.ownerId).map((id) => ({ id, naam: getUser(id)?.name ?? "" })) : [] }))];
   });
   app.post<{ Body: { naam: string } }>("/api/taken/lijsten", { schema: { body: object({ naam: string(100) }, ["naam"]) } }, async (req) => {
@@ -208,7 +209,7 @@ export function notitieRoutes(app: FastifyInstance) {
     const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
       .all(me, ...params, q.aantal ?? 100, q.vanaf ?? 0) as NoteRow[];
     const van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
-    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: TRASH_DAYS, items: rows.map((n, i) => ({ ...short(n), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
+    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
   });
   app.get<{ Params: { id: string } }>("/api/notities/:id", async (req) => { const n = own(req, req.params.id); return { ...delen(req, n), tekst: n.body }; });
 

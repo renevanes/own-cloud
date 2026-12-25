@@ -58,7 +58,7 @@ final class Goedkeuren {
 
     static void vergeet(Context c) {
         Prefs.setStr(c, SLEUTEL, null);
-        Keystore.delete(ALIAS);
+        Keystore.delete(ALIAS + Clouds.achter(c));
     }
 
     /** Een nieuwe sleutel maken en daarmee de vraag van de cloud ondertekenen. {@code melder} krijgt een gebeurtenis voor de pagina. */
@@ -67,7 +67,7 @@ final class Goedkeuren {
             if (!kan(a)) throw new GeneralSecurityException("Zet eerst een schermvergrendeling of vingerafdruk aan");
             vergeet(a);
             KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
-            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
+            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS + Clouds.achter(a), KeyProperties.PURPOSE_SIGN)
                     .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256).setUserAuthenticationRequired(true);
             if (Build.VERSION.SDK_INT >= 30) spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL);
             g.initialize(spec.build());
@@ -99,7 +99,7 @@ final class Goedkeuren {
     /** Ondertekenen na je vingerafdruk of schermvergrendeling. Op de UI-thread. */
     private static void teken(Activity a, String titel, String uitleg, String tekst, Klaar klaar) {
         try {
-            PrivateKey k = (PrivateKey) Keystore.open().getKey(ALIAS, null);
+            PrivateKey k = (PrivateKey) Keystore.open().getKey(ALIAS + Clouds.achter(a), null);
             if (k == null) { vergeet(a); klaar.fout("Deze telefoon is niet meer ingesteld. Doe dat opnieuw bij Instellingen, Beveiliging."); return; }
             Signature s = Signature.getInstance("SHA256withECDSA");
             s.initSign(k);
@@ -135,7 +135,8 @@ final class Goedkeuren {
         if (bezig || sleutel(a) == null) return;
         bezig = true;
         try {
-            CloudApi api = CloudApi.fromApp(a);
+            int cloud = Clouds.nr(a);
+            CloudApi api = CloudApi.fromApp(Clouds.in(a, cloud));
             if (api == null) return;
             List<Object> vragen = Json.listAt(api.getOrNull("/api/security/telefoon/vragen"), "vragen");
             for (Object v : vragen) {
@@ -145,7 +146,7 @@ final class Goedkeuren {
                 a.runOnUiThread(() -> {
                     if (a.isFinishing() || !a.hasWindowFocus()) return; // niet meer in beeld: de volgende keer
                     onthoud(id);
-                    a.startActivity(new Intent(a, GoedkeurActivity.class).putExtra("id", id).putExtra("apparaat", Json.str(v, "apparaat")).putExtra("ip", Json.str(v, "ip"))
+                    a.startActivity(new Intent(a, GoedkeurActivity.class).putExtra("id", id).putExtra(MainActivity.EXTRA_CLOUD, cloud).putExtra("apparaat", Json.str(v, "apparaat")).putExtra("ip", Json.str(v, "ip"))
                             .putExtra("zelfde", Json.truthy(Json.path(v, "zelfdeNetwerk"))).putExtra("over", over == null ? 0L : over.longValue()));
                 });
                 return;

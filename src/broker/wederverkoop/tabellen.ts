@@ -23,5 +23,8 @@ export function wederverkoopTabellen(db: Db) {
     CREATE TABLE IF NOT EXISTS wederverkoper_uitbetaald (
       wederverkoper_id TEXT NOT NULL REFERENCES wederverkopers(id), maand TEXT NOT NULL, bedrag TEXT NOT NULL, kenmerk TEXT,
       staff_id TEXT, at INTEGER NOT NULL, PRIMARY KEY (wederverkoper_id, maand));
+    CREATE TABLE IF NOT EXISTS betaling_vergoeding (payment_id TEXT PRIMARY KEY REFERENCES payments(id) ON DELETE CASCADE, cents INTEGER NOT NULL);
   `);
+  // Eerder ging een aandeel over de omzet. Zulke afspraken blijven zo tot de Dienst ze zelf omzet.
+  if (!(db.prepare("PRAGMA table_info(wederverkoper_aandeel)").all() as { name: string }[]).some((k) => k.name === "over")) db.exec("ALTER TABLE wederverkoper_aandeel ADD COLUMN over TEXT NOT NULL DEFAULT 'omzet'");
 }

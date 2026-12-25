@@ -93,14 +93,14 @@ test("uitnodiging: eigen naam, de Dienst blijft zichtbaar, en de klant hoort daa
   assert.equal((await d.ok("GET", `/v1/invite/${invite.code}`)).valid, false);
 });
 
-test("aandeel per maand: alleen eigen tijd, terugbetalingen eraf, en een oude maand verandert niet", async (t) => {
+test("een oude afspraak over de omzet: alleen eigen tijd, terugbetalingen eraf, en een oude maand verandert niet", async (t) => {
   const d = await proefDienst();
   t.after(() => d.stop());
   const op = (s: string) => Date.parse(`${s}T12:00:00Z`), nu = op("2026-05-10");
   const k = d.klant("a"), eigenaar = d.medewerker("eigenaar", "Eva"), w = maak(d, "Noord IT", []), zuid = maak(d, "Zuid IT", []);
   d.db.prepare("DELETE FROM wederverkoper_aandeel").run();
-  for (const [vanaf, procent] of [["2026-01", 20], ["2026-04", 30]]) d.db.prepare("INSERT INTO wederverkoper_aandeel VALUES (?, ?, ?)").run(w.id, vanaf, procent);
-  d.db.prepare("INSERT INTO wederverkoper_aandeel VALUES (?, '2026-01', 10)").run(zuid.id);
+  for (const [vanaf, procent] of [["2026-01", 20], ["2026-04", 30]]) d.db.prepare("INSERT INTO wederverkoper_aandeel (wederverkoper_id, vanaf, procent) VALUES (?, ?, ?)").run(w.id, vanaf, procent);
+  d.db.prepare("INSERT INTO wederverkoper_aandeel (wederverkoper_id, vanaf, procent) VALUES (?, '2026-01', 10)").run(zuid.id);
   koppel(d.db, k.order, w.id, op("2026-02-15")); koppel(d.db, k.order, zuid.id, op("2026-05-01"));
   const betaal = (id: string, dag: string, status = "paid") => d.db.prepare("INSERT INTO payments (id, order_id, status, amount, updated_at, kind, created_at, paid_at) VALUES (?, ?, ?, '121.00', ?, 'recurring', ?, ?)").run(id, k.order, status, op(dag), op(dag), op(dag));
   betaal("tr_1", "2026-02-01"); betaal("tr_2", "2026-03-01"); betaal("tr_3", "2026-04-01", "charged_back"); betaal("tr_4", "2026-05-02");
@@ -118,7 +118,7 @@ test("aandeel per maand: alleen eigen tijd, terugbetalingen eraf, en een oude ma
   assert.equal((await d.api("POST", `${pad}/uitbetaald`, { maand: "2031-01" }, eigenaar.auth)).status, 400);
   assert.equal(van(w).open, "20.00");
   const c = await d.api("GET", `${pad}/afrekening/2026-04`, undefined, eigenaar.auth);
-  assert.match(c.text, /2026-04-01;a\.test;betaling;100,00;30;30,00\r\n/); assert.match(c.text, /terugbetaald;-50,00;20;-10,00/);
+  assert.match(c.text, /2026-04-01;a\.test;betaling;100,00;;30;30,00\r\n/); assert.match(c.text, /terugbetaald;-50,00;;20;-10,00/);
   assert.equal((await d.api("GET", "/v1/admin/eigen/afrekening/2026-04", undefined, zuid.auth)).text.split("\r\n").length, 2, "Zuid ziet de regels van Noord niet");
   assert.equal((await d.ok("GET", pad, undefined, d.medewerker("beheer", "Bo").auth)).afrekening, undefined);
 

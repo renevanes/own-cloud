@@ -3,6 +3,8 @@
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
 import { nietErbij } from "./regels/kern.js";
+import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
+import { getoond } from "./prijs/kosten.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
 import type { Bundle } from "./config.js";
@@ -94,7 +96,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
   }
   const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
-  const out = outstandingOf(ctx, o);
+  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o));
   return {
     orderId: o.id,
     status: o.status,
@@ -117,6 +119,8 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     canResume: canResume(o),
     domainTransferable: transferable(o),
     herroepen: herroepView(ctx, o),
+    ...(verdeling ? { verdeling } : {}),
+    ...(straks ? { nieuwePrijs: { value: straks.nieuw, vanaf: straks.ingang } } : {}),
   };
 }
 
@@ -143,6 +147,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     const effective: string = sub?.nextPaymentDate ?? paidThrough(o.subscription_start);
     const from = o.bundle;
     ctx.db.prepare("UPDATE orders SET bundle = ?, amount = ?, extra_users = ? WHERE id = ?").run(b.id, amount, extra, o.id);
+    zelfGekozen(ctx, o.id);
     // Het pakket meteen bijwerken: de console mag de extra servers direct bouwen (de bewaker kijkt naar de nieuwe bundel).
     saveKit(ctx, o.id);
     event(ctx.db, o.id, "bundle-changed", { from, to: b.id, effective });
@@ -182,6 +187,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     });
     const effective: string = sub?.nextPaymentDate ?? paidThrough(o.subscription_start);
     ctx.db.prepare("UPDATE orders SET extra_users = ?, amount = ? WHERE id = ?").run(count, amount, o.id);
+    zelfGekozen(ctx, o.id);
     if (o.kit_enc) saveKit(ctx, o.id);
     event(ctx.db, o.id, "users-changed", { from: o.extra_users, to: count, amount, effective });
     const users = b.includes.users + count;

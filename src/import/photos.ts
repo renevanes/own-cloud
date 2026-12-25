@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
 import { addPhotoFromFile, exifDatum, isMediaFile, isVideoFile, type PhotoMeta } from "../photos/store.js";
+import { OWNER_ID } from "../users.js";
 
 interface TakeoutJson {
   title?: string;
@@ -111,7 +112,7 @@ function* walk(dir: string): Generator<string> {
 type PhotoImportStats = { done: number; added: number; duplicates: number; failed: number; withMetadata: number };
 
 /** Een uitgepakte map van Takeout (npm run import -- fotos). */
-export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoImportStats) => void, userId = 1) {
+export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoImportStats) => void, userId = OWNER_ID) {
   const stats: PhotoImportStats = { done: 0, added: 0, duplicates: 0, failed: 0, withMetadata: 0 }, gegevens = new FotoGegevens(), media: string[] = [];
   for (const file of walk(root)) {
     const rel = path.relative(root, file).split(path.sep).join("/");

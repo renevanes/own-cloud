@@ -22,5 +22,8 @@ test("iemand kiezen, het blad krijgen, en stoppen als er te vroeg om toegang wor
   await page.evaluate(() => { location.hash = "#vandaag"; }); await page.evaluate(() => { location.hash = "#instellingen/nabestaanden"; });
   await expect(scherm.locator(".nabestaande-vraag")).toContainText("Tim vraagt toegang"); await scherm.locator("[data-stop]").click(); await expect(scherm.locator(".nabestaande-vraag")).toHaveCount(0);
   await tim.reload(); await expect(tim.locator("h1")).toContainText("De gegevens van"); await tim.context().close();
+  await scherm.locator("[data-wie]").click(); await dlg.locator("a.meer-row").click(); await expect(page.locator(".voorbeeld")).toContainText("Zo ziet Tim het straks"); await expect(page.locator("h1")).toContainText("De gegevens van"); expect(await past(page)).toBe(true);
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/voorbeeld.png` });
+  await page.locator(".voorbeeld a").click(); await expect(scherm.locator("[data-wie]")).toBeVisible();
   await scherm.locator("[data-wie]").click(); await dlg.locator("[data-weg]").click(); await expect(scherm.locator("[data-wie]")).toHaveCount(0);
 });

@@ -1,0 +1,11 @@
+{
+ "Je cloud is nog gekoppeld aan jouw Gmail. Zet dat eerst uit bij Gmail.": "Your cloud is still connected to your Gmail. Turn that off at Gmail first.",
+ "Er wordt nog mail uit een ander postvak gekopieerd. Haal dat eerst weg bij Mail kopiëren.": "Mail is still being copied from another mailbox. Remove that at Copy mail first.",
+ "Kies iemand met een eigen account en wachtwoord in deze cloud": "Choose someone with their own account and password in this cloud",
+ "{0} vraagt of jij de cloud overneemt": "{0} is asking you to take over the cloud",
+ "Bekijk wat dat betekent en zeg ja of nee.": "See what that means and say yes or no.",
+ "{0} wil de cloud niet overnemen": "{0} does not want to take over the cloud",
+ "De cloud is nog gekoppeld aan andere mail van de eigenaar. Vraag of dat eerst uit kan.": "The cloud is still connected to other mail of the owner. Ask them to turn that off first.",
+ "{0} is nu de eigenaar van de cloud": "{0} is now the owner of the cloud",
+ "Jij bent gewoon lid. Je mail, foto's en bestanden zijn van jou gebleven.": "You are now a regular member. Your mail, photos and files are still yours."
+}

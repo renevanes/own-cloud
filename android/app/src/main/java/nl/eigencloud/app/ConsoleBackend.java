@@ -21,7 +21,7 @@ final class ConsoleBackend {
 
     static synchronized ConsoleApi get(Context c) {
         if (instance == null) {
-            Context app = c.getApplicationContext();
+            Context app = Clouds.telefoon(c).getApplicationContext();
             Catalog catalog;
             try {
                 catalog = Catalog.load(app.getAssets().open("catalog.json"));
@@ -30,7 +30,7 @@ final class ConsoleBackend {
             }
             // Zodra een nieuw gestarte cloud bereikbaar is, weet de app waar hij is.
             instance = new ConsoleApi(new File(new File(app.getFilesDir(), "beheer"), "kluis.json"), catalog, url -> {
-                if (Prefs.cloudUrl(app) == null) Prefs.setStr(app, Prefs.CLOUD_URL, url);
+                if (Prefs.cloudUrl(app) == null) Clouds.erbij(app, url);
             });
             instance.dienstUrl = BuildConfig.DIENST_URL;
             // De lijst van aanbieders bij deze versie: gebruikt als de lijst op GitHub niet op te halen is.

@@ -22,7 +22,7 @@ function maak(kit) {
   const $ = (s) => root.querySelector(s), vak = $(".team-vak");
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "teamVenster"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-dicht]")) dialog.close(); });
-  let stand = null, tab = "", sub = "", beurt = 0, groep = 0, alles = false;
+  let stand = null, tab = "", sub = "", beurt = 0, groep = 0, alles = false, post = [];
 
   /** Een venster met een formulier. `doe` krijgt de velden; lukt het, dan gaat het venster dicht. */
   function vraag(titel, inhoud, knop, doe, uitleg = "") {
@@ -64,17 +64,23 @@ function maak(kit) {
       <p class="muted">${weg ? `${rij.length - weg} van de ${rij.length} zijn er vandaag.` : "Niemand heeft vrij of is ziek gemeld."}</p>
       <ul class="team-lijst">${(alles ? rij : rij.slice(0, PER)).map((m) => `<li class="deel-rij"><i class="team-stip" data-staat="${rang(m)}" aria-hidden="true"></i><span class="grow"><b>${esc(m.naam)}</b>${waar(m) ? `<small>${waar(m)}</small>` : ""}</span></li>`).join("")}</ul>
       ${!alles && rij.length > PER ? `<button type="button" class="ghost" data-alles>${`Nog ${rij.length - PER} tonen`}</button>` : ""}
+      ${tekenPost()}
       ${stand.mensen.length < 2 ? `<p class="muted">Voeg eerst collega's toe bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>` : ""}`;
   }
   vak.addEventListener("click", (e) => {
+    const p = e.target.closest("[data-post]"); if (p) return kit.delen.postvakken.open(Number(p.dataset.post));
     if (tab) return; const a = e.target.closest("[data-alleen]");
     if (a) { groep = Number(a.dataset.alleen); alles = false; tekenVandaag(); } else if (e.target.closest("[data-alles]")) { alles = true; tekenVandaag(); }
   });
   $(".team-knop").addEventListener("click", (e) => { if (e.target.closest("[data-lijstjes]")) lijstjes.open(); });
 
+  /** Een regel per gedeeld postvak waar iets op antwoord wacht. */
+  const dagenOud = (ms) => { const n = Math.floor((Date.now() - ms) / 864e5); return n < 1 ? "de oudste is van vandaag" : n === 1 ? "de oudste is van gisteren" : `de oudste is ${n} dagen oud`; };
+  const tekenPost = () => { const rij = post.filter((p) => p.open); return rij.length ? `<h3>Gedeelde post</h3><ul class="team-lijst">${rij.slice(0, 5).map((p) => `<li><button type="button" class="meer-row" data-post="${p.id}">${icoon("mail")}<span class="grow"><b>${esc(p.naam)}</b><small>${[p.open === 1 ? "1 gesprek wacht op antwoord" : `${p.open} gesprekken wachten op antwoord`, p.niemand ? `${p.niemand} van niemand` : "", p.mij ? `${p.mij} van jou` : "", dagenOud(p.oudste)].filter(Boolean).join(" · ")}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>` : ""; };
+
   async function opnieuw() {
     const mijn = ++beurt;
-    try { await haal(); if (mijn !== beurt) return; tekenTabs(); await tabs[tab].teken(vak, sub, () => mijn === beurt); }
+    try { const [, p] = await Promise.all([haal(), tab ? null : api("/api/postvakken/stand").catch(() => null)]); post = p?.vakken ?? post; if (mijn !== beurt) return; tekenTabs(); await tabs[tab].teken(vak, sub, () => mijn === beurt); }
     catch (err) { if (mijn === beurt) vak.innerHTML = `<p class="error">${esc(navigator.onLine ? err.message : "Geen verbinding. Probeer het straks opnieuw.")}</p>`; }
   }
   return {

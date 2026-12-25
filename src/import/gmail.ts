@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { storeRawMessage, type Folder, type StoreOptions } from "../mail/store.js";
 import { config } from "../config.js";
 import { stoptImport } from "./photos.js";
+import { OWNER_ID } from "../users.js";
 
 const SYSTEM_LABELS = new Set(["inbox", "opened", "unread", "sent", "starred", "important", "archived", "spam", "trash", "drafts", "draft", "chat", "postvak in", "verzonden", "gelezen", "ongelezen", "met ster", "belangrijk", "gearchiveerd", "prullenbak", "concepten"]);
 
@@ -117,7 +118,7 @@ export function noemBericht(kop: string): string {
   return `Mail "${veld("Subject")}" van ${veld("From") || "onbekend"}${veld("Date") ? `, ${veld("Date")}` : ""}`;
 }
 
-export async function importGmailMbox(bron: string | AsyncIterable<Buffer>, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = 1, cancelled = () => false, mapnaam?: string, mislukt: (wat: string) => void = () => {}) {
+export async function importGmailMbox(bron: string | AsyncIterable<Buffer>, onProgress?: (n: { done: number; added: number; skipped: number; failed: number }) => void, userId = OWNER_ID, cancelled = () => false, mapnaam?: string, mislukt: (wat: string) => void = () => {}) {
   const stats = { done: 0, added: 0, skipped: 0, failed: 0 };
   for await (const { raw, datum } of readMbox(bron, (kop) => { stats.failed++; stats.done++; mislukt(`${noemBericht(kop)}: te groot`); })) {
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
