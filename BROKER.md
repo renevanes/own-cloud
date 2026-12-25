@@ -847,6 +847,16 @@ en start de dienst, of voer één keer `npm run dienst:cli -- eigenaar jij@jouwb
 aan en stel je tweede stap in. Daarna nodig je zelf medewerkers uit (Medewerkers). De laatste eigenaar kan nooit worden
 verwijderd of een andere rol krijgen.
 
+### Werkplek
+
+Het plan voor dienstverleners staat in DIENSTVERLENERS.md; de code in `src/broker/werkplek`.
+
+- **Alle clouds**: elke lopende cloud met waarom hij aandacht vraagt (stil, probleem, opslag vol, loopt achter), kans op vertrek, en voor wie
+  geld mag zien ook marge en groei. Per cloud blijft één regel per dag bewaard (`gezondheid_dagen`).
+- **Klantgroepen**: een cloud zit in hooguit één groep. Een bericht kan naar één groep.
+- **Hulpvragen**: toewijzen, voorrang, notities voor collega's, vaste antwoorden, en het oordeel van de klant via een ondertekende link.
+- **Storingspagina** (`GET /storingen`): uit tot je hem aanzet; toont alleen berichten die je zelf openbaar plaatst.
+
 ### Rollen
 
 | Rol | Mag |

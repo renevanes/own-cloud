@@ -73,5 +73,9 @@
  "Geen enkel programma heeft een sleutel.": "No program has a key.",
  "Programma's met een sleutel": "Programs with a key",
  "{0} gaf programma {1} een sleutel": "{0} gave program {1} a key",
- "{0} trok de sleutel van programma {1} in": "{0} revoked the key of program {1}"
+ "{0} trok de sleutel van programma {1} in": "{0} revoked the key of program {1}",
+ "een uitbreiding": "",
+ "Uitbreidingen": "",
+ "{0} voegde uitbreiding {1} toe": "",
+ "{0} haalde uitbreiding {1} weg": ""
 }

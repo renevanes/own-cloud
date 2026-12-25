@@ -12,7 +12,8 @@ process.env.GMAIL_IMAP_HOST = "127.0.0.1"; process.env.GMAIL_IMAP_PORT = "1"; //
 process.env.MAILKOPIE_TEST_IMAP = postvak.address; process.env.MAILKOPIE_TEST_MICROSOFT = microsoft.url;
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
-const { db } = await import("../../src/db.js");
+const { db, setSetting } = await import("../../src/db.js");
+const { registreerOnderdeel } = await import("../../src/gebruik/index.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
 const { leesNieuwsbrieven } = await import("../../src/mail/nieuwsbrieven.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
@@ -26,6 +27,8 @@ app.post("/__test/reset", async () => {
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));
   return { token, id };
 });
+// Een onderdeel dat bij een soort gebruik hoort, om het keuzescherm mee te proberen. Blijft bestaan zolang de server draait.
+app.post("/__test/onderdeel", async () => { try { registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "Alleen in deze proef.", voor: ["zelfstandige"] }); } catch { /* er al */ } setSetting("doen_weg:1", '["cloud:gebruik"]'); return { ok: true }; });
 // Een cloud waar nog geen enkele mail in staat.
 // Een ander programma op deze computer, dat elk seintje aanneemt.
 app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });
