@@ -27,6 +27,10 @@ import { openIncidenten, registerIncidenten } from "./incidenten.js";
 import { openHerroepingen, registerHerroepen } from "./herroepen.js";
 import { refundPayment } from "./payments.js";
 import { operationsOverview } from "./operations.js";
+import { registerWerkplek } from "./werkplek/index.js";
+import { voorGroep } from "./werkplek/clouds.js";
+import { pakOp, werkView } from "./werkplek/hulp.js";
+import { maakOpenbaar } from "./werkplek/storingspagina.js";
 import {
   type Perm, type Role, type StaffRow, ROLES, ROLE_LABELS, PERMISSIONS, can, StaffError, staffFromRequest, staffView, audit,
   addStaff, setRole, removeStaff, resetSecondFactor, getStaff, mailInvite,
@@ -213,6 +217,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerHerroepen(app, ctx, admin);
   registerGereed(app, ctx, admin, backup);
   registerIncidenten(app, ctx, admin);
+  registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, bundleOf(ctx, o.bundle)));
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -551,11 +556,12 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const q = String(req.query.q ?? "").trim().toLowerCase();
     if (q) { where.push("(t.subject LIKE ? OR c.email LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
     const rows = db.prepare(`SELECT t.* FROM tickets t JOIN customers c ON c.id = t.customer_id ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.updated_at DESC LIMIT 500`).all(...args) as TicketRow[];
-    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
+    return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, werk: werkView(ctx, t), teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   }));
   app.get<{ Params: { id: string } }>("/v1/admin/tickets/:id", admin("tickets", async (_s, req) => ticketView(ctx, needTicket(req.params.id), true)));
   app.post<{ Params: { id: string }; Body: any }>("/v1/admin/tickets/:id/messages", admin("tickets", async (s, req) => {
     const t = await staffReply(ctx, s, needTicket(req.params.id), req.body);
+    pakOp(ctx, t, s);
     audit(ctx, s, "ticket-reply", t.id, { close: (req.body as any)?.close === true });
     return ticketView(ctx, t, true);
   }));
@@ -576,7 +582,8 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     return { announcements: want ? list.filter((a) => a.state === want) : list };
   }));
   app.post<{ Body: any }>("/v1/admin/announcements", admin("announcements", async (s, req) => {
-    const a = createAnnouncement(ctx, s, req.body);
+    const a = createAnnouncement(ctx, s, voorGroep(ctx, req.body));
+    maakOpenbaar(ctx, a, (req.body as any)?.openbaar);
     audit(ctx, s, "announcement-create", a.id, { title: a.title, severity: a.severity, orderIds: a.order_ids ? JSON.parse(a.order_ids) : "iedereen" });
     return { announcement: announcementView(a, true) };
   }));
