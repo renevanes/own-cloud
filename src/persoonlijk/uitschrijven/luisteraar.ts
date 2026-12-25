@@ -82,7 +82,7 @@ export async function verstaVraag(o: { pcm: Buffer; model: string; taal: string;
   }
   let uit = ""; p.stdout!.setEncoding("utf8").on("data", (s: string) => { if (uit.length < 50_000) uit += s; });
   p.stdin!.on("error", () => { /* het programma stopte al: de uitkomst zegt genoeg */ }); p.stdin!.write(wavKop(o.pcm.length)); p.stdin!.end(o.pcm);
-  const klok = setTimeout(() => p.kill("SIGKILL"), 60_000 + seconden * 5000);
+  const klok = setTimeout(() => p.kill("SIGKILL"), 120_000 + seconden * 5000);
   try {
     const code = await new Promise<number | null>((klaar, fout) => { p.on("error", fout); p.on("close", klaar); });
     if (code !== 0) throw mis("Het verstaan lukte niet. Probeer het opnieuw.", 500);

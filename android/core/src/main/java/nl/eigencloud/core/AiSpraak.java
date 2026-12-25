@@ -56,7 +56,7 @@ public final class AiSpraak {
         pb.environment().put("HOME", thuis.getPath());
         Process p = pb.start();
         Thread klok = new Thread(() -> {
-            try { Thread.sleep(60_000 + (long) (seconden * 5000)); p.destroyForcibly(); } catch (InterruptedException e) { /* op tijd klaar */ }
+            try { Thread.sleep(120_000 + (long) (seconden * 5000)); p.destroyForcibly(); } catch (InterruptedException e) { /* op tijd klaar */ }
         }, "ai-spraak-klok");
         klok.setDaemon(true);
         klok.start();
