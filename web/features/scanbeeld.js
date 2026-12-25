@@ -139,6 +139,9 @@ function perspectief([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
 }
 
+/** Een punt op het rechte vel (0..1) terug naar de foto, in dezelfde maat als de hoeken. */
+export function naarSchuin(hoeken, [u, v]) { const [a, b, c, d, e, f, g, i] = perspectief(hoeken), z = g * u + i * v + 1; return [(a * u + b * v + c) / z, (d * u + e * v + f) / z]; }
+
 /** Het vel tussen de hoeken (in beeldpunten van de foto) recht van voren. */
 export function rechtzetten(foto, hoeken, { width, height }) {
   const { data, width: w, height: h } = foto, uit = new Uint8ClampedArray(width * height * 4), [a, b, c, d, e, f, g, i] = perspectief(hoeken);

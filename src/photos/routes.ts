@@ -70,8 +70,9 @@ export function photoRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/photos/:id/thumb", async (req, reply) => {
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare("SELECT thumb_path FROM photos WHERE id = ?").get(req.params.id) as PhotoRow | undefined : undefined;
     if (p?.thumb_path && receptVan(req.params.id)) {
-      const eigen = await beeld(fotoRij(req.params.id)!, "mini").catch(() => null); // lukt het niet, dan toch de gewone
+      const eigen = await beeld(fotoRij(req.params.id)!, "mini").catch(() => null); // lukt het niet, dan toch de gewone, behalve als er iets zwart is gemaakt
       if (eigen) return sendFileRange(req, reply, eigen.file, eigen.mime);
+      if (receptVan(req.params.id)?.zwart) return reply.code(404).send();
     }
     const file = p?.thumb_path ? await ensureLocal(p.thumb_path) : null;
     if (!file) return reply.code(404).send();
@@ -79,6 +80,10 @@ export function photoRoutes(app: FastifyInstance) {
   });
 
   app.get<{ Params: { id: string }; Querystring: { download?: string } }>("/api/photos/:id/original", async (req, reply) => {
+    // Wat de eigenaar zwart maakte, ziet een ander ook niet via het origineel.
+    if (receptVan(req.params.id)?.zwart && accessiblePhoto(req.params.id, uid(req)) && !db.prepare("SELECT 1 FROM photos WHERE id=? AND user_id=?").get(req.params.id, uid(req))) {
+      const b = await beeld(fotoRij(req.params.id)!, "vol"); return b ? sendFileRange(req, reply, b.file, b.mime) : reply.code(404).send();
+    }
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare("SELECT path, mime, filename FROM photos WHERE id = ?").get(req.params.id) as PhotoRow | undefined : undefined;
     const file = p ? await ensureLocal(p.path) : null;
     if (!p || !file) return reply.code(404).send();

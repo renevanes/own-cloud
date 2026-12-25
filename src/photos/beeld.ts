@@ -27,12 +27,24 @@ const GEWOON = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "i
 
 // ───────── Het recept ─────────
 
-/** Volgorde: uitsnede (in delen van het rechtop gezette origineel), spiegelen, draaien met de klok mee, en dan licht en kleur. */
-export interface Recept { snij?: [x: number, y: number, breed: number, hoog: number]; spiegel?: boolean; draai?: 0 | 90 | 180 | 270; licht?: number; contrast?: number; kleur?: number }
+/** Vier hoeken in delen van het rechtop gezette origineel: linksboven, rechtsboven, rechtsonder, linksonder, elk x en y. */
+type Vierhoek = number[];
+/**
+ * Volgorde: vlakken zwart maken, rechttrekken (wat tussen de vier hoeken ligt recht van voren), uitsnede (in delen van wat er dan is), spiegelen, draaien met de klok mee, en dan licht en kleur.
+ */
+export interface Recept { zwart?: Vierhoek[]; recht?: Vierhoek; snij?: [x: number, y: number, breed: number, hoog: number]; spiegel?: boolean; draai?: 0 | 90 | 180 | 270; licht?: number; contrast?: number; kleur?: number }
+
+/** Bol en met de klok mee, zoals goedeVorm in web/features/scanbeeld.js. */
+const bol = (v: Vierhoek) => [0, 2, 4, 6].every((i) => { const x = (k: number) => v[(i + k) % 8], y = (k: number) => v[(i + k + 1) % 8]; return (x(2) - x(0)) * (y(4) - y(2)) - (y(2) - y(0)) * (x(4) - x(2)) > 1e-4; });
 
 /** Alleen wat iets doet, op vaste volgorde en afgerond. null = niets bewerkt, dus gewoon het origineel. */
 export function netRecept(r: Recept): Recept | null {
   const uit: Recept = {}, rond = (n: number) => Math.round(n * 1e4) / 1e4;
+  if (r.zwart?.length) uit.zwart = r.zwart.map((v) => v.map(rond));
+  if (r.recht && r.recht.some((n, i) => rond(n) !== [0, 0, 1, 0, 1, 1, 0, 1][i])) {
+    if (!bol(r.recht)) throw Object.assign(new Error("Deze vier hoeken vormen geen vlak. Zet elke hoek op zijn eigen plek."), { statusCode: 400 });
+    uit.recht = r.recht.map(rond);
+  }
   if (r.snij) {
     const [x, y, b, h] = r.snij.map(rond), breed = Math.min(b, rond(1 - x)), hoog = Math.min(h, rond(1 - y));
     if (breed < 0.02 || hoog < 0.02) throw Object.assign(new Error("Kies een groter stuk van de foto"), { statusCode: 400 });
@@ -80,11 +92,30 @@ export async function metFoto<T>(bron: string, werk: (maak: () => Sharp) => Prom
   } finally { await fs.promises.rm(map, { recursive: true, force: true }); }
 }
 
+const RECHT_MAX = 3200;
+/** Vlakken zwart en dan rechttrekken, met dezelfde som als het bewerkscherm. Wat onder een zwart vlak zat, zit niet meer in de uitkomst. */
+async function basis(maak: () => Sharp, { zwart, recht }: Recept): Promise<() => Sharp> {
+  let img = maak(); if (recht) img = img.resize({ width: RECHT_MAX, height: RECHT_MAX, fit: "inside", withoutEnlargement: true });
+  let { data, info } = await img.flatten({ background: "#fff" }).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const open = (d: Buffer, width: number, height: number) => sharp(d, { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS });
+  if (zwart) {
+    const vlakken = zwart.map((v) => `<polygon points="${v.map((n, i) => n * (i % 2 ? info.height : info.width)).join(" ")}"/>`).join("");
+    data = await open(data, info.width, info.height).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}">${vlakken}</svg>`) }]).raw().toBuffer();
+  }
+  let { width, height } = info;
+  if (recht) {
+    const { rechtzetten, velMaat } = await import(new URL("../../web/features/scanbeeld.js", import.meta.url).href);
+    const hoeken = [0, 2, 4, 6].map((i) => [recht[i] * width, recht[i + 1] * height]), uit = rechtzetten({ data, width, height }, hoeken, velMaat(hoeken, { width, height }, RECHT_MAX));
+    data = Buffer.from(uit.data.buffer); ({ width, height } = uit);
+  }
+  return () => open(data, width, height).removeAlpha();
+}
+
 export type Maat = "mini" | "groot" | "vol";
 async function maakBeeld(bron: string, recept: Recept | null, maat: Maat, doel: string) {
   const kant = maat === "mini" ? MINI : maat === "groot" ? GROOT : 0;
-  await metFoto(bron, async (maak) => {
-    let img = maak();
+  await metFoto(bron, async (lees) => {
+    const maak = recept?.zwart || recept?.recht ? await basis(lees, recept) : lees; let img = maak();
     if (recept?.snij) {
       const m = await maak().metadata(), breed = m.autoOrient?.width ?? m.width!, hoog = m.autoOrient?.height ?? m.height!, [x, y, b, h] = recept.snij;
       const left = Math.min(breed - 1, Math.round(x * breed)), top = Math.min(hoog - 1, Math.round(y * hoog));
