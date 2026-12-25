@@ -1,3 +1,4 @@
+import { createBoekhouden } from "./boekhouden.js";
 import { icoon } from "/shared/iconen.js";
 import { euro } from "/shared/werkgetallen.js";
 import { dagTekst, dagVan } from "./taken.js";
@@ -10,17 +11,18 @@ const munt = (c, m) => (m === "EUR" ? euro(c) : (c / 100).toLocaleString("nl-NL"
 /** Het deel Geld bij Facturen (src/geld): te ontvangen, te betalen, btw per kwartaal en een bankafschrift inlezen. */
 export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel }) {
   const $ = (s, el = document) => el.querySelector(s);
+  const boek = createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, probeer });
   const mijn = { blad: 0, k: null, btw: null, betalen: [], bank: null, uit: new Set() };
   const pager = (totaal, n) => { const bladen = Math.max(1, Math.ceil(totaal / n)); mijn.blad = Math.min(mijn.blad, bladen - 1); return bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-gblad="-1" ${mijn.blad ? "" : "disabled"}>Vorige</button><span class="muted">${mijn.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-gblad="1" ${mijn.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""; };
   const facturen = (n) => (n === 1 ? "Eén factuur" : `${n} facturen`);
 
   async function overzicht() {
-    const g = await api(`/api/geld?vandaag=${vandaag()}`), laat = (n) => (n === 1 ? "waarvan één te laat" : `waarvan ${n} te laat`), b = g.btw;
+    const [g, pakket] = await Promise.all([api(`/api/geld?vandaag=${vandaag()}`), boek.regel()]), laat = (n) => (n === 1 ? "waarvan één te laat" : `waarvan ${n} te laat`), b = g.btw;
     return `<ul class="file-list" id="geldLijst">${rij('data-gdoe="ontvangen"', "Te ontvangen", g.ontvangen.aantal ? [facturen(g.ontvangen.aantal), g.ontvangen.laat ? laat(g.ontvangen.laat) : ""].filter(Boolean).join(", ") : "Alles is betaald", g.ontvangen.aantal ? euro(g.ontvangen.bedrag) : "", "ophalen")}
       ${rij('data-gdoe="betalen"', "Te betalen", g.betalen.aantal ? [facturen(g.betalen.aantal), g.betalen.laat ? laat(g.betalen.laat) : ""].filter(Boolean).join(", ") : "Niets te betalen", g.betalen.aantal ? euro(g.betalen.bedrag) : "", "betaal")}
       ${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
       ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}
-      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}</ul>`;
+      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}${pakket}</ul>`;
   }
 
   // ───────── Te betalen ─────────
@@ -105,7 +107,7 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
   }
 
   const DOE = {
-    aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
+    boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
     gedaan: async () => { await zetGedaan(true); zeg("Genoteerd.", () => zetGedaan(false)); await teken(); }, nietgedaan: async () => { await zetGedaan(false); await teken(); },
     lees: () => { const i = $("#bankBestand"); i.onchange = () => { const f = i.files[0]; if (f) probeer(() => lees(f)); }; i.click(); },
     hoe: () => venster(`<h3>Een afschrift van je bank</h3><p>Log op een computer in bij je bank en zoek naar downloaden of exporteren. Kies als soort bestand CAMT.053 (xml) of MT940. Kies een periode, bijvoorbeeld de vorige maand.</p><p class="muted">Lees gerust een periode in die je al had; niets komt dubbel. Je bank krijgt geen toegang tot je cloud, en andersom ook niet.</p>`),

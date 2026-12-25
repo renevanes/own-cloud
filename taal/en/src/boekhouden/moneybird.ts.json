@@ -1,0 +1,15 @@
+{
+  "Moneybird": "Moneybird",
+  "Je facturen en die van leveranciers komen met de pdf in je administratie te staan. Geef de sleutel toegang tot verkoopfacturen en documenten.": "Your invoices and those from suppliers go into your administration with the PDF. Give the key access to sales invoices and documents.",
+  "Persoonlijke API-sleutel": "Personal API token",
+  "Nummer van je administratie": "Number of your administration",
+  "Alleen nodig als je er meer dan een hebt.": "Only needed if you have more than one.",
+  "Moneybird, {0}": "Moneybird, {0}",
+  "Moneybird neemt deze sleutel niet aan": "Moneybird does not accept this key",
+  "Deze sleutel hoort niet bij die administratie": "This key does not belong to that administration",
+  "Bij deze sleutel hoort geen administratie": "This key has no administration",
+  "Je hebt meer administraties. Vul het nummer in van de goede: {0}": "You have several administrations. Enter the number of the right one: {0}",
+  "Moneybird zegt: {0}": "Moneybird says: {0}",
+  "Moneybird gaf een fout ({0})": "Moneybird returned an error ({0})",
+  "In Moneybird vonden we geen btw-tarief dat hierbij past. Zet deze factuur er zelf in.": "We found no matching VAT rate in Moneybird. Enter this invoice there yourself."
+}
