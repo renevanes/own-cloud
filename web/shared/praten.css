@@ -4,6 +4,9 @@
 #aiLuister time { font-variant-numeric: tabular-nums; color: var(--muted); }
 .ai-golf { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 .ai-golf i { flex: 1; max-width: 4px; height: 10%; border-radius: 2px; background: var(--accent); transition: height .1s linear; }
+#aiLuister { padding-right: 4px; }
+#aiLuister [data-door] { flex: none; width: 40px; min-height: 40px; color: var(--muted); }
+#aiLuister [data-door][aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
 .ai-invoer.luistert #aiMic { order: -1; }
 #aiPraatkaart { flex: none; margin-bottom: 10px; }
 .ai-acties { display: flex; gap: 2px; margin: 4px 0 0 -10px; }

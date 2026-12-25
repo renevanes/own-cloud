@@ -74,3 +74,18 @@ test("de telefoon verstaat je zelf als daar een spraakmodel staat; er gaat dan g
   await expect(page.locator("#aiGesprek .ai-ik")).toHaveText("Hoe laat is het?", { timeout: 12_000 }); expect(server).toBe(0);
   const v = await page.evaluate(() => (window as any).verstaan); expect(v.taal).toBe("nl"); expect(v.bytes).toBeGreaterThan(50_000);
 });
+
+test("doorpraten: na het voorlezen luistert hij weer, en zeg je stop dan is het gesprek klaar", async ({ page, request }) => {
+  await request.post("/__test/assistent"); await stem(page);
+  await page.addInitScript(() => {
+    const w = window as any; w.beurten = 0; const model = { id: "spraak-klein", stand: "klaar", deel: 0, grootte: 57e6, past: true, versie: "Whisper" };
+    w.EigenPhone = { info: () => "null", set() {}, remindersChanged() {}, aiInfo: () => JSON.stringify({ kan: true, gekozen: null, aanrader: null, modellen: [], spraak: { gekozen: "spraak-klein", aanrader: "spraak-klein", modellen: [model] } }),
+      aiVersta: (nr: number) => { const tekst = ["Hoe laat is het?", "En morgen?", "Stop."][w.beurten++]; setTimeout(() => dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "spraak", nr, tekst } })), 50); } };
+  });
+  await open(page); await page.locator("#aiMic").click(); const door = page.locator("#aiLuister [data-door]"); await expect(door).toHaveAttribute("aria-pressed", "false"); await door.click(); await expect(door).toHaveAttribute("aria-pressed", "true"); await foto(page, "praten-door");
+  const klaar = page.getByRole("button", { name: "Klaar met praten" }), vragen = page.locator("#aiGesprek .ai-ik");
+  await klaar.click(); await expect(vragen).toHaveText(["Hoe laat is het?"]);
+  await expect(page.locator("#aiLuister time")).toHaveText("0:01", { timeout: 10_000 }); await klaar.click(); await expect(vragen).toHaveText(["Hoe laat is het?", "En morgen?"]); // vanzelf weer aan het luisteren
+  await expect(page.locator("#aiLuister time")).toHaveText("0:01", { timeout: 10_000 }); await klaar.click(); await expect(page.locator("#aiForm textarea")).toBeVisible();
+  await page.waitForTimeout(800); await expect(page.locator("#aiLuister")).toBeHidden(); await expect(vragen).toHaveCount(2); expect(await page.evaluate(() => (window as any).gezegd.length)).toBeGreaterThan(1);
+});

@@ -4,7 +4,7 @@ import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 import { zetZwevend, zwevendAan } from "./zwevend.js";
 import { opdracht } from "./opdracht.js";
-import { direct, leestTerug, maakPraten, zetDirect, zetTerug } from "./praten.js";
+import { direct, leestTerug, maakPraten, praatDoor, zetDirect, zetDoor, zetTerug } from "./praten.js";
 import { wanneer } from "./vandaag.js";
 import { wijsAan } from "./wijzen.js";
 
@@ -159,7 +159,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     if (st.bezig === b) st.bezig = null;
     if (b.gestopt) b.let = "Gestopt.";
     teken();
-    if (b.gesproken && b.antwoord && !b.gestopt && leestTerug() && zichtbaar()) praten.lees(b, () => teken(false));
+    if (b.gesproken && b.antwoord && !b.gestopt && (leestTerug() || praatDoor()) && zichtbaar()) praten.lees(b, () => teken(false), () => { if (praatDoor() && zichtbaar() && !st.bezig && !document.hidden) praten.verder(); });
   }
   function stop() { const b = st.bezig; if (!b) return; b.gestopt = true; b.stop?.abort(); if (!b.stop) { st.bezig = null; b.let = "Gestopt."; teken(); } }
   function vraag(tekst, gesproken = false) {
@@ -234,7 +234,8 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     return `<h3 data-state="${praten.kan() ? "Aan" : "Uit"}">Praten</h3><div><p class="muted">Tik op de microfoon en stel je vraag. Wat je zegt blijft op je telefoon of je eigen server en wordt niet bewaard.</p>
       ${m.telefoon.length ? `<h4>Verstaan op deze telefoon</h4>${m.telefoon.map(rij("telefoon")).join("")}` : ""}${m.cloud.length ? `<h4>Verstaan in je cloud</h4>${m.cloud.map(rij("cloudspraak")).join("")}<p class="muted"><small>Gesprekken uitschrijven gebruikt hetzelfde model.</small></p>` : ""}
       <label class="switch"><input type="checkbox" id="aiDirect" ${direct() ? "checked" : ""}><span><b>Vraag meteen versturen</b><small>Uit: je leest eerst na wat hij verstond.</small></span></label>
-      ${praten.kanLezen() ? `<label class="switch"><input type="checkbox" id="aiTerug" ${leestTerug() ? "checked" : ""}><span><b>Antwoord voorlezen als je de vraag insprak</b></span></label>` : ""}</div>`;
+      ${praten.kanLezen() ? `<label class="switch"><input type="checkbox" id="aiTerug" ${leestTerug() ? "checked" : ""}><span><b>Antwoord voorlezen als je de vraag insprak</b></span></label>
+      <label class="switch"><input type="checkbox" id="aiDoor" ${praatDoor() ? "checked" : ""}><span><b>Doorpraten</b><small>Na het voorlezen luistert hij meteen weer. Zeg stop, of zeg niets, en het gesprek is klaar.</small></span></label>` : ""}</div>`;
   }
   function tekenInstellingen() {
     const c = st.cloud, t = telefoon();
@@ -253,6 +254,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     foldSections(root, fold);
     if (root.querySelector("#aiDirect")) root.querySelector("#aiDirect").onchange = (e) => zetDirect(e.target.checked);
     if (root.querySelector("#aiTerug")) root.querySelector("#aiTerug").onchange = (e) => zetTerug(e.target.checked);
+    if (root.querySelector("#aiDoor")) root.querySelector("#aiDoor").onchange = (e) => zetDoor(e.target.checked);
     root.querySelector("#aiZwevend").onchange = (e) => { zetZwevend(e.target.checked); const v = e.target.closest("details")?.querySelector(".fold-state"); if (v) v.textContent = e.target.checked ? "Aan" : "Uit"; };
     if (root.querySelector("#aiWifi")) root.querySelector("#aiWifi").onchange = (e) => app.aiWifi(e.target.checked);
     const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };

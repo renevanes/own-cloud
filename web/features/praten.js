@@ -11,13 +11,18 @@ export const SPRAAK = {
   midden: ["Nauwkeurig", "Beter Nederlands, en ongeveer drie keer zo langzaam."],
   groot: ["Zeer nauwkeurig", "Weinig fouten, maar traag. Vraagt veel geheugen."],
 };
-const DIRECT = "assistentSprekenDirect", TERUG = "assistentSprekenTerug", BALKJES = 24;
+const DIRECT = "assistentSprekenDirect", TERUG = "assistentSprekenTerug", DOOR = "assistentDoorpraten", BALKJES = 24;
 const loopt = (m) => ["ophalen", "controle", "wacht"].includes(m?.stand);
 const klok = (ms) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const taal = () => (document.documentElement.lang === "en" ? "en" : "nl");
 export const direct = () => localStorage.getItem(DIRECT) !== "uit", leestTerug = () => localStorage.getItem(TERUG) === "aan";
 export const zetDirect = (aan) => (aan ? localStorage.removeItem(DIRECT) : localStorage.setItem(DIRECT, "uit"));
 export const zetTerug = (aan) => (aan ? localStorage.setItem(TERUG, "aan") : localStorage.removeItem(TERUG));
+
+export const praatDoor = () => localStorage.getItem(DOOR) === "aan";
+export const zetDoor = (aan) => (aan ? localStorage.setItem(DOOR, "aan") : localStorage.removeItem(DOOR));
+/** Hiermee sluit je een doorlopend gesprek af. */
+const GENOEG = /^(?:(?:ok|oké|okay|nee|no),? )?(?:stop|klaar|dat was het|dank ?je(?: ?wel)?|bedankt|that'?s (?:all|it)|thanks|thank you)[.!]*$/i;
 
 /**
  * Praten met de assistent (assistent.js): je vraag inspreken, en een antwoord laten voorlezen. Verstaan gebeurt op deze telefoon als daar een
@@ -49,7 +54,7 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
     kaart.hidden = !open; kaart.className = open ? "ai-kaart" : ""; if (open) kaart.innerHTML = uitleg();
     form.classList.toggle("luistert", !!nu); balk.hidden = !nu; veld.hidden = !!nu;
     mic.innerHTML = icoon(nu ? "sluit" : "microfoon"); mic.setAttribute("aria-label", nu ? "Niet versturen" : "Vraag inspreken");
-    if (nu) balk.innerHTML = nu.fase === "luistert" ? `<span class="ai-golf" role="img" aria-label="Ik luister">${"<i></i>".repeat(BALKJES)}</span><time>0:00</time>` : `<span class="muted">${nu.fase === "start" ? "Microfoon aanzetten…" : "Even verstaan wat je zei…"}</span>`;
+    if (nu) balk.innerHTML = nu.fase === "luistert" ? `<span class="ai-golf" role="img" aria-label="Ik luister">${"<i></i>".repeat(BALKJES)}</span><time>0:00</time>${voorlezer().kan ? `<button type="button" class="ghost icoonknop" data-door aria-pressed="${praatDoor()}" aria-label="Doorpraten: na het antwoord luister ik weer" title="Doorpraten">${icoon("herhaal")}</button>` : ""}` : `<span class="muted">${nu.fase === "start" ? "Microfoon aanzetten…" : "Even verstaan wat je zei…"}</span>`;
     knop();
   }
   /** Tijdens het luisteren is de verzendknop er om te zeggen dat je klaar bent. */
@@ -62,13 +67,14 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
   }
 
   // ───────── Luisteren en verstaan ─────────
-  async function begin() {
+  /** `vervolg`: hij luistert vanzelf weer, na een antwoord. Zeg je dan niets, dan is het gesprek klaar. */
+  async function begin(vervolg = false) {
     if (nu) return;
     if (!plek()) { open = !open; teken(); return; }
     voorlezer().stop(); hoogtes.length = 0;
     const dit = nu = { fase: "start" }; teken();
     try {
-      const opname = await spreekIn({ bij: (x) => { if (nu === dit && dit.fase === "luistert") golf(x); }, klaar: () => { if (nu === dit) verstuur(); } });
+      const opname = await spreekIn({ bij: (x) => { if (nu === dit && dit.fase === "luistert") golf(x); }, klaar: (gehoord) => { if (nu !== dit) return; if (gehoord || !vervolg) verstuur(); else weg(); } });
       if (nu !== dit) return void opname.weg();
       dit.opname = opname; dit.fase = "luistert"; teken();
     } catch (e) { if (nu === dit) { nu = null; teken(); } melding(e.message); }
@@ -82,8 +88,9 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
       const tekst = (await (plek() === "telefoon" ? opTelefoon : inCloud)(dit, new Uint8Array(geluid.buffer))).trim(); if (nu !== dit) return;
       nu = null; teken();
       if (!tekst) return melding("Ik hoorde geen woorden. Praat iets dichter bij de microfoon.");
+      if (praatDoor() && GENOEG.test(tekst)) return;
       const had = veld.value.trim(); veld.value = had ? `${had} ${tekst}` : tekst; veld.dispatchEvent(new Event("input"));
-      if (direct() && !had) vraag(tekst); else veld.focus();
+      if ((direct() || praatDoor()) && !had) vraag(tekst); else veld.focus();
     } catch (e) { if (nu !== dit) return; nu = null; teken(); melding(e.message); }
   }
   async function inCloud(dit, geluid) {
@@ -98,6 +105,7 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
   });
 
   mic.onclick = () => (nu ? weg() : begin());
+  balk.onclick = (e) => { const b = e.target.closest("[data-door]"); if (!b) return; zetDoor(!praatDoor()); b.setAttribute("aria-pressed", String(praatDoor())); };
   kaart.onclick = async (e) => {
     const b = e.target.closest("[data-spraak]"); if (!b) return;
     if (b.dataset.spraak === "dicht") { open = false; return teken(); }
@@ -109,16 +117,16 @@ export function maakPraten({ form, veld, esc, telefoon, cloud, haal, vraag }) {
 
   // ───────── Voorlezen ─────────
   let leest = null;
-  /** Leest een antwoord voor, of stopt daarmee. `bij` hoort wanneer het begint en eindigt. */
-  function lees(beurt, bij) {
+  /** Leest een antwoord voor, of stopt daarmee. `bij` hoort wanneer het begint en eindigt, `uit` als het helemaal voorgelezen is. */
+  function lees(beurt, bij, uit) {
     const lezer = voorlezer(), af = () => { if (leest === beurt) leest = null; bij(); };
     if (leest === beurt) { lezer.stop(); return; }
     const zinnen = (beurt.antwoord.replace(/^#+ +|\*\*|^ *[*-] +/gm, "").match(/[^.!?\n]+[.!?]*/g) ?? []).map((t) => ({ t: t.trim() })).filter((z) => /[\p{L}\p{N}]/u.test(z.t)); if (!zinnen.length) return;
     if (leest) lezer.stop();
-    leest = beurt; bij(); lezer.start({ zinnen, taal: taal(), titel: "Assistent", klaar: af, gestopt: af, fout: (t) => { af(); melding(t); } });
+    leest = beurt; bij(); lezer.start({ zinnen, taal: taal(), titel: "Assistent", klaar: () => { af(); uit?.(); }, gestopt: af, fout: (t) => { af(); melding(t); } });
   }
   return {
-    teken, weg, verstuur, ophalen, lees, leest: (b) => leest === b, stil: () => { if (leest) voorlezer().stop(); }, kanLezen: () => voorlezer().kan,
+    teken, weg, verstuur, verder: () => { if (plek() && !nu) begin(true); }, ophalen, lees, leest: (b) => leest === b, stil: () => { if (leest) voorlezer().stop(); }, kanLezen: () => voorlezer().kan,
     luistert: () => nu?.fase === "luistert", bezig: () => !!nu, bijKnop(f) { knop = f; },
     /** De modellen voor het instelscherm: [waar, model, gekozen] per regel. */
     modellen() {
