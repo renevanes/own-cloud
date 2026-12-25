@@ -281,7 +281,7 @@ Met een abonnement regelen wij alles wat je cloud nodig heeft en wat geld kost:
 - de DNS van je adres, met DNSSEC;
 ${g.openprovider ? "- als je dat kiest: een domeinnaam op jouw naam (registreren of verhuizen);\n" : ""}${g.gratis ? "- als je dat kiest: een gratis adres, zonder eigen domeinnaam;\n" : ""}- een abonnement en facturen die je zelf beheert in de app.
 
-De app of de beheerconsole op jouw apparaat bouwt daarmee je cloud. Alles wat in je cloud staat (mail, agenda, foto's) is versleuteld met jouw hoofdsleutel. Die sleutel wordt op jouw apparaat gemaakt en komt nooit bij ons: wij kunnen je gegevens niet lezen.
+De app of de beheerconsole op jouw apparaat bouwt daarmee je cloud. De opslag en de back-ups zijn versleuteld met jouw hoofdsleutel. Die sleutel wordt op jouw apparaat gemaakt en wij krijgen hem niet. De servers van je cloud werken zelf met leesbare gegevens; hoe wij daarmee omgaan, staat in de verwerkersovereenkomst. Wat je in de Kluis zet, kan alleen jij openen.
 
 ## 3. Bundels en prijzen
 ${bundels.join("\n")}
@@ -350,8 +350,8 @@ ${g.naam} is verantwoordelijk voor de persoonsgegevens in deze verklaring: de ge
 ## 1. Wie wij zijn
 ${wieWijZijn(g)}
 
-## 2. Wat er in je cloud staat, kunnen wij niet lezen
-Je mail, agenda en foto's staan in je eigen cloud, versleuteld met jouw hoofdsleutel. Die sleutel wordt op jouw apparaat gemaakt en komt nooit bij ons. Onze medewerkers zien alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, op hoeveel servers, en wat hij kost. Nooit de inhoud. Voor wat er in je cloud staat zijn wij verwerker en ben jij verantwoordelijk; zie onze verwerkersovereenkomst: ${g.url("verwerkersovereenkomst")}.
+## 2. Wat er in je cloud staat, bekijken wij niet
+Je mail, agenda en foto's staan in je eigen cloud. De opslag en de back-ups zijn versleuteld met jouw hoofdsleutel. Die sleutel wordt op jouw apparaat gemaakt en wij krijgen hem niet. De servers van je cloud moeten je gegevens wel kunnen lezen om te werken, en die servers staan in onze accounts. Wij gebruiken dat niet om mee te kijken. In ons beheer zien onze medewerkers alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, op hoeveel servers, en wat hij kost. Nooit de inhoud. Voor wat er in je cloud staat zijn wij verwerker en ben jij verantwoordelijk; zie onze verwerkersovereenkomst: ${g.url("verwerkersovereenkomst")}.
 
 ## 3. Welke gegevens, waarvoor en hoe lang
 - **E-mailadres**: om in te loggen met een code per mail, en voor je abonnement, facturen, hulpvragen en berichten. Zolang je klant bent; daarna zolang we je facturen moeten bewaren.
@@ -397,7 +397,9 @@ Deze verwerkersovereenkomst hoort bij de algemene voorwaarden van ${g.naam} ("wi
 Jij bepaalt wat er in je cloud staat: mail, agenda, contacten, foto's en andere bestanden van jou en van de gebruikers die je toevoegt. Daarin kunnen persoonsgegevens van anderen staan. Wij leveren de servers, de opslag, de DNS en het versturen van mail waarop je cloud draait. Daarmee verwerken wij die gegevens in jouw opdracht, alleen om je cloud te laten werken, en voor niets anders.
 
 ## 2. Wat wij wel en niet kunnen zien
-Alles in je cloud is versleuteld met jouw hoofdsleutel. Die wordt op jouw apparaat gemaakt en komt nooit bij ons. Wij kunnen de inhoud dus niet lezen, gebruiken of aan anderen geven. Onze medewerkers zien alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, het aantal gebruikers en servers, en wat hij kost.
+De opslag en de back-ups zijn versleuteld met jouw hoofdsleutel. Die wordt op jouw apparaat gemaakt en wij krijgen hem niet. Wat je in de Kluis zet, wordt op je eigen apparaat versleuteld en kan alleen jij openen.
+
+De servers van je cloud moeten de rest wel kunnen lezen om te werken. Die servers staan in onze accounts bij de aanbieders hieronder. Wie daar alle rechten heeft, zou technisch bij de inhoud kunnen. Dat doen wij niet: we bekijken, gebruiken of delen de inhoud niet, behalve als jij daar zelf om vraagt of de wet ons ertoe verplicht. In ons beheer zien medewerkers alleen technische gegevens: of je cloud werkt, hoeveel opslag hij gebruikt, welke versie draait, het aantal gebruikers en servers, en wat hij kost.
 
 ## 3. Waar de gegevens staan
 Je gegevens staan in een eigen project bij Scaleway, alleen voor jou${serverBedrijven(ctx).length ? `. Servers van je cloud staan ook bij ${opsomming(serverBedrijven(ctx).map((p) => getAdapter(p)?.owner ?? p))}` : ""}${landen.length ? `. Alles staat in ${opsomming(landen)}` : ""}:

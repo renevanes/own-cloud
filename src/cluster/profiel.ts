@@ -72,8 +72,12 @@ function lees<T>(svc: ClusterService, key: string): T | null {
 const zet = (svc: ClusterService, key: string, v: unknown) => svc.setSettingRaw(key, v === null ? "" : JSON.stringify(v));
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
-/** Een keuze van vóór de treden `opslag`, `kracht` en `ruimte` telt als: alles direct bij de hand, en een gewone server. */
-export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0 }; };
+/**
+ * Een keuze van vóór de treden `opslag`, `kracht` en `ruimte` telt als: alles direct bij de hand, en een gewone server. Een profiel dat
+ * niet meer bestaat (Behoudend) heet voortaan zoals de aanrader; de treden blijven wat ze waren, dus er verandert niets aan je cloud.
+ */
+const bestaand = (id: string) => (PROFIELEN.find((p) => p.id === id) ?? PROFIELEN.find((p) => p.aanrader)!).id;
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0 }; };
 export const werk = (svc: ClusterService) => lees<Werk>(svc, "plaats_werk");
 const bezig = (svc: ClusterService) => { const w = werk(svc); return w && BEZIG.includes(w.fase) ? w : null; };
 
