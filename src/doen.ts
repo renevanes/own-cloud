@@ -6,6 +6,7 @@ import { gebruikOpen } from "./gebruik/index.js";
 import { previousHealth } from "./health.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
+import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
 
 /**
@@ -19,7 +20,8 @@ const sleutel = (userId: number) => `doen_weg:${userId}`;
 const weggehaald = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
 
 function alles(userId: number): Ding[] {
-  const uit: Ding[] = [];
+  const uit: Ding[] = [], vraagt = aanvraagLoopt(userId);
+  if (vraagt) uit.push({ id: "veilig:nabestaande", soort: "veilig", titel: `${vraagt} vraagt toegang als nabestaande`, uitleg: "Ben je er nog? Zeg dat dan, anders gaat de toegang vanzelf open.", naar: "nabestaanden", weg: false });
   if (userId === OWNER_ID) {
     const standen = Object.values(previousHealth()), fout = standen.filter((s) => s === "fail").length, let_op = standen.filter((s) => s === "warn").length;
     if (fout) uit.push({ id: "cloud:fout", soort: "cloud", titel: fout === 1 ? "Er is één probleem met je cloud" : `Er zijn ${fout} problemen met je cloud`, uitleg: "Bij Gezondheid staat wat er is en wat je eraan doet.", naar: "gezondheid", weg: false });

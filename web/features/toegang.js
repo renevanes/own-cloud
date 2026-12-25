@@ -12,7 +12,7 @@ const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", prullenbak: "alles in de prullenbak" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {
@@ -67,6 +67,8 @@ export function createToegang({ api, esc, me, section }) {
       case "link-bij": return `${a} maakte een link naar ${w}`;
       case "link-weg": return `${a} trok de link naar ${w} in`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;
+      case "nabestaande-vraagt": return `${a} vraagt toegang als nabestaande van ${b}`;
+      case "nabestaande-binnen": return `${a} opende als nabestaande de gegevens van ${b}`;
       case "weg": return `${a} verwijderde ${w}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;

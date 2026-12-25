@@ -9,6 +9,7 @@ import { integer, object } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
+import { openVoorNabestaanden, opId, stop as stopNabestaande } from "../nabestaanden/index.js";
 import { stopEen } from "../sharing.js";
 import { OWNER_ID, getUser, listUsers, userRow } from "../users.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
@@ -25,6 +26,7 @@ export function overzicht(nu = Date.now()) {
   const links = [
     ...Object.entries(LINKS).flatMap(([soort, tabel]) => (db.prepare(`SELECT id, user_id, expires FROM ${tabel} WHERE expires > ? ORDER BY expires`).all(nu) as { id: string; user_id: number; expires: number }[]).map((l) => ({ soort, id: l.id, van: naam(l.user_id), tot: l.expires as number | null }))),
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
+    ...openVoorNabestaanden(nu).map((n) => ({ soort: "nabestaande", id: n.id, van: naam(n.user_id), tot: n.tot })),
   ];
   return {
     mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), postvakken: postvakkenVan(u.id).map((p) => p.name) })),
@@ -62,6 +64,7 @@ export function toegangRoutes(app: FastifyInstance) {
     const { soort, id } = req.params, me = uid(req);
     let van: number | undefined, detail = soort;
     if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; } }
+    else if (soort === "nabestaande") { const n = opId(id); if (n?.vanaf) { stopNabestaande(n); van = n.user_id; } }
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
     if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });

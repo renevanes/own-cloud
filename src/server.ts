@@ -65,6 +65,8 @@ import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
 import { contactRoutes, davRoutes } from "./dav.js";
+import { nabestaandenRonde, nabestaandenRoutes } from "./nabestaanden/index.js";
+import { nabestaandenPaginas } from "./nabestaanden/paginas.js";
 import { adresboekRoutes } from "./contacten/boeken.js";
 import { dubbelRoutes } from "./contacten/dubbel.js";
 import { exportRoutes } from "./export.js";
@@ -247,6 +249,7 @@ export async function buildApp() {
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
+  await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
@@ -279,7 +282,7 @@ export async function buildApp() {
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); nabestaandenRonde(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

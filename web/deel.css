@@ -45,3 +45,7 @@ input[type="file"] { padding: 9px; width: 100%; }
 textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
 button.licht { background: var(--sunk); color: var(--text); }
 .vang { position: absolute; left: -9999px; }
+/* Voor nabestaanden (src/nabestaanden/paginas.ts). */
+li.open { display: block; padding: 10px 0; }
+li.open b { white-space: normal; }
+.tekst { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; padding-top: 12px; border-top: 1px solid var(--line); }
