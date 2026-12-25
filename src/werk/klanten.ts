@@ -12,6 +12,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { detailsVan } from "../contacten/kaart.js";
+import { priveAgendas } from "./prive.js";
 import { calendarAccessSql, notitieAccessSql, takenAccessSql } from "../sharing.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { childByName, createFolder, getFile } from "../bestanden/store.js";
@@ -116,8 +117,9 @@ export function klantAfspraken(me: number, klanten: KlantRij[], van: number, tot
   const rijen = db.prepare(`SELECT e.*, (SELECT json_group_array(lower(g.address)) FROM event_guests g WHERE g.event_id = e.id) AS gasten,
       (SELECT k.klant_id FROM klant_koppelingen k WHERE k.user_id = ? AND k.soort = 'agenda' AND k.ding = e.id LIMIT 1) AS vast
     FROM events e WHERE ${calendarAccessSql("e")} AND e.start < ? AND (e.rrule IS NOT NULL OR e.end > ?)`).all(me, me, me, tot, van) as Afspraak[];
-  const uit: Keer[] = [];
+  const uit: Keer[] = [], prive = priveAgendas(me);
   for (const e of rijen) {
+    if (!e.vast && prive.has(e.calendar_id)) continue; // zelf gekoppeld aan een klant blijft staan
     const gasten = JSON.parse(e.gasten || "[]") as string[];
     const k = klanten.find((x) => x.id === e.vast) ?? gasten.map((g) => klantBij(klanten, g)).find(Boolean) ?? klanten.find((x) => naamIn(`${e.title} ${e.location ?? ""}`, x.naam));
     if (!k) continue;

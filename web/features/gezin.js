@@ -63,10 +63,13 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
     try { localStorage.setItem(hiddenKey(), JSON.stringify([...all])); } catch { /* geen opslag: dan niet onthouden */ }
   }
 
+  let prive = { aan: false, agendas: [] }; // werk en privé uit elkaar (src/werk/prive.ts), alleen met Werk aan
   async function calendars() {
-    const all = await api("/api/calendars"), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
-    open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}<ul class="files-acts kies">${rows.map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
+    const [all, p] = await Promise.all([api("/api/calendars"), api("/api/werk-prive").catch(() => prive)]), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
+    prive = p; const thuis = new Set(p.agendas), delen = p.aan && rows.some((c) => thuis.has(c.id)) && rows.some((c) => !thuis.has(c.id));
+    open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}${delen ? `<div class="row" role="group" aria-label="Welke agenda's"><button type="button" class="ghost" data-deel="alles">Allebei</button><button type="button" class="ghost" data-deel="werk">Werk</button><button type="button" class="ghost" data-deel="prive">Privé</button></div>` : ""}<ul class="files-acts kies">${rows.map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
       <div class="row"><button type="button" class="link" data-boeken>Anderen een moment laten kiezen</button></div><div class="row"><span class="grow"></span><button type="button" class="ghost" data-volgen>Agenda volgen</button><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
+    for (const b of dialog.querySelectorAll("[data-deel]")) b.onclick = () => attempt(async () => { for (const c of rows) setHidden(c.id, b.dataset.deel !== "alles" && thuis.has(c.id) !== (b.dataset.deel === "prive")); await reloadShared(); await calendars(); });
     $("[data-boeken]").onclick = () => attempt(() => boeken.start());
     $("[data-volgen]").onclick = () => volgen.kies(rows);
     $("ul").onchange = (e) => { setHidden(Number(e.target.dataset.toon), !e.target.checked); reloadShared().catch(failed); };
@@ -76,13 +79,14 @@ export function createGezin({ api, esc, me, reloadShared, openAlbum, photosChang
 
   function calendar(c, rows) {
     const volgt = !c.ownerName && c.volgt, own = c.role === "owner" || !!volgt, last = !volgt && rows.filter((r) => r.role === "owner").length < 2;
-    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
+    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : act("leave", "sluit", "Niet meer met mij delen", "danger")}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
       // Is het venster intussen dicht, dan springt het niet weer open.
       if (a === "nu") return attempt(async () => { const lijst = $("ul"); await volgen.nu(c); const all = await api("/api/calendars"); if (dialog.open && lijst.isConnected) calendar(all.find((x) => x.id === c.id), all); });
       if (a === "edit") return calendarForm(c);
+      if (a === "prive") return attempt(async () => { await api(`/api/werk-prive/${c.id}`, { method: "PUT", body: { prive: !prive.agendas.includes(c.id) } }); await calendars(); });
       if (a === "leave") return attempt(async () => { await api(`/api/sharing/${c.shareId}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
       if (confirm(volgt ? `De agenda ${c.name} niet meer volgen?` : `De agenda ${c.name} met alle afspraken erin verwijderen?${c.shared ? "\n\nOok de mensen met wie je hem deelt, zijn hem dan kwijt." : ""}`)) attempt(async () => { await api(`/api/calendars/${c.id}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
     };
