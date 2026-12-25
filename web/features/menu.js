@@ -34,12 +34,14 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   };
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
-    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
+    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };
-  const mag = (r) => (r.als ?? []).every((a) => ALS[a]()) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")
+  /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */
+  const geldt = (a) => (a.startsWith("deel-") ? !!me()?.onderdelen?.includes(a.slice(5)) : ALS[a]());
+  const mag = (r) => (r.als ?? []).every(geldt) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")
     && (!r.sec || (MENU[r.sec] ? magLijst(r.sec) : !!$(`.settings-sec[data-sec="${r.sec}"]`)));
-  const magLijst = (id) => (MENU[id].als ?? []).every((a) => ALS[a]()) && MENU[id].regels.some(mag);
+  const magLijst = (id) => (MENU[id].als ?? []).every(geldt) && MENU[id].regels.some(mag);
 
   /** De eerste plek waar jij langs kunt komen: een gezinslid niet langs iets van de eigenaar. */
   const open = (x) => me()?.owner || !(x.als ?? []).includes("eigenaar");

@@ -71,6 +71,15 @@ test("een sleutel maken vraagt je wachtwoord, en je ziet hem maar één keer", a
   assert.equal((await eigen("DELETE", `/api/sleutels/${id}`)).statusCode, 200);
 });
 
+test("de eigenaar ziet elke sleutel, trekt hem in, en het staat in het logboek van de cloud", async () => {
+  const r = (await eigen("POST", "/api/sleutels", { naam: "Kassa", rechten: ["contacts:read"], password: WACHTWOORD })).json();
+  const zie = async () => (await eigen("GET", "/api/toegang")).json().sleutels.filter((s: any) => s.naam === "Kassa"), [s] = await zie();
+  assert.deepEqual(s.rechten, ["contacts:read"]); assert.ok(!JSON.stringify(s).includes(r.token));
+  assert.equal((await eigen("DELETE", `/api/toegang/sleutels/${s.id}`)).statusCode, 200); assert.deepEqual(await zie(), []);
+  await api("GET", "/contacts", undefined, 401, r.token);
+  const log = (await eigen("GET", "/api/logboek?groep=delen")).json().regels; assert.equal(log.find((x: any) => x.soort === "sleutel-bij").detail, "Kassa"); assert.ok(log.some((x: any) => x.soort === "ingetrokken" && x.detail === "sleutels"));
+});
+
 test("agenda, taken, notities en contacten: maken, wijzigen, ophalen en weggooien", async () => {
   assert.deepEqual((await api("GET", "/me", undefined, 200)).address, "owner@platform.test");
   assert.equal((await api("GET", "/calendars", undefined, 200)).items[0].can_write, true);

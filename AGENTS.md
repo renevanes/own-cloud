@@ -100,6 +100,7 @@ en `kern/OVERSTAPPEN.md`.
 - **Meldingen** lopen altijd via `src/meldingen`: meld een nieuwe soort aan met `registreerSoort({ id: "onderdeel.wat", … })`
   (`soorten.ts`) en roep daarna `meld(userId, "onderdeel.wat", { titel, tekst, link, sleutel })` aan. Instelscherm, lijst,
   telefoon, computer, stille uren en pauze werken dan vanzelf. Stuur zelf geen push en geen mail om iets te melden.
+- **Meer mensen in een cloud**: rollen, groepen, gasten, logboek en soort gebruik staan vast in FUNDAMENT.md. Gebruik die, maak geen eigen versie.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API

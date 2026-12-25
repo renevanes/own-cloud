@@ -6,7 +6,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   deel  welk uitklapblok bij Telefoon open gaat
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
@@ -23,6 +23,8 @@ export const MENU = {
     { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
+    { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "sleutel", als: ["lid", "logboek"], ook: true },
+    { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok", als: ["lid", "logboek"], ook: true },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   voorkeuren: { naam: "Instellingen", onder: "meer", uitleg: "Zoek je iets van Mail, Agenda of Foto's? Tik daar op het tandwiel.", regels: [
@@ -64,6 +66,8 @@ export const MENU = {
   ] },
   mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },
+    { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "sleutel" },
+    { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "klok" },
     { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
   ] },
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [

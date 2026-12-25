@@ -19,6 +19,7 @@ import { isNotLeader } from "../cluster/fence.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
+import { registreerVertrek } from "../vertrek/index.js";
 import { stuur, veiligAdres, type Reactie } from "../veiligophalen.js";
 
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
@@ -52,6 +53,7 @@ export function registreerKoppeling(d: Dienst) {
 export const alleDiensten = () => [...diensten.values()];
 export const dienst = (id: string) => diensten.get(id);
 
+registreerVertrek({ id: "koppelingen", naam: "Koppelingen", tabellen: ["koppelingen"], eigen: true });
 registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen." });
 
 export const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });

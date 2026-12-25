@@ -8,9 +8,11 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { getUser } from "../users.js";
+import { registreerVertrek } from "../vertrek/index.js";
 
 export const PLATFORM_FEATURE = "platform-v1";
 export const VOOR = "ec_";
+registreerVertrek({ id: "sleutels", naam: "Sleutels", tabellen: ["koppelsleutels"], eigen: true });
 /** Wat een programma mag. Wijzigen houdt ook bekijken in. Versturen van mail naar buiten staat er met opzet niet bij. */
 export const RECHTEN = {
   "calendar:read": "Je agenda bekijken", "calendar:write": "Afspraken maken, wijzigen en verwijderen",

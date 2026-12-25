@@ -7,5 +7,6 @@
  "Koppeling {0} mag niet naar {1}": "Connection {0} may not contact {1}",
  "{0} gaf geen leesbaar antwoord": "{0} did not give a readable answer",
  "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.": "The key is no longer accepted. Create a new one and enter it here.",
- "Deze koppeling bestaat niet meer": "This connection no longer exists"
+ "Deze koppeling bestaat niet meer": "This connection no longer exists",
+ "Koppelingen": "Connections"
 }

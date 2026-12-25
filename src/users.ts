@@ -13,6 +13,7 @@ import { config } from "./config.js";
 import { db, getSetting } from "./db.js";
 import { wisHier } from "./ingepakt.js";
 import { ownAddress } from "./mail/send.js";
+import { wisAangemeld } from "./vertrek/index.js";
 import { runtime } from "./cluster/runtime.js";
 
 export const OWNER_ID = 1;
@@ -204,10 +205,13 @@ export function deleteUserData(userId: number) {
     db.prepare("DELETE FROM settings WHERE key = ?").run(`mail_templates:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`indeling:${userId}`);
     db.prepare("DELETE FROM settings WHERE key = ?").run(`overzetten_af:${userId}`);
-    for (const table of ["file_links", "album_links", "ontvang_links", "file_versions", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "mail_lijst", "mail_afzender", "boekingspaginas", "boekingen", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen", "koppelingen", "koppelsleutels"])
+    for (const table of ["file_links", "album_links", "ontvang_links", "file_versions", "file_text", "bijlage_tekst", "files", "faces", "face_scans", "face_people", "face_users", "foto_inhoud", "auth_sessions", "user_mfa", "passkeys", "telefoon_sleutels", "push_subscriptions", "app_errors", "imap_uids", "imap_folders", "app_credentials", "contacts", "mail_drafts", "mail_outbox", "mail_rules", "mail_rule_extra", "mail_labels", "mail_lijst", "mail_afzender", "boekingspaginas", "boekingen", "event_guests", "event_meetings", "import_jobs", "import_uploads", "api_operations", "_resource_reservations", "mail_prefs", "mail_away_log", "mail_snooze", "mail_invites", "user_notes", "tasks", "task_lists", "security_events", "meldingen", "melding_instellingen", "melding_apparaten", "kluis_delen", "kluis_items", "kluizen", "rollen", "groepen", "gasten"])
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     // Blijven bezet en uit: anders kwam de mail voortaan bij de eigenaar.
     db.prepare("UPDATE wegwerpadressen SET aan = 0, doel = '' WHERE user_id = ?").run(userId);
+    wisAangemeld(userId);
+    db.prepare("DELETE FROM settings WHERE key IN (?, ?)").run(`beleid:mij:${userId}`, `beleid:groep:${userId}`);
+    db.prepare("DELETE FROM groep_leden WHERE user_id = ? OR groep_id = ?").run(userId, userId);
     // Extra postvakken: een vertrokken lid gaat eruit; blijft er niemand over, dan gaat het postvak naar de eigenaar.
     const boxes = db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(userId) as number[];
     db.prepare("DELETE FROM postvak_leden WHERE user_id = ? OR postvak_id = ?").run(userId, userId);
