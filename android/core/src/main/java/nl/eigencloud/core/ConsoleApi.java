@@ -731,6 +731,10 @@ public final class ConsoleApi {
                 return ok(Extras.dienstTicketReply(base, c, Json.str(b, "id") == null ? "" : Json.str(b, "id"), Json.str(b, "message") == null ? "" : Json.str(b, "message")));
             case "GET /api/dienst/announcements":
                 return ok(Extras.dienstAnnouncements(base, c));
+            case "GET /api/dienst/samen":
+                return ok(Extras.dienstSamen(base, c, null));
+            case "POST /api/dienst/samen":
+                return ok(Extras.dienstSamen(base, c, b == null ? Json.obj() : b));
             case "POST /api/dienst/users": {
                 Map<String, Object> r = Extras.dienstSetUsers(base, c, jsNumber(b.get("count")));
                 save();

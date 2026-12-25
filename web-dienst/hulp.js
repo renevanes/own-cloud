@@ -47,6 +47,7 @@ export async function hulpvraag(g, id) {
       <label>Je antwoord<textarea name="message" required maxlength="5000"></textarea></label>
       <div class="row"><button class="btn primary" name="go" value="send">Versturen</button><button class="btn" name="go" value="close">Versturen en sluiten</button>
       <span class="grow"></span>${t.status === "closed" ? `<button type="button" class="btn small" id="reopen">Heropenen</button>` : `<button type="button" class="btn small" id="close">Sluiten zonder antwoord</button>`}</div></form>
+    ${t.orderId ? `<div class="row" style="margin-top:12px"><button class="btn" id="klus">Betaalde klus van maken</button></div>` : ""}
     <h2>Notities voor collega's</h2><p class="hint">De klant ziet dit niet.</p>
     <ul class="list">${w.notities.map((n) => `<li><div class="item"><span class="sub" style="white-space:pre-wrap">${esc(n.body)}</span><span class="end"><small class="muted">${esc(n.door ?? "")} ${dt(n.at)}</small></span></div></li>`).join("")}</ul>
     <form class="fields" id="nf" style="margin-top:10px"><label>Notitie<textarea name="body" required maxlength="5000"></textarea></label><div class="row"><button class="btn">Notitie bewaren</button></div></form>`;
@@ -64,6 +65,11 @@ export async function hulpvraag(g, id) {
     await busy(e.submitter, async () => { await api(`${pad}/messages`, { body: { message: formObj(f).message, close } }); toast("Verstuurd"); rerender(); });
   };
   nf.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await api(`${pad}/notities`, { body: formObj(nf) }); rerender(); }); };
+  const kl = $("#klus");
+  if (kl) kl.onclick = async () => {
+    const v = await g.formDlg("Betaalde klus van maken", "Je doet daarna een voorstel met een prijs. De klant betaalt niets voordat hij akkoord geeft.", `<label>Soort<select name="soort"><option value="meedenken">Meedenken</option><option value="overzetten">Overzetten</option><option value="bouwen">Laten bouwen</option></select></label>`, "Maken");
+    if (v) busy(kl, async () => { const k = await api("/v1/admin/klussen", { body: { ticketId: t.id, soort: v.soort } }); location.hash = `#/klus/${k.id}`; });
+  };
   const c = $("#close"), ro = $("#reopen");
   if (c) c.onclick = () => busy(c, async () => { await api(`${pad}/close`, { body: {} }); rerender(); });
   if (ro) ro.onclick = () => busy(ro, async () => { await api(`${pad}/reopen`, { body: {} }); rerender(); });

@@ -1,3 +1,0 @@
-Praat met je assistent: tik op de microfoon en stel je vraag. Wat je zegt blijft op je telefoon of je eigen server en wordt niet bewaard
-De assistent kan zijn antwoord voorlezen, en je kunt een antwoord kopiëren of bewaren als notitie
-Na het antwoord kan hij vanzelf weer luisteren, zodat je kunt doorpraten zonder te tikken

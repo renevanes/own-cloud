@@ -5,6 +5,7 @@ import { telefoon, vouw, vouwKaders } from "./kort.js";
 import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
+import { samenPaneel } from "./samen.js";
 import { geldHtml } from "./prijs.js";
 vulIconen();
 volgKnoppen();
@@ -1555,6 +1556,7 @@ async function renderAbo(msg) {
         ${!cancelled ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
         ${users && users.extraUserMonthly && !cancelled ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
         <button class="btn" data-a="help">Hulp vragen</button>
+        ${b.samen ? `<button class="btn" data-a="samen">Klussen en collectief</button>` : ""}
         ${!cancelled ? `<button class="btn danger" data-a="cancel">Opzeggen</button>` : ""}
       </div>
       ${users ? (() => { const n = (users.included ?? 1) + (users.extra ?? 0); return `<p class="muted" style="margin:0"><small>Ruimte voor ${n} ${n === 1 ? "gebruiker" : "gebruikers"} in je cloud${users.extra ? ` (waarvan ${users.extra} bijgekocht)` : ""}.</small></p>`; })() : ""}
@@ -1587,6 +1589,7 @@ async function renderAbo(msg) {
       return;
     }
     if (a === "help") return helpPanel(extra, fail);
+    if (a === "samen") return samenPaneel(extra, { api, esc, busy, fail, day, openCheckout });
     if (a === "herroepen") {
       extra.innerHTML = `<form class="fields" id="hf"><p style="margin:0">Je cloud stopt meteen en je krijgt alles terug wat je hebt betaald. Haal eerst uit je cloud wat je wilt bewaren.</p>
         <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${esc(b.herroepen.naam ?? "")}"></label>

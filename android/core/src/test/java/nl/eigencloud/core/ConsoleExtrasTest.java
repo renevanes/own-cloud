@@ -270,6 +270,11 @@ public class ConsoleExtrasTest {
             post(control + "/announcement", Json.obj("title", "Onderhoud zondag", "body", "Even geen mail tussen 2 en 3 uur.", "severity", "onderhoud"));
             T.eq("Onderhoud zondag", Json.str(call(200, "GET", "/api/dienst/announcements", null), "announcements", 0, "title"), "announcement");
 
+            // Klussen en collectief: de aanbieder heeft ze niet aan, de console geeft dat door
+            Map<String, Object> samen = call(200, "GET", "/api/dienst/samen", null);
+            T.check(samen.containsKey("klussen") && samen.get("klussen") == null, "no jobs offered");
+            T.check(Json.str(call(400, "POST", "/api/dienst/samen", Json.obj("doe", "lid")), "error").contains("geen collectief"), "refusal passed through");
+
             // Extra gebruikers: het aantal voor de cloud
             long included = Json.num(call(200, "GET", "/api/dienst/billing", null), "users", "included").longValue();
             Map<String, Object> us = call(200, "POST", "/api/dienst/users", Json.obj("count", 2));

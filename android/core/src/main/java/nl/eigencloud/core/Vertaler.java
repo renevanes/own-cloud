@@ -53,7 +53,7 @@ public final class Vertaler {
             TAG = Pattern.compile("<(/?)([a-z]+)\\b([^>]*)>", Pattern.CASE_INSENSITIVE);
 
     /** Velden met tekst van de app zelf, in elk antwoord. */
-    private static final Set<String> ALTIJD = Set.of("error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel");
+    private static final Set<String> ALTIJD = Set.of("error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel", "soortLabel");
     /** Hier staat een code ("uit") of een hele zin; alleen de zin vertalen. */
     private static final Set<String> ZIN = Set.of("blocker", "waiting", "fatal", "stopped");
     /** Titels en namen; alleen waar geen gegevens van mensen staan. */
