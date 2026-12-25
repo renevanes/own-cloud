@@ -41,6 +41,7 @@ const selections = {
   notes: "SELECT id,title,body,pinned,created,updated,deleted_at FROM user_notes WHERE user_id=? ORDER BY id",
   taskLists: "SELECT id,name,created FROM task_lists WHERE user_id=? ORDER BY id",
   tasks: "SELECT id,list_id,title,note,due,remind_at,repeat,tz,done_at,created,updated,deleted_at FROM tasks WHERE user_id=? ORDER BY id",
+  taskComments: "SELECT r.id,r.task_id,r.user_id,r.tekst AS text,r.created FROM taak_reacties r JOIN tasks t ON t.id=r.task_id WHERE t.user_id=? ORDER BY r.id",
   fileVersions: "SELECT id,file_id,size,sha256,updated,vervangen FROM file_versions WHERE user_id=? ORDER BY id",
   people: "SELECT id,name,created FROM face_people WHERE user_id=? ORDER BY id",
   photoPeople: "SELECT DISTINCT photo_id,person_id FROM faces WHERE user_id=? AND person_id IS NOT NULL",

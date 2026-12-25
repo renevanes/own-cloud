@@ -46,5 +46,18 @@
  "Jullie kunnen hier allebei taken in zetten, wijzigen en afvinken.": "You can both add, change and tick off tasks here.",
  "Deze lijst is van {0}.": "This list belongs to {0}.",
  "Gedeeld met iemand in je cloud": "Shared with someone in your cloud",
- "Met iemand in je cloud": "With someone in your cloud"
+ "Met iemand in je cloud": "With someone in your cloud",
+ "Op mijn naam": "Assigned to me",
+ "Op naam van een ander": "Assigned to others",
+ "Er staat niets op jouw naam.": "Nothing is assigned to you.",
+ "Je hebt niets uitgedeeld.": "You haven't assigned anything.",
+ "Hoe ver": "Progress",
+ "Reacties ({0})": "Comments ({0})",
+ "Voor": "For",
+ "Ik": "Me",
+ "Wie wil": "Anyone",
+ "Reactie": "Comment",
+ "Naar de taak": "Back to the task",
+ "Reactie verwijderen": "Delete comment",
+ "Nog geen reacties.": "No comments yet."
 }
