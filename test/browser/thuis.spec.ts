@@ -79,6 +79,7 @@ test("een kind toevoegen in één stap, ruimte bekijken, en het kind vraagt om e
 test("Vandaag laat het eten en je klusjes zien, en de zoekbalk opent een gegeven", async ({ page, request }) => {
   await page.goto("/#vandaag"); await expect(page.locator('[data-blok="thuis"]')).toBeHidden();
   const nu = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  await request.put("/api/doen/weg", { headers: auth, data: { id: "mij:inrichten" } }); // met die kaart erbij is er op een telefoon maar één regel per lijstje
   await request.put(`/api/gezin/weekmenu/${nu}`, { headers: auth, data: { tekst: "Friet" } }); await request.post("/api/gezin/klusjes", { headers: auth, data: { naam: "Vuilnis", ritme: "week", dagen: [], wie: [], centen: 0, sterren: 0 } }); await request.post("/api/gezin/gegevens", { headers: auth, data: { naam: "Huisarts", waarde: "010 123" } });
   await page.reload(); await expect(page.locator("#dagThuis")).toContainText("Friet"); await foto(page, "vandaag"); await page.getByRole("checkbox", { name: "Vuilnis" }).click(); await expect(page.locator("#dagThuis")).not.toContainText("Vuilnis");
   await page.goto("/#zoeken"); await page.locator("#zoekQ").fill("huisarts"); await page.locator("#zoekLijst button, #zoekLijst a", { hasText: "Huisarts" }).first().click(); await expect(page.locator("#thuisDlg [name=waarde]")).toHaveValue("010 123");
