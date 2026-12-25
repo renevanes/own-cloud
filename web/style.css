@@ -278,8 +278,8 @@ input[type=search]:focus { background-color: var(--panel); }
 .files-busy .grow { min-width: 0; overflow-wrap: anywhere; }
 .files-busy .bar { flex: 1 0 100%; height: 5px; border-radius: 3px; background: var(--panel); overflow: hidden; }
 .files-busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-:is(.files-dlg, .bijlage-dlg), #gezinDlg { width: min(440px, 94vw); }
-:is(.files-dlg, .bijlage-dlg) h3, #gezinDlg h3 { overflow-wrap: anywhere; }
+:is(.files-dlg, .bijlage-dlg, .groep-dlg), #gezinDlg { width: min(440px, 94vw); }
+:is(.files-dlg, .bijlage-dlg, .groep-dlg) h3, #gezinDlg h3 { overflow-wrap: anywhere; }
 .clouds-dlg { width: min(560px, 94vw); }
 .pf-gevolg { margin: 6px 0 10px; } .pf-gevolg > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; } .pf-gevolg dt { color: var(--muted); } .pf-gevolg dd { margin: 0; } .pf-gevolg small { display: block; color: var(--muted); }
 .pf-schuiven { gap: 8px; } .pf-schuiven .seg { flex-wrap: nowrap; } .pf-schuiven .seg label { flex: 1; justify-content: center; padding: 7px 8px; position: relative; } .pf-schuiven .seg input { position: absolute; opacity: 0; } .pf-schuiven .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; } .pf-schuif { padding: 4px 0 0; } .pf-schuif b { display: block; color: var(--text); font-size: 15px; line-height: 1.35; }
@@ -294,7 +294,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .clouds-dlg a, [data-sec="clouds"] p a, [data-sec="profiel"] p a { color: var(--accent); }
 .clouds-stappen { margin: 8px 0 14px; padding-left: 22px; }
 .clouds-stappen li { margin: 8px 0; }
-:is(.files-dlg, .bijlage-dlg) .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }
+:is(.files-dlg, .bijlage-dlg, .groep-dlg) .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }
 .files-acts { list-style: none; margin: 8px -8px 0; padding: 0; }
 .files-acts.kies { max-height: 46vh; overflow: auto; }
 .files-acts .danger { color: var(--danger); }
