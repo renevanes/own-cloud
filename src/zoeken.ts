@@ -63,7 +63,7 @@ export function zoekIn(soort: string, me: number, woorden: string[], aantal: num
 }
 
 /** Zelfde voorwaarde voor elk woord. In `sql` staat per ? hetzelfde woord. */
-const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
+export const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
 const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({
   totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number,
   rijen: db.prepare(`SELECT ${kolommen} ${van} ORDER BY ${volgorde} LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as any[],
