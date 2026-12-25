@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { chips, deelScherm, keus, leeg, smal, vink } from "/shared/deelscherm.js";
-import { beeldVak, speler } from "/shared/speler.js";
+import { beeldVak, klok, speler } from "/shared/speler.js";
 import { bytes } from "/shared/weergave.js";
 import { bewaarplek } from "/shared/bewaren.js";
 
@@ -28,14 +28,17 @@ export function createPodcasts(kit) {
     ${st.bewaard.some((b) => b.id === a.id) ? `<span class="pod-hier" title="Staat op dit toestel">${icoon("download", "klein")}</span>` : ""}<button type="button" class="ghost icoonknop" data-speel="${a.id}" aria-label="${speelt ? "Pauzeren" : "Afspelen"}">${icoon(speelt ? "pauze" : "speel")}</button></li>`; };
 
   // ───────── Schermen ─────────
-  const LIJSTEN = { nieuw: "Nieuw", verder: "Verder", hierna: "Hierna" };
+  const LIJSTEN = { nieuw: "Nieuw", verder: "Verder", hierna: "Hierna", gemist: "Gemist?" };
+  /** Afgelopen terwijl je misschien sliep: was je er nog bij, of zetten we hem terug? */
+  const gemist = (a) => `<li><button type="button" class="file-row" data-aflevering="${a.id}">${beeldVak(a.beeld)}<span class="grow"><b>${esc(a.titel)}</b><small>${a.wakker > 3 ? `Je was wakker tot ${klok(a.wakker)}` : "Je was niet meer wakker"}</small></span></button><button type="button" class="ghost icoonknop" data-gehoord="${a.id}" aria-label="Wel gehoord" title="Wel gehoord">${icoon("vink")}</button><button type="button" class="ghost icoonknop" data-terugzetten="${a.id}" aria-label="Terugzetten" title="Terugzetten">${icoon("terugdraai")}</button></li>`;
   async function luisteren() {
-    const a = st.alles, telt = (l) => (a[l].length ? ` (${a[l].length})` : "");
+    const a = st.alles; a.gemist ??= []; const telt = (l) => (a[l].length ? ` (${a[l].length})` : "");
     if (!a.podcasts.length && !a.verder.length && !a.hierna.length) return leeg("geluid", "Zoek een podcast en volg hem. Nieuwe afleveringen staan dan vanzelf hier.", `<a class="btn primary" href="#deel/podcasts/ontdekken">Podcasts zoeken</a><button type="button" class="ghost" data-doe="opml">Overnemen uit een andere app</button>`);
+    if (st.lijst === "gemist" && !a.gemist.length) st.zelf = false;
     if (!st.zelf) st.lijst = a.verder.length ? "verder" : "nieuw";
     const b = ds.bladen(a[st.lijst], ds.past(66, 330));
-    return `${chips("lijst", Object.entries(LIJSTEN).map(([l, naam]) => [l, `${naam}${telt(l)}`]), st.lijst)}
-      <ul class="file-list">${b.deze.map((x) => regel(x)).join("") || `<li class="files-empty">${{ nieuw: "Je bent helemaal bij.", verder: "Hier staat waar je halverwege bent.", hierna: "Zet afleveringen klaar met Hierna. Ze spelen dan na elkaar." }[st.lijst]}</li>`}</ul>${b.knoppen}`;
+    return `${chips("lijst", Object.entries(LIJSTEN).filter(([l]) => l !== "gemist" || a.gemist.length).map(([l, naam]) => [l, `${naam}${telt(l)}`]), st.lijst)}
+      <ul class="file-list">${b.deze.map((x) => (st.lijst === "gemist" ? gemist(x) : regel(x))).join("") || `<li class="files-empty">${{ nieuw: "Je bent helemaal bij.", verder: "Hier staat waar je halverwege bent.", hierna: "Zet afleveringen klaar met Hierna. Ze spelen dan na elkaar." }[st.lijst]}</li>`}</ul>${st.lijst === "gemist" ? `<div class="row-actions"><button type="button" class="ghost" data-gehoord="${a.gemist.map((x) => x.id).join()}">${icoon("vink")}Alles gehoord</button></div>` : ""}${b.knoppen}`;
   }
   const tegel = (p) => `<button type="button" class="pod-tegel" data-podcast="${p.id}">${beeldVak(p.beeld, "geluid", "vol")}<b>${esc(p.titel)}</b><small>${p.fout ? "Niet bij te werken" : p.nieuw ? `${p.nieuw} nieuw` : ""}</small></button>`;
   async function volgen() {
@@ -97,8 +100,8 @@ export function createPodcasts(kit) {
     return {
       sleutel: sleutel(a.id), titel: a.titel, sub: a.podcast, beeld: a.beeld, url: hier ?? a.url, reserve: hier ? undefined : `/api/podcasts/aflevering/${a.id}/geluid`, link: `deel/podcasts/a${a.id}`,
       plek: a.klaar ? 0 : a.plek, duur: a.duur, over: a.over ?? [], hoofdstukken: a.hoofdstukken ?? [], snelheid: a.snelheid ?? 1,
-      async bewaar(plek, duur, klaar) {
-        a.plek = klaar ? 0 : plek; a.klaar = klaar; const stand = klaar ? { klaar: true } : { plek: Math.round(plek), duur: Math.round(duur) };
+      async bewaar(plek, duur, klaar, gemist) {
+        a.plek = klaar ? 0 : plek; a.klaar = klaar; const stand = klaar ? { klaar: true, gemist } : { plek: Math.round(plek), duur: Math.round(duur) };
         try { await zet(`/aflevering/${a.id}/stand`, "PUT", stand); } catch { await bewaard.onthoud(a.id, stand); }
         if (klaar) { if (hier) await bewaard.weg(a.id); bij(); }
       },
@@ -123,9 +126,9 @@ export function createPodcasts(kit) {
   function keuzes() {
     const k = st.alles?.keuzes; if (!k) return;
     venster(`<h3>Instellingen van Podcasts</h3>${keus("na", "Als een aflevering klaar is", [["zelfde", "Verder met dezelfde podcast"], ["nieuw", "Verder met wat nieuw is"], ["hierna", "Alleen wat bij Hierna staat"], ["stop", "Stoppen"]], k.na)}
-      <div class="row">${keus("terug", "Terugspoelen", SEC, k.terug)}${keus("vooruit", "Vooruitspoelen", SEC, k.vooruit)}</div>${keus("snelheid", "Snelheid", SNEL, k.snelheid)}${vink("reclame", "Reclame overslaan als de maker aangeeft waar die zit", k.reclame)}
+      <div class="row">${keus("terug", "Terugspoelen", SEC, k.terug)}${keus("vooruit", "Vooruitspoelen", SEC, k.vooruit)}</div>${keus("snelheid", "Snelheid", SNEL, k.snelheid)}${vink("reclame", "Reclame overslaan als de maker aangeeft waar die zit", k.reclame)}${vink("gemist", "Vragen wat je hoorde als je misschien in slaap viel", k.gemist)}
       <div class="row-actions"><button type="button" class="ghost" data-opml>Overnemen uit een andere app</button><a class="btn ghost" href="/api/podcasts/opml" download="podcasts.opml">Lijst downloaden</a></div>`,
-    (f) => zet("/keuzes", "PUT", { na: f.na.value, terug: Number(f.terug.value), vooruit: Number(f.vooruit.value), snelheid: Number(f.snelheid.value), reclame: f.reclame.checked }));
+    (f) => zet("/keuzes", "PUT", { na: f.na.value, terug: Number(f.terug.value), vooruit: Number(f.vooruit.value), snelheid: Number(f.snelheid.value), reclame: f.reclame.checked, gemist: f.gemist.checked }));
     $("[data-opml]", dlg).onclick = opml;
   }
   function instellingen() {
@@ -155,6 +158,7 @@ export function createPodcasts(kit) {
       else if (d.aflevering) ga(`a${d.aflevering}`); else if (d.podcast) ga(`p${d.podcast}`);
       else if (d.tijd) await speel(st.deze.id, Number(d.tijd));
       else if (d.feed || d.volg) { k.disabled = true; try { const { id } = await zet("", "POST", { feed: d.feed ?? d.volg, volg: !!d.volg }); st.gevonden = null; if (d.feed) ga(`p${id}`); else { melding("Je volgt deze podcast."); await teken(); } } finally { k.disabled = false; } }
+      else if (d.gehoord || d.terugzetten) { await zet("/gemist", "POST", { ids: (d.gehoord ?? d.terugzetten).split(",").map(Number), gehoord: !!d.gehoord }); await teken(); if (d.terugzetten) melding("Hij staat weer bij Verder, op de plek waar je nog wakker was.", null, 4000); }
       else if (d.lijst) { st.lijst = d.lijst; st.zelf = true; ds.blad = 0; await teken(); }
       else if (d.blad) { ds.blad += Number(d.blad); await teken(); }
       else if (d.doe) await doe[d.doe]();

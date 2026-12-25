@@ -19,15 +19,15 @@ import { lees, platteTekst } from "./tekst.js";
  * Podcasts: volgen, luisteren en verdergaan waar je was, op elk toestel. Afleveringen komen rechtstreeks van de maker; in je cloud
  * staan je abonnementen, wat je hoorde en je wachtrij. Zoeken gaat via de openbare zoekdienst van Apple, zonder iets over jou.
  */
-export const PODCAST_FEATURE = "podcasts-v1";
+export const PODCAST_FEATURE = "podcasts-v1", GEMIST_FEATURE = "podcasts-gemist-v1";
 luisterDeel("podcasts", "Podcasts", "Volgen, luisteren en verdergaan waar je was, op je telefoon en je computer.", "geluid");
 registreerSoort({ id: "podcasts.nieuw", onderdeel: "luisteren", naam: "Nieuwe aflevering van een podcast", uitleg: "Alleen van podcasts waarbij je dat aanzet.", standaard: { belang: "stil" } });
 
 const MIN = 60_000, UUR = 36e5, DAG = 864e5, MAX_PODCASTS = 300, MAX_AFLEVERINGEN = 300, HEEL = 40, ELKE = UUR;
 /** na: wat er vanzelf komt als een aflevering klaar is. Spoelen in seconden. */
-interface Keuzes { na: "stop" | "hierna" | "zelfde" | "nieuw"; terug: number; vooruit: number; snelheid: number; reclame: boolean }
-const keuzes = eigenKeuzes<Keuzes>("podcasts", { na: "zelfde", terug: 15, vooruit: 30, snelheid: 1, reclame: true });
-registreerVertrek({ id: "podcasts", naam: "Podcasts", eigen: true, tabellen: ["podcast_hierna", "podcast_stand", "podcast_afleveringen", "podcasts"],
+interface Keuzes { na: "stop" | "hierna" | "zelfde" | "nieuw"; terug: number; vooruit: number; snelheid: number; reclame: boolean; gemist: boolean }
+const keuzes = eigenKeuzes<Keuzes>("podcasts", { na: "zelfde", terug: 15, vooruit: 30, snelheid: 1, reclame: true, gemist: true });
+registreerVertrek({ id: "podcasts", naam: "Podcasts", eigen: true, tabellen: ["podcast_gemist", "podcast_hierna", "podcast_stand", "podcast_afleveringen", "podcasts"],
   wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(keuzes.sleutel(wie)); } });
 
 interface Podcast { id: number; user_id: number; feed: string; titel: string; maker: string; beeld: string; tekst: string; link: string; gevolgd: number | null; melding: number; snelheid: number | null; begin: number; eind: number; gemaakt: number; etag: string; gelukt: number | null; volgende: number; fout: string | null }
@@ -162,6 +162,9 @@ async function hoofdstukkenVan(url: string): Promise<Hoofdstuk[]> {
   } catch { return []; }
 }
 
+/** Wat afliep terwijl je misschien sliep. Na twee weken vragen we er niet meer naar. */
+const gemist = (me: number, nu = Date.now()) => { const plek = new Map((db.prepare("SELECT aflevering_id AS id, plek FROM podcast_gemist WHERE user_id = ? AND op > ?").all(me, nu - 14 * DAG) as { id: number; plek: number }[]).map((r) => [r.id, r.plek])); return vraag("JOIN podcast_gemist g ON g.aflevering_id = a.id WHERE g.user_id = ? AND g.op > ? ORDER BY g.op DESC LIMIT 30", me, nu - 14 * DAG).map((a) => ({ ...a, wakker: plek.get(a.id) ?? 0 })); };
+
 const jaNee = { type: "boolean" }, getal = (min: number, max: number) => ({ type: "number", minimum: min, maximum: max }), nummers = { schema: { params: object({ id: integer(1) }) } };
 export function podcastRoutes(app: FastifyInstance) {
   deelSetup(app, "podcasts", PODCAST_FEATURE);
@@ -171,7 +174,7 @@ export function podcastRoutes(app: FastifyInstance) {
     return {
       podcasts: (db.prepare("SELECT * FROM podcasts WHERE user_id = ? AND gevolgd IS NOT NULL ORDER BY titel COLLATE NOCASE").all(me) as Podcast[]).map((p) => ({ ...toonPodcast(p), tekst: undefined, nieuw: tel.get(p.id) ?? 0 })),
       nieuw: vraag(`WHERE ${NIEUW} ORDER BY a.datum DESC LIMIT 100`, me, nu), verder: vraag("WHERE s.user_id = ? AND s.klaar = 0 AND s.plek > 0 ORDER BY s.gewijzigd DESC LIMIT 30", me),
-      hierna: vraag("WHERE h.user_id = ? ORDER BY h.volgorde", me), keuzes: keuzes.lees(me),
+      hierna: vraag("WHERE h.user_id = ? ORDER BY h.volgorde", me), gemist: gemist(me), keuzes: keuzes.lees(me),
     };
   });
   app.get<{ Querystring: { q?: string } }>("/api/podcasts/zoeken", { schema: { querystring: object({ q: string(200) }) } }, async (req) => {
@@ -201,14 +204,29 @@ export function podcastRoutes(app: FastifyInstance) {
     const me = uid(req), a = aflevering(me, req.params.id), p = mijn(me, a.podcast_id), k = keuzes.lees(me), h = await hoofdstukkenVan(a.hoofdstukken);
     return { ...vraag("WHERE a.id = ?", a.id)[0], tekst: a.tekst, hoofdstukken: h, over: overslaan(h, a.duur, { reclame: k.reclame, begin: p.begin, eind: p.eind }), snelheid: p.snelheid ?? k.snelheid, daarna: volgende(me, a) };
   });
-  app.put<{ Params: { id: string }; Body: { plek?: number; duur?: number; klaar?: boolean } }>("/api/podcasts/aflevering/:id/stand", { schema: { ...nummers.schema, body: object({ plek: getal(0, 1e6), duur: getal(0, 1e6), klaar: jaNee }) } }, async (req) => {
+  app.put<{ Params: { id: string }; Body: { plek?: number; duur?: number; klaar?: boolean; gemist?: number } }>("/api/podcasts/aflevering/:id/stand", { schema: { ...nummers.schema, body: object({ plek: getal(0, 1e6), duur: getal(0, 1e6), klaar: jaNee, gemist: getal(0, 1e6) }) } }, async (req) => {
     const me = uid(req), a = aflevering(me, req.params.id), { plek = 0, duur = 0, klaar = false } = req.body;
     db.transaction(() => {
       if (duur >= 1 && Math.abs(duur - a.duur) > 2) db.prepare("UPDATE podcast_afleveringen SET duur = ? WHERE id = ?").run(Math.round(duur), a.id);
       if (!plek && !klaar) db.prepare("DELETE FROM podcast_stand WHERE aflevering_id = ?").run(a.id);
       else db.prepare("INSERT INTO podcast_stand (aflevering_id, user_id, plek, klaar, gewijzigd) VALUES (?, ?, ?, ?, ?) ON CONFLICT(aflevering_id) DO UPDATE SET plek=excluded.plek, klaar=excluded.klaar, gewijzigd=excluded.gewijzigd").run(a.id, me, klaar ? 0 : Math.round(plek), Number(klaar), Date.now());
+      if (!blocked(GEMIST_FEATURE)) {
+        db.prepare("DELETE FROM podcast_gemist WHERE aflevering_id = ? OR (user_id = ? AND op < ?)").run(a.id, me, Date.now() - 14 * DAG);
+        if (klaar && req.body.gemist !== undefined && keuzes.lees(me).gemist) db.prepare("INSERT INTO podcast_gemist (aflevering_id, user_id, plek, op) VALUES (?, ?, ?, ?)").run(a.id, me, Math.round(req.body.gemist), Date.now());
+      }
       if (klaar) db.prepare("DELETE FROM podcast_hierna WHERE aflevering_id = ?").run(a.id);
     })();
+    return { ok: true };
+  });
+  /** Toch gehoord, of niet: dan staat hij weer open op de plek waar je nog wakker was. */
+  app.post<{ Body: { ids: number[]; gehoord: boolean } }>("/api/podcasts/gemist", { schema: { body: object({ ids: list(integer(1), 100), gehoord: jaNee }, ["ids", "gehoord"]) } }, async (req) => {
+    const why = blocked(GEMIST_FEATURE); if (why) throw fail(503, why);
+    const me = uid(req);
+    db.transaction(() => { for (const id of req.body.ids) {
+      const g = db.prepare("DELETE FROM podcast_gemist WHERE aflevering_id = ? AND user_id = ? RETURNING plek").get(id, me) as { plek: number } | undefined; if (!g || req.body.gehoord) continue;
+      if (g.plek < 3) db.prepare("DELETE FROM podcast_stand WHERE aflevering_id = ? AND user_id = ?").run(id, me);
+      else db.prepare("UPDATE podcast_stand SET plek = ?, klaar = 0, gewijzigd = ? WHERE aflevering_id = ? AND user_id = ?").run(g.plek, Date.now(), id, me);
+    } })();
     return { ok: true };
   });
   /** De hele wachtrij in de goede volgorde: zo kan slepen, toevoegen en weghalen met één verzoek. */
@@ -220,7 +238,7 @@ export function podcastRoutes(app: FastifyInstance) {
     })();
     return { hierna: vraag("WHERE h.user_id = ? ORDER BY h.volgorde", me) };
   });
-  app.put<{ Body: Partial<Keuzes> }>("/api/podcasts/keuzes", { schema: { body: object({ na: { enum: ["stop", "hierna", "zelfde", "nieuw"] }, terug: integer(5, 120), vooruit: integer(5, 120), snelheid: getal(0.5, 3), reclame: jaNee }) } }, async (req) => keuzes.zet(uid(req), req.body));
+  app.put<{ Body: Partial<Keuzes> }>("/api/podcasts/keuzes", { schema: { body: object({ na: { enum: ["stop", "hierna", "zelfde", "nieuw"] }, terug: integer(5, 120), vooruit: integer(5, 120), snelheid: getal(0.5, 3), reclame: jaNee, gemist: jaNee }) } }, async (req) => keuzes.zet(uid(req), req.body));
 
   /**
    * Het geluid via je cloud: om te bewaren voor onderweg, of als het rechtstreeks niet lukt. Normaal haalt je toestel het bij de maker.

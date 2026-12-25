@@ -72,6 +72,15 @@ test("nieuwe afleveringen komen vanzelf, met een melding als je dat wilt", async
   status = 500; await podcastRonde(nu + 16 * UUR); status = 200; const p = ok(await call("GET", `/api/podcasts/${id}`)); assert.deepEqual([p.totaal, p.podcast.fout], [3, "Deze podcast is nu niet op te halen"]);
 });
 
+test("misschien gemist: gehoord of terugzetten, en alleen als je dat wilt", async () => {
+  const p = ok(await call("GET", "/api/podcasts")).podcasts[0], [a, b, c] = ok(await call("GET", `/api/podcasts/${p.id}`)).items, stand = (id: number, body: unknown) => call("PUT", `/api/podcasts/aflevering/${id}/stand`, body), lijst = async () => ok(await call("GET", "/api/podcasts")).gemist.map((x: any) => [x.id, x.wakker]);
+  for (const x of [a, b, c]) ok(await stand(x.id, { klaar: true, gemist: x === c ? 0 : 61.4 })); assert.equal((await lijst()).length, 3);
+  ok(await call("POST", "/api/podcasts/gemist", { ids: [a.id], gehoord: true })); assert.equal(ok(await call("GET", `/api/podcasts/aflevering/${a.id}`)).klaar, true);
+  ok(await call("POST", "/api/podcasts/gemist", { ids: [b.id, c.id], gehoord: false })); const B = ok(await call("GET", `/api/podcasts/aflevering/${b.id}`)); assert.deepEqual([B.klaar, B.plek], [false, 61]); assert.deepEqual(await lijst(), []);
+  // Verder luisteren haalt de vraag weg, en uitgezet vragen we niets.
+  ok(await stand(b.id, { klaar: true, gemist: 5 })); ok(await stand(b.id, { plek: 9, duur: 90 })); assert.deepEqual(await lijst(), []);
+  ok(await call("PUT", "/api/podcasts/keuzes", { gemist: false })); ok(await stand(b.id, { klaar: true, gemist: 5 })); assert.deepEqual(await lijst(), []); ok(await call("PUT", "/api/podcasts/keuzes", { gemist: true })); for (const x of [a, b, c]) ok(await stand(x.id, {}));
+});
 test("geluid via je cloud, ook een stuk ervan", async () => {
   const a = db.prepare("SELECT id FROM podcast_afleveringen WHERE guid = 'a'").pluck().get();
   const heel = await call("GET", `/api/podcasts/aflevering/${a}/geluid`); assert.deepEqual([heel.statusCode, heel.headers["content-type"], heel.rawPayload.length], [200, "audio/mpeg", 5000]);
