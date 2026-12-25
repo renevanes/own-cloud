@@ -2,6 +2,7 @@
  * Eigen Cloud Dienst: de HTTP-API voor de app en de beheerconsole, de Mollie-webhook en de DNS-proxy.
  * De hoofdsleutel van een klant komt hier nooit; de dienst regelt alleen de accounts eromheen.
  */
+import { APART, apartInfo, bestelApart, isApart, koppeling } from "./apart/index.js";
 import crypto from "node:crypto";
 import dnsp from "node:dns/promises";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ import { type BrokerConfig, NAMESERVERS } from "./config.js";
 import { makeApis, ApiError, type Apis } from "./apis.js";
 import { makeMailer, type Mailer } from "./mail.js";
 import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, event } from "./db.js";
-import { type Ctx, bundleOf, initSteps, getSteps } from "./context.js";
+import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain } from "./context.js";
 import { type Registrant, parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
@@ -39,6 +40,7 @@ import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
 import { dnsRelease, dnsBack } from "./overstap.js";
 import { nietErbij } from "./regels/kern.js";
+import { zetOpslag } from "./ruimte/index.js";
 import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
@@ -51,8 +53,6 @@ const WEB_FONTS = path.resolve(here, "../../web/fonts");
 
 // ───────── Kleine hulpjes ─────────
 
-const DOMAIN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-export const normDomain = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/.]+$/, "");
 
 const httpError = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
 
@@ -257,6 +257,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
       bestellen: bestellenOpen(ctx),
+      alleenHulp: apartInfo(ctx),
       brand,
     };
   });
@@ -373,7 +374,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       registrant = Object.fromEntries(Object.entries(r).filter(([k]) => ["firstName", "lastName", "company", "street", "number", "zipcode", "city", "country", "phone", "email"].includes(k)).map(([k, v]) => [k, String(v ?? "").trim()])) as unknown as Registrant;
       registrant.country = registrant.country.toUpperCase();
     }
-    const taken = db.prepare("SELECT 1 FROM orders WHERE domain = ? AND status NOT IN ('awaiting_payment','cancelled','failed')").get(domain);
+    const taken = db.prepare("SELECT 1 FROM orders WHERE domain = ? AND bundle <> ? AND status NOT IN ('awaiting_payment','cancelled','failed')").get(domain, APART);
     if (taken) return httpError(reply, 409, "Voor dit domein loopt al een abonnement");
     const inviteRaw = typeof b.invite === "string" ? b.invite.trim() : "";
     if (inviteRaw && !inviteState(getInvite(ctx, inviteRaw)).valid) return httpError(reply, 400, `${inviteState(getInvite(ctx, inviteRaw)).reason}. Bestel zonder code of vraag een nieuwe aan.`);
@@ -440,6 +441,14 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     return { id: o.id, bundle: o.bundle, domain: o.domain, domainMode: o.domain_mode, status: o.status, steps: getSteps(db, o.id), monthly: { value: o.amount, currency: "EUR" }, ...(o.error ? { error: o.error } : {}), endsAt: o.ends_at };
   });
 
+  // Alleen hulp bij een cloud die de klant zelf regelt (apart/index.ts).
+  app.post<{ Body: Record<string, unknown> }>("/v1/orders/alleen-hulp", async (req, reply) => {
+    const c = needAuth(req, reply); if (!c) return;
+    if (!limits.ordersCustomer.ok(c.id)) return httpError(reply, 429, "Je hebt net al een paar bestellingen geplaatst. Probeer het later opnieuw.");
+    try { return await bestelApart(ctx, c, req.body ?? {}); } catch (e) { if (e instanceof UserError) return httpError(reply, e.status, e.message); throw e; }
+  });
+  app.get("/v1/orders/:id/koppeling", (req, reply) => selfService("koppeling", "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.", async (o) => koppeling(ctx, o))(req as never, reply));
+
   app.get<{ Params: { id: string } }>("/v1/orders/:id/kit", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;
     const o = ownOrder(c, req.params.id);
@@ -497,6 +506,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.post("/v1/orders/:id/resume", selfService("resume", "Je abonnement voortzetten lukt nu even niet. Probeer het zo opnieuw.", (o) => resumeSubscription(ctx, o.id)));
   app.post<{ Params: { id: string }; Body: { count?: number } }>("/v1/orders/:id/users", (req, reply) =>
     selfService("users", "Het aantal gebruikers aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => setExtraUsers(ctx, o.id, req.body?.count))(req, reply));
+  app.post<{ Params: { id: string }; Body: { gb?: number } }>("/v1/orders/:id/opslag", (req, reply) =>
+    selfService("opslag", "Je opslag aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => zetOpslag(ctx, o.id, req.body?.gb))(req, reply));
   app.post<{ Params: { id: string }; Body: { naam?: string } }>("/v1/orders/:id/herroepen", (req, reply) =>
     selfService("herroepen", "Ontbinden lukt nu even niet. Probeer het zo opnieuw.", (o) => herroep(ctx, o, req.body ?? {}))(req, reply));
   app.get("/v1/orders/:id/samen", selfService("samen", "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.", (o) => samenView(ctx, o)));
@@ -532,7 +543,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
     if (!m) return httpError(reply, 403, "Geen geldige DNS-toegang");
     const o = db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined;
-    if (!o || o.domain !== zone || o.status === "suspended") return httpError(reply, 403, "Deze DNS-toegang hoort niet bij dit domein");
+    if (!o || isApart(o) || o.domain !== zone || o.status === "suspended") return httpError(reply, 403, "Deze DNS-toegang hoort niet bij dit domein");
     if (!DOMAIN.test(zone) || sub.includes("..") || !(sub === "" ? req.method === "GET" : sub.startsWith("rrsets/"))) return httpError(reply, 403, "Dit deel van de DNS-zone is niet toegankelijk");
     const q = req.url.indexOf("?");
     const query = q >= 0 ? req.url.slice(q) : "";
@@ -553,7 +564,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.post<{ Body: { subdomain?: string; txt?: string } }>("/v1/acme-dns/update", async (req, reply) => {
     const user = String(req.headers["x-api-user"] ?? ""), key = String(req.headers["x-api-key"] ?? "").toLowerCase();
     const o = /^[0-9a-f]{64}$/.test(key) ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(key)) as OrderRow | undefined) : undefined;
-    if (!o || o.id !== user || o.status === "suspended") return httpError(reply, 401, "Geen geldige toegang");
+    if (!o || isApart(o) || o.id !== user || o.status === "suspended") return httpError(reply, 401, "Geen geldige toegang");
     const txt = String(req.body?.txt ?? "");
     if (req.body?.subdomain !== "_acme" || !/^[A-Za-z0-9_-]{43}$/.test(txt)) return httpError(reply, 400, "Ongeldig verzoek");
     try {

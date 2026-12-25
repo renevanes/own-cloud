@@ -511,7 +511,10 @@ public final class Admin {
         String own = Json.str(con, "dienst", "url");
         String url = (Json.truthy(own) ? own : defaultDienst == null ? "" : defaultDienst).replaceFirst("/$", "");
         Object orderId = Json.path(con, "dienst", "orderId");
-        settings.put("dienst_report", Json.truthy(orderId) && Json.truthy(Json.path(con, "dienst", "applied")) && Json.truthy(token) && !url.isEmpty()
+        // Alleen hulp van een aanbieder (Hulp): wel melden of het goed gaat, verder blijft het je eigen cloud.
+        Object hulp = Json.path(con, "dienst", "hulp");
+        settings.put("dienst_report", Json.truthy(orderId) && Json.truthy(hulp) && !url.isEmpty()
+                ? Json.stringify(Json.obj("url", url, "orderId", orderId, "token", hulp, "alleenHulp", true)) : Json.truthy(orderId) && Json.truthy(Json.path(con, "dienst", "applied")) && Json.truthy(token) && !url.isEmpty()
                 ? Json.stringify(Json.obj("url", url, "orderId", orderId, "token", token)) : "");
         // Kosten en budget (Costs): budget per maand ("" = geen) en de maandprijzen van de formaten uit de catalogus.
         // Oudere servers bewaren onbekende instellingen alleen en doen er niets mee.

@@ -1,0 +1,11 @@
+{
+ "Alleen hulp": "Help only",
+ "Dit regel je zelf: de servers en het adres staan op jouw naam": "You arrange this yourself: the servers and the address are in your name",
+ "Deze aanbieder geeft geen hulp bij een cloud die je zelf regelt": "This provider does not offer help with a cloud you run yourself",
+ "Wacht op je betaling": "Waiting for your payment",
+ "Je cloud koppelen": "Connecting your cloud",
+ "Je kunt nu om hulp vragen": "You can now ask for help",
+ "Hallo,\n\nJe abonnement voor hulp bij {0} loopt. Je servers, opslag en adres blijven op jouw naam staan, en die betaal je zelf aan je hostingbedrijf.\n\nJe cloud meldt ons vanaf nu of de techniek goed werkt. Wat erin staat, zien we niet. Een vraag stel je in de app, onder Abonnement.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for help with {0} is active. Your servers, storage and address stay in your name, and you pay your hosting company for them yourself.\n\nFrom now on your cloud tells us whether the technology is working well. We can't see what is in it. You can ask a question in the app, under Subscription.\n\nKind regards,\nEigen Cloud Service",
+ "Je abonnement is nog niet klaar. Even geduld.": "Your subscription is not ready yet. Please wait a moment.",
+ "Vul een prijs in van minstens 1 euro, bijvoorbeeld 7,50": "Enter a price of at least 1 euro, for example 7.50"
+}

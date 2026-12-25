@@ -5,6 +5,7 @@
  * - 30 dagen na het einde: de klant hoort het een week vooraf, de aanbieder krijgt "Op te ruimen". Wissen doet hij zelf, want
  *   dat kan niet terug.
  */
+import { isApart } from "./apart/index.js";
 import type { Ctx } from "./context.js";
 import { todayNl } from "./context.js";
 import { type OrderRow, event, getCustomer, orderState, patchState } from "./db.js";
@@ -19,7 +20,7 @@ const plus = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z
 // ───────── Opruimen na het einde ─────────
 
 /** Tot en met wanneer de gegevens van een opgezegde klant bewaard blijven, of null als er niets (meer) te bewaren is. */
-export const bewaarTot = (o: OrderRow) => (o.status === "cancelled" && o.paid_at && o.ends_at && !orderState(o).cleanedAt ? plus(o.ends_at, BEWAREN) : null);
+export const bewaarTot = (o: OrderRow) => (o.status === "cancelled" && !isApart(o) && o.paid_at && o.ends_at && !orderState(o).cleanedAt ? plus(o.ends_at, BEWAREN) : null);
 const beeindigd = (ctx: Ctx) => ctx.db.prepare("SELECT * FROM orders WHERE status = 'cancelled' AND paid_at IS NOT NULL AND ends_at IS NOT NULL").all() as OrderRow[];
 /** Bestellingen waarvan de bewaartijd voorbij is en die nog niet zijn opgeruimd. */
 export const opTeRuimen = (ctx: Ctx, vandaag = todayNl()) => beeindigd(ctx).filter((o) => { const t = bewaarTot(o); return !!t && vandaag > t; });

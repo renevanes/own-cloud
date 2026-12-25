@@ -39,8 +39,8 @@ test("reserve: één server wordt hoofdcloud, reserve en getuige", { skip: proce
   // Van hoofdcloud wisselen met een ondertekende opdracht, zoals 'overname-proef' doet.
   const hoofdOpdracht = (x: { id?: string }, proof = adminProof(hoofd, { hoofd: x })) => api(url, BACKUP_ROUTE, { method: "POST", body: { hoofd: x, proof } });
   assert.equal((await hoofdOpdracht({}, adminProof("00".repeat(32), { hoofd: {} }))).status, 403);
-  const stand = (await hoofdOpdracht({})).json, ander = stand.servers.find((s: any) => s.kind === "data" && s.id !== stand.hoofd);
-  assert.ok(ander.bij);
+  // Net na het verhuizen schrijft de leider nog; de andere server loopt dan even een wijziging achter.
+  const ander = await waitFor("de andere dataserver is bij", async () => { const stand = (await hoofdOpdracht({})).json, x = stand?.servers?.find((s: any) => s.kind === "data" && s.id !== stand.hoofd); return x?.bij && x; }, 30_000);
   await waitFor("andere hoofdcloud", async () => { const r = await hoofdOpdracht({}).catch(() => null); if (r?.json?.hoofd === ander.id) return true; if (r?.status === 200) await hoofdOpdracht({ id: ander.id }).catch(() => null); return false; }, 60_000, 2000);
 });
 

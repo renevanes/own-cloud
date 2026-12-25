@@ -1,0 +1,5 @@
+.later-veld { display: flex; gap: 8px; margin-bottom: 8px; } .later-veld input { flex: 1; min-width: 0; }
+[data-deel=later-lezen] .nieuws-beeld { aspect-ratio: 16 / 9; background: var(--sunk); }
+[data-deel=later-lezen] .file-row .ic { color: var(--accent); width: 15px; height: 15px; vertical-align: -2px; }
+.later-einde { justify-content: center; margin: 18px 0; } .later-los { display: block; margin: 8px 2px; font-size: 14px; }
+.later-knoppen { display: grid; gap: 6px; justify-items: start; }

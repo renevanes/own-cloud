@@ -48,7 +48,7 @@ export function createZoeken({ api, esc, openers }) {
     const wanneer = !r.datum ? "" : g.soort === "agenda" && !r.heleDag ? datumTijd(r.datum) : dag(r.datum);
     const icon = g.soort === "bestanden" ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
     if (r.alleen === "app") r = { ...r, tekst: "In de app op je telefoon" };
-    return `<li><button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}"><span class="tegel">${icoon(icon)}</span><span class="grow"><b>${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
+    return `<li><button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}">${r.beeld ? `<span class="tegel album"><img loading="lazy" src="/api/photos/${Number(r.beeld)}/thumb" alt=""></span>` : `<span class="tegel">${icoon(icon)}</span>`}<span class="grow"><b>${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
   };
   const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
 

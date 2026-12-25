@@ -81,6 +81,16 @@ async function bevestigd(h: Harness, n: NodeRow, pad: string, token: string, bod
   }, 20_000);
 }
 
+/** Zoals een echte mailserver: bij "probeer later" (4xx, bijvoorbeeld tijdens een leiderwissel) opnieuw, met dezelfde Message-ID. */
+async function bezorg(tr: nodemailer.Transporter, mail: { from: string; to: string; subject: string; text: string }) {
+  const messageId = `<${crypto.randomUUID()}@elders.nl>`;
+  for (let poging = 1; ; poging++) try { return await tr.sendMail({ ...mail, messageId }); } catch (e) {
+    const code = (e as { responseCode?: number }).responseCode ?? 0;
+    if (code < 400 || code >= 500 || poging === 10) throw e;
+    console.log(`${mail.subject}: opnieuw bezorgen.`, (e as Error).message); await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, back-up, slapen en wekken", { skip: process.env.SKIP_CLUSTER === "1", timeout: 600_000 }, async (t) => {
   const h = await startFirstNode(base, { autoReplaceAfterMin: 0.4 });
   let token = "";
@@ -115,7 +125,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     await new Promise((r) => setTimeout(r, 50));
     eventCreatedAt = Date.now();
     await new Promise((r) => setTimeout(r, 50));
-    const r = await api(follower.api_url, "/api/events", { method: "POST", token, body: { title: "Tandarts", start, end: start + 3600e3 } });
+    const r = await bevestigd(h, follower, "/api/events", token, { title: "Tandarts", start, end: start + 3600e3 });
     assert.equal(r.status, 200, r.text);
     // Semi-synchroon: na het antwoord staat het al op de volger
     const onFollower = readDb(nodeDirs(h)[follower.id], (db) => db.prepare("SELECT title FROM events WHERE title = 'Tandarts'").get());
@@ -139,7 +149,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   await t.test("5. secundaire MX: mail naar de volger komt bij de leider aan", async () => {
     const followerSmtp = Number(/SMTP luistert op poort (\d+)/.exec(fs.readFileSync(path.join(path.dirname(nodeDirs(h)[follower.id]), "node.log"), "utf8"))![1]);
     const tr = nodemailer.createTransport({ host: "127.0.0.1", port: followerSmtp, secure: false, ignoreTLS: true });
-    await tr.sendMail({ from: "jos@elders.nl", to: "rene@test.nl", subject: "Via MX2", text: "hallo slak" });
+    await bezorg(tr, { from: "jos@elders.nl", to: "rene@test.nl", subject: "Via MX2", text: "hallo slak" });
     await waitFor("mail bij leider", () => readDb(path.join(h.first.dir, "data"), (db) => db.prepare("SELECT 1 FROM messages WHERE subject = 'Via MX2'").get()), 20_000);
   });
 
@@ -159,7 +169,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.equal(ev.status, 200, ev.text);
     const followerSmtp = Number(/SMTP luistert op poort (\d+)/.exec(fs.readFileSync(path.join(path.dirname(nodeDirs(h)[follower.id]), "node.log"), "utf8"))![1]);
     const tr = nodemailer.createTransport({ host: "127.0.0.1", port: followerSmtp, secure: false, ignoreTLS: true });
-    await tr.sendMail({ from: "oma@elders.nl", to: "anna@test.nl", subject: "Voor Anna via MX2", text: "hoi" });
+    await bezorg(tr, { from: "oma@elders.nl", to: "anna@test.nl", subject: "Voor Anna via MX2", text: "hoi" });
     const check = (dir: string) => readDb(dir, (db) =>
       db.prepare("SELECT user_id FROM messages WHERE subject = 'Voor Anna via MX2'").pluck().get() === annaId &&
       db.prepare("SELECT user_id FROM events WHERE title = 'Zwemles Anna'").pluck().get() === annaId &&

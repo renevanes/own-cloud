@@ -119,7 +119,12 @@ export async function zetWachtwoord(h: Harness, wachtwoord: string): Promise<voi
   if (fout !== "goed") throw new Error(fout);
 }
 
+/** Stopt alles. Eerst de regels over leiderschap en herstarts in de uitvoer: zonder die is een mislukte test op GitHub niet te verklaren. */
 export function killAll(h: Harness) {
+  for (const [id, map] of Object.entries(nodeDirs(h))) {
+    const log = path.join(path.dirname(map), "node.log");
+    if (fs.existsSync(log)) for (const r of fs.readFileSync(log, "utf8").split("\n").filter((l) => /👑|treedt af|herstel vanaf|\[supervise\]|EADDRINUSE/.test(l)).slice(-8)) console.log(`${id}: ${r}`);
+  }
   for (const pid of [h.first.pid, ...Object.values(servers(h.base)).map((s) => s.pid)]) { try { process.kill(-pid, "SIGKILL"); } catch { /* */ } }
 }
 

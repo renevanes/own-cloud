@@ -17,6 +17,7 @@ import { expand } from "./calendar/recurrence.js";
 import { list, object, string, integer } from "./apiContract.js";
 import { checkRevision, revisionTag } from "./security/preconditions.js";
 import { davFilterMatches } from "./davFilter.js";
+import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 
@@ -262,7 +263,8 @@ export async function davRoutes(app: FastifyInstance) {
       if (conflict) return reply.code(409).send("Deze afspraak bestaat al in een andere agenda");
       db.transaction(() => {
         if (resource) for (const e of (resource as ReturnType<typeof calendarResources>[number]).events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
-        const result = importIcs(body, cal!, owner);
+        const na = laatsteAfspraak(), result = importIcs(body, cal!, owner);
+        if (!resource) afsprakenErbij(cal!, na, user.id);
         if (result.skipped || !(result.added + result.updated)) throw Object.assign(new Error("Afspraak bevat ongeldige gegevens"), { statusCode: 400 });
         const mapping = `${cal}:${filename}`;
         db.prepare("INSERT INTO dav_resources VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,etag=excluded.etag,updated=excluded.updated")
@@ -347,6 +349,6 @@ export function contactRoutes(app: FastifyInstance) {
   /** Ongedaan maken: de kaart die bij het verwijderen terugkwam weer neerzetten. */
   app.post<{ Body: { kaart: string; boek?: number } }>("/api/contacts/terugzetten", { schema: { body: object({ kaart: string(256 * 1024), boek: integer(1) }, ["kaart"]) } }, async (req) => {
     const id = crypto.randomUUID(), c = parseVCard(req.body.kaart, id);
-    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (req.body.boek) zetInBoek(id, req.body.boek, uid(req)); })(); return { id };
+    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (req.body.boek) zetInBoek(id, req.body.boek, uid(req), true); })(); return { id };
   });
 }

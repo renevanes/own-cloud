@@ -1,6 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { FastifyInstance } from "fastify";
+import sharp from "sharp";
 import { db } from "../../src/db.js";
 import { BEKEND } from "../../src/luisteren/nieuws.js";
 import { bronnen } from "../../src/luisteren/podcasts.js";
@@ -14,6 +15,7 @@ const TOON = (() => { const n = 8000 * 90, b = Buffer.alloc(44 + n, 128); b.writ
 const NAMEN = ["De Ochtend van Morgen", "Tuin & Zo", "Verhalen uit de Polder", "Sterrenkijkers", "Het Grote Gesprek", "Fietsen met Wind Mee", "Keukengeheimen"];
 const ZENDERS = ["Radio Polder", "Klassiek 24", "Jazz aan Zee", "Nieuwsradio", "Radio Tulp", "Dansvloer FM", "Kustradio", "Radio Noord"];
 
+const PLAAT = await sharp({ create: { width: 800, height: 450, channels: 3, background: "#7fa7a0" } }).png().toBuffer();
 const KOPPEN = ["Nieuwe brug over de rivier gaat volgende week open", "Zonnig weekend op komst, maandag kans op regen", "Museum toont schilderijen die jaren in de kelder stonden", "Trein rijdt vaker tussen de grote steden", "Dorp bouwt samen een speeltuin", "Onderzoekers vinden onbekende vlinder"];
 
 /** Echte MP3-blokjes van 26 ms stilte, zoals een zender ze stuurt: eerst een voorraad, daarna in de maat (hier vier keer zo snel). */
@@ -30,6 +32,9 @@ export async function luisterProef(app: FastifyInstance) {
     if (u.startsWith("/feed/")) return res.writeHead(200, { "content-type": "application/rss+xml" }).end(feed(n));
     if (u.startsWith("/krant/")) return res.writeHead(200, { "content-type": "application/rss+xml" }).end(`<rss><channel><title>Krant</title>${Array.from({ length: 12 }, (_, i) => `<item><guid>${u}-${i}</guid><title>${KOPPEN[(i + u.length + Number(u.slice(7))) % 6]}</title><link>${basis}/artikel/${i}</link><pubDate>${new Date(Date.now() - (i * 50 + Number(u.slice(7)) * 7 + 3) * 6e4).toUTCString()}</pubDate><description>&lt;p&gt;Het begin van het bericht, zoals de site het meestuurt.&lt;/p&gt;</description><enclosure url="https://beeld.test/${i % 7}.svg" type="image/svg+xml"/></item>`).join("")}</channel></rss>`);
     if (u.startsWith("/artikel/")) return res.writeHead(200, { "content-type": "text/html" }).end(`<html><article>${"<p>Dit is het hele verhaal, dat alleen op de site zelf staat. Er komt nog veel meer achteraan.</p>".repeat(6)}</article></html>`);
+    // Een pagina om te bewaren (later lezen), met een plaatje dat je cloud zelf ophaalt.
+    if (u.startsWith("/lang/")) return res.writeHead(200, { "content-type": "text/html" }).end(`<html><head><title>Verhaal ${u.slice(6)}: ${KOPPEN[Number(u.slice(6)) % 6]}</title><meta property="og:image" content="/plaat.png"></head><body><article>${"<p>Aan de rand van het dorp staat een oude molen, die elke zaterdag nog draait. De molenaar vertelt graag hoe dat werkt.</p>".repeat(60)}</article></body></html>`);
+    if (u === "/plaat.png") return res.writeHead(200, { "content-type": "image/png" }).end(PLAAT);
     if (u.startsWith("/json/stations")) return res.end(JSON.stringify(ZENDERS.filter((z) => z.toLowerCase().includes((new URL(u, basis).searchParams.get("name") ?? "").toLowerCase())).map((name) => ({ name, url_resolved: `https://stroom.test/${ZENDERS.indexOf(name)}`, favicon: `https://beeld.test/${ZENDERS.indexOf(name)}.svg`, countrycode: "NL", tags: "pop,news" }))));
     if (u === "/live.mp3") return zendUit(res);
     if (u === "/hoofd.json") return res.end(JSON.stringify({ chapters: [{ startTime: 0, title: "Begin" }, { startTime: 20, title: "Reclame" }, { startTime: 40, title: "Het gesprek" }] }));

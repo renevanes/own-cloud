@@ -13,6 +13,7 @@ import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
 import { bewaarDagen } from "../prullenbak.js";
 import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
+import { bestandErbij } from "../delen/erbij.js";
 import { stuurMap } from "./zip.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
@@ -129,6 +130,7 @@ export function bestandenRoutes(app: FastifyInstance) {
           const field = part.fields.lastModified as { value?: string } | { value?: string }[] | undefined;
           target(req, parent); // een groot bestand duurt lang: mag het nog steeds?
           const r = addFile(tmp, { owner, parent, name: naam, size, sha256, updated: Number((Array.isArray(field) ? field.at(-1) : field)?.value) });
+          if (!r.duplicate) bestandErbij(r.file.id, uid(req));
           results.push({ naam: r.file.name, id: r.file.id, dubbel: r.duplicate });
         } finally { release(); }
       }
@@ -142,7 +144,9 @@ export function bestandenRoutes(app: FastifyInstance) {
     const a = allowed(req, req.params.id, "beheer"), to = req.body.map;
     // Een ander verplaatst alleen binnen wat met hem gedeeld is, van dezelfde eigenaar.
     if (to !== undefined && !a.owner && (to === null || target(req, to) !== a.file.user_id || access(to, uid(req))?.root !== a.root)) throw fail(403, "Verplaatsen kan alleen binnen de gedeelde map");
-    return show(req, change(a.file, { name: req.body.naam, parent: to }), a.root);
+    const nu = change(a.file, { name: req.body.naam, parent: to });
+    if (nu.parent_id !== a.file.parent_id) bestandErbij(nu.id, uid(req), a.file.parent_id);
+    return show(req, nu, a.root);
   });
 
   /** Naar de prullenbak; wat daar al ligt gaat definitief weg. */

@@ -15,6 +15,7 @@ import { currentDoc } from "../juridisch.js";
 import { mailKlant } from "../mail.js";
 import type { StaffRow } from "../staff.js";
 import { createAnnouncement, endAnnouncement } from "../support.js";
+import { metRuimte } from "../ruimte/index.js";
 import { type Plek, kostenVan, zetTonen } from "./kosten.js";
 
 export const VOORAF = 60;
@@ -40,10 +41,17 @@ function lees(ctx: Ctx, o: OrderRow): Basis | null {
 }
 /** Het bedrag is nu gekozen (besteld, van bundel gewisseld, gebruikers erbij): vanaf hier tellen verschillen in kosten. */
 export function zetBasis(ctx: Ctx, orderId: string) {
-  const o = getOrder(ctx.db, orderId)!, b = bundleOf(ctx, o.bundle), kosten = kostenVan(ctx, b);
+  const o = getOrder(ctx.db, orderId)!, b = metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), kosten = kostenVan(ctx, b);
   ctx.db.prepare("DELETE FROM prijs_basis WHERE order_id = ?").run(o.id);
   if (b && kosten !== null) ctx.db.prepare("INSERT INTO prijs_basis (order_id, bundel, plek, kosten, at) VALUES (?, ?, ?, ?, ?)")
     .run(o.id, o.bundle, JSON.stringify({ placement: b.placement, storage: b.storage, includes: b.includes }), kosten, Date.now());
+}
+/** De aanbieder geeft opslag weg of neemt die terug: de kosten schuiven mee, zonder dat een herziening dat aan de klant rekent. */
+export function ruimteErbij(ctx: Ctx, orderId: string, gb: number) {
+  const b = lees(ctx, getOrder(ctx.db, orderId)!);
+  if (!b) return zetBasis(ctx, orderId);
+  const plek = { ...b.plek, includes: { ...b.plek.includes, storageGb: b.plek.includes.storageGb + gb } }, was = kostenVan(ctx, b.plek), nu = kostenVan(ctx, plek);
+  ctx.db.prepare("UPDATE prijs_basis SET plek = ?, kosten = ? WHERE order_id = ?").run(JSON.stringify(plek), was === null || nu === null ? b.kosten : b.kosten + nu - was, orderId);
 }
 const LOPEND = "o.paid_at IS NOT NULL AND o.status IN ('ready','payment_problem','paid','provisioning','suspended')";
 const lopend = (ctx: Ctx) => ctx.db.prepare(`SELECT o.* FROM orders o WHERE ${LOPEND} ORDER BY o.domain`).all() as OrderRow[];

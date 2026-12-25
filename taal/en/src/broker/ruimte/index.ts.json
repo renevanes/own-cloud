@@ -1,0 +1,16 @@
+{
+ "Kies extra opslag in stappen van {0} GB": "Choose extra storage in steps of {0} GB",
+ "Dit heb je al": "You already have this",
+ "Je kunt je opslag alleen aanpassen als je cloud klaar is en je betalingen in orde zijn": "You can only change your storage when your cloud is ready and your payments are in order",
+ "Je aanbieder verkoopt geen extra opslag": "Your provider does not sell extra storage",
+ "Je gebruikt nu meer dan er dan overblijft. Ruim eerst op.": "You are using more than would be left. Clean up first.",
+ "De opslag van je cloud is gewijzigd": "Your cloud's storage has changed",
+ "Hallo,\n\nJe cloud voor {0} heeft nu {1} GB opslag.\n\nVanaf {2} betaal je {3} per maand. Er wordt niets extra of terug verrekend voor de lopende maand.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour cloud for {0} now has {1} GB of storage.\n\nFrom {2} you pay {3} per month. Nothing extra is charged or refunded for the current month.\n\nKind regards,\nEigen Cloud Dienst",
+ "Je gebruikt meer opslag dan er bij je pakket zit": "You are using more storage than your package includes",
+ "Je kunt opruimen, of opslag bijkopen onder Abonnement.": "You can clean up, or buy more storage under Subscription.",
+ "Je kunt opruimen, of je aanbieder vragen wat er kan.": "You can clean up, or ask your provider what is possible.",
+ "Je cloud gebruikt {0} van de {1} GB. Hij blijft gewoon werken en er gaat niets weg. {2}": "Your cloud uses {0} of the {1} GB. It keeps working and nothing is deleted. {2}",
+ "Vul de prijs in als 4,50, of laat hem leeg": "Enter the price like 4.50, or leave it empty",
+ "Kies 0 tot en met 10000 GB": "Choose 0 to 10000 GB",
+ "Kies 0 tot en met 100 gebruikers": "Choose 0 to 100 users"
+}
