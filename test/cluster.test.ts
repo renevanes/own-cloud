@@ -258,7 +258,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
 
   await t.test("10. brandoefening via de API slaagt voor beide opslagplaatsen", async () => {
     const leader = await findLeader(h, token);
-    const r = await api(leader.api_url, "/api/cluster/jobs", { method: "POST", token, body: { type: "drill" } });
+    const r = await bevestigd(h, leader, "/api/cluster/jobs", token, { type: "drill" });
     assert.equal(r.status, 200, r.text);
     const ev = await waitFor("drill-resultaat", async () => {
       const s = await api(leader.api_url, "/api/cluster/status", { token });
