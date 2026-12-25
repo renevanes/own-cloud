@@ -24,5 +24,7 @@
  "Uurtarief": "Hourly rate",
  "Gefactureerd": "Invoiced",
  "Deze rit bestaat niet meer": "This trip no longer exists",
- "Vul in waar je vandaan kwam en waar je heen ging": "Enter where you came from and where you went"
+ "Vul in waar je vandaan kwam en waar je heen ging": "Enter where you came from and where you went",
+ "Deze uren staan op een factuur. Haal ze daar van de factuur, of maak een creditfactuur.": "These hours are on an invoice. Remove them from the invoice there, or create a credit note.",
+ "Deze rit staat al op een factuur.": "This trip is already on an invoice."
 }

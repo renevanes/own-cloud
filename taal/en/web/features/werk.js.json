@@ -137,5 +137,13 @@
  "Stopwatch afronden": "Round the stopwatch",
  "Rit": "Trip",
  "Taak voor {0}": "Task for {0}",
- "Wat moet er gebeuren": "What needs to be done"
+ "Wat moet er gebeuren": "What needs to be done",
+ "Facturen instellen": "Invoice settings",
+ "Nog te ontvangen": "Still to receive",
+ "Eén factuur is te laat": "One invoice is overdue",
+ "{0} facturen zijn te laat": "{0} invoices are overdue",
+ "Eén factuur": "One invoice",
+ "Deze uren staan op een factuur en liggen daarom vast.": "These hours are on an invoice and are therefore locked.",
+ "Naar de factuur": "Go to the invoice",
+ "Deze rit staat op een factuur en ligt daarom vast.": "This trip is on an invoice and is therefore locked."
 }

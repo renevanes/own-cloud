@@ -19,7 +19,7 @@ import { getUser } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
-import { maakPdf } from "./opmaak.js";
+import { LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 
@@ -34,7 +34,6 @@ interface Rij {
 
 // ───────── Jouw gegevens en die van je klant ─────────
 
-const LEEG: Bedrijf = { naam: "", straat: "", postcode: "", plaats: "", land: "NL", kvk: "", btw: "", iban: "", tenaamstelling: "", mail: "", telefoon: "", site: "", kor: false, dagen: 30, standaardBtw: "hoog", samen: "tekst", kleur: "#1f5fbf", logo: null, voet: "", reeks: "{jaar}-", cijfers: 4, begin: 1, beginReeks: "" };
 export function bedrijfVan(me: number): Bedrijf {
   const r = db.prepare("SELECT gegevens FROM factuur_bedrijf WHERE user_id = ?").pluck().get(me) as string | undefined, u = getUser(me);
   return { ...LEEG, naam: u?.name ?? "", mail: u?.address ?? "", ...(r ? JSON.parse(r) : {}) };
@@ -43,8 +42,8 @@ const zetBedrijf = (me: number, b: Bedrijf) => db.prepare("INSERT INTO factuur_b
 
 /** Staat het hele adres al bij de klant, zoals "Dorpsstraat 1, 1234 AB Utrecht", dan hoef je het niet nog eens in te vullen. */
 export function leesAdres(s: string) {
-  const m = /^\s*(.+?)[\s,]+(\d{4})\s?([A-Za-z]{2})[\s,]+(.+?)\s*$/s.exec(s);
-  return m ? { straat: m[1].replace(/\s+/g, " ").replace(/,$/, ""), postcode: `${m[2]} ${m[3].toUpperCase()}`, plaats: m[4] } : { straat: "", postcode: "", plaats: /\d/.test(s) ? "" : s.trim() };
+  const m = /\b(\d{4}) ?([A-Za-z]{2})\b/.exec(s), schoon = (x: string) => x.replace(/\s+/g, " ").replace(/^[ ,]/, "").replace(/[ ,]$/, "").trim();
+  return m && m.index ? { straat: schoon(s.slice(0, m.index)).replace(/,$/, ""), postcode: `${m[1]} ${m[2].toUpperCase()}`, plaats: schoon(s.slice(m.index + m[0].length)) } : { straat: "", postcode: "", plaats: /\d/.test(s) ? "" : s.trim() };
 }
 export function klantKeuzes(k: KlantRij): KlantKeuzes {
   const r = db.prepare("SELECT gegevens FROM klant_factuur WHERE klant_id = ?").pluck().get(k.id) as string | undefined;
@@ -107,13 +106,12 @@ const kort = (r: LijstRij) => ({ id: r.id, klant: r.klant_id, soort: r.soort, nu
 function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
   return { ...kort(r), dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
-    ...(r.definitief ? { controle: null, wordt: null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`,
+    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s) } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
 
 // ───────── Uren en ritten erop zetten ─────────
 
-const WERK = { nl: "Werkzaamheden", en: "Services", reis: { nl: "Reiskosten", en: "Travel expenses" } };
 interface Bron { sleutel: string; soort: "uur" | "rit"; ding: string; dag: string; tekst: string; aantal: number; eenheid: "uur" | "km"; prijs: number }
 /** Alles van deze klant dat nog op geen factuur staat, tot en met die dag. */
 function openBron(me: number, klant: string, tot: string, ritten: boolean, taal: "nl" | "en", samen: Bedrijf["samen"]): Bron[] {
@@ -207,7 +205,7 @@ export function factuurRoutes(app: FastifyInstance) {
   });
   // Het oude logo blijft bestaan voor de facturen waar het op staat.
   app.delete("/api/facturen/logo", async (req) => { zetBedrijf(uid(req), { ...bedrijfVan(uid(req)), logo: null }); return bedrijfView(uid(req)); });
-  app.get("/api/facturen/voorbeeld.pdf", async (req, reply) => {
+  app.get("/api/facturen/voorbeeld.pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
     const me = uid(req), b = bedrijfVan(me), l = b.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(me, b.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined, datum = vandaag();
     return reply.type("application/pdf").header("Content-Disposition", 'inline; filename="voorbeeld.pdf"').header("Cache-Control", "no-store").send(maakPdf({ ...PROEF, datum, tot: datum, vervalt: dagErbij(datum, b.dagen), regels: PROEF.regels.map((r) => ({ ...r, btw: b.standaardBtw })), bedrijf: b }, l && { ...l, jpeg: Buffer.from(l.jpeg, "base64") }));
   });
@@ -254,7 +252,7 @@ export function factuurRoutes(app: FastifyInstance) {
       if (b.regels) {
         const heeft = new Set((db.prepare("SELECT soort || ':' || ding FROM factuur_bron WHERE factuur_id = ?").pluck().all(r.id)) as string[]), houd = new Set<string>();
         // Alleen uren die al op deze factuur stonden, en elk maar bij één regel.
-        const regels = b.regels.map(({ bron, ...x }) => { const mijn = (bron ?? []).filter((s) => heeft.has(s) && !houd.has(s)); mijn.forEach((s) => houd.add(s)); return { ...x, tekst: x.tekst.trim(), ...(mijn.length ? { bron: mijn } : {}) }; });
+        const regels = b.regels.map(({ bron, ...x }) => { const mijn = [...new Set(bron)].filter((s) => heeft.has(s) && !houd.has(s)); mijn.forEach((s) => houd.add(s)); return { ...x, tekst: x.tekst.trim(), ...(mijn.length ? { bron: mijn } : {}) }; });
         laatLos(r, houd); bewaarRegels(r, regels, bedrijfVan(me).kor);
       }
       db.prepare("UPDATE facturen SET datum=?, dagen=?, van=?, tot=?, kenmerk=?, tekst=?, taal=?, heropen=?, gewijzigd=? WHERE id=?").run(b.datum === undefined ? r.datum : b.datum, b.dagen ?? r.dagen, van, tot, b.kenmerk?.trim() ?? r.kenmerk, b.tekst?.trim() ?? r.tekst, b.taal ?? r.taal, (b.heropen ?? !!r.heropen) ? 1 : 0, Date.now(), r.id);
@@ -299,9 +297,9 @@ export function factuurRoutes(app: FastifyInstance) {
   });
 
   const naam = (r: Rij, soort: string) => `${(r.nummer ?? "concept").replace(/[^\w.-]/g, "-")}.${soort}`;
-  app.get<Id & { Querystring: { bekijk?: string } }>("/api/facturen/:id/pdf", { schema: { querystring: object({ bekijk: string(1) }) } }, async (req, reply) => {
+  app.get<Id & { Querystring: { download?: string } }>("/api/facturen/:id/pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
     const r = factuurVan(uid(req), req.params.id);
-    return reply.type("application/pdf").header("Content-Disposition", `${req.query.bekijk ? "inline" : "attachment"}; filename="${naam(r, "pdf")}"`).header("Cache-Control", "private, no-store").send(pdfVan(r));
+    return reply.type("application/pdf").header("Content-Disposition", `${req.query.download ? "attachment" : "inline"}; filename="${naam(r, "pdf")}"`).header("Cache-Control", "private, no-store").send(pdfVan(r));
   });
   app.get<Id>("/api/facturen/:id/efactuur", async (req, reply) => {
     const r = factuurVan(uid(req), req.params.id); if (!r.definitief) throw fail(409, "Een e-factuur is er zodra de factuur definitief is");
@@ -309,14 +307,7 @@ export function factuurRoutes(app: FastifyInstance) {
   });
 }
 
-/** Voor het voorbeeld bij je bedrijfsgegevens. */
-const PROEF: Stuk = {
-  soort: "factuur", nummer: "2027-0001", datum: "2027-01-04", vervalt: "2027-02-03", van: null, tot: "2027-01-04", kenmerk: "", tekst: "", taal: "nl", bedrijf: LEEG, creditVan: null, definitief: null,
-  regels: [{ tekst: "Advies en uitwerking", aantal: 12_5000, eenheid: "uur", prijs: 8500, btw: "hoog" }, { tekst: "Reiskosten", aantal: 84_0000, eenheid: "km", prijs: 25, btw: "hoog" }],
-  aan: { naam: "Voorbeeldklant", tav: "", straat: "Dorpsstraat 1", postcode: "1234 AB", plaats: "Utrecht", land: "NL", mail: "", kvk: "", btw: "", nummer: "" },
-};
-
-zoekbron({ soort: "facturen", titel: "Facturen", icoon: "document", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "facturen", titel: "Facturen", icoon: "bon", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk") || !getUser(me)) return { totaal: 0, items: [] };
   const raak = (db.prepare("SELECT f.id, f.nummer, f.datum, f.kenmerk, f.incl, f.regels, k.naam FROM facturen f JOIN klanten k ON k.id = f.klant_id WHERE f.user_id = ? AND f.nummer IS NOT NULL ORDER BY f.datum DESC, f.volg DESC").all(me) as { id: string; nummer: string; datum: string; kenmerk: string; incl: number; regels: string; naam: string }[])
     .filter((f) => { const t = plat(`${f.nummer} ${f.naam} ${f.kenmerk} ${(f.incl / 100).toFixed(2).replace(".", ",")} ${(JSON.parse(f.regels) as Regel[]).map((r) => r.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });

@@ -24,8 +24,10 @@ interface RitRij { id: string; user_id: number; klant_id: string | null; dag: st
 /** In centen, op de cent afgerond per regel: zo telt het op zoals op een factuur. */
 const bedrag = (r: Pick<UrenRij, "minuten" | "tarief" | "declarabel">) => (r.declarabel ? Math.round((r.minuten * (r.tarief ?? 0)) / 60) : 0);
 const ritMeters = (r: RitRij) => r.meters * (r.retour ? 2 : 1), ritBedrag = (r: RitRij) => Math.round((ritMeters(r) * r.tarief) / 1000);
-const view = (r: UrenRij) => ({ id: r.id, klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, tarief: r.tarief, bedrag: bedrag(r), gefactureerd: r.gefactureerd });
-const ritView = (r: RitRij) => ({ id: r.id, klant: r.klant_id, dag: r.dag, van: r.van, naar: r.naar, meters: r.meters, retour: !!r.retour, tekst: r.tekst, tarief: r.tarief, bedrag: ritBedrag(r) });
+/** Op welke factuur staat dit? Uren kunnen ook alleen klaargezet zijn voor een boekhouding ergens anders; dan is er geen. */
+const opFactuur = (soort: "uur" | "rit", id: string) => (db.prepare("SELECT factuur_id FROM factuur_bron WHERE soort = ? AND ding = ?").pluck().get(soort, id) as string | undefined) ?? null;
+const view = (r: UrenRij) => ({ id: r.id, klant: r.klant_id, project: r.project_id, dag: r.dag, minuten: r.minuten, tekst: r.tekst, declarabel: !!r.declarabel, tarief: r.tarief, bedrag: bedrag(r), gefactureerd: r.gefactureerd, factuur: r.gefactureerd ? opFactuur("uur", r.id) : null });
+const ritView = (r: RitRij) => ({ id: r.id, klant: r.klant_id, dag: r.dag, van: r.van, naar: r.naar, meters: r.meters, retour: !!r.retour, tekst: r.tekst, tarief: r.tarief, bedrag: ritBedrag(r), factuur: opFactuur("rit", r.id) });
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, uuidLeeg = { ...uuid, type: ["string", "null"] }, ja = { type: "boolean" };
 type UrenBody = { klant?: string | null; project?: string | null; dag?: string; minuten?: number; tekst?: string; declarabel?: boolean; bron?: string };

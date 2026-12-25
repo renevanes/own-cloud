@@ -4,19 +4,20 @@ import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
+import { createFacturen } from "./facturen.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
 
-const DELEN = { overzicht: "Overzicht", klanten: "Klanten", uren: "Uren", ritten: "Ritten" };
+const DELEN = { overzicht: "Overzicht", klanten: "Klanten", uren: "Uren", ritten: "Ritten", facturen: "Facturen" };
 const HOE = { bellen: ["Gebeld", "telefoon"], bezoek: ["Bezoek", "plek"], bericht: ["Bericht", "bericht"], anders: ["Anders", "persoon"] };
 const STATUS = { nieuw: "Nog geen klant", actief: "Klant", archief: "Archief" };
 const DAG = 864e5, tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const verder = (dag, n) => { const [y, m, d] = dag.split("-").map(Number); return dagVan(new Date(y, m - 1, d + n, 12)); };
 const maandag = (dag) => { const [y, m, d] = dag.split("-").map(Number); return verder(dag, -((new Date(y, m - 1, d, 12).getDay() + 6) % 7)); };
 
-/** Klanten, uren en ritten (src/werk). Eén scherm met vier delen, en per klant een dossier. */
+/** Klanten, uren, ritten en facturen (src/werk, src/facturen). Eén scherm met vijf delen, en per klant een dossier. */
 export function createWerk({ api, esc, openers, agenda }, delen) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-werk"), vak = $("#werkVak"), balk = $("#werkDelen"), titel = $("#werkTitel"), terug = $("#werkTerug");
-  const st = { deel: "overzicht", klant: null, blok: "contact", klanten: [], projecten: [], keuzes: null, loopt: null, zoek: "", soort: "actief", blad: 0, week: maandag(dagVan(new Date())), jaar: new Date().getFullYear() };
+  const st = { deel: "overzicht", klant: null, factuur: null, blok: "contact", klanten: [], projecten: [], keuzes: null, loopt: null, zoek: "", soort: "actief", blad: 0, week: maandag(dagVan(new Date())), jaar: new Date().getFullYear() };
   let beurt = 0, klok, meer = null;
 
   const naam = (id) => st.klanten.find((k) => k.id === id)?.naam ?? "";
@@ -34,12 +35,12 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     const mij = ++beurt;
     clearInterval(klok);
     for (const b of balk.children) b.setAttribute("aria-pressed", String(b.dataset.deel === (st.klant ? "klanten" : st.deel)));
-    balk.hidden = !!st.klant; terug.hidden = !st.klant; $("#werkNieuw").hidden = !!st.klant;
+    const los = !!(st.klant || st.factuur); balk.hidden = los; terug.hidden = !los; $("#werkNieuw").hidden = los; $("#werkKeuzes").setAttribute("aria-label", st.factuur || st.deel === "facturen" ? "Facturen instellen" : "Uren en ritten instellen");
     try {
       await basis();
-      const html = await (st.klant ? klantScherm() : { overzicht, klanten: klantenLijst, uren: urenLijst, ritten: rittenLijst }[st.deel]());
+      const html = await (st.factuur ? facturen.scherm(st.factuur) : st.klant ? klantScherm() : { overzicht, klanten: klantenLijst, uren: urenLijst, ritten: rittenLijst, facturen: () => facturen.lijst() }[st.deel]());
       if (mij !== beurt) return;
-      if (!st.klant) titel.textContent = "Werk";
+      if (!los) titel.textContent = "Werk";
       const q = document.activeElement?.id === "werkZoek" ? document.activeElement.selectionStart : null;
       vak.innerHTML = html;
       if (q !== null && $("#werkZoek")) { $("#werkZoek").focus(); $("#werkZoek").setSelectionRange(q, q); }
@@ -61,7 +62,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   }
   async function overzicht() {
     const van = maandag(dagVan(new Date())), tot = verder(van, 6), jaar = new Date().getFullYear();
-    const [i, w, v] = await Promise.all([api(`/api/uren/inzicht?jaar=${jaar}`), api(`/api/uren?van=${van}&tot=${tot}&aantal=1`), api(`/api/uren/voorstellen?van=${verder(dagVan(new Date()), -30)}&tot=${dagVan(new Date())}&tz=${encodeURIComponent(tz())}`)]);
+    const [i, w, v, f] = await Promise.all([api(`/api/uren/inzicht?jaar=${jaar}`), api(`/api/uren?van=${van}&tot=${tot}&aantal=1`), api(`/api/uren/voorstellen?van=${verder(dagVan(new Date()), -30)}&tot=${dagVan(new Date())}&tz=${encodeURIComponent(tz())}`), api(`/api/facturen?wat=open&aantal=1&vandaag=${dagVan(new Date())}`)]);
     const doel = i.doel * 60, deel = doel ? Math.min(100, Math.round((i.minuten / doel) * 100)) : 0;
     const stil = st.klanten.filter((k) => k.contactDagen && k.status !== "archief" && (k.laatst ?? 0) < Date.now() - k.contactDagen * DAG);
     const tegel = (doe, getal, sub) => `<button type="button" class="werk-tegel" data-doe="${doe}"><b>${getal}</b><small>${sub}</small></button>`;
@@ -69,6 +70,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
       <div class="werk-tegels">${tegel("naaruren", uurTekst(w.minuten), "Uren deze week")}${tegel("afrekenen", i.open.bedrag ? euro(i.open.bedrag) : uurTekst(i.open.minuten), "Nog op een factuur te zetten")}</div>
       ${doel ? `<button type="button" class="werk-doel" data-doe="inzicht"><span><b>${uurTekst(i.minuten)}</b> van ${i.doel} uur in ${jaar}</span><progress max="100" value="${deel}" aria-label="Uren dit jaar"></progress></button>` : ""}
       <ul class="file-list">${v.items.length ? rij('data-doe="voorstellen"', "Uren overnemen", v.items.length === 1 ? "Eén afspraak of taak zonder uren" : `${v.items.length} afspraken en taken zonder uren`, "", "agenda") : ""}
+      ${f.stand.aantalOpen ? rij('data-doe="naarfacturen"', "Nog te ontvangen", f.stand.aantalTelaat ? (f.stand.aantalTelaat === 1 ? "Eén factuur is te laat" : `${f.stand.aantalTelaat} facturen zijn te laat`) : f.stand.aantalOpen === 1 ? "Eén factuur" : `${f.stand.aantalOpen} facturen`, euro(f.stand.open), "bon") : ""}
       ${stil.length ? rij(stil.length === 1 ? `data-klant="${stil[0].id}"` : 'data-doe="stil"', "Lang niet gesproken", stil.length === 1 ? esc(stil[0].naam) : `${stil.length} klanten`, "", "klok") : ""}
       ${rij('data-doe="inzicht"', "Inzicht", "Uren en kilometers per maand en per klant", "", "overzicht")}
       ${st.klanten.length ? "" : rij('data-doe="voorstelklant"', "Je eerste klanten", "Kies ze uit de mensen met wie je mailt", "", "personen")}</ul>`;
@@ -85,7 +87,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
       <ul class="file-list" id="klantLijst">${alle.slice(st.blad * n, (st.blad + 1) * n).map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), [k.status === "nieuw" ? STATUS.nieuw : "", k.laatst ? `Laatste contact: ${geleden(k.laatst)}` : "Nog geen contact"].filter(Boolean).join(" · "), k.openMinuten ? uurTekst(k.openMinuten) : "")).join("") || `<li class="files-empty">Geen klant gevonden.</li>`}</ul>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${st.blad ? "" : "disabled"}>Vorige</button><span class="muted">${st.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${st.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
   }
-  const BLOKKEN = { contact: "Contact", open: "Te doen", projecten: "Projecten", gegevens: "Gegevens" };
+  const BLOKKEN = { contact: "Contact", open: "Te doen", projecten: "Projecten", facturen: "Facturen", gegevens: "Gegevens" };
   async function klantScherm() {
     const k = await api(`/api/klanten/${st.klant}`); st.dossier = k; titel.textContent = k.naam; meer = null;
     const mail = k.adressen.find((a) => !a.startsWith("@")), veld = (label, waarde) => (waarde ? `<li class="werk-veld"><small>${label}</small><span>${waarde}</span></li>` : "");
@@ -95,12 +97,13 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
         <div class="row-actions"><button type="button" class="ghost" data-doe="taakerbij">Taak erbij</button><button type="button" class="ghost" data-doe="afspraakerbij">Afspraak erbij</button></div>`,
       projecten: () => `<ul class="file-list">${k.projecten.map((p, i) => rij(`data-project="${i}"`, esc(p.naam), p.klaar ? "Klaar" : p.budget ? `${uurTekst(p.minuten)} van ${uurTekst(p.budget)} uur` : "", p.budget ? "" : uurTekst(p.minuten), "map")).join("")}</ul>${k.projecten.length ? "" : leeg("map", "Met projecten houd je uren per opdracht bij.")}
         <div class="row-actions"><button type="button" class="ghost" data-doe="projecterbij">Project erbij</button></div>`,
+      facturen: () => facturen.lijst(st.klant),
       gegevens: () => `<ul class="werk-velden">${veld("Mail", k.adressen.map(esc).join("<br>"))}${veld("Telefoon", esc(k.telefoon))}${veld("Adres", esc(k.plaats))}${veld("KVK-nummer", esc(k.kvk))}${veld("Btw-nummer", esc(k.btw))}${veld("Klantnummer", esc(k.nummer))}${veld("Uurtarief", k.tarief === null ? "" : euro(k.tarief))}${veld("Notitie", esc(k.notitie).replace(/\n/g, "<br>"))}</ul>
         <div class="row-actions"><button type="button" class="ghost" data-doe="wijzigklant">Wijzigen</button><button type="button" class="ghost" data-doe="map">${k.map ? `Bestanden (${k.map.bestanden})` : "Map maken in Bestanden"}</button></div>`,
     };
     return `<div class="werk-acties">${mail ? `<button type="button" class="ghost" data-doe="mail">${icoon("mail")}Mail</button>` : ""}${k.telefoon ? `<a class="btn ghost" href="tel:${esc(k.telefoon.replace(/[^\d+]/g, ""))}">${icoon("telefoon")}Bellen</a>` : ""}<button type="button" class="ghost" data-doe="contact">${icoon("bericht")}Contact</button><button type="button" class="ghost" data-doe="urenerbij">${icoon("klok")}Uren</button></div>
       <p class="muted werk-kort">Deze maand ${uurTekst(k.uren.maand)} uur, dit jaar ${uurTekst(k.uren.jaar)} uur.${k.uren.open ? ` <button type="button" class="link" data-doe="afrekenklant">Nog ${uurTekst(k.uren.open)} uur op een factuur te zetten</button>` : ""}</p>
-      <nav class="werk-delen" aria-label="Over deze klant">${Object.entries(BLOKKEN).map(([id, l]) => `<button type="button" data-blok="${id}" aria-pressed="${st.blok === id}">${l}</button>`).join("")}</nav>${blok[st.blok]()}`;
+      <nav class="werk-delen" aria-label="Over deze klant">${Object.entries(BLOKKEN).map(([id, l]) => `<button type="button" data-blok="${id}" aria-pressed="${st.blok === id}">${l}</button>`).join("")}</nav>${await blok[st.blok]()}`;
   }
   const wanneer = (ms, heleDag) => `${dagTekst(dagVan(new Date(ms)))}${heleDag ? "" : ` ${tijd(ms)}`}`;
   function moment(m) {
@@ -202,6 +205,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     });
   }
   function uurVenster(u = {}, daarna) {
+    if (u.factuur) return venster(`<h3>Op een factuur</h3><p>Deze uren staan op een factuur en liggen daarom vast.</p><p class="muted">${esc(naam(u.klant))}, ${dagTekst(u.dag)}, ${uurTekst(u.minuten)} uur</p>`, { knop: "Naar de factuur", bewaar: async () => () => ga(`factuur/${u.factuur}`) });
     if (u.gefactureerd) return venster(`<h3>Op een factuur</h3><p>Deze uren zijn klaargezet voor een factuur en liggen daarom vast.</p><p class="muted">${esc(naam(u.klant))}, ${dagTekst(u.dag)}, ${uurTekst(u.minuten)} uur</p>`, { knop: "Weer openzetten", bewaar: async () => { const r = await api("/api/uren/heropenen", { method: "POST", body: { moment: u.gefactureerd } }); return () => zeg(r.aantal === 1 ? "De uren staan weer open." : `Alle ${r.aantal} regels van die factuur staan weer open.`); } });
     const form = venster(`<h3>${u.id ? "Uren wijzigen" : "Uren erbij"}</h3><div class="row taak-rij"><label>Datum<input type="date" name="dag" required value="${u.dag ?? dagVan(new Date())}"></label><label>Uren<input name="duur" required inputmode="decimal" autocomplete="off" placeholder="1:30" value="${u.minuten ? uurTekst(u.minuten) : ""}"></label></div>
       ${klantVelden(u.klant, u.project)}<label>Wat heb je gedaan<input name="tekst" maxlength="2000" value="${esc(u.tekst ?? "")}"></label><label class="check"><input type="checkbox" name="declarabel" ${u.declarabel === false ? "" : "checked"}>Op een factuur zetten</label>`, {
@@ -212,6 +216,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     if (!u.id) form.elements.duur.focus(); else zonderToetsenbord(dlg);
   }
   function ritVenster(r = {}) {
+    if (r.factuur) return venster(`<h3>Op een factuur</h3><p>Deze rit staat op een factuur en ligt daarom vast.</p>`, { knop: "Naar de factuur", bewaar: async () => () => ga(`factuur/${r.factuur}`) });
     const vaak = st.vaak ?? [];
     const form = venster(`<h3>${r.id ? "Rit wijzigen" : "Rit erbij"}</h3>${!r.id && vaak.length ? `<div class="chips werk-vaak">${vaak.map((v, i) => `<button type="button" data-vaak="${i}">${esc(v.van)} – ${esc(v.naar)}</button>`).join("")}</div>` : ""}
       <div class="row taak-rij"><label>Van<input name="van" required maxlength="200" value="${esc(r.van ?? "")}"></label><label>Naar<input name="naar" required maxlength="200" value="${esc(r.naar ?? "")}"></label></div>
@@ -298,7 +303,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     zonderToetsenbord(dlg);
   }
   function erbij() {
-    venster(`<h3>Toevoegen</h3><ul class="file-list">${[["urenerbij", "Uren", "klok"], ["ritterbij", "Rit", "kaart"], ["nieuweklant", "Klant", "bedrijf"]].map(([d, l, ic]) => rij(`data-doe="${d}"`, l, "", "", ic)).join("")}</ul>`);
+    venster(`<h3>Toevoegen</h3><ul class="file-list">${[["urenerbij", "Uren", "klok"], ["ritterbij", "Rit", "kaart"], ["factuurerbij", "Factuur", "bon"], ["nieuweklant", "Klant", "bedrijf"]].map(([d, l, ic]) => rij(`data-doe="${d}"`, l, "", "", ic)).join("")}</ul>`);
     $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-doe]"); if (b) { dlg.close(); probeer(() => DOE[b.dataset.doe]()); } };
   }
 
@@ -308,7 +313,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     start: klokVenster, klokwijzig: klokVenster, stop, inzicht: () => inzicht(), nieuweklant: () => klantVenster(), voorstelklant: voorstelKlant, naaruren: () => ga("uren"),
     voorstellen: () => voorstellen(verder(dagVan(new Date()), -30), dagVan(new Date())), voorstellenweek: () => voorstellen(st.week, verder(st.week, 6)),
     stil: () => { st.klanten.sort((a, b) => (a.laatst ?? 0) - (b.laatst ?? 0)); venster(`<h3>Lang niet gesproken</h3><ul class="file-list">${st.klanten.filter((k) => k.contactDagen && k.status !== "archief" && (k.laatst ?? 0) < Date.now() - k.contactDagen * DAG).slice(0, 8).map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), k.laatst ? geleden(k.laatst) : "Nog geen contact")).join("")}</ul>`); $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-klant]"); if (b) { dlg.close(); ga(`klant/${b.dataset.klant}`); } }; },
-    afrekenen: () => afrekenen(), afrekenklant: () => afrekenen(st.klant),
+    afrekenen: () => facturen.nieuw(null, true), afrekenklant: () => facturen.nieuw(st.klant), factuurerbij: () => facturen.nieuw(st.klant), naarfacturen: () => ga("facturen"),
     urenerbij: () => uurVenster(st.klant ? { klant: st.klant } : { dag: st.deel === "uren" && st.week !== maandag(dagVan(new Date())) ? st.week : undefined }), ritterbij: async () => { st.vaak ??= (await api("/api/ritten?van=9999-01-01")).vaak; ritVenster(); },
     contact: () => contactVenster(st.dossier), wijzigklant: () => klantVenster(st.dossier), projecterbij: () => projectVenster(),
     mail: () => delen.mail.open({ to: st.dossier.adressen.find((a) => !a.startsWith("@")) }),
@@ -320,11 +325,13 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
       $("#klantTijd").insertAdjacentHTML("beforeend", r.items.map(moment).join("")); if (r.items.length < 20) $("[data-doe=verder]", vak).remove();
     },
   };
+  const facturen = createFacturen({ api, esc, st, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, perBlad, probeer, titel, afrekenen, klantVenster }, delen);
   balk.innerHTML = Object.entries(DELEN).map(([id, l]) => `<button type="button" data-deel="${id}">${l}</button>`).join("");
   balk.onclick = (e) => { const b = e.target.closest("[data-deel]"); if (b) { st.blad = 0; ga(b.dataset.deel); } };
-  terug.onclick = () => ga("klanten"); $("#werkNieuw").onclick = () => (st.deel === "klanten" ? klantVenster() : st.deel === "uren" ? DOE.urenerbij() : st.deel === "ritten" ? probeer(DOE.ritterbij) : erbij()); $("#werkKeuzes").onclick = () => st.keuzes && keuzes();
+  terug.onclick = () => ga(st.factuur ? "facturen" : "klanten"); $("#werkNieuw").onclick = () => (st.deel === "klanten" ? klantVenster() : st.deel === "uren" ? DOE.urenerbij() : st.deel === "ritten" ? probeer(DOE.ritterbij) : st.deel === "facturen" ? probeer(DOE.factuurerbij) : erbij()); $("#werkKeuzes").onclick = () => (st.factuur || st.deel === "facturen" ? probeer(facturen.instellen) : st.keuzes && keuzes());
   vak.onclick = (e) => {
     const b = e.target.closest("button, a"); if (!b || b.tagName === "A") return; const d = b.dataset;
+    if (facturen.tik(d)) return;
     if (d.doe) return probeer(() => DOE[d.doe]());
     if (d.klant) return ga(`klant/${d.klant}`);
     if (d.blok) { st.blok = d.blok; return teken(); }
@@ -345,9 +352,10 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
 
   return {
     ververs: teken,
-    /** #werk, #werk/uren, of #werk/klant/<id>. */
+    /** #werk, #werk/uren, #werk/klant/<id> of #werk/factuur/<id>. */
     async show(pad = "") {
       const [a, id] = pad.split("/"); if (dlg.open) dlg.close();
+      st.factuur = a === "factuur" && id ? id : null; if (st.factuur) { st.klant = null; st.deel = "facturen"; return teken(); }
       if (a === "klant" && id) { if (st.klant !== id) st.blok = "contact"; st.klant = id; st.deel = "klanten"; } else { st.klant = null; st.deel = DELEN[a] ? a : "overzicht"; }
       await teken();
     },

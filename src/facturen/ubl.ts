@@ -1,7 +1,8 @@
 // taal: niet vertalen (de taal van een factuur is die van de klant)
 /**
  * De e-factuur: dezelfde factuur als bestand dat een boekhouding zonder overtypen leest (UBL 2.1 volgens de Europese norm EN 16931, met de
- * afspraken van Peppol BIS Billing 3.0). De pdf zit erin. Onze uitvoer gaat door de officiële controle, zie scripts/efactuur-keuren.mjs.
+ * afspraken van Peppol BIS Billing 3.0). De pdf zit erin. Wijzig je iets, laat dan voorbeelden maken
+ * (EFACTUREN=<map> bij test/facturen.test.ts) en keur ze met de officiële regels: github.com/ConnectingEurope/eInvoicing-EN16931.
  */
 import { BTW, EENHEDEN, HEEL, regelBedrag, telOp, type Aan, type Bedrijf, type Stuk } from "./rekenen.js";
 import { redenVan } from "./opmaak.js";

@@ -2,14 +2,14 @@
 /** De factuur op papier: één opmaak, met jouw logo en kleur, in de taal van je klant. */
 import qrcode from "qrcode";
 import { A4, Pdf } from "./pdf.js";
-import { betaalCode, BTW, HEEL, ibanTekst, regelBedrag, telOp, type Btw, type Eenheid, type Stuk } from "./rekenen.js";
+import { betaalCode, BTW, HEEL, ibanTekst, regelBedrag, telOp, type Bedrijf, type Btw, type Eenheid, type Stuk } from "./rekenen.js";
 
 /** De taal van de factuur is die van je klant en niet die van jouw scherm; daarom staan deze woorden hier en niet in taal/. */
 const WOORDEN = {
   nl: {
-    factuur: "Factuur", credit: "Creditfactuur", concept: "Concept", nummer: "Factuurnummer", datum: "Factuurdatum", vervalt: "Betalen voor", geleverd: "Geleverd", kenmerk: "Jouw kenmerk", klant: "Klantnummer", klantBtw: "Btw-nummer klant", bij: "Bij factuur",
+    factuur: "Factuur", credit: "Creditfactuur", concept: "Concept", nummer: "Factuurnummer", datum: "Factuurdatum", vervalt: "Uiterlijk betalen", geleverd: "Geleverd", kenmerk: "Jouw kenmerk", klant: "Klantnummer", klantBtw: "Btw-nummer klant", bij: "Bij factuur",
     wat: "Omschrijving", aantal: "Aantal", prijs: "Prijs", btw: "Btw", bedrag: "Bedrag", excl: "Totaal zonder btw", over: "over", incl: "Totaal", kvk: "KVK", btwNr: "Btw", tot: "tot en met", blad: "Bladzijde", van: "van", tav: "T.a.v.",
-    betaal: (b: string, d: string, i: string, n: string, naam: string) => `Maak ${b} voor ${d} over op ${i} op naam van ${naam}, met nummer ${n} erbij.`, scan: "Scan met je bankapp", terug: (b: string) => `Je krijgt ${b} terug of mag dit bedrag verrekenen.`,
+    betaal: (b: string, d: string, i: string, n: string, naam: string) => `Maak ${b} uiterlijk ${d} over op ${i} op naam van ${naam}, met nummer ${n} erbij.`, scan: "Scan met je bankapp", terug: (b: string) => `Je krijgt ${b} terug of mag dit bedrag verrekenen.`,
     eenheid: { uur: "uur", km: "km", dag: "dag", maand: "mnd", stuk: "" } as Record<Eenheid, string>,
     soort: { hoog: "21%", laag: "9%", nul: "0%", verlegd: "verlegd", eu: "0%", export: "0%", vrij: "vrij" } as Record<Btw, string>,
     reden: { verlegd: "Btw verlegd", eu: "Intracommunautaire levering, 0% btw", export: "Uitvoer buiten de Europese Unie, 0% btw", vrij: "Vrijgesteld van btw" } as Partial<Record<Btw, string>>, kor: "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB",
@@ -17,7 +17,7 @@ const WOORDEN = {
   en: {
     factuur: "Invoice", credit: "Credit note", concept: "Draft", nummer: "Invoice number", datum: "Invoice date", vervalt: "Due date", geleverd: "Delivered", kenmerk: "Your reference", klant: "Customer number", klantBtw: "Customer VAT ID", bij: "For invoice",
     wat: "Description", aantal: "Quantity", prijs: "Price", btw: "VAT", bedrag: "Amount", excl: "Total excluding VAT", over: "on", incl: "Total", kvk: "Chamber of Commerce", btwNr: "VAT ID", tot: "to", blad: "Page", van: "of", tav: "Attn.",
-    betaal: (b: string, d: string, i: string, n: string, naam: string) => `Please transfer ${b} before ${d} to ${i} in the name of ${naam}, quoting number ${n}.`, scan: "Scan with your banking app", terug: (b: string) => `You will receive ${b} back, or you may offset this amount.`,
+    betaal: (b: string, d: string, i: string, n: string, naam: string) => `Please transfer ${b} by ${d} to ${i} in the name of ${naam}, quoting number ${n}.`, scan: "Scan with your banking app", terug: (b: string) => `You will receive ${b} back, or you may offset this amount.`,
     eenheid: { uur: "hrs", km: "km", dag: "days", maand: "months", stuk: "" } as Record<Eenheid, string>,
     soort: { hoog: "21%", laag: "9%", nul: "0%", verlegd: "reversed", eu: "0%", export: "0%", vrij: "exempt" } as Record<Btw, string>,
     reden: { verlegd: "VAT reverse charged", eu: "Intra-Community supply, 0% VAT", export: "Export outside the European Union, 0% VAT", vrij: "Exempt from VAT" } as Partial<Record<Btw, string>>, kor: "Exempt from VAT under Article 25 of the Dutch VAT Act (factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB)",
@@ -26,12 +26,22 @@ const WOORDEN = {
 export const redenVan = (s: Stuk, soort: Btw) => (soort === "vrij" && s.bedrijf.kor ? WOORDEN[s.taal].kor : WOORDEN[s.taal].reden[soort] ?? "");
 export const naamVan = (s: Stuk) => `${WOORDEN[s.taal][s.soort]} ${s.nummer ?? WOORDEN[s.taal].concept.toLowerCase()}`;
 
+/** Een begin voor de mail aan je klant; je leest hem na voordat je hem verstuurt. */
+export function mailVan(s: Stuk) {
+  const en = s.taal === "en", t = telOp(s.regels, s.bedrijf.kor), streek = en ? "en-GB" : "nl-NL", geld = (t.incl / 100).toLocaleString(streek, { style: "currency", currency: "EUR" }).replace(/\u00a0/g, " "), dag = new Date(`${s.vervalt}T12:00:00Z`).toLocaleDateString(streek, { day: "numeric", month: "long", timeZone: "UTC" }), wie = s.aan.tav || s.aan.naam;
+  const tekst = s.soort === "credit" ? (en ? `Please find attached credit note ${s.nummer} for ${geld}.` : `In de bijlage vind je creditfactuur ${s.nummer} van ${geld}.`)
+    : en ? `Please find attached invoice ${s.nummer} for ${geld}. Could you pay it by ${dag}?` : `In de bijlage vind je factuur ${s.nummer} van ${geld}. Wil je die uiterlijk ${dag} betalen?`;
+  return { aan: s.aan.mail, onderwerp: `${naamVan(s)}, ${s.bedrijf.naam}`, tekst: en ? `Dear ${wie},\n\n${tekst}\n\nKind regards,\n${s.bedrijf.naam}` : `Beste ${wie},\n\n${tekst}\n\nGroet,\n${s.bedrijf.naam}` };
+}
+
 const ZACHT = "#5c6570", LIJN = "#dfe3e8", L = 56, R = A4.b - 56, B = R - L, ONDER = A4.h - 84;
 
 export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: number }): Buffer {
   const w = WOORDEN[s.taal], streek = s.taal === "en" ? "en-GB" : "nl-NL", b = s.bedrijf, t = telOp(s.regels, b.kor), min = s.soort === "credit" ? -1 : 1;
   const geld = (c: number) => (min * c / 100 || 0).toLocaleString(streek, { style: "currency", currency: "EUR" }).replace(/\u00a0/g, " ");
   const dag = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(streek, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  // 1,33 uur maal € 90 lijkt niet te kloppen met € 120; 1:20 wel.
+  const aantal = (r: Stuk["regels"][number]) => (r.eenheid === "uur" && r.aantal % 100 ? `${r.aantal < 0 ? "-" : ""}${Math.floor(Math.round(Math.abs(r.aantal) * 60 / HEEL) / 60)}:${String(Math.round(Math.abs(r.aantal) * 60 / HEEL) % 60).padStart(2, "0")}` : (r.aantal / HEEL).toLocaleString(streek, { maximumFractionDigits: 2 }));
   const land = (c: string) => new Intl.DisplayNames([streek], { type: "region" }).of(c) ?? c;
   const p = new Pdf({ titel: naamVan(s), maker: b.naam, taal: s.taal, beeld: logo });
   p.blad();
@@ -63,7 +73,7 @@ export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: num
   const nieuw = (nodig: number, metKop = false) => { if (y + nodig <= ONDER) return; p.blad(); y = 72; if (metKop) kop(); };
   y += 18; kop();
   for (const r of s.regels) {
-    const stukken = p.regels(r.tekst, breed), n = (r.aantal / HEEL).toLocaleString(streek, { maximumFractionDigits: 2 });
+    const stukken = p.regels(r.tekst, breed), n = aantal(r);
     nieuw(Math.min(stukken.length, 4) * 12.5 + 8, true);
     p.tekst([n, w.eenheid[r.eenheid]].filter(Boolean).join(" "), K.aantal, y, { rechts: true }); p.tekst((r.prijs / 100).toLocaleString(streek, { style: "currency", currency: "EUR" }).replace(/\u00a0/g, " "), K.prijs, y, { rechts: true });
     p.tekst(b.kor ? "" : w.soort[r.btw], K.btw, y, { rechts: true }); p.tekst(geld(regelBedrag(r)), R, y, { rechts: true });
@@ -98,3 +108,13 @@ export function maakPdf(s: Stuk, logo?: { jpeg: Buffer; breed: number; hoog: num
   }
   return p.klaar();
 }
+
+/** Hoe een regel heet als je zelf niets opschreef. */
+export const WERK = { nl: "Werkzaamheden", en: "Services", reis: { nl: "Reiskosten", en: "Travel expenses" } };
+export const LEEG: Bedrijf = { naam: "", straat: "", postcode: "", plaats: "", land: "NL", kvk: "", btw: "", iban: "", tenaamstelling: "", mail: "", telefoon: "", site: "", kor: false, dagen: 30, standaardBtw: "hoog", samen: "tekst", kleur: "#1f5fbf", logo: null, voet: "", reeks: "{jaar}-", cijfers: 4, begin: 1, beginReeks: "" };
+/** Voor het voorbeeld bij je bedrijfsgegevens. */
+export const PROEF: Stuk = {
+  soort: "factuur", nummer: "2027-0001", datum: "2027-01-04", vervalt: "2027-02-03", van: null, tot: "2027-01-04", kenmerk: "", tekst: "", taal: "nl", bedrijf: LEEG, creditVan: null, definitief: null,
+  regels: [{ tekst: "Advies en uitwerking", aantal: 12_5000, eenheid: "uur", prijs: 8500, btw: "hoog" }, { tekst: "Reiskosten", aantal: 84_0000, eenheid: "km", prijs: 25, btw: "hoog" }],
+  aan: { naam: "Voorbeeldklant", tav: "", straat: "Dorpsstraat 1", postcode: "1234 AB", plaats: "Utrecht", land: "NL", mail: "", kvk: "", btw: "", nummer: "" },
+};

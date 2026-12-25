@@ -56,6 +56,10 @@ const selections = {
   clientLinks: "SELECT klant_id,soort,ding FROM klant_koppelingen WHERE user_id=?",
   hours: "SELECT * FROM uren WHERE user_id=? ORDER BY dag",
   trips: "SELECT * FROM ritten WHERE user_id=? ORDER BY dag",
+  invoices: "SELECT * FROM facturen WHERE user_id=? ORDER BY datum,volg",
+  invoicePayments: "SELECT factuur_id,dag,bedrag FROM factuur_betalingen WHERE user_id=? ORDER BY dag",
+  invoiceCompany: "SELECT gegevens FROM factuur_bedrijf WHERE user_id=?",
+  invoiceClients: "SELECT klant_id,gegevens FROM klant_factuur WHERE user_id=?",
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
