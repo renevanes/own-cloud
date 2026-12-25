@@ -1,6 +1,7 @@
 /** Alles van de persoonlijke onderdelen op één plek, zodat server.ts er maar twee regels van heeft. */
 import type { FastifyInstance } from "fastify";
-import { MIN, UUR } from "./bak.js";
+import { FEATURES } from "../cluster/updates.js";
+import { MIN, PERSOONLIJK_FEATURE, UUR } from "./bak.js";
 import { autoRoutes, klembordRoutes, parkeerRonde, routeRoutes, ruimKlembord } from "./eenvoudig.js";
 import { checkinRonde, gezondheidRoutes } from "./gezondheid.js";
 import { muziekRoutes } from "./muziek.js";
@@ -9,6 +10,9 @@ import { signaalRonde, signaalRoutes } from "./signalen/index.js";
 import { toiletRoutes } from "./toiletten.js";
 import { ruimGeluid, uitschrijfRonde, uitschrijfRoutes } from "./uitschrijven/index.js";
 import { veiligOpenenRoutes } from "./veiligopenen.js";
+
+// Hier en niet in de lijst zelf: die ene lange regel botst met alles wat er tegelijk bij komt.
+FEATURES.push(PERSOONLIJK_FEATURE);
 
 export async function persoonlijkRoutes(app: FastifyInstance) {
   for (const routes of [pakketRoutes, signaalRoutes, autoRoutes, routeRoutes, klembordRoutes, toiletRoutes, muziekRoutes, veiligOpenenRoutes, gezondheidRoutes, uitschrijfRoutes]) await app.register(async (s) => routes(s));
