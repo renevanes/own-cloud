@@ -56,12 +56,13 @@ const selections = {
   // De kluis blijft versleuteld; hoe je hem opent staat in TRUST.md.
   vault: "SELECT id,sleutels,versie FROM kluizen WHERE user_id=?",
   vaultItems: "SELECT id,kop,versie,delen,deleted_at FROM kluis_items WHERE user_id=? AND klaar=1 ORDER BY id",
+  appBackups: "SELECT id,pad,grootte,delen,dicht,gewijzigd,deleted_at FROM appbackups WHERE user_id=? AND klaar=1 ORDER BY id",
   tags: "SELECT t.* FROM photo_tags t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
   recognizedText: "SELECT t.* FROM photo_text t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=?",
 };
 export function exportPreview(user: number) {
   const count = (table: string) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id=?`).pluck().get(user) as number;
-  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user) as number;
+  const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT size FROM appbackup_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user, user) as number;
   return { messages: count("messages"), events: count("events"), photos: count("photos"), files: db.prepare("SELECT COUNT(*) FROM files WHERE user_id=? AND is_folder=0").pluck().get(user) as number, contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
 }
 export function exportRoutes(app: FastifyInstance) {
@@ -115,6 +116,13 @@ export function exportRoutes(app: FastifyInstance) {
         await appendFile(f.path, f.deleted_at ? `bestanden-prullenbak/${f.id}-${f.name}` : `bestanden/${pathOf(copy, f.id).map((p) => p.name).join("/")}`);
       for (const v of copy.prepare("SELECT v.id,v.path,f.name FROM file_versions v JOIN files f ON f.id=v.file_id WHERE v.user_id=? ORDER BY v.id").all(userId) as any[]) await appendFile(v.path, `bestanden-oude-versies/${v.id}-${v.name}`);
       for (const d of copy.prepare("SELECT d.item_id,d.n,d.path FROM kluis_delen d JOIN kluis_items i ON i.id=d.item_id WHERE d.user_id=? AND i.klaar=1 ORDER BY d.item_id,d.n").all(userId) as any[]) await appendFile(d.path, `kluis/${d.item_id}/${d.n}.versleuteld`);
+      for (const b of copy.prepare("SELECT id,pad,grootte,deleted_at FROM appbackups WHERE user_id=? AND klaar=1 ORDER BY id").all(userId) as { id: string; pad: string; grootte: number; deleted_at: number | null }[]) {
+        const delen = copy.prepare("SELECT path FROM appbackup_delen WHERE item_id=? ORDER BY n").pluck().all(b.id) as string[], h = crypto.createHash("sha256");
+        async function* lees() { for (const p of delen) { const hier = await ensureLocal(p); if (!hier) throw new Error("Een bestand ontbreekt; controleer eerst je back-up"); yield await fs.promises.readFile(hier); } }
+        const name = b.deleted_at ? `back-ups-van-apps-opgeruimd/${b.id}-${path.basename(b.pad)}` : `back-ups-van-apps/${b.pad}`;
+        for await (const stuk of lees()) h.update(stuk);
+        manifest.push({ name, bytes: b.grootte, sha256: h.digest("hex") }); archive.append(Readable.from(lees(), { objectMode: false }), { name });
+      }
       for (const o of copy.prepare("SELECT id,raw_path FROM mail_outbox WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(o.raw_path, `postvak-uit/${o.id}.eml`);
       await metadataDone;
       manifest.unshift({ name: "metadata.json", bytes: metadataBytes, sha256: metadataHash.digest("hex") });

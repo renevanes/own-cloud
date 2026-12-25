@@ -512,6 +512,24 @@ public final class MainActivity extends Scherm {
             });
         }
 
+        /** Je cloud als bewaarplek voor andere apps (Bewaarplek). Geeft altijd de stand terug; de proef antwoordt als event {type:"bewaarplek"}. */
+        @JavascriptInterface
+        public String bewaarplek(String doe) {
+            if (!trusted()) return "null";
+            android.content.Context c = getApplicationContext();
+            switch (String.valueOf(doe)) {
+                case "aan:1": BewaarplekWerk.zetAan(c, true); break;
+                case "aan:0": BewaarplekWerk.zetAan(c, false); break;
+                case "wifi:1": BewaarplekWerk.zetWifi(c, true); break;
+                case "wifi:0": BewaarplekWerk.zetWifi(c, false); break;
+                case "nu": BewaarplekWerk.opnieuw(c); break;
+                case "ververs": BewaarplekWerk.ververs(c); break;
+                case "proef": new Thread(() -> event(Json.obj("type", "bewaarplek", "error", Taal.t(c, BewaarplekWerk.proef(c)))), "eigen-bewaarplek-proef").start(); break;
+                default: break;
+            }
+            return Json.stringify(Taal.van(c).antwoord(BewaarplekWerk.stand(c), false));
+        }
+
         /** Een widget op het beginscherm zetten: "agenda" of "taken". */
         @JavascriptInterface
         public void widget(String soort) {
@@ -784,7 +802,7 @@ public final class MainActivity extends Scherm {
                     Biometrics.forget(c, Biometrics.KLUIS);
                     Goedkeuren.vergeet(c);
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
-                    new Thread(() -> { CalendarSync.remove(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
+                    new Thread(() -> { CalendarSync.remove(c); BewaarplekWerk.uit(c); OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
                     Push.forgetLocal(c);
                     Prefs.get(c).edit().clear().apply();
                     Widgets.forget(c);
@@ -818,7 +836,7 @@ public final class MainActivity extends Scherm {
                 preset = null;
                 Prefs.setFlag(MainActivity.this, Prefs.BACKUP_PHOTOS, false);
                 CookieManager.getInstance().removeAllCookies(null);
-                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
+                new Thread(() -> { CalendarSync.remove(MainActivity.this); ContactsSync.remove(MainActivity.this); BewaarplekWerk.uit(MainActivity.this); OnPhoneStorage.forgetCloud(MainActivity.this); }).start();
                 Prefs.setFlag(MainActivity.this, Prefs.CALENDAR, false);
                 Prefs.setFlag(MainActivity.this, Prefs.CONTACTS, false);
                 web.clearHistory();

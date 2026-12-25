@@ -46,6 +46,7 @@ export function vanPersoon(me: number) {
     { id: "fotos", ...foto("deleted_at IS NULL AND is_video = 0") }, { id: "videos", ...foto("deleted_at IS NULL AND is_video = 1") },
     { id: "bestanden", ...som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0", me) },
     { id: "kluis", ...kluis },
+    { id: "appbackups", ...som("SELECT (SELECT SUM(size) FROM appbackup_delen WHERE user_id = ?) AS bytes, COUNT(*) AS aantal FROM appbackups WHERE user_id = ?", me, me) },
     { id: "import", ...som("SELECT SUM(received) AS bytes, COUNT(*) AS aantal FROM import_uploads WHERE user_id = ?", me) },
   ];
   const extraWeg = mail(extra, "trash"), extraSpam = mail(extra, "spam");

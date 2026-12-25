@@ -103,6 +103,7 @@ import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
 import { kijker, wijzers } from "./wegwijzer/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
+import { appbackupRoutes, purgeAppbackups } from "./appbackups/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 
@@ -272,7 +273,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s));
-  await app.register(async (s) => kluisRoutes(s));
+  await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await app.register(bestandenDavRoutes);
   const outboxTimer = setInterval(() => void drainOutbox().catch((e) => console.error("postvak uit:", (e as Error).message)), 10_000);
   outboxTimer.unref();
@@ -302,7 +303,7 @@ export async function buildApp() {
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
-  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
+  const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });
   app.get("/healthz", async () => ({ ok: true }));
   return app;

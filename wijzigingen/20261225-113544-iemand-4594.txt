@@ -1,0 +1,2 @@
+Je cloud kan nu de back-ups van andere apps op je telefoon bewaren, zoals sms en oproepen uit René Tools. Zet het in de app aan bij Instellingen, Back-ups van andere apps, en kies daarna in de andere app Eigen Cloud als map.
+Je ziet per telefoon wat er staat, haalt bestanden terug en kunt 30 dagen terug wat een app zelf opruimde.

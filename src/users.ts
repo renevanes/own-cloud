@@ -157,6 +157,7 @@ export function storageUsage(): Map<number, Usage> {
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM file_versions GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size),0) AS n FROM files GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const r of db.prepare("SELECT user_id, SUM(n) AS n FROM (SELECT user_id, size AS n FROM kluis_delen UNION ALL SELECT user_id, length(kop) FROM kluis_items) GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
+  for (const r of db.prepare("SELECT user_id, SUM(size) AS n FROM appbackup_delen GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).files += r.n;
   for (const u of out.values()) u.total = u.mail + u.photos + u.files;
   return out;
 }
@@ -201,6 +202,7 @@ export function deleteUserData(userId: number) {
     ...(db.prepare("SELECT path AS p FROM files WHERE user_id = ? AND path IS NOT NULL").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM file_versions WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT path AS p FROM kluis_delen WHERE user_id = ?").all(userId) as { p: string }[]),
+    ...(db.prepare("SELECT path AS p FROM appbackup_delen WHERE user_id = ?").all(userId) as { p: string }[]),
     ...(db.prepare("SELECT c.path AS p FROM import_chunks c JOIN import_uploads u ON u.id = c.upload_id WHERE u.user_id = ?").all(userId) as { p: string }[]),
   ].map((r) => r.p);
   const counts = db.transaction(() => {
@@ -252,6 +254,7 @@ export function removeUnreferencedFiles(rels: string[]) {
     !!db.prepare("SELECT 1 FROM files WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM file_versions WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM kluis_delen WHERE path = ? LIMIT 1").get(p) ||
+    !!db.prepare("SELECT 1 FROM appbackup_delen WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM import_chunks WHERE path = ? LIMIT 1").get(p) ||
     !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);
   for (const p of new Set(rels)) {

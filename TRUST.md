@@ -49,6 +49,13 @@ kluis ook zonder deze software openen.
 - Zoeken in alles, delen en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in
   Bestanden stond, blijft leesbaar in oude back-ups totdat die verlopen.
 
+## Back-ups van andere apps
+
+De Eigen Cloud-app kan op Android een plek zijn waar andere apps hun back-up neerzetten (`src/appbackups`, `Bewaarplek.java`). Dat
+staat uit tot je het aanzet, en een app ziet alleen de map die jij hem geeft. De inhoud komt niet in zoeken, de assistent of
+Bestanden. De server kan hem wel lezen als de app hem niet zelf versleutelt; het scherm zegt dat erbij. Wat een app opruimt of
+overschrijft, blijft 30 dagen terug te halen. Definitief wissen kan alleen ingelogd in je cloud.
+
 Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails vereisen
 dat de actieve server de inhoud kan lezen. Een ander model met end-to-end versleuteling
 vereist een aparte productkeuze voor deze functies; alleen de kluis werkt zo.

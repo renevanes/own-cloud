@@ -20,6 +20,7 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
     UNION ALL SELECT raw_path, NULL, NULL, 0 FROM mail_outbox
     UNION ALL SELECT path, size, sha256, 0 FROM files WHERE path IS NOT NULL
     UNION ALL SELECT path, size, sha256, 0 FROM kluis_delen
+    UNION ALL SELECT path, size, sha256, 0 FROM appbackup_delen
     UNION ALL SELECT path, size, sha256, 0 FROM file_versions
     UNION ALL SELECT path, size, sha256, 0 FROM import_chunks`).iterate() as Iterable<{ p: string; size: number | null; hash: string | null; thumbnail: number }>;
   for (const r of rows) {

@@ -707,7 +707,7 @@ export class ClusterService {
       UNION ALL SELECT path FROM attachments
       UNION ALL SELECT path FROM photos UNION ALL SELECT thumb_path FROM photos WHERE thumb_path IS NOT NULL
       UNION ALL SELECT raw_path FROM mail_outbox UNION ALL SELECT path FROM import_chunks
-      UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM file_versions
+      UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM appbackup_delen UNION ALL SELECT path FROM file_versions
       UNION ALL SELECT path FROM files WHERE path IS NOT NULL`).all() as { p: string }[];
     return rows.map((r) => r.p).filter((p) => p && !path.isAbsolute(p));
   }
