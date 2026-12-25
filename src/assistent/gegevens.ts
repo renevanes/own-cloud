@@ -78,7 +78,7 @@ export function stuk(tekst: string, woorden: string[], lengte: number): string {
 /** Vraagt iemand hoe of waar iets in de app moet? "Hoe laat" en "waar is de tandarts" gaan over je gegevens. */
 const OVER_APP = /\b(hoe (kan|kun|zet|stel|maak|deel|pas|verander|wijzig|werkt|krijg|haal|verwijder|voeg|stuur|verstuur|koppel|scan|zoek|log|moet)|waar (zet|stel|vind|kan|kun|zit|pas|verander|wijzig|staat|staan|regel)|kan ik|kun je|instell\w*|(aan|uit) ?(te )?zetten|zet ik|in de app|welke? (scherm|knop)|how (do|can|to)|where (do|can|is|are)|can i|settings?|turn (on|off))\b/;
 
-export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean }): { tekst: string; bronnen: Bron[] } {
+export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean; /** Notities die er in andere woorden over gaan, de beste eerst (src/betekenis). */ over?: number[] }): { tekst: string; bronnen: Bron[] } {
   const gevraagd = vraag, taal = o.taal ?? "nl", zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   if (taal === "en") vraag = metNederlands(vraag);
   const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
@@ -170,14 +170,18 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
       if (oud) oud.punten += punten + 1; else raak.set(k, { soort, item, punten });
     });
   }
+  const notitie = (id: number, gewicht: number, lengte: number, bron?: Zoekresultaat) => {
+    const t = db.prepare(`SELECT title, body FROM user_notes n WHERE id = ? AND ${notitieAccessSql("n")} AND deleted_at IS NULL`).get(id, me, me) as { title: string; body: string } | undefined;
+    return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...(bron ?? { id, titel: t.title || stuk(t.body, [], 60), naar: `#notities/${id}` }), soort: "notities" as const } } : null;
+  };
+  if (mag.has("notities")) (o.over ?? []).slice(0, 3).forEach((id, i) => erbij("notities", id, () => notitie(id, 3 - i / 2, i ? 300 : 700)));
   const beste = [...raak.values()].sort((a, b) => b.punten - a.punten), per = new Map<Soort, number>();
   for (const { soort, item, punten } of beste) {
     const n = per.get(soort) ?? 0; if (n >= 4) continue;
     per.set(soort, n + 1);
     const id = Number(item.id), gewicht = punten + 1, lengte = n ? 300 : 700;
     if (soort === "mail") erbij(soort, id, () => { const m = db.prepare(`SELECT ${POST} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(me).map(() => "?").join(",")})`).get(id, ...mijnPostvakken(me)) as Post | undefined; return m ? post(m, gewicht, lengte) : null; });
-    if (soort === "notities") erbij(soort, id, () => { const t = db.prepare(`SELECT title, body FROM user_notes n WHERE id = ? AND ${notitieAccessSql("n")} AND deleted_at IS NULL`).get(id, me, me) as { title: string; body: string } | undefined;
-      return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...item, soort } } : null; });
+    if (soort === "notities") erbij(soort, id, () => notitie(id, gewicht, lengte, item));
     if (soort === "taken") erbij(soort, id, () => { const t = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE id = ? AND ${takenAccessSql("t")} AND deleted_at IS NULL`).get(id, me, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
     if (soort === "agenda") erbij(soort, `${id}@${item.datum}`, () => { const e = db.prepare(`SELECT e.*, '' AS agenda FROM events e WHERE e.id = ? AND ${calendarAccessSql("e")}`).get(id, me, me) as (EventRow & { agenda: string }) | undefined; return e ? afspraak(e, item.datum ?? e.start, gewicht) : null; });
     if (soort === "contacten") erbij(soort, item.id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht, volgorde: 0, bron: { ...item, soort } }));
