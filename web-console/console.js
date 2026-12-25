@@ -6,6 +6,7 @@ import { icoon, vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS, inGebruik, koppelSoev, merkKnop, nuHtml } from "/shared/soevereiniteit.js";
 import { opslagPaneel } from "./opslag.js";
+import { hulpBlok } from "./hulp.js";
 import { samenPaneel } from "./samen.js";
 import { geldHtml } from "./prijs.js";
 vulIconen();
@@ -1505,7 +1506,7 @@ function openCheckout(url) {
   else if (NATIVE) NATIVE.openUrl(url);
   else window.open(url, "_blank", "noopener");
 }
-window.__eigenPaid = () => { if (config?.dienst?.orderId) (document.querySelector("#abo") ? renderAbo() : dienstProgress()); };
+window.__eigenPaid = () => { if (config?.dienst?.orderId) (config.dienst.alleenHulp && !document.querySelector("#abo .abo") ? renderHulp() : document.querySelector("#abo") ? renderAbo() : dienstProgress()); };
 
 async function showInvoice(id) {
   const { html } = await api(`/api/dienst/invoice?id=${encodeURIComponent(id)}`);
@@ -1551,10 +1552,10 @@ async function renderAbo(msg) {
       ${b.nieuwePrijs && !cancelled ? `<p class="note" style="margin:0">Vanaf je eerste betaling op of na ${day(b.nieuwePrijs.vanaf)} betaal je ${eurStr(b.nieuwePrijs)} per maand.</p>` : ""}
       ${geldHtml([b], esc)}
       <div class="actions" style="margin:0">
-        ${!cancelled ? `<button class="btn" data-a="bundle">Ander pakket</button><button class="btn" data-a="payment-method">Betaalmethode wijzigen</button>` : ""}
+        ${!cancelled && !b.alleenHulp ? `<button class="btn" data-a="bundle">Ander pakket</button>` : ""}${!cancelled ? `<button class="btn" data-a="payment-method">Betaalmethode wijzigen</button>` : ""}
         ${b.canResume ? `<button class="btn primary" data-a="resume">Toch doorgaan</button>` : ""}
         ${b.domainTransferable ? `<button class="btn" data-a="authcode">Verhuiscode domein</button>` : ""}
-        ${!cancelled ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
+        ${!cancelled && !b.alleenHulp ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
         ${users && users.extraUserMonthly && !cancelled ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
         ${b.opslag && !cancelled && (b.opslag.stap || b.opslag.extraGb) ? `<button class="btn" data-a="opslag">Opslag</button>` : ""}
         <button class="btn" data-a="help">Hulp vragen</button>
@@ -1595,7 +1596,7 @@ async function renderAbo(msg) {
     if (a === "help") return helpPanel(extra, fail);
     if (a === "samen") return samenPaneel(extra, { api, esc, busy, fail, day, openCheckout });
     if (a === "herroepen") {
-      extra.innerHTML = `<form class="fields" id="hf"><p style="margin:0">Je cloud stopt meteen en je krijgt alles terug wat je hebt betaald. Haal eerst uit je cloud wat je wilt bewaren.</p>
+      extra.innerHTML = `<form class="fields" id="hf"><p style="margin:0">${b.alleenHulp ? "De hulp stopt meteen en je krijgt alles terug wat je hebt betaald. Je cloud blijft gewoon draaien." : "Je cloud stopt meteen en je krijgt alles terug wat je hebt betaald. Haal eerst uit je cloud wat je wilt bewaren."}</p>
         <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${esc(b.herroepen.naam ?? "")}"></label>
         <p class="muted" style="margin:0"><small>De bevestiging gaat naar ${esc(config.dienst?.email ?? "je e-mailadres")}.</small></p>
         <div class="actions" style="margin:0"><button class="btn danger">Ontbinding bevestigen</button><button type="button" class="btn" id="hn">Toch niet</button></div></form>`;
@@ -1619,12 +1620,12 @@ async function renderAbo(msg) {
       };
       return;
     }
-    if (a === "cancel" && !confirm("Je abonnement opzeggen?\n\nJe cloud blijft werken tot het einde van de betaalde periode. Daarna gaan de servers uit; je gegevens blijven nog 30 dagen bewaard. Tot die datum kun je het terugdraaien.")) return;
+    if (a === "cancel" && !confirm(b.alleenHulp ? "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien." : "Je abonnement opzeggen?\n\nJe cloud blijft werken tot het einde van de betaalde periode. Daarna gaan de servers uit; je gegevens blijven nog 30 dagen bewaard. Tot die datum kun je het terugdraaien.")) return;
     try {
       const r = await busy(e.target, () => api(a === "authcode" ? "/api/dienst/authcode" : `/api/dienst/${a}`, a === "authcode" ? {} : { method: "POST" }));
       if (r.checkoutUrl) { openCheckout(r.checkoutUrl); amsg.textContent = "Rond de betaling af; daarna wordt dit vanzelf bijgewerkt."; amsg.className = "msg ok"; return; }
       if (a === "authcode") { extra.innerHTML = `<p style="margin:0">Verhuiscode voor <b>${esc(r.domain)}</b>:</p><div class="ns"><code>${esc(r.authCode)}</code></div><p class="muted" style="margin:0"><small>Geef deze code aan je nieuwe registrar. Het verhuizen kost daar meestal een jaar registratie.</small></p>`; return; }
-      renderAbo({ ok: true, text: a === "cancel" ? `Opgezegd. Je cloud loopt door tot ${r.endsAt ? day(r.endsAt) : "het einde van de periode"}.` : a === "resume" ? "Je abonnement loopt weer door." : "Gelukt." });
+      renderAbo({ ok: true, text: a === "cancel" ? b.alleenHulp ? `Opgezegd. Je kunt nog om hulp vragen tot ${r.endsAt ? day(r.endsAt) : "het einde van de periode"}.` : `Opgezegd. Je cloud loopt door tot ${r.endsAt ? day(r.endsAt) : "het einde van de periode"}.` : a === "resume" ? "Je abonnement loopt weer door." : "Gelukt." });
     } catch (err) { fail(err); }
   };
 }
@@ -2900,6 +2901,10 @@ async function renderWachtwoorden() {
   });
 }
 
+/** Huur je deze cloud? Met alleen hulp van een aanbieder is het je eigen cloud. */
+const huurt = () => !!config?.dienst?.orderId && !config.dienst.alleenHulp;
+const renderHulp = () => $("#abo") && hulpBlok($("#abo"), { api, esc, busy, eurStr, openCheckout, bedenktijd: bedenktijdRegel, config, klaar: async () => { config = await api("/api/config"); return renderAbo().then(naarAbo); } });
+
 /** Vanuit de cloud zelf (Mijn cloud, Abonnement en Hulp, Vraag je aanbieder) meteen naar de goede plek. */
 function naarAbo() {
   const hash = location.hash.slice(1), box = $("#abo"); if (!box || !["abonnement", "hulpvraag"].includes(hash)) return;
@@ -2909,10 +2914,10 @@ function naarAbo() {
 
 async function renderDash() {
   const tel = telefoon();
-  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${config?.dienst?.orderId ? "" : `<div id="kosten"></div>`}${keysSection()}<div id="soev"></div>${config?.dienst?.orderId ? `<div id="abo"></div>` : ""}<div id="aanbiederTeaser"></div></section></div>`;
+  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${huurt() ? "" : `<div id="kosten"></div>`}${keysSection()}<div id="soev"></div><div id="abo"></div><div id="aanbiederTeaser"></div></section></div>`;
   foldPhone($("#keys"));
   foldPhone($("#kaart"));
-  if (config?.dienst?.orderId) void renderAbo().then(naarAbo); else renderKosten();
+  if (huurt()) void renderAbo().then(naarAbo); else { renderKosten(); void renderHulp(); }
   renderAanbiederTeaser();
   renderTodo();
   let sawLaunching = false, soevNu = "";

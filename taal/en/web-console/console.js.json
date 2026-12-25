@@ -926,5 +926,8 @@
  "Klussen en collectief": "Jobs and collective",
  "{0} GB opslag.": "{0} GB of storage.",
  "{0} van {1} GB opslag in gebruik.": "{0} of {1} GB of storage in use.",
- "Je cloud heeft nu {0} GB opslag. Vanaf {1} betaal je {2} per maand.": "Your cloud now has {0} GB of storage. From {1} you pay {2} per month."
+ "Je cloud heeft nu {0} GB opslag. Vanaf {1} betaal je {2} per maand.": "Your cloud now has {0} GB of storage. From {1} you pay {2} per month.",
+ "De hulp stopt meteen en je krijgt alles terug wat je hebt betaald. Je cloud blijft gewoon draaien.": "The help stops right away and you get back everything you paid. Your cloud simply keeps running.",
+ "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien.": "Cancel the help?\n\nYou can ask for help until the end of the paid period. After that your cloud simply keeps running.",
+ "Opgezegd. Je kunt nog om hulp vragen tot {0}.": "Cancelled. You can still ask for help until {0}."
 }

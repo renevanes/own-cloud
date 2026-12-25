@@ -2,7 +2,6 @@
  "Je abonnement is opgezegd": "Your subscription has been cancelled",
  "Hallo,\n\nJe abonnement voor {0} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot {1}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for {0} has been cancelled. Nothing more will be charged. Everything keeps working until {1}; after that we keep your data for another 30 days, so you can take it with you.\n\nDo you want to keep your domain name? Then request a transfer code and we will prepare it for you.\n\nKind regards,\nEigen Cloud Service",
  "Opgezegd: {0}": "Cancelled: {0}",
- "Bestelling {0} ({1}) loopt af op {2}. Opruimen daarna: npm run dienst:cli -- opruimen {3} --zeker": "Order {0} ({1}) ends on {2}. Clean up afterwards: npm run dienst:cli -- opruimen {3} --zeker",
  "API-sleutel {0} ingetrokken": "API key {0} withdrawn",
  "Toegang tot servers bij UpCloud en Hetzner ingetrokken": "Access to servers at UpCloud and Hetzner withdrawn",
  "Server {0} ({1}{2}) uitgezet": "Server {0} ({1}{2}) turned off",
@@ -35,5 +34,8 @@
  "Dit adres is al vrijgegeven of overgenomen": "This address has already been released or taken over",
  "al weg of overgenomen": "already gone or taken over",
  "{0} vrijgegeven; weer beschikbaar vanaf {1}": "{0} released; available again from {1}",
- "{0} was al vrijgegeven of hoort nu bij een andere aanbieder": "{0} had already been released or now belongs to another provider"
+ "{0} was al vrijgegeven of hoort nu bij een andere aanbieder": "{0} had already been released or now belongs to another provider",
+ "Hallo,\n\nJe abonnement voor hulp bij {0} is opgezegd. Er wordt niets meer afgeschreven. Tot {1} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for help with {0} has been cancelled. Nothing more will be charged. You can still ask for help until {1}. Your cloud simply keeps running: the servers are in your name.\n\nKind regards,\nEigen Cloud Service",
+ "Opruimen daarna: npm run dienst:cli -- opruimen {0} --zeker": "Clean up afterwards: npm run dienst:cli -- opruimen {0} --zeker",
+ "Bestelling {0} ({1}) loopt af op {2}.{3}": "Order {0} ({1}) ends on {2}.{3}"
 }

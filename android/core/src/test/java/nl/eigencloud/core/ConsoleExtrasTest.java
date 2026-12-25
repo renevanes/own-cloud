@@ -47,6 +47,32 @@ public class ConsoleExtrasTest {
 
     private static int mailCount(String control) throws Exception { return Json.asList(Json.parse(get(control + "/mails"))).size(); }
 
+    /** Alleen hulp van een aanbieder bij een eigen cloud: bestellen, koppelen, melden en weer stoppen. */
+    private static void hulpStap() throws Exception {
+        String code = "ab12".repeat(16);
+        String[] stand = {"awaiting_payment", null};
+        try (FakeApi f = new FakeApi()) {
+            f.json("^POST /hulp/v1/orders/alleen-hulp$", 200, Json.obj("orderId", "h1", "checkoutUrl", "https://betaal.test/1"))
+                    .on("^GET /hulp/v1/orders/h1$", x -> new FakeApi.Reply(200, Json.stringify(Json.obj("status", stand[0], "endsAt", stand[1])), "application/json"))
+                    .json("^GET /hulp/v1/orders/h1/koppeling$", 200, Json.obj("orderId", "h1", "token", code));
+            String base = f.base() + "/hulp";
+            Map<String, Object> c = Json.obj("domain", "zelf.nl", "dns", Json.list(), "console", Json.obj("done", true, "dienst", Json.obj("url", base, "token", "t")));
+            T.eq("geen", Hulp.stand(base, c).get("status"), "nothing ordered yet");
+            T.eq("https://betaal.test/1", Hulp.bestellen(base, c, Json.obj("acceptTerms", true)).get("checkoutUrl"), "help ordered");
+            T.eq("awaiting_payment", Hulp.stand(base, c).get("status"), "waiting for the payment");
+            T.eq("", Admin.consoleSettings(c, "").get("dienst_report"), "no health reports before paying");
+            stand[0] = "ready";
+            T.eq(true, Hulp.stand(base, c).get("gewijzigd"), "connected after paying");
+            T.eq(Json.stringify(Json.obj("url", base, "orderId", "h1", "token", code, "alleenHulp", true)), Admin.consoleSettings(c, "").get("dienst_report"), "health reports, still your own cloud");
+            stand[0] = "cancelled"; stand[1] = "2099-01-01";
+            T.eq("cancelled", Hulp.stand(base, c).get("status"), "cancelled, still running");
+            stand[1] = "2020-01-01";
+            T.eq("geen", Hulp.stand(base, c).get("status"), "over");
+            T.eq("", Admin.consoleSettings(c, "").get("dienst_report"), "no more reports");
+            T.eq(null, Json.path(c, "console", "dienst", "orderId"), "subscription forgotten");
+        }
+    }
+
     public static void main(String[] args) {
         T.main("ConsoleExtrasTest", () -> {
             String moto = T.env("MOTO_URL");
@@ -277,6 +303,12 @@ public class ConsoleExtrasTest {
 
             // Extra opslag: de aanbieder verkoopt het niet, de console geeft dat door
             T.check(Json.str(call(400, "POST", "/api/dienst/opslag", Json.obj("gb", 100)), "error").contains("geen extra opslag"), "no extra storage offered");
+
+            // Alleen hulp is voor wie zijn cloud zelf regelt, niet voor wie hem huurt
+            T.eq("geen", call(200, "GET", "/api/dienst/hulp", null).get("status"), "a rented cloud has no help-only subscription");
+            T.eq(false, Json.path(call(200, "GET", "/api/config", null), "dienst", "alleenHulp"), "config: rented, not help only");
+            call(400, "POST", "/api/dienst/hulp", Json.obj("acceptTerms", true));
+            hulpStap();
 
             // Extra gebruikers: het aantal voor de cloud
             long included = Json.num(call(200, "GET", "/api/dienst/billing", null), "users", "included").longValue();

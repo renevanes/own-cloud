@@ -269,6 +269,7 @@ public final class Extras {
         for (Object o : Json.listAt(me, "orders")) {
             String st = Json.str(o, "status");
             if (!"ready".equals(st) && !"payment_problem".equals(st) && !"cancelled".equals(st)) continue;
+            if (Hulp.ALLEEN_HULP.equals(Json.str(o, "bundle"))) continue;
             Number at = Json.num(o, "createdAt");
             long t = at == null ? 0 : at.longValue();
             if (t >= newest) { newest = t; order = Json.asMap(o); }
@@ -752,7 +753,7 @@ public final class Extras {
                 "logo", logo,
                 "bundles", Json.path(info, "bundles") != null ? Json.path(info, "bundles") : Json.list(),
                 "freeZone", Json.path(info, "freeZone"),
-                "bestellen", Json.path(info, "bestellen"));
+                "bestellen", Json.path(info, "bestellen"), "alleenHulp", Json.path(info, "alleenHulp"));
     }
 
     private static Object firstNonNull(Object a, Object b, Object c) { return a != null ? a : b != null ? b : c; }

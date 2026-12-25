@@ -1,0 +1,14 @@
+{
+ "Hulp van een aanbieder": "Help from a provider",
+ "Je regelt je cloud zelf. Wil je iemand die meekijkt en je helpt? Je servers, opslag en adres blijven op jouw naam. De aanbieder krijgt geen sleutel van je cloud.": "You run your cloud yourself. Would you like someone who keeps an eye on it and helps you? Your servers, storage and address stay in your name. The provider gets no key to your cloud.",
+ "Je krijgt een code van zes cijfers. Een wachtwoord heb je niet nodig.": "You will get a six-digit code. You don't need a password.",
+ "· {0} per maand, met btw": "· {0} per month, incl. VAT",
+ "Je kunt om hulp vragen vanuit je cloud.": "You can ask for help from within your cloud.",
+ "De aanbieder krijgt een seintje als de techniek hapert. Wat er in je cloud staat, ziet hij niet.": "The provider gets a signal when something technical goes wrong. They can't see what is in your cloud.",
+ "Je servers en opslag betaal je zelf, zoals nu.": "You pay for your servers and storage yourself, as you do now.",
+ "Opzeggen kan elke maand. Je cloud blijft dan gewoon draaien.": "You can cancel every month. Your cloud will simply keep running.",
+ "Ik ga akkoord met de {0} en heb de {1} gelezen": "I agree to the {0} and have read the {1}",
+ "Bestellen en betalen": "Order and pay",
+ "Rond de betaling af. Daarna gaat het hier vanzelf verder.": "Complete the payment. After that this continues by itself.",
+ "Je betaling is binnen. We koppelen je cloud.": "Your payment has arrived. We are connecting your cloud."
+}

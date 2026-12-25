@@ -2,6 +2,7 @@
  * Beheer-API voor medewerkers van de aanbieder (/v1/admin/…), met rechtencontrole per rol en een logboek van
  * elke handeling. Plus de openbare huisstijl (/v1/brand). Zie BROKER.md voor het overzicht.
  */
+import { isApart, registerApart } from "./apart/index.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event, setStatus } from "./db.js";
@@ -89,11 +90,11 @@ function orderListView(ctx: Ctx, o: OrderRow & { email?: string }) {
 
 function actionsFor(o: OrderRow) {
   return {
-    suspend: ["ready", "payment_problem", "provisioning"].includes(o.status),
+    suspend: !isApart(o) && ["ready", "payment_problem", "provisioning"].includes(o.status),
     resume: o.status === "suspended",
     cancel: o.status !== "cancelled",
     retry: ["failed", "provisioning"].includes(o.status),
-    cleanup: o.status === "cancelled" && !orderState(o).cleanedAt,
+    cleanup: o.status === "cancelled" && !isApart(o) && !orderState(o).cleanedAt,
     /** Gratis adres van de adressendienst teruggeven (alleen na opzeggen, als het nog van ons is). */
     adres: o.status === "cancelled" && isCentral(o) && !orderState(o).adresReleasedAt,
     /** Achterstand buiten de dienst om betaald: met de hand afboeken. */
@@ -212,7 +213,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -349,7 +350,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const note = String(req.body?.note ?? "").trim().slice(0, 200);
     const by = `hand:${s.email}`;
     for (const r of rows) db.prepare("UPDATE payments SET settled_by = ? WHERE id = ? AND settled_by IS NULL").run(by, r.id);
-    if (o.status === "payment_problem") setStatus(db, o.id, o.kit_enc ? "ready" : "provisioning");
+    if (o.status === "payment_problem") setStatus(db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
     event(db, o.id, "settled-by-hand", { by: s.email, payments: rows.map((r) => r.id), ...(note ? { note } : {}) });
     audit(ctx, s, "order-afboeken", o.id, { domain: o.domain, payments: rows.length, ...(note ? { note } : {}) });
     return { ok: true, settled: rows.length, order: orderListView(ctx, getOrder(db, o.id)!) };

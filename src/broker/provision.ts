@@ -3,6 +3,7 @@
  * onderdeel al bestaat (en bewaart het id), zodat opnieuw proberen nooit dubbel aanmaakt.
  * Tijdelijke fouten (netwerk, 5xx, 401/429) → later opnieuw; blijvende fouten (4xx) → mislukt.
  */
+import { apartKlaar, isApart } from "./apart/index.js";
 import { metRuimte } from "./ruimte/index.js";
 import crypto from "node:crypto";
 import { NAMESERVERS } from "./config.js";
@@ -428,6 +429,7 @@ export function provisionOrder(ctx: Ctx, orderId: string) {
   return withLock(orderId, async () => {
     let o = getOrder(ctx.db, orderId);
     if (!o || !["paid", "provisioning"].includes(o.status)) return o?.status;
+    if (isApart(o)) return apartKlaar(ctx, o);
     if (o.status === "paid") setStatus(ctx.db, o.id, "provisioning");
     const done = new Set(getSteps(ctx.db, o.id).filter((s) => s.state === "done").map((s) => s.id));
     /** Wachten op de vorige aanbieder (zone nog daar): alleen stappen doen die de zone niet nodig hebben. */

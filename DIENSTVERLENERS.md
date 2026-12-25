@@ -26,9 +26,11 @@ de uitwerking van fase 5 uit het plan voor alle doelgroepen. Hoe de Dienst zelf 
    instellingen en onderdelen ze kennen; een nieuwe `registreerInstelling` of `registreerOnderdeel` staat dus vanzelf in het beheer.
 5. **Prijs, klussen en collectief** (`src/broker/prijs`, `src/broker/samen`): waar het geld heen gaat, hooguit één herziening per jaar, los werk
    met een prijs vooraf, en klanten die meestemmen over wat er gebouwd wordt.
+6. **Alleen hulp** (`src/broker/apart`): de klant houdt zijn servers op eigen naam, de aanbieder krijgt een vast bedrag voor hulp.
 
 ## Aannames
 
+- Alleen hulp kost 7,50 per maand met btw. De aanbieder kan dat wijzigen; wie het al heeft, houdt zijn prijs.
 - Een cloud zit in hooguit één klantgroep, zodat er later één stel regels geldt.
 - "Kan vertrekken" is een signaal, geen voorspelling: betalingen die vaker mislukken, een cloud die stil is of vaak een probleem heeft,
   een vraag die te lang wacht, een slecht oordeel, of een cloud die na een maand nog leeg is.

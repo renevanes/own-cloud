@@ -2,6 +2,7 @@
  * Mollie: eerste betaling (iDEAL e.d.) → machtiging → maandelijkse incasso. De webhook vertelt alleen
  * een id; de echte status halen we altijd zelf op bij Mollie.
  */
+import { isApart } from "./apart/index.js";
 import crypto from "node:crypto";
 import { type OrderRow, type PaymentKind, type PaymentRow, getOrder, getCustomer, setStatus, event } from "./db.js";
 import { type Ctx, bundleOf, setStep, withLock, todayNl, addMonths } from "./context.js";
@@ -109,7 +110,7 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
     // Maandelijkse incasso
     if (p.status === "paid") {
       event(ctx.db, o.id, "recurring-paid", { id: p.id });
-      if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+      if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
       await invoicePayment(ctx, o, p.id).catch((e) => event(ctx.db, o.id, "invoice-error", (e as Error).message));
     } else if (FAILED.includes(p.status)) {
       await nietBetaald(ctx, o, p);
@@ -153,7 +154,7 @@ async function klusBetaald(ctx: Ctx, o: OrderRow, p: any) {
 
 /** Een terugboeking is weer ongedaan gemaakt en er staat niets meer open: weer "klaar". */
 async function weerInOrde(ctx: Ctx, o: OrderRow) {
-  if (o.status === "payment_problem" && !openstaand(ctx, o.id).length) setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+  if (o.status === "payment_problem" && !openstaand(ctx, o.id).length) setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
 }
 
 /** Wat nog betaald moet worden: mislukte incasso's en teruggeboekte betalingen. */
@@ -193,7 +194,7 @@ async function settlePaid(ctx: Ctx, o: OrderRow, p: any) {
   if (!isDone(ctx, p.id)) {
     const ids: string[] = row.covers ? JSON.parse(row.covers) : [];
     for (const id of ids) ctx.db.prepare("UPDATE payments SET settled_by = ? WHERE id = ? AND settled_by IS NULL").run(p.id, id);
-    if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc ? "ready" : "provisioning");
+    if (o.status === "payment_problem") setStatus(ctx.db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
     markDone(ctx, p.id);
     event(ctx.db, o.id, "settled", { id: p.id, covers: ids });
   }

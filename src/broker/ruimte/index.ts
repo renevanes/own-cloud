@@ -3,6 +3,7 @@
  * geschatte kosten van de opslag, tenzij de aanbieder zelf een prijs kiest. Raakt de ruimte vol, dan hoort de klant dat; er wordt
  * nooit iets geblokkeerd en nooit vanzelf iets bijgekocht.
  */
+import { nietApart } from "../apart/index.js";
 import type { FastifyInstance } from "fastify";
 import type { Bundle } from "../config.js";
 import { type Ctx, bundleOf, paidThrough, withLock } from "../context.js";
@@ -73,6 +74,7 @@ export async function zetOpslag(ctx: Ctx, orderId: string, ruw: unknown) {
     const o = getOrder(ctx.db, orderId)!, b = bundleOf(ctx, o.bundle), r = ruimteVan(ctx, orderId), gb = Number(ruw), stappen = gb / STAP;
     if (!Number.isInteger(stappen) || stappen < 0 || stappen > MAX_STAPPEN) throw new UserError(400, `Kies extra opslag in stappen van ${STAP} GB`);
     if (!b) throw new UserError(409, "Je bundel wordt niet meer aangeboden. Kies eerst een andere bundel.");
+    nietApart(o);
     if (stappen === r.stappen) throw new UserError(400, "Dit heb je al");
     if (o.status !== "ready") throw new UserError(409, "Je kunt je opslag alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
     const klant = getCustomer(ctx.db, o.customer_id)!;

@@ -2,6 +2,7 @@
  * Zelf je abonnement regelen: overzicht (betalingen, facturen, machtiging), bundel wisselen, betaalmethode
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
+import { APART, isApart, nietApart } from "./apart/index.js";
 import { nietErbij } from "./regels/kern.js";
 import { bedragVoor, metRuimte, ruimteView } from "./ruimte/index.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
@@ -57,7 +58,7 @@ export function pickMandate(mandates: any[], preferId?: string | null) {
 }
 
 const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && (o.status === "ready" || o.status === "cancelled");
-const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && !!o.kit_enc && !orderState(o).cleanedAt;
+const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && (!!o.kit_enc || isApart(o)) && !orderState(o).cleanedAt;
 
 /** Mislukte incasso's die nog niet alsnog betaald zijn. */
 export function unsettled(ctx: Ctx, orderId: string) {
@@ -116,8 +117,9 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       invoiceId: r.invoice_id,
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
-    bundles: ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
-    users: { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
+    ...(isApart(o) ? { alleenHulp: true } : {}),
+    bundles: isApart(o) ? [] : ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
+    users: isApart(o) ? null : { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     ...(opslag ? { opslag } : {}),
     canResume: canResume(o),
     domainTransferable: transferable(o),
@@ -134,7 +136,8 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
     const b = bundleOf(ctx, bundleId);
-    if (!b) throw new UserError(400, "Deze bundel bestaat niet");
+    if (!b || b.id === APART) throw new UserError(400, "Deze bundel bestaat niet");
+    nietApart(o);
     if (b.id === o.bundle) throw new UserError(400, "Je hebt deze bundel al");
     // Je cloud haalt zelf geen servers weg; anders blijven die draaien (en kosten ze geld) zonder dat iemand het ziet.
     if (b.includes.dataServers === 1 && (bundleOf(ctx, o.bundle)?.includes.dataServers ?? 1) > 1) throw new UserError(409, "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.");

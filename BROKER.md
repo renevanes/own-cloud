@@ -1037,6 +1037,14 @@ de jaarlijkse herziening telt de extra opslag mee. Minder nemen kan alleen als h
 opslag of gebruikers zonder kosten; dat verandert zijn bedrag niet, ook niet bij een herziening. Bij 90% en bij vol krijgt de klant één
 bericht. Er wordt nooit iets geblokkeerd, gewist of vanzelf bijgekocht.
 
+### Alleen hulp
+
+Voor wie zijn servers, opslag en adres op eigen naam heeft en die zelf betaalt (`src/broker/apart`). Staat uit tot je het aanzet bij Aanbod,
+met een vast bedrag per maand (vooraf ingevuld: 7,50 met btw, een eigen aanname). De klant bestelt het in de beheerapp van zijn cloud
+(`src/console/hulp.ts`, `web-console/hulp.js`). De Dienst maakt niets aan en krijgt geen sleutel: alleen een code waarmee de cloud zijn
+gezondheid meldt. Met die code kom je niet bij DNS of iets anders. Regels van de aanbieder, een ander pakket, opschorten en opruimen gelden
+hier niet, updates volgt de cloud zoals elke eigen cloud, en na opzeggen blijft alles draaien. Bestellen valt onder hetzelfde slot als de bundels.
+
 ### Gezondheid van clouds
 
 Een cloud meldt zich (bijvoorbeeld elke 5 minuten) met het DNS-token uit zijn pakket, net als bij de DNS-proxy:
