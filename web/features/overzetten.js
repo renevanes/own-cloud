@@ -11,21 +11,21 @@ const VAST = {
   lijstjes: { titel: "Notities en taken", naar: "instellingen/importeren", knop: "Uit Google halen", een: "notitie of taak hier", meer: "notities en taken hier" },
   bestanden: { titel: "Bestanden", naar: "bestanden", knop: "Bestanden toevoegen", een: "bestand hier", meer: "bestanden hier" },
 };
-const JAREN = 5, ELKE = 4000;
+const JAREN = 5;
 
 /**
  * Wat mist er nog? Per gekoppeld postvak wat er binnen is en wat nog alleen daar staat, met één lijst van wat nog te doen is.
  * De telling en de lijst komen van de server (src/overzetten.ts); koppelen en verhuizen doen de gewone onderdelen.
  */
-export function createOverzetten({ api, esc, section, metTerugknop }, { mailstart }) {
+export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, { mailstart }) {
   const root = section("overzetten", "Wat mist er nog?"), fold = { open: "Nog te doen" }, dlg = document.createElement("dialog");
   dlg.className = "dlg overzetten-dlg"; dlg.id = "overzettenDlg"; document.body.append(dlg);
-  let info = null, vorige = "", timer = null, open = null, wacht = false;
+  let info = null, vorige = "", open = null, wacht = false;
   const nf = (n) => Number(n).toLocaleString("nl-NL"), mails = (n) => `${nf(n)} ${n === 1 ? "mail" : "mails"}`;
   const bronVan = (id) => info.bronnen.find((s) => s.id === id);
   const bezig = (s) => s.on && !s.complete && !s.error;
-  /** Tijdens het ophalen loopt de telling achter; bij Gmail weten we hoeveel er al langs is. */
-  const hier = (s) => Math.min(s.telling.totaal, Math.max(s.telling.hier, s.id === "gmail" && bezig(s) ? s.progress?.done ?? 0 : 0));
+  /** De telling loopt achter: wat er daarna is opgehaald, komt erbij. Bij Gmail weten we ook hoeveel er al langs is. */
+  const hier = (s) => Math.min(s.telling.totaal, Math.max(s.telling.hier + Math.max(0, s.imported - (s.telling.opgehaald ?? s.imported)), s.id === "gmail" && bezig(s) ? s.progress?.done ?? 0 : 0));
   const mist = (s) => s.telling.totaal - hier(s);
   const balk = (n, totaal) => `<span class="over-balk"><i style="width:${totaal ? Math.floor((n / totaal) * 100) : 100}%"></i></span>`;
 
@@ -126,13 +126,11 @@ export function createOverzetten({ api, esc, section, metTerugknop }, { mailstar
     const nu = JSON.stringify({ ...info, vrij: 0 }); if (nu === vorige) return;
     vorige = nu; teken(); if (dlg.open) tekenPostvak();
   }
+  houdBij("overzetten", async () => { await laad(); return info.bronnen.some((s) => bezig(s) || s.telt); });
   return { show: async (naam) => {
-    clearInterval(timer);
     if (naam !== "overzetten") return;
     vorige = ""; if (!info) root.innerHTML = '<h2>Wat mist er nog?</h2><p class="muted">Ophalen…</p>';
     try { await laad(); } catch (e) { root.innerHTML = `<h2>Wat mist er nog?</h2><p class="error">${esc(e.message)}</p>`; }
-    clearInterval(timer);
-    timer = setInterval(() => { if (root.hidden || root.closest("[hidden]")) return clearInterval(timer); if (!document.hidden) laad().catch(() => {}); }, ELKE);
   } };
 }
 
