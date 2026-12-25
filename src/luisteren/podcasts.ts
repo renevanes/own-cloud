@@ -146,6 +146,11 @@ async function voegToe(me: number, adres: string, volg: boolean): Promise<number
   return id;
 }
 
+const kaal = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
+const zoekApple = async (q: string) => ((await apple(`${bronnen.zoek}?media=podcast&entity=podcast&limit=40&country=NL&term=${encodeURIComponent(q)}`)).results ?? []).flatMap(uitApple);
+/** Volgt de podcast met precies deze naam. Is die er niet, dan null: liever niets dan de verkeerde. */
+export async function volgOpNaam(me: number, naam: string): Promise<number | null> { const g = (await zoekApple(naam)).find((x) => kaal(x.titel) === kaal(naam)); return g ? voegToe(me, g.feed, true) : null; }
+
 const hoofdstukken = new Map<string, Hoofdstuk[]>();
 async function hoofdstukkenVan(url: string): Promise<Hoofdstuk[]> {
   if (!url) return [];
@@ -171,7 +176,7 @@ export function podcastRoutes(app: FastifyInstance) {
   });
   app.get<{ Querystring: { q?: string } }>("/api/podcasts/zoeken", { schema: { querystring: object({ q: string(200) }) } }, async (req) => {
     const q = (req.query.q ?? "").trim(), volgt = new Set(db.prepare("SELECT feed FROM podcasts WHERE user_id = ? AND gevolgd IS NOT NULL").pluck().all(uid(req)) as string[]);
-    const items = q ? ((await apple(`${bronnen.zoek}?media=podcast&entity=podcast&limit=40&country=NL&term=${encodeURIComponent(q)}`)).results ?? []).flatMap(uitApple) : await top();
+    const items = q ? await zoekApple(q) : await top();
     return { items: items.map((i) => ({ ...i, gevolgd: volgt.has(i.feed) })) };
   });
   app.post<{ Body: { feed: string; volg?: boolean } }>("/api/podcasts", { schema: { body: object({ feed: string(2000), volg: jaNee }, ["feed"]) } }, async (req) => ({ id: await voegToe(uid(req), req.body.feed, req.body.volg !== false) }));

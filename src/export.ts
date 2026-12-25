@@ -1,3 +1,4 @@
+import { alsBestand as spotifyBestand } from "./luisteren/spotify.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -108,6 +109,7 @@ export function exportRoutes(app: FastifyInstance) {
       archive.append(Readable.from(metadata()).pipe(digest), { name: "metadata.json" });
       addText(exportIcs(copy.prepare(selections.events).all(userId) as EventRow[]), "agenda.ics");
       addText((copy.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY id").all(userId) as { vcard: string }[]).map((c) => c.vcard).join(""), "contacten.vcf");
+      if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
         const local = await ensureLocal(rel); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");

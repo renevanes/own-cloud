@@ -5,6 +5,8 @@ import { db } from "../../src/db.js";
 import { BEKEND } from "../../src/luisteren/nieuws.js";
 import { bronnen } from "../../src/luisteren/podcasts.js";
 import { servers } from "../../src/luisteren/radio.js";
+import { spotifyAdres } from "../../src/luisteren/spotifyapi.js";
+import { nepSpotify } from "../helpers/spotify.js";
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 
 /** Een nagebootste wereld om naar te luisteren: podcasts met echt geluid (een zachte toon) en de zoekdienst. */
@@ -32,7 +34,10 @@ export async function luisterProef(app: FastifyInstance) {
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r)); site.unref(); basis = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
   bronnen.zoek = bronnen.opzoek = `${basis}/zoek`; bronnen.lijst = `${basis}/lijst`;
   servers.lijst = [basis]; BEKEND.forEach((b, i) => { b.url = `${basis}/krant/${i}`; delete b.alleen; });
+  const nep = await nepSpotify(); Object.assign(spotifyAdres, { api: `${nep.basis}/v1`, inlog: nep.basis });
+  nep.lijsten = [["Zomeravond", 34], ["Hardlopen", 21], ["Oude hits", 12]].map(([naam, n], i) => ({ id: `Lijst${i}`, naam: String(naam), van: "ik", snap: "a", nummers: Array.from({ length: Number(n) }, (_, x) => `Lied ${x + 1}`) })); nep.bieb = { tracks: ["Mooi lied", "Nog een lied"], shows: [NAMEN[0]], artists: ["Band"] }; nep.geluisterd = ["Mooi lied"];
   // Alleen de tests van dit pakket halen iets van deze computer zelf op.
-  app.post("/__test/luisteren", async () => { lokaalVoorTests(true); return { basis }; });
+  app.post("/__test/luisteren", async () => { lokaalVoorTests(true); return { basis, spotify: nep.basis }; });
+  app.post<{ Body: { url: string } }>("/__test/spotify", async (req) => ({ pad: nep.toestaan(req.body.url) }));
   app.get("/__test/podcaststand", async () => db.prepare("SELECT plek, klaar FROM podcast_stand ORDER BY gewijzigd DESC").all());
 }
