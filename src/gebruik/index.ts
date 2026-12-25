@@ -38,6 +38,8 @@ export function onderdeelAan(id: string): boolean {
 }
 /** Voor een scherm dat zo heet als zijn onderdeel: bestaat het onderdeel, en staat het uit? */
 export const staatUit = (id: string) => onderdelen.has(id) && !onderdeelAan(id);
+/** Valt er iets te kiezen, en koos de eigenaar nog niet? */
+export const gebruikOpen = () => onderdelen.size > 0 && gebruik() === null;
 export const onderdelenAan = () => [...onderdelen.keys()].filter(onderdeelAan);
 
 export const requireOnderdeel = (id: string) => async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -46,7 +48,7 @@ export const requireOnderdeel = (id: string) => async (_req: FastifyRequest, rep
 
 export function gebruikRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const stand = () => ({ soort: gebruik(), onderdelen: [...onderdelen.values()].map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })) });
+  const stand = () => ({ soort: gebruik(), delen: [...onderdelen.values()].map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })) });
   app.get("/api/gebruik", { preHandler: requireOwner }, async () => stand());
   /** Alleen wat je meestuurt verandert. Een ander soort gebruik laat staan wat je zelf aan- of uitzette. */
   app.put<{ Body: { soort?: Gebruik; onderdelen?: Record<string, boolean> } }>("/api/gebruik", {

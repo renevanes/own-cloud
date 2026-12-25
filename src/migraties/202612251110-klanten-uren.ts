@@ -50,5 +50,4 @@ export default { name: "Klanten, uren en ritten", sql: `
     gemaakt INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS ritten_dag ON ritten(user_id, dag);
-  CREATE INDEX IF NOT EXISTS messages_van ON messages(user_id, lower(from_addr), date);
 ` };

@@ -43,6 +43,7 @@ export function migrateUserSchema(db: DB) {
       CREATE UNIQUE INDEX IF NOT EXISTS messages_user_msgid ON messages(user_id, message_id) WHERE message_id IS NOT NULL;
       CREATE INDEX IF NOT EXISTS messages_user_folder_date ON messages(user_id, folder, date DESC);
       CREATE INDEX IF NOT EXISTS messages_msgid_any ON messages(message_id);
+      CREATE INDEX IF NOT EXISTS messages_van ON messages(user_id, lower(from_addr), date);
     `);
   }
   if (exists("calendars")) db.exec("CREATE INDEX IF NOT EXISTS calendars_user ON calendars(user_id)");
