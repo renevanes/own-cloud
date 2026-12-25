@@ -30,6 +30,11 @@ AI-proef. Een model met `zelfKiezen` raadt de app nooit zelf aan.
 
 Voor tests: `EIGEN_AI_MOTOR` (ander programma) en `EIGEN_AI_BRON` (andere plek dan huggingface.co).
 
+## Praten
+
+De assistent verstaat je met Whisper; programma en modellen staan in `spraak/` (LEESMIJ.md daar). Voorlezen doet het toestel zelf
+(`web/shared/voorlezen.js`).
+
 ## Foto's zoeken op inhoud
 
 `fotozoeken.json` is het model achter het zoeken in foto's (`src/photos/inhoud`); de workflow **Fotozoek-proef** meet het met echte

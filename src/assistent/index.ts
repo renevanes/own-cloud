@@ -19,6 +19,7 @@ import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
+import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
 const boolean = { type: "boolean" };
 const LENGTE = { kort: 220, normaal: 450, uitgebreid: 1000 } as const;
@@ -78,7 +79,7 @@ export function assistentRoutes(app: FastifyInstance) {
   app.get("/api/assistent", async (req) => {
     const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner;
     return {
-      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar),
       ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
     };
   });
@@ -101,6 +102,8 @@ export function assistentRoutes(app: FastifyInstance) {
     return { cloud: stand() };
   });
 
+  spraakRoutes(app, wijzigbaar);
+
   app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => opstellen(uid(req), req.body, 3600, undefined, taalVan(req), inApp(req)));
 
   app.post<{ Body: Vraag }>("/api/assistent/antwoord", { schema: { body: vraagBody } }, async (req, reply) => {
@@ -121,7 +124,7 @@ export function assistentRoutes(app: FastifyInstance) {
     return reply.type("text/event-stream; charset=utf-8").header("X-Accel-Buffering", "no").send(uit);
   });
 
-  const timer = setInterval(() => void drainModel().then(() => meldNieuwer()).catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
+  const timer = setInterval(() => void Promise.all([drainModel(), spraakRonde()]).then(() => meldNieuwer()).catch((e) => console.error("assistent:", (e as Error).message)), 10_000);
   timer.unref();
-  app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopMotor(); });
+  app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopSpraak(); stopMotor(); });
 }

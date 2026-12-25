@@ -19,7 +19,7 @@ import { vertaalBericht } from "../../taal/berichten.js";
 import { taalVoor } from "../../taal/gebruiker.js";
 import { getUser } from "../../users.js";
 import { bak, beschermd, blocked, instellingen, mis, nietGevonden, UUR, type Ding } from "../bak.js";
-import { kanHier, schrijfUit, stopLuisteren, type Zin } from "./luisteraar.js";
+import { kanHier, schrijfUit, stopLuisteren, wavKop, type Zin } from "./luisteraar.js";
 import { aanrader, gekozen, haalModel, kies, klaar, MODELLEN, modelPad, past, ruimteVrij, stand, stopOphalen } from "./model.js";
 
 const DEEL = "uitschrijven", HZ = 16_000, STUK = 8 * 1024 ** 2, MAX_DUUR = 4 * UUR, MAX_WACHT = 20, TALEN = ["nl", "en", "de", "fr", "auto"] as const;
@@ -32,14 +32,6 @@ const map = () => path.join(config.dataDir, "tmp", "uitschrijven");
 const ruw = (id: string) => path.join(map(), `${id}.pcm`), wav = (id: string) => path.join(map(), `${id}.wav`);
 const wisGeluid = (id: string) => { for (const f of [ruw(id), wav(id)]) fs.rmSync(f, { force: true }); };
 const maat = (f: string) => { try { return fs.statSync(f).size; } catch { return -1; } };
-
-/** De kop van een wav-bestand: 16 bits, mono. */
-function kop(bytes: number) {
-  const b = Buffer.alloc(44);
-  b.write("RIFF", 0); b.writeUInt32LE(36 + bytes, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
-  b.writeUInt32LE(HZ, 24); b.writeUInt32LE(HZ * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(bytes, 40);
-  return b;
-}
 
 let bezig: { id: string; deel: number; weg: boolean } | null = null, aanHetWerk = false;
 const bruikbaar = () => { const m = gekozen(); return !!m && klaar(m) && kanHier(); };
@@ -128,10 +120,10 @@ export function uitschrijfRoutes(app: FastifyInstance) {
     fs.mkdirSync(map(), { recursive: true });
     if (!ruimteVrij(map(), stuk.length)) throw mis("Er is te weinig ruimte op de server", 507);
     const f = ruw(g.id);
-    if (vanaf === 0) fs.writeFileSync(f, kop(0), { mode: 0o600 }); else if (maat(f) !== vanaf + 44) throw mis("Het sturen liep vast. Probeer het opnieuw.", 409);
+    if (vanaf === 0) fs.writeFileSync(f, wavKop(0), { mode: 0o600 }); else if (maat(f) !== vanaf + 44) throw mis("Het sturen liep vast. Probeer het opnieuw.", 409);
     fs.appendFileSync(f, stuk);
     if (!req.query.klaar) { gesprekken.zet(ik, g.id, { ...g.kort, stand: "sturen", fout: "" }); return { ok: true }; }
-    const bytes = vanaf + stuk.length, fd = fs.openSync(f, "r+"); fs.writeSync(fd, kop(bytes), 0, 44, 0); fs.closeSync(fd); fs.renameSync(f, wav(g.id));
+    const bytes = vanaf + stuk.length, fd = fs.openSync(f, "r+"); fs.writeSync(fd, wavKop(bytes), 0, 44, 0); fs.closeSync(fd); fs.renameSync(f, wav(g.id));
     gesprekken.zet(ik, g.id, { ...g.kort, stand: "wacht", fout: "", taal: keuze.lees(ik).taal, duur: Math.round((bytes / 2 / HZ) * 1000) });
     start();
     return { ok: true };

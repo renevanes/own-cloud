@@ -151,7 +151,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /** Zelfde regel als in de app (android/app Assets.java, KLUIS_CSP). */
 const KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** Een vraag aan de assistent wijzigt niets: er valt dus niets te bevestigen of op te slaan. */
-const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord)(?:\?|$)/;
+const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord|spraak)(?:\?|$)/;
 
 export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],

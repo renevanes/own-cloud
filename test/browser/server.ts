@@ -108,6 +108,12 @@ app.post("/__test/assistent", async () => {
   fs.mkdirSync(path.dirname(modelPad(MODELLEN[0])), { recursive: true }); fs.writeFileSync(modelPad(MODELLEN[0]), ""); fs.truncateSync(modelPad(MODELLEN[0]), MODELLEN[0].grootte);
   kiesModel(MODELLEN[0].id); return { ok: true };
 });
+// Het spraakmodel lijkt opgehaald; het spraakprogramma is nagebootst (EIGEN_SPRAAK_MOTOR).
+const spraak = await import("../../src/persoonlijk/uitschrijven/model.js");
+app.post("/__test/spraak", async () => {
+  const m = spraak.MODELLEN[0], f = spraak.modelPad(m); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ""); fs.truncateSync(f, m.grootte);
+  spraak.kies(m.id); return { ok: true };
+});
 // Kosten zoals het cluster ze aanlevert.
 app.post("/__test/kosten", async () => {
   (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });

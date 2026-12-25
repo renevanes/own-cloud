@@ -31,6 +31,7 @@ import java.util.function.Consumer;
 
 import nl.eigencloud.core.AiModellen;
 import nl.eigencloud.core.AiMotor;
+import nl.eigencloud.core.AiSpraak;
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
 
@@ -42,7 +43,7 @@ import nl.eigencloud.core.Json;
  */
 final class Assistent {
     private static final long MB = 1024 * 1024, RUIMTE = 1024 * MB, RUST = 3 * 60_000;
-    private static final String GEKOZEN = "ai.model", ALLES = "ai.mobiel", TAAK = "ai.taak.", FOUT = "ai.fout.";
+    private static final String GEKOZEN = "ai.model", GEKOZEN_SPRAAK = "ai.spraak", SPRAAK = "spraak-", ALLES = "ai.mobiel", TAAK = "ai.taak.", FOUT = "ai.fout.";
     private static Assistent zelf;
 
     static synchronized Assistent get(Context c) {
@@ -51,7 +52,8 @@ final class Assistent {
     }
 
     private final Context c;
-    private final List<Object> modellen;
+    /** Taalmodellen om te antwoorden, en spraakmodellen om je te verstaan (id begint met "spraak-"). */
+    private final List<Object> modellen, spraak = new ArrayList<>();
     /** Rekenen en controleren gebeuren na elkaar, elk op een eigen draad. */
     private final ExecutorService rekenen = Executors.newSingleThreadExecutor(), nakijken = Executors.newSingleThreadExecutor();
     private final Handler klok = new Handler(Looper.getMainLooper());
@@ -68,6 +70,13 @@ final class Assistent {
         try { l = AiModellen.lijst(lees("www/modellen.json"), lees("www/ai-modellen.json")); }
         catch (IOException | RuntimeException e) { /* zonder lijst is er niets te kiezen */ }
         modellen = l;
+        try {
+            for (Object o : Json.asList(Json.parse(lees("www/spraakmodellen.json")))) {
+                Map<String, Object> m = Json.asMap(o);
+                m.put("id", SPRAAK + Json.str(m, "id"));
+                spraak.add(m);
+            }
+        } catch (IOException | RuntimeException e) { /* dan kan alleen je cloud je verstaan */ }
     }
 
     private String lees(String bestand) throws IOException {
@@ -82,6 +91,8 @@ final class Assistent {
 
     // ───────── Wat kan deze telefoon? ─────────
     private File programma() { return new File(c.getApplicationInfo().nativeLibraryDir, "libllm.so"); }
+
+    private File oor() { return new File(c.getApplicationInfo().nativeLibraryDir, "libwhisper.so"); }
 
     /** null = het kan; anders waarom niet. Op een ander soort processor staat er alleen een plaatshouder in de app. */
     private String reden() {
@@ -105,9 +116,10 @@ final class Assistent {
     }
 
     private Map<String, Object> model(String id) {
-        for (Object o : modellen) if (Json.str(o, "id").equals(id)) return Json.asMap(o);
+        for (List<Object> l : List.of(modellen, spraak)) for (Object o : l) if (Json.str(o, "id").equals(id)) return Json.asMap(o);
         return null;
     }
+    private static String keuze(String id) { return id.startsWith(SPRAAK) ? GEKOZEN_SPRAAK : GEKOZEN; }
     private static long getal(Object m, String k) { return Json.num(m, k).longValue(); }
     private boolean past(Object m) { return geheugen().totalMem / MB >= getal(m, "totaal"); }
     private File bestand(Object m) { return new File(new File(c.getNoBackupFilesDir(), "ai"), Json.str(m, "id") + "-" + Json.str(m, "sha256").substring(0, 12) + ".gguf"); }
@@ -130,7 +142,20 @@ final class Assistent {
             stand(m, id, r);
             lijst.add(r);
         }
-        return Json.stringify(Json.obj("kan", true, "gekozen", gekozen, "aanrader", aanrader, "wifi", !Prefs.flag(c, ALLES), "modellen", lijst));
+        return Json.stringify(Json.obj("kan", true, "gekozen", gekozen, "aanrader", aanrader, "wifi", !Prefs.flag(c, ALLES), "modellen", lijst, "spraak", spraakInfo()));
+    }
+
+    /** Welke spraakmodellen er zijn. De naam en uitleg staan in het scherm; het snelle model raden we aan, want op de rest wacht je langer. */
+    private Object spraakInfo() {
+        if (oor().length() < MB) return null;
+        List<Object> lijst = new ArrayList<>();
+        for (Object m : spraak) {
+            String id = Json.str(m, "id");
+            Map<String, Object> r = Json.obj("id", id, "versie", Json.str(m, "versie"), "grootte", getal(m, "grootte"), "past", past(m));
+            stand(m, id, r);
+            lijst.add(r);
+        }
+        return lijst.isEmpty() ? null : Json.obj("gekozen", Prefs.str(c, GEKOZEN_SPRAAK), "aanrader", Json.str(spraak.get(0), "id"), "modellen", lijst);
     }
 
     private void stand(Object m, String id, Map<String, Object> r) {
@@ -169,7 +194,7 @@ final class Assistent {
     synchronized void ophalen(String id) {
         Object m = model(id);
         if (m == null || reden() != null || !past(m)) return;
-        Prefs.setStr(c, GEKOZEN, id);
+        Prefs.setStr(c, keuze(id), id);
         Prefs.setStr(c, FOUT + id, null);
         if (!klaar(m) && Prefs.num(c, TAAK + id) == 0 && !id.equals(controle)) haal(m, id);
         meld();
@@ -182,14 +207,14 @@ final class Assistent {
         new File(map, id + ".deel").delete();
         // Geen eigen gegevens in dit verzoek: alleen welk openbaar bestand we willen.
         Uri bron = Uri.parse("https://huggingface.co/" + Json.str(m, "repo") + "/resolve/" + Json.str(m, "commit") + "/" + Json.str(m, "bestand"));
-        Prefs.setNum(c, TAAK + id, beheer().enqueue(new DownloadManager.Request(bron).setTitle("Assistent").setDescription("Taalmodel ophalen")
+        Prefs.setNum(c, TAAK + id, beheer().enqueue(new DownloadManager.Request(bron).setTitle("Assistent").setDescription(id.startsWith(SPRAAK) ? "Spraakmodel ophalen" : "Taalmodel ophalen")
                 .setAllowedOverMetered(Prefs.flag(c, ALLES)).setAllowedOverRoaming(false).setDestinationInExternalFilesDir(c, "ai", id + ".deel")));
     }
 
     /** Alleen via wifi, of ook mobiel. Wat nog loopt begint opnieuw met de nieuwe keuze. */
     synchronized void wifi(boolean alleen) {
         Prefs.setFlag(c, ALLES, !alleen);
-        for (Object m : modellen) {
+        for (List<Object> l : List.of(modellen, spraak)) for (Object m : l) {
             String id = Json.str(m, "id");
             long taak = Prefs.num(c, TAAK + id);
             if (taak == 0 || id.equals(controle)) continue;
@@ -295,6 +320,33 @@ final class Assistent {
             if (bezig == nr) bezig = 0;
             klok.removeCallbacks(rust);
             klok.postDelayed(rust, RUST);
+        });
+    }
+
+    // ───────── Verstaan ─────────
+    private Object oorModel() {
+        Object g = model(Prefs.str(c, GEKOZEN_SPRAAK));
+        if (g != null && klaar(g)) return g;
+        for (Object m : spraak) if (klaar(m)) return m;
+        return null;
+    }
+
+    /** Een ingesproken vraag naar tekst, op deze telefoon. De tekst komt als gebeurtenis "spraak" met hetzelfde nummer terug. */
+    void versta(int nr, byte[] pcm, String taal) {
+        rekenen.execute(() -> {
+            try {
+                Object m = oorModel();
+                if (m == null) throw new IOException("Er staat geen spraakmodel op deze telefoon.");
+                long nodig = getal(m, "geheugen");
+                // Het taalmodel houdt na een antwoord nog even zijn geheugen vast; praten gaat voor.
+                if (geheugen().availMem / MB < nodig && motor != null) { AiMotor oud = motor; motor = null; oud.sluit(); }
+                if (geheugen().availMem / MB < nodig) throw new IOException("Er is nu te weinig vrij geheugen om je te verstaan. Sluit andere apps of typ je vraag.");
+                Process.setThreadPriority(0);
+                String tekst = AiSpraak.versta(oor(), c.getFilesDir(), bestand(m), pcm, taal, Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() - 2)));
+                melder.accept(Json.obj("type", "spraak", "nr", nr, "tekst", tekst));
+            } catch (IOException | RuntimeException e) {
+                melder.accept(Json.obj("type", "spraak", "nr", nr, "fout", e.getMessage() == null ? "Er ging iets mis." : e.getMessage()));
+            }
         });
     }
 
