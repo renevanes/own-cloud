@@ -4,6 +4,7 @@ import { object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
+import { registreerVertrek } from "../vertrek/index.js";
 
 /**
  * Adresboeken naast je eigen contacten, om te delen met anderen in je cloud (src/sharing.ts, soort "addressbook"). Een contact in
@@ -13,6 +14,14 @@ export const BOEKEN_FEATURE = "adresboeken-v1";
 const MAX_BOEKEN = 50;
 const fout = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 const kan = () => { if (runtime.featureMissing(BOEKEN_FEATURE)) throw fout(503, "Je servers worden nog bijgewerkt. Gedeelde adresboeken kunnen daarna."); };
+
+const IN_BOEK_VAN = "SELECT cb.contact_id FROM contact_boek cb JOIN adresboeken b ON b.id=cb.boek_id WHERE b.user_id=?";
+registreerVertrek({
+  id: "adresboeken", naam: "Adresboeken", tabellen: ["adresboeken"],
+  wissen: (wie) => { db.prepare(`DELETE FROM contact_boek WHERE contact_id IN (${IN_BOEK_VAN})`).run(wie); },
+  // Een contact in een adresboek is altijd van de eigenaar van dat adresboek.
+  overdragen: (van, naar) => { db.prepare(`UPDATE contacts SET user_id=? WHERE id IN (${IN_BOEK_VAN})`).run(naar, van); },
+});
 
 /** Twee keer dezelfde gebruiker: contacten van jezelf, en die in een adresboek dat met je gedeeld is. */
 export const contactAccessSql = (alias: string) => `(${alias}.user_id=? OR ${alias}.id IN (SELECT cb.contact_id FROM contact_boek cb JOIN resource_shares rs ON rs.kind='addressbook' AND rs.resource_id=cb.boek_id WHERE rs.member_id=? AND rs.status='accepted'))`;

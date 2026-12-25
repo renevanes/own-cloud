@@ -12,6 +12,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { deleteUserData } = await import("../src/users.js");
+const { draagOver } = await import("../src/vertrek/index.js");
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, sanneId: number, tim: string;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers: Record<string, string> = {}) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}`, ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.headers["content-type"]?.includes("json") ? r.json() : r.body; };
@@ -75,6 +76,11 @@ test("adresboek-apps: elk adresboek apart, met de juiste rechten, en een kaart v
   ok(await call("DELETE", `/api/sharing/${s}`)); ok(await call("PROPFIND", bij(sanneId, `boek-${b}`), "", sanne, xml), 404);
   await deel(b, "write"); ok(await call("PUT", `${bij(sanneId, `boek-${b}`)}b.vcf`, kaart.replace("kaart-1", "kaart-2").replace("Penningmeester", "Voorzitter"), sanne, vcf), 201);
   assert.ok((await lijst()).some((c) => c.name === "Voorzitter" && c.boek === b));
+});
+
+test("overdragen: een adresboek gaat mee met zijn contacten", async () => {
+  const b = await boek("Klanten", tim), c = await nieuw("Bakker", { boek: b }, tim), timId = db.prepare("SELECT user_id FROM adresboeken WHERE id=?").pluck().get(b) as number;
+  db.transaction(() => draagOver(timId, 1))(); assert.equal((await zie(c)).boek, b); assert.equal(await zie(c, tim), undefined);
 });
 
 test("wie vertrekt neemt zijn eigen adresboek mee; wat van een ander is blijft staan", async () => {

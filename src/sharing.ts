@@ -55,6 +55,13 @@ function takeBackPhotos(share: { kind: string; resource_id: number; member_id: n
   if (share.kind === "album") db.prepare("DELETE FROM album_photos WHERE album_id=? AND photo_id IN (SELECT id FROM photos WHERE user_id=?)").run(share.resource_id, share.member_id);
 }
 
+/** Eén keer delen stoppen, met alles wat daarbij hoort. Geeft terug wat het was. */
+export function stopEen(id: string) {
+  const row = db.prepare("SELECT * FROM resource_shares WHERE id=?").get(id) as { id: string; kind: string; resource_id: number; owner_id: number; member_id: number } | undefined;
+  if (row) db.transaction(() => { takeBackPhotos(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); })();
+  return row;
+}
+
 /** Voor de lijsten met agenda's en albums: van wie iets is, en of de eigenaar het met iemand deelt. */
 export function withSharing<T extends { id: number; ownerId: number }>(kind: SharedKind, rows: T[], userId: number) {
   const shared = new Set(db.prepare("SELECT DISTINCT resource_id FROM resource_shares WHERE kind=? AND owner_id=? AND status!='declined'").pluck().all(kind, userId) as number[]);
@@ -106,9 +113,8 @@ export function sharingRoutes(app: FastifyInstance) {
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {
-    const row = db.prepare("SELECT * FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").get(req.params.id, uid(req), uid(req)) as { id: string; kind: string; resource_id: number; member_id: number } | undefined;
-    if (!row) return reply.code(404).send({ error: "Niet gevonden" });
-    db.transaction(() => { takeBackPhotos(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); })();
+    if (!db.prepare("SELECT 1 FROM resource_shares WHERE id=? AND (owner_id=? OR member_id=?)").get(req.params.id, uid(req), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
+    stopEen(req.params.id);
     return { ok: true };
   });
 }
