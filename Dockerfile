@@ -29,6 +29,7 @@ COPY motor ./motor
 COPY spraak ./spraak
 COPY kern/ai-modellen.json ./kern/
 COPY web ./web
+COPY apps ./apps
 COPY web-dienst ./web-dienst
 COPY taal ./taal
 # Android-app voor de eerste installatie vanaf je eigen cloud (door de CI gevuld; leeg = geen download)

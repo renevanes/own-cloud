@@ -20,6 +20,7 @@
     "live-check": "tsx scripts/live-check.ts",
     "live-server": "tsx scripts/live-server.ts",
     "mijn-cloud": "tsx scripts/mijn-cloud.ts",
+    "app": "tsx scripts/app.ts",
     "taal": "tsx scripts/taal.ts",
     "test:browser": "playwright test"
   },

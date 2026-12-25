@@ -35,6 +35,12 @@ export function veiligAdres(adres: string, basis?: URL): URL {
   return u;
 }
 
+async function lees(body: AsyncIterable<Uint8Array> | null, max: number, kap = false): Promise<Buffer> {
+  const stukken: Uint8Array[] = []; let n = 0;
+  if (body) for await (const s of body) { n += s.byteLength; if (n > max && !kap) throw mis("Dit is te groot om op te halen"); stukken.push(s); if (n > max) break; }
+  return Buffer.concat(stukken);
+}
+
 export interface Antwoord { status: number; type: string; tekst: string }
 export async function haalOp(adres: string, o: { accept?: string; max?: number; tijd?: number; formulier?: string; doorverwijzen?: number; /** Bij elke doorverwijzing; gooi een fout om te stoppen. */ stap?: (naar: URL) => void; /** Boven `max` afkappen in plaats van weigeren. */ kap?: boolean } = {}): Promise<Antwoord> {
   let u = veiligAdres(adres); const signaal = AbortSignal.timeout(o.tijd ?? 30_000);
@@ -48,13 +54,27 @@ export async function haalOp(adres: string, o: { accept?: string; max?: number; 
         if (keer >= (o.doorverwijzen ?? 5)) throw mis("Dit adres stuurt steeds door naar een ander adres");
         u = veiligAdres(naar, u); o.stap?.(u); continue;
       }
-      const max = o.max ?? 10 * 1024 ** 2, stukken: Uint8Array[] = []; let n = 0;
-      if (r.body) for await (const s of r.body as unknown as AsyncIterable<Uint8Array>) { n += s.byteLength; if (n > max && !o.kap) throw mis("Dit is te groot om op te halen"); stukken.push(s); if (n > max) break; }
-      return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: Buffer.concat(stukken).toString("utf8") };
+      return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: (await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, o.max ?? 10 * 1024 ** 2, o.kap)).toString("utf8") };
     }
-  } catch (e) {
-    if ((e as { statusCode?: number }).statusCode) throw e;
-    const code = ((e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code) as string | undefined;
-    throw mis(code === "EPRIVATE" ? "Dit adres is niet via internet te bereiken" : code === "ENOTFOUND" ? "Dit adres bestaat niet" : (e as Error).name === "TimeoutError" ? "Dit adres antwoordt niet op tijd" : "Dit adres is nu niet te bereiken");
-  }
+  } catch (e) { throw netFout(e); }
+}
+
+function netFout(e: unknown): Error {
+  if ((e as { statusCode?: number }).statusCode) return e as Error;
+  const code = ((e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code) as string | undefined;
+  return mis(code === "EPRIVATE" ? "Dit adres is niet via internet te bereiken" : code === "ENOTFOUND" ? "Dit adres bestaat niet" : (e as Error).name === "TimeoutError" ? "Dit adres antwoordt niet op tijd" : "Dit adres is nu niet te bereiken");
+}
+
+export interface Verzoek { methode?: string; kop?: Record<string, string>; inhoud?: string | Uint8Array; max?: number; tijd?: number }
+export interface Reactie { status: number; type: string; kop: Record<string, string>; data: Buffer }
+/**
+ * Een verzoek aan een dienst, met een sleutel of handtekening in de kop. Anders dan haalOp volgt dit nooit een doorverwijzing: de sleutel
+ * zou dan bij een ander terechtkomen. Dezelfde grenzen gelden voor het adres, de tijd en de grootte.
+ */
+export async function stuur(adres: string, o: Verzoek = {}): Promise<Reactie> {
+  const u = veiligAdres(adres), max = o.max ?? 10 * 1024 ** 2;
+  try {
+    const r = await undiciFetch(u, { method: o.methode ?? "GET", body: o.inhoud, redirect: "manual", signal: AbortSignal.timeout(o.tijd ?? 20_000), dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...o.kop } });
+    return { status: r.status, type: r.headers.get("content-type") ?? "", kop: Object.fromEntries(r.headers), data: await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, max) };
+  } catch (e) { throw netFout(e); }
 }

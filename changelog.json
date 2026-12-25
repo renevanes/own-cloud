@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.151",
+    "date": "2026-12-25",
+    "changes": [
+      "Gedeelde adresboeken: maak bij Contacten een adresboek, zoals Gezin, en deel het met iemand in je cloud. Jullie zien dan dezelfde contacten, ook op de telefoon, bij het zoeken en bij het schrijven van een mail.",
+      "Per persoon kies je of die alleen mag kijken of ook mag wijzigen.",
+      "Taken: deel een lijst met een collega en zet bij een taak wie hem doet. Diegene krijgt een melding, en jij hoort het als hij klaar is",
+      "Taken: reageer op een taak, zodat het overleg bij de taak staat",
+      "Taken: bekijk een lijst als bord en schuif taken van Te doen naar Klaar",
+      "Voor aanbieders: wederverkopers die Eigen Cloud onder hun eigen naam aanbieden, met een eigen beheer waarin ze alleen hun eigen klanten zien",
+      "Voor aanbieders: per maand zien welk aandeel een wederverkoper krijgt, met een bestand voor de boekhouding",
+      "Klanten van een wederverkoper zien in de app bij Hulp wie hen helpt en hoe ze die bereiken",
+      "Nieuw bij Meer: Uitbreidingen. Daar zet je extra onderdelen aan of uit, voor jezelf en voor de anderen in je cloud. Wat uit staat wordt niet geladen, en je ziet erbij of iets nog een proef is.",
+      "De kluis werkt nu ook zonder internet in de app: je kunt alles lezen en wijzigen, en het gaat vanzelf naar je cloud zodra je weer verbinding hebt",
+      "Het venster om te delen springt niet meer vanzelf terug als je het al had gesloten"
+    ]
+  },
+  {
     "version": "1.150",
     "date": "2026-12-25",
     "changes": [
