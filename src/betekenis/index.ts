@@ -22,7 +22,7 @@ FEATURES.push(BETEKENIS_FEATURE);
  * Vanaf deze overeenkomst telt een notitie mee, en nooit veel zwakker dan de beste. Gemeten met Betekenis-proef: twee van de drie vragen
  * in andere woorden vinden zo de goede notitie, en een vraag waar niets bij hoort geeft niets.
  */
-export const GRENS = 0.815, MARGE = 0.02;
+export const GRENS = 0.82, MARGE = 0.02;
 const NODIG = 350, STUK = 700, STUKKEN = 60, HOOGUIT = 5;
 /** Even wachten tot je uitgeschreven bent: een notitie wordt tijdens het typen om de seconde bewaard. */
 const RUST = 60_000;
