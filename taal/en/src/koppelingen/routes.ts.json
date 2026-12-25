@@ -1,0 +1,9 @@
+{
+ "Vul alle velden in": "Fill in all fields",
+ "Er staat een teken in dat hier niet kan": "It contains a character that is not allowed here",
+ "Deze koppeling bestaat niet meer": "This connection no longer exists",
+ "Alleen de eigenaar kan een koppeling met iedereen delen": "Only the owner can share a connection with everyone",
+ "Deze dienst kennen we niet": "We do not know this service",
+ "Je kunt hooguit {0} koppelingen maken": "You can create at most {0} connections",
+ "Stel eerst bij Koppelingen in hoe je videobelt": "First set up how you make video calls under Connections"
+}
