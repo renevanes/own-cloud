@@ -72,7 +72,7 @@ test("een kind toevoegen in één stap, ruimte bekijken, en het kind vraagt om e
   await page.locator("[data-lid]", { hasText: "Zoë" }).click(); await page.locator("#thuisDlg summary").click(); const vak = page.locator("[data-deelmag]").first(); await vak.uncheck(); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator("#thuisDlg")).toBeHidden();
   const kind = await (await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "nl-NL" })).newPage(); await kind.goto("/");
   await kind.evaluate(async (password) => { await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "zoe", password }) }); }, woord);
-  await kind.reload(); await expect(kind.locator("#app")).toBeVisible(); await kind.goto("/#thuis/leden"); await kind.reload(); await kind.locator("[data-vraagom]").click(); await expect(kind.locator("#thuisVak")).toContainText("Gevraagd"); await foto(kind, "kind-vraagt"); await kind.context().close();
+  await kind.reload(); await expect(kind).toHaveURL(/#vandaag/); await kind.goto("/#thuis/leden"); await kind.reload(); await kind.locator("[data-vraagom]").click(); await expect(kind.locator("#thuisVak")).toContainText("Gevraagd"); await foto(kind, "kind-vraagt"); await kind.context().close();
   await page.goto("/#vandaag"); await expect(page.locator("#dagThuis")).toContainText("Een vraag van je kind"); await page.locator('#dagThuis [data-naar]').first().click(); await page.getByRole("button", { name: "Ja", exact: true }).click(); await expect(page.locator(".thuis-wacht")).toHaveCount(0);
 });
 
