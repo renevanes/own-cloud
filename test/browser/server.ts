@@ -171,6 +171,6 @@ app.server.on("request", (req, res) => {
   } else if (!storing || req.url?.startsWith("/__test/")) for (const doe of gewoon) doe.call(app.server, req, res);
   else if (storing === "fout") res.writeHead(502).end(); else wachten.push(() => req.socket.destroy());
 });
-await app.listen({ port: 4137, host: "127.0.0.1" });
+await app.listen({ port: Number(process.env.BROWSER_POORT ?? 4137), host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", () => void close()); process.on("SIGINT", () => void close());

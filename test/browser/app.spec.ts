@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { base32Decode, totpCode } from "../../src/security/totp.js";
 // @ts-ignore: gegevens van de webapp, zonder types
 import { MENU } from "../../web/shared/menu.js";
+import { ADRES, POORT } from "./adres.js";
 let owner: string;
 test.beforeEach(async ({ request, page }) => {
   await page.addInitScript(() => {
@@ -59,9 +60,9 @@ test("a passkey replaces the password: add it under Beveiliging, then log in wit
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
-  await page.goto("http://localhost:4137/"); await expect(page.locator("#passkeyLogin")).toBeVisible();
+  await page.goto(`http://localhost:${POORT}/`); await expect(page.locator("#passkeyLogin")).toBeVisible();
   await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("http://localhost:4137/#instellingen/beveiliging"); await expect(page.locator("#passkeyForm")).toBeVisible();
+  await page.goto(`http://localhost:${POORT}/#instellingen/beveiliging`); await expect(page.locator("#passkeyForm")).toBeVisible();
   await page.locator("#passkeyForm input[name=label]").fill("Testtelefoon"); await page.locator("#passkeyForm input[name=password]").fill("browser-test-password"); await page.locator("#passkeyForm button").click();
   await expect(page.locator("[data-passkey]")).toHaveCount(1); await expect(page.locator("[data-passkey]").locator("xpath=..")).toContainText("Testtelefoon");
   await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
@@ -224,7 +225,7 @@ test("linking the app: a QR code on the computer, a button on an Android phone, 
   await page.goto("/#instellingen/telefoon");
   // De app zelf (window.EigenPhone) heeft deze knoppen niet nodig; bekijk het dus als gewone browser.
   const open = async (userAgent?: string) => {
-    const context = await browser.newContext({ baseURL: "http://127.0.0.1:4137", ...(userAgent ? { userAgent, viewport: { width: 390, height: 780 } } : {}) });
+    const context = await browser.newContext({ baseURL: ADRES, ...(userAgent ? { userAgent, viewport: { width: 390, height: 780 } } : {}) });
     return { context, tab: await context.newPage() };
   };
   const login = async (tab: typeof page) => { await tab.locator("#password").fill("browser-test-password"); await tab.locator("#loginForm button.primary").click(); };
@@ -242,7 +243,7 @@ test("linking the app: a QR code on the computer, a button on an Android phone, 
   await expect(tel.tab.locator("#loginApp")).toBeHidden();
   await tel.tab.goto("/?koppelen");
   await expect(tel.tab.locator("#loginApp a")).toBeVisible();
-  expect(await tel.tab.locator("#loginApp a").getAttribute("href")).toBe("eigencloud://verbinden?cloud=http%3A%2F%2F127.0.0.1%3A4137");
+  expect(await tel.tab.locator("#loginApp a").getAttribute("href")).toBe(`eigencloud://verbinden?cloud=${encodeURIComponent(ADRES)}`);
   await login(tel.tab);
   await expect(tel.tab.locator("#appHere a")).toBeVisible();
   await expect(tel.tab.locator("#appQr")).toBeHidden();

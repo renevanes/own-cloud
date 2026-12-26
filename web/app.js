@@ -135,6 +135,8 @@ async function boot() {
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
+  // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.
+  if (!location.hash && !r.tweedeStap?.nu && !me.gast) history.replaceState(null, "", "#" + (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
   if (r.tweedeStap?.nu) return features.eisen.eerst();
   if (me.gast) return features.gasten.scherm();
@@ -223,7 +225,7 @@ function switchTab(target) {
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (tab === "deel" ? `deel-${sub.split("/")[0]}` : tab)));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
-  history.replaceState(null, "", "#" + tab + (sub ? "/" + sub : ""));
+  const adres = "#" + tab + (sub ? "/" + sub : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
   features.terug.open(location.hash);
   if (!loaded[tab]) {
     loaded[tab] = true;
@@ -1053,6 +1055,8 @@ let healthData = null;
 async function refreshHealthBanner(fresh = false) {
   try { healthData = await api("/api/health" + (fresh ? "?fresh=1" : "")); } catch { return; }
   const { summary } = healthData;
+  // Sleep je net een afspraak, dan zou de regel bovenaan de agenda onder je vinger wegschuiven.
+  if ($("#healthBanner").hidden === !!summary.fail && $("#calWeek.sleept")) return setTimeout(refreshHealthBanner, 1000);
   const b = $("#healthBanner"), dot = $("#healthDot");
   const n = summary.fail + summary.warn;
   dot.hidden = !n;

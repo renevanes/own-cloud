@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
 test.use({ viewport: { width: 360, height: 740 } });
 
@@ -15,7 +16,7 @@ test("de taal kiezen: het scherm wordt Engels, hoort bij je account en overleeft
     return /<html lang="(..)"/.exec(await (await (await caches.open(schil[0])).match("/index.html", { ignoreVary: true }))!.text())?.[1];
   }), { timeout: 12_000 }).toBe(taal);
   // De offline-werker van een nagebootst toestel vraagt om de taal van deze computer; daarom hier eerst een eigen keuze.
-  await context.addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]);
+  await context.addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await erin(page); await expect(page.locator('[data-tab="vandaag"]')).toHaveText("Vandaag");
   await page.goto("/#instellingen/weergave"); await expect(page.locator("select[name=taal]")).toHaveValue("nl"); await bewaard("nl");
   await page.goto("/#instellingen/offline"); await page.locator("#offlineForm input[name=contacts]").check(); await page.locator("#offlineForm button.primary").click(); await expect(page.locator("#offlineMessage")).toContainText("Ingeschakeld");

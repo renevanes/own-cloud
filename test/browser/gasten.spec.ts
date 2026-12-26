@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
 const past = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("dialog[open]")].every((d) => d.scrollWidth <= d.clientWidth + 1));
 const doe = (page: Page, pad: string, body: unknown) => page.evaluate(async ([p, b]) => { const r = await fetch(p as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); if (!r.ok) throw new Error(await r.text()); return r.json(); }, [pad, body] as const);
@@ -11,7 +12,7 @@ test("een gast uitnodigen vanuit een map, en die werkt mee op een eigen scherm",
   const url = await dlg.locator("input[readonly]").inputValue(); expect(await past(page)).toBe(true); await dlg.locator("[data-klaar]").click(); await expect(page.locator('.settings-sec[data-sec="gasten"]')).toContainText("nog niet binnen geweest");
   await doe(page, "/api/sharing", { kind: "file", resourceId: map, member: "kim@klant.test", role: "write" }); await doe(page, "/api/sharing", { kind: "tasklist", resourceId: lijst, member: "kim@klant.test", role: "write" });
 
-  const ctx = await browser.newContext({ locale: "nl-NL", viewport: { width: 390, height: 780 }, baseURL: "http://127.0.0.1:4137" }), g = await ctx.newPage(); g.on("pageerror", (e) => errors.push(e.message)); const mis: string[] = []; g.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 400) mis.push(`${r.status()} ${r.url()}`); });
+  const ctx = await browser.newContext({ locale: "nl-NL", viewport: { width: 390, height: 780 }, baseURL: ADRES }), g = await ctx.newPage(); g.on("pageerror", (e) => errors.push(e.message)); const mis: string[] = []; g.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 400) mis.push(`${r.status()} ${r.url()}`); });
   await g.goto(url.replace(/^https?:\/\/[^/]+/, "")); await expect(g.locator("#invite")).toContainText("kim@klant.test"); for (const v of await g.locator("#invite input[type=password]").all()) await v.fill("gast-wachtwoord-1"); await g.locator("#invite button.primary, #invite button[type=submit]").first().click();
   const s = g.locator("#gast"); await expect(s).toContainText("Met jou gedeeld"); await expect(g.locator("#app")).toBeHidden(); await expect(s).toContainText("Verbouwing"); expect(await past(g)).toBe(true);
   await s.getByRole("button", { name: /Verbouwing/ }).click(); await s.locator("input[type=file]").setInputFiles({ name: "schets.txt", mimeType: "text/plain", buffer: Buffer.from("Hallo") }); await expect(s).toContainText("schets.txt"); expect(await past(g)).toBe(true);

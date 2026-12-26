@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
 const errors: string[] = [];
 const past = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("dialog[open]")].every((d) => d.scrollWidth <= d.clientWidth + 1));
@@ -20,7 +21,7 @@ test("een lijst mensen erbij, een bedrijfsaccount instellen, en ermee inloggen",
   await f.locator("button.primary").click(); await expect(sec).toContainText("0 mensen gekoppeld");
 
   // Sanne heeft nog geen wachtwoord en komt zo toch binnen; van een andere site terug, dus zonder oude sessie.
-  const ctx = await browser.newContext({ locale: "nl-NL", baseURL: "http://127.0.0.1:4137" }), s = await ctx.newPage(); s.on("pageerror", (e) => errors.push(e.message));
+  const ctx = await browser.newContext({ locale: "nl-NL", baseURL: ADRES }), s = await ctx.newPage(); s.on("pageerror", (e) => errors.push(e.message));
   await s.goto("/"); await expect(s.locator("#bedrijfLogin button")).toBeVisible(); await s.locator("#bedrijfLogin button").click(); await expect(s.locator("#app")).toBeVisible(); await expect(s).not.toHaveURL(/code=/);
   expect(await s.evaluate(async () => (await (await fetch("/api/me")).json()).user.address)).toBe("sanne@browser.test");
   await s.goto("/#instellingen/beveiliging"); await expect(s.locator("#bedrijfLijst")).toContainText("sanne@bedrijf.test");
@@ -39,7 +40,7 @@ test("een ander programma vraagt wie je bent: eerst inloggen, dan één keer akk
   await expect(f).toContainText("Het geheim zie je alleen nu"); const id = await f.locator(".copyline input").nth(1).inputValue(); expect(await f.locator(".copyline input").nth(2).inputValue()).toHaveLength(43); await f.locator(".primary").click(); await expect(page.locator('.settings-sec[data-sec="inloggen"]')).toContainText("voor iedereen");
 
   const vraag = `/api/login/oidc/start?${new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: "https://wiki.test/terug", scope: "openid email", state: "s" })}`;
-  const vers = await (await browser.newContext({ locale: "nl-NL", viewport: { width: 390, height: 780 }, baseURL: "http://127.0.0.1:4137" })).newPage(); await vers.route("https://wiki.test/**", (r) => r.fulfill({ contentType: "text/html", body: "Wiki" }));
+  const vers = await (await browser.newContext({ locale: "nl-NL", viewport: { width: 390, height: 780 }, baseURL: ADRES })).newPage(); await vers.route("https://wiki.test/**", (r) => r.fulfill({ contentType: "text/html", body: "Wiki" }));
   await vers.goto(vraag); await expect(vers.locator("#loginError")).toContainText("verder te gaan"); await vers.locator("#password").fill("browser-test-password"); await vers.locator("#loginForm button.primary").click();
   await expect(vers.locator("#inlogDlg")).toContainText("Inloggen bij Wiki"); expect(await past(vers)).toBe(true); await vers.locator("#inlogDlg [data-ja]").click(); await expect(vers).toHaveURL(/^https:\/\/wiki\.test\/terug\?code=[\w-]{43}&state=s$/); await vers.context().close();
   await page.goto(vraag); await expect(page).toHaveURL(/wiki\.test\/terug\?code=/); // al akkoord: meteen door
