@@ -30,6 +30,10 @@ button.versie:hover { color: var(--text); background: none; }
 .bijwerk-balk small { color: var(--muted); }
 .bijwerk-balk button { min-height: 36px; padding: 4px 14px; }
 .bijwerk-balk .icoonknop { width: 36px; padding: 0; color: var(--muted); }
+.bijwerk-balk a { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent); }
+.bijwerk-balk dl { flex-basis: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 4px 10px 6px 0; }
+.bijwerk-balk dt { color: var(--muted); }
+.bijwerk-balk dd { margin: 0; overflow-wrap: anywhere; }
 .bijwerk-balk progress { flex-basis: 100%; height: 6px; margin-right: 10px; accent-color: var(--accent); }
 
 @media (max-width: 900px) {
@@ -50,7 +54,6 @@ button.versie:hover { color: var(--text); background: none; }
   .bijwerk-balk { order: 9; flex: none; margin: 0; padding: 4px 6px 4px 16px; border-radius: 0; }
   .bijwerk-balk > div > span { flex: 1; }
   #app:is(:has(> #tab-mail.reading:not([hidden])), :has(> #tab-notities.reading:not([hidden]))) > .bijwerk-balk { display: none; }
-  body:has(#bijwerkBalk:not([hidden])) :is(#aiZweef, #melding) { translate: 0 -46px; }
-  body:has(#bijwerkBalk progress) :is(#aiZweef, #melding) { translate: 0 -72px; }
+  body:has(#bijwerkBalk:not([hidden])) :is(#aiZweef, #melding) { translate: 0 calc(-1 * var(--strook, 46px)); }
   body:has(#tab-mail.reading:not([hidden]), #tab-notities.reading:not([hidden]), #aiPaneel:not([hidden])) :is(#aiZweef, #melding) { translate: none; }
 }

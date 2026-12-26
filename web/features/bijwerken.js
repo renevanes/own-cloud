@@ -6,9 +6,13 @@
  * De app geeft de stand van het ophalen door als { versie, fase, procent } (UpdateStand.java); een oudere app doet dat niet.
  */
 import { icoon } from "/shared/iconen.js";
+import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 
-const LANG = 15 * 60_000, NOG_EENS = 10 * 60_000;
+const MINUUT = 60_000, NOG_EENS = 10 * MINUUT;
+/** Zo lang mag een server wegblijven voordat we zeggen dat het te lang duurt, en daarna kijken we minder vaak. */
+const WEG_LANG = 3 * MINUUT, RUSTIG_AAN = 15 * MINUUT;
+const minuten = (ms) => { const m = Math.max(1, Math.round(ms / MINUUT)); return m === 1 ? "1 minuut" : `${m} minuten`; };
 
 /** Is versie a nieuwer dan b? "1.120" is nieuwer dan "1.99"; wat na het nummer staat (-dev) telt niet. */
 export function nieuwer(a, b) {
@@ -28,8 +32,12 @@ function maak({ esc }) {
   let app = null, appKlaar = null, voortgang = null, magInstalleren = true, zelfKijken = false;
   /** Van de cloud: geladen hoort bij deze pagina, nu is wat hij draait. */
   let geladen = null, nu = null;
-  /** De cloud werkt zichzelf bij: "bezig" of "weg" (start opnieuw op). */
-  let cloud = { stand: null, sinds: 0 };
+  /**
+   * De cloud werkt zichzelf bij. stand: "bezig", "weg" (antwoordt nu niet) of "gestopt" (het lukte niet). info: hoe ver hij is
+   * (src/cluster/bijwerkstand.ts), sinds: wanneer het begon, gezien: het laatste antwoord.
+   */
+  let cloud = { stand: null, info: null, sinds: 0, gezien: 0 };
+  let open = false, verborgen = null, getekend = "";
   let later = null, getikt = false, gevraagd = { versie: null, om: 0 };
 
   const APP = {
@@ -40,10 +48,39 @@ function maak({ esc }) {
     half: (p) => `De nieuwe app is nog niet helemaal binnen: ${p}%.`,
     installeren: () => "De nieuwe app wordt geïnstalleerd. De app sluit zo even.",
   };
-  const CLOUD = {
-    bezig: () => "Je cloud wordt bijgewerkt. Een scherm kan zo even niet laden.",
-    weg: () => "Je cloud start opnieuw op met de nieuwe versie. Dat duurt meestal een minuut.",
-  };
+  const traag = () => Date.now() - cloud.sinds > Math.max(15 * MINUUT, 2 * (cloud.info?.meestal ?? 0));
+  const wegLang = () => Date.now() - cloud.gezien > WEG_LANG;
+  /** In één zin: wat er gebeurt, en of je door kunt. */
+  function cloudZin() {
+    const i = cloud.info, v = esc(i?.versie ?? "");
+    if (cloud.stand === "gestopt") return `Je cloud kon versie ${v} niet installeren. Hij werkt gewoon door op versie ${esc(nu)}.`;
+    if (cloud.stand === "weg") return wegLang() ? `Je cloud antwoordt al ${minuten(Date.now() - cloud.gezien)} niet. De app blijft het proberen.` : "Je cloud antwoordt heel even niet, want hij start opnieuw op. Dat duurt meestal een minuut.";
+    if (!i?.versie) return "Je cloud wordt bijgewerkt. Je kunt hem gewoon gebruiken.";
+    if (traag()) return `Versie ${v} installeren duurt langer dan normaal. Je cloud werkt wel.`;
+    if (!i.reserve) return `Je cloud installeert versie ${v}. Hij kan zo een paar minuten weg zijn.`;
+    return i.terug ? `Je cloud gaat terug naar versie ${v}. Je kunt gewoon doorwerken.` : `Je cloud installeert versie ${v}. Je kunt gewoon doorwerken.`;
+  }
+  const SERVER = { klaar: "Klaar", bezig: "Bezig", wacht: "Nog niet begonnen", stil: "Antwoordt niet, volgt later" };
+  /** De details: is hij bereikbaar, hoe ver is hij, hoe lang nog, en wat moet je doen. */
+  function cloudDetails() {
+    const i = cloud.info, weg = cloud.stand === "weg", duur = Date.now() - cloud.sinds, rij = (naam, wat) => `<dt>${naam}</dt><dd>${wat}</dd>`;
+    const doen = weg ? (wegLang() ? "Controleer eerst je eigen internet. Werkt dat, dan hoef je alleen te wachten. Je cloud herstelt zich meestal zelf." : "Niets. De app gaat vanzelf verder zodra je cloud terug is.")
+      : traag() ? "Niets. Lukt het niet, dan stopt het vanzelf en blijft je cloud op de oude versie werken." : "Niets. Een scherm kan een paar tellen niet laden als je cloud van server wisselt.";
+    return `<dl id="bijwerkDetails">${rij("Bereikbaar", weg ? `Nu niet, laatste antwoord om ${tijd(cloud.gezien)}` : `Ja, gekeken om ${tijd(cloud.gezien)}`)}
+      ${i ? rij("Begonnen", `Om ${tijd(cloud.sinds)}, ${minuten(duur)} bezig`) : ""}
+      ${i ? rij("Duurt meestal", i.meestal ? minuten(i.meestal) : "5 tot 10 minuten") : ""}
+      ${weg ? "" : i?.servers ? i.servers.map((s) => rij(esc(s.naam), SERVER[s.stand])).join("") : i?.totaal > 1 ? rij("Servers", `${i.klaar} van ${i.totaal} klaar`) : ""}
+      ${rij("Wat moet je doen?", doen)}</dl>${i?.servers && !weg ? `<a href="#instellingen/bewaking">Bewaking en beheer</a>` : ""}`;
+  }
+  /** Weggetikt blijft weg, tot er iets anders aan de hand is. */
+  const cloudSoort = () => `${cloud.stand}:${cloud.info?.versie ?? ""}:${cloud.stand === "weg" ? wegLang() : traag()}`;
+  function cloudDeel() {
+    if (!cloud.stand || verborgen === cloudSoort()) return "";
+    const i = cloud.info, sluit = `<button type="button" class="ghost icoonknop" data-verberg aria-label="Verbergen">${icoon("sluit")}</button>`;
+    if (cloud.stand === "gestopt") return `<div><span role="status">${cloudZin()}</span><a href="#instellingen/gezondheid">Waarom?</a>${sluit}</div>`;
+    return `<div><span role="status">${cloudZin()}</span><button type="button" class="ghost" data-details aria-expanded="${open}">${open ? "Minder" : "Details"}</button>${sluit}
+      ${i?.totaal > 1 ? `<progress max="${i.totaal}" value="${i.klaar}" aria-label="Servers die klaar zijn"></progress>` : ""}${open ? cloudDetails() : ""}</div>`;
+  }
 
   function leesApp() {
     let i = null;
@@ -58,14 +95,19 @@ function maak({ esc }) {
 
   function teken() {
     const delen = [], k = klaar(), bezig = voortgang && APP[voortgang.fase];
-    if (cloud.stand) delen.push(`<div role="status"><span>${CLOUD[cloud.stand]()}</span></div>`);
+    const deel = cloudDeel(); if (deel) delen.push(deel);
     if (bezig) {
       const p = Math.max(0, Math.min(100, Math.round(Number(voortgang.procent) || 0))), rust = ["wifi", "later", "half"].includes(voortgang.fase);
       delen.push(`<div><span>${bezig(p)}</span>${rust ? `<button type="button" class="ghost" data-bijwerken>Nu verder</button>` : ""}<progress max="100" ${voortgang.fase === "installeren" ? "" : `value="${p}"`} aria-label="Voortgang van het bijwerken"></progress></div>`);
-    } else if (k && !cloud.stand && later !== k.versie) {
+    } else if (k && (!cloud.stand || cloud.stand === "gestopt") && later !== k.versie) {
       delen.push(`<div role="status"><span>Versie ${esc(k.versie)} staat klaar.${k.app && !magInstalleren ? " <small>Android vraagt één keer om toestemming.</small>" : ""}</span><button type="button" class="primary" data-bijwerken ${getikt ? "disabled" : ""}>${getikt ? "Bezig…" : "Bijwerken"}</button><button type="button" class="ghost icoonknop" data-later aria-label="Later">${icoon("sluit")}</button></div>`);
     }
-    strook.innerHTML = delen.join(""); strook.hidden = !delen.length;
+    const html = delen.join("");
+    if (html !== getekend) { // alleen bij iets nieuws, anders leest een schermlezer elke paar tellen hetzelfde voor
+      const knop = strook.contains(document.activeElement) && document.activeElement.hasAttribute("data-details");
+      strook.innerHTML = getekend = html; if (knop) strook.querySelector("[data-details]")?.focus();
+    }
+    strook.hidden = !delen.length;
     for (const el of document.querySelectorAll("[data-versies]")) {
       el.hidden = !nu && !app;
       el.classList.toggle("nieuw", !!k);
@@ -74,7 +116,11 @@ function maak({ esc }) {
       el.title = k ? `Versie ${k.versie} staat klaar.` : "";
     }
   }
+  // Wat zweeft (een melding, de assistent) schuift precies zoveel op als de strook hoog is.
+  new ResizeObserver(() => document.body.style.setProperty("--strook", `${strook.offsetHeight}px`)).observe(strook);
   strook.addEventListener("click", (e) => {
+    if (e.target.closest("[data-details]")) { open = !open; return teken(); }
+    if (e.target.closest("[data-verberg]")) { verborgen = cloudSoort(); open = false; return teken(); }
     if (e.target.closest("[data-later]")) { later = klaar()?.versie; return teken(); }
     if (!e.target.closest("[data-bijwerken]")) return;
     if (!voortgang && !klaar()?.app) return location.reload();
@@ -114,11 +160,19 @@ function maak({ esc }) {
      * waard is om over een paar tellen weer te kijken.
      */
     cloud(info) {
-      const was = cloud.stand;
-      if (info?.bijwerken) cloud = { stand: "bezig", sinds: was ? cloud.sinds : Date.now() };
-      else if (was) cloud.stand = info || Date.now() - cloud.sinds > LANG ? null : "weg"; // duurt het te lang, dan is er iets anders aan de hand
-      if (cloud.stand !== was) teken();
-      return !!cloud.stand;
+      const loopt = cloud.stand === "bezig" || cloud.stand === "weg", stap = info?.bijwerken;
+      if (info) cloud.gezien = Date.now();
+      if (stap) {
+        const i = typeof stap === "object" ? stap : null; // niet ingelogd of een oudere cloud: alleen dat hij bezig is
+        if (!loopt || i?.versie !== cloud.info?.versie) open = false;
+        cloud = { ...cloud, stand: "bezig", info: i, sinds: i ? Date.now() - i.bezig : loopt ? cloud.sinds : Date.now() };
+      } else if (loopt && !info) cloud.stand = "weg";
+      else if (loopt) {
+        // Klaar, of gestopt: dan draait hij de nieuwe versie niet. Alleen de eigenaar kan daar iets mee.
+        cloud.stand = cloud.info?.servers && info.version !== cloud.info.versie ? "gestopt" : null; open = false;
+      } else if (cloud.stand === "gestopt" && info?.version === cloud.info.versie) cloud.stand = null; // alsnog gelukt
+      teken();
+      return cloud.stand === "bezig" || (cloud.stand === "weg" && Date.now() - cloud.gezien < RUSTIG_AAN);
     },
   };
 }
