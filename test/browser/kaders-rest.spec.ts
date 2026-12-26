@@ -2,18 +2,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
-import { meet, volgLaden } from "../helpers/kaders.js";
+import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 import { kluisMaken } from "../helpers/kluisscherm.js";
 // Dezelfde meting als kaders.spec.ts, voor wat buiten de webapp zelf staat: de Kluis, Beheer en Mijn dienst.
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
 const LANG = "Burgemeester van der Heijden-Oosterhuis en kinderen", TALEN = [["nl", "nl-NL"], ["en", "en-GB"]] as const;
 
-/** Meet elk adres uit `rij`, en alles waar die schermen naar verwijzen. */
-async function loop(page: Page, rij: string[], { voor = "", sla = /^$/ } = {}) {
+/** Meet elk adres uit `rij`, alles waar die schermen naar verwijzen, en per scherm de vensters achter de knoppen uit `vensters`. */
+async function loop(page: Page, rij: string[], { voor = "", sla = /^$/, vensters = {} as Record<string, string[]> } = {}) {
   const fout: string[] = [], gehad = new Set(rij);
   for (let h; (h = rij.shift()) !== undefined; ) {
     await page.evaluate((x) => { location.hash = x; }, voor + h);
     for (const x of await page.evaluate(meet) as string[]) fout.push(`#${voor}${h}: ${x}`);
+    for (const knop of vensters[h] ?? []) for (const x of await meetVenster(page, knop)) fout.push(`#${voor}${h}, ${x}`);
     const verder = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute("href")!.slice(1)));
     for (const v of verder) { const n = v.slice(voor.length); if (v.startsWith(voor) && !v.includes("?") && !sla.test(n) && !gehad.has(n)) { gehad.add(n); rij.push(n); } }
   }
@@ -36,7 +37,7 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
     }
     await page.locator("#files").setInputFiles({ name: `${LANG} - jaarrekening en polis.txt`, mimeType: "text/plain", buffer: Buffer.from("proef") });
     await expect(page.locator("main")).toContainText("jaarrekening");
-    const { fout, schermen } = await loop(page, [""]);
+    const { fout, schermen } = await loop(page, [""], { vensters: { "": ["[data-meer]", "[data-meer] >> dialog:modal [data-doe=naam]", "[data-open]"] } });
     expect(schermen).toBeGreaterThan(5); expect(fout).toEqual([]);
   });
 
@@ -50,11 +51,11 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
       await app.listen({ port: 0, host: "127.0.0.1" });
       const url = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`, fout: string[] = [];
       const doe = (method: string, pad: string, data: object) => page.evaluate(async ([method, pad, data]) => { const r = await fetch(pad as string, { method: method as string, headers: { "content-type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(`${pad}: ${await r.text()}`); }, [method, pad, data] as const);
-      const kijk = async (rij: string[]) => { await page.goto("about:blank"); await page.goto(`${url}/`); fout.push(...(await loop(page, rij)).fout); };
+      const kijk = async (rij: string[], vensters = {}) => { await page.goto("about:blank"); await page.goto(`${url}/`); fout.push(...(await loop(page, rij, { vensters })).fout); };
       await page.addInitScript(volgLaden);
       await kijk(["", "jij", "aanbieder", "herstellen", "herstellen-dienst"]);
       await doe("POST", "/api/setup/create", { domain: "van-der-heijden-oosterhuis-administratiekantoor.test", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: "penningmeester.oudercommissie@elders.example", passphrase: "vier losse woorden hier" });
-      await kijk(["sleutel", "regelen", "opslag", "servers", "domein", "mail", "starten", "wachtwoorden", "herstelsleutel", "sleutelcontrole", "aanbieder"]);
+      await kijk(["sleutel", "regelen", "opslag", "servers", "domein", "mail", "starten", "wachtwoorden", "herstelsleutel", "sleutelcontrole", "aanbieder"], { sleutel: ["#viewBtn", "[data-wiz=reset]"], domein: ["[data-soev]"], wachtwoorden: ["#pwNew"] });
       for (const purpose of ["replica", "backup"]) await doe("POST", "/api/stores", { offer: "localfs", region: "nl", purpose });
       await doe("POST", "/api/providers", { id: "local", fields: {} });
       await kijk(["opslag", "servers", "starten"]);
@@ -74,7 +75,7 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
       const wie = d.medewerker("eigenaar", LANG.split(" ")[0]); d.klant("bakkerij-van-der-heijden-oosterhuis"); d.klant("jan", { status: "payment_problem" });
       await page.addInitScript(volgLaden); await page.addInitScript((t) => sessionStorage.setItem("eigen-dienst-staff", t), wie.auth.replace("Staff ", ""));
       await page.goto(`${d.url}/beheer/`); await expect(page.locator("#nav")).toBeVisible();
-      const { fout, schermen } = await loop(page, ["overzicht"], { voor: "/" });
+      const { fout, schermen } = await loop(page, ["overzicht"], { voor: "/", vensters: { collectief: ["#jaar"], medewerkers: ["[data-remove]"], aanbod: ["[data-del]"] } });
       expect(schermen).toBeGreaterThan(20); expect(fout).toEqual([]);
     } finally { await d.stop(); }
   });
