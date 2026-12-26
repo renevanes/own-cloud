@@ -26,6 +26,15 @@ test("terug naar een eerdere versie: kiezen, bezig, en daarna wachten met bijwer
   await expect(page.locator("#updateBox")).toContainText("gaat terug naar versie 1.179");
   expect(gevraagd).toEqual({ version: "1.179" });
   await expect(blok).toHaveCount(0);
+  // De back-up vooraf lukte niet: dan kan het zonder, met een apart vinkje. En een stille server staat in de vraag.
+  Object.assign(update, { running: null, stil: ["Amsterdam"], failed: { version: "1.179", terug: true, backup: true, node: "", error: "x", at: 1 } });
+  await expect(page.locator("#updateBox")).toContainText("de back-up vooraf lukte niet", { timeout: 8000 });
+  await blok.locator("summary").click(); await blok.getByLabel("Doorgaan zonder back-up").check();
+  let vraag = ""; page.once("dialog", (d) => { vraag = d.message(); return d.accept(); });
+  await blok.getByRole("button", { name: "Teruggaan" }).click();
+  await expect.poll(() => gevraagd).toEqual({ version: "1.181", zonderBackup: true });
+  expect(vraag).toContain("Er komt vooraf geen back-up"); expect(vraag).toContain("Amsterdam antwoordt nu niet");
+  update.failed = null;
   Object.assign(update, { running: null, current: "1.179", available: "1.182", nodes: { een: { version: "1.179", updater: true } }, teruggegaan: { van: "1.182", tot: Date.now() + 7 * 86400_000 }, terug: [] });
   await expect(page.locator("#updateBox")).toContainText("Je ging terug van versie 1.182", { timeout: 8000 });
   await expect(page.locator("#updateBox")).not.toContainText("binnen een paar minuten");

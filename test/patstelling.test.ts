@@ -12,7 +12,7 @@ import { api, killAll, nodeDirs, pidOf, readDb, startFirstNode, waitFor, zetWach
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "patstelling-")), PW = "slakkenhuis-geheim", releaseFile = path.join(base, "release.json");
 const release = (version: string, n: number) => fs.writeFileSync(releaseFile, JSON.stringify({ version, image: `ghcr.io/test/eigen-cloud@sha256:${String(n).repeat(64)}`, caddyImage: `ghcr.io/test/eigen-caddy@sha256:${String(n + 1).repeat(64)}` }));
 
-test("een stille server houdt de oplossing niet tegen", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {
+test("een stille server houdt de oplossing niet tegen", { skip: process.env.SKIP_CLUSTER === "1", timeout: 480_000 }, async (t) => {
   release("1.0.0.1", 1);
   Object.assign(process.env, { EIGEN_VERSION: "1.0.0.1", EIGEN_LOCAL_UPDATER: "1", EIGEN_RELEASE_URL: `file://${releaseFile}`, EIGEN_RELEASE_CHECK_MS: "2000", EIGEN_ALLEEN_FACTOR: "0.005", EIGEN_UPDATE_HEALTH_MS: "30000", EIGEN_UPDATE_TIMEOUT_MS: "120000" });
   const h = await startFirstNode(base, { autoReplaceAfterMin: 60 }), dirA = path.join(h.first.dir, "data"), url = `http://127.0.0.1:${h.first.http}`;
@@ -42,4 +42,19 @@ test("een stille server houdt de oplossing niet tegen", { skip: process.env.SKIP
   await waitFor("de stille server volgt vanzelf", async () => { const s = await status().catch(() => null); return s?.update?.nodes?.[stil]?.version === "1.0.0.2" && !s.update.running; }, 120_000, 500);
   const dirB = nodeDirs(h)[stil];
   await waitFor("en heeft alles", () => readDb(dirB, (d) => d.prepare("SELECT COUNT(*) FROM events WHERE title = 'Tijdens de storing'").pluck().get()) === 1);
+
+  // Nu andersom: 1.0.0.2 legt een server stil en de eigenaar wil terug. Ook daar houdt de stille server niets tegen.
+  await waitFor("terug te kiezen", async () => (await status()).update.terug[0]?.version === "1.0.0.1", 60_000, 500);
+  process.kill(-pidOf(h, stil)!, "SIGSTOP");
+  await waitFor("weer stil", async () => (await status().catch(() => null))?.update.stil.length === 1, 60_000, 500);
+  await waitFor("teruggaan begint", async () => (await api(url, "/api/cluster/terug", { token, method: "POST", body: { version: "1.0.0.1" } })).status === 200, 30_000, 1000);
+  await waitFor("de werkende servers terug", async () => { const s = await status().catch(() => null); return s?.update?.nodes?.["n-first"]?.version === "1.0.0.1" && !s.update.running; }, 120_000, 500);
+  const los = await status();
+  assert.equal(los.update.teruggegaan.van, "1.0.0.2");
+  assert.equal(los.nodes.find((n: any) => n.id === stil)?.status, "ready", "niet vervangen of gewist");
+  assert.equal((await api(url, "/api/events", { token, method: "POST", body: { title: "Na het teruggaan", start: Date.UTC(2026, 11, 26, 9), end: Date.UTC(2026, 11, 26, 10) } })).status, 200);
+  process.kill(-pidOf(h, stil)!, "SIGCONT");
+  await waitFor("de stille server gaat ook terug", async () => { const s = await status().catch(() => null); return s?.update?.nodes?.[stil]?.version === "1.0.0.1" && !s.update.running; }, 120_000, 500);
+  await waitFor("en heeft weer alles", () => readDb(dirB, (d) => d.prepare("SELECT COUNT(*) FROM events WHERE title = 'Na het teruggaan'").pluck().get()) === 1);
+  assert.equal((await status()).update.available, "1.0.0.2", "het bijwerken wacht nog steeds");
 });
