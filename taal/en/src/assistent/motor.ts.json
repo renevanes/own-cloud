@@ -4,5 +4,6 @@
  "De assistent stopte onverwacht. Probeer het opnieuw.": "The assistant stopped unexpectedly. Try again.",
  "Het laden van het model duurde te lang": "Loading the model took too long",
  "De assistent startte niet": "The assistant did not start",
- "De assistent is druk met andere vragen. Probeer het zo opnieuw.": "The assistant is busy with other questions. Try again in a moment."
+ "De assistent is druk met andere vragen. Probeer het zo opnieuw.": "The assistant is busy with other questions. Try again in a moment.",
+ "de assistent": "the assistant"
 }

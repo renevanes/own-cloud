@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
+import { adem, zwaarRonde } from "../druk.js";
 import { koppel, pakIn, zelfde } from "../ingepakt.js";
 import { vergeet, wisResten } from "./schijf.js";
 
@@ -59,6 +60,7 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
     }
     for (const rel of inTePakken()) {
       if (op()) break;
+      await adem();
       const sha = SHA.exec(rel)?.[1];
       if (!sha || path.isAbsolute(rel) || overslaan.has(rel)) continue;
       const st = await fs.promises.stat(pad(rel)).catch(() => null);
@@ -90,7 +92,7 @@ export async function veegMee(now = Date.now()): Promise<number> {
 export function startInpakken(): () => void {
   const t: NodeJS.Timeout[] = [], fout = (e: unknown) => console.error("opslag:", (e as Error).message);
   t.push(setInterval(() => void veegMee().catch(fout), 5 * 60_000), setTimeout(() => {
-    void inpakRonde().catch(fout); t.push(setInterval(() => void inpakRonde().catch(fout), 3600_000)); t.at(-1)!.unref();
+    void zwaarRonde("inpakken", () => inpakRonde()).catch(fout); t.push(setInterval(() => void zwaarRonde("inpakken", () => inpakRonde()).catch(fout), 3600_000)); t.at(-1)!.unref();
   }, 10 * 60_000));
   for (const x of t) x.unref();
   return () => { for (const x of t) clearTimeout(x); };

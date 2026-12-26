@@ -6,6 +6,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { hulp } from "../../hulp.js";
 import { mis } from "../bak.js";
 import { spraakDir } from "./model.js";
 
@@ -47,10 +48,7 @@ export async function schrijfUit(o: { wav: string; model: string; taal: string; 
   const p = spawn(programma(), ["-m", o.model, "-f", o.wav, "-l", o.taal, "-t", String(kernen), "-mc", "0", "-pp", "-oj", "-of", basis], { stdio: ["ignore", "ignore", "pipe"], env: { PATH: process.env.PATH, HOME: "/tmp" } });
   proces = p;
   // De rest van je cloud gaat voor, ook als het geheugen opraakt.
-  if (p.pid) {
-    try { os.setPriority(p.pid, 15); } catch { /* mag niet: dan zonder */ }
-    try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
-  }
+  hulp(p, "een opname uitschrijven");
   p.stderr!.setEncoding("utf8").on("data", (s: string) => { const m = [...s.matchAll(/progress\s*=\s*(\d+)%/g)].at(-1); if (m) o.voortgang(Math.min(1, Number(m[1]) / 100)); });
   const klok = setTimeout(() => p.kill("SIGKILL"), 20 * 60_000 + o.duur * 25);
   try {
@@ -76,10 +74,7 @@ export const venster = (seconden: number, modelGrootte: number) => (seconden > 2
 export async function verstaVraag(o: { pcm: Buffer; model: string; taal: string; signaal?: AbortSignal; kernen?: number; venster?: number }): Promise<string> {
   const seconden = o.pcm.length / 32_000, kernen = o.kernen ?? Math.max(1, Math.min(8, os.availableParallelism() - 1)), ac = o.venster ?? venster(seconden, fs.statSync(o.model).size);
   const p = spawn(programma(), ["-m", o.model, "-f", "-", "-l", o.taal, "-t", String(kernen), "-mc", "0", "-np", "-nt", "-otxt", ...(ac ? ["-ac", String(ac)] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { PATH: process.env.PATH, HOME: "/tmp" }, signal: o.signaal, killSignal: "SIGKILL" });
-  if (p.pid) {
-    try { os.setPriority(p.pid, 5); } catch { /* mag niet: dan zonder */ }
-    try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
-  }
+  hulp(p, "een ingesproken vraag", 5);
   let uit = ""; p.stdout!.setEncoding("utf8").on("data", (s: string) => { if (uit.length < 50_000) uit += s; });
   p.stdin!.on("error", () => { /* het programma stopte al: de uitkomst zegt genoeg */ }); p.stdin!.write(wavKop(o.pcm.length)); p.stdin!.end(o.pcm);
   const klok = setTimeout(() => p.kill("SIGKILL"), 120_000 + seconden * 5000);

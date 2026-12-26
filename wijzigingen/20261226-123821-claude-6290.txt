@@ -1,0 +1,5 @@
+Zwaar werk zoals importeren of foto's verwerken kan je cloud niet meer laten vastlopen: het wacht op zijn beurt en rust uit als het te druk wordt.
+Stopt je cloud toch onverwacht, dan wacht het zware werk even en krijg je een melding. De rest werkt gewoon door.
+Is een van je servers weg, dan sturen we je vanzelf door naar de andere.
+Geeft een server vijf minuten geen antwoord, dan krijg je een melding. Na tien minuten proberen we hem opnieuw te starten, zonder iets te wissen.
+Is je cloud niet bereikbaar, dan toont de app een duidelijk scherm. Hij probeert het zelf steeds opnieuw en gaat vanzelf verder.

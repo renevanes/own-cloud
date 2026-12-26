@@ -336,6 +336,11 @@ public final class MainActivity extends Scherm {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame() && isCloud(r.getUrl())) v.loadUrl(Assets.ORIGIN + "/start.html#offline");
         }
+
+        /** De webserver antwoordt wel, maar de cloud erachter niet (502): dan ons eigen scherm, dat zelf opnieuw probeert, in plaats van een kale foutpagina. */
+        @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse a) {
+            if (r.isForMainFrame() && isCloud(r.getUrl()) && Storing.weg(a.getStatusCode())) v.loadUrl(Assets.ORIGIN + "/start.html#offline");
+        }
     }
 
     private final Toestemming toestemming = new Toestemming(this, this::isCloud);
@@ -901,6 +906,14 @@ public final class MainActivity extends Scherm {
         public void retry() {
             if (!trusted()) return;
             main.post(() -> open(null));
+        }
+
+        /** Storingsscherm: antwoordt de cloud weer? Antwoord komt als event {type:"bereikbaar", ok, internet}. */
+        @JavascriptInterface
+        public void bereikbaar() {
+            String cloud = Prefs.cloudUrl(MainActivity.this);
+            if (!trusted() || cloud == null) return;
+            new Thread(() -> event(Json.obj("type", "bereikbaar", "ok", Bereikbaar.antwoordt(cloud), "internet", Bereikbaar.internet(MainActivity.this)))).start();
         }
 
         /**

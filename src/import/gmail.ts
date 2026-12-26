@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { storeRawMessage, type Folder, type StoreOptions } from "../mail/store.js";
 import { config } from "../config.js";
+import { adem } from "../druk.js";
 import { stoptImport } from "./photos.js";
 import { OWNER_ID } from "../users.js";
 
@@ -122,6 +123,7 @@ export async function importGmailMbox(bron: string | AsyncIterable<Buffer>, onPr
   const stats = { done: 0, added: 0, skipped: 0, failed: 0 };
   for await (const { raw, datum } of readMbox(bron, (kop) => { stats.failed++; stats.done++; mislukt(`${noemBericht(kop)}: te groot`); })) {
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
+    await adem();
     try {
       const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId, datum });
       id ? stats.added++ : stats.skipped++;

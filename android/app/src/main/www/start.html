@@ -45,10 +45,16 @@
 
     <section id="offline" hidden>
       <h1>Je cloud is niet bereikbaar</h1>
-      <p class="lead">Misschien heb je geen internet, of slaapt je cloud. Via Beheer kun je hem wakker maken.</p>
+      <p class="lead">Zodra je cloud weer antwoordt, gaat de app vanzelf verder. Slaapt hij? Bij Beheer maak je hem wakker.</p>
+      <p class="muted" id="offlineStand" role="status"></p>
       <div class="actions">
-        <button class="btn primary" id="retry">Opnieuw proberen</button>
+        <button class="btn primary" id="retry">Nu proberen</button>
         <button class="btn" id="manage">Beheer</button>
+        <button class="btn" id="offlineUpdate" hidden>App bijwerken</button>
+      </div>
+      <div class="actions" id="offlineToestel" hidden>
+        <button class="btn" data-onphone="#agenda">Agenda op deze telefoon</button>
+        <button class="btn" data-onphone="#fotos">Foto's op deze telefoon</button>
       </div>
       <p><button class="link" id="other">Ander adres gebruiken</button></p>
     </section>

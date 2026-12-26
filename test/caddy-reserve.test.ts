@@ -14,3 +14,15 @@ test("caddyfile: de certificaatvraag gaat één keer door naar de andere server"
   assert.ok(!caddyfile(cfg())!.includes("acme-challenge"), "met één server blijft alles zoals het was");
   assert.ok(!caddyfile(cfg([{ type: "hetzner", name: "h", token: "t" }]), ["192.0.2.7"])!.includes("acme-challenge"), "met DNS-sleutel niet nodig");
 });
+
+test("caddyfile: antwoordt de cloud op deze server niet, dan komt het antwoord van de andere", () => {
+  for (const dns of [[], [{ type: "hetzner", name: "h", token: "t" }]]) {
+    const met = caddyfile(cfg(dns), ["192.0.2.7", "192.0.2.9"])!;
+    assert.match(met, /trusted_proxies static 192\.0\.2\.7 192\.0\.2\.9/);
+    assert.match(met, /health_uri \/healthz\?klaar=1/);
+    assert.match(met, /not header X-Eigen-Door \*/, "geen lus als geen van beide werkt");
+    assert.match(met, /reverse_proxy https:\/\/192\.0\.2\.7:443 https:\/\/192\.0\.2\.9:443 \{/);
+    assert.match(met, /tls_server_name cloud\.mijn\.voorbeeld\.nl/);
+  }
+  assert.doesNotMatch(caddyfile(cfg())!, /handle_errors|trusted_proxies/, "met één server valt er niets door te sturen");
+});
