@@ -20,12 +20,13 @@ interface EventInput {
 }
 
 /**
- * Geheim adres van de agenda-feed. De eigenaar houdt ICAL_TOKEN (bestaande abonnementen blijven werken);
- * een extra gebruiker krijgt een eigen token dat daarvan is afgeleid (niets opgeslagen, dus niets te repliceren).
+ * Geheim adres van de agenda-feed. Gebruiker 1, de eerste eigenaar, houdt ICAL_TOKEN (bestaande abonnementen blijven werken);
+ * ieder ander krijgt een eigen token dat daarvan is afgeleid (niets opgeslagen, dus niets te repliceren). Hier staat bewust niet
+ * OWNER_ID: het adres hoort bij de mens en verhuist niet mee als de cloud een andere eigenaar krijgt (src/eigenaar).
  */
 export function icalTokenFor(userId: number): string | null {
   if (!config.icalToken) return null;
-  if (userId === OWNER_ID) return config.icalToken;
+  if (userId === 1) return config.icalToken;
   return crypto.createHmac("sha256", config.sessionSecret).update(`ical-user:${userId}:${config.icalToken}`).digest("hex").slice(0, 32);
 }
 

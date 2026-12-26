@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { privateIp, visitorKey } from "../net.js";
+import { OWNER_ID } from "../users.js";
 import { noteer } from "./logboek.js";
 
 /**
@@ -52,7 +53,7 @@ export function strafpunt(ip: string, punten = 1, poging?: string, now = Date.no
   if (b.punten < DREMPEL || b.tot > now) return;
   b.tot = now + Math.min(LANGSTE_MS, EERSTE_MS * 4 ** b.keer);
   Object.assign(b, { keer: b.keer + 1, punten: 0, sinds: now });
-  noteer(1, "geblokkeerd", { ip, detail: b.keer > 1 ? `${b.keer}e keer` : "" }, now);
+  noteer(OWNER_ID, "geblokkeerd", { ip, detail: b.keer > 1 ? `${b.keer}e keer` : "" }, now);
 }
 
 export const geblokkeerd = (ip: string, now = Date.now()) => (bezoekers.get(visitorKey(ip))?.tot ?? 0) > now;

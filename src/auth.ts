@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
-import { OWNER_ID, getUser, findLogin, hasExtraUsers, userByInvite, userRow, type User } from "./users.js";
+import { OWNER_ID, getUser, findLogin, hasExtraUsers, mailDomain, userByInvite, userRow, type User } from "./users.js";
 import { regels, SESSION_DAYS } from "./inlogregels.js";
 import { hasMfa, secondFactor, revokeAll } from "./security/account.js";
 import { runtime } from "./cluster/runtime.js";
@@ -186,6 +186,9 @@ const attempts = new Map<string, { n: number; until: number; expires: number }>(
 // Ook een rem per account, voor wie vanaf veel adressen tegelijk raadt. Waar al eens goed is ingelogd blijft inloggen dan kunnen.
 const ACCOUNT_FAILS = 50;
 const accountFails = new Map<number, { n: number; expires: number }>();
+// Een naam die niet bestaat telt net zo, anders verraadt het antwoord welke namen er wel zijn.
+const vreemdFails = new Map<string, { n: number; expires: number }>();
+const naamVan = (login: string) => login.toLowerCase().replace(`@${mailDomain()}`, "").slice(0, 320);
 const trusted = new Set<string>();
 /** Vanaf dit netwerk is al eens goed ingelogd bij deze gebruiker. */
 export const vertrouwd = (userId: number, visitor: string) => trusted.has(`${userId}:${visitor}`);
@@ -210,9 +213,9 @@ export function authRoutes(app: FastifyInstance) {
     // Zonder naam of adres: de eigenaar (zoals voorheen, met alleen een wachtwoord).
     const user = login ? findLogin(login) : getUser(OWNER_ID);
     if (user?.id === OWNER_ID && !getSetting("password_hash")) return reply.code(503).send({ error: "Nog geen wachtwoord ingesteld. Draai: npm run set-password" });
-    const failed = user && accountFails.get(user.id);
+    const failed = user ? accountFails.get(user.id) : vreemdFails.get(naamVan(login));
     const recent = failed && failed.expires > Date.now() ? failed : undefined;
-    if (recent && recent.n >= ACCOUNT_FAILS && !vertrouwd(user!.id, visitor)) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
+    if (recent && recent.n >= ACCOUNT_FAILS && !(user && vertrouwd(user.id, visitor))) return reply.code(429).send({ error: "Er is te vaak een verkeerd wachtwoord geprobeerd. Probeer het over een uur opnieuw, of log in met een passkey." });
     const ua = String(req.headers["user-agent"] ?? "");
     const fail = (error: string, extra: Record<string, unknown> = {}) => {
       // Alleen de vraag om de tweede code is nog geen mislukte poging.
@@ -222,7 +225,12 @@ export function authRoutes(app: FastifyInstance) {
       }
       const n = (a?.n ?? 0) + 1;
       if (attempts.size >= 5000) attempts.delete(attempts.keys().next().value!);
-      if (user) accountFails.set(user.id, { n: (recent?.n ?? 0) + 1, expires: recent?.expires ?? Date.now() + 3600e3 });
+      const telling = { n: (recent?.n ?? 0) + 1, expires: recent?.expires ?? Date.now() + 3600e3 };
+      if (user) accountFails.set(user.id, telling);
+      else {
+        if (vreemdFails.size >= 5000) vreemdFails.delete(vreemdFails.keys().next().value!);
+        vreemdFails.set(naamVan(login), telling);
+      }
       attempts.set(visitor, { n, until: n >= 5 ? Date.now() + 15 * 60e3 : 0, expires: Date.now() + 15 * 60e3 });
       return reply.code(401).send({ error, ...extra });
     };

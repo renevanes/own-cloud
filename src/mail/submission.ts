@@ -9,7 +9,6 @@ import { geblokkeerd, strafpunt } from "../security/blokkade.js";
 import { perBezoeker } from "../security/verbindingen.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { mailLogin } from "../security/appCredentials.js";
-import { isLid } from "../postvakken/toegang.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { extraAdressen } from "../domeinen/index.js";
 import { mailSettings, ownAddress, senderFor, signPrepared } from "./send.js";
@@ -69,6 +68,8 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
   if (!haveTls && !opts.insecureForTests) { console.log("📭 Versturen vanuit mailprogramma's staat uit: nog geen certificaat"); return null; }
   const read = () => ({ cert: fs.readFileSync(certFile!), key: fs.readFileSync(keyFile!) });
   const past = perBezoeker(15);
+  /** Klopt het app-wachtwoord van deze verbinding nog? Ingetrokken of overal uitgelogd geldt ook voor wie nog verbonden is. */
+  const magNog = new WeakMap<object, () => boolean>();
   const server = new SMTPServer({
     name: config.hostname,
     banner: "Eigen Cloud verzenden",
@@ -90,11 +91,12 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
       const found = mailLogin(auth.username ?? "", auth.password ?? "");
       if (!found) strafpunt(session.remoteAddress, 1, `mail|${auth.username}|${auth.password}`);
       if (!found) return setTimeout(() => cb(fail("Gebruik je mailadres en een app-wachtwoord met recht op mail", 535)), 500);
+      magNog.set(session, () => { const nu = mailLogin(auth.username ?? "", auth.password ?? ""); return nu?.id === found.id && nu.person === found.person; });
       cb(null, { user: `${found.id}:${found.person}` });
     },
     onMailFrom(address, session, cb) {
-      const [id, person] = who(session.user);
-      if (id !== person && !isLid(id, person)) return cb(fail("Je hebt geen toegang meer tot dit postvak", 535));
+      const [id] = who(session.user);
+      if (!magNog.get(session)?.()) return cb(fail("Je hebt geen toegang meer tot dit postvak", 535));
       if (!allowedSenders(id).has(address.address.toLowerCase())) return cb(fail("Gebruik je eigen adres als afzender", 553));
       cb();
     },

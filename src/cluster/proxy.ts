@@ -1,5 +1,8 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import crypto from "node:crypto";
+import net from "node:net";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Agent, request } from "undici";
+import { config } from "../config.js";
 
 const agents = new Map<string, Agent>();
 function agentFor(servername?: string) {
@@ -12,6 +15,26 @@ function agentFor(servername?: string) {
 const HOP = new Set(["connection", "keep-alive", "transfer-encoding", "upgrade", "proxy-connection", "te", "trailer", "host"]);
 
 /**
+ * Wie er echt aanklopt. De webserver ervoor ziet bij een doorgestuurd verzoek alleen de andere server, dus geven servers het adres van de
+ * bezoeker ondertekend mee. Zo tellen limieten en logboek voor de bezoeker, en kan niemand van buiten doen alsof zijn verzoek al is doorgestuurd.
+ */
+const BEZOEKER = "x-eigen-bezoeker";
+const teken = (ip: string) => crypto.createHmac("sha256", config.sessionSecret).update(`doorgestuurd:${ip}`).digest("base64url");
+export function doorgestuurdVoor(req: FastifyRequest): string | null {
+  const [ip, sig, rest] = String(req.headers[BEZOEKER] ?? "").split(" ");
+  if (!ip || !sig || rest !== undefined || !net.isIP(ip)) return null;
+  const a = Buffer.from(sig), b = Buffer.from(teken(ip));
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? ip : null;
+}
+/** Hoort vóór alles wat naar req.ip kijkt. */
+export function installBezoeker(app: FastifyInstance) {
+  app.addHook("onRequest", async (req) => {
+    const ip = doorgestuurdVoor(req);
+    if (ip) Object.defineProperty(req, "ip", { value: ip });
+  });
+}
+
+/**
  * Stuurt een API-verzoek door naar de leider. Gebeurt vóór het inlezen van de body, zodat ook uploads (multipart) werken.
  * In productie: https://<ip-van-leider> met TLS-servernaam cloud.<domein> (geldig certificaat via DNS-01).
  */
@@ -20,7 +43,8 @@ export async function proxyTo(target: string, servername: string | undefined, re
   for (const [k, v] of Object.entries(req.headers)) if (!HOP.has(k) && v !== undefined) headers[k] = Array.isArray(v) ? v.join(", ") : v;
   if (servername) headers.host = servername;
   headers["x-forwarded-for"] = req.ip;
-  headers["x-eigen-proxied"] = "1";
+  headers[BEZOEKER] = `${req.ip} ${teken(req.ip)}`;
+  headers["x-eigen-proxied"] = "1"; // voor servers met een versie die de regel hierboven nog niet kent
   reply.hijack();
   try {
     const r = await request(target.replace(/\/$/, "") + req.url, {
