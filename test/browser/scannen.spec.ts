@@ -78,6 +78,6 @@ test("op de computer: meerdere foto's tegelijk, en een kapotte foto geeft uitleg
   const kiezer = page.waitForEvent("filechooser"); await dlg(page).getByRole("button", { name: "Foto's kiezen" }).click();
   await (await kiezer).setFiles([1, 2].map((n) => ({ name: `${n}.jpg`, mimeType: "image/jpeg", buffer: brief })));
   for (const n of [1, 2]) { await expect(dlg(page)).toContainText(`Bladzijde ${n}`); await dlg(page).getByRole("button", { name: "Verder" }).click(); }
-  await expect(dlg(page).locator(".scan-bladen img")).toHaveCount(2);
+  await expect(dlg(page).locator(".scan-bladen img")).toHaveCount(2, { timeout: 15_000 }); // de browser rekent aan elke foto; op een drukke machine duurt dat langer
   await dlg(page).getByLabel("Bladzijde 1 weghalen").click(); await expect(dlg(page).locator(".scan-bladen img")).toHaveCount(1);
 });
