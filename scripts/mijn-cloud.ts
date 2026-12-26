@@ -46,7 +46,7 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
   const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
   const alles = Buffer.from(regels.join("\n") || "alles in orde");
   // Altijd evenveel blokken, zodat ook het aantal niets zegt over wat er aan de hand is.
-  for (let i = 0; i < 24; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
+  for (let i = 0; i < 60; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
 }
 let code = 0;
 try {
