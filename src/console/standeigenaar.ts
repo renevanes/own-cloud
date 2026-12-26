@@ -22,12 +22,14 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   }
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
-    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking");
+    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag");
     return [
       `nu ${tijd(nu)}, stand ${s?.lastSeq}, ronde ${s?.term}`,
       ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `${n.place} ${n.id}: ${n.status}${n.isLeader ? ", leidt" : ""}, versie ${s.update?.nodes?.[n.id]?.version ?? "?"}, contact ${n.lastContact ? `${Math.round((nu - n.lastContact) / 1000)} s geleden` : "nog niet"}, achter ${n.lag ?? "?"}`),
       ...(s?.stores ?? []).map((x: any) => `opslag ${x.name}: ${x.uploadedSeq == null ? "?" : s.lastSeq - x.uploadedSeq} achter`),
       // Percentages van de server die toen leidde; schijven zijn niet overal even groot.
+      // Waar de ruimte op de server die nu leidt heen gaat, in MB; geen namen van bestanden.
+      `ruimte: ${(o?.delen ?? []).map((d: any) => `${d.id} ${Math.round(d.bytes / 1e6)}`).join(", ")}; schijf ${JSON.stringify(o?.schijf ?? null)}`,
       `belasting nu: ${JSON.stringify(b?.nu ?? null)}`,
       ...(b?.dagen ?? []).slice(-7).map((d: any) => `dag ${d.dag}: schijf ${d.schijf ?? "?"}%, geheugen ${d.memMax}% op de piek, processor ${d.cpuMax}% op de piek`),
       ...(h?.checks ?? []).filter((c: any) => c.status === "fail" || c.status === "warn").map((c: any) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`),
