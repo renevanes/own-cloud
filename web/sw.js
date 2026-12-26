@@ -280,10 +280,6 @@ function vul(mail = {}) {
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
     }
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
-    if (c.files) {
-      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
-      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
-    }
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
     await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
@@ -294,6 +290,10 @@ function vul(mail = {}) {
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
       const r = await fetch(`${pad}/bekijk`, { cache: "no-store", credentials: "same-origin" }); if (r.status === 404) continue; if (!r.ok) return;
       await remember(new Request(new URL(pad, self.location.origin)), r, c);
+    }
+    if (c.files) {
+      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
+      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
     }
     for (const f of (await haal("/api/photos?limit=150") ?? []).slice(0, 60)) {
       const pad = `/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}`; if (!f.has_thumb || await cache.match(pad)) continue;
