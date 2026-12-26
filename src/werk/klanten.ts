@@ -18,6 +18,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { childByName, createFolder, getFile } from "../bestanden/store.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { registreerSoort, meld } from "../meldingen/index.js";
+import { inEenKeer } from "../momentopname.js";
 import { standVan } from "../stand.js";
 import { hier, meerZaken, openZaak, verhuisKlant, zaakVan, zaken, zetZaak } from "../omgevingen/zaken.js";
 import { getUser, listUsers } from "../users.js";
@@ -260,7 +261,7 @@ export function klantRoutes(app: FastifyInstance) {
   app.get("/api/klanten", async (req) => {
     const me = uid(req), rijen = alleKlanten(me), laatst = laatsteContact(me, rijen), open = openMinuten(me);
     const l = meerZaken(me), mijn = new Set(rijen.map((k) => k.id));
-    return { ...(l.length ? { bedrijven: l.map(({ id, naam, kleur }) => ({ id, naam, kleur })), bedrijf: openZaak(me)?.id ?? null } : {}), items: rijen.map((k) => ({ ...klantView(k), laatst: laatst.get(k.id) ?? null, openMinuten: open.get(k.id) ?? 0 })),
+    return { ...(l.length ? { bedrijven: l.map(({ id, naam, kleur }) => ({ id, naam, kleur })), bedrijf: openZaak(me)?.id ?? null } : {}), items: inEenKeer(() => rijen.map((k) => ({ ...klantView(k), laatst: laatst.get(k.id) ?? null, openMinuten: open.get(k.id) ?? 0 }))),
       projecten: (db.prepare("SELECT * FROM klant_projecten WHERE user_id = ? AND klaar IS NULL ORDER BY naam COLLATE NOCASE").all(me) as ProjectRij[]).filter((p) => mijn.has(p.klant_id)).map((p) => ({ id: p.id, klant: p.klant_id, naam: p.naam })) };
   });
   app.get("/api/klant-voorstellen", async (req) => ({ items: voorstellen(uid(req)) }));

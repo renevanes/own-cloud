@@ -1,1 +1,1 @@
-export { importRoutes, drainImports, runImport } from "./persistent.js";
+export { importRoutes, drainImports } from "./persistent.js";
