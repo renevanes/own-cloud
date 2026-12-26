@@ -9,6 +9,8 @@ const PER_PAGINA = 5;
 
 /** Fouten in de code van een scherm naar het foutlogboek van de app. Geen verbinding of een geweigerd wachtwoord is geen fout in de code. */
 export function vangSchermfouten() {
+  // Net uitgelogd terwijl er nog iets werd opgehaald: het inlogscherm staat er al, er valt niets te melden.
+  window.addEventListener("unhandledrejection", (ev) => { if (ev.reason?.status === 401) ev.preventDefault(); });
   const phone = window.EigenPhone;
   if (typeof phone?.fout !== "function") return;
   const gehad = new Set();

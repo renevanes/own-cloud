@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draait de Node-tests, vier bestanden tegelijk (de lange zes, want die wachten vooral) en de langste eerst, zodat er aan het eind niet één lange overblijft.
+// Draait de Node-tests, vier bestanden tegelijk (met zes verliest een server onder druk soms de leiding) en de langste eerst, zodat er aan het eind niet één lange overblijft.
 //   npm test                  alles
 //   npm test -- lang          alleen de lange (LANG hieronder); GitHub zet beide groepen naast elkaar
 //   npm test -- kort          al het andere; een nieuwe test hoort hier vanzelf bij
@@ -19,7 +19,7 @@ const kort = alle.filter((f) => !LANG.includes(f));
 const files = !keuze.length ? [...LANG, ...kort] : keuze.flatMap((k) => (k === "lang" ? LANG : k === "kort" ? kort : [k]));
 
 const mislukt = [], start = Date.now();
-const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: keuze.join() === "lang" ? 6 : 4, execArgv: ["--import", "tsx"] });
+const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", "tsx"] });
 stroom.on("test:fail", (t) => {
   if (t.todo !== undefined || t.skip !== undefined || t.details.error?.failureType === "subtestsFailed") return;
   mislukt.push(`${path.relative(".", t.file ?? "")}: ${t.name}\n    ${String(t.details.error?.cause?.message ?? t.details.error?.message ?? "").split("\n").slice(0, 6).join("\n    ")}`);

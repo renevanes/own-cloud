@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.185",
+    "date": "2026-12-26",
+    "changes": [
+      "Tik je bij het invullen van een formulier snel een ander veld aan, dan komt wat je typt altijd in dat veld",
+      "Ben je klaar met helpen bij Noodhulp, dan komt het oude scherm niet meer terug",
+      "Haal je je cloud terug uit de back-up, dan zijn ook de allerlaatste wijzigingen er altijd bij"
+    ]
+  },
+  {
     "version": "1.184",
     "date": "2026-12-26",
     "changes": [

@@ -9,7 +9,7 @@ function maak({ api, esc, me, section, melding }, delen) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "noodhulpDlg"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
-  let d = null, beurt = 0; // de controle kan even duren: is er intussen iets anders getekend, dan komt die er niet meer overheen
+  let d = null;
 
   const uitleg = () => `<details class="fold"><summary>Hoe werkt het?</summary>
     <p>Vraagt deze persoon om het beheer, dan krijg jij meteen een melding en een bericht in je postvak, en daarna nog een paar keer. Jij zegt ja of nee. Reageer je ${d.dagen.wacht} dagen niet, dan gaat het vanzelf open.</p>
@@ -57,13 +57,15 @@ function maak({ api, esc, me, section, melding }, delen) {
   const rij = (wat, naam, sub, icon) => `<li><button type="button" class="meer-row" data-doe="${wat}"><span class="tegel">${icoon(icon)}</span><span class="grow">${naam}<small>${sub}</small></span></button></li>`;
   const naar = (sec, naam, icon) => `<li><a class="meer-row" href="#instellingen/${sec}"><span class="tegel">${icoon(icon)}</span><span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`;
   const punt = (c) => `<li><span class="grow"><b>${esc(c.titel)}</b><small>${esc(c.uitleg)}</small></span>${c.doe ? `<button type="button" class="ghost" data-doe="${esc(c.doe)}">${esc(c.knop)}</button>` : ""}</li>`;
+  let beurt = 0;
   async function tekenBeheer(klaar = "") {
+    const mijn = ++beurt, oud = () => mijn !== beurt || d.wie?.stand !== "open"; // intussen gestopt of opnieuw geopend
     // Kosten, toegang en logboek gaan mee open; dat wist de app nog niet als het net gebeurde.
-    const ik = ++beurt; Object.assign(me(), { costs: true, logboek: true });
+    Object.assign(me(), { costs: true, logboek: true });
     const kop = `<h2>Noodhulp</h2><p>Je kunt helpen tot ${dag(d.wie.tot)}. ${esc(d.van)} ziet in het logboek wat je doet.</p>`;
     root.innerHTML = `${kop}<p class="muted">Bezig met controleren…</p><p class="error" role="alert"></p>`;
-    let b; try { b = await api("/api/noodhulp/beheer"); } catch (err) { if (ik !== beurt) return; root.querySelector(".muted").remove(); root.querySelector(".error").textContent = err.message; return; }
-    if (ik !== beurt) return;
+    let b; try { b = await api("/api/noodhulp/beheer"); } catch (err) { if (oud()) return; root.querySelector(".muted").remove(); root.querySelector(".error").textContent = err.message; return; }
+    if (oud()) return;
     root.innerHTML = `${kop}${klaar ? `<p class="form-msg ok" role="status">${esc(klaar)}</p>` : ""}
       ${b.mis.length ? `<ul class="feature-list">${b.mis.slice(0, 3).map(punt).join("")}</ul>` : "<p><b>Alles werkt goed.</b></p>"}
       ${b.mis.length > 3 ? `<details class="fold"><summary>Wat er nog meer aandacht vraagt</summary><ul class="feature-list">${b.mis.slice(3).map(punt).join("")}</ul></details>` : ""}
@@ -71,7 +73,7 @@ function maak({ api, esc, me, section, melding }, delen) {
       <p class="error" role="alert"></p><button type="button" class="ghost" data-stop>Ik ben klaar met helpen</button>`;
   }
 
-  const teken = () => { beurt++; return d.eigenaar ? tekenEigenaar() : tekenHelper(); };
+  const teken = () => (d.eigenaar ? tekenEigenaar() : tekenHelper());
   const post = (pad, body) => api(`/api/noodhulp/${pad}`, { method: "POST", ...(body ? { body } : {}) });
   root.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-kies], [data-ja], [data-stop], [data-doe]"); if (!b) return;

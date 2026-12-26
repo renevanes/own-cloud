@@ -227,6 +227,8 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
       db.prepare("UPDATE _repl_meta SET lease_until = 0, applying = 0 WHERE id = 1").run();
       db.prepare("DELETE FROM blob_queue").run();
       await keurDatabase(dest);
+      // Wie dit bestand verplaatst, neemt de -wal niet mee: alles moet in het bestand zelf staan.
+      if ((db.pragma("wal_checkpoint(TRUNCATE)") as { busy: number }[])[0].busy) throw new Error("Herstel: niet alle wijzigingen staan in het bestand");
       return { seq, term: lastSeqTerm(db).term, snapshot: snap.key, snapshotSeq: snap.seq, applied: valid.length, lastTs: valid.at(-1)?.ts ?? snap.ts };
     } finally {
       db.close();

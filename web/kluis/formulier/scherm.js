@@ -119,9 +119,8 @@ function maak(k) {
       if (v.soort !== "tekst") return []; const h = v.wat ? { wat: v.wat, wie: "" } : herken(v); if (!h) return []; const volg = [...new Set([mijn.wie, ...mensen().map((p) => p.id)])].map((id) => k.item(id)).filter(Boolean);
       return [...new Set(volg.map((p) => passend(v, h.wat, waarden(p, documentVan(p.id), vandaag())[h.wat])).filter(Boolean))].filter((w) => w !== v.waarde).slice(0, 4);
     }
-    let beurt = 0; // tik je een veld aan terwijl de bladzijde nog tekent, dan telt alleen de laatste keuze
     async function ga() {
-      const ik = ++beurt, v = lijst[mijn.nu]; if (v.blad !== blad) await teken_(v.blad); else vakken(); if (!hier() || ik !== beurt) return;
+      const v = lijst[mijn.nu]; if (v.blad !== blad) await teken_(v.blad); else vakken(); if (!hier() || v !== lijst[mijn.nu]) return; // tikte je intussen een ander veld aan, dan hoort wat je typt daar
       $("#opschrift").textContent = v.label; $("#telling").textContent = `${mijn.nu + 1} van ${lijst.length}`; $("#vorige").disabled = !mijn.nu; $("#volgende").disabled = mijn.nu === lijst.length - 1; const h = $("#houder");
       if (v.soort === "tekst") { h.innerHTML = v.lang ? `<textarea id="waarde" rows="2"></textarea>` : `<input id="waarde" autocomplete="off" enterkeyhint="next">`; const i = $("#waarde"); i.value = v.waarde; if (v.max) i.maxLength = v.max; i.oninput = () => { v.waarde = i.value; vakken(); }; i.onkeydown = (e) => { if (e.key === "Enter" && !v.lang) { e.preventDefault(); stap(1); } }; }
       else if (v.soort === "vink") { h.innerHTML = `<label class="vink"><input type="checkbox" id="waarde" ${v.waarde ? "checked" : ""}>Aankruisen</label>`; $("#waarde").onchange = () => { wissel(v); ga(); }; }
