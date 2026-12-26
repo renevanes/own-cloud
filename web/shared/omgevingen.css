@@ -1,0 +1,17 @@
+/* Omgevingen (features/omgevingen.js): de knop bovenin, de gekleurde rondjes en de vensters. */
+.omg-stip { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.omg-stip.alles { background: conic-gradient(#3f6f4a 0 33%, #2f6db3 0 66%, #8a5a00 0); }
+.omg-knop { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font-size: 13px; font-weight: 500; }
+.omg-knop[hidden] { display: none; }
+.omg-knop span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bovenbalk .omg-knop { flex: none; max-width: 118px; min-height: 34px; margin-right: 2px; padding: 0 11px; }
+.topbar .omg-knop { flex: none; max-width: 100%; min-height: 32px; margin: -8px 0; padding: 0 9px; font-size: 12px; }
+.omg-dlg .meer-row .omg-stip, .settings-sec[data-sec="omgevingen"] .meer-row .omg-stip { width: 14px; height: 14px; margin: 0 4px; }
+.omg-lijst { display: grid; gap: 12px; max-height: 50vh; overflow: auto; }
+.omg-dingen { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.omg-dingen legend { padding: 0; color: var(--muted); font-size: 13px; }
+.omg-dingen .check { min-height: 40px; }
+:is(.msg, .item, .file-row) .omg-stip { width: 8px; height: 8px; margin-right: 5px; vertical-align: 1px; }
+.omg-dlg a { color: var(--accent); }
+@media (min-width: 901px) and (max-height: 900px) { .topbar:has(.omg-knop:not([hidden])) .tabs button { min-height: 47px; padding: 3px 2px; gap: 1px; } }
+@media (max-width: 900px) { .topbar .omg-knop { display: none; } }

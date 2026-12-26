@@ -5,6 +5,7 @@ import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
+import { inOmgevingSql } from "../omgevingen/index.js";
 import { herhaalt } from "./herhaal.js";
 import { erbij } from "../delen/erbij.js";
 import { bewaarDagen } from "../prullenbak.js";
@@ -115,12 +116,13 @@ export function takenRoutes(app: FastifyInstance) {
    * voor = "mij" (staat op jouw naam) of "anderen" (wat jij uitdeelde of in jouw lijst op naam van een ander staat).
    * Wat je alleen mag bekijken, staat alleen in de lijst zelf: in de overzichten staat wat jij kunt doen.
    */
-  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number } }>("/api/taken", {
-    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, ...page }) },
+  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/taken", {
+    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, omgeving: integer(1), ...page }) },
   }, async (req) => {
     const q = req.query, where = [takenAccessSql("t", !q.lijst && q.voor !== "anderen"), "deleted_at IS NULL", q.klaar ? "done_at IS NOT NULL" : "done_at IS NULL"], params: unknown[] = [uid(req), uid(req)];
     if (q.lijst === "geen") where.push("list_id IS NULL");
     else if (q.lijst) { where.push("list_id = ?"); params.push(list(req, q.lijst).id); }
+    if (!q.lijst) where.push(inOmgevingSql(uid(req), q.omgeving, "takenlijst", "COALESCE(t.list_id, 0)", "t.user_id"));
     if (q.voor === "mij") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie = ?)"); params.push(uid(req)); }
     if (q.voor === "anderen") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie <> ? AND (k.door = ? OR t.user_id = ?))"); params.push(uid(req), uid(req), uid(req)); }
     if (q.van) { where.push("due >= ?"); params.push(q.van); }

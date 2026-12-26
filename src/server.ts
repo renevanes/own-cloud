@@ -154,7 +154,7 @@ import { betaallinkRoutes, betaalRonde } from "./geld/betaallink.js";
 import { jaarRoutes } from "./geld/jaar.js";
 import { drainInkoop, inkoopRoutes } from "./inkoop/index.js";
 import { websiteRoutes } from "./inkoop/websites.js";
-import { priveRoutes } from "./werk/prive.js";
+import { omgevingRoutes } from "./omgevingen/routes.js";
 import { urenSamenRoutes } from "./werk/samen.js";
 import { weekRonde, weekRoutes } from "./werk/week.js";
 import { boekhoudRoutes, drainBoekhouden } from "./boekhouden/index.js";
@@ -340,7 +340,7 @@ export async function buildApp() {
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
   await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s));
-  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => urenSamenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => oudRoutes(s)); await app.register(async (s) => betaallinkRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => priveRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
+  await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => urenSamenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => oudRoutes(s)); await app.register(async (s) => betaallinkRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => omgevingRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);

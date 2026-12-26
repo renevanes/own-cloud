@@ -10,7 +10,7 @@ const PER_POSTVAK = /^\/api\/mail\/(messages|folders|labels|bulk|rules|outbox)(?
  * anderen deelt. Hier staat welk postvak je bekijkt, en het scherm om ze te beheren. Zonder extra postvakken ziet Mail
  * er precies zo uit als altijd.
  */
-export function createPostvakken({ api, esc, me, section, reloadMail, gekozen }) {
+export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, omgevingen }) {
   const root = section("postvakken", "Postvakken"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "postvakDlg"; document.body.append(dialog);
   let data = null, keuze = "alle";
@@ -19,7 +19,9 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   const eigen = () => data?.own.id ?? me()?.id, vind = (id) => mijn().find((b) => b.id === id);
   const huidig = () => (!meer() ? eigen() : keuze === "alle" ? "alle" : keuze);
   /** Het ene postvak waar labels, regels en nieuwe mail over gaan; bij alles samen is dat je eigen postvak. */
-  const doel = () => (huidig() === "alle" ? eigen() : huidig());
+  const doel = () => (huidig() !== "alle" ? huidig() : hier().find((b) => b.id === eigen() || b.kind === "adres")?.id ?? eigen());
+  /** De postvakken in de open omgeving, je eigen postvak eerst. */
+  const hier = () => [...(data ? [data.own] : []), ...mijn()].filter((b) => omgevingen().hoort("postvak", b.id));
   const metPostvak = (path, id) => `${path}${path.includes("?") ? "&" : "?"}postvak=${id}`;
   const naam = (id) => (id === eigen() ? "Mijn postvak" : vind(id)?.name ?? "");
   const adres = () => data?.own.address ?? me()?.address ?? "";
@@ -40,19 +42,20 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
     teken();
   }
   function teken() {
+    if (!data) return;
     const kies = document.querySelector("#postvakKeuze"), nu = String(huidig());
-    const alles = [data.own, ...mijn()].reduce((n, b) => n + (b.unread ?? 0), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
-    kies.hidden = !meer();
-    kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + optie(eigen(), "Mijn postvak", data.own.unread) + mijn().map((b) => optie(b.id, b.name, b.unread)).join("") : "";
-    tekenBalk(nu, alles);
+    const vakken = hier(), alles = vakken.reduce((n, b) => n + (b.unread ?? 0), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
+    kies.hidden = !meer() || vakken.length < 2;
+    kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + vakken.map((b) => optie(b.id, naam(b.id), b.unread)).join("") : "";
+    tekenBalk(nu, alles, vakken);
     document.querySelector("#mailQ").placeholder = meer() && nu !== "alle" ? `Zoeken in ${naam(Number(nu)) === "Mijn postvak" ? "mijn postvak" : naam(Number(nu))}` : "Zoeken in mail";
   }
   /** Boven de berichten: op de telefoon de postvakken als knoppen, of het voorstel om mail van elders apart te zetten. */
-  function tekenBalk(nu, alles) {
+  function tekenBalk(nu, alles, vakken) {
     const balk = document.querySelector("#postvakBalk"), los = !meer() && samen().length > 0 && localStorage.getItem(LAAT_ZO) !== adressen();
     const knop = (id, label, n) => `<button type="button" data-postvak="${id}" data-geen-icoon aria-pressed="${String(id) === nu}"><span>${esc(label)}</span>${n ? `<b>${Number(n)}</b>` : ""}</button>`;
-    balk.hidden = !meer() && !los; balk.classList.toggle("voorstel", los);
-    const html = meer() ? knop("alle", "Alles", alles) + knop(eigen(), "Mijn postvak", data.own.unread) + mijn().map((b) => knop(b.id, b.name, b.unread)).join("")
+    balk.hidden = meer() ? vakken.length < 2 : !los; balk.classList.toggle("voorstel", los);
+    const html = meer() ? knop("alle", "Alles", alles) + vakken.map((b) => knop(b.id, naam(b.id), b.unread)).join("")
       : los ? `<span class="grow">${samen().length > 1 ? "Mail van elders staat tussen je eigen mail." : `Mail van ${esc(samen()[0].address)} staat tussen je eigen mail.`}</span><button type="button" class="ghost" data-apart>Apart zetten</button><button type="button" class="ghost icoonknop" data-zo title="Zo laten" aria-label="Zo laten">${icoon("sluit")}</button>` : "";
     if (balk.dataset.html === html) return; // niet onder je vinger vandaan opnieuw tekenen
     balk.innerHTML = balk.dataset.html = html;
@@ -168,9 +171,9 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen })
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
   /** Zit er behalve jij nog iemand in dit extra postvak? */
   const gedeeld = (id) => (vind(id)?.members.length ?? 0) > 1;
-  return { gedeeld, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
+  return { gedeeld, teken, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c) => createPostvakken({ ...c, gekozen: c.postvakGekozen }), instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createPostvakken({ ...c, gekozen: c.postvakGekozen, omgevingen: () => delen.omgevingen }), instellingen: (d, naam) => d.show(naam) };
