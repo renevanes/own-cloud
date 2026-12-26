@@ -129,7 +129,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     if ((m = /^\/upc\/server\/([0-9a-f-]{36})$/.exec(p))) {
       const s = upc.get(m[1]);
       if (!s) return [404, { error: { error_code: "SERVER_NOT_FOUND", error_message: "not found" } }];
-      if (c.method === "DELETE") { upc.delete(m[1]); return [204, null]; }
+      if (c.method === "DELETE") { if (url.searchParams.get("storages") === "1") for (const d of s.storage_devices.storage_device) schijven.delete(d.storage); upc.delete(m[1]); return [204, null]; }
       if (c.method === "PUT") Object.assign(s, c.body.server);
       return [200, { server: s }];
     }

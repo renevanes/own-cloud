@@ -35,9 +35,9 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   volloopt met oude versies waar je cloud zelf niet bij kan. Er komt eerst een verse volledige back-up en je hoofdcloud werkt door. Dit gaat
   alleen door als alle servers meedoen en je domein ook naar je hoofdcloud wijst. De oude schijf blijft bewaard (en kost geld) tot je
   **oude-schijf-weg** kiest. Komt de server niet op tijd bij, dan gaat de oude schijf er vanzelf weer in.
-- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status** en **bijwerken** zonder wachtwoord: GitHub geeft
-  elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Daarmee kan
-  alleen de stand gelezen en de nieuwste versie gezet worden. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
+- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status**, **bijwerken**, **reserve-herstarten**, **reserve-vervangen** en **reserve-schone-schijf** zonder wachtwoord: GitHub geeft
+  elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Meer dan dit
+  kan er niet mee, en je cloud kijkt zelf of het nodig en veilig is en houdt zich aan je keuze bij Onderhoud. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
