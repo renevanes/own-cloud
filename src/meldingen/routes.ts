@@ -8,7 +8,7 @@ import { checkZone } from "../taken/store.js";
 import { telefoonGezien } from "./bereik.js";
 import { blocked, meld, OPEN_SQL, type Rij } from "./index.js";
 import { bewaar, keuze, lees, STANDAARD, stilOp, stilVast, type Instellingen } from "./instellingen.js";
-import { toenSql } from "./rondes.js";
+import { herinneringen, herinneringFotos } from "../photos/herinneringen.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, type Keuze, type Soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -135,8 +135,7 @@ export function meldingRoutes(app: FastifyInstance) {
 
   /** Foto's van deze dag in eerdere jaren, voor de melding "Op deze dag". */
   app.get<{ Querystring: { dag: string } }>("/api/meldingen/toen", { schema: { querystring: object({ dag: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } }, ["dag"]) } }, async (req) => {
-    const me = uid(req), w = toenSql(req.query.dag, lees(me).tz);
-    return db.prepare(`SELECT id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb FROM photos WHERE user_id = ? AND deleted_at IS NULL AND ${w.sql} ORDER BY taken_at DESC LIMIT 200`).all(me, ...w.params);
+    return herinneringFotos(uid(req), herinneringen(uid(req), req.query.dag));
   });
 }
 

@@ -12,6 +12,7 @@ import { soort } from "./soorten.js";
 import { agendaWekkers, type Wekker } from "./wekkers.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { herinneringen } from "../photos/herinneringen.js";
 import { streek } from "../taal/index.js";
 import { kindStil } from "../gezin/kinderen.js";
 
@@ -64,16 +65,6 @@ export function dagOverzicht(userId: number, i: Instellingen, now: number, taal 
   };
 }
 
-/** Voorwaarde op photos: gemaakt op deze dag (JJJJ-MM-DD) in een eerder jaar. */
-export function toenSql(dag: string, tz: string): { sql: string; params: number[] } {
-  const [jaar, maand, d] = dag.split("-").map(Number), params: number[] = [];
-  for (let j = Math.max(1990, jaar - 40); j < jaar; j++) {
-    const wand = Date.UTC(j, maand - 1, d);
-    if (new Date(wand).getUTCDate() === d) params.push(wallToUtc(wand, tz), wallToUtc(wand + DAY, tz)); // 29 februari
-  }
-  return { sql: params.length ? `(${params.filter((_, n) => n % 2).map(() => "(taken_at >= ? AND taken_at < ?)").join(" OR ")})` : "0", params };
-}
-
 function dagRonde(now: number) {
   for (const id of actief()) {
     const i = lees(id), dag = new Date(wandDag(now, i.tz)).toISOString().slice(0, 10);
@@ -84,10 +75,8 @@ function dagRonde(now: number) {
     let sleutel = nodig("agenda.dag");
     if (sleutel) { const o = dagOverzicht(id, i, now); if (o) meld(id, "agenda.dag", { ...o, link: "vandaag", sleutel, vertaald: true }, now); }
     if ((sleutel = nodig("fotos.toen"))) {
-      const w = toenSql(dag, i.tz);
-      const r = db.prepare(`SELECT COUNT(*) AS n, MIN(taken_at) AS eerste FROM photos WHERE user_id = ? AND deleted_at IS NULL AND ${w.sql}`).get(id, ...w.params) as { n: number; eerste: number };
-      const jaren = Number(dag.slice(0, 4)) - new Date(utcToWall(r.eerste ?? now, i.tz)).getUTCFullYear();
-      if (r.n) meld(id, "fotos.toen", { titel: "Op deze dag", tekst: `${aantal(r.n, "foto", "foto's")} van ${r.n > 1 ? "tot " : ""}${jaren} jaar geleden`, link: `fotos/toen/${dag}`, sleutel }, now);
+      const jaren = herinneringen(id, dag), n = jaren.reduce((som, j) => som + j.aantal, 0);
+      if (n) meld(id, "fotos.toen", { titel: "Op deze dag", tekst: `${aantal(n, "foto", "foto's")} van ${n > 1 ? "tot " : ""}${jaren.at(-1)!.geleden} jaar geleden`, link: `fotos/toen/${dag}`, sleutel }, now);
     }
   }
 }

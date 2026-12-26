@@ -1,0 +1,4 @@
+De kaart (wereld.json, detail.json) is gemaakt met Natural Earth, publiek domein: https://www.naturalearthdata.com
+De plaatsen (plaatsen.txt) komen van GeoNames, https://www.geonames.org, onder CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/), via het npm-pakket all-the-cities. Wijkdelen en kleine plaatsen buiten Europa zijn weggelaten;
+Nederlandse namen komen uit Natural Earth. Opnieuw maken: scripts/kaart.mjs.

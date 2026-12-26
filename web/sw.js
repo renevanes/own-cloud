@@ -158,6 +158,11 @@ async function read(request, event) {
     return new Response(JSON.stringify({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }), { status: 503, headers: { "content-type": "application/json" } });
   }
 }
+/** De kaart bij je foto's: na de eerste keer staat hij op dit toestel, tot er een nieuwe versie van de app is. */
+async function kaart(request, event) {
+  const c = await caches.open(PUBLIC), al = await c.match(request); if (al) return al;
+  const r = await fetch(request); if (r.ok) event.waitUntil(c.put(request, r.clone()).catch(() => {})); return r;
+}
 function editable(method, path) {
   return /^(POST|PATCH|DELETE)$/.test(method) && /^\/api\/events(?:\/\d+)?$/.test(path) || /^(POST|PUT|DELETE)$/.test(method) && /^\/api\/contacts(?:\/[A-Za-z0-9_-]+)?$/.test(path) || /^(PUT|DELETE)$/.test(method) && /^\/api\/mail\/drafts\/[A-Za-z0-9_-]+$/.test(path);
 }
@@ -252,6 +257,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
+  else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true }) ?? Response.error()));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });

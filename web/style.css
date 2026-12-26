@@ -924,9 +924,6 @@ button.link { padding: 0; min-height: 0; text-decoration: underline; text-underl
 .photo-annotations .ghost:hover { background: #ffffff30; }
 .photo-annotations input { color: #fff; background: #ffffff14; border-color: #ffffff2e; }
 .photo-annotations pre, .feature-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.photo-map { display: block; width: 100%; height: auto; border: 1px solid #bac7cf; }
-.photo-map circle { cursor: pointer; }
-.photo-map circle:focus { stroke: #1b2e34; stroke-width: 3; }
 .settings-sec code { overflow-wrap: anywhere; }
 #offlineBanner { margin: 0; }
 
