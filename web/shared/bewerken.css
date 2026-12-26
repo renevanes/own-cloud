@@ -30,6 +30,10 @@
 .blad .num { text-align: right; } .blad .links { text-align: left; } .blad .midden { text-align: center; } .blad .vet { font-weight: 700; } .blad .schuin { font-style: italic; } .blad .breek { white-space: pre-wrap; }
 .blad .kies { box-shadow: inset 0 0 0 2px var(--accent); }
 .blad-tabs { display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); } .blad-tabs button { flex: none; min-height: 40px; padding: 4px 14px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; } .blad-tabs [aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
+.bewerk-balk [hidden], .bewerk:not(.bezig) .cel-balk [data-vorm] { display: none; } @media (max-width: 480px) { .bewerk-balk button { min-width: 36px; padding: 0 6px; } .bewerk-balk select { max-width: 108px; } }
+.bewerk-aantal { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .bewerk-aantal input, .bewerk-tabel input { width: 84px; }
+.bewerk-tabel { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; } .bewerk-tabel label { display: grid; gap: 4px; }
+.bezig .vel [data-a] img { cursor: pointer; }
 .bewerk-knoppen { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; } .bewerk-vraag { width: min(420px, 94vw); }
 .files-soort { flex-wrap: wrap; }
 

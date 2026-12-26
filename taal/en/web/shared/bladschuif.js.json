@@ -1,0 +1,21 @@
+{
+ "Doe dit in Excel of LibreOffice.": "Do this in Excel or LibreOffice.",
+ "Een formule telt over meer bladen tegelijk.": "A formula adds up several sheets at once.",
+ "Onderaan dit blad is geen plaats meer.": "There is no room left at the bottom of this sheet.",
+ "Rechts op dit blad is geen plaats meer.": "There is no room left on the right of this sheet.",
+ "Deze rij hoort bij de kop, het totaal of de laatste regel van een tabel.": "This row is the header, the total or the last line of a table.",
+ "Deze kolom hoort bij een tabel die we hier niet kunnen aanpassen.": "This column belongs to a table we can't change here.",
+ "{0}Off": "{0}Off",
+ "ClientData": "ClientData",
+ "Op dit blad staan formulierknoppen.": "This sheet has form controls.",
+ "Row": "Row",
+ "Column": "Column",
+ "Anchor": "Anchor",
+ "Op dit blad staat een gegevenstabel.": "This sheet has a data table.",
+ "Hier staat een formule die bij een groep cellen hoort.": "There is a formula here that belongs to a group of cells.",
+ "Op dit blad staat een draaitabel.": "This sheet has a pivot table.",
+ "Op dit blad staat iets wat we hier niet kunnen verschuiven.": "This sheet contains something we can't move here.",
+ "Op dit blad staat iets wat we hier niet kunnen lezen.": "This sheet contains something we can't read here.",
+ "Een draaitabel rekent met deze cellen.": "A pivot table uses these cells.",
+ "Een formule op dit blad kunnen we niet lezen.": "There is a formula on this sheet we can't read."
+}

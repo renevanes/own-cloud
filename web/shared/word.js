@@ -10,7 +10,7 @@ const WML = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", WTYP
 const MAX_BLOKKEN = 20_000, BEELD = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
 const alle = (el, naam) => (el ? [...el.getElementsByTagNameNS("*", naam)] : []), kind = (el, naam) => [...(el?.children ?? [])].find((c) => c.localName === naam) ?? null;
 /** Volgorde waarin Word deze onderdelen verwacht. */
-const P_ORDE = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr"], R_ORDE = ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u"];
+const P_ORDE = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr"], TC_ORDE = ["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"], R_ORDE = ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u"];
 const MARKEER = { yellow: "#ffff00", green: "#00ff00", cyan: "#00ffff", magenta: "#ff00ff", red: "#ff0000", blue: "#0000ff", lightGray: "#c0c0c0", darkGray: "#808080", darkYellow: "#808000", darkGreen: "#008000", darkCyan: "#008080", darkBlue: "#000080", darkRed: "#800000", darkMagenta: "#800080", black: "#000000" };
 
 export class Word {
@@ -48,7 +48,7 @@ export class Word {
     for (const n of alle(this.nummers, "num")) this.lijstSoort.set(this.val(n, "numId"), soort.get(this.val(kind(n, "abstractNumId"))) ?? []);
   }
   async leesBeelden() {
-    this.beelden = new Map();
+    this.beelden = new Map(); this.nieuwBeeld = new Map();
     for (const b of [...alle(this.doc, "blip"), ...alle(this.doc, "imagedata")]) {
       const id = b.getAttributeNS(OFFICE, "embed") ?? b.getAttributeNS(OFFICE, "id") ?? b.getAttribute("r:embed") ?? b.getAttribute("r:id"), pad = this.doel.get(id), type = BEELD[pad?.split(".").pop().toLowerCase()];
       if (type && !this.beelden.has(id)) try { const d = await this.zip.bytes(pad); if (d) this.beelden.set(id, URL.createObjectURL(new Blob([d], { type }))); } catch { /* te groot of kapot: dan een blokje */ }
@@ -59,7 +59,7 @@ export class Word {
   // ───────── Tonen ─────────
   /** Vult het vel. Alles wat in het bestand hoort, houdt zijn nummer in data-n, data-r en data-a. */
   teken(vel) {
-    this.vel = vel; this.blok = []; this.run = []; this.vast = []; this.cel = []; this.afdruk = new Map(); this.veld = 0;
+    this.vel = vel; this.blok = []; this.run = []; this.vast = []; this.cel = []; this.rij = []; this.afdruk = new Map(); this.veld = 0;
     vel.replaceChildren(...[...this.lijf.children].filter((c) => c.localName !== "sectPr").map((c) => this.tekenBlok(c)));
     if (this.blok.length > MAX_BLOKKEN) throw new Error("Dit document is te groot om hier te openen. Download het om het te openen.");
     for (const p of vel.querySelectorAll("p[data-n]")) this.afdruk.set(p.dataset.n, this.vinger(p));
@@ -145,15 +145,16 @@ export class Word {
   }
   tekenTabel(el, n) {
     const t = document.createElement("table"), b = document.createElement("tbody"); t.dataset.t = n; t.contentEditable = "false"; t.append(b);
-    for (const r of [...el.children].filter((c) => c.localName === "tr")) {
-      const tr = document.createElement("tr"); b.append(tr);
-      for (const c of [...r.children].filter((x) => x.localName === "tc")) {
-        const td = document.createElement("td"), pr = kind(c, "tcPr"), over = Number(this.val(kind(pr, "gridSpan")) ?? 1), kleur = this.val(kind(pr, "shd"), "fill"); td.dataset.c = this.cel.push(c) - 1; td.dataset.vak = "";
-        if (over > 1) td.colSpan = over; if (/^[0-9a-f]{6}$/i.test(kleur ?? "")) td.style.background = `#${kleur}`;
-        td.append(...[...c.children].filter((x) => x.localName !== "tcPr").map((x) => this.tekenBlok(x))); tr.append(td);
-      }
-    }
+    b.append(...[...el.children].filter((c) => c.localName === "tr").map((r) => this.tekenRij(r)));
     return t;
+  }
+  tekenRij(r) {
+    const tr = document.createElement("tr"); tr.dataset.rij = this.rij.push(r) - 1; tr.append(...[...r.children].filter((x) => x.localName === "tc").map((c) => this.tekenCel(c))); return tr;
+  }
+  tekenCel(c) {
+    const td = document.createElement("td"), pr = kind(c, "tcPr"), over = Number(this.val(kind(pr, "gridSpan")) ?? 1), kleur = this.val(kind(pr, "shd"), "fill"); td.dataset.c = this.cel.push(c) - 1; td.dataset.vak = "";
+    if (over > 1) td.colSpan = over; if (/^[0-9a-f]{6}$/i.test(kleur ?? "")) td.style.background = `#${kleur}`;
+    td.append(...[...c.children].filter((x) => x.localName !== "tcPr").map((x) => this.tekenBlok(x))); return td;
   }
 
   // ───────── Opslaan ─────────
@@ -166,14 +167,22 @@ export class Word {
     for (const [a, b] of [["bookmarkStart", "bookmarkEnd"], ["commentRangeStart", "commentRangeEnd"]]) { const A = alle(lijf, a), B = alle(lijf, b), ids = (x) => new Set(x.map((e) => this.val(e, "id"))), ia = ids(A), ib = ids(B); for (const e of A) if (!ib.has(this.val(e, "id"))) e.remove(); for (const e of B) if (!ia.has(this.val(e, "id"))) e.remove(); }
     await this.zip.zet(this.pad, doc);
     if (this.nieuwStijl) await this.zip.zet(this.stijlPad, this.nieuwStijl);
-    if (this.numAnders) { const pad = this.numPad ?? `${this.map}numbering.xml`; await this.zip.zet(pad, this.nieuwNum); if (!this.zip.gekoppeld && !this.numPad) await this.koppel(pad); }
+    if (this.numAnders) { const pad = this.numPad ?? `${this.map}numbering.xml`; await this.zip.zet(pad, this.nieuwNum); if (!this.numPad) await this.koppel(pad, "numbering", { deel: `${WTYPE}.numbering+xml` }); }
+    const inDoc = new Set(alle(lijf, "blip").map((b) => b.getAttributeNS(OFFICE, "embed")));
+    for (const [id, b] of this.nieuwBeeld) {
+      if (inDoc.has(id)) { await this.zip.zet(b.pad, b.bytes); await this.koppel(b.pad, "image", { id, eind: b.eind, soort: b.type }); }
+      else if (this.zip.heeft(b.pad)) { this.zip.weg(b.pad); alle(this.rels, "Relationship").find((r) => r.getAttribute("Id") === id)?.remove(); await this.zip.zet(this.relPad, this.rels); } // weer weggehaald
+    }
     return this.zip.blob(DOCX);
   }
-  /** Een nieuw onderdeel (de lijstnummering) bekend maken in het pakket. */
-  async koppel(pad) {
-    const t = await this.zip.xml("[Content_Types].xml"), o = t.createElementNS(`${PAKKET}/content-types`, "Override"); o.setAttribute("PartName", `/${pad}`); o.setAttribute("ContentType", `${WTYPE}.numbering+xml`); t.documentElement.append(o); await this.zip.zet("[Content_Types].xml", t);
-    const r = this.rels ?? new DOMParser().parseFromString(`<Relationships xmlns="${PAKKET}/relationships"/>`, "application/xml"), e = r.createElementNS(`${PAKKET}/relationships`, "Relationship"); let i = 1; while (alle(r, "Relationship").some((x) => x.getAttribute("Id") === `rId${i}`)) i++;
-    e.setAttribute("Id", `rId${i}`); e.setAttribute("Type", `${OFFICE}/numbering`); e.setAttribute("Target", "numbering.xml"); r.documentElement.append(e); await this.zip.zet(this.relPad, r); this.zip.gekoppeld = true;
+  /** Een nieuw onderdeel (de lijstnummering, een plaatje) bekend maken in het pakket. Een tweede keer doet niets. */
+  async koppel(pad, naam, { id, deel, eind, soort }) {
+    const t = await this.zip.xml("[Content_Types].xml"), er = deel ? alle(t, "Override").some((x) => x.getAttribute("PartName") === `/${pad}`) : alle(t, "Default").some((x) => x.getAttribute("Extension")?.toLowerCase() === eind);
+    if (!er) { const o = t.createElementNS(`${PAKKET}/content-types`, deel ? "Override" : "Default"); if (deel) o.setAttribute("PartName", `/${pad}`); else o.setAttribute("Extension", eind); o.setAttribute("ContentType", deel ?? soort); if (deel) t.documentElement.append(o); else t.documentElement.prepend(o); await this.zip.zet("[Content_Types].xml", t); }
+    this.rels ??= new DOMParser().parseFromString(`<Relationships xmlns="${PAKKET}/relationships"/>`, "application/xml"); const r = this.rels, doel = pad.slice(this.map.length);
+    if (alle(r, "Relationship").some((x) => x.getAttribute("Target") === doel)) return;
+    if (!id) { let i = 1; while (alle(r, "Relationship").some((x) => x.getAttribute("Id") === `rId${i}`)) i++; id = `rId${i}`; }
+    const e = r.createElementNS(`${PAKKET}/relationships`, "Relationship"); e.setAttribute("Id", id); e.setAttribute("Type", `${OFFICE}/${naam}`); e.setAttribute("Target", doel); r.documentElement.append(e); await this.zip.zet(this.relPad, r);
   }
   lees(vak, doc, gebruikt) {
     const uit = []; let los = [], vorige = null;
@@ -191,13 +200,39 @@ export class Word {
     loop(vak); klaar(); return uit;
   }
   tabel(t, doc, gebruikt) {
+    if (t.dataset.raster) return this.tabelVorm(t, doc, gebruikt);
     const el = this.blok[t.dataset.t], nieuw = doc.importNode(el, true), oud = [...el.children].filter((c) => c.localName === "tr"), rijen = [...nieuw.children].filter((c) => c.localName === "tr");
     for (const td of t.querySelectorAll("td[data-c]")) {
       if (td.closest("table") !== t || this.binnen(td) === this.afdruk.get("c" + td.dataset.c)) continue;
-      const bron = this.cel[td.dataset.c], r = oud.indexOf(bron.parentNode), c = [...oud[r].children].indexOf(bron), doel = rijen[r].children[c], pr = kind(doel, "tcPr"), in_ = this.lees(td, doc, gebruikt);
-      if (in_.at(-1)?.localName !== "p") in_.push(this.maak("p", {}, doc));
-      doel.replaceChildren(...(pr ? [pr] : []), ...in_);
+      const bron = this.cel[td.dataset.c], r = oud.indexOf(bron.parentNode), c = [...oud[r].children].indexOf(bron), doel = rijen[r].children[c];
+      this.vulCel(td, doel, doc, gebruikt);
     }
+    return nieuw;
+  }
+  vulCel(td, doel, doc, gebruikt) {
+    const pr = kind(doel, "tcPr"), in_ = this.lees(td, doc, gebruikt); if (in_.at(-1)?.localName !== "p") in_.push(this.maak("p", {}, doc));
+    doel.replaceChildren(...(pr ? [pr] : []), ...in_);
+  }
+  /** Een tabel met rijen of kolommen erbij of eraf (wordvorm.js): opnieuw opgebouwd uit de rijen en cellen die er nu staan. */
+  tabelVorm(t, doc, gebruikt) {
+    const el = this.blok[t.dataset.t], nieuw = doc.importNode(el, false), breed = t.dataset.raster.split(",").map(Number), grid = this.maak("tblGrid", {}, doc), rijen = [];
+    grid.append(...breed.map((w) => this.maak("gridCol", { w }, doc)));
+    for (const tr of t.rows) {
+      const bron = this.rij[tr.dataset.rij], rij = doc.importNode(bron, false), kids = [...bron.children], een = kids.findIndex((c) => c.localName === "tc"); let at = 0;
+      const cellen = [...tr.cells].map((td) => {
+        const c = doc.importNode(this.cel[td.dataset.c], true), span = td.colSpan; let pr = kind(c, "tcPr"); if (!pr) c.prepend((pr = this.maak("tcPr", {}, doc)));
+        if (this.binnen(td) !== this.afdruk.get("c" + td.dataset.c)) this.vulCel(td, c, doc, gebruikt);
+        this.plaats(pr, this.maak("tcW", { w: breed.slice(at, at + span).reduce((a, b) => a + b, 0), type: "dxa" }, doc), TC_ORDE);
+        if (span > 1) this.plaats(pr, this.maak("gridSpan", { val: span }, doc), TC_ORDE); else kind(pr, "gridSpan")?.remove();
+        c.van = at; at += span; return c;
+      });
+      rij.append(...kids.slice(0, een).map((x) => doc.importNode(x, true)), ...cellen, ...kids.slice(een).filter((c) => c.localName !== "tc").map((x) => doc.importNode(x, true)));
+      // Cellen die over meer rijen lopen: is de bovenste weg, dan begint het samenvoegen een rij lager.
+      const boven = rijen.at(-1); for (const c of cellen) { const v = kind(kind(c, "tcPr"), "vMerge"); if (v && this.val(v) !== "restart" && !boven?.some((b) => b.van === c.van && kind(kind(b, "tcPr"), "vMerge"))) this.plaats(kind(c, "tcPr"), this.maak("vMerge", { val: "restart" }, doc), TC_ORDE); }
+      rijen.push(cellen); nieuw.append(rij);
+    }
+    const eerste = kind(nieuw, "tr"); for (const c of el.children) if (!["tr", "tblGrid"].includes(c.localName)) nieuw.insertBefore(doc.importNode(c, true), eerste);
+    const pr = kind(nieuw, "tblPr"); if (pr) pr.after(grid); else nieuw.prepend(grid);
     return nieuw;
   }
   alinea(p, doc, gebruikt, vorige) {
@@ -284,15 +319,15 @@ export class Word {
   }
 }
 
-/** Een leeg Word-document. */
-export async function leegWord() {
+/** Een leeg Word-document, of een met inhoud (de xml van de alinea's, zie sjabloonword.js). */
+export async function leegWord(inhoud = "<w:p/>") {
   const N = `xmlns:w="${WML}"`, z = new Zip();
   const kop = (n, sz) => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="${n - 1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${sz}"/></w:rPr></w:style>`;
   const delen = {
     "[Content_Types].xml": `<Types xmlns="${PAKKET}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${WTYPE}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WTYPE}.styles+xml"/></Types>`,
     "_rels/.rels": `<Relationships xmlns="${PAKKET}/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/_rels/document.xml.rels": `<Relationships xmlns="${PAKKET}/relationships"><Relationship Id="rId1" Type="${OFFICE}/styles" Target="styles.xml"/></Relationships>`,
-    "word/document.xml": `<w:document ${N}><w:body><w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    "word/document.xml": `<w:document ${N}><w:body>${inhoud}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`,
     "word/styles.xml": `<w:styles ${N}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${kop(1, 36)}${kop(2, 30)}${kop(3, 26)}</w:styles>`,
   };
   for (const [n, t] of Object.entries(delen)) await z.zet(n, KOP + t);
