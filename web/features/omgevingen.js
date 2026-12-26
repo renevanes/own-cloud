@@ -11,11 +11,12 @@ import { KLEUREN } from "./gezin.js";
 
 const SOORT = { prive: "Privé", bedrijf: "Eigen bedrijf", samenwerking: "Samenwerking" };
 const UITLEG = { prive: "Voor jezelf, je gezin of je vrienden.", bedrijf: "Je eigen zaak, met klanten en facturen.", samenwerking: "Samen met anderen, zonder eigen facturen." };
-const DING = { postvak: ["Mail", "mail"], agenda: ["Agenda's", "agenda"], takenlijst: ["Takenlijsten", "taken"], groep: ["Groepen", "personen"] };
-const NIEUW = { agenda: "Nieuwe agenda", takenlijst: "Nieuwe lijst" };
+const DING = { postvak: "Mail", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen", adresboek: "Adresboeken", album: "Albums", telefoonmap: "Foto's van je telefoon", groep: "Groepen" };
+const ZELF = { "takenlijst:0": "Mijn taken", "adresboek:0": "Mijn contacten" };
+const NIEUW = { agenda: "Nieuwe agenda", takenlijst: "Nieuwe lijst", adresboek: "Nieuw adresboek" };
 const DAGEN = [[1, "ma"], [2, "di"], [3, "wo"], [4, "do"], [5, "vr"], [6, "za"], [0, "zo"]];
 /** Deze lijsten kan de server per omgeving geven. */
-const PER_OMGEVING = /^\/api\/taken(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
+const PER_OMGEVING = /^\/api\/(taken|notities|albums|photos(\/(map|summary|herinneringen(\/fotos)?))?|bestanden(\/gedeeld)?)(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
 
 function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijst }, delen) {
   const root = section("omgevingen", "Omgevingen"), dialog = document.createElement("dialog"); dialog.className = "dlg omg-dlg"; document.body.append(dialog);
@@ -25,14 +26,19 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const lijst = () => data.lijst, meer = () => lijst().length > 1, vind = (id) => lijst().find((o) => o.id === Number(id));
   /** De omgeving die open staat; null = Alles. */
   const open = () => (meer() ? vind(keuze) ?? null : null);
-  const ding = (soort, id) => data.dingen[soort]?.find((d) => d.id === Number(id ?? 0));
+  const ding = (soort, id) => data.dingen[soort]?.find((d) => String(d.id) === String(id ?? 0));
   const van = (soort, id) => vind(ding(soort, id)?.omgeving) ?? lijst()[0];
   const hoort = (soort, id) => !open() || van(soort, id) === open();
   const rondje = (o) => `<i class="omg-stip" style="background:${esc(o.kleur)}"></i>`;
   const stip = (soort, id) => { if (!meer() || open()) return ""; const o = van(soort, id); return `<i class="omg-stip" style="background:${esc(o.kleur)}" title="${esc(o.naam)}"></i>`; };
 
+  /** Hetzelfde voor losse dingen, zoals een foto: de server geeft `omgeving` erbij. */
+  const stipVan = (id) => { const o = meer() && !open() && vind(id); return o ? `<i class="omg-stip" style="background:${esc(o.kleur)}" title="${esc(o.naam)}"></i>` : ""; };
+  /** Regel voor het menu van een map, een album of iets anders wat je in een andere omgeving kunt zetten. */
+  const regel = (soort, id, nu) => (meer() ? `<li><button type="button" class="meer-row" data-act="omgeving">${icoon("wissel")}<span class="grow">${esc(`Omgeving: ${(nu ? vind(nu) : van(soort, id))?.naam ?? ""}`)}</span></button></li>` : "");
+
   function pad(path, method = "GET") {
-    const o = open(); if (!o || method !== "GET" || /[?&](omgeving|lijst)=/.test(path)) return path;
+    const o = open(); if (!o || method !== "GET" || /[?&](omgeving|lijst|map|album)=/.test(path)) return path;
     const erbij = (p) => `${p}${p.includes("?") ? "&" : "?"}omgeving=${o.id}`;
     if (MAIL.test(path)) return !delen.postvakken.meer() || /[?&]postvak=alle(&|$)/.test(path) ? erbij(path) : path;
     return PER_OMGEVING.test(path) ? erbij(path) : path;
@@ -48,6 +54,8 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
 
   // ───────── De knop bovenin ─────────
   function teken() {
+    // De server leest dit als er iets nieuws komt dat geen eigen plek heeft: een bestand, een notitie of een foto.
+    document.cookie = `omgeving=${open()?.id ?? ""}; path=/; SameSite=Lax; max-age=${open() ? 31536000 : 0}`;
     const o = open(), html = o ? `${rondje(o)}<span>${esc(o.naam)}</span>` : `<i class="omg-stip alles"></i><span>Alles</span>`;
     for (const k of knoppen) { k.hidden = !meer(); if (k.dataset.html !== html) k.innerHTML = k.dataset.html = html; }
   }
@@ -75,19 +83,22 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const stuur = async (method, pad, body) => neem(await api(`/api/omgevingen${pad}`, { method, body }));
 
   /** Eén ding in een andere omgeving zetten, vanuit zijn eigen scherm. */
-  function kiesVoor(soort, id, naam, klaar = () => dialog.close()) {
-    venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(van(soort, id)?.id, false)}<p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [Number(id)] }); klaar(); }); };
+  function kiesVoor(soort, id, naam, nu, klaar = () => dialog.close()) {
+    venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(nu ?? van(soort, id)?.id, false)}${soort === "album" ? `<p class="muted">Je eigen foto's uit dit album gaan mee.</p>` : ""}<p class="error" role="alert"></p>`);
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [Number(id)] }); await klaar(); }); };
   }
 
+  /** Net gemaakt met een omgeving open: daar hoort het dan. */
+  const zetHier = async (soort, id) => { if (open()) { data = await api(`/api/omgevingen/${open().id}/dingen`, { method: "PUT", body: { soort, ids: [id] } }); teken(); } };
+
   // ───────── Instellingen ─────────
-  const naamVan = (soort, d) => (soort === "postvak" && d.id === me().id ? "Mijn postvak" : soort === "takenlijst" && !d.id ? "Mijn taken" : d.naam);
+  const naamVan = (soort, d) => (soort === "postvak" && d.id === me().id ? "Mijn postvak" : ZELF[`${soort}:${d.id}`] ?? d.naam);
   const inhoud = (o) => Object.keys(DING).flatMap((s) => (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).map((d) => naamVan(s, d)));
   function render() {
     root.innerHTML = `<h2>Omgevingen</h2>${lijst().length ? `<p class="muted">Wissel met de knop bovenin. Alleen jij ziet deze indeling.</p>
       <ul class="meer-group">${lijst().map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-open="${o.id}">${rondje(o)}<span class="grow">${esc(o.naam)}<small>${esc(inhoud(o).slice(0, 4).join(", ") || SOORT[o.soort])}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
       <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button></div>`
-      : `<p>Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's en taken krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.</p>
+      : `<p>Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.</p>
       <div class="row-actions"><button type="button" class="primary" data-begin>Beginnen met Privé en Werk</button><button type="button" class="ghost" data-nieuw>Zelf kiezen</button></div>`}`;
   }
   root.onclick = (e) => {
@@ -116,13 +127,13 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   }
   /** Aanvinken wat erbij hoort. Wat je weghaalt, gaat naar je eerste omgeving. */
   function dingen(o) {
-    const eerst = lijst().find((x) => x !== o), blok = (s) => { const rijen = data.dingen[s] ?? []; return rijen.length ? `<fieldset class="omg-dingen"><legend>${DING[s][0]}</legend>${rijen.map((d) => `<label class="check"><input type="checkbox" data-soort="${s}" value="${d.id}" ${d.omgeving === o.id ? "checked" : ""}><span class="grow">${esc(naamVan(s, d))}</span>${d.omgeving === o.id ? "" : `<small class="muted">${esc(vind(d.omgeving)?.naam ?? "")}</small>`}</label>`).join("")}</fieldset>` : ""; };
+    const eerst = lijst().find((x) => x !== o), blok = (s) => { const rijen = data.dingen[s] ?? []; return rijen.length ? `<fieldset class="omg-dingen"><legend>${DING[s]}</legend>${rijen.map((d) => `<label class="check"><input type="checkbox" data-soort="${s}" value="${esc(d.id)}" ${d.omgeving === o.id ? "checked" : ""}><span class="grow">${esc(naamVan(s, d))}</span>${d.omgeving === o.id ? "" : `<small class="muted">${esc(vind(d.omgeving)?.naam ?? "")}</small>`}</label>`).join("")}</fieldset>` : ""; };
     venster(`${kop(`Wat hoort bij ${o.naam}?`)}<form><div class="omg-lijst">${Object.keys(DING).map(blok).join("")}</div>${eerst ? `<p class="muted">Haal je een vinkje weg, dan gaat het naar ${esc(eerst.naam)}.</p>` : ""}<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     if (!eerst) for (const v of dialog.querySelectorAll("[data-soort]")) v.disabled = true;
     $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => {
       let d = null; const anders = [...dialog.querySelectorAll("[data-soort]")].filter((v) => v.checked !== (ding(v.dataset.soort, v.value).omgeving === o.id));
       for (const soort of Object.keys(DING)) for (const aan of [true, false]) {
-        const ids = anders.filter((v) => v.dataset.soort === soort && v.checked === aan).map((v) => Number(v.value));
+        const ids = anders.filter((v) => v.dataset.soort === soort && v.checked === aan).map((v) => (soort === "telefoonmap" ? v.value : Number(v.value)));
         if (ids.length) d = await api(`/api/omgevingen/${aan ? o.id : eerst.id}/dingen`, { method: "PUT", body: { soort, ids } });
       }
       if (d) await neem(d); dialog.close();
@@ -145,7 +156,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => { const naar = Number(e.target.elements.naar.value); await stuur("DELETE", `/${o.id}`, { naar }); dialog.close(); }); };
   }
 
-  return { laad, teken, zet, open, meer, hoort, van, stip, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
+  return { sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, zetHier, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

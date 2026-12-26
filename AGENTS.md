@@ -51,8 +51,8 @@ verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels
 
 Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er niet omheen:
 
-- **De openbare site** (`site/`, uitleg in `site/LEESMIJ.md`): beschrijft waar Eigen Cloud heen gaat (keuze van Rene, 26-12-2026),
-  zonder kanttekeningen in de tekst. Wat je nog niet kunt kopen of gebruiken staat er als iets wat komt, nooit als iets wat er al is.
+- **De openbare site** (`site/`, uitleg in `site/LEESMIJ.md`): beschrijft Eigen Cloud zoals het is als alles er staat (keuze van Rene,
+  26-12-2026), in de tegenwoordige tijd en zonder kanttekeningen. Alleen bij de knop voor een pakket staat dat bestellen nog niet open is.
 - **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
 - **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in

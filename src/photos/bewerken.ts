@@ -13,6 +13,7 @@ import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from 
 import { zwaarRonde } from "../druk.js";
 import { sendFileRange } from "./routes.js";
 import { addPhotoFromFile } from "./store.js";
+import { plekVan, zetPlek } from "../omgevingen/index.js";
 
 export const FOTO_FEATURE = "fotos-bewerken-v1";
 export const fotoBlocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FOTO_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
@@ -70,6 +71,7 @@ export function bewerkRoutes(app: FastifyInstance) {
     const { id, duplicate } = await addPhotoFromFile(klaar.file, { filename: `${path.parse(p.filename).name}-bewerkt.jpg`, takenAt: oud.taken_at }, { userId: uid(req) });
     if (duplicate) db.prepare("UPDATE photos SET deleted_at=NULL WHERE id=? AND user_id=?").run(id, uid(req)); // dezelfde bewerking lag nog in de prullenbak
     else db.prepare("UPDATE photos SET lat=?, lon=?, camera=?, description=? WHERE id=?").run(oud.lat, oud.lon, oud.camera, oud.description, id);
+    const plek = duplicate ? undefined : plekVan(uid(req), "foto", p.id); if (plek && !plek.vast) zetPlek(uid(req), "foto", id, plek.id);
     return { id };
   });
 

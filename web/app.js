@@ -739,7 +739,7 @@ function haalFotos(last, limit = 150) {
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
   return api("/api/photos?" + p);
 }
-const tekenFotos = () => tekenRaster($("#photoGrid"), ph.items, { esc, leeg: ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." });
+const tekenFotos = () => tekenRaster($("#photoGrid"), ph.items, { esc, stip: features.omgevingen.stipVan, leeg: ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." });
 
 async function loadPhotos(reset = false) {
   if (!reset && (ph.loading || ph.done)) return;

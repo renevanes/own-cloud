@@ -13,6 +13,7 @@ import { geldt, registreerInstelling } from "../beleid/index.js";
 import { visitorKey } from "../net.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
+import { opLinkpagina } from "../huisstijl/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 
@@ -56,7 +57,7 @@ export const size = (n: number) => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.
 const CSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 export const zegIn = (reply: FastifyReply) => { const taal = taalVan(reply.request); return (s: string) => vertaalBericht(taal, s, { los: true }); };
 /** Gewone html met een eigen, strenge regel. Zonder scripts, behalve als de pagina er zelf één van ons noemt. */
-export const html = (reply: FastifyReply, title: string, body: string, soort = "", script = "") => reply.type("text/html; charset=utf-8").header("Content-Security-Policy", script ? `${CSP}; script-src 'self'; connect-src 'self'` : CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/deel.css">${script ? `<script src="${script}" type="module"></script>` : ""}</head><body><main${soort ? ` class="${soort}"` : ""}><img class="logo" src="/icon.svg" alt="" width="48" height="48">${body}</main></body></html>`);
+export const html = (reply: FastifyReply, title: string, body: string, soort = "", script = "") => { const huis = opLinkpagina(reply.request); return reply.type("text/html; charset=utf-8").header("Content-Security-Policy", script ? `${CSP}; script-src 'self'; connect-src 'self'` : CSP).send(`<!doctype html><html lang="${taalVan(reply.request)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="${huis.logo ?? "/icon.svg"}"><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/huisstijl.css"><link rel="stylesheet" href="/deel.css">${script ? `<script src="${script}" type="module"></script>` : ""}</head><body><main${soort ? ` class="${soort}"` : ""}>${huis.naam ? `<p class="huis"><img class="logo" src="${huis.logo}" alt="" width="48" height="48"><span><b>${esc(huis.naam)}</b>${zegIn(reply)("Werkt op Eigen Cloud")}</span></p>` : `<img class="logo" src="${huis.logo ?? "/icon.svg"}" alt="" width="48" height="48">`}${body}</main></body></html>`); };
 
 /** Formulieren, foutpagina's en niets bewaren in de browser: voor elke groep pagina's achter een link. */
 export function linkPaginas(app: FastifyInstance) {

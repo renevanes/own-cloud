@@ -12,7 +12,6 @@
  "In welke omgeving hoort dit?": "Which space does this belong to?",
  "Wissel met de knop bovenin. Alleen jij ziet deze indeling.": "Switch with the button at the top. Only you see this arrangement.",
  "Nieuwe omgeving": "New space",
- "Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's en taken krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.": "Keep work and private apart, with one login. Your mail, calendars and tasks each get their place, and with one tap you see only your work, only private or everything.",
  "Beginnen met Privé en Werk": "Start with Private and Work",
  "Wat hoort erbij": "What belongs here",
  "Van {0} tot {1}": "From {0} to {1}",
@@ -24,5 +23,8 @@
  "De rest krijg je in één bericht als het weer mag.": "You get the rest in one message when it is allowed again.",
  "Op deze dagen": "On these days",
  "Er gaat niets verloren. Alles wat hier stond, komt in een andere omgeving.": "Nothing is lost. Everything that was here moves to another space.",
- "Waar moet het heen": "Where should it go"
+ "Waar moet het heen": "Where should it go",
+ "omgeving={0}; path=/; SameSite=Lax; max-age={1}": "omgeving={0}; path=/; SameSite=Lax; max-age={1}",
+ "Je eigen foto's uit dit album gaan mee.": "Your own photos in this album move along.",
+ "Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.": "Keep work and private apart, with one login. Your mail, calendars, tasks, files and photos each get their place, and with one tap you see only your work, only private or everything."
 }

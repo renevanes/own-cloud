@@ -5,7 +5,7 @@ import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { notitieAccessSql, resourceAccess, stopDelen, takenAccessSql, withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
-import { inOmgevingSql } from "../omgevingen/index.js";
+import { inOmgevingSql, metOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
 import { herhaalt } from "./herhaal.js";
 import { erbij } from "../delen/erbij.js";
 import { bewaarDagen } from "../prullenbak.js";
@@ -117,7 +117,7 @@ export function takenRoutes(app: FastifyInstance) {
    * Wat je alleen mag bekijken, staat alleen in de lijst zelf: in de overzichten staat wat jij kunt doen.
    */
   app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/taken", {
-    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, omgeving: integer(1), ...page }) },
+    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, omgeving: integer(0), ...page }) },
   }, async (req) => {
     const q = req.query, where = [takenAccessSql("t", !q.lijst && q.voor !== "anderen"), "deleted_at IS NULL", q.klaar ? "done_at IS NOT NULL" : "done_at IS NULL"], params: unknown[] = [uid(req), uid(req)];
     if (q.lijst === "geen") where.push("list_id IS NULL");
@@ -201,23 +201,24 @@ export function notitieRoutes(app: FastifyInstance) {
   /** Van wie de notitie is (null = van jou), of je hem deelt, en wat je ermee mag. Bovenaan zetten is alleen van de eigenaar. */
   const delen = (req: FastifyRequest, n: NoteRow) => {
     const [d] = withSharing("note", [{ id: n.id, ownerId: n.user_id }], uid(req)), eigen = n.user_id === uid(req);
-    return { ...short(n), vast: eigen && !!n.pinned, eigenaar: d.ownerName, gedeeld: d.shared, schrijven: eigen || resourceAccess("note", n.id, uid(req), true), deling: d.shareId, herhaal: herhaalt(n.id) };
+    return { ...short(n), vast: eigen && !!n.pinned, eigenaar: d.ownerName, gedeeld: d.shared, schrijven: eigen || resourceAccess("note", n.id, uid(req), true), omgeving: plekVan(uid(req), "notitie", n.id, n.user_id)?.id, deling: d.shareId, herhaal: herhaalt(n.id) };
   };
   /** Zonder de tekst zelf: antwoorden op wijzigingen worden bewaard om dubbel werk te voorkomen. */
   const short = (n: NoteRow) => ({ id: n.id, titel: n.title, vast: !!n.pinned, gewijzigd: n.updated, weg: n.deleted_at });
 
-  app.get<{ Querystring: { q?: string; prullenbak?: string; vanaf?: number; aantal?: number } }>("/api/notities", {
-    schema: { querystring: object({ q: string(200), prullenbak: string(5), ...page }) },
+  app.get<{ Querystring: { q?: string; prullenbak?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/notities", {
+    schema: { querystring: object({ q: string(200), prullenbak: string(5), omgeving: integer(0), ...page }) },
   }, async (req) => {
     const q = req.query, me = uid(req), where = [notitieAccessSql("n"), `deleted_at IS ${q.prullenbak ? "NOT " : ""}NULL`], params: unknown[] = [me, me];
     // Op de woorden zelf, en (als dat aan staat) ook op notities die er in andere woorden over gaan.
     const over = q.q?.trim() && !q.prullenbak ? await notitiesOverBinnen(me, q.q, 2500) : [], RAAK = "(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')";
     if (q.q?.trim()) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(like(q.q), like(q.q), JSON.stringify(over)); }
+    where.push(inOmgevingSql(me, q.omgeving, "notitie", "n.id", "n.user_id"));
     const sql = `FROM user_notes n WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
-      .all(me, ...params, ...(over.length ? [like(q.q!), like(q.q!)] : []), q.aantal ?? 100, q.vanaf ?? 0) as NoteRow[];
+    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
+      .all(me, ...params, ...(over.length ? [like(q.q!), like(q.q!)] : []), q.aantal ?? 100, q.vanaf ?? 0) as (NoteRow & { omgeving?: number })[];
     const van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
-    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
+    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
   });
   app.get<{ Params: { id: string } }>("/api/notities/:id", async (req) => { const n = own(req, req.params.id); return { ...delen(req, n), tekst: n.body }; });
 
@@ -226,6 +227,7 @@ export function notitieRoutes(app: FastifyInstance) {
     if (!titel && !tekst.trim()) throw fail(400, "De notitie is nog leeg");
     if ((db.prepare("SELECT COUNT(*) FROM user_notes WHERE user_id = ?").pluck().get(uid(req)) as number) >= MAX_NOTES) throw fail(400, "Je hebt te veel notities. Verwijder eerst wat oude notities.");
     const r = db.prepare("INSERT INTO user_notes (user_id, title, body, created, updated) VALUES (?,?,?,?,?)").run(uid(req), titel, tekst, now, now);
+    plaatsNieuw(req, uid(req), "notitie", Number(r.lastInsertRowid));
     return delen(req, own(req, r.lastInsertRowid));
   });
   /** `basis` = het moment van de versie die je aan het bewerken was. Is de notitie intussen elders gewijzigd, dan wordt er niets overschreven. */

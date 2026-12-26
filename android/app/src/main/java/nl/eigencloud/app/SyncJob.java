@@ -272,7 +272,7 @@ public final class SyncJob extends JobService {
                 if (in == null) continue;
                 java.util.Map<String, Object> res = files
                         ? api.uploadFile(name, mime, System.currentTimeMillis(), in)
-                        : api.upload(PhotoBackup.fileName(name, mime, i), mime, System.currentTimeMillis(), in, -1);
+                        : api.upload(null, PhotoBackup.fileName(name, mime, i), mime, System.currentTimeMillis(), in, -1);
                 if (res.get("error") == null && res.get("fout") == null) ok++;
             } catch (IOException | SecurityException e) {
                 // volgende

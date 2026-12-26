@@ -17,6 +17,7 @@ import { runtime } from "../cluster/runtime.js";
 import { vervang } from "./versies.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
 import { magWeg } from "./bewaard.js";
+import { omgevingen, plekVan, zetPlek } from "../omgevingen/index.js";
 
 export const BESTANDEN_FEATURE = "bestanden-v1";
 const MAX_DEPTH = 40;
@@ -80,10 +81,16 @@ export function liveFolder(owner: number, id: number | null): FileRow | null {
   return f;
 }
 
+/** Met omgevingen zie je soms niet wat er in de weg staat: zeg dan ook waar het staat. */
+function naamBezet(owner: number, er: FileRow) {
+  const plek = er.parent_id === null && omgevingen(owner).length > 1 ? plekVan(owner, "bestand", er.id, owner) : undefined;
+  return fail(409, plek ? `Er staat al iets met deze naam, in ${plek.naam}. Kies een andere naam.` : "Er staat hier al iets met deze naam");
+}
+
 export function createFolder(owner: number, parent: number | null, input: string): FileRow {
   liveFolder(owner, parent);
   const name = cleanName(input);
-  if (childByName(owner, parent, name)) throw fail(409, "Er staat hier al iets met deze naam");
+  if (childByName(owner, parent, name)) throw naamBezet(owner, childByName(owner, parent, name)!);
   if (pathOf(db, parent).length >= MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
   const now = Date.now();
   return getFile(Number(db.prepare("INSERT INTO files (user_id, parent_id, is_folder, name, created, updated) VALUES (?,?,1,?,?,?)").run(owner, parent, name, now, now).lastInsertRowid))!;
@@ -131,8 +138,10 @@ export function change(file: FileRow, to: { name?: string; parent?: number | nul
     if (pathOf(db, parent).length + height(file.id) > MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
   }
   const taken = childByName(file.user_id, parent, name);
-  if (taken && taken.id !== file.id) throw fail(409, "Er staat hier al iets met deze naam");
-  db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(parent, name, file.id);
+  if (taken && taken.id !== file.id) throw naamBezet(file.user_id, taken);
+  // Uit een map naar het bovenste niveau: het blijft in de omgeving van die map.
+  const plek = parent === null && file.parent_id !== null ? plekVan(file.user_id, "bestand", pathOf(db, file.parent_id)[0].id, file.user_id) : undefined;
+  db.transaction(() => { db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(parent, name, file.id); if (plek) zetPlek(file.user_id, "bestand", file.id, plek.id); })();
   return getFile(file.id)!;
 }
 
@@ -178,9 +187,9 @@ export function destroy(roots: number[]) {
   db.transaction(() => {
     for (const root of roots) {
       const ids = treeIds(root);
-      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), ontvang = db.prepare("DELETE FROM ontvang_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), groepen = db.prepare("DELETE FROM groep_delingen WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?");
+      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), ontvang = db.prepare("DELETE FROM ontvang_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), groepen = db.prepare("DELETE FROM groep_delingen WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?"), plek = db.prepare("DELETE FROM omgeving_plek WHERE soort='bestand' AND ding=?");
       const oud = db.prepare("SELECT path FROM file_versions WHERE file_id=?").pluck(), versies = db.prepare("DELETE FROM file_versions WHERE file_id=?");
-      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); ontvang.run(id); shares.run(id); groepen.run(id); drop.run(id); }
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); ontvang.run(id); shares.run(id); groepen.run(id); plek.run(String(id)); drop.run(id); }
     }
   })();
   removeUnreferencedFiles(gone);
