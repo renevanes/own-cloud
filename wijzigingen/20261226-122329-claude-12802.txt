@@ -1,0 +1,1 @@
+Komt een server van je cloud niet meer op, dan kan hij zichzelf herstellen met de nieuwste versie, zonder dat er iets van je gewist wordt.
