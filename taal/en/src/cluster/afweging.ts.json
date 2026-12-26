@@ -19,7 +19,6 @@
  "Elke week": "Every week",
  "Elke drie dagen, en vaker een volledige back-up": "Every three days, with full backups more often",
  "Zuinig": "Economical",
- "Eén server op de goedkoopste plek. Valt hij uit, dan ben je even offline en komt alles terug uit je back-up.": "One server in the cheapest place. If it fails, you are offline for a while and everything comes back from your backup.",
  "Voordelig met reserve": "Low cost with a reserve",
  "Een reserve die het overneemt, voor de laagste prijs.": "A reserve that takes over, at the lowest price.",
  "Goede balans": "Good balance",
@@ -66,5 +65,18 @@
  "Drie clouds in drie steden": "Three clouds in three cities",
  "Verdeeld over drie clouds van verschillende aanbieders. Valt er een helemaal uit, dan draait de jouwe door.": "Spread over three clouds from different providers. If one fails completely, yours keeps running.",
  "Heel snel: minstens 8 processors en 16 GB geheugen": "Very fast: at least 8 processors and 16 GB of memory",
- "Minstens 320 GB": "At least 320 GB"
+ "Minstens 320 GB": "At least 320 GB",
+ "Aantal back-ups": "Number of backups",
+ "Eén back-up": "One backup",
+ "Twee back-ups": "Two backups",
+ "Alle back-ups die je hebt gekoppeld": "All backups you have connected",
+ "Allergoedkoopst": "Cheapest of all",
+ "Van alles één: één server en één back-up. Dit is het goedkoopst, maar je loopt het meeste risico. Gaan die twee tegelijk stuk, dan ben je alles kwijt.": "One of everything: one server and one backup. This is the cheapest, but carries the most risk. If both fail at the same time, you lose everything.",
+ "Eén server op de goedkoopste plek, en twee back-ups. Valt je server uit, dan ben je even offline en komt alles terug uit je back-up.": "One server in the cheapest place, and two backups. If your server fails, you are offline for a while and everything comes back from your backup.",
+ "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer.": "You have connected one backup. If you want two, connect another one in the console.",
+ "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer.": "You haven't connected a backup yet. Do that in the console.",
+ "Minder back-ups kan nu nog niet: geen enkele back-up is nagekeken en meteen helemaal te lezen.": "Fewer backups isn't possible yet: no backup has been checked and can be read in full right away.",
+ "Je houdt twee back-ups.": "You keep two backups.",
+ "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.": "You keep one backup. That is cheaper, but if it is lost, everything is only on your server.",
+ "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt.": "You get fewer backups. Your cloud won't do that without your say."
 }
