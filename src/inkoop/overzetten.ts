@@ -16,7 +16,7 @@ import { parseDay } from "../taken/store.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { plat } from "../zoeken.js";
-import { anderIban, CATEGORIEEN, drainInkoop, dubbelen, kaal, keurGoed, legNeer, mapVoor, naLezen, opslaan, wijzig, type Rij, type Velden } from "./index.js";
+import { adminMap, anderIban, CATEGORIEEN, drainInkoop, dubbelen, kaal, keurGoed, legNeer, naLezen, opslaan, wijzig, type Rij, type Velden } from "./index.js";
 
 export const OVERZETTEN_FEATURE = "inkoop-overzetten-v1";
 registreerVertrek({ id: "inkoop-overzet", naam: "Facturen die je uit René Tools verhuist", eigen: true, tabellen: ["inkoop_overzet"] });
@@ -99,7 +99,7 @@ export async function koppelRonde(me: number, eind: number): Promise<void> {
 }
 naLezen.push(koppelRonde);
 async function binnenLeggen(me: number, o: Overzet, inhoud: Buffer, naam: string) {
-  const map = mapVoor(me, ["Administratie", "Binnen"]); let vrij: string; try { vrij = freeName(me, map, naam, false); } catch { vrij = freeName(me, map, "Factuur uit Tools.pdf", false); }
+  const map = adminMap(me, ["Binnen"]); let vrij: string; try { vrij = freeName(me, map, naam, false); } catch { vrij = freeName(me, map, "Factuur uit Tools.pdf", false); }
   const f = await legNeer(me, inhoud, map, vrij); db.prepare("UPDATE inkoop_overzet SET file_id = ? WHERE user_id = ? AND sha256 = ?").run(f.id, o.user_id, o.sha256);
 }
 

@@ -10,7 +10,7 @@ import { uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { bedrijfVan, klantKeuzes, maakConcept } from "../facturen/index.js";
+import { bedrijfVan, klantKeuzes, maakConcept, makerBij } from "../facturen/index.js";
 import { herhaal } from "../facturen/herhalen.js";
 import { HEEL, type Regel } from "../facturen/rekenen.js";
 import { parseDay } from "../taken/store.js";
@@ -54,7 +54,7 @@ export function afsprakenRoutes(app: FastifyInstance) {
     return db.transaction(() => {
       db.prepare("INSERT INTO klant_afspraken (id,user_id,klant_id,project_id,soort,naam,minuten,bedrag,begin,gemaakt) VALUES (?,?,?,?,?,?,?,?,?,?)").run(id, me, k.id, b.project ?? null, b.soort, naam, b.minuten ?? null, b.bedrag, b.begin, Date.now()); dek(me, k.id);
       if (!b.factuur || !b.bedrag) return { id, factuur: null, herhaal: null };
-      const x = klantKeuzes(k), regel: Regel = { tekst: b.soort === "maand" ? `${naam} {${x.taal === "en" ? "month" : "maand"}}` : naam, aantal: HEEL, eenheid: b.soort === "maand" ? "maand" : "stuk", prijs: b.bedrag, btw: x.btwSoort ?? bedrijfVan(me).standaardBtw };
+      const x = klantKeuzes(k), regel: Regel = { tekst: b.soort === "maand" ? `${naam} {${x.taal === "en" ? "month" : "maand"}}` : naam, aantal: HEEL, eenheid: b.soort === "maand" ? "maand" : "stuk", prijs: b.bedrag, btw: x.btwSoort ?? bedrijfVan(me, makerBij(me, k.id)).standaardBtw };
       return b.soort === "kaart" ? { id, factuur: maakConcept(me, k.id, { regels: [regel] }), herhaal: null } : { id, factuur: null, herhaal: herhaal(me, { klant: k.id, regels: [regel], elke: "maand", volgende: b.begin, uren: true }) };
     })();
   });

@@ -6,7 +6,7 @@ import { object, string } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { bedrijfVan, klantKeuzes } from "../facturen/index.js";
+import { bedrijfVan, klantKeuzes, makerBij } from "../facturen/index.js";
 import { urenPdf, type UrenBrief } from "../facturen/urenpdf.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { publicBase } from "../settingsRoutes.js";
@@ -45,7 +45,7 @@ function beheer(app: FastifyInstance) {
   const toon = (req: FastifyRequest, r: Rij) => ({ id: r.id, klant: r.klant_id, van: r.van, tot: r.tot, minuten: r.minuten, status: r.status, door: r.door, bericht: r.bericht, antwoord: r.antwoord, link: r.token && linksOn() ? `${publicBase(req)}/d/uren/${r.token}` : null, mail: klantKeuzes(klantVan(r.user_id, r.klant_id)).mail });
   app.get<Id>("/api/klanten/:id/briefjes", async (req) => ({ items: (db.prepare("SELECT * FROM urenbriefjes WHERE user_id = ? AND klant_id = ? ORDER BY gemaakt DESC LIMIT 50").all(uid(req), klantVan(uid(req), req.params.id).id) as Rij[]).map((r) => toon(req, r)) }));
   app.post<Id & { Body: { van: string; tot: string } }>("/api/klanten/:id/briefjes", { schema: { body: object({ van: dag, tot: dag }, ["van", "tot"]) } }, async (req) => {
-    const me = uid(req), k = klantVan(me, req.params.id), { van, tot } = req.body, b = bedrijfVan(me); if (parseDay(tot) < parseDay(van)) throw fail(400, "De laatste dag ligt voor de eerste");
+    const me = uid(req), k = klantVan(me, req.params.id), { van, tot } = req.body, b = bedrijfVan(me, makerBij(me, k.id)); if (parseDay(tot) < parseDay(van)) throw fail(400, "De laatste dag ligt voor de eerste");
     const uren = db.prepare("SELECT uren.dag, uren.minuten, uren.tekst, p.naam AS project FROM uren LEFT JOIN klant_projecten p ON p.id = uren.project_id WHERE uren.user_id = ? AND uren.klant_id = ? AND uren.declarabel = 1 AND uren.dag BETWEEN ? AND ? ORDER BY uren.dag, uren.gemaakt LIMIT 2000").all(me, k.id, van, tot) as { dag: string; minuten: number; tekst: string; project: string | null }[];
     if (!uren.length) throw fail(409, "In deze periode staan geen uren voor deze klant");
     const id = crypto.randomUUID(), inhoud: UrenBrief = { taal: klantKeuzes(k).taal, van, tot, bedrijf: { naam: b.naam || "", kleur: b.kleur, kvk: b.kvk, mail: b.mail }, aan: { naam: k.naam }, uren: uren.map((u) => ({ dag: u.dag, minuten: u.minuten, tekst: [u.project, u.tekst].filter(Boolean).join(": ") })) };

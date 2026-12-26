@@ -1,5 +1,6 @@
 /** Abonnementen: leveranciers die steeds met dezelfde tussenpoos een factuur sturen. We rekenen het uit je facturen uit; je hoeft niets in te vullen. */
 import type { FastifyInstance } from "fastify";
+import { hier, perZaak } from "../omgevingen/zaken.js";
 import { uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
@@ -35,9 +36,12 @@ export function abonnement(rijen: Rij[], dag: string): Abonnement | null {
   return null;
 }
 export function abonnementen(me: number, dag: string): Abonnement[] {
+  const uit: Abonnement[] = []; perZaak(me, () => uit.push(...vanEen(me, dag))); return uit.sort((a, b) => b.perJaar - a.perJaar);
+}
+function vanEen(me: number, dag: string): Abonnement[] {
   const per = new Map<string, Rij[]>();
-  for (const r of db.prepare("SELECT id, leverancier_id, leverancier, datum, incl, valuta FROM inkoop i WHERE user_id = ? AND status = 'goed' AND leverancier_id IS NOT NULL AND datum IS NOT NULL AND incl > 0 AND NOT EXISTS (SELECT 1 FROM inkoop_los l WHERE l.user_id = i.user_id AND l.leverancier_id = i.leverancier_id) ORDER BY datum, gemaakt").all(me) as Rij[]) per.set(r.leverancier_id, [...(per.get(r.leverancier_id) ?? []), r]);
-  return [...per.values()].map((r) => abonnement(r, dag)).filter((a): a is Abonnement => !!a).sort((a, b) => b.perJaar - a.perJaar);
+  for (const r of db.prepare(`SELECT id, leverancier_id, leverancier, datum, incl, valuta FROM inkoop i WHERE user_id = ? AND status = 'goed' AND leverancier_id IS NOT NULL AND datum IS NOT NULL AND incl > 0 AND NOT EXISTS (SELECT 1 FROM inkoop_los l WHERE l.user_id = i.user_id AND l.leverancier_id = i.leverancier_id)${hier(me, "inkoop", "i.id")} ORDER BY datum, gemaakt`).all(me) as Rij[]) per.set(r.leverancier_id, [...(per.get(r.leverancier_id) ?? []), r]);
+  return [...per.values()].map((r) => abonnement(r, dag)).filter((a): a is Abonnement => !!a);
 }
 const gekeken = new Map<number, string>();
 export const vergeetAbonnementRonde = () => gekeken.clear();

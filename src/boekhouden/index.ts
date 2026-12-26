@@ -18,6 +18,7 @@ import { onderdeelAan } from "../gebruik/index.js";
 import { koppeling, koppelingenVan, type Koppeling } from "../koppelingen/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
+import { hier, inZaak, koppelingBij, maakt, meerZaken, moetZaak, zaakSleutel } from "../omgevingen/zaken.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { taalVan } from "../taal/index.js";
 import { parseDay } from "../taken/store.js";
@@ -58,14 +59,14 @@ export class Wachten extends Error { constructor(readonly seconden: number) { su
 // ───────── Wat er heen moet ─────────
 
 interface Keuze { koppeling: string; doel: string; vanaf: string; vanzelf: boolean; keuzes?: Record<string, string> }
-const keuzeVan = (me: number): Keuze | null => { try { return JSON.parse(getSetting(`boekhouden:${me}`) ?? "null") as Keuze | null; } catch { return null; } };
+const keuzeVan = (me: number): Keuze | null => { try { return JSON.parse(getSetting(zaakSleutel(me, "boekhouden")) ?? "null") as Keuze | null; } catch { return null; } };
 const dagVan = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const begin = () => { const d = new Date(); return dagVan(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1)); };
 
 interface VRij { id: string; soort: string; nummer: string; datum: string; vervalt: string | null; regels: string; kop: string; klant_id: string; incl: number }
 interface IRij { id: string; leverancier: string; leverancier_id: string | null; nummer: string; datum: string; vervalt: string | null; incl: number; btw: number | null; valuta: string; kenmerken: string | null; file_id: number | null; naam: string }
-const verkoop = (me: number, vanaf: string) => db.prepare("SELECT id, soort, nummer, datum, vervalt, regels, kop, klant_id, incl FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum >= ? AND NOT EXISTS (SELECT 1 FROM factuur_oud o WHERE o.factuur_id = facturen.id) ORDER BY datum, definitief").all(me, vanaf) as VRij[];
-const inkoop = (me: number, vanaf: string) => db.prepare("SELECT i.id, i.leverancier, i.leverancier_id, i.nummer, i.datum, i.vervalt, i.incl, i.btw, i.valuta, i.file_id, i.naam, l.kenmerken FROM inkoop i LEFT JOIN leveranciers l ON l.id = i.leverancier_id WHERE i.user_id = ? AND i.status = 'goed' AND i.incl IS NOT NULL AND i.datum >= ? ORDER BY i.datum, i.gemaakt").all(me, vanaf) as IRij[];
+const verkoop = (me: number, vanaf: string) => db.prepare(`SELECT id, soort, nummer, datum, vervalt, regels, kop, klant_id, incl FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum >= ? AND NOT EXISTS (SELECT 1 FROM factuur_oud o WHERE o.factuur_id = facturen.id)${hier(me, "maker", "maker")} ORDER BY datum, definitief`).all(me, vanaf) as VRij[];
+const inkoop = (me: number, vanaf: string) => db.prepare(`SELECT i.id, i.leverancier, i.leverancier_id, i.nummer, i.datum, i.vervalt, i.incl, i.btw, i.valuta, i.file_id, i.naam, l.kenmerken FROM inkoop i LEFT JOIN leveranciers l ON l.id = i.leverancier_id WHERE i.user_id = ? AND i.status = 'goed' AND i.incl IS NOT NULL AND i.datum >= ?${hier(me, "inkoop", "i.id")} ORDER BY i.datum, i.gemaakt`).all(me, vanaf) as IRij[];
 
 /** Op een factuur van een leverancier kennen we alleen het totaal en de btw. Daaruit volgt het tarief, of de verdeling als er twee op staan. */
 export function splits(incl: number, btw: number | null): { excl: number; btw: "hoog" | "laag" | "nul" | "geen" }[] {
@@ -102,7 +103,7 @@ function kandidaten(me: number, k: Keuze): Kandidaat[] {
 const klaar = (c: Kandidaat) => !!c.over?.extern && !!c.over.pdf;
 
 function stand(me: number) {
-  const lijst = koppelingenVan(me, "boekhouden").filter((k) => k.vanMij && pakketten.has(k.dienst)).map((k) => ({ id: k.id, naam: k.naam, dienst: k.dienst, fout: k.fout })), k = keuzeVan(me), gekozen = k && lijst.some((x) => x.id === k.koppeling) ? k : null;
+  const lijst = koppelingenVan(me, "boekhouden").filter((k) => k.vanMij && pakketten.has(k.dienst) && koppelingBij(me, k, maakt(me))).map((k) => ({ id: k.id, naam: k.naam, dienst: k.dienst, fout: k.fout })), k = keuzeVan(me), gekozen = k && lijst.some((x) => x.id === k.koppeling) ? k : null;
   if (!gekozen) return { koppelingen: lijst, keuze: null, begin: begin() };
   const alle = kandidaten(me, gekozen), open = alle.filter((c) => !klaar(c));
   return { koppelingen: lijst, begin: begin(), keuze: { koppeling: gekozen.koppeling, vanaf: gekozen.vanaf, vanzelf: gekozen.vanzelf, keuzes: gekozen.keuzes ?? {} }, verkoop: open.filter((c) => c.soort === "verkoop").length, inkoop: open.filter((c) => c.soort === "inkoop").length, over: alle.length - open.length, bezig: bezig.has(me),
@@ -154,27 +155,31 @@ export async function stuurOver(me: number, eind: number, vanzelf = false): Prom
 }
 const dicht = () => !!runtime.featuresBlocked() || !!runtime.featureMissing(BOEKHOUDEN_FEATURE);
 /** Wie nu even niet mag van zijn pakket, proberen we een uur niet. */
-const pauze = new Map<number, number>();
+const pauze = new Map<string, number>();
 /** Voor wie het aanzette: nieuwe facturen gaan vanzelf. */
 export async function drainBoekhouden(): Promise<void> {
   if (!runtime.isLeader() || dicht() || !onderdeelAan("werk")) return;
   for (const u of listUsers().filter((x) => x.status === "active" && onderdeelAan("werk", x.id))) {
-    const k = keuzeVan(u.id); if (!k?.vanzelf || (pauze.get(u.id) ?? 0) > Date.now() || koppelingenVan(u.id, "boekhouden").find((x) => x.id === k.koppeling)?.fout !== null) continue;
-    try { const r = await stuurOver(u.id, Date.now() + 20_000, true); if (r.mis) { const taal = taalVoor(u.id); meld(u.id, "werk.boekhouden", { titel: vertaalBericht(taal, "Een factuur kon niet naar je boekhoudpakket"), tekst: vertaalBericht(taal, "Kijk bij Geld, Boekhoudpakket wat er mist."), link: "werk/geld", sleutel: `boekhouden:${dagVan(Date.now())}`, vertaald: true }); } }
-    catch (e) { pauze.set(u.id, Date.now() + 3600_000); console.error("boekhouden:", (e as Error).message); }
+    const l = meerZaken(u.id); if (l.length) for (const z of l) await inZaak(u.id, z.id, () => vanzelfOver(u.id, z.maker === u.id ? "" : `:${z.id}`)); else await vanzelfOver(u.id, "");
   }
+}
+async function vanzelfOver(me: number, ander: string) {
+    const wie = zaakSleutel(me, "boekhouden"), k = keuzeVan(me); if (!k?.vanzelf || (pauze.get(wie) ?? 0) > Date.now() || koppelingenVan(me, "boekhouden").find((x) => x.id === k.koppeling && koppelingBij(me, x, maakt(me)))?.fout !== null) return;
+    try { const r = await stuurOver(me, Date.now() + 20_000, true); if (r.mis) { const taal = taalVoor(me); meld(me, "werk.boekhouden", { titel: vertaalBericht(taal, "Een factuur kon niet naar je boekhoudpakket"), tekst: vertaalBericht(taal, "Kijk bij Geld, Boekhoudpakket wat er mist."), link: "werk/geld", sleutel: `boekhouden:${dagVan(Date.now())}${ander}`, vertaald: true }); } }
+    catch (e) { pauze.set(wie, Date.now() + 3600_000); console.error("boekhouden:", (e as Error).message); }
 }
 
 // ───────── De app ─────────
 
 export function boekhoudRoutes(app: FastifyInstance) {
   werkSetup(app);
+  app.addHook("preHandler", async (req) => { moetZaak(uid(req)); });
   app.addHook("preHandler", async (req, reply) => {
     if (!["GET", "HEAD"].includes(req.method) && dicht()) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." });
   });
   app.get("/api/boekhouden", async (req) => stand(uid(req)));
   const kies = async (me: number, id: string) => {
-    const mijn = koppelingenVan(me, "boekhouden").find((k) => k.id === id && k.vanMij), p = mijn && pakketten.get(mijn.dienst); if (!p) throw fail(404, "Deze koppeling bestaat niet meer");
+    const mijn = koppelingenVan(me, "boekhouden").find((k) => k.id === id && k.vanMij && koppelingBij(me, k, maakt(me))), p = mijn && pakketten.get(mijn.dienst); if (!p) throw fail(404, "Deze koppeling bestaat niet meer");
     const k = koppeling(me, id), doel = await p.doel(k); return { doel, vragen: (await p.keuzes?.(k, doel)) ?? [] };
   };
   /** Wat er in dit pakket te kiezen is, zoals op welke rekening je omzet komt. */
@@ -183,7 +188,7 @@ export function boekhoudRoutes(app: FastifyInstance) {
     const me = uid(req), b = req.body; parseDay(b.vanaf); const { doel, vragen } = await kies(me, b.koppeling);
     const eerder = keuzeVan(me), oud = eerder?.doel === doel ? eerder.keuzes : undefined, keur = (v: Vraag, id?: string) => v.lijst.find((x) => x.id === id)?.id;
     const keuzes = Object.fromEntries(vragen.map((v) => [v.id, keur(v, b.keuzes?.[v.id]) ?? keur(v, oud?.[v.id]) ?? v.standaard]));
-    setSetting(`boekhouden:${me}`, JSON.stringify({ koppeling: b.koppeling, doel, vanaf: b.vanaf, vanzelf: b.vanzelf, keuzes })); pauze.delete(me); return stand(me);
+    setSetting(zaakSleutel(me, "boekhouden"), JSON.stringify({ koppeling: b.koppeling, doel, vanaf: b.vanaf, vanzelf: b.vanzelf, keuzes })); pauze.delete(zaakSleutel(me, "boekhouden")); return stand(me);
   });
   /** Hooguit een kwart minuut per keer; de app vraagt door zolang er nog iets openstaat. */
   app.post("/api/boekhouden/stuur", async (req) => { const me = uid(req); if (!stand(me).keuze) throw fail(409, "Kies eerst je boekhoudpakket."); const r = await stuurOver(me, Date.now() + 15_000); return { ...r, stand: stand(me) }; });

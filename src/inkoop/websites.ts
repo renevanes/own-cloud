@@ -17,7 +17,8 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
-import { drainInkoop, legNeer, mapVoor } from "./index.js";
+import { hier, zaakVan, zetZaak } from "../omgevingen/zaken.js";
+import { adminMap, drainInkoop, legNeer } from "./index.js";
 import { VOORBEELDEN } from "./websiteVoorbeelden.js";
 
 export const WEBSITES_FEATURE = "inkoop-websites-v1";
@@ -107,7 +108,7 @@ export function websiteRoutes(app: FastifyInstance) {
   });
   type Id = { Params: { id: string } };
 
-  app.get("/api/inkoop-websites", async (req) => ({ items: (db.prepare("SELECT * FROM inkoop_websites WHERE user_id = ? ORDER BY naam COLLATE NOCASE").all(uid(req)) as Rij[]).map((r) => uit(r)), voorbeelden: VOORBEELDEN.map((v) => ({ ...STANDAARD, ...v })) }));
+  app.get("/api/inkoop-websites", async (req) => ({ items: (db.prepare(`SELECT * FROM inkoop_websites WHERE user_id = ?${hier(uid(req), "inkoopsite", "inkoop_websites.id")} ORDER BY naam COLLATE NOCASE`).all(uid(req)) as Rij[]).map((r) => uit(r)), voorbeelden: VOORBEELDEN.map((v) => ({ ...STANDAARD, ...v })) }));
   const zet = (r: Rij, b: Velden): Rij => {
     const { naam, schema, dag, vanaf, ...rest } = b, o = opzetGoed({ ...opzetVan(r), ...rest }); if (vanaf) parseDay(vanaf);
     // Een ander adres of andere knoppen: de vorige lijst zegt dan niets meer.
@@ -118,7 +119,7 @@ export function websiteRoutes(app: FastifyInstance) {
     const me = uid(req), nu = Date.now(); if ((db.prepare("SELECT COUNT(*) FROM inkoop_websites WHERE user_id = ?").pluck().get(me) as number) >= 50) throw fail(400, "Je hebt al 50 websites. Haal er eerst een weg.");
     const r = zet({ id: crypto.randomUUID(), user_id: me, naam: "", opzet: JSON.stringify(STANDAARD), schema: "maand", dag: 5, vanaf: `${dagVan(nu).slice(0, 4)}-01-01`, gehad: "[]", geprobeerd: null, gelukt: null, reden: "", nieuw: 0, volledig: 0, gemaakt: nu, gewijzigd: nu }, req.body);
     if (!r.naam) throw fail(400, "Vul in van wie de website is.");
-    db.prepare("INSERT INTO inkoop_websites (id,user_id,naam,opzet,schema,dag,vanaf,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(r.id, me, r.naam, r.opzet, r.schema, r.dag, r.vanaf, nu, nu); return uit(rijVan(me, r.id));
+    db.prepare("INSERT INTO inkoop_websites (id,user_id,naam,opzet,schema,dag,vanaf,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(r.id, me, r.naam, r.opzet, r.schema, r.dag, r.vanaf, nu, nu); zetZaak(me, "inkoopsite", r.id); return uit(rijVan(me, r.id));
   });
   app.patch<Id & { Body: Velden }>("/api/inkoop-websites/:id", { schema: { body: object(velden) } }, async (req) => {
     const r = zet(rijVan(uid(req), req.params.id), req.body);
@@ -135,7 +136,7 @@ export function websiteRoutes(app: FastifyInstance) {
     const sha = crypto.createHash("sha256").update(inhoud).digest("hex");
     if (db.prepare("SELECT 1 FROM inkoop_opgehaald WHERE user_id = ? AND sha256 = ?").get(me, sha)) return [{ nieuw: false }];
     let naam = `${r.naam}.pdf`; try { const n = cleanName((deel.filename || "").replace(/\.pdf$/i, "").slice(0, 100)); if (/[\p{L}\d]/u.test(n)) naam = cleanName(`${n.toLowerCase().startsWith(r.naam.toLowerCase().split(" ")[0]) ? "" : `${r.naam} `}${n}.pdf`); } catch { /* dan de naam van de website */ }
-    const map = mapVoor(me, ["Administratie", "Binnen"]), f = await legNeer(me, inhoud, map, freeName(me, map, naam, false));
+    const map = adminMap(me, ["Binnen"], zaakVan(me, "inkoopsite", r.id)), f = await legNeer(me, inhoud, map, freeName(me, map, naam, false));
     db.prepare("INSERT OR IGNORE INTO inkoop_opgehaald (user_id, sha256, website_id, file_id, gemaakt) VALUES (?,?,?,?,?)").run(me, sha, r.id, f.id, Date.now());
     return [{ nieuw: true }];
   });

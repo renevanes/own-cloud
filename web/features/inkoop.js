@@ -14,7 +14,7 @@ const bedrag = (centen, munt = "EUR") => (centen === null ? "" : munt === "EUR" 
 const leesBedrag = (s) => { const t = s.trim(); return !t ? null : t.startsWith("-") ? -leesEuro(t.slice(1)) : leesEuro(t); };
 
 /** Facturen van leveranciers binnen Werk (src/inkoop): nakijken, bewaren en terugvinden. */
-export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen) {
+export function createInkoop({ api, esc, st, stip, bedrijfVeld, klantKeuze, naam, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, openers }, delen) {
   const $ = (s, el = document) => el.querySelector(s), vak = $("#werkVak");
   const mijn = { blad: 0, over: false, r: null, vuil: false };
 
@@ -22,7 +22,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     mijn.r = null; mijn.vuil = false;
     const n = Math.max(3, perBlad() - 1), wat = mijn.over ? "over" : "goed", [l, w] = await Promise.all([api(`/api/inkoop?wat=${wat}&aantal=${n}&vanaf=${mijn.blad * n}`), api("/api/inkoop?wat=nieuw&aantal=1")]), s = l.stand, totaal = mijn.over ? s.over : s.goed, bladen = Math.max(1, Math.ceil(totaal / n));
     if (!l.items.length && mijn.blad) { mijn.blad = 0; return lijst(); }
-    const regel = (r) => rij(`data-inkoop="${r.id}"`, esc(r.leverancier) || "Onbekend", [r.datum ? dagTekst(r.datum) : "", esc(r.nummer)].filter(Boolean).join(" · "), bedrag(r.incl, r.valuta));
+    const regel = (r) => rij(`data-inkoop="${r.id}"`, stip(r.bedrijf) + (esc(r.leverancier) || "Onbekend"), [r.datum ? dagTekst(r.datum) : "", esc(r.nummer)].filter(Boolean).join(" · "), bedrag(r.incl, r.valuta));
     const pager = bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-iblad="-1" ${mijn.blad ? "" : "disabled"}>Vorige</button><span class="muted">${mijn.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-iblad="1" ${mijn.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : "";
     if (mijn.over) return `<p class="muted werk-kort">Dit leek ons geen factuur, of jij zei dat. Tik erop als het er toch een is.</p><ul class="file-list">${l.items.map(regel).join("") || `<li class="files-empty">Niets overgeslagen.</li>`}</ul>${pager}<div class="row-actions"><button type="button" class="ghost" data-idoe="lijst">Terug naar je facturen</button></div>`;
     const kijk = s.nieuw ? rij(`data-inkoop="${w.items[0].id}"`, s.nieuw === 1 ? "Eén factuur nakijken" : `${s.nieuw} facturen nakijken`, "Klopt het, dan bewaren we hem voor je administratie", "", "let-op") : "", lezen = s.lezen ? `<p class="muted werk-kort">${s.lezen === 1 ? "Eén bestand wordt nog gelezen." : `${s.lezen} bestanden worden nog gelezen.`}</p>` : "";
@@ -33,12 +33,14 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
 
   // ───────── Nakijken ─────────
   const adres = (r) => `/api/inkoop/${r.id}/document/${encodeURIComponent(r.naam)}`;
-  const veldenHtml = (r) => `<label>Leverancier<input name="leverancier" required maxlength="200" autocomplete="off" value="${esc(r.leverancier)}"></label>
+  const veldenHtml = (r) => `<label>Leverancier<input name="leverancier" required maxlength="200" autocomplete="off" value="${esc(r.leverancier)}"></label>${bedrijfVeld(r.bedrijf)}
     <div class="row taak-rij"><label>Factuurdatum<input type="date" name="datum" required value="${r.datum ?? ""}"></label><label>Totaal met btw<input name="incl" inputmode="decimal" required value="${r.incl === null ? "" : euro(r.incl, false)}"></label></div>
     <div class="row taak-rij"><label>Factuurnummer<input name="nummer" maxlength="60" autocomplete="off" value="${esc(r.nummer)}"></label><label>Waarvan btw<input name="btw" inputmode="decimal" value="${r.btw === null ? "" : euro(r.btw, false)}"></label></div>
     <label>Soort kosten<select name="categorie">${Object.entries(SOORT).map(([id, l]) => `<option value="${id}" ${id === r.categorie ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Betalen<select name="betalen">${Object.entries(BETALEN).map(([id, l]) => `<option value="${id}" ${id === r.betalen ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <details><summary>Meer gegevens</summary><div class="row taak-rij"><label>Betalen voor<input type="date" name="vervalt" value="${r.vervalt ?? ""}"></label><label>Munt<input name="valuta" maxlength="3" pattern="[A-Za-z]{3}" required value="${esc(r.valuta)}"></label></div><label>IBAN<input name="iban" maxlength="50" autocomplete="off" value="${esc(r.iban)}"></label><label>Notitie<textarea name="notitie" rows="2" maxlength="5000">${esc(r.notitie)}</textarea></label></details>`;
+  /** Bij welk bedrijf hij hoort, als er meer zijn. */
+  const bedrijfUit = (f) => (f.bedrijf ? { bedrijf: Number(f.bedrijf.value) } : {});
   const uit = (f) => ({ leverancier: f.leverancier.value, datum: f.datum.value || null, vervalt: f.vervalt.value || null, nummer: f.nummer.value, incl: leesBedrag(f.incl.value), btw: leesBedrag(f.btw.value), valuta: f.valuta.value.toUpperCase(), iban: f.iban.value, categorie: f.categorie.value, betalen: f.betalen.value, notitie: f.notitie.value });
   const websites = createWebsites({ api, esc, zeg, leeg, rij, venster, dlg, teken, probeer, titel });
   const overzetten = createOverzetten({ api, esc, zeg, leeg, rij, venster, dlg, ga, teken, probeer, titel, bedrag, website: websites.erbij });
@@ -50,7 +52,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     titel.textContent = klaar ? r.leverancier : "Nakijken";
     if (klaar) return `<p class="factuur-stand"><b>${bedrag(r.incl, r.valuta)}</b><span>${r.betaald ? `Betaald ${dagTekst(r.betaald)}` : r.betalen === "vanzelf" ? "Gaat vanzelf" : r.vervalt ? `Betalen voor ${dagTekst(r.vervalt)}` : dagTekst(r.datum)}</span></p>
       <div class="werk-acties">${soort === "xml" ? "" : `<button type="button" class="ghost" data-idoe="bekijk">${icoon("oog")}Bekijken</button>`}<button type="button" class="ghost" data-idoe="wijzig">${icoon("schrijf")}Wijzigen</button><button type="button" class="${r.betaald ? "ghost" : "primary"}" data-idoe="betaald">${icoon("vink")}${r.betaald ? "Niet betaald" : "Betaald"}</button></div>
-      <ul class="werk-velden">${[["Factuurnummer", esc(r.nummer)], ["Factuurdatum", dagTekst(r.datum)], ["Btw", bedrag(r.btw, r.valuta)], ["Soort kosten", r.categorie ? SOORT[r.categorie] : ""], ["IBAN", esc(r.iban)], ["Notitie", esc(r.notitie).replace(/\n/g, "<br>")]].filter(([, w]) => w).map(([l, w]) => `<li class="werk-veld"><small>${l}</small><span>${w}</span></li>`).join("")}</ul>
+      <ul class="werk-velden">${[["Bedrijf", esc(st.bedrijven.find((b) => b.id === r.bedrijf)?.naam ?? "")], ["Factuurnummer", esc(r.nummer)], ["Factuurdatum", dagTekst(r.datum)], ["Btw", bedrag(r.btw, r.valuta)], ["Soort kosten", r.categorie ? SOORT[r.categorie] : ""], ["IBAN", esc(r.iban)], ["Notitie", esc(r.notitie).replace(/\n/g, "<br>")]].filter(([, w]) => w).map(([l, w]) => `<li class="werk-veld"><small>${l}</small><span>${w}</span></li>`).join("")}</ul>
       ${r.tot ? `<p class="note">${icoon("slot")} Ligt vast in je bewaarmap tot en met ${r.tot.slice(0, 4)}.</p>` : ""}
       ${r.door ? `<ul class="file-list">${rij(r.door.factuur ? `data-factuur="${r.door.factuur}"` : 'data-idoe="door"', `Voor ${esc(naam(r.door.klant)) || "een klant"}`, r.door.factuur ? "Staat op een factuur" : "Komt op de volgende factuur", euro(r.door.bedrag), "bedrijf")}</ul>` : ""}
       <div class="row-actions">${r.door ? "" : '<button type="button" class="ghost" data-idoe="door">Doorberekenen</button>'}${r.bericht ? '<button type="button" class="ghost" data-idoe="mail">Naar de mail</button>' : ""}<button type="button" class="ghost danger" data-idoe="weg">Weghalen</button></div>`;
@@ -64,7 +66,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
   vak.addEventListener("input", (e) => { if (e.target.form?.id === "inkoopForm") mijn.vuil = true; });
   vak.addEventListener("submit", async (e) => {
     if (e.target.id !== "inkoopForm") return; e.preventDefault(); const f = e.target, r = mijn.r, knop = $("button.primary", f); knop.disabled = true;
-    try { await api(`/api/inkoop/${r.id}/goed`, { method: "POST", body: uit(f.elements) }); zeg("Bewaard voor je administratie.", async () => { await api(`/api/inkoop/${r.id}/terug`, { method: "POST", body: {} }); ga(`inkoop/${r.id}`); }); verder(r); }
+    try { const w = bedrijfUit(f.elements); if (w.bedrijf && w.bedrijf !== r.bedrijf) await api(`/api/inkoop/${r.id}`, { method: "PATCH", body: w }); await api(`/api/inkoop/${r.id}/goed`, { method: "POST", body: uit(f.elements) }); zeg("Bewaard voor je administratie.", async () => { await api(`/api/inkoop/${r.id}/terug`, { method: "POST", body: {} }); ga(`inkoop/${r.id}`); }); verder(r); }
     catch (err) { $(".error", f).textContent = err.message; knop.disabled = false; }
   });
 
@@ -107,7 +109,7 @@ export function createInkoop({ api, esc, st, klantKeuze, naam, zeg, leeg, rij, v
     bekijk: () => { const r = mijn.r, s = r.naam.split(".").pop().toLowerCase(); return delen.bestanden.view({ id: adres(r), naam: r.naam, soort: s === "pdf" ? "application/pdf" : s === "png" ? "image/png" : /^jpe?g$/.test(s) ? "image/jpeg" : "", grootte: 0, isMap: false, adres: adres(r) }); },
     geen: async () => { const r = mijn.r; await api(`/api/inkoop/${r.id}/geen`, { method: "POST", body: { leer: !r.dubbel } }); zeg("Overgeslagen.", async () => { await api(`/api/inkoop/${r.id}/terug`, { method: "POST", body: {} }); ga(`inkoop/${r.id}`); }); verder(r); },
     betaald: async () => { await api(`/api/inkoop/${mijn.r.id}`, { method: "PATCH", body: { betaald: mijn.r.betaald ? null : vandaag() } }); await teken(); },
-    wijzig: () => { const r = mijn.r; venster(`<h3>Factuur wijzigen</h3>${veldenHtml(r)}`, { vol: true, bewaar: async (f) => { await api(`/api/inkoop/${r.id}`, { method: "PATCH", body: uit(f) }); } }); zonderToetsenbord(dlg); },
+    wijzig: () => { const r = mijn.r; venster(`<h3>Factuur wijzigen</h3>${veldenHtml(r)}`, { vol: true, bewaar: async (f) => { await api(`/api/inkoop/${r.id}`, { method: "PATCH", body: { ...uit(f), ...bedrijfUit(f) } }); } }); zonderToetsenbord(dlg); },
     door: () => {
       const r = mijn.r, d = r.door, pad = `/api/inkoop/${r.id}/doorberekenen`, bedragNu = d?.bedrag ?? (r.valuta === "EUR" && r.incl > 0 ? r.incl - (r.btw ?? 0) : null);
       venster(`<h3>Doorberekenen</h3><label>Klant<select name="klant" required>${klantKeuze(d?.klant, "Kies een klant")}</select></label><label>Op de factuur<input name="tekst" required maxlength="500" value="${esc(d?.tekst ?? r.leverancier)}"></label><label>Bedrag zonder btw<input name="bedrag" inputmode="decimal" required value="${bedragNu === null ? "" : euro(bedragNu, false)}"></label><p class="muted">Hij komt vanzelf op de volgende factuur voor deze klant.</p>`, {

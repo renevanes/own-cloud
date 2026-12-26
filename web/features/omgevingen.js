@@ -12,6 +12,7 @@ import { KLEUREN } from "./gezin.js";
 
 const SOORT = { prive: "Privé", bedrijf: "Eigen bedrijf", samenwerking: "Samenwerking" };
 const UITLEG = { prive: "Voor jezelf, je gezin of je vrienden.", bedrijf: "Je eigen zaak, met klanten en facturen.", samenwerking: "Samen met anderen, zonder eigen facturen." };
+const BEELD = { prive: "persoon", bedrijf: "bedrijf", samenwerking: "personen" };
 const DING = { postvak: "Mail", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen", adresboek: "Adresboeken", album: "Albums", telefoonmap: "Foto's van je telefoon", groep: "Groepen" };
 const ZELF = { "takenlijst:0": "Mijn taken", "adresboek:0": "Mijn contacten" };
 const NIEUW = { agenda: "Nieuwe agenda", takenlijst: "Nieuwe lijst", adresboek: "Nieuw adresboek" };
@@ -31,6 +32,8 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const van = (soort, id) => vind(ding(soort, id)?.omgeving) ?? lijst()[0];
   const hoort = (soort, id) => !open() || van(soort, id) === open();
   const rondje = (o) => `<i class="omg-stip" style="background:${esc(o.kleur)}"></i>`;
+  /** Groter, in een lijst om uit te kiezen: het beeld van de soort, in de kleur van de omgeving. */
+  const beeld = (o) => `<i class="omg-beeld" style="color:${esc(o.kleur)}">${icoon(BEELD[o.soort])}</i>`;
   const stip = (soort, id) => { if (!meer() || open()) return ""; const o = van(soort, id); return `<i class="omg-stip" style="background:${esc(o.kleur)}" title="${esc(o.naam)}"></i>`; };
 
   /** Hetzelfde voor losse dingen, zoals een foto: de server geeft `omgeving` erbij. */
@@ -65,7 +68,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   function venster(html) { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); }
   dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   const probeer = async (werk) => { try { await werk(); } catch (err) { const p = $(".error"); if (dialog.open && p) p.textContent = err.message; else melding(err.message); } };
-  const keuzes = (nu, alles) => `<ul class="files-acts">${[...(alles ? [{ id: "", naam: "Alles" }] : []), ...lijst()].map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-omg="${o.id}" aria-pressed="${String(o.id) === String(nu ?? "")}">${o.id ? rondje(o) : '<i class="omg-stip alles"></i>'}<span class="grow">${o.id ? esc(o.naam) : "Alles"}</span>${String(o.id) === String(nu ?? "") ? icoon("vink") : ""}</button></li>`).join("")}</ul>`;
+  const keuzes = (nu, alles) => `<ul class="files-acts">${[...(alles ? [{ id: "", naam: "Alles" }] : []), ...lijst()].map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-omg="${o.id}" aria-pressed="${String(o.id) === String(nu ?? "")}">${o.id ? beeld(o) : '<i class="omg-beeld"><i class="omg-stip alles"></i></i>'}<span class="grow">${o.id ? esc(o.naam) : "Alles"}</span>${String(o.id) === String(nu ?? "") ? icoon("vink") : ""}</button></li>`).join("")}</ul>`;
   function wissel() {
     venster(`${kop("Wat wil je zien?")}${keuzes(open()?.id, true)}<div class="row"><a class="link" href="#instellingen/omgevingen" data-close>Omgevingen instellen</a></div>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) { dialog.close(); void zet(b.dataset.omg || null).catch((err) => melding(err.message)); } };
@@ -112,7 +115,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const inhoud = (o) => Object.keys(DING).flatMap((s) => (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).map((d) => naamVan(s, d)));
   function render() {
     root.innerHTML = `<h2>Omgevingen</h2>${lijst().length ? `<p class="muted">Wissel met de knop bovenin. Alleen jij ziet deze indeling.</p>
-      <ul class="meer-group">${lijst().map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-open="${o.id}">${rondje(o)}<span class="grow">${esc(o.naam)}<small>${esc(inhoud(o).slice(0, 4).join(", ") || SOORT[o.soort])}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
+      <ul class="meer-group">${lijst().map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-open="${o.id}">${beeld(o)}<span class="grow">${esc(o.naam)}<small>${esc(inhoud(o).slice(0, 4).join(", ") || SOORT[o.soort])}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
       <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button></div>`
       : `<p>Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.</p>
       <div class="row-actions"><button type="button" class="primary" data-begin>Beginnen met Privé en Werk</button><button type="button" class="ghost" data-nieuw>Zelf kiezen</button></div>`}`;

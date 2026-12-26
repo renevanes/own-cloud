@@ -17,6 +17,7 @@ import { db } from "../db.js";
 import { documentTekst } from "../documenttekst.js";
 import { EU } from "../geld/btw.js";
 import { herken, leesBedrag, leesDatum } from "../inkoop/herkennen.js";
+import { hier, maakt, moetZaak, zaakVanMaker, zetZaak } from "../omgevingen/zaken.js";
 import { bestandsnaam, kaal, kwartaalMap, legNeer } from "../inkoop/index.js";
 import { leesCsv } from "../inkoop/overzetten.js";
 import { registreerVertrek } from "../vertrek/index.js";
@@ -87,14 +88,14 @@ export function leesLijst(tekst: string, kor = false): Gelezen {
 // ───────── Bewaren ─────────
 
 const vandaag = () => new Date().toISOString().slice(0, 10);
-const bekend = (me: number, nummer: string) => db.prepare("SELECT f.id, o.factuur_id AS oud, o.file_id FROM facturen f LEFT JOIN factuur_oud o ON o.factuur_id = f.id WHERE f.maker = ? AND f.nummer = ?").get(me, nummer) as { id: string; oud: string | null; file_id: number | null } | undefined;
+const bekend = (me: number, nummer: string) => db.prepare("SELECT f.id, o.factuur_id AS oud, o.file_id FROM facturen f LEFT JOIN factuur_oud o ON o.factuur_id = f.id WHERE f.maker = ? AND f.nummer = ?").get(maakt(me), nummer) as { id: string; oud: string | null; file_id: number | null } | undefined;
 /** Een factuur die langer dan dertig dagen over zijn datum is en waar niets over bekend is, telt als betaald. Zo begin je niet met een lijst oude schulden. */
 function leg(me: number, k: KlantRij, o: Oud): string {
   const id = crypto.randomUUID(), nu = Date.now(), x = klantKeuzes(k), b = bedrijfVan(me), jaar = o.datum.slice(0, 4), n = leesNummer(o.nummer, jaar), credit = o.incl < 0, incl = Math.abs(o.incl), btw = Math.abs(o.btw), aan = aanVan(k);
   const nul: Btw = x.btwSoort && x.btwSoort !== "hoog" && x.btwSoort !== "laag" ? x.btwSoort : aan.land === "NL" ? "nul" : EU.test(aan.land) ? "eu" : "export", vervalt = o.vervalt && o.vervalt >= o.datum ? o.vervalt : dagErbij(o.datum, x.dagen ?? b.dagen), dagen = Math.min(365, Math.round((Date.parse(vervalt) - Date.parse(o.datum)) / 864e5));
   const regels: Regel[] = splits(incl, btw).map((s) => ({ tekst: o.tekst || WERK.oud[x.taal].replace("#", o.nummer), aantal: HEEL, eenheid: "stuk", prijs: s.excl, btw: s.btw === "hoog" || s.btw === "laag" ? s.btw : nul }));
   db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,soort,nummer,reeks,volg,datum,dagen,vervalt,tot,taal,regels,kop,excl,btw,incl,verstuurd,definitief,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run(id, me, me, k.id, credit ? "credit" : "factuur", o.nummer, n?.beginReeks ?? null, n?.begin ?? null, o.datum, dagen, vervalt, o.datum, x.taal, JSON.stringify(regels), JSON.stringify({ bedrijf: { ...b, kor: b.kor && !btw }, aan }), incl - btw, btw, incl, Date.parse(`${o.datum}T12:00:00Z`), nu, nu, nu);
+    .run(id, me, maakt(me), k.id, credit ? "credit" : "factuur", o.nummer, n?.beginReeks ?? null, n?.begin ?? null, o.datum, dagen, vervalt, o.datum, x.taal, JSON.stringify(regels), JSON.stringify({ bedrijf: { ...b, kor: b.kor && !btw }, aan }), incl - btw, btw, incl, Date.parse(`${o.datum}T12:00:00Z`), nu, nu, nu);
   db.prepare("INSERT INTO factuur_oud (factuur_id, user_id, gemaakt) VALUES (?,?,?)").run(id, me, nu);
   const betaald = o.betaald ? o.betaald.bedrag : vervalt < dagErbij(vandaag(), -30) ? incl : 0;
   if (betaald && !credit) db.prepare("INSERT INTO factuur_betalingen (id,user_id,factuur_id,dag,bedrag,gemaakt) VALUES (?,?,?,?,?,?)").run(crypto.randomUUID(), me, id, o.betaald?.dag ?? (vervalt < vandaag() ? vervalt : vandaag()), betaald, nu);
@@ -102,8 +103,8 @@ function leg(me: number, k: KlantRij, o: Oud): string {
 }
 /** Maakte je hier zelf nog geen facturen, dan gaan de nummers verder waar je oude programma ophield. */
 function telDoor(me: number) {
-  if (db.prepare("SELECT 1 FROM facturen f WHERE f.maker = ? AND f.definitief IS NOT NULL AND NOT EXISTS (SELECT 1 FROM factuur_oud o WHERE o.factuur_id = f.id) LIMIT 1").get(me)) return;
-  const l = db.prepare("SELECT nummer, datum FROM facturen WHERE maker = ? AND soort = 'factuur' AND volg IS NOT NULL ORDER BY datum DESC, volg DESC LIMIT 1").get(me) as { nummer: string; datum: string } | undefined, n = l && leesNummer(l.nummer, l.datum.slice(0, 4));
+  if (db.prepare("SELECT 1 FROM facturen f WHERE f.maker = ? AND f.definitief IS NOT NULL AND NOT EXISTS (SELECT 1 FROM factuur_oud o WHERE o.factuur_id = f.id) LIMIT 1").get(maakt(me))) return;
+  const l = db.prepare("SELECT nummer, datum FROM facturen WHERE maker = ? AND soort = 'factuur' AND volg IS NOT NULL ORDER BY datum DESC, volg DESC LIMIT 1").get(maakt(me)) as { nummer: string; datum: string } | undefined, n = l && leesNummer(l.nummer, l.datum.slice(0, 4));
   if (n) zetBedrijf(me, { ...bedrijfVan(me), reeks: n.reeks, cijfers: n.cijfers, begin: n.begin + 1, beginReeks: n.beginReeks });
 }
 
@@ -127,15 +128,15 @@ function somIn(tekst: string): { incl: number; btw: number } | null {
 }
 /** Legt de echte pdf in de bewaarmap, bij de rest van je verkoopfacturen. */
 async function bergPdf(me: number, id: string, pdf: Buffer) {
-  const r = db.prepare("SELECT nummer, datum, kop FROM facturen WHERE id = ?").get(id) as { nummer: string; datum: string; kop: string };
-  const f = await legNeer(me, pdf, kwartaalMap(me, r.datum, "Verkoop"), bestandsnaam([r.datum, (JSON.parse(r.kop) as { aan: { naam: string } }).aan.naam, r.nummer], ".pdf"));
+  const r = db.prepare("SELECT nummer, datum, kop, maker FROM facturen WHERE id = ?").get(id) as { maker: number; nummer: string; datum: string; kop: string };
+  const f = await legNeer(me, pdf, kwartaalMap(me, r.datum, "Verkoop", zaakVanMaker(me, r.maker)), bestandsnaam([r.datum, (JSON.parse(r.kop) as { aan: { naam: string } }).aan.naam, r.nummer], ".pdf"));
   db.transaction(() => { db.prepare("UPDATE factuur_oud SET file_id = ? WHERE factuur_id = ?").run(f.id, id); bewaar(f.id, me, `factuur:${id}`, bewaarTot(r.datum)); })();
 }
 async function leesPdf(me: number, pdf: Buffer, naam: string): Promise<Pdf> {
   const dir = uploadDir(), tmp = path.join(dir, "0.pdf"); let tekst = "";
   try { fs.writeFileSync(tmp, pdf); tekst = await documentTekst(tmp, "0.pdf"); } catch { /* geen leesbare tekst: dan alleen op naam */ } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   const g = herken(tekst), som = somIn(tekst), nummer = g.nummer ?? "", inNaam = kaal(naam.replace(/\.pdf$/i, ""));
-  const zonder = db.prepare("SELECT f.id, f.nummer, k.naam, f.incl FROM factuur_oud o JOIN facturen f ON f.id = o.factuur_id JOIN klanten k ON k.id = f.klant_id WHERE o.user_id = ? AND o.file_id IS NULL ORDER BY length(f.nummer) DESC").all(me) as { id: string; nummer: string; naam: string; incl: number }[];
+  const zonder = db.prepare(`SELECT f.id, f.nummer, k.naam, f.incl FROM factuur_oud o JOIN facturen f ON f.id = o.factuur_id JOIN klanten k ON k.id = f.klant_id WHERE o.user_id = ? AND o.file_id IS NULL${hier(me, "maker", "f.maker")} ORDER BY length(f.nummer) DESC`).all(me) as { id: string; nummer: string; naam: string; incl: number }[];
   const er = zonder.find((f) => nummer && kaal(f.nummer) === kaal(nummer)) ?? zonder.find((f) => kaal(f.nummer).length > 3 && inNaam.includes(kaal(f.nummer))) ?? zonder.find((f) => kaal(f.nummer).length > 5 && woord(tekst.replace(/\s+/g, " "), f.nummer));
   if (er) { await bergPdf(me, er.id, pdf); return { status: "erbij", id: er.id, nummer: er.nummer, klant: er.naam, incl: er.incl }; }
   const nee = (reden: string): Pdf => ({ status: "nee", reden, nummer });
@@ -156,7 +157,7 @@ export function oudRoutes(app: FastifyInstance) {
   app.addHook("preHandler", async (_req, reply) => { if (runtime.featureMissing(OUD_FEATURE) || runtime.featureMissing(INKOOP_FEATURE)) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." }); });
   /** Zonder `bewaar` alleen kijken: er verandert dan niets. */
   app.post<{ Body: { tekst: string; bewaar?: boolean } }>("/api/facturen-inlezen", { bodyLimit: 6 * 1024 ** 2, schema: { body: object({ tekst: { type: "string", minLength: 1, maxLength: 4_000_000 }, bewaar: { type: "boolean" } }, ["tekst"]) } }, async (req) => {
-    const me = uid(req), l = leesLijst(req.body.tekst, bedrijfVan(me).kor), nu = Date.now();
+    moetZaak(uid(req)); const me = uid(req), l = leesLijst(req.body.tekst, bedrijfVan(me).kor), nu = Date.now();
     return db.transaction(() => {
       const alle = alleKlanten(me).map((k) => ({ id: k.id, naam: plat(k.naam), nummer: k.nummer })), nieuw = l.goed.filter((o) => !bekend(me, o.nummer)), erbij = new Set<string>();
       if (nieuw.length > 5000) throw fail(400, "Lees hooguit 5000 facturen tegelijk in");
@@ -164,7 +165,7 @@ export function oudRoutes(app: FastifyInstance) {
         let k = (o.klantnummer && alle.find((x) => x.nummer === o.klantnummer)) || alle.find((x) => x.naam === plat(o.klant));
         if (!k) {
           k = { id: crypto.randomUUID(), naam: plat(o.klant), nummer: o.klantnummer }; alle.push(k); erbij.add(o.klant); if (alle.length > MAX_KLANTEN) throw fail(400, `Je kunt hooguit ${MAX_KLANTEN} klanten bewaren`);
-          if (req.body.bewaar) db.prepare("INSERT INTO klanten (id,user_id,naam,nummer,adressen,gemaakt,gewijzigd) VALUES (?,?,?,?,'[]',?,?)").run(k.id, me, o.klant.normalize("NFC"), o.klantnummer, nu, nu);
+          if (req.body.bewaar) db.prepare("INSERT INTO klanten (id,user_id,naam,nummer,adressen,gemaakt,gewijzigd) VALUES (?,?,?,?,'[]',?,?)").run(k.id, me, o.klant.normalize("NFC"), o.klantnummer, nu, nu), zetZaak(me, "klant", k.id);
         }
         if (req.body.bewaar) leg(me, klantVan(me, k.id), o);
       }
@@ -175,7 +176,7 @@ export function oudRoutes(app: FastifyInstance) {
   });
   app.post<{ Body: Buffer; Querystring: { naam: string } }>("/api/facturen-inlezen/pdf", { bodyLimit: 20 * 1024 ** 2, schema: { querystring: object({ naam: string(300) }, ["naam"]) } }, async (req) => {
     if (!Buffer.isBuffer(req.body) || req.body.subarray(0, 1024).indexOf("%PDF-") < 0) throw fail(400, "Dit is geen pdf");
-    return leesPdf(uid(req), req.body, req.query.naam);
+    moetZaak(uid(req)); return leesPdf(uid(req), req.body, req.query.naam);
   });
   /** Verkeerd ingelezen: alleen onze gegevens gaan weg. De pdf blijft in Bestanden staan, en ligt niet meer vast. */
   app.delete<{ Params: { id: string } }>("/api/facturen-inlezen/:id", async (req) => {

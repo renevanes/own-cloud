@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
-import { object, string } from "../apiContract.js";
+import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
+import { openOmgeving } from "../omgevingen/index.js";
+import { meerZaken, zaakVan, zetZaak } from "../omgevingen/zaken.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { veiligAdres } from "../veiligophalen.js";
 import { aangemeld, beginAanmelden, neemAanmeldingMee, nogAanmelden, rondAf, terugAdres } from "./aanmelden.js";
@@ -41,7 +43,7 @@ export function koppelingRoutes(app: FastifyInstance) {
   };
   const toon = (r: Rij, me: number) => {
     const d = dienst(r.dienst)!, v = r.user_id === me ? veldenVan(r) : {};
-    return { id: r.id, dienst: r.dienst, soort: d.soort, naam: r.naam, gedeeld: !!r.gedeeld, vanMij: r.user_id === me, van: r.user_id === me ? null : getUser(r.user_id)?.name ?? "", gelukt: r.gelukt, fout: r.fout, aanmelden: !!d.oauth && r.user_id === me && (!aangemeld(v) || !!r.fout),
+    return { id: r.id, dienst: r.dienst, soort: d.soort, naam: r.naam, gedeeld: !!r.gedeeld, vanMij: r.user_id === me, van: r.user_id === me ? null : getUser(r.user_id)?.name ?? "", ...(r.user_id === me && meerZaken(me).length && d.soort !== "videobellen" ? { bedrijf: zaakVan(me, "koppeling", r.id)!.id } : {}), gelukt: r.gelukt, fout: r.fout, aanmelden: !!d.oauth && r.user_id === me && (!aangemeld(v) || !!r.fout),
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
   const test = async (id: string, d: Dienst, v: Velden) => (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null;
@@ -54,14 +56,14 @@ export function koppelingRoutes(app: FastifyInstance) {
   app.get("/api/koppelingen", async (req) => {
     const me = uid(req), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     return {
-      reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
+      bedrijven: meerZaken(me).map(({ id, naam }) => ({ id, naam })), reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
       diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
       koppelingen: rijenVan(me).filter((r) => dienst(r.dienst)).map((r) => toon(r, me)),
     };
   });
 
-  const velden = { type: "object", additionalProperties: string(4000), maxProperties: 20 }, naam = string(80), gedeeld = { type: "boolean" };
-  app.post<{ Body: { dienst: string; naam?: string; velden: Velden; gedeeld?: boolean } }>("/api/koppelingen", { schema: { body: object({ dienst: string(40), naam, velden, gedeeld }, ["dienst", "velden"]) } }, async (req) => {
+  const velden = { type: "object", additionalProperties: string(4000), maxProperties: 20 }, naam = string(80), gedeeld = { type: "boolean" }, bedrijf = integer(1);
+  app.post<{ Body: { dienst: string; naam?: string; velden: Velden; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen", { schema: { body: object({ dienst: string(40), naam, velden, gedeeld, bedrijf }, ["dienst", "velden"]) } }, async (req) => {
     const d = dienst(req.body.dienst), me = uid(req);
     if (!d) throw fout("Deze dienst kennen we niet", 404);
     const deel = delen(req, d, req.body.gedeeld);
@@ -69,10 +71,12 @@ export function koppelingRoutes(app: FastifyInstance) {
     const id = crypto.randomUUID(), v = lees(d, req.body.velden), gevonden = d.oauth ? null : await test(id, d, v), nu = Date.now();
     db.prepare("INSERT INTO koppelingen (id, user_id, dienst, naam, velden, gedeeld, gemaakt, gelukt, fout) VALUES (?,?,?,?,?,?,?,?,?)")
       .run(id, me, d.id, req.body.naam?.trim() || gevonden || vertaalBericht(taalVan(req), d.naam, { los: true }), dicht(id, v), deel, nu, d.oauth ? null : nu, d.oauth ? nogAanmelden(d) : null);
+    const hier = d.soort === "bestanden" ? undefined : req.body.bedrijf ?? meerZaken(me).find((z) => z.id === openOmgeving(req, me))?.id; if (hier) zetZaak(me, "koppeling", id, hier);
     return toon(db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij, me);
   });
-  app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld }) } }, async (req) => {
+  app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld, bedrijf }) } }, async (req) => {
     const { r, d } = eigen(req), b = req.body, oud = veldenVan(r), v = b.velden && neemAanmeldingMee(lees(d, b.velden, oud), d.oauth ? oud : {}), wacht = !!d.oauth && !!v && !aangemeld(v), deel = b.gedeeld === undefined ? r.gedeeld : delen(req, d, b.gedeeld);
+    if (b.bedrijf) zetZaak(r.user_id, "koppeling", r.id, b.bedrijf);
     if (v && !wacht) await test(r.id, d, v);
     db.prepare("UPDATE koppelingen SET naam = ?, velden = ?, gedeeld = ?, gelukt = ?, fout = ? WHERE id = ?")
       .run(b.naam?.trim() || r.naam, v ? dicht(r.id, v) : r.velden, deel, v && !wacht ? Date.now() : r.gelukt, wacht ? nogAanmelden(d) : v ? null : r.fout, r.id);

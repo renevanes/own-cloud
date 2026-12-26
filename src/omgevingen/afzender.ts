@@ -6,14 +6,15 @@ import { contactAccessSql } from "../contacten/boeken.js";
 import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { omgevingen, plekVan, type Omgeving } from "./index.js";
+import { zaakVan } from "./zaken.js";
 
 function zakelijk(me: number, adres: string, alle: Omgeving[]): Omgeving | undefined {
   const boeken = db.prepare(`SELECT COALESCE(b.boek_id, 0) AS boek, c.user_id AS van FROM contacts c LEFT JOIN contact_boek b ON b.contact_id = c.id WHERE ${contactAccessSql("c")} AND (lower(c.email) = ? OR instr(lower(c.vcard), ?))`)
     .all(me, me, adres, `:${adres}\r`) as { boek: number; van: number }[];
   for (const c of boeken) { const o = plekVan(me, "adresboek", c.boek, c.van); if (o && o.soort !== "prive") return o; }
   if (!onderdeelAan("werk", me)) return undefined;
-  const klant = db.prepare("SELECT 1 FROM klanten k, json_each(k.adressen) a WHERE k.user_id = ? AND (lower(a.value) = ? OR lower(a.value) = ?) LIMIT 1").get(me, adres, `@${adres.split("@")[1]}`);
-  return klant ? alle.find((o) => o.soort === "bedrijf") : undefined;
+  const klant = db.prepare("SELECT k.id FROM klanten k, json_each(k.adressen) a WHERE k.user_id = ? AND (lower(a.value) = ? OR lower(a.value) = ?) LIMIT 1").pluck().get(me, adres, `@${adres.split("@")[1]}`) as string | undefined, bij = klant && zaakVan(me, "klant", klant);
+  return klant ? alle.find((o) => (bij ? o.id === bij.id : o.soort === "bedrijf")) : undefined;
 }
 
 /** Wie van deze ontvangers bij een andere omgeving hoort dan het postvak, of null als het klopt. */

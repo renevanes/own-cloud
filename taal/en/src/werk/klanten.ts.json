@@ -11,5 +11,6 @@
  "Je kunt hooguit {0} klanten bewaren": "You can keep at most {0} clients",
  "Bij dit project staan uren. Zet het op Klaar, dan blijft je administratie kloppen.": "This project has hours. Mark it as Done, so your records stay correct.",
  "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.": "This client has hours, trips, quotes or invoices. Set the client to Archive so your records stay correct.",
- "Bij deze klant schreven collega's uren. Zet de klant op Archief, dan blijft hun administratie kloppen.": "Colleagues logged hours for this client. Set the client to Archive, so their records stay correct."
+ "Bij deze klant schreven collega's uren. Zet de klant op Archief, dan blijft hun administratie kloppen.": "Colleagues logged hours for this client. Set the client to Archive, so their records stay correct.",
+ "Dit bedrijf bestaat niet meer": "This company no longer exists"
 }

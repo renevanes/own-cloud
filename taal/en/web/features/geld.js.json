@@ -108,5 +108,7 @@
  "facturen-{0}-{1}.zip": "invoices-{0}-{1}.zip",
  "Niet vanzelf": "Not automatically",
  "Mailadres van je boekhouder": "Your accountant's email address",
- "Vanaf de tiende staat alles bij elkaar en krijg je een melding. De mail verstuur je zelf.": "From the tenth everything is together and you get a notification. You send the email yourself."
+ "Vanaf de tiende staat alles bij elkaar en krijg je een melding. De mail verstuur je zelf.": "From the tenth everything is together and you get a notification. You send the email yourself.",
+ "Btw, bank en je jaar": "VAT, bank and your year",
+ "Dit gaat per bedrijf. Kies er eerst een.": "This is per company. Choose one first."
 }

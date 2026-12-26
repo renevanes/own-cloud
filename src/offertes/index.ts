@@ -10,7 +10,7 @@ import { integer, list, object, string } from "../apiContract.js";
 import { linksOn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema } from "../facturen/index.js";
+import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema, makerBij } from "../facturen/index.js";
 import { mailVan } from "../facturen/opmaak.js";
 import { dagErbij, HEEL, nummerVan, telOp, type Aan, type Bedrijf, type Regel, type Stuk } from "../facturen/rekenen.js";
 import { onderdeelAan } from "../gebruik/index.js";
@@ -18,6 +18,7 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { hier, makerVoor, meerZaken, naVerhuizen } from "../omgevingen/zaken.js";
 import { parseDay } from "../taken/store.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
@@ -41,9 +42,12 @@ const rijVan = (me: number, id: string): Rij => { const r = db.prepare("SELECT *
 const conceptVan = (me: number, id: string) => { const r = rijVan(me, id); if (r.status !== "concept") throw fail(409, "Deze offerte is al klaar. Zet hem eerst weer open om iets te wijzigen."); return r; };
 
 function stukVan(r: Rij): Stuk {
-  const kop = r.kop ? JSON.parse(r.kop) as { bedrijf: Bedrijf; aan: Aan } : { bedrijf: bedrijfVan(r.user_id), aan: aanVan(klantVan(r.user_id, r.klant_id)) }, datum = r.datum ?? vandaag();
+  const kop = r.kop ? JSON.parse(r.kop) as { bedrijf: Bedrijf; aan: Aan } : { bedrijf: bedrijfVan(r.user_id, r.maker), aan: aanVan(klantVan(r.user_id, r.klant_id)) }, datum = r.datum ?? vandaag();
   return { soort: "offerte", nummer: r.nummer, datum, vervalt: r.geldig_tot ?? dagErbij(datum, r.geldig), van: null, tot: null, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: JSON.parse(r.regels), ...kop, creditVan: null, definitief: null };
 }
+naVerhuizen.push((me, maker) => {
+  for (const r of db.prepare("SELECT * FROM offertes WHERE user_id = ? AND maker = ? AND status = 'concept'").all(me, maker) as Rij[]) { const t = telOp(JSON.parse(r.regels) as Regel[], bedrijfVan(me, maker).kor); db.prepare("UPDATE offertes SET excl=?, btw=?, incl=? WHERE id=?").run(t.excl, t.btw, t.incl, r.id); }
+});
 /** Een offerte heeft minder nodig dan een factuur: geen IBAN, KVK-nummer of adres van je klant. */
 function mist(s: Stuk) {
   const uit: { waar: "bedrijf" | "offerte"; tekst: string }[] = [];
@@ -54,7 +58,8 @@ function mist(s: Stuk) {
 const linkVan = (req: FastifyRequest, r: Rij) => (r.token && linksOn() ? `${publicBase(req)}/d/offerte/${r.token}` : null);
 /** Een weggegooid concept telt niet meer: dan mag je er opnieuw een maken. */
 const factuurBij = (r: Rij) => (r.factuur_id && db.prepare("SELECT 1 FROM facturen WHERE id = ? AND user_id = ?").get(r.factuur_id, r.user_id) ? r.factuur_id : null);
-const kort = (r: Rij) => ({ id: r.id, klant: r.klant_id, nummer: r.nummer, datum: r.datum, geldigTot: r.geldig_tot, status: r.status, excl: r.excl, incl: r.incl, factuur: factuurBij(r), gewijzigd: r.gewijzigd });
+const bedrijfBij = (r: Rij) => { const l = meerZaken(r.user_id); return l.length ? { bedrijf: (l.find((z) => z.maker === r.maker) ?? l[0]).id } : {}; };
+const kort = (r: Rij) => ({ ...bedrijfBij(r), id: r.id, klant: r.klant_id, nummer: r.nummer, datum: r.datum, geldigTot: r.geldig_tot, status: r.status, excl: r.excl, incl: r.incl, factuur: factuurBij(r), gewijzigd: r.gewijzigd });
 function lang(req: FastifyRequest, id: string) {
   const r = rijVan(uid(req), id), s = stukVan(r), t = telOp(s.regels, s.bedrijf.kor), link = linkVan(req, r);
   return { ...kort(r), soort: "offerte", geldig: r.geldig, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, btw: t.btw, mist: r.status === "concept" ? mist(s) : [], door: r.door, bericht: r.bericht, antwoord: r.antwoord, link, linksAan: linksOn(), mail: r.status === "concept" ? null : mailVan(s, link ?? "") };
@@ -71,17 +76,17 @@ function beheer(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => { if (!["GET", "HEAD"].includes(req.method) && dicht()) return reply.code(503).header("Retry-After", "30").send({ error: WACHT }); });
 
   app.get<{ Querystring: { klant?: string; vanaf?: number; aantal?: number } }>("/api/offertes", { schema: { querystring: object({ klant: uuid, vanaf: integer(0), aantal: integer(1, 200) }) } }, async (req) => {
-    const me = uid(req), q = req.query, waar = `user_id = ?${q.klant ? " AND klant_id = ?" : ""}`, p = [me, ...(q.klant ? [q.klant] : [])];
+    const me = uid(req), q = req.query, waar = `user_id = ?${q.klant ? " AND klant_id = ?" : hier(me, "maker", "maker")}`, p = [me, ...(q.klant ? [q.klant] : [])];
     return { items: (db.prepare(`SELECT * FROM offertes WHERE ${waar} ORDER BY status = 'concept' DESC, status = 'open' DESC, COALESCE(datum, '9999') DESC, gemaakt DESC LIMIT ? OFFSET ?`).all(...p, q.aantal ?? 50, q.vanaf ?? 0) as Rij[]).map(kort),
       stand: db.prepare(`SELECT COUNT(*) AS alles, COALESCE(SUM(status = 'open'),0) AS open, COALESCE(SUM(CASE WHEN status = 'open' THEN incl END),0) AS bedrag, COALESCE(SUM(status = 'akkoord' AND NOT EXISTS (SELECT 1 FROM facturen f WHERE f.id = factuur_id)),0) AS akkoord FROM offertes WHERE ${waar}`).get(...p) };
   });
   app.post<{ Body: { klant: string } }>("/api/offertes", { schema: { body: object({ klant: uuid }, ["klant"]) } }, async (req) => {
     const me = uid(req), k = klantVan(me, req.body.klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now();
-    db.prepare("INSERT INTO offertes (id,user_id,maker,klant_id,kenmerk,taal,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?)").run(id, me, me, k.id, x.kenmerk, x.taal, nu, nu); return lang(req, id);
+    db.prepare("INSERT INTO offertes (id,user_id,maker,klant_id,kenmerk,taal,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?)").run(id, me, makerBij(me, k.id), k.id, x.kenmerk, x.taal, nu, nu); return lang(req, id);
   });
   app.get<Id>("/api/offertes/:id", async (req) => lang(req, req.params.id));
   app.patch<Id & { Body: { geldig?: number; kenmerk?: string; tekst?: string; taal?: "nl" | "en"; regels?: Regel[] } }>("/api/offertes/:id", { schema: { body: object({ geldig: integer(1, 365), kenmerk: string(200), tekst: string(4000), taal: { enum: ["nl", "en"] }, regels: list(regelSchema, 500) }) } }, async (req) => {
-    const me = uid(req), r = conceptVan(me, req.params.id), b = req.body, regels = b.regels ? b.regels.map(({ bron: _, ...x }) => ({ ...x, tekst: x.tekst.trim() })) : JSON.parse(r.regels) as Regel[], t = telOp(regels, bedrijfVan(me).kor);
+    const me = uid(req), r = conceptVan(me, req.params.id), b = req.body, regels = b.regels ? b.regels.map(({ bron: _, ...x }) => ({ ...x, tekst: x.tekst.trim() })) : JSON.parse(r.regels) as Regel[], t = telOp(regels, bedrijfVan(me, r.maker).kor);
     if (Math.abs(t.incl) > 1e11) throw fail(400, "Dit bedrag is te hoog voor één offerte");
     db.prepare("UPDATE offertes SET geldig=?, kenmerk=?, tekst=?, taal=?, regels=?, excl=?, btw=?, incl=?, gewijzigd=? WHERE id=?").run(b.geldig ?? r.geldig, b.kenmerk?.trim() ?? r.kenmerk, b.tekst?.trim() ?? r.tekst, b.taal ?? r.taal, JSON.stringify(regels), t.excl, t.btw, t.incl, Date.now(), r.id);
     return lang(req, r.id);
@@ -93,8 +98,8 @@ function beheer(app: FastifyInstance) {
     const me = uid(req), nu = req.body.vandaag; parseDay(nu);
     db.transaction(() => {
       const r = conceptVan(me, req.params.id), s = stukVan({ ...r, datum: nu }), m = mist(s); if (m.length) throw fail(400, m[0].tekst);
-      const reeks = `O${nu.slice(0, 4)}-`, volg = (db.prepare("SELECT COALESCE(MAX(volg),0) FROM offertes WHERE maker = ? AND reeks = ?").pluck().get(me, reeks) as number) + 1, t = telOp(s.regels, s.bedrijf.kor);
-      if (r.nummer) db.prepare("UPDATE offertes SET datum=? WHERE id=?").run(nu, r.id); else db.prepare("UPDATE offertes SET nummer=?, reeks=?, volg=?, datum=? WHERE id=?").run(nummerVan(reeks, volg, 4), reeks, volg, nu, r.id);
+      const maker = makerVoor(me, r.maker), reeks = `O${nu.slice(0, 4)}-`, volg = (db.prepare("SELECT COALESCE(MAX(volg),0) FROM offertes WHERE maker = ? AND reeks = ?").pluck().get(maker, reeks) as number) + 1, t = telOp(s.regels, s.bedrijf.kor);
+      if (r.nummer) db.prepare("UPDATE offertes SET datum=? WHERE id=?").run(nu, r.id); else db.prepare("UPDATE offertes SET maker=?, nummer=?, reeks=?, volg=?, datum=? WHERE id=?").run(maker, nummerVan(reeks, volg, 4), reeks, volg, nu, r.id);
       db.prepare("UPDATE offertes SET status='open', geldig_tot=?, kop=?, token=?, excl=?, btw=?, incl=?, gewijzigd=? WHERE id=?").run(dagErbij(nu, r.geldig), JSON.stringify({ bedrijf: s.bedrijf, aan: s.aan }), crypto.randomBytes(24).toString("base64url"), t.excl, t.btw, t.incl, Date.now(), r.id);
     })();
     return lang(req, req.params.id);
@@ -142,6 +147,6 @@ const pagina = (app: FastifyInstance) => akkoordPagina<Voorgelegd & { r: Rij; s:
 
 zoekbron({ soort: "offertes", zakelijk: true, titel: "Offertes", icoon: "tekst", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
-  const raak = (db.prepare("SELECT o.*, k.naam FROM offertes o JOIN klanten k ON k.id = o.klant_id WHERE o.user_id = ? AND o.nummer IS NOT NULL ORDER BY o.datum DESC").all(me) as (Rij & { naam: string })[]).filter((r) => { const t = plat(`${r.nummer} ${r.naam} ${r.kenmerk} ${(JSON.parse(r.regels) as Regel[]).map((x) => x.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });
+  const raak = (db.prepare(`SELECT o.*, k.naam FROM offertes o JOIN klanten k ON k.id = o.klant_id WHERE o.user_id = ? AND o.nummer IS NOT NULL${hier(me, "maker", "o.maker")} ORDER BY o.datum DESC`).all(me) as (Rij & { naam: string })[]).filter((r) => { const t = plat(`${r.nummer} ${r.naam} ${r.kenmerk} ${(JSON.parse(r.regels) as Regel[]).map((x) => x.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((r) => ({ id: r.id, titel: r.nummer!, sub: `${r.naam} · ${r.datum}`, naar: `#werk/offerte/${r.id}` })) };
 } });

@@ -7,6 +7,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
+import { legEersteVast, meerZaken, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
 
 const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
@@ -35,6 +36,10 @@ export function omgevingRoutes(app: FastifyInstance) {
     return n;
   };
 
+  /** Komt er een bedrijf bij, dan blijft het bedrijf dat er al was het eerste. */
+  const nogEen = (me: number, soort: Soort) => { if (soort !== "bedrijf") return; const why = omgevingen(me).some((o) => o.soort === "bedrijf") ? zakenDicht() : null; if (why) throw fail(503, why); legEersteVast(me); };
+  const magWeg = (me: number, id: number) => { const why = zaakBlijft(me, id); if (why) throw fail(409, why); };
+
   app.get("/api/omgevingen", async (req) => stand(uid(req)));
   /** Schrijf je een zakelijk contact vanuit je privépostvak? */
   app.post<{ Body: { postvak: number; aan: string[] } }>("/api/omgevingen/afzender", { schema: { body: object({ postvak: integer(1), aan: list(string(320), 500) }, ["postvak", "aan"]) } }, async (req) => {
@@ -53,21 +58,25 @@ export function omgevingRoutes(app: FastifyInstance) {
     const me = uid(req);
     const id = db.transaction(() => {
       metVaste(me); if (omgevingen(me).length >= MAX) throw fail(400, `Je kunt hooguit ${MAX} omgevingen hebben`);
-      return maakOmgeving(me, { ...req.body, naam: netteNaam(me, req.body.naam) });
+      nogEen(me, req.body.soort); return maakOmgeving(me, { ...req.body, naam: netteNaam(me, req.body.naam) });
     })();
     return { ...stand(me), id };
   });
   app.patch<{ Params: { id: string }; Body: Body }>("/api/omgevingen/:id", { schema: { body: object(body) } }, async (req) => {
-    const me = uid(req), o = zoek(req, req.params.id), b = req.body;
-    db.prepare("UPDATE omgevingen SET naam = ?, soort = ?, kleur = ?, uren = ? WHERE id = ?")
-      .run(b.naam === undefined ? o.naam : netteNaam(me, b.naam, o.id), b.soort ?? o.soort, b.kleur ?? o.kleur, JSON.stringify({ ...o.uren, ...b.uren }), o.id);
+    const me = uid(req), o = zoek(req, req.params.id), b = req.body, naam = b.naam === undefined ? o.naam : netteNaam(me, b.naam, o.id), anders = b.soort !== undefined && b.soort !== o.soort;
+    if (anders && o.soort === "bedrijf") magWeg(me, o.id);
+    db.transaction(() => {
+      if (anders) { if (o.soort === "bedrijf") ruimZaakOp(me, o.id); else nogEen(me, b.soort!); }
+      db.prepare("UPDATE omgevingen SET naam = ?, soort = ?, kleur = ?, uren = ? WHERE id = ?").run(naam, b.soort ?? o.soort, b.kleur ?? o.kleur, JSON.stringify({ ...o.uren, ...b.uren }), o.id);
+    })();
     return stand(me);
   });
   /** Er gaat niets weg: wat erin zat, hoort daarna bij `naar`. */
   app.delete<{ Params: { id: string }; Body: { naar: number } }>("/api/omgevingen/:id", { schema: { body: object({ naar: integer(1) }, ["naar"]) } }, async (req) => {
     const me = uid(req), o = zoek(req, req.params.id), naar = zoek(req, req.body.naar);
-    if (o.id === naar.id) throw fail(400, "Kies een andere omgeving voor wat erin zit");
+    if (o.id === naar.id) throw fail(400, "Kies een andere omgeving voor wat erin zit"); magWeg(me, o.id);
     db.transaction(() => {
+      ruimZaakOp(me, o.id, naar.id);
       db.prepare("UPDATE omgeving_plek SET omgeving_id = ? WHERE user_id = ? AND omgeving_id = ?").run(naar.id, me, o.id);
       if (o.vast) db.prepare("UPDATE omgevingen SET vast = 1 WHERE id = ?").run(naar.id);
       db.prepare("DELETE FROM omgevingen WHERE id = ?").run(o.id);

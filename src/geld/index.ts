@@ -15,13 +15,14 @@ import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { hier, meerZaken, moetZaak, openZaak, perZaak, zaakVan, zetZaak } from "../omgevingen/zaken.js";
 import { parseDay } from "../taken/store.js";
 import { listUsers } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { plat } from "../zoeken.js";
 import { leesAfschrift, type BankRegel } from "./bank.js";
-import { btwOverzicht, kwartaalVan, periode, vorig } from "./btw.js";
+import { aangifteVan, btwOverzicht, kwartaalVan, zetAangifte, periode, vorig } from "./btw.js";
 
 export const GELD_FEATURE = "geld-v1";
 registreerVertrek({ id: "geld", naam: "Btw en herinneringen", tabellen: ["factuur_herinneringen"] });
@@ -38,7 +39,7 @@ const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(GELD_FEA
 // ───────── Te betalen ─────────
 
 interface TeBetalen { id: string; leverancier: string; nummer: string; datum: string; vervalt: string | null; incl: number; valuta: string; iban: string; betalen: string; gelezen: string }
-const teBetalen = (me: number) => db.prepare("SELECT id, leverancier, nummer, datum, vervalt, incl, valuta, iban, betalen, gelezen FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND incl > 0 ORDER BY COALESCE(vervalt, datum), gemaakt").all(me) as TeBetalen[];
+const teBetalen = (me: number) => db.prepare(`SELECT id, leverancier, nummer, datum, vervalt, incl, valuta, iban, betalen, gelezen FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND incl > 0${hier(me, "inkoop", "inkoop.id")} ORDER BY COALESCE(vervalt, datum), gemaakt`).all(me) as TeBetalen[];
 /** Wat een bankapp uit de QR-code leest (EPC069-12). */
 const betaalCode = (r: TeBetalen) => r.valuta === "EUR" && ibanGoed(r.iban) && r.incl < 1e11 ? ["BCD", "002", "1", "SCT", "", r.leverancier.slice(0, 70), r.iban, `EUR${(r.incl / 100).toFixed(2)}`, "", "", r.nummer.slice(0, 140)].join("\n") : null;
 
@@ -54,7 +55,7 @@ const lijktOp = (a: string, b: string) => { const x = new Set(woorden(a)); retur
 
 function kandidaten(me: number): Kandidaat[] {
   const uit: Kandidaat[] = openFacturen(me).map((f) => ({ wat: "factuur", id: f.id, bedrag: f.open, titel: f.naam, sub: f.nummer, nummer: f.nummer, naam: f.naam, ibans: [], vanaf: f.datum }));
-  for (const r of db.prepare("SELECT i.id, i.leverancier, i.nummer, i.datum, i.incl, i.iban, l.kenmerken FROM inkoop i LEFT JOIN leveranciers l ON l.id = i.leverancier_id WHERE i.user_id = ? AND i.status = 'goed' AND i.betaald IS NULL AND i.incl <> 0 AND i.valuta = 'EUR' ORDER BY i.datum").all(me) as { id: string; leverancier: string; nummer: string; datum: string; incl: number; iban: string; kenmerken: string | null }[])
+  for (const r of db.prepare(`SELECT i.id, i.leverancier, i.nummer, i.datum, i.incl, i.iban, l.kenmerken FROM inkoop i LEFT JOIN leveranciers l ON l.id = i.leverancier_id WHERE i.user_id = ? AND i.status = 'goed' AND i.betaald IS NULL AND i.incl <> 0 AND i.valuta = 'EUR'${hier(me, "inkoop", "i.id")} ORDER BY i.datum`).all(me) as { id: string; leverancier: string; nummer: string; datum: string; incl: number; iban: string; kenmerken: string | null }[])
     uit.push({ wat: "inkoop", id: r.id, bedrag: -r.incl, titel: r.leverancier, sub: r.nummer, nummer: r.nummer, naam: r.leverancier, ibans: [r.iban, ...(JSON.parse(r.kenmerken ?? "[]") as string[]).filter((k) => k.startsWith("i:")).map((k) => k.slice(2))].filter(Boolean), vanaf: r.datum });
   return uit;
 }
@@ -80,7 +81,8 @@ function metVoorstel(me: number, rijen: Rij[]) {
   for (const zeker of [true, false]) for (const r of rijen) { if (uit.has(r.id)) continue; const v = voorstel(r, over); if (v && v.zeker === zeker) { uit.set(r.id, v); over = over.filter((k) => !v.doelen.some((d) => d.id === k.id)); } }
   return uit;
 }
-const openRijen = (me: number) => db.prepare("SELECT * FROM bank_regels WHERE user_id = ? AND status = 'open' ORDER BY dag, id").all(me) as Rij[];
+const openRijen = (me: number) => db.prepare(`SELECT * FROM bank_regels WHERE user_id = ? AND status = 'open'${hier(me, "bank", "rekening")} ORDER BY dag, id`).all(me) as Rij[];
+const laatsteDag = (me: number) => db.prepare(`SELECT MAX(dag) FROM bank_regels WHERE user_id = ?${hier(me, "bank", "rekening")}`).pluck().get(me) ?? null;
 const bankRij = (me: number, id: string) => { const r = db.prepare("SELECT * FROM bank_regels WHERE user_id = ? AND id = ?").get(me, id) as Rij | undefined; if (!r) throw fail(404, "Deze betaling bestaat niet meer"); return r; };
 function vink(me: number, r: Rij, doelen: Pick<Doel, "wat" | "id" | "bedrag">[]) {
   const doel = doelen.map((d) => {
@@ -94,11 +96,11 @@ function vink(me: number, r: Rij, doelen: Pick<Doel, "wat" | "id" | "bedrag">[])
 /** Eind januari 2027 gaat het nog over het vierde kwartaal van 2026; is die aangifte gedaan, dan over het lopende. */
 export function huidigKwartaal(me: number, dag: string) {
   const nu = kwartaalVan(dag), v = vorig(nu.jaar, nu.kwartaal);
-  return dag <= periode(v.jaar, v.kwartaal).voor && !db.prepare("SELECT 1 FROM btw_aangiften WHERE user_id = ? AND jaar = ? AND kwartaal = ?").get(me, v.jaar, v.kwartaal) && heeftIets(me, v.jaar, v.kwartaal) ? v : nu;
+  return dag <= periode(v.jaar, v.kwartaal).voor && !aangifteVan(me, v.jaar, v.kwartaal) && heeftIets(me, v.jaar, v.kwartaal) ? v : nu;
 }
 function heeftIets(me: number, jaar: number, kwartaal: number) {
   const p = periode(jaar, kwartaal);
-  return !!db.prepare("SELECT 1 FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum BETWEEN ? AND ? UNION ALL SELECT 1 FROM inkoop WHERE user_id = ? AND status = 'goed' AND datum BETWEEN ? AND ? LIMIT 1").get(me, p.van, p.tot, me, p.van, p.tot);
+  return !!db.prepare(`SELECT 1 FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum BETWEEN ? AND ?${hier(me, "maker", "maker")} UNION ALL SELECT 1 FROM inkoop WHERE user_id = ? AND status = 'goed' AND datum BETWEEN ? AND ?${hier(me, "inkoop", "inkoop.id")} LIMIT 1`).get(me, p.van, p.tot, me, p.van, p.tot);
 }
 
 // ───────── Meldingen ─────────
@@ -113,8 +115,11 @@ export function geldRonde(nu = Date.now()) {
     const taal = taalVoor(me), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), geld = (c: number) => (c / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: "EUR" });
     for (const f of openFacturen(me)) if (f.vervalt <= erbij(dag, -7) && f.vervalt > erbij(dag, -60)) meld(me, "werk.telaat", { titel: zeg("Nog niet betaald"), tekst: `${f.naam}, ${f.nummer}, ${geld(f.open)}`, vertaald: true, link: `werk/factuur/${f.id}`, sleutel: `telaat:${f.id}` }, nu);
     for (const r of teBetalen(me)) if (r.vervalt && r.vervalt <= erbij(dag, 3) && r.vervalt > erbij(dag, -14)) meld(me, "werk.betalen", { titel: zeg("Een factuur betalen"), tekst: `${r.leverancier}, ${(r.incl / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: r.valuta })}`, vertaald: true, link: "werk/betalen", sleutel: `betalen:${r.id}` }, nu);
-    const k = huidigKwartaal(me, dag), p = periode(k.jaar, k.kwartaal);
-    if (p.tot < dag && !bedrijfVan(me).kor) for (const [vanaf, s] of [[erbij(p.tot, 5), "eerst"], [erbij(p.voor, -5), "laatst"]]) if (dag >= vanaf) meld(me, "werk.btw", { titel: zeg("Btw-aangifte doen"), tekst: zeg(`De bedragen over kwartaal ${k.kwartaal} staan klaar.`), vertaald: true, link: "werk/btw", sleutel: `btw:${k.jaar}-${k.kwartaal}:${s}` }, nu);
+    // Elk bedrijf doet zijn eigen aangifte, met een eigen seintje.
+    perZaak(me, (z) => {
+    const k = huidigKwartaal(me, dag), p = periode(k.jaar, k.kwartaal), van = z ? `${z.naam}: ` : "", ander = z && z.maker !== me ? `:${z.id}` : "";
+    if (p.tot < dag && !bedrijfVan(me).kor) for (const [vanaf, s] of [[erbij(p.tot, 5), "eerst"], [erbij(p.voor, -5), "laatst"]]) if (dag >= vanaf) meld(me, "werk.btw", { titel: zeg("Btw-aangifte doen"), tekst: van + zeg(`De bedragen over kwartaal ${k.kwartaal} staan klaar.`), vertaald: true, link: "werk/btw", sleutel: `btw:${k.jaar}-${k.kwartaal}:${s}${ander}` }, nu);
+    });
     if (d >= 8 && d <= 20) {
       const n = db.prepare(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND ${OPEN_UREN} AND dag < ? AND dag >= ?`).pluck().get(me, `${dag.slice(0, 8)}01`, erbij(dag, -90)) as number;
       if (n) meld(me, "werk.factureren", { titel: zeg("Uren van vorige maand"), tekst: zeg("Er staan nog uren open die op een factuur kunnen."), vertaald: true, link: "werk/facturen", sleutel: `factureren:${dag.slice(0, 7)}` }, nu);
@@ -130,10 +135,12 @@ export function geldRoutes(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => {
     if (!["GET", "HEAD"].includes(req.method) && dicht()) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Je geld volgen kan zodra alle dataservers de nieuwste versie draaien." });
   });
+  // Btw en bankafschriften gaan altijd over één bedrijf.
+  app.addHook("preHandler", async (req) => { if (/^\/api\/(bank|geld\/btw)\b/.test(req.url)) moetZaak(uid(req)); });
   app.get<{ Querystring: { vandaag?: string } }>("/api/geld", { schema: { querystring: object({ vandaag: dag }) } }, async (req) => {
-    const me = uid(req), nu = req.query.vandaag ?? vandaag(), f = openFacturen(me), b = teBetalen(me), k = huidigKwartaal(me, nu), btw = btwOverzicht(me, k.jaar, k.kwartaal), laat = f.filter((x) => x.vervalt < nu), euro = b.filter((x) => x.valuta === "EUR"), rijen = openRijen(me);
+    const me = uid(req), nu = req.query.vandaag ?? vandaag(), f = openFacturen(me), b = teBetalen(me), kies = !!meerZaken(me).length && !openZaak(me), k = huidigKwartaal(me, nu), btw = kies ? null : btwOverzicht(me, k.jaar, k.kwartaal), laat = f.filter((x) => x.vervalt < nu), euro = b.filter((x) => x.valuta === "EUR"), rijen = openRijen(me);
     return { ontvangen: { aantal: f.length, bedrag: f.reduce((n, x) => n + x.open, 0), laat: laat.length }, betalen: { aantal: b.length, bedrag: euro.reduce((n, x) => n + x.incl, 0), laat: b.filter((x) => x.vervalt && x.vervalt < nu).length },
-      btw: { jaar: k.jaar, kwartaal: k.kwartaal, saldo: btw.saldo, voor: btw.voor, kor: bedrijfVan(me).kor, gedaan: !!btw.gedaan }, bank: { open: rijen.length, laatst: db.prepare("SELECT MAX(dag) FROM bank_regels WHERE user_id = ?").pluck().get(me) ?? null } };
+      ...(btw ? { btw: { jaar: k.jaar, kwartaal: k.kwartaal, saldo: btw.saldo, voor: btw.voor, kor: bedrijfVan(me).kor, gedaan: !!btw.gedaan }, bank: { open: rijen.length, laatst: laatsteDag(me) } } : { btw: null, bank: null }) };
   });
   app.get("/api/geld/betalen", async (req) => ({ items: teBetalen(uid(req)).map(({ gelezen, ...r }) => ({ ...r, qr: !!betaalCode({ ...r, gelezen }), anderIban: !!(JSON.parse(gelezen) as { anderIban?: boolean }).anderIban })) }));
   app.get<{ Params: { id: string } }>("/api/geld/betalen/:id/qr.svg", async (req, reply) => {
@@ -146,15 +153,22 @@ export function geldRoutes(app: FastifyInstance) {
   });
   app.put<{ Body: { jaar: number; kwartaal: number; gedaan: boolean; vandaag: string } }>("/api/geld/btw", { schema: { body: object({ jaar, kwartaal, gedaan: { type: "boolean" }, vandaag: dag }, ["jaar", "kwartaal", "gedaan", "vandaag"]) } }, async (req) => {
     const me = uid(req), b = req.body; parseDay(b.vandaag);
-    if (b.gedaan) db.prepare("INSERT INTO btw_aangiften (user_id,jaar,kwartaal,dag,saldo) VALUES (?,?,?,?,?) ON CONFLICT(user_id,jaar,kwartaal) DO UPDATE SET dag = excluded.dag, saldo = excluded.saldo").run(me, b.jaar, b.kwartaal, b.vandaag, btwOverzicht(me, b.jaar, b.kwartaal).saldo);
-    else db.prepare("DELETE FROM btw_aangiften WHERE user_id = ? AND jaar = ? AND kwartaal = ?").run(me, b.jaar, b.kwartaal);
+    zetAangifte(me, b.jaar, b.kwartaal, b.gedaan ? { dag: b.vandaag, saldo: btwOverzicht(me, b.jaar, b.kwartaal).saldo } : null);
     return btwOverzicht(me, b.jaar, b.kwartaal);
   });
 
   // ───────── Bank ─────────
+  /** Een rekening is van één bedrijf: wie het eerst een afschrift inleest. */
+  const vanBedrijf = (me: number, rekeningen: Set<string>) => {
+    const nu = openZaak(me); if (!nu) return;
+    for (const r of rekeningen) {
+      const van = zaakVan(me, "bank", r)!, er = db.prepare("SELECT 1 FROM bank_regels WHERE user_id = ? AND rekening = ? LIMIT 1").get(me, r);
+      if (er && van.id !== nu.id) throw fail(409, `Deze rekening hoort bij ${van.naam}. Open eerst dat bedrijf.`); zetZaak(me, "bank", r);
+    }
+  };
   const lijst = (me: number) => {
     const rijen = openRijen(me), v = metVoorstel(me, rijen);
-    return { items: rijen.map(({ id, dag, bedrag, naam, tekst, iban }) => ({ id, dag, bedrag, naam, tekst, iban, voorstel: v.get(id) ?? null })), klaar: db.prepare("SELECT COUNT(*) FROM bank_regels WHERE user_id = ? AND status = 'klaar'").pluck().get(me) as number, laatst: db.prepare("SELECT MAX(dag) FROM bank_regels WHERE user_id = ?").pluck().get(me) ?? null };
+    return { items: rijen.map(({ id, dag, bedrag, naam, tekst, iban }) => ({ id, dag, bedrag, naam, tekst, iban, voorstel: v.get(id) ?? null })), klaar: db.prepare(`SELECT COUNT(*) FROM bank_regels WHERE user_id = ? AND status = 'klaar'${hier(me, "bank", "rekening")}`).pluck().get(me) as number, laatst: laatsteDag(me) };
   };
   app.get("/api/bank", async (req) => lijst(uid(req)));
   app.post<{ Body: Buffer }>("/api/bank", { bodyLimit: 20 * 1024 * 1024 }, async (req) => {
@@ -162,7 +176,7 @@ export function geldRoutes(app: FastifyInstance) {
     const me = uid(req), s = req.body.toString("utf8"), regels = leesAfschrift(s.includes("\ufffd") ? req.body.toString("latin1") : s);
     if (!regels.length) throw fail(400, "Hier staan geen betalingen in die ik kan lezen. Download bij je bank een afschrift als CAMT.053 of MT940.");
     const zet = db.prepare("INSERT OR IGNORE INTO bank_regels (id,user_id,rekening,dag,bedrag,naam,iban,tekst,gemaakt) VALUES (?,?,?,?,?,?,?,?,?)"), nu = Date.now(); let nieuw = 0;
-    db.transaction(() => { for (const r of regels) nieuw += zet.run(r.id, me, r.rekening, r.dag, r.bedrag, r.naam, r.iban, r.tekst, nu).changes; })();
+    db.transaction(() => { vanBedrijf(me, new Set(regels.map((r) => r.rekening))); for (const r of regels) nieuw += zet.run(r.id, me, r.rekening, r.dag, r.bedrag, r.naam, r.iban, r.tekst, nu).changes; })();
     return { gelezen: regels.length, nieuw, ...lijst(me) };
   });
   /** Zet de betalingen bij de facturen die wij voorstelden. */

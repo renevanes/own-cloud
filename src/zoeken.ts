@@ -27,6 +27,7 @@ import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
 import { notitiesOverBinnen } from "./betekenis/index.js";
 import { inOmgevingSql, metOmgeving, omgevingen, plekVan } from "./omgevingen/index.js";
+import { inZaak } from "./omgevingen/zaken.js";
 import { fotosVoor } from "./photos/plaatsen.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
@@ -62,7 +63,7 @@ export function zoekbron(bron: Zoekbron) {
 
 /** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
 export function zoekIn(soort: string, me: number, woorden: string[], aantal: number, omgeving?: number): { totaal: number; items: Zoekresultaat[] } {
-  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me, { omgeving })) ?? { totaal: 0, items: [] }; }
+  try { return inZaak(me, omgeving, () => bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me, { omgeving }))) ?? { totaal: 0, items: [] }; }
   catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { totaal: 0, items: [] }; }
 }
 
@@ -211,7 +212,7 @@ export function zoekRoutes(app: FastifyInstance) {
     }
     if (!alleen || alleen === "notities") k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
     const groepen = bronnen.filter((b) => (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf")).map(({ soort, titel, icoon, zoek }) => {
-      try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0, k)) }; }
+      try { return { soort, titel: zeg(titel), icoon, ...inTaal(inZaak(me, hier?.id, () => zoek(me, woorden, aantal, alleen ? vanaf : 0, k))) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
       catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }
     });

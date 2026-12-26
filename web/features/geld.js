@@ -10,7 +10,7 @@ const heel = (n) => n.toLocaleString("nl-NL", { style: "currency", currency: "EU
 const munt = (c, m) => (m === "EUR" ? euro(c) : (c / 100).toLocaleString("nl-NL", { style: "currency", currency: m }));
 
 /** Het deel Geld bij Facturen (src/geld): te ontvangen, te betalen, btw per kwartaal en een bankafschrift inlezen. */
-export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, delen }) {
+export function createGeld({ api, esc, st, zeg, kiesBedrijf, leeg, rij, venster, dlg, ga, teken, perBlad, probeer, titel, delen }) {
   const $ = (s, el = document) => el.querySelector(s);
   const boek = createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, probeer });
   const jaar = createGeldJaar({ api, esc, rij, venster, dlg, ga, teken, probeer, titel, vandaag });
@@ -19,13 +19,15 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
   const facturen = (n) => (n === 1 ? "Eén factuur" : `${n} facturen`);
 
   async function overzicht() {
-    const [g, pakket] = await Promise.all([api(`/api/geld?vandaag=${vandaag()}`), boek.regel()]), laat = (n) => (n === 1 ? "waarvan één te laat" : `waarvan ${n} te laat`), b = g.btw;
+    const [g, pakket] = await Promise.all([api(`/api/geld?vandaag=${vandaag()}`), st.bedrijven.length && !st.bedrijf ? "" : boek.regel()]), laat = (n) => (n === 1 ? "waarvan één te laat" : `waarvan ${n} te laat`), b = g.btw;
     return `<ul class="file-list" id="geldLijst">${rij('data-gdoe="ontvangen"', "Te ontvangen", g.ontvangen.aantal ? [facturen(g.ontvangen.aantal), g.ontvangen.laat ? laat(g.ontvangen.laat) : ""].filter(Boolean).join(", ") : "Alles is betaald", g.ontvangen.aantal ? euro(g.ontvangen.bedrag) : "", "ophalen")}
       ${rij('data-gdoe="betalen"', "Te betalen", g.betalen.aantal ? [facturen(g.betalen.aantal), g.betalen.laat ? laat(g.betalen.laat) : ""].filter(Boolean).join(", ") : "Niets te betalen", g.betalen.aantal ? euro(g.betalen.bedrag) : "", "betaal")}
-      ${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
-      ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}
-      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}${rij('data-gdoe="jaar"', "Je jaar", "Omzet, kosten en wat elke klant opleverde", "", "agenda")}${pakket}</ul>`;
+      ${b ? eigen(g, b) : rij('data-gdoe="kies"', "Btw, bank en je jaar", "Dit gaat per bedrijf. Kies er eerst een.", "", "kosten")}${pakket}</ul>`;
   }
+  /** Wat altijd over één bedrijf gaat. */
+  const eigen = (g, b) => `${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
+      ${rij('data-gdoe="bank"', "Bankafschrift", g.bank.open ? (g.bank.open === 1 ? "Eén betaling om na te kijken" : `${g.bank.open} betalingen om na te kijken`) : g.bank.laatst ? `Ingelezen tot en met ${dagTekst(g.bank.laatst)}` : "Lees het in, dan vinken we je facturen af", "", "bedrijf")}
+      ${rij('data-gdoe="aanleveren"', "Naar je boekhouder", "Alle facturen van een kwartaal bij elkaar", "", "map")}${rij('data-gdoe="jaar"', "Je jaar", "Omzet, kosten en wat elke klant opleverde", "", "agenda")}`;
 
   // ───────── Te betalen ─────────
   async function betalen() {
@@ -126,7 +128,7 @@ export function createGeld({ api, esc, st, zeg, leeg, rij, venster, dlg, ga, tek
   }
 
   const DOE = {
-    boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), jaar: () => ga("jaar"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
+    kies: () => kiesBedrijf(teken), boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), jaar: () => ga("jaar"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
     gedaan: async () => { await zetGedaan(true); zeg("Genoteerd.", () => zetGedaan(false)); await teken(); }, nietgedaan: async () => { await zetGedaan(false); await teken(); },
     lees: () => { const i = $("#bankBestand"); i.onchange = () => { const f = i.files[0]; if (f) probeer(() => lees(f)); }; i.click(); },
     hoe: () => venster(`<h3>Een afschrift van je bank</h3><p>Log op een computer in bij je bank en zoek naar downloaden of exporteren. Kies als soort bestand CAMT.053 (xml) of MT940. Kies een periode, bijvoorbeeld de vorige maand.</p><p class="muted">Lees gerust een periode in die je al had; niets komt dubbel. Je bank krijgt geen toegang tot je cloud, en andersom ook niet.</p>`),

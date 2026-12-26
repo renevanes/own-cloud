@@ -19,6 +19,7 @@ button:disabled { opacity: .5; cursor: default; transform: none; }
 .icoonknop { width: 40px; padding: 0; flex: none; }
 .danger { color: var(--danger); }
 .ghost.danger:hover { background: var(--danger-soft); }
+button.primary.danger { background: var(--danger); color: var(--panel); }
 .block { width: 100%; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1em; }

@@ -12,6 +12,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { inOmgevingSql, omgevingen } from "../omgevingen/index.js";
+import { inZaak } from "../omgevingen/zaken.js";
 import { bijlageBij, fotoHier, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { werkRegels } from "./werk.js";
@@ -166,7 +167,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   // ───────── Klanten, uren en facturen ─────────
   if (mag.has("werk") && onderdeelAan("werk", me) && !omgevingen(me).some((x) => x.id === o.omgeving && x.soort !== "bedrijf")) {
     const vandaag = formatDay(dag0), maandag = formatDay(dag0 - ((weekdag + 6) % 7) * DAG);
-    for (const r of werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu })) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
+    for (const r of inZaak(me, o.omgeving, () => werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu }))) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
   }
 
   // ───────── Op woorden, in alles wat aan staat ─────────
