@@ -53,7 +53,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
   const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-terug aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-sluit aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); dialog.scrollTop = 0; };
   dialog.addEventListener("click", (e) => { if (e.target.closest("[data-sluit]")) dialog.close(); });
-  dialog.addEventListener("close", () => { dialog.innerHTML = ""; });
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.innerHTML = ""; }); // het seintje komt iets later: dan kan hij alweer open zijn
   async function doe(knop, werk) { knop.disabled = true; const p = $(".error"); if (p) p.textContent = ""; try { await werk(); } catch (err) { const q = $(".error"); if (q) q.textContent = err.message; } finally { knop.disabled = false; } }
   const ververs = async () => { data = await api("/api/automatisch"); teken(); };
 

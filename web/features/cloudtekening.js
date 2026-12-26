@@ -1,18 +1,16 @@
-import { CITIES, LAND, proj } from "/shared/europe.js";
-
 /**
- * De tekening en de kaart bij "Waar alles staat": dezelfde plekken als de lijst (src/zekerheid), in de stijl van het uitlegfilmpje.
+ * De tekening bij "Waar alles staat" (de kaart staat in cloudkaart.js): dezelfde plekken als de lijst (src/zekerheid), in de stijl van het uitlegfilmpje.
  * Alleen tekenen: er gaan plekken in en er komt SVG uit. Wat er bij een tik gebeurt, regelt zekerheid.js met data-plek (het nummer
  * van de plek), data-mist (wat er nog niet is) en data-meer.
  */
-const B = 358, H = 462, OOST = 264;
+const B = 358, H = 462;
 const ROL = { hoofd: "Hoofdserver", reserve: "Reserve", getuige: "Scheidsrechter", kopie: "Back-up", thuis: "Kopie thuis" };
 const MIST = { reserve: "Nog geen reserve", getuige: "Nog geen scheidsrechter", kopie: "Nog geen back-up" };
 /** Vlak en letters van de badge per rol, in licht en donker hetzelfde. */
 const KLEUR = { hoofd: ["#ffd45e", "#2a2100"], reserve: ["#0f6b50", "#ffffff"], getuige: ["#cfe0ff", "#17356b"], kopie: ["#bfe6d7", "#07301f"], thuis: ["#f3dcc3", "#4a2a08"] };
 export const ROLLEN = Object.keys(ROL), rolNaam = (p) => ROL[p.soort], mistNaam = (soort) => MIST[soort];
 
-const kort = (t, max) => (t.length > max ? `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…` : t);
+export const kort = (t, max) => (t.length > max ? `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…` : t);
 const kast = `<rect x="-42" y="-50" width="84" height="102" rx="10" class="ct-wit"/>${[0, 1, 2].map((i) => `<rect x="-32" y="${-38 + i * 28}" width="64" height="20" rx="4" class="ct-in"/><rect x="-26" y="${-31 + i * 28}" width="30" height="6" rx="3" class="ct-vol"/><circle cx="22" cy="${-28 + i * 28}" r="3.5" class="ct-lamp"/>`).join("")}`;
 const kluis = `<path d="M-36 40h14v10h-14zM22 40h14v10h-14z" class="ct-poot"/><rect x="-46" y="-42" width="92" height="84" rx="11" class="ct-kluis"/><rect x="-37" y="-33" width="74" height="66" rx="6" class="ct-in"/><circle r="17" class="ct-wit"/><path d="M0-17V17M-17 0H17" class="ct-wiel"/><circle r="6" class="ct-in"/>`;
 const oog = `<rect x="-27" y="-22" width="54" height="44" rx="9" class="ct-wit"/><path d="M-17 0Q0-17 17 0 0 17-17 0Z" class="ct-in"/><circle r="5.5" class="ct-lamp"/>`;
@@ -78,60 +76,6 @@ export const rolBadge = (soort) => `<button type="button" class="ct-badge ct-r-$
 /** Het plaatje bij een rol, op zichzelf. */
 export const rolBeeld = (soort) => `<svg class="ct-los" viewBox="${soort === "getuige" ? "-34 -34 68 68" : "-56 -56 112 112"}" aria-hidden="true">${VORM[soort]}</svg>`;
 
-/**
- * Dezelfde plekken op de kaart van Europa. Wat in dezelfde stad staat, deelt één label, met per plek de rol als badge. Zonder bekende
- * plek: een lege tekst. `klein` is de lage kaart boven de lijst: zonder cloudbedrijven, met de badges naast elkaar.
- */
-export function kaart(plekken, { waar, esc, klein = false }) {
-  const HK = klein ? 250 : 430, steden = new Map();
-  plekken.forEach((p, nr) => {
-    const at = CITIES[p.kaart]; if (!at) return;
-    const [plaats, bedrijf] = waar(p), s = steden.get(plaats) ?? steden.set(plaats, { plaats, at: proj(at).map(Number), wat: [], alle: [] }).get(plaats);
-    s.alle.push(nr);
-    if (!klein || !s.wat.some((w) => w.soort === p.soort && w.werkt === p.werkt)) s.wat.push({ ...p, nr, bedrijf: bedrijf ?? "" });
-  });
-  const l = [...steden.values()]; if (!l.length) return "";
-  const xs = l.map((s) => s.at[0]), ys = l.map((s) => s.at[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  // Zo ver mogelijk inzoomen, met ruimte voor de labels eromheen.
-  const z = Math.min(2.6, 190 / Math.max(1, x1 - x0), (HK - (klein ? 110 : 160)) / Math.max(1, y1 - y0)), dy = HK / 2 - (z * (y0 + y1)) / 2;
-  // De kaart houdt in het oosten op: schuif zo ver door dat je die rand niet ziet, zolang alle plekken in beeld blijven.
-  const dx = Math.max(B / 2 - (z * (x0 + x1)) / 2, Math.min(B - z * OOST, B - 24 - z * x1));
-  const vakken = l.map((s) => { s.x = s.at[0] * z + dx; s.y = s.at[1] * z + dy; return { x: s.x - 9, y: s.y - 9, w: 18, h: 18 }; });
-  const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  for (const s of l) {
-    // Elke badge met zijn plek in het label: naast elkaar op de kleine kaart, anders onder elkaar met het bedrijf erachter.
-    let rechts = 10;
-    const badges = s.wat.map((p, i) => { const breed = ROL[p.soort].length * 6.9 + 16, x = klein ? rechts : 10; rechts += breed + 5; return { p, breed, x, y: klein ? 26 : 27 + i * 26, ernaast: klein ? "" : p.werkt ? kort(p.bedrijf, 18) : "Reageert niet" }; });
-    const w = Math.min(B - 12, Math.max(s.plaats.length * 8 + 20, ...badges.map((b) => b.x + b.breed + (b.ernaast ? 7 + b.ernaast.length * 6.7 : 0) + 10))), h = klein ? 54 : 31 + badges.length * 26;
-    Object.assign(s, { badges, w, h });
-  }
-  // Elk label naast zijn stip. De volgorde maakt uit voor wie de beste plek krijgt, dus we proberen ze allemaal (bij veel steden één).
-  const volgordes = (r) => (r.length < 2 ? [r] : r.flatMap((x, i) => volgordes(r.filter((_, j) => j !== i)).map((v) => [x, ...v])));
-  const zet = (rij) => {
-    const bezet = [...vakken], plek = new Map(); let totaal = 0;
-    for (const s of rij) {
-      const { w, h } = s; let best = null;
-      for (const af of [22, 38, 58, 84]) for (let i = 0; i < 12; i++) {
-        const hoek = (i * Math.PI) / 6, x = Math.max(6, Math.min(B - w - 6, s.x + Math.cos(hoek) * (af + w / 2) - w / 2)), y = Math.max(6, Math.min(HK - h - 6, s.y + Math.sin(hoek) * (af + h / 2) - h / 2)), vak = { x: x - 3, y: y - 3, w: w + 6, h: h + 6 };
-        const straf = bezet.reduce((t, v) => t + over(vak, v), 0) * 10 + af; if (!best || straf < best.straf) best = { straf, vak, x, y };
-      }
-      bezet.push(best.vak); plek.set(s, best); totaal += best.straf;
-    }
-    return { totaal, plek };
-  };
-  const { plek } = (l.length > 5 ? [l] : volgordes(l)).map(zet).reduce((a, b) => (b.totaal < a.totaal ? b : a));
-  const labels = l.map((s) => {
-    const { badges, w, h } = s, best = plek.get(s);
-    const stuk = s.wat.some((p) => !p.werkt), cx = Math.max(best.x + 10, Math.min(best.x + w - 10, s.x)), cy = Math.max(best.y + 6, Math.min(best.y + h - 6, s.y));
-    const zeg = [s.plaats, ...s.wat.map((p) => [ROL[p.soort], p.bedrijf, p.werkt ? "" : "Reageert niet"].filter(Boolean).join(" · "))].join(", ");
-    return `<path d="M${s.x} ${s.y}L${cx} ${cy}" class="ct-draad"/><g role="button" tabindex="0" class="ct-ding${stuk ? " ct-stuk" : ""}" data-meer="${s.alle.join()}" aria-label="${esc(zeg)}"><rect x="${best.x}" y="${best.y}" width="${w}" height="${h}" rx="10" class="ct-label"/><text x="${best.x + 10}" y="${best.y + 18}" class="ct-stad">${esc(kort(s.plaats, 40))}</text>${badges.map((b) => (b.ernaast ? `<text x="${best.x + b.x + b.breed + 7}" y="${best.y + b.y + 14.5}" class="ct-rol">${esc(b.ernaast)}</text>` : "")).join("")}</g>
-      ${badges.map((b) => `<g role="button" tabindex="0" class="ct-pil${b.p.werkt ? "" : " ct-pil-uit"}" data-rol="${b.p.soort}" aria-label="Uitleg over de rol ${ROL[b.p.soort]}" transform="translate(${best.x + b.x} ${best.y + b.y})"><rect y="-3" width="${b.breed}" height="26" class="ct-raak"/><rect width="${b.breed}" height="20" rx="10" class="ct-r-${b.p.soort}"/><text x="${b.breed / 2}" y="14.5" class="ct-r-${b.p.soort}">${ROL[b.p.soort]}</text></g>`).join("")}`;
-  });
-  const hoofd = l.find((s) => s.wat.some((p) => p.soort === "hoofd")) ?? l[0];
-  return `<svg class="ct" viewBox="0 0 ${B} ${HK}" role="group" aria-label="Kaart van Europa met de plekken van je cloud"><g transform="matrix(${z} 0 0 ${z} ${dx} ${dy})">${LAND.map((d) => `<path d="${d}" class="ct-land"/>`).join("")}</g>
-    ${l.filter((s) => s !== hoofd).map((s) => `<path d="M${hoofd.x} ${hoofd.y}L${s.x} ${s.y}" class="ct-lijn ct-spoor"/>`).join("")}${l.map((s) => `<circle cx="${s.x}" cy="${s.y}" r="7" class="${s.wat.some((p) => !p.werkt) ? "ct-rood" : "ct-geel"}"/>`).join("")}${labels.join("")}</svg>`;
-}
-
 /** Vaste kleuren, net als het filmpje: het toneel is in licht en donker hetzelfde. */
 export const TEKENING_CSS = `
 .ct { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
@@ -140,13 +84,18 @@ export const TEKENING_CSS = `
 .ct .ct-naam { font-size: 14.5px; font-weight: 600; } .ct .ct-waar { font-size: 13px; fill: #b9dccf; } .ct .ct-links { text-anchor: start; }
 .ct .ct-stad { font-size: 14px; font-weight: 600; fill: #07301f; text-anchor: start; } .ct .ct-rol { font-size: 12.5px; fill: #3c5d51; text-anchor: start; } .ct .ct-plus { font-size: 16px; font-weight: 600; }
 .ct-wit, .ct-label { fill: #f4fbf8; } .ct-in { fill: #0f5a44; } .ct-vol { fill: #7fd6b5; } .ct-lamp, .ct-geel { fill: #ffd45e; } .ct-rood { fill: #ff7a66; } .ct-donker { fill: #2a2100; } .ct-rand { fill: #07301f; } .ct-regel { fill: #d5e9e1; }
-.ct-kluis { fill: #8fc9b3; } .ct-poot { fill: #5f9c86; } .ct-land { fill: #2f8d6d; stroke: #7fd6b5; stroke-width: .5; stroke-linejoin: round; } .ct-achter { fill: #0a4a37; } .ct-raak { fill: transparent; }
+.ct-kluis { fill: #8fc9b3; } .ct-poot { fill: #5f9c86; } .ct-achter { fill: #0a4a37; } .ct-raak { fill: transparent; }
 .ct-wiel { stroke: #0f5a44; stroke-width: 3; } .ct-streep { stroke: #7fd6b5; stroke-width: 4; stroke-linecap: round; } .ct-kruis { stroke: #3d0d05; stroke-width: 4; stroke-linecap: round; } .ct-dak { fill: none; stroke: #8fc9b3; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
 .ct-leeg { fill: #0a4a37; stroke: #7fb8a3; stroke-width: 2.5; stroke-dasharray: 7 7; } .ct-knop { fill: #115c46; stroke: #7fb8a3; stroke-width: 1.5; } .ct-knop.ct-mis { stroke: #ff7a66; stroke-width: 3; }
 .ct-lijn { fill: none; stroke: #5fae93; stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; } .ct-nu, .ct-spoor { stroke: #ffd45e; } .ct-uit { opacity: .3; } .ct-weg { display: none; } .ct-draad { stroke: #f4fbf8; stroke-width: 1.5; }
 .ct-badge { flex: none; min-height: 28px; padding: 3px 11px; border: 0; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; } .ct-los { width: 64px; height: 64px; padding: 8px; border-radius: 14px; background: #0a4a37; }
 ${Object.entries(KLEUR).map(([r, [vlak, inkt]]) => `.ct-badge.ct-r-${r} { background: ${vlak}; color: ${inkt}; } rect.ct-r-${r} { fill: ${vlak}; } .ct text.ct-r-${r} { fill: ${inkt}; }`).join("\n")}
 .ct-pil { cursor: pointer; } .ct-pil text { font-size: 12px; font-weight: 600; } .ct-pil:focus { outline: none; } .ct-pil:focus-visible > rect + rect { stroke: #07301f; stroke-width: 2.5; } .ct-pil-uit { opacity: .75; }
+.ck { position: relative; height: calc(100dvh / var(--zoom, 1) - 316px); min-height: 400px; max-height: 720px; margin-bottom: 10px; border-radius: var(--radius-l); background: #0a4a37; } .ck.ck-klein { height: 300px; min-height: 0; touch-action: pan-y; } .ck.ck-klein.ck-vrij { touch-action: none; }
+.ck .ck-laag { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; } .ck-laag :is(.ct-ding, .ct-pil) { pointer-events: auto; } .ck-stip { stroke: #0a4a37; stroke-width: 2; }
+.ck .kaart-bron, [data-sec="zekerheid"] .ck .kaart-bron a { color: #f4fbf8; } .ck .kaart-zoom { right: 8px; bottom: 8px; gap: 6px; } .ck .kaart-zoom button { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; background: #f4fbf8; color: #0a4a37; } .ck .kaart-zoom [hidden] { display: none; }
+.ck-om { flex: 1; min-height: 0; display: flex; } .ck-om .ck { flex: 1; } .kaart-dlg .ck { height: auto; max-height: none; margin: 0; border-radius: 0; }
+@media (max-width: 900px) { [data-sec="zekerheid"] .ck { margin-inline: -8px; } }
 .ct-ding { cursor: pointer; } .ct-ding:focus { outline: none; } .ct-ding:focus-visible > :is(.ct-raak, .ct-knop, .ct-label) { stroke: #ffd45e; stroke-width: 3; }
 .ct-stuk .ct-beeld { opacity: .4; } .ct-stuk .ct-naam { fill: #ffb3a6; } .ct-stuk .ct-label { fill: #ffe3dd; }
 @media (prefers-reduced-motion: no-preference) { .ct-nu { animation: ct-loop 1.2s linear infinite; } @keyframes ct-loop { to { stroke-dashoffset: -10; } } }

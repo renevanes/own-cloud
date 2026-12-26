@@ -2,7 +2,6 @@
  "Regel het voor mij": "Handle it for me",
  "Alles wat veilig kan gaat vanzelf. Bij een ingreep krijg je bericht.": "Everything that is safe happens by itself. You are told about bigger steps.",
  "Vraag bij ingrepen": "Ask for bigger steps",
- "Klein onderhoud gaat vanzelf. Een server vervangen vraagt je cloud eerst.": "Small upkeep happens by itself. Your cloud asks before replacing a server.",
  "Vraag alles": "Ask everything",
  "Naar de nieuwste versie.": "To the latest version.",
  "Server opnieuw starten": "Restart a server",
@@ -18,7 +17,6 @@
  "Zonder antwoord gaat dit vanzelf door: {0}.": "Without an answer this goes ahead by itself: {0}.",
  "Deze cloud draait op één losse server. Onderhoud regel je daar zelf.": "This cloud runs on a single separate server. You handle maintenance there yourself.",
  "Onderhoud vanuit GitHub": "Maintenance from GitHub",
- "{0} mag kijken hoe je cloud ervoor staat en hem bijwerken. Dat gaat met een pasje dat een paar minuten geldig is. Bij je mail, foto's en bestanden kan het niet.": "{0} may check how your cloud is doing and update it. That uses a pass that is valid for a few minutes. It cannot reach your mail, photos or files.",
  "Zelf kiezen per handeling": "Choose per action",
  "Wat altijd vast staat": "What is always fixed",
  "Back-ups maken en testen gaat altijd vanzelf.": "Making and testing backups always happens by itself.",
@@ -28,8 +26,12 @@
  "Hierna mag je cloud meer doen zonder het eerst te vragen.": "After this, your cloud may do more without asking first.",
  "Hoe wil je het?": "How do you want it?",
  "Als je niet reageert": "If you don't respond",
- "GitHub kan je cloud dan niet meer bekijken of bijwerken. Doorgaan?": "GitHub can then no longer check or update your cloud. Continue?",
  "Je cloud gaat het doen.": "Your cloud will do it.",
  "Je cloud doet het niet.": "Your cloud won't do it.",
- "Bijwerken, herstarten en vervangen gebeurt pas na jouw ja. Je reserve neemt het bij een storing wel gewoon over.": "Updating, restarting and replacing only happen after you say yes. Your standby still takes over during an outage."
+ "Bijwerken, herstarten en vervangen gebeurt pas na jouw ja. Je reserve neemt het bij een storing wel gewoon over.": "Updating, restarting and replacing only happen after you say yes. Your standby still takes over during an outage.",
+ "Klein onderhoud gaat vanzelf. Een server vervangen of leegmaken vraagt je cloud eerst.": "Small upkeep happens by itself. Your cloud asks before replacing or clearing a server.",
+ "Reserve een schone schijf geven": "Give the standby a clean disk",
+ "Als hij een dag bijna vol is en zelf opruimen niet hielp.": "If it has been almost full for a day and cleaning up did not help.",
+ "{0} mag kijken hoe je cloud ervoor staat en om onderhoud vragen. Dat gaat met een pasje dat een paar minuten geldig is. Bij je mail, foto's en bestanden kan het niet.": "{0} may check how your cloud is doing and ask for maintenance. That uses a pass that is valid for a few minutes. It cannot reach your mail, photos or files.",
+ "GitHub kan je cloud dan niet meer bekijken en niet meer om onderhoud vragen. Doorgaan?": "GitHub can then no longer check your cloud or ask for maintenance. Continue?"
 }

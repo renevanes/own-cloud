@@ -22,9 +22,8 @@ export const CITIES = {
 };
 const HOME = [4.48, 51.92];
 const K = Math.cos((52 * Math.PI) / 180);
-export const proj = ([lon, lat]) => [((lon + 11) * K * 10).toFixed(1), ((71.5 - lat) * 10).toFixed(1)];
+const proj = ([lon, lat]) => [((lon + 11) * K * 10).toFixed(1), ((71.5 - lat) * 10).toFixed(1)];
 const path = (pts) => "M" + pts.map((p) => proj(p).join(",")).join("L") + "Z";
-export const LAND = [MAIN, ...ISLANDS].map(path);
 
 /**
  * nodes: [{ id, kind, provider, region, status, isLeader }]

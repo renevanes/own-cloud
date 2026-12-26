@@ -87,10 +87,10 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const neem = async (d) => { data = d; teken(); render(); delen.postvakken.teken(); reloadMail(); await reloadShared(); delen.verversen.alles(); };
   const stuur = async (method, pad, body) => neem(await api(`/api/omgevingen${pad}`, { method, body }));
 
-  /** Eén ding in een andere omgeving zetten, vanuit zijn eigen scherm. */
+  /** Eén ding (of een lijst met nummers) in een andere omgeving zetten, vanuit zijn eigen scherm. */
   function kiesVoor(soort, id, naam, nu, klaar = () => dialog.close()) {
     venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(nu ?? van(soort, id)?.id, false)}${soort === "album" ? `<p class="muted">Je eigen foto's uit dit album gaan mee.</p>` : ""}<p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [Number(id)] }); await klaar(); }); };
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [id].flat().map(Number) }); await klaar(); }); };
   }
 
   /** Bij een import: in welke omgeving alles komt. Eerst staat er wat er open staat. */

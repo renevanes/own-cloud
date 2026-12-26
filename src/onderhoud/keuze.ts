@@ -20,13 +20,15 @@ export type Wijze = "stil" | "bericht" | "vraag";
 export interface Keuze { wijze: Wijze; na: number }
 export const STANDEN: Stand[] = ["regel", "ingrepen", "alles"], WIJZEN: Wijze[] = ["stil", "bericht", "vraag"], NA = [0, 4, 24, 72];
 /** `ingreep`: hierbij wordt een server gewist of vervangen. */
-export const ACTIES = { bijwerken: { ingreep: false }, herstarten: { ingreep: false }, vervangen: { ingreep: true } } as const;
+export const ACTIES = { bijwerken: { ingreep: false }, herstarten: { ingreep: false }, vervangen: { ingreep: true }, schoonmaken: { ingreep: true } } as const;
 export type ActieId = keyof typeof ACTIES;
+/** `wissen` is geen keuze: iets voorgoed weggooien wordt altijd gevraagd. */
+export type VraagId = ActieId | "wissen";
 
 /** Alleen wat hier nodig is, zodat het ook met een nagebootste cloud te proberen is. */
 export interface Bron { getSetting(k: string): string | undefined; setSettingRaw(k: string, v: string): void }
 interface Bewaard { stand?: Stand; eigen?: Partial<Record<ActieId, Keuze>> }
-export interface Vraag { id: string; actie: ActieId; titel: string; tekst: string; sinds: number; antwoord?: "ja" | "nee" }
+export interface Vraag { id: string; actie: VraagId; titel: string; tekst: string; sinds: number; antwoord?: "ja" | "nee"; altijd?: boolean }
 
 const INST = "onderhoud", VRAGEN = "onderhoud_vragen", UUR = 3600_000, BEWAAR = 30 * 24 * UUR;
 function json<T>(s: string | undefined, leeg: T): T { try { return s ? JSON.parse(s) as T : leeg; } catch { return leeg; } }
@@ -68,12 +70,13 @@ export const vragen = (b: Bron) => json<Vraag[]>(b.getSetting(VRAGEN), []);
 const zetVragen = (b: Bron, l: Vraag[]) => b.setSettingRaw(VRAGEN, JSON.stringify(l));
 
 /** Mag dit nu? `sleutel` hoort bij deze ene keer (deze server, deze versie): een ja geldt niet voor de volgende. */
-export function mag(b: Bron, actie: ActieId, v: { sleutel: string; titel: string; tekst: string }, nu = Date.now()): boolean {
-  const k = keuze(b, actie), id = `${actie}:${v.sleutel}`;
+export function mag(b: Bron, actie: VraagId, v: { sleutel: string; titel: string; tekst: string; /** Vragen, wat de eigenaar ook koos. */ altijd?: boolean }, nu = Date.now()): boolean {
+  const k: Keuze = actie === "wissen" || v.altijd ? { wijze: "vraag", na: 0 } : keuze(b, actie), id = `${actie}:${v.sleutel}`;
   const alle = vragen(b), q = alle.find((x) => x.id === id);
   if (k.wijze !== "vraag") { if (q) klaar(b, id); return true; }
+  if (q && !q.antwoord && v.altijd && !q.altijd) { q.altijd = true; q.tekst = v.tekst; zetVragen(b, alle); }
   if (q) return q.antwoord ? q.antwoord === "ja" : k.na > 0 && nu - q.sinds >= k.na * UUR;
-  zetVragen(b, [...alle.filter((x) => nu - x.sinds < BEWAAR && !(actie === "bijwerken" && x.actie === actie)), { id, actie, titel: v.titel, tekst: v.tekst, sinds: nu }]);
+  zetVragen(b, [...alle.filter((x) => nu - x.sinds < BEWAAR && !(actie === "bijwerken" && x.actie === actie)), { id, actie, titel: v.titel, tekst: v.tekst, sinds: nu, ...(v.altijd ? { altijd: true } : {}) }]);
   meld(OWNER_ID, "cloud.vraag", { titel: v.titel, tekst: v.tekst, link: "instellingen/vanzelf", sleutel: `vraag:${id}:${nu}` });
   return false;
 }
@@ -84,6 +87,8 @@ export function antwoord(b: Bron, id: string, ja: boolean): Vraag | null {
   zetVragen(b, alle);
   return q;
 }
+/** Na hoeveel uur zonder antwoord het toch doorgaat; 0 = nooit. */
+export const wachttijd = (b: Bron, v: Vraag) => (v.actie === "wissen" || v.altijd ? 0 : keuze(b, v.actie).na);
 /** Het speelt niet meer (gedaan, of vanzelf opgelost): de vraag mag weg. `begin` = het begin van het id. */
 export function klaar(b: Bron, begin: string) {
   const alle = vragen(b), over = alle.filter((x) => !x.id.startsWith(begin));

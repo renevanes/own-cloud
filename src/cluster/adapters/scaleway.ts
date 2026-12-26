@@ -8,6 +8,8 @@ export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.
 
 // ───────── Scaleway (Frankrijk, Nederland, Polen) ─────────
 
+const ZONES = ["nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "fr-par-3", "pl-waw-1", "pl-waw-2", "pl-waw-3"];
+
 export class ScalewayProvider implements Provider {
   readonly name = "scaleway";
   constructor(private cfg: { secretKey: string; projectId: string; imageLabel?: string; disk?: string }) {}
@@ -49,11 +51,28 @@ export class ScalewayProvider implements Provider {
       throw e;
     }
   }
-  async destroy(serverId: string) {
+  destroy(serverId: string) { return this.weg(serverId); }
+  destroyKeepDisk(serverId: string, naam: string) { return this.weg(serverId, naam); }
+  /** De schijven met precies deze naam die nergens aan vastzitten, als "zone/id". */
+  async looseDisks(naam: string): Promise<string[]> {
+    const uit: string[] = [];
+    for (const zone of ZONES) {
+      const { json } = await api(`${scwApi()}/block/v1/zones/${zone}/volumes?name=${encodeURIComponent(naam)}&page_size=100`, { headers: this.h() });
+      for (const v of (json.volumes ?? []) as { id: string; name: string; status: string }[]) if (v.name === naam && v.status === "available") uit.push(`${zone}/${v.id}`);
+    }
+    return uit;
+  }
+  deleteDisk(schijf: string) { const [zone, id] = schijf.split("/"); return api(`${scwApi()}/block/v1/zones/${zone}/volumes/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] }); }
+  private async weg(serverId: string, bewaar?: string) {
     const [zone, id, ipId] = serverId.split("/");
     // 'terminate' laat schijven van Block Storage staan (en die kosten geld): eerst onthouden, straks zelf weghalen.
     const { json } = await api(`${this.base(zone)}/servers/${id}`, { headers: this.h(), okStatus: [404] });
     const schijven = Object.values((json.server?.volumes ?? {}) as Record<string, { id: string; volume_type: string }>).filter((v) => v.volume_type === "sbs_volume").map((v) => v.id);
+    if (bewaar && json.server) {
+      // Een schijf die in de server zelf zit, gaat altijd mee weg: dan blijft de server liever staan.
+      if (Object.keys(json.server.volumes ?? {}).length !== schijven.length) throw new Error("De oude schijf kan niet los bewaard worden; de oude server blijft staan");
+      for (const id of schijven) await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${id}`, { method: "PATCH", headers: this.h(), body: JSON.stringify({ name: bewaar }) });
+    }
     // Een server die uit staat, kan alleen worden gewist.
     if (json.server?.state === "stopped") await api(`${this.base(zone)}/servers/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] });
     else await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "terminate" }), okStatus: [404] });
@@ -65,7 +84,7 @@ export class ScalewayProvider implements Provider {
         await new Promise((res) => setTimeout(res, 5000));
       }
     }
-    for (const schijf of schijven) {
+    for (const schijf of bewaar ? [] : schijven) {
       // Zolang de server nog bezig is met weggaan, zit de schijf vast. Mag de sleutel dit niet (403), dan blijft hij staan.
       for (let i = 0; i < 30; i++) {
         const r = await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${schijf}`, { method: "DELETE", headers: this.h(), okStatus: [403, 404, 409, 412] });
@@ -138,7 +157,7 @@ export class ScalewayProvider implements Provider {
   }
   async list(cluster: string) {
     const out: { serverId: string; nodeId: string }[] = [];
-    for (const zone of ["nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "fr-par-3", "pl-waw-1", "pl-waw-2", "pl-waw-3"]) {
+    for (const zone of ZONES) {
       const { json } = await api(`${this.base(zone)}/servers?tags=${encodeURIComponent(`cluster=${cluster}`)}&per_page=100`, { headers: this.h() }).catch(() => ({ json: {} as Record<string, never> }));
       for (const s of (json as { servers?: { id: string; tags: string[]; public_ips?: { id: string }[] }[] }).servers ?? []) {
         const node = s.tags.find((t) => t.startsWith("node="))?.slice(5) ?? "";

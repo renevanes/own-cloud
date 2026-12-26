@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.203",
+    "date": "2026-12-26",
+    "changes": [
+      "Je kunt nu meer foto's tegelijk selecteren: houd een foto ingedrukt of tik op het lijstje met vinkjes, en kies foto's, een hele maand of alles.",
+      "Wat je koos zet je in één keer in een album, download je, gooi je weg, maak je favoriet, geef je een tag of mail je.",
+      "Weggegooide foto's vind je terug bij Foto's onder Prullenbak, en je kunt ze daar terugzetten.",
+      "Waar alles staat: je kunt de kaart nu vergroten met twee vingers, een dubbele tik of de knoppen, en hem schermvullend openen.",
+      "De kaart is groter en toont echte kusten, landsgrenzen en namen van landen. Dichtbij zie je ook steden.",
+      "Een venster dat je snel sluit en weer opent, blijft niet meer leeg.",
+      "Je cloud herstelt nu zelf een kapotte of volle reserve, met eerst een verse back-up. De oude schijf blijft bewaard tot jij ja zegt"
+    ]
+  },
+  {
+    "version": "1.202",
+    "date": "2026-12-26",
+    "changes": [
+      "De melding dat je cloud wordt bijgewerkt zegt nu of je door kunt werken. Bij Details zie je of je cloud bereikbaar is, hoe ver hij is, hoe lang het meestal duurt en of je iets moet doen. Je kunt de melding ook wegtikken."
+    ]
+  },
+  {
     "version": "1.201",
     "date": "2026-12-26",
     "changes": [

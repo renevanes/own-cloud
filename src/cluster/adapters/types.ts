@@ -44,6 +44,10 @@ export interface Provider {
   create(spec: CreateSpec): Promise<ServerInfo>;
   /** Server (en wat erbij hoort, zoals een los IP-adres) verwijderen. Bestaat hij al niet meer: geen fout. */
   destroy(serverId: string): Promise<void>;
+  /** De server weg, maar de schijf blijft los in het account staan onder deze naam. Alleen samen met `looseDisks` (welke er staan) en `deleteDisk`. */
+  destroyKeepDisk?(serverId: string, naam: string): Promise<void>;
+  looseDisks?(naam: string): Promise<string[]>;
+  deleteDisk?(disk: string): Promise<unknown>;
   /**
    * Opnieuw starten zonder iets te wissen, voor een server die niet meer antwoordt (stil.ts). `hard`: de gewone manier hielp niet, dus
    * zonder het systeem eerst af te sluiten.
