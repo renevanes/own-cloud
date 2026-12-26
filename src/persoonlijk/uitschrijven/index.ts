@@ -18,6 +18,7 @@ import { meld, registreerSoort } from "../../meldingen/index.js";
 import { vertaalBericht } from "../../taal/berichten.js";
 import { taalVoor } from "../../taal/gebruiker.js";
 import { getUser } from "../../users.js";
+import { pauze } from "../../druk.js";
 import { bak, beschermd, blocked, instellingen, mis, nietGevonden, UUR, type Ding } from "../bak.js";
 import { kanHier, schrijfUit, stopLuisteren, wavKop, type Zin } from "./luisteraar.js";
 import { aanrader, gekozen, haalModel, kies, klaar, MODELLEN, modelPad, past, ruimteVrij, stand, stopOphalen } from "./model.js";
@@ -37,6 +38,8 @@ let bezig: { id: string; deel: number; weg: boolean } | null = null, aanHetWerk 
 const bruikbaar = () => { const m = gekozen(); return !!m && klaar(m) && kanHier(); };
 const magSchrijven = () => runtime.isLeader() && !blocked();
 
+/** Hoeveel opnames wachten, voor het scherm Op de achtergrond. */
+export const opnamesInRij = () => gesprekken.alles().filter((g) => g.kort.stand === "wacht").length;
 /** Werkt de rij af. Na een andere leider staat het geluid er niet meer; dan kan de gebruiker het opnieuw sturen. */
 export async function uitschrijfRonde() {
   if (aanHetWerk || !magSchrijven()) return;
@@ -44,7 +47,7 @@ export async function uitschrijfRonde() {
   try {
     await haalModel();
     for (;;) {
-      if (!magSchrijven() || !bruikbaar()) return;
+      if (!magSchrijven() || !bruikbaar() || pauze("uitschrijven")) return;
       const m = gekozen()!, wachtend = gesprekken.alles().filter((g) => g.kort.stand === "wacht").sort((a, b) => a.bijgewerkt - b.bijgewerkt);
       const g = wachtend[0]; if (!g) return;
       if (getUser(g.user)?.status !== "active") { gesprekken.zet(g.user, g.id, { ...g.kort, stand: "mis" }); wisGeluid(g.id); continue; }

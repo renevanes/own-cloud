@@ -89,6 +89,8 @@ export async function veegMee(now = Date.now()): Promise<number> {
   return n;
 }
 
+/** Niet wachten op het volgende uur. */
+export const snelInpakken = () => zwaarRonde("inpakken", () => inpakRonde());
 /** Aanzetten in server.ts. Pas na tien minuten: een nieuwe versie die niet goed start, laat de schijf dan met rust. */
 export function startInpakken(): () => void {
   const t: NodeJS.Timeout[] = [], fout = (e: unknown) => console.error("opslag:", (e as Error).message);
