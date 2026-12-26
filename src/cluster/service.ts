@@ -716,7 +716,7 @@ export class ClusterService {
     await Promise.all(rows.map(async ({ rel }) => {
       const abs = path.join(this.dataDir, rel);
       if (!(await pakUit(abs))) {
-        if (this.referencedBlobs().includes(rel)) {
+        if (this.isReferenced(rel)) {
           this.fetchQueue.add(rel);
           if (this.due(`missing:${rel}`, 3600_000)) this.event("store", "Een lokaal bestand ontbreekt; herstel uit een andere kopie wordt geprobeerd", "warn");
         } else this.unqueueBlob(rel);
@@ -781,22 +781,40 @@ export class ClusterService {
     for (const rel of blobRefs(e)) if (!this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel))) this.fetchQueue.add(rel);
   }
 
-  referencedBlobs(): string[] {
-    const db = this.db!;
-    const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path FROM mail_wacht" : ""; // een oudere leider of back-up heeft die nog niet
-    const rows = db.prepare(`
-      SELECT raw_path AS p FROM messages WHERE raw_path IS NOT NULL
-      UNION ALL SELECT path FROM attachments
-      UNION ALL SELECT path FROM photos UNION ALL SELECT thumb_path FROM photos WHERE thumb_path IS NOT NULL
-      UNION ALL SELECT raw_path FROM mail_outbox ${wacht} UNION ALL SELECT path FROM import_chunks
-      UNION ALL SELECT path FROM kluis_delen UNION ALL SELECT path FROM appbackup_delen UNION ALL SELECT path FROM file_versions
-      UNION ALL SELECT path FROM files WHERE path IS NOT NULL`).all() as { p: string }[];
-    return rows.map((r) => r.p).filter((p) => p && !path.isAbsolute(p));
+  /** Waar bestanden genoemd worden: tabel en kolom. */
+  private blobPlekken(): [string, string][] {
+    const wacht = this.db!.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get(); // een oudere leider of back-up heeft die nog niet
+    return [["messages", "raw_path"], ["attachments", "path"], ["photos", "path"], ["photos", "thumb_path"], ["mail_outbox", "raw_path"], ...(wacht ? [["mail_wacht", "raw_path"] as [string, string]] : []),
+      ["import_chunks", "path"], ["kluis_delen", "path"], ["appbackup_delen", "path"], ["file_versions", "path"], ["files", "path"]];
+  }
+
+  /** Alle bestanden waar de database naar verwijst. In stukken: alles in één vraag zette een cloud met veel mail seconden stil. */
+  async referencedBlobs(): Promise<string[]> {
+    const uit: string[] = [], STUK = 5000;
+    for (const [tabel, kolom] of this.blobPlekken()) {
+      let vanaf = "";
+      for (;;) {
+        await new Promise((r) => setImmediate(r));
+        if (!this.db) throw new Error("de database is dicht"); // nooit een halve lijst teruggeven: wat ontbreekt lijkt dan ongebruikt
+        const l = this.db.prepare(`SELECT DISTINCT ${kolom} FROM ${tabel} WHERE ${kolom} > ? ORDER BY ${kolom} LIMIT ${STUK}`).pluck().all(vanaf) as string[];
+        for (const p of l) if (!path.isAbsolute(p)) uit.push(p);
+        if (l.length < STUK) break;
+        vanaf = l.at(-1)!;
+      }
+    }
+    return uit;
+  }
+  private isReferenced(rel: string) {
+    return this.blobPlekken().some(([tabel, kolom]) => this.db!.prepare(`SELECT 1 FROM ${tabel} WHERE ${kolom} = ? LIMIT 1`).get(rel));
   }
 
   /** Na herstel: alle ontbrekende bestanden op de achtergrond ophalen. */
   private async scanMissingBlobs() {
-    const mist = this.referencedBlobs().filter((rel) => !this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel)));
+    const mist: string[] = []; let n = 0;
+    for (const rel of await this.referencedBlobs()) {
+      if (++n % 200 === 0) await new Promise((r) => setImmediate(r)); // op een trage schijf duurt kijken naar elk bestand lang
+      if (!this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel))) mist.push(rel);
+    }
     const t = tempo(this);
     // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
     const l = t && mist.length ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
@@ -884,7 +902,7 @@ export class ClusterService {
 
   private async reconcileBlobs() {
     const db = this.db!;
-    const refs = new Set(this.referencedBlobs());
+    const refs = new Set(await this.referencedBlobs());
     const lists = new Map<string, Set<string>>();
     for (const s of this.stores) {
       try { lists.set(s.name, new Set((await s.list("blobs/")).map((o) => o.key.slice(6)))); } catch (e) {
@@ -893,12 +911,16 @@ export class ClusterService {
     }
     for (const [name, have] of lists) {
       const ins = db.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)");
-      let n = 0;
+      let n = 0, gezien = 0;
       // Een bestand dat niet meer op de server staat: eerst ophalen, daarna gaat het vanzelf naar deze opslag.
-      for (const r of refs) if (!have.has(r) && this.elders.has(r)) { this.fetchQueue.add(r); n++; }
-      else if (!have.has(r) && staatHier(path.join(this.dataDir, r))) {
-        ins.run(r, Date.now()); n++;
-        if ([...lists.values()].some((l) => l.has(r))) this.safeBlobs.add(r);
+      for (const r of refs) {
+        if (have.has(r)) continue;
+        if (++gezien % 200 === 0) await new Promise((klaar) => setImmediate(klaar));
+        if (this.elders.has(r)) { this.fetchQueue.add(r); n++; }
+        else if (staatHier(path.join(this.dataDir, r))) {
+          ins.run(r, Date.now()); n++;
+          if ([...lists.values()].some((l) => l.has(r))) this.safeBlobs.add(r);
+        }
       }
       if (n && this.toCheck.has(name)) this.event("reconcile", `${n} bestanden worden naar ${name} gekopieerd`);
       else if (n) this.event("reconcile", `${n} bestanden ontbraken in ${name}; worden opnieuw geüpload`, "warn");
@@ -924,7 +946,7 @@ export class ClusterService {
   // ───────── Volger ─────────
 
   private onAppended(info: { uploadedSeq: number; lastSeq: number }) {
-    if (this.db && info.uploadedSeq > 2000 && this.due("ftrim", 60_000)) trim(this.db, info.uploadedSeq - 1000);
+    if (this.db && info.uploadedSeq > 2000 && this.due("ftrim", 60_000) && trim(this.db, info.uploadedSeq - 1000)) this.timers.ftrim = Date.now() - 58_000;
   }
 
   private requestRestore(reason: string) {
@@ -939,7 +961,7 @@ export class ClusterService {
     const db = this.db!;
     const acks = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id).map((m) => this.raft.peers.get(m.id)?.ackSeq ?? 0);
     const floor = Math.min(this.uploadedSeq, ...acks) - 1000;
-    if (floor > 0) trim(db, floor);
+    if (floor > 0 && trim(db, floor)) this.timers.trim = Date.now() - 58_000; // er ligt nog meer: zo weer een stukje
   }
 
   private promoteSyncing() {
