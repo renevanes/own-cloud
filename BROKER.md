@@ -398,6 +398,10 @@ abonnement bij een Dienst, volgen een eigen lijn: ze krijgen een versie pas als 
   (bijvoorbeeld een lek), zet die dan bij `"meteen": "1.144"`. Alleen dat bestand wijzigen maakt geen nieuwe versie; de keuze
   geldt binnen een paar minuten na het samenvoegen.
 - De Android-app en de server van de Dienst zelf volgen nog gewoon de nieuwste versie.
+- **Terug naar een eerdere versie** kan de eigenaar van een cloud zelf (CLUSTER.md). Versies bij `tegenhouden`, en alles van vóór
+  `meteen`, vallen daarbij af. Kan een cloud om een andere reden niet verder terug (de gegevens zijn zo veranderd dat een oudere
+  versie er niet mee kan omgaan), zet die grens dan bij `"terugTot": "1.180"`. Clouds zien het bij de eerstvolgende versie;
+  een cloud die nog op een afgekeurde versie draait en automatisch bijwerkt, gaat dan meteen door naar de nieuwste.
 
 ### Op de lijst via GitHub
 

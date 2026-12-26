@@ -498,7 +498,7 @@ export class ClusterService {
     const fast = process.env.CLUSTER_FAST === "1";
     // Is er net een server bij gekomen, dan kijken we eerder: zolang zijn versie onbekend is, blijven importeren en meer dicht.
     const onbekend = this.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => !updates.nodeInfos(this)[n.id]?.at);
-    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
+    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await updates.pollNodeInfo(this).then(() => updates.noteerVersie(this)).catch((e) => console.error("versies:", e.message));
     // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
     if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
     // De firewall van de aanbieder: elke minuut kijken of er een nieuwe server is (zie firewall.ts).
@@ -1011,6 +1011,9 @@ export class ClusterService {
         if (!["spawn", "move", "remove", "sleep", "drill", "snapshot", "update"].includes(job.type)) return { ok: false, error: "onbekende job" };
         if (job.type === "update") {
           if (updates.openUpdateJob(this)) return { ok: false, error: "er loopt al een update" };
+          if (job.params.terug) {
+            try { return { ok: true, id: await updates.gaTerug(this, String(job.params.terug)) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
+          }
           const rel = (await updates.checkForUpdates(this, { force: true })) ?? updates.latestKnown(this);
           if (!rel) return { ok: false, error: this.getSetting("release_error") || "geen nieuwe versie gevonden" };
           if (!updates.updateAvailable(this)) return { ok: false, error: `alle servers draaien al versie ${rel.version}` };
@@ -1185,7 +1188,7 @@ export class ClusterService {
       wantData: pol.minDataNodes,
       wantWitness: pol.witnesses,
       autoHeal: pol.autoHeal,
-      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, checkError: u.checkError }; })(),
+      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
       costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
       firewall: (() => { const f = firewalls(this); return protectable(this).map((n) => f[n.id]?.state ?? null); })(),
