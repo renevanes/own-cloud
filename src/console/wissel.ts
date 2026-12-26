@@ -12,6 +12,7 @@ import { listChain } from "../cluster/backup.js";
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
 import { overleg, verseBackup } from "./versebackup.js";
+import { hoofdBijwerken } from "./hoofdbijwerken.js";
 import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
 import { resolveImage } from "../cluster/updates.js";
 import { standVoorEigenaar } from "./standeigenaar.js";
@@ -40,7 +41,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -130,6 +131,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         }
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
+    }
+    if (actie === "hoofd-bijwerken") {
+      await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });
+      return { domein, draait: await leeft(oudIp), ip: oudIp! };
     }
     if (actie === "reserve-herstarten" || actie === "reserve-herstellen") {
       // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.
