@@ -125,8 +125,8 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   async function toon(o) {
     const ruimte = (await api("/api/omgevingen/ruimte").catch(() => ({})))[o.id] ?? 0, n = Object.keys(DING).reduce((t, s) => t + (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).length, 0);
     const rij = (act, beeld, naam, sub, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${act}">${icoon(beeld)}<span class="grow">${naam}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
-    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>${ruimte ? `<p class="muted">${esc(`Bestanden en foto's: ${bytes(ruimte)}`)}</p>` : ""}`);
-    $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) ({ inhoud: dingen, uren, wijzig: formulier, weg })[a](o); };
+    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${rij("samen", "personen", "Samen met anderen", "")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>${ruimte ? `<p class="muted">${esc(`Bestanden en foto's: ${bytes(ruimte)}`)}</p>` : ""}`);
+    $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) ({ inhoud: dingen, samen: (x) => probeer(() => samen(x)), uren, wijzig: formulier, weg })[a](o); };
   }
   function formulier(o) {
     const kleur = o?.kleur ?? KLEUREN.map(([k]) => k).find((k) => !lijst().some((x) => x.kleur === k)) ?? KLEUREN[0][0], soort = o?.soort ?? "bedrijf";
@@ -153,6 +153,30 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
         if (ids.length) d = await api(`/api/omgevingen/${aan ? o.id : eerst.id}/dingen`, { method: "PUT", body: { soort, ids } });
       }
       if (d) await neem(d); dialog.close();
+    }); };
+  }
+  const DEELBAAR = { file: "Map", calendar: "Agenda", tasklist: "Takenlijst", album: "Album" };
+  /** Wie hier meedoet: groepen, mensen uit je cloud en gasten van buiten. */
+  async function samen(o) {
+    const d = await api(`/api/omgevingen/${o.id}/samen`), rij = (attr, beeld, naam, sub) => `<li><button type="button" class="meer-row" ${attr}>${icoon(beeld)}<span class="grow">${esc(naam)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button></li>`;
+    const leeg = !d.groepen.length && !d.mensen.length;
+    venster(`${kop(`Samen in ${o.naam}`)}${leeg ? "<p>Hier doet nog niemand mee.</p>" : ""}<p class="muted">Anderen zien alleen wat je met ze deelt, niet deze omgeving.</p>
+      ${leeg ? "" : `<ul class="files-acts">${d.groepen.map((g) => rij(`data-groep="${g.id}"`, "personen", g.naam, g.leden.join(", ") || "Alleen jij")).join("")}${d.mensen.map((m) => `<li class="deel-rij"><span class="grow"><b>${esc(m.naam)}</b><small>${esc(m.gast ? `Gast, ziet ${m.dingen.join(", ")}` : `Ziet ${m.dingen.join(", ")}`)}</small></span></li>`).join("")}</ul>`}
+      <div class="row omg-keuze">${me().gasten ? '<button type="button" class="primary" data-geen-icoon data-gast>Gast uitnodigen</button>' : ""}${me().owner ? '<button type="button" class="ghost" data-geen-icoon data-nieuwgroep>Nieuwe groep</button>' : ""}</div><p class="error" role="alert"></p>`);
+    for (const b of dialog.querySelectorAll("[data-groep]")) b.onclick = () => { dialog.close(); void delen.groepen.open(Number(b.dataset.groep)); };
+    const nieuw = $("[data-nieuwgroep]"); if (nieuw) nieuw.onclick = () => probeer(async () => { if (open() !== o) await zet(o.id); dialog.close(); await delen.groepen.nieuw(); });
+    const g = $("[data-gast]"); if (g) g.onclick = () => gast(o, d.dingen);
+  }
+  /** Een partner van buiten: kies wat je deelt, of begin met een nieuwe map. Alleen dat ziet je gast. */
+  function gast(o, dingen) {
+    venster(`${kop("Gast uitnodigen")}<form><label>Wat deel je<select name="wat"><option value="">Een nieuwe map</option>${dingen.map((d, i) => `<option value="${i}">${esc(`${DEELBAAR[d.kind]}: ${d.naam}`)}</option>`).join("")}</select></label>
+      <label data-map>Naam van de map<input name="naam" maxlength="100" value="${esc(o.naam)}" autocomplete="off"></label><p class="muted">Later kun je meer delen, met Delen bij een map, lijst, agenda of album.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Verder</button></div></form>`);
+    const f = $("form").elements, bij = () => { $("[data-map]").hidden = f.wat.value !== ""; }; bij(); f.wat.onchange = bij;
+    $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => {
+      let ding = dingen[f.wat.value];
+      if (f.wat.value === "") { const naam = f.naam.value.trim() || o.naam, m = await api("/api/bestanden/map", { method: "POST", body: { naam } }); ding = { kind: "file", id: m.id, naam }; await stuur("PUT", `/${o.id}/dingen`, { soort: "bestand", ids: [m.id] }); }
+      dialog.close(); const album = ding.kind === "album";
+      delen.gasten.nodigUit({ ...ding, samen: true, rechten: ["Alleen bekijken", album ? "Ook foto's toevoegen" : "Samen wijzigen"] }, () => void probeer(() => samen(o)));
     }); };
   }
   function uren(o) {

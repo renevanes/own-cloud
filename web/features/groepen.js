@@ -13,13 +13,14 @@ const DEEL = {
   tasklist: ["Een takenlijst", "taken", "Taken openen", () => "taken"], album: ["Een fotoalbum", "foto", "Foto's openen", () => "fotos"],
 };
 
-function maak({ api, esc, me, section }) {
+function maak({ api, esc, me, section, reloadShared }, delen) {
   const root = section("groepen", "Groepen"), dialog = document.createElement("dialog"); dialog.className = "dlg groep-dlg"; document.body.append(dialog);
   let data = null;
   const kop = (titel) => `<div class="row"><h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const fout = '<p class="error" role="alert"></p>', mensen = (n) => `${n} ${n === 1 ? "persoon" : "mensen"}`;
   const actie = (id, beeld, naam, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(beeld)}<span class="grow">${naam}</span></button></li>`;
   function open(html) { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); }
+  const omg = () => delen.omgevingen;
   dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   const mislukt = (err) => { const p = dialog.querySelector(".error"); if (dialog.open && p) p.textContent = err.message; else melding(err.message); };
 
@@ -41,10 +42,10 @@ function maak({ api, esc, me, section }) {
     const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
     open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}</p>` : ""}
       <ul class="files-acts">${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
-      ${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+      ${g.lid ? omg().regel("groep", g.id) : ""}${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
     dialog.querySelector("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
-      if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "erbij") erbij(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
+      if (a === "omgeving") { dialog.close(); omg().kiesVoor("groep", g.id, g.naam); } else if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "erbij") erbij(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
     };
   }
 
@@ -67,7 +68,7 @@ function maak({ api, esc, me, section }) {
       const delen = [...form.querySelectorAll("[name=deel]:checked:not(:disabled)")].map((v) => v.value), adres = f.adres?.value.trim();
       try {
         neem(await api(g ? `/api/groepen/${g.id}` : "/api/groepen", { method: g ? "PATCH" : "POST", body: { naam: f.naam.value, soort: f.soort.value, leden, delen, ...(g ? { open: f.open.checked } : {}), ...(adres ? { adres } : {}) } }));
-        dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
+        await omg().laad(); void reloadShared(); dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
       } catch (err) { knop.disabled = false; mislukt(err); }
     };
   }
@@ -108,7 +109,7 @@ function maak({ api, esc, me, section }) {
     };
   }
 
-  return { show: laad };
+  return { show: laad, open: async (id) => { await laad(); toon(id); }, nieuw: async () => { await laad(); formulier(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

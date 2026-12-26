@@ -4,6 +4,7 @@ import { integer, list, object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { db } from "../db.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
+import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
@@ -39,6 +40,8 @@ export function omgevingRoutes(app: FastifyInstance) {
   app.post<{ Body: { postvak: number; aan: string[] } }>("/api/omgevingen/afzender", { schema: { body: object({ postvak: integer(1), aan: list(string(320), 500) }, ["postvak", "aan"]) } }, async (req) => {
     const me = uid(req); return { anders: mijnPostvakken(me).includes(req.body.postvak) ? andereAfzender(me, req.body.postvak, req.body.aan) : null };
   });
+  /** Met wie je hier samenwerkt, en wat je hier met een gast kunt delen. */
+  app.get<{ Params: { id: string } }>("/api/omgevingen/:id/samen", async (req) => samen(uid(req), zoek(req, req.params.id).id));
   /** Hoeveel ruimte je eigen bestanden en foto's per omgeving innemen, in bytes. */
   app.get("/api/omgevingen/ruimte", async (req) => ruimtePer(uid(req)));
   /** Beginnen met Privé en Werk, of één omgeving erbij. */
