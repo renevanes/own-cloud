@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.179",
+    "date": "2026-12-26",
+    "changes": [
+      "Ook je bestanden, notities, contacten, albums en foto's hebben nu een omgeving. Iets nieuws komt in de omgeving die open staat.",
+      "Zet een map, album of foto in een andere omgeving via het menu met de puntjes. Bij een album gaan je eigen foto's mee.",
+      "Foto's van je telefoon gaan naar Privé, en je kiest zelf of een map op je telefoon ergens anders hoort.",
+      "Geef je cloud je eigen huisstijl: een eigen naam, logo en kleur, bij Mijn cloud, Huisstijl. Iedereen in je cloud ziet ze meteen bovenaan, op het inlogscherm en bij gedeelde links.",
+      "Kies je alleen een logo, dan haalt je cloud de kleur daaruit. Heb je al een logo bij je facturen, dan neem je dat met één tik over. Klein erbij staat dat het op Eigen Cloud werkt."
+    ]
+  },
+  {
     "version": "1.178",
     "date": "2026-12-26",
     "changes": [
