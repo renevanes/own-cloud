@@ -331,7 +331,7 @@ const STEPS: Record<JobType, Step> = {
     return { done: true };
   },
 
-  update: (svc, p, s) => updateStep(svc, p, s),
+  update: (svc, p, s, job) => updateStep(svc, p, s, job),
 };
 
 // ───────── Zelfherstel ─────────

@@ -929,5 +929,11 @@
  "Je cloud heeft nu {0} GB opslag. Vanaf {1} betaal je {2} per maand.": "Your cloud now has {0} GB of storage. From {1} you pay {2} per month.",
  "De hulp stopt meteen en je krijgt alles terug wat je hebt betaald. Je cloud blijft gewoon draaien.": "The help stops right away and you get back everything you paid. Your cloud simply keeps running.",
  "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien.": "Cancel the help?\n\nYou can ask for help until the end of the paid period. After that your cloud simply keeps running.",
- "Opgezegd. Je kunt nog om hulp vragen tot {0}.": "Cancelled. You can still ask for help until {0}."
+ "Opgezegd. Je kunt nog om hulp vragen tot {0}.": "Cancelled. You can still ask for help until {0}.",
+ "Terug naar versie {0}": "Go back to version {0}",
+ "Je cloud gaat terug naar versie {0}…": "Your cloud is going back to version {0}…",
+ "Teruggaan naar versie {0} lukte niet.": "Going back to version {0} did not work.",
+ ". Automatisch bijwerken wacht, omdat je terugging naar een eerdere versie.": ". Automatic updates are on hold because you went back to an earlier version.",
+ "Terug naar versie {0}?\n\nEerst komt er een back-up. Daarna gaan je servers één voor één terug. Je gegevens blijven staan. Nieuwe versies wachten daarna een week.": "Go back to version {0}?\n\nA backup is made first. Then your servers go back one by one. Your data stays. New versions then wait for a week.",
+ "Je cloud gaat terug. Dat duurt een paar minuten.": "Your cloud is going back. This takes a few minutes."
 }

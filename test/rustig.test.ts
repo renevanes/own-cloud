@@ -45,7 +45,7 @@ test("tegenhouden en meteen in rustig.json", () => {
 
 function nepCloud(ref: string) {
   const db = new Database(":memory:");
-  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE cluster_jobs (id TEXT, type TEXT, state TEXT, status TEXT)");
+  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE cluster_jobs (id TEXT, type TEXT, params TEXT, state TEXT, status TEXT)");
   const getSetting = (k: string) => (db.prepare("SELECT value FROM settings WHERE key = ?").get(k) as { value: string } | undefined)?.value;
   const zet = (k: string, v: string) => db.prepare("INSERT OR REPLACE INTO settings VALUES (?, ?)").run(k, v);
   const nodes = [{ id: "n-ander", kind: "data", status: "ready" }];

@@ -1,0 +1,10 @@
+{
+ "Je cloud gaat terug naar versie <b>{0}</b>. Dat duurt een paar minuten.": "Your cloud is going back to version <b>{0}</b>. This takes a few minutes.",
+ "Teruggaan naar versie {0} lukte niet op {1} ({2}).": "Going back to version {0} did not work on {1} ({2}).",
+ "Je ging terug van versie {0}. Nieuwe versies wachten tot <b>{1}</b>. Eerder kan met Nu bijwerken.": "You went back from version {0}. New versions wait until <b>{1}</b>. Use Update now to update sooner.",
+ "{0}, tot {1}": "{0}, until {1}",
+ "Terug naar een eerdere versie": "Go back to an earlier version",
+ "Voor als een nieuwe versie tegenvalt. Je gegevens blijven staan. Wat je maakte met iets dat er toen nog niet was, zie je weer na het bijwerken. De app op je telefoon blijft op zijn eigen versie.": "For when a new version lets you down. Your data stays. Things you made with a feature that did not exist yet will show again after updating. The app on your phone stays on its own version.",
+ "Teruggaan": "Go back",
+ "Terug naar versie {0}?\n\nEerst komt er een back-up. Daarna gaan je servers één voor één terug. Nieuwe versies wachten daarna een week.": "Go back to version {0}?\n\nA backup is made first. Then your servers go back one by one. New versions then wait for a week."
+}

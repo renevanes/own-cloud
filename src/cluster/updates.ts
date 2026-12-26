@@ -8,7 +8,8 @@
  *    de cloud maar één dataserver, dan werkt die zichzelf bij en is de cloud even offline);
  *  - per server: bijwerken op de plek zelf (zelfde IP-adres, geen gegevens kopiëren) als de server dat kan,
  *    anders vervangen door een nieuwe server met de nieuwe versie;
- *  - komt een server niet gezond terug, dan zet die zelf de vorige versie terug en stopt de update.
+ *  - komt een server niet gezond terug, dan zet die zelf de vorige versie terug en stopt de update;
+ *  - valt een versie tegen, dan kan de eigenaar terug naar een eerdere (vorige.ts), met dezelfde update-job.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -19,9 +20,10 @@ import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
 import { rpc } from "./transport.js";
+import { erbij, gedraaid, keuzes, magVersie, moetDoor, TERUG_LABEL, wacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean }
+export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
 export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat }
@@ -104,7 +106,7 @@ async function registryGet(url: string, accept: string, token: { v?: string }): 
 }
 
 /** Vaste verwijzing (repo@sha256:…) en versie (label org.opencontainers.image.version) van een tag. */
-export async function resolveImage(ref: string): Promise<{ pinned: string; version: string | null }> {
+export async function resolveImage(ref: string): Promise<{ pinned: string; version: string | null; terug: string | null }> {
   const p = parseRef(ref);
   if (!p) throw new Error(`onbekende image-verwijzing ${ref}`);
   const token: { v?: string } = {};
@@ -121,12 +123,15 @@ export async function resolveImage(ref: string): Promise<{ pinned: string; versi
     const sub = await registryGet(`${base}/manifests/${pick.digest}`, ACCEPT, token);
     manifest = JSON.parse(sub.body);
   }
-  let version: string | null = null;
+  let version: string | null = null, terug: string | null = null;
   if (manifest.config?.digest) {
     const cfg = await registryGet(`${base}/blobs/${manifest.config.digest}`, "application/json", token);
-    try { version = (JSON.parse(cfg.body) as { config?: { Labels?: Record<string, string> } }).config?.Labels?.["org.opencontainers.image.version"] ?? null; } catch { /* geen labels */ }
+    try {
+      const labels = (JSON.parse(cfg.body) as { config?: { Labels?: Record<string, string> } }).config?.Labels;
+      version = labels?.["org.opencontainers.image.version"] ?? null; terug = labels?.[TERUG_LABEL] ?? null;
+    } catch { /* geen labels */ }
   }
-  return { pinned: `${p.registry}/${p.repo}@${digest}`, version };
+  return { pinned: `${p.registry}/${p.repo}@${digest}`, version, terug };
 }
 
 /** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. */
@@ -137,7 +142,7 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
     const text = src.startsWith("file://") ? fs.readFileSync(src.slice(7), "utf8") : await (await request(src, { headersTimeout: 15_000 })).body.text();
     const alles = JSON.parse(text) as Release & { rustig?: Release };
     if (rustig && !alles.rustig) return null;
-    const j: Release = rustig ? { ...(alles.rustig as unknown as Release), rustig: true } : { version: alles.version, image: alles.image, caddyImage: alles.caddyImage };
+    const j: Release = rustig ? { ...(alles.rustig as unknown as Release), rustig: true } : { version: alles.version, image: alles.image, caddyImage: alles.caddyImage, terug: alles.terug };
     if (!j.version || !j.image) throw new Error("onvolledige release-informatie");
     return j;
   }
@@ -149,11 +154,15 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
   try { app = await resolveImage(p ? `${p.registry}/${p.repo}:${RUSTIG}` : appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest")); }
   catch (e) { if (p && (e as { status?: number }).status === 404) return null; throw e; }
   if (!app.version) throw new Error("het image heeft geen versielabel");
+  return { version: app.version, image: app.pinned, caddyImage: await caddyVan(svc, app.version), terug: app.terug, ...(rustig ? { rustig } : {}) };
+}
+
+async function caddyVan(svc: ClusterService, version: string) {
   const caddyRef = (svc.cfg.image as { caddyRef?: string }).caddyRef;
   const caddyRepo = caddyRef ? parseRef(caddyRef) : null;
-  const caddy = caddyRepo ? await resolveImage(`${caddyRepo.registry}/${caddyRepo.repo}:v${app.version}`) : null;
-  if (caddy && caddy.version !== app.version) throw new Error("De server en webserver horen niet bij dezelfde uitgave");
-  return { version: app.version, image: app.pinned, caddyImage: caddy?.pinned ?? null, ...(rustig ? { rustig } : {}) };
+  const caddy = caddyRepo ? await resolveImage(`${caddyRepo.registry}/${caddyRepo.repo}:v${version}`) : null;
+  if (caddy && caddy.version !== version) throw new Error("De server en webserver horen niet bij dezelfde uitgave");
+  return caddy?.pinned ?? null;
 }
 
 // ───────── Instellingen en toestand (in de gerepliceerde settings-tabel) ─────────
@@ -229,8 +238,8 @@ export async function fetchNodeInfo(svc: ClusterService, n: NodeRow): Promise<No
   return rpc<NodeInfo>(svc.keys.cluster, n.cluster_url, { type: "nodeInfo" }, 3000);
 }
 
-/** Elke 5 minuten (leider): nieuwste versie opzoeken en zo nodig een update starten of melden. */
-export async function checkForUpdates(svc: ClusterService, opts: { force?: boolean } = {}) {
+/** Elke 5 minuten (leider): nieuwste versie opzoeken en zo nodig een update starten of melden (niet met alleenKijken). */
+export async function checkForUpdates(svc: ClusterService, opts: { force?: boolean; alleenKijken?: boolean } = {}) {
   const mode = updateMode(svc);
   if (mode === "uit" && !opts.force) return null;
   let rel: Release | null;
@@ -242,7 +251,7 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
     setSetting(svc, "release_error", (e as Error).message);
     return null;
   }
-  if (rel) await maybeStartUpdate(svc);
+  if (rel && !opts.alleenKijken) await maybeStartUpdate(svc);
   return rel;
 }
 
@@ -257,7 +266,40 @@ export function updateAvailable(svc: ClusterService): Release | null {
 }
 
 export function openUpdateJob(svc: ClusterService) {
-  return svc.db!.prepare("SELECT id, state FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() as { id: string; state: string } | undefined;
+  return svc.db!.prepare("SELECT id, state, params FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() as { id: string; state: string; params?: string } | undefined;
+}
+
+// ───────── Terug naar een eerdere versie (vorige.ts) ─────────
+
+/** Bijhouden welke versies hier goed draaiden: pas als alle servers dezelfde draaien en er niets loopt. */
+export function noteerVersie(svc: ClusterService) {
+  const v = VERSION(), infos = nodeInfos(svc);
+  if (openUpdateJob(svc) || svc.nodes("status IN ('syncing','ready')").some((n) => n.id !== svc.self.id && infos[n.id]?.version !== v)) return;
+  const bron = [updateTarget(svc), latestKnown(svc)].find((r) => r?.version === v);
+  const lijst = erbij(gedraaid(svc), { version: v, image: bron?.image ?? null, caddyImage: bron?.caddyImage ?? null });
+  if (lijst) setSetting(svc, "versies_gedraaid", lijst);
+}
+
+export function terugKeuzes(svc: ClusterService) {
+  const uitRegister = !!parseRef(svc.cfg.image?.ref ?? "");
+  return keuzes(gedraaid(svc), VERSION(), latestKnown(svc)?.terug).filter((g) => g.image || uitRegister);
+}
+
+/** Begint met teruggaan. Gooit een fout met uitleg als het niet kan. */
+export async function gaTerug(svc: ClusterService, versie: string): Promise<string> {
+  if (openUpdateJob(svc)) throw new Error("Er loopt al een update");
+  await checkForUpdates(svc, { force: true, alleenKijken: true }); // het laatste woord over welke versies nog mogen
+  const g = terugKeuzes(svc).find((k) => k.version === versie);
+  if (!g) throw new Error("Naar deze versie kan je cloud niet terug");
+  let { image, caddyImage } = g;
+  if (!image) {
+    const p = parseRef(svc.cfg.image.ref!)!, app = await resolveImage(`${p.registry}/${p.repo}:v${versie}`);
+    if (app.version !== versie) throw new Error("Deze versie is niet meer op te halen");
+    image = app.pinned; caddyImage = await caddyVan(svc, versie);
+  }
+  if (openUpdateJob(svc)) throw new Error("Er loopt al een update");
+  const { createJob } = await import("./jobs.js");
+  return createJob(svc, "update", { version: versie, image, caddyImage, terug: true });
 }
 
 /** Een update begint alleen als alle servers gezond zijn. */
@@ -270,6 +312,7 @@ function readyToUpdate(svc: ClusterService) {
 export async function maybeStartUpdate(svc: ClusterService) {
   const rel = updateAvailable(svc);
   if (!rel || openUpdateJob(svc) || svc.getSetting("cluster_mode") === "sleeping") return;
+  if (wacht(svc) && !moetDoor(rel.terug)) return; // de eigenaar ging terug naar een eerdere versie
   const mode = updateMode(svc);
   const failed = j<{ version: string }>(svc.getSetting("update_failed"));
   if (failed?.version === rel.version) return; // lukte niet; staat bij Gezondheid, met een knop om het opnieuw te proberen
@@ -307,7 +350,7 @@ function versionOf(svc: ClusterService, n: NodeRow) {
 export const HOOFD = "cluster_hoofd";
 const vasteHoofd = (svc: ClusterService) => svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id === svc.getSetting(HOOFD));
 
-export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
+export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const timeout = Number(process.env.EIGEN_UPDATE_TIMEOUT_MS ?? 20 * 60_000);
@@ -315,10 +358,28 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
   if (!s.step) {
     if (svc.getSetting("cluster_mode") === "sleeping") return { fail: "je cloud slaapt" };
     if (!readyToUpdate(svc)) return { fail: "niet alle servers zijn gezond; de update is uitgesteld" };
+    if (p.terug && !s.backup) {
+      if (!magVersie(latestKnown(svc)?.terug, p.version)) return { fail: `versie ${p.version} mag niet meer` };
+      setSetting(svc, "update_wacht", { van: VERSION(), naar: p.version, job: job?.id ?? "", tot: Date.now() + WACHT_MS });
+    }
+    if (p.terug && !s.backup && svc.stores.length) {
+      svc.event("update", `Je cloud gaat terug naar versie ${p.version}. Eerst komt er een back-up`);
+      const { createJob } = await import("./jobs.js");
+      return { state: { step: "backup", backup: createJob(svc, "snapshot", {}) } };
+    }
+    if (!p.terug) setSetting(svc, "update_wacht", "");
     setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null });
     setSetting(svc, "update_failed", "");
-    svc.event("update", `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);
+    svc.event("update", p.terug ? `Je servers gaan terug naar versie ${p.version}, één voor één` : `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);
     return { state: { step: "next", queue: plan(svc), done: [] } };
+  }
+
+  if (s.step === "backup") {
+    const b = db.prepare("SELECT status, created FROM cluster_jobs WHERE id = ?").get(s.backup) as { status: string; created: number } | undefined;
+    // De taak is ook klaar als geen enkele opslagplaats de back-up aannam; de gebeurtenis komt er alleen als het lukte.
+    const gelukt = () => db.prepare("SELECT 1 FROM cluster_events WHERE kind = 'snapshot' AND level = 'info' AND ts >= ?").get(b!.created);
+    if (b?.status === "failed" || (b?.status === "done" && !gelukt())) return { fail: "de back-up vooraf lukte niet; je cloud blijft op de huidige versie" };
+    return b?.status === "done" ? { state: { backup: s.backup } } : undefined;
   }
 
   if (s.step === "next") {
@@ -387,7 +448,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
     const info = await fetchNodeInfo(svc, n).catch(() => null);
     const res = info?.result ?? null;
     if (info && res && res.id === s.reqId && !res.ok) {
-      setSetting(svc, "update_failed", { version: p.version, node: n.id, error: res.error, at: Date.now() });
+      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: res.error, at: Date.now() });
       svc.event("update", `Bijwerken van ${n.id} naar ${p.version} mislukt: ${res.error}. De andere servers blijven op de huidige versie.`, "error");
       return { fail: `${n.id}: ${res.error}` };
     }
@@ -400,7 +461,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
       return { state: { ...s, step: "next", queue: s.queue.slice(1), saved: s.saved || (s.saving && !!res?.saved), current: null } };
     }
     if (Date.now() - s.started > timeout) {
-      setSetting(svc, "update_failed", { version: p.version, node: n.id, error: "duurde te lang", at: Date.now() });
+      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
       return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
     }
     return;
@@ -409,7 +470,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
   if (s.step === "moving") {
     const child = db.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(s.move) as { status: string } | undefined;
     if (child?.status === "failed") {
-      setSetting(svc, "update_failed", { version: p.version, node: s.current, error: "vervangen mislukt", at: Date.now() });
+      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: s.current, error: "vervangen mislukt", at: Date.now() });
       return { fail: `vervangen van ${s.current} mislukt` };
     }
     if (child?.status === "done") return { state: { ...s, step: "next", queue: s.queue.slice(1), current: null } };
@@ -419,7 +480,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
 /** Overzicht voor de schermen. */
 export function updateSummary(svc: ClusterService) {
   const infos = nodeInfos(svc);
-  const job = openUpdateJob(svc);
+  const job = openUpdateJob(svc), opdracht = j<S>(job?.params);
   return {
     current: VERSION(),
     latest: latestKnown(svc),
@@ -428,8 +489,10 @@ export function updateSummary(svc: ClusterService) {
     mode: updateMode(svc),
     window: updateWindow(svc),
     checkError: svc.getSetting("release_error") || null,
-    failed: j<{ version: string; node: string; error: string; at: number }>(svc.getSetting("update_failed")),
-    running: job ? { id: job.id, current: j<S>(job.state)?.current ?? null } : null,
+    failed: j<{ version: string; node: string; error: string; at: number; terug?: boolean }>(svc.getSetting("update_failed")),
+    running: job ? { id: job.id, current: j<S>(job.state)?.current ?? null, version: (opdracht?.version as string) ?? null, terug: !!opdracht?.terug } : null,
+    wacht: (() => { const w = wacht(svc); return w && { van: w.van, tot: w.tot }; })(),
+    terug: terugKeuzes(svc).map((g) => ({ version: g.version, laatst: g.laatst })),
     nodes: Object.fromEntries(svc.nodes("status IN ('syncing','ready')").map((n) => [n.id, { version: n.id === svc.self.id ? VERSION() : infos[n.id]?.version ?? null, updater: n.id === svc.self.id ? localNodeInfo().updater : infos[n.id]?.updater ?? null }])),
   };
 }

@@ -17,7 +17,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), "update-"));
 const PW = "slakkenhuis-geheim";
 const releaseFile = path.join(base, "release.json");
 const digest = (n: number) => "sha256:" + String(n).repeat(64).slice(0, 64);
-const release = (version: string, n: number) => fs.writeFileSync(releaseFile, JSON.stringify({ version, image: `ghcr.io/test/eigen-cloud@${digest(n)}`, caddyImage: `ghcr.io/test/eigen-caddy@${digest(n + 1)}` }));
+const release = (version: string, n: number, terug?: string) => fs.writeFileSync(releaseFile, JSON.stringify({ version, image: `ghcr.io/test/eigen-cloud@${digest(n)}`, caddyImage: `ghcr.io/test/eigen-caddy@${digest(n + 1)}`, terug }));
 
 test("hulpjes: versies vergelijken, image-verwijzingen, updater in cloud-init", () => {
   assert.equal(compareVersions("1.0.0.9", "1.0.0.10"), -1);
@@ -114,6 +114,29 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.equal(st.update.available, null);
   });
 
+  await t.test("terug naar de vorige versie: eerst een back-up, dan één voor één, gegevens blijven", async () => {
+    const voor = await waitFor("vorige versie te kiezen", async () => { const s = await status(); return s.update.terug.length && s; }, 60_000, 1000);
+    assert.deepEqual(voor.update.terug.map((k: any) => k.version), ["1.0.0.1"]);
+    assert.equal((await anyApi("/api/cluster/terug", { method: "POST", body: { version: "1.0.0.0" } })).status, 409, "alleen wat hier draaide");
+    const begin = Date.now(), r = await anyApi("/api/cluster/terug", { method: "POST", body: { version: "1.0.0.1" } });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.update.running.version, r.json.update.running.terug], ["1.0.0.1", true]);
+    const st = await waitFor("alles op 1.0.0.1", async () => {
+      const s = await status().catch(() => null);
+      return s && Object.values(s.update.nodes).length === 3 && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.1") && !s.update.running && s;
+    }, 240_000, 2000);
+    assert.equal(st.nodes.filter((n: any) => n.status === "ready").length, 3, "geen server vervangen");
+    const backup = st.jobs.find((j: any) => j.type === "snapshot" && j.created >= begin), eerste = st.events.filter((e: any) => /draait nu versie 1\.0\.0\.1$/.test(e.message)).at(-1);
+    assert.equal(backup?.status, "done"); assert.ok(backup.updated <= eerste.ts, "de back-up is er vóór de eerste server teruggaat");
+    assert.equal(st.update.wacht.van, "1.0.0.2");
+    const evs = (await anyApi(`/api/events?from=${Date.UTC(2026, 10, 1)}&to=${Date.UTC(2026, 10, 30)}`)).json;
+    assert.deepEqual(evs.map((e: any) => e.title), ["Vóór de update"]);
+    // En weer vooruit: dat haalt het wachten weg.
+    assert.equal((await anyApi("/api/cluster/update", { method: "POST", body: { now: true } })).status, 200);
+    const na = await waitFor("weer op 1.0.0.2", async () => { const s = await status().catch(() => null); return s && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && !s.update.running && s; }, 240_000, 2000);
+    assert.equal(na.update.wacht, null);
+  });
+
   await t.test("kapotte versie: eerste server zet zichzelf terug, update stopt", async () => {
     release("1.0.0.3", 4);
     const r = await anyApi("/api/cluster/update", { method: "POST", body: { now: true } });
@@ -152,6 +175,19 @@ test("cloud met één server: werkt zichzelf bij en houdt zijn gegevens", { skip
   // Zonder iets in te stellen: een nieuwe versie wordt vanzelf en meteen geïnstalleerd, op elk uur van de dag.
   release("1.0.0.1.5", 6);
   await waitFor("vanzelf bijgewerkt", async () => { const s = await status(); return s.update.current === "1.0.0.1.5" && !s.update.running && s; }, 120_000, 1000);
+
+  // Terug: het automatisch bijwerken wacht, tot de nieuwste uitgave zegt dat deze versie niet meer mag (een lek).
+  await waitFor("vorige versie te kiezen", async () => (await status()).update.terug[0]?.version === "1.0.0.1");
+  assert.equal((await api(url, "/api/cluster/terug", { method: "POST", token, body: { version: "1.0.0.1" } })).status, 200);
+  await waitFor("terug", async () => { const s = await status(); return s.update.current === "1.0.0.1" && !s.update.running; }, 120_000, 1000);
+  const stil = Date.now();
+  await new Promise((r) => setTimeout(r, 10_000)); // drie controles op een nieuwe versie
+  const wacht = await status();
+  assert.deepEqual([wacht.update.mode, wacht.update.current, wacht.update.available, wacht.update.wacht.van], ["auto", "1.0.0.1", "1.0.0.1.5", "1.0.0.1.5"]);
+  assert.ok(!wacht.jobs.some((j: any) => j.type === "update" && j.created >= stil), "niet vanzelf weer vooruit");
+  release("1.0.0.1.5", 6, "1.0.0.1.5");
+  await waitFor("moet door", async () => { const s = await status(); return s.update.current === "1.0.0.1.5" && !s.update.running; }, 120_000, 1000);
+  assert.deepEqual((await status()).update.terug, [], "en terug naar het lek kan niet meer");
 
   const bijwerken = async (versie: string, n: number) => {
     release(versie, n);

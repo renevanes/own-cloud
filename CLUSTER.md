@@ -128,6 +128,16 @@ hebt ingesteld onder **🐌 Waar draai ik → Software**:
 | Alleen melden | melding in de gebeurtenissen en bij Gezondheid; jij kiest **Nu bijwerken** |
 | Uit | niet kijken, niet bijwerken |
 
+**Terug naar een eerdere versie** (`src/cluster/vorige.ts`): valt een versie tegen, dan kiest de eigenaar onder Software een versie die
+hier al goed draaide. Dat zijn de laatste drie (hooguit 30 dagen geleden), en van de afgelopen week ook de laatste van elke dag. Eerst komt
+er een volledige back-up, dan gaan de servers één voor één terug, met dezelfde controle als bij een update.
+
+- De gegevens gaan niet terug in de tijd. Migraties voegen alleen iets toe, dus een oudere versie laat nieuwere tabellen met rust.
+- Automatisch bijwerken wacht daarna een week. *Nu bijwerken* kan altijd. Lukt het teruggaan niet, dan vervalt het wachten.
+- Versies met een lek of een ernstige fout vallen af. Draait een cloud er nog een, dan wacht het automatisch bijwerken niet
+  (`rustig.json`, zie BROKER.md).
+- De Android-app gaat niet mee: Android staat geen oudere versie over een nieuwere toe.
+
 Zo gaat een update:
 
 1. Alleen als alle servers gezond zijn. De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
