@@ -5,6 +5,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
@@ -37,7 +38,7 @@ interface Rij {
 }
 const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(OFFERTES_FEATURE);
 const WACHT = "Je servers worden nog bijgewerkt. Offertes maken kan zodra alle dataservers de nieuwste versie draaien.";
-const vandaag = () => new Date().toISOString().slice(0, 10);
+const vandaag = () => dagHier();
 const rijVan = (me: number, id: string): Rij => { const r = db.prepare("SELECT * FROM offertes WHERE id = ? AND user_id = ?").get(id, me) as Rij | undefined; if (!r) throw fail(404, "Deze offerte bestaat niet meer"); return r; };
 const conceptVan = (me: number, id: string) => { const r = rijVan(me, id); if (r.status !== "concept") throw fail(409, "Deze offerte is al klaar. Zet hem eerst weer open om iets te wijzigen."); return r; };
 

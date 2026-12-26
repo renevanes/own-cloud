@@ -3,6 +3,7 @@
  * andere inhoud in komen, ook niet vanaf je computer, door iemand met wie je de map deelt of bij het opruimen van dubbele bestanden.
  * Hernoemen en verplaatsen mag wel. Weghalen kan alleen op de factuur zelf (src/inkoop), waar staat wat je dan weggooit.
  */
+import { dagHier } from "../dag.js";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 
@@ -11,7 +12,7 @@ export const INKOOP_FEATURE = "inkoop-v1";
 export const JAREN = 7, JAREN_PAND = 10;
 export const bewaarTot = (dag: string, jaren = JAREN) => `${Number(dag.slice(0, 4)) + jaren}-12-31`;
 
-const kan = () => !runtime.featureMissing(INKOOP_FEATURE), vandaag = () => new Date().toISOString().slice(0, 10);
+const kan = () => !runtime.featureMissing(INKOOP_FEATURE), vandaag = () => dagHier();
 /** Tot wanneer dit bestand, of iets in deze map, vastligt; null als het vrij is. */
 export function vastTot(id: number): string | null {
   return kan() ? db.prepare("WITH RECURSIVE t(id) AS (SELECT ? UNION SELECT f.id FROM files f JOIN t ON f.parent_id = t.id) SELECT MAX(b.tot) FROM bewaard b JOIN t ON t.id = b.file_id WHERE b.tot >= ?").pluck().get(id, vandaag()) as string | null : null;

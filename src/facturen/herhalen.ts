@@ -1,6 +1,7 @@
 /** Facturen die zich herhalen, en je vaste producten en diensten. Op de dag zelf staat er een concept klaar; versturen doe je zelf. */
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
@@ -37,7 +38,7 @@ export const vul = (tekst: string, dag: string, taal: "nl" | "en") => tekst.repl
 
 export function herhaalRonde(nu = Date.now()) {
   if (!runtime.isLeader() || runtime.featuresBlocked() || runtime.featureMissing(HERHALEN_FEATURE) || !onderdeelAan("werk")) return;
-  const dag = new Date(nu).toISOString().slice(0, 10);
+  const dag = dagHier(nu);
   for (const r of db.prepare("SELECT * FROM factuur_herhalen WHERE aan = 1 AND volgende <= ? ORDER BY volgende").all(dag) as Rij[]) {
     if (getUser(r.user_id)?.status !== "active" || !onderdeelAan("werk", r.user_id)) continue;
     if (!db.prepare("SELECT 1 FROM klanten WHERE id = ? AND user_id = ?").get(r.klant_id, r.user_id)) { db.prepare("UPDATE factuur_herhalen SET aan = 0 WHERE id = ?").run(r.id); continue; }

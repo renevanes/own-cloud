@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { bewaar, bewaarTot, INKOOP_FEATURE, laatVrij } from "../bestanden/bewaard.js";
@@ -87,7 +88,7 @@ export function leesLijst(tekst: string, kor = false): Gelezen {
 
 // ───────── Bewaren ─────────
 
-const vandaag = () => new Date().toISOString().slice(0, 10);
+const vandaag = () => dagHier();
 const bekend = (me: number, nummer: string) => db.prepare("SELECT f.id, o.factuur_id AS oud, o.file_id FROM facturen f LEFT JOIN factuur_oud o ON o.factuur_id = f.id WHERE f.maker = ? AND f.nummer = ?").get(maakt(me), nummer) as { id: string; oud: string | null; file_id: number | null } | undefined;
 /** Een factuur die langer dan dertig dagen over zijn datum is en waar niets over bekend is, telt als betaald. Zo begin je niet met een lijst oude schulden. */
 function leg(me: number, k: KlantRij, o: Oud): string {
