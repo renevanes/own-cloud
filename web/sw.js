@@ -10,7 +10,7 @@ const GEDULD = 8000, KORT = 2000, SCHERM = 4000, wacht = (ms) => new Promise((r)
 /** 502, 503, 504 en verder: de cloud zelf is er niet (de webserver ervoor antwoordt), of kan er nu niet bij. */
 const storing = (r) => r.status >= 502, vanCloud = (r) => !!r.headers.get("content-type")?.includes("json");
 let cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen, bewaardTeller = 0;
-async function zetWeg(aan) { if (cloudWeg !== aan) { cloudWeg = aan; await notify(); } }
+async function zetWeg(aan) { if (!aan) schermTot = 0; if (cloudWeg !== aan) { cloudWeg = aan; await notify(); } }
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
   open.onupgradeneeded = () => { open.result.createObjectStore("meta"); open.result.createObjectStore("queue", { keyPath: "id" }); };
@@ -248,7 +248,7 @@ function vul(mail = {}) {
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
-    await haal(`/api/mail/folders${vak.replace("&", "?")}`);
+    await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
     for (const m of await haal(`/api/mail/messages?folder=inbox&limit=200${vak}`) ?? []) {
       // Een bericht verandert niet meer: wat er al staat halen we niet nog eens. /bekijk laat het ongelezen.
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
@@ -295,7 +295,7 @@ async function write(request) {
   try {
     const response = await fetch(request); if (response.status === 401) { await clear(true); await notify(); }
     if (storing(response) && !vanCloud(response)) throw new Error("storing");
-    return response;
+    await zetWeg(false); return response;
   } catch { return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503); }
 }
 // ───────── Meldingen op deze computer ─────────

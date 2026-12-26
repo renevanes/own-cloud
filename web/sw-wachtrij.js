@@ -299,7 +299,7 @@ async function wijzig(request, c) {
   poging.headers["idempotency-key"] = poging.key;
   let response;
   try { response = await verstuur(poging, w.soort === "post" || w.soort === "concept" ? 60_000 : GEDULD); } catch { /* geen verbinding of te lang stil */ }
-  if (response && !storing(response)) { if (response.status === 401) { await clear(true); await notify(); } return response; }
+  if (response && !storing(response)) { await zetWeg(false); if (response.status === 401) { await clear(true); await notify(); } return response; }
   if (!response || !vanCloud(response)) await zetWeg(true);
   const r = await bewaar(w, url, c, poging); await notify(); if (self.registration.sync) await self.registration.sync.register("eigen-edits").catch(() => {});
   return r;
