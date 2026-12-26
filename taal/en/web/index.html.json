@@ -124,8 +124,6 @@
  "<b>Je mail naar Eigen Cloud laten komen.</b> Klaar? Kies 'Gmail als vangnet' en sla op. Je MX-record gaat dan naar je eigen server: vanzelf als je DNS gekoppeld is, anders zie je bij <a>Gezondheid</a> wat je moet aanpassen.": "<b>Have your mail come to Eigen Cloud.</b> Ready? Choose 'Gmail as a safety net' and save. Your MX record then points to your own server: by itself if your DNS is connected, otherwise <a>Health</a> shows what you have to change.",
  "<b>Gmail als vangnet houden.</b> Nieuwe mail gaat dan ook naar Gmail, en met je agenda-adres in Google Agenda kun je altijd terug.": "<b>Keep Gmail as a safety net.</b> New mail then also goes to Gmail, and with your calendar address in Google Calendar you can always go back.",
  "Importeren uit Google": "Import from Google",
- "Kies <b>.zip</b> en de grootste bestandsgrootte. Google mailt je als de export klaar is.": "Choose <b>.zip</b> and the largest file size. Google emails you when the export is ready.",
- "Download alle zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.": "Download all zip files and drag them below. You don't have to unpack them.",
  "Sleep je Takeout-bestanden hierheen": "Drag your Takeout files here",
  "of klik om ze te kiezen · .zip, .mbox, .eml, .ics of .vcf": "or click to choose them · .zip, .mbox, .eml, .ics or .vcf",
  "Importeren": "Import",
@@ -205,8 +203,6 @@
  "2 dagen vooraf": "2 days before",
  "1 week vooraf": "1 week before",
  "Instellingen van dit scherm": "Settings for this screen",
- "Haal je mail, agenda, contacten, foto's, notities en taken in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.": "Move your mail, calendar, contacts, photos, notes and tasks in one go. Duplicate messages and photos are skipped, so you can always import again.",
- "Ga naar <a>takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b>, <b>Google Foto's</b>, <b>Keep</b> en <b>Taken</b>.": "Go to <a>takeout.google.com</a> and choose only <b>Mail</b>, <b>Calendar</b>, <b>Contacts</b>, <b>Google Photos</b>, <b>Keep</b> and <b>Tasks</b>.",
  "Haal mails, afspraken, foto's, bestanden, contacten, notities of taken terug die je per ongeluk hebt verwijderd of veranderd. Je huidige gegevens blijven staan.": "Bring back emails, events, photos, files, contacts, notes or tasks that you deleted or changed by accident. Your current data stays in place.",
  "Adres van je agenda": "Address of your calendar",
  "Als bord": "As a board",
@@ -218,5 +214,11 @@
  "Uren en ritten instellen": "Hours and trips settings",
  "Onderdelen van Werk": "Parts of Work",
  "Samenvatten": "Summarise",
- "Na een storing vanzelf terug naar je hoofdcloud": "Switch back to your main cloud by itself after an outage"
+ "Na een storing vanzelf terug naar je hoofdcloud": "Switch back to your main cloud by itself after an outage",
+ "Haal je Google Drive, foto's, contacten, agenda, notities, taken en mail in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.": "Bring over your Google Drive, photos, contacts, calendar, notes, tasks and mail in one go. What is already there is skipped, so you can always import again.",
+ "Ga naar <a>takeout.google.com</a>, tik op <b>Selectie ongedaan maken</b> en kies <b>Drive</b>, <b>Google Foto's</b>, <b>Contacten</b>, <b>Agenda</b>, <b>Keep</b> en <b>Taken</b>. Kies <b>Mail</b> alleen als je die niet al <a>rechtstreeks kopieert</a>.": "Go to <a>takeout.google.com</a>, tap <b>Deselect all</b> and choose <b>Drive</b>, <b>Google Photos</b>, <b>Contacts</b>, <b>Calendar</b>, <b>Keep</b> and <b>Tasks</b>. Only choose <b>Mail</b> if you don't already <a>copy it directly</a>.",
+ "Kies <b>.zip</b> en <b>10 GB</b> per bestand. Google mailt je als de export klaar is. Je hebt dan een week om hem te downloaden.": "Choose <b>.zip</b> and <b>10 GB</b> per file. Google emails you when the export is ready. You then have a week to download it.",
+ "Download de zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.": "Download the zip files and drag them below. You don't need to unpack them.",
+ "Map in Bestanden voor je Drive": "Folder in Files for your Drive",
+ "Heb je meer Google-accounts? Doe ze na elkaar en geef elk een eigen map, zoals Drive werk.": "Do you have more Google accounts? Do them one after another and give each its own folder, such as Drive work."
 }

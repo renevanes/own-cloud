@@ -1,14 +1,13 @@
-import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
-import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { gmailConfig } from "./gmail/sync.js";
 import { sources } from "./mail/start.js";
 import { opgehaald, telFout, telling, telZoNodig, wordtGeteld } from "./mail/telling.js";
 import { clusterHealth } from "./settingsRoutes.js";
-import { OWNER_ID, storageLimit, storageUsage } from "./users.js";
+import { OWNER_ID } from "./users.js";
+import { vrijeRuimte } from "./work.js";
 
 /**
  * Wat mist er nog? Per gekoppeld postvak wat er binnen is, en één lijst met wat er nog te doen is. Wat de cloud zelf kan zien
@@ -19,10 +18,6 @@ export interface Punt { id: string; soort: "mail" | "fout" | "plan" | "agenda" |
 const sleutel = (userId: number) => `overzetten_af:${userId}`;
 const afgevinkt = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
 
-function vrij(userId: number): number {
-  const disk = fs.statfsSync(config.dataDir), limiet = storageLimit(userId), ruimte = disk.bavail * disk.bsize;
-  return limiet ? Math.max(0, Math.min(ruimte, limiet - (storageUsage().get(userId)?.total ?? 0))) : ruimte;
-}
 const tel = (sql: string, userId: number) => db.prepare(sql).pluck().get(userId) as number;
 
 /** Van het vangnet (na het overstappen) halen we niets op, dus daar kan ook niets missen. */
@@ -48,7 +43,7 @@ function view(userId: number) {
   zelf("lijstjes", "lijstjes", { aantal: tel("SELECT COUNT(*) FROM (SELECT user_id FROM user_notes WHERE deleted_at IS NULL UNION ALL SELECT user_id FROM tasks WHERE deleted_at IS NULL) WHERE user_id = ?", userId) });
   const cluster = eigenaar ? clusterHealth.info?.() : undefined;
   if (cluster) punten.push({ id: "backup", soort: "backup", zelf: false, af: cluster.stores.some((s) => s.purpose === "backup") });
-  return { owner: eigenaar, bronnen: lijst, punten, vrij: vrij(userId) };
+  return { owner: eigenaar, bronnen: lijst, punten, vrij: vrijeRuimte(userId) };
 }
 
 /** Hoeveel er nog openstaat, voor de lijst met alles wat nog moet (doen.ts). */

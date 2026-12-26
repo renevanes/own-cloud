@@ -13,16 +13,20 @@ import { storeRawMessage } from "../mail/store.js";
 import { config } from "../config.js";
 import { importVCards } from "../dav.js";
 import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
+import { BestandenImport, DRIVE_MAP, DriveGegevens, inDrive, isContactfoto, KEEP_MAP, OVERIG_MAP, plekVoor, uitDrivePrullenbak, zetContactfoto, type BestandenStand } from "./bestanden.js";
 import { OWNER_ID } from "../users.js";
 
 export interface ImportProgress {
-  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "foto's" | "klaar";
+  phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "bestanden" | "foto's" | "klaar";
   file?: string;
   mail: { done: number; added: number; skipped: number; failed: number };
   calendar: { calendars: number; added: number; updated: number };
   contacts?: { added: number; skipped: number; failed: number };
   notes?: Lijstjes;
   tasks?: Lijstjes;
+  files?: BestandenStand;
+  /** De map in Bestanden waar Drive in komt. Met een tweede Google-account kies je een andere, zodat die niet door elkaar lopen. */
+  map?: string;
   photos: { done: number; added: number; duplicates: number; failed: number };
   log: string[];
   /** Wat niet mee kon, met naam. Ontbreekt bij een import van vóór versie 1.138. */
@@ -174,7 +178,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   /** Eén onderdeel; gaat het mis, dan de rest gewoon door. */
   const probeer = async (naam: string, fn: () => Promise<void> | void, telt?: { failed: number }) => {
     try { await fn(); } catch (e) {
-      if (stoptImport(e)) throw (e as Error).message === "IMPORT_TE_GROOT" ? new Error("Het archief pakt veel groter uit dan normaal; de import is gestopt") : e;
+      if (stoptImport(e)) throw (e as Error).message === "IMPORT_TE_GROOT" ? new Error("Het archief pakt veel groter uit dan normaal; de import is gestopt") : /^IMPORT_WACHT /.test((e as Error).message) ? new Error((e as Error).message.slice(13)) : e;
       if (telt) telt.failed++;
       mislukt(`${naam}: ${(e as Error).message.slice(0, 160)}`);
     }
@@ -182,7 +186,12 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   const leesLos = (f: Bron, limit: number) => { if (fs.statSync(f.path!).size > limit) throw new Error("te groot"); return fs.readFileSync(f.path!); };
 
   const gegevens = new FotoGegevens(), overig = new Map<string, number>(), kapot = new Set<Bron>();
-  let media = 0, weggegooid = 0, plaatjes = 0;
+  const map = p.map || DRIVE_MAP;
+  const drive = new DriveGegevens(), perMap = new Map<string, number>();
+  let media = 0, weggegooid = 0, driveWeg = 0, contactfotos = 0;
+  /** Gaat dit naar Bestanden? Alles uit Drive, ook een mail- of agendabestand dat je daar bewaarde, en wat nergens anders hoort. */
+  const eigenPlek = (name: string) => !inDrive(name) && !NOTITIE_BIJLAGE.test(name) && (PHOTOS_ROOT.test(name) || /\.(mbox|eml|ics|vcf)$/i.test(name) || TAKEN.test(name) || NOTITIE.test(name) || /(^|\/)(Google )?Keep\/[^/]+\.(html|txt)$/i.test(name));
+  const naarBestanden = (name: string) => (eigenPlek(name) || drive.is(name) || uitDrivePrullenbak(name) ? null : plekVoor(name, map));
   const lijstje = (soort: "notes" | "tasks") => { p.phase = "notities"; p.file = undefined; return (p[soort] ??= { added: 0, skipped: 0, failed: 0 }); };
   /** Loopt een zip langs; is de zip zelf niet te lezen, dan wordt dat genoemd en gaan de andere door. */
   const langs = async (f: Bron, doe: Parameters<typeof elk>[1]) => {
@@ -210,8 +219,13 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       p.phase = "uitpakken"; p.file = f.name; onUpdate();
       let photoFiles = 0;
       await langs(f, async (entry, zip) => {
-        const name = entry.fileName, base = path.basename(name), lowerName = name.toLowerCase(), foto = PHOTOS_ROOT.exec(name), rel = foto && name.slice(foto.index + foto[0].length);
-        if (lowerName.endsWith(".mbox")) await probeer(name, async () => importMbox(await safeEntry(zip, entry), base, bekend(base.slice(0, -5))), p.mail);
+        const name = entry.fileName, base = path.basename(name), lowerName = name.toLowerCase(), foto = inDrive(name) ? null : PHOTOS_ROOT.exec(name), rel = foto && name.slice(foto.index + foto[0].length);
+        if (DriveGegevens.mogelijk(name) && entry.uncompressedSize < MAX_JSON) await probeer(name, async () => drive.voeg(name, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
+        const plek = naarBestanden(name);
+        if (uitDrivePrullenbak(name)) driveWeg++;
+        else if (drive.is(name)) { /* gegevens van Google over een bestand */ }
+        else if (plek) perMap.set(plek.soort, (perMap.get(plek.soort) ?? 0) + 1);
+        else if (lowerName.endsWith(".mbox")) await probeer(name, async () => importMbox(await safeEntry(zip, entry), base, bekend(base.slice(0, -5))), p.mail);
         else if (lowerName.endsWith(".eml")) await probeer(name, async () => importEml(await lees(zip, entry, config.maxMessageBytes), ouder(name)), p.mail);
         else if (!base.includes(".") && entry.uncompressedSize > 0) {
           // Thunderbird bewaart een map als bestand zonder achtervoegsel; Apple Mail als "Naam.mbox/mbox".
@@ -224,7 +238,6 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
         else if (rel && lowerName.endsWith(".json")) await probeer(name, async () => gegevens.voeg(rel, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
         else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t), t); }
         else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }
-        else if (!rel && NOTITIE_BIJLAGE.test(name)) plaatjes++;
         else if (rel && isMediaFile(name)) { if (inPrullenbak(rel)) weggegooid++; else photoFiles++; }
         else if (!/\.(json|html?|css|js|csv|txt|msf)$/i.test(base)) { const ext = path.extname(base).toLowerCase() || base; overig.set(ext, (overig.get(ext) ?? 0) + 1); }
         if (cancelled()) throw new Error("IMPORT_CANCELLED");
@@ -235,7 +248,30 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
 
     if (p.notes) log(`Notities uit Google Keep: ${p.notes.added} nieuw, ${p.notes.skipped} stonden er al${p.notes.failed ? `, ${p.notes.failed} niet gelukt` : ""}`);
     if (p.tasks) log(`Taken uit Google Tasks: ${p.tasks.added} nieuw, ${p.tasks.skipped} stonden er al${p.tasks.failed ? `, ${p.tasks.failed} niet gelukt` : ""}`);
-    if (plaatjes) log(`Plaatjes en geluid bij notities zijn niet overgenomen: ${plaatjes}. Ze staan nog in je Google-export, in de map Keep.`);
+    if (perMap.size) {
+      p.phase = "bestanden"; p.file = undefined; onUpdate();
+      const s = (p.files ??= { added: 0, updated: 0, skipped: 0, failed: 0 }), naar = new BestandenImport(userId, staging, s);
+      for (const f of files) {
+        if (!f.name.toLowerCase().endsWith(".zip")) continue;
+        await langs(f, async (entry, zip) => {
+          const name = entry.fileName, plek = naarBestanden(name);
+          if (!plek) return;
+          await probeer(name, async () => {
+            if (isContactfoto(name) && entry.uncompressedSize < MAX_JSON && await zetContactfoto(name, await lees(zip, entry, MAX_JSON), userId).catch((e) => { if (stoptImport(e)) throw e; return false; })) { contactfotos++; return; }
+            p.file = path.basename(name);
+            await naar.zet(plek, await safeEntry(zip, entry), drive.datum(name) ?? entry.getLastModDate?.()?.getTime());
+          }, s);
+          onUpdate();
+        });
+      }
+      log(`Bestanden: ${s.added} nieuw, ${s.updated} bijgewerkt, ${s.skipped} stonden er al${s.failed ? `, ${s.failed} niet gelukt` : ""}`);
+      if (perMap.has(DRIVE_MAP)) log(`Je Google Drive staat in Bestanden, in de map ${map}.`);
+      if (perMap.has(KEEP_MAP)) log("Plaatjes en geluid bij notities staan in Bestanden, in de map Google Keep.");
+      if (perMap.has(OVERIG_MAP) && perMap.get(OVERIG_MAP)! > contactfotos) log("Wat geen eigen plek heeft, staat in Bestanden, in de map Google overig.");
+      if (contactfotos) log(`Foto's bij contacten: ${contactfotos}`);
+      if (naar.behouden) log(`${naar.behouden} bestanden heb je hier zelf veranderd. Die zijn niet overschreven.`);
+    }
+    if (driveWeg) log(`${driveWeg} bestanden uit de prullenbak van Google Drive zijn niet meegenomen`);
 
     if (media) {
       p.phase = "foto's"; p.file = undefined; onUpdate();
@@ -244,7 +280,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       for (const metGegevens of [true, false]) for (const f of files) {
         if (!f.name.toLowerCase().endsWith(".zip")) continue;
         await langs(f, async (entry, zip) => {
-          const name = entry.fileName, m = PHOTOS_ROOT.exec(name), rel = m && name.slice(m.index + m[0].length);
+          const name = entry.fileName, m = inDrive(name) ? null : PHOTOS_ROOT.exec(name), rel = m && name.slice(m.index + m[0].length);
           if (!rel || !isMediaFile(name) || inPrullenbak(rel)) return;
           const wat = gegevens.van(rel);
           if (wat.google !== metGegevens) return;

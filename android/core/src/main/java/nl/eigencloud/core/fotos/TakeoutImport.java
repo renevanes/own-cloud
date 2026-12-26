@@ -59,7 +59,7 @@ public final class TakeoutImport {
         public int withMeta;
         public int jsonFiles;
         public int skipped;
-        /** Mail- en agendabestanden in de zips (die gaan via Importeren in de cloud). */
+        /** Bestanden uit Drive, mail, agenda en contacten in de zips (die gaan via Importeren in de cloud). */
         public int otherGoogle;
         public long bytes;
 
@@ -130,7 +130,7 @@ public final class TakeoutImport {
                     String rel = TakeoutSidecar.photosRel(e.name);
                     String lower = e.name.toLowerCase(Locale.ROOT);
                     if (rel == null) {
-                        if (lower.endsWith(".mbox") || lower.endsWith(".ics")) s.otherGoogle++;
+                        if (lower.endsWith(".mbox") || lower.endsWith(".ics") || lower.endsWith(".vcf") || lower.startsWith("takeout/drive/")) s.otherGoogle++;
                         continue;
                     }
                     if (lower.endsWith(".json")) {

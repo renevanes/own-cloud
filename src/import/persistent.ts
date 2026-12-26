@@ -10,7 +10,8 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
-import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
+import { boundedWork, fsyncFile, reserveSpace, vrijeRuimte } from "../work.js";
+import { cleanName } from "../bestanden/store.js";
 import { newProgress, processTakeout, type Bron, type ImportProgress } from "./takeout.js";
 import { object, integer } from "../apiContract.js";
 
@@ -83,7 +84,8 @@ export async function runImport(id: string) {
       db.prepare("UPDATE import_jobs SET status='paused',error='Een bronupload ontbreekt of is niet compleet',updated=? WHERE id=?").run(Date.now(), id); return;
     }
     const chosen = sources as Upload[];
-    let progress: ImportProgress = newProgress();
+    const map = (JSON.parse(row.progress) as ImportProgress).map;
+    let progress: ImportProgress = { ...newProgress(), ...(map ? { map } : {}) };
     let lastCheckpoint = 0;
     const checkpoint = () => {
       if (!runtime.isLeader()) throw new Error("NOT_LEADER");
@@ -166,16 +168,17 @@ export function importRoutes(app: FastifyInstance) {
     db.prepare("DELETE FROM import_uploads WHERE id=? AND user_id=?").run(req.params.id, uid(req));
     removeUnreferencedFiles(obsolete); return { ok: true };
   });
-  app.post<{ Body: { ids?: string[] } }>("/api/import/start", async (req, reply) => {
+  app.post<{ Body: { ids?: string[]; map?: string } }>("/api/import/start", async (req, reply) => {
     const user = uid(req); await adoptLegacy(user);
     if (db.prepare("SELECT 1 FROM import_jobs WHERE user_id=? AND status IN ('queued','running')").get(user)) return reply.code(409).send({ error: "Er loopt al een import" });
     const chosen = uploads(user).filter((x) => !req.body?.ids?.length || req.body.ids.includes(x.id));
     if (!chosen.length || chosen.some((x) => x.received !== x.size)) return reply.code(400).send({ error: "Upload eerst je bestanden helemaal" });
-    const id = crypto.randomUUID();
+    const id = crypto.randomUUID(), map = req.body?.map?.trim() ? cleanName(req.body.map) : undefined;
     db.prepare("INSERT INTO import_jobs (id,user_id,uploads,status,progress,created,updated) VALUES (?,?,?,'queued',?,?,?)")
-      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify(newProgress()), Date.now(), Date.now());
+      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), ...(map ? { map } : {}) }), Date.now(), Date.now());
     void runImport(id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true, id };
   });
+  app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));
   app.get("/api/import/status", async (req) => {
     const row = db.prepare("SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 1").get(uid(req)) as Job | undefined;
     return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
