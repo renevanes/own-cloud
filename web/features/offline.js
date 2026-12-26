@@ -73,7 +73,7 @@ export function createOffline({ api, esc, section }, delen) {
   /** De verbinding is weg: het bestand blijft hier staan en gaat later vanzelf. Geeft false als bewaren hier uit staat. */
   async function wachten(file, url) {
     if (!navigator.serviceWorker?.controller || !(await message("status")).config?.queue) return false;
-    await message("bewaar-bestand", { file, url }); navigator.storage?.persist?.().catch(() => {}); return true;
+    await message("bewaar-bestand", { file, url, omgeving: delen.omgevingen.open()?.id }); navigator.storage?.persist?.().catch(() => {}); return true;
   }
   const weg = async () => !navigator.onLine || !!navigator.serviceWorker?.controller && (await message("status").catch(() => ({}))).weg === true;
   const files = { wachten, weg, can: () => !!navigator.serviceWorker && !!window.caches, has: (id) => ids.has(id), keep, kept, drop: async (id) => { await message("keep-drop", { id }); ids.delete(id); } };
