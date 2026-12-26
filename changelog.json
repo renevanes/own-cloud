@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.205",
+    "date": "2026-12-26",
+    "changes": [
+      "Bij Profiel staat nu Allergoedkoopst: van alles één, dus één server en één back-up. Je ziet erbij wat het kost en welk risico je loopt.",
+      "Met de schuif Aantal back-ups kies je zelf één, twee of alle back-ups. Je cloud test eerst of alles terug te halen is, wist niets, en je kunt het terugdraaien."
+    ]
+  },
+  {
     "version": "1.204",
     "date": "2026-12-26",
     "changes": [
