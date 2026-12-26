@@ -1,0 +1,7 @@
+Een nieuwe agenda, takenlijst, adresboek of map komt nu meteen in de omgeving die open staat, bijvoorbeeld Werk. Eerst kwam alles bij Privé
+Bij importeren uit Google kies je in welke omgeving alles komt
+Heb je meer bedrijven, dan krijgt elk bedrijf een eigen map Klanten
+Personen bij Foto's laat alleen zien wie er in de open omgeving op de foto's staat
+Zonder verbinding wisselen van omgeving werkt nu ook bij Foto's, en je eigen naam en kleuren blijven staan
+De terugknop van de browser sluit nu ook de foto die open staat
+Op de telefoon past de naam van het scherm weer in de kop, en in het Engels staan er geen Nederlandse woorden meer tussen

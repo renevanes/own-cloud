@@ -1,5 +1,5 @@
 {
- "Google Drive bijhouden": "Keep up with Google Drive",
+ "Google Drive bijhouden": "Google Drive sync",
  "Als alles voor het eerst binnen is, of als het niet verder kan.": "When everything is in for the first time, or when it can't continue.",
  "De map waar alles in komt is weggegooid. Haal hem terug uit de prullenbak, of kies een nieuwe map.": "The folder everything goes into was deleted. Restore it from the trash, or choose a new folder.",
  "De map van dit bestand is niet gevonden": "The folder of this file wasn't found",
@@ -9,7 +9,7 @@
  "Je opslag is vol. Maak ruimte of kies minder mappen. Daarna gaat het vanzelf verder.": "Your storage is full. Free up space or choose fewer folders. It then continues by itself.",
  "Er ging iets mis. We proberen het vanzelf opnieuw.": "Something went wrong. We will try again automatically.",
  "Google Drive en OneDrive bijhouden": "Keep up with Google Drive and OneDrive",
- "OneDrive bijhouden": "Keep up with OneDrive",
+ "OneDrive bijhouden": "OneDrive sync",
  "Onbekende dienst: {0}": "Unknown service: {0}",
  "Je servers worden nog bijgewerkt. {0} bijhouden kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can keep up with {0} as soon as all data servers run the latest version.",
  "Je {0} is binnen": "Your {0} is in",

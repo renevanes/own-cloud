@@ -18,7 +18,7 @@ const ZELF = { "takenlijst:0": "Mijn taken", "adresboek:0": "Mijn contacten" };
 const NIEUW = { agenda: "Nieuwe agenda", takenlijst: "Nieuwe lijst", adresboek: "Nieuw adresboek" };
 const DAGEN = [[1, "ma"], [2, "di"], [3, "wo"], [4, "do"], [5, "vr"], [6, "za"], [0, "zo"]];
 /** Deze lijsten kan de server per omgeving geven. */
-const PER_OMGEVING = /^\/api\/(taken|notities|albums|photos(\/(map|summary|herinneringen(\/fotos)?))?|bestanden(\/gedeeld)?)(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
+const PER_OMGEVING = /^\/api\/(taken|notities|albums|photos(\/(map|summary|herinneringen(\/fotos)?))?|faces|bestanden(\/gedeeld)?)(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
 
 function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijst }, delen) {
   const root = section("omgevingen", "Omgevingen"), dialog = document.createElement("dialog"); dialog.className = "dlg omg-dlg"; document.body.append(dialog);
@@ -73,11 +73,12 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     venster(`${kop("Wat wil je zien?")}${keuzes(open()?.id, true)}<div class="row"><a class="link" href="#instellingen/omgevingen" data-close>Omgevingen instellen</a></div>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) { dialog.close(); void zet(b.dataset.omg || null).catch((err) => melding(err.message)); } };
   }
+  /** Lukt een deel niet (zonder verbinding), dan ververst de rest toch: elk scherm zegt zelf wat er ontbreekt. */
   async function zet(id) {
     keuze = id ? Number(id) : null;
     try { localStorage.setItem(sleutel(), keuze ?? ""); } catch { /* dan onthoudt dit toestel het niet */ }
     teken(); delen.postvakken.kies("alle"); mailLijst.shut(); reloadMail();
-    await reloadShared(); delen.zoeken.wissel(); delen.verversen.alles();
+    await reloadShared().catch(() => {}); delen.zoeken.wissel(); delen.verversen.alles();
   }
   async function laad() {
     const d = await api("/api/omgevingen").catch(() => null); if (d) data = d; // zonder verbinding: wat we al wisten
@@ -92,8 +93,11 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [Number(id)] }); await klaar(); }); };
   }
 
-  /** Net gemaakt met een omgeving open: daar hoort het dan. */
-  const zetHier = async (soort, id) => { if (open()) { data = await api(`/api/omgevingen/${open().id}/dingen`, { method: "PUT", body: { soort, ids: [id] } }); teken(); } };
+  /** Bij een import: in welke omgeving alles komt. Eerst staat er wat er open staat. */
+  function importKeuze(vak) {
+    vak.hidden = !meer(); const kies = vak.querySelector("select"), nu = kies.value || String(open()?.id ?? lijst()[0]?.id ?? "");
+    kies.innerHTML = lijst().map((o) => `<option value="${o.id}" ${String(o.id) === nu ? "selected" : ""}>${esc(o.naam)}</option>`).join("");
+  }
 
   /**
    * Vóór het versturen: gaat er mail naar een zakelijk contact vanuit een privépostvak, dan vragen we eerst of dat klopt. Geeft "goed", "stop"
@@ -199,7 +203,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => { const naar = Number(e.target.elements.naar.value); await stuur("DELETE", `/${o.id}`, { naar }); dialog.close(); }); };
   }
 
-  return { afzender, sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, zetHier, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
+  return { afzender, importKeuze, sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

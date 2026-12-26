@@ -12,14 +12,14 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { detailsVan } from "../contacten/kaart.js";
-import { priveAgendas } from "../omgevingen/index.js";
+import { priveAgendas, zetPlek } from "../omgevingen/index.js";
 import { calendarAccessSql, notitieAccessSql, takenAccessSql } from "../sharing.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { childByName, createFolder, getFile } from "../bestanden/store.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { registreerSoort, meld } from "../meldingen/index.js";
 import { standVan } from "../stand.js";
-import { hier, meerZaken, openZaak, verhuisKlant, zaakVan, zetZaak } from "../omgevingen/zaken.js";
+import { hier, meerZaken, openZaak, verhuisKlant, zaakVan, zaken, zetZaak } from "../omgevingen/zaken.js";
 import { getUser, listUsers } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -293,7 +293,10 @@ export function klantRoutes(app: FastifyInstance) {
     const naam = k.naam.replace(/[/\\]/g, "-"), taal = taalVoor(me), top = vertaalBericht(taal, "Klanten", { los: true });
     const id = db.transaction(() => {
       const map = (ouder: number | null, n: string) => { const f = childByName(me, ouder, n); if (f && !f.is_folder) throw fail(409, "Er staat hier al iets met deze naam"); return f ?? createFolder(me, ouder, n); };
-      const f = map(map(null, top).id, naam);
+      // Elk bedrijf een eigen map, in zijn eigen omgeving.
+      const eerste = zaken(me)[0], z = zaakVan(me, "klant", k.id) ?? eerste, kop = z && z.id !== eerste.id ? `${top} ${z.naam.replace(/[/\\]/g, "-")}` : top, er = childByName(me, null, kop), klanten = map(null, kop);
+      if (!er && z) zetPlek(me, "bestand", klanten.id, z.id);
+      const f = map(klanten.id, naam);
       db.prepare("UPDATE klanten SET map_id = ?, gewijzigd = ? WHERE id = ?").run(f.id, Date.now(), k.id);
       return f.id;
     })();

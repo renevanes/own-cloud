@@ -70,9 +70,9 @@ const fmtTime = (ms) => tijd(ms);
 let me = null;
 const isOwner = () => !!me?.owner;
 const features = createFeatures({ api, esc, datum: fmtDate, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
-  await features.gezin.refresh();
+  await Promise.all([features.gezin.refresh(), features.omgevingen.laad()]); // ook wat er net bij kwam, heeft een omgeving
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
-  if (loaded.fotos) fillAlbums(await api("/api/albums"));
+  if (loaded.fotos && ph.album) fillAlbums(await api("/api/albums"));
 }, openAlbum: (id) => showAlbum(id), photosChanged: () => verversFotos(), ververs: { mail: verversMail, agenda: verversAgenda, fotos: verversFotos }, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
   agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd(), stand: () => cal }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop,
   gezond: () => healthData, logUit: () => $("#logout").click(), klapTelefoon: (deel) => { phoneFold.open = deel; } });
@@ -1470,6 +1470,7 @@ const fmtSize = (b) => bytes(Math.max(b, 1000));
 let importLoopt = false;
 
 async function loadUploads() {
+  features.omgevingen.importKeuze($("#importOmgeving"));
   const ups = await api("/api/import/uploads");
   for (const f of pending.values()) if (!ups.some((u) => u.name === f.name && u.size === f.size)) ups.push({ name: f.name, size: f.size, received: 0, local: true });
   $("#uploadList").innerHTML = ups.map((u) => {
@@ -1526,7 +1527,7 @@ function initImport() {
   dz.addEventListener("dragleave", () => dz.classList.remove("over"));
   dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); take(e.dataTransfer.files); });
   $("#startImport").onclick = async () => {
-    try { await api("/api/import/start", { method: "POST", body: { map: $("#importMap").value } }); await kijkImport(); }
+    try { await api("/api/import/start", { method: "POST", body: { map: $("#importMap").value, omgeving: Number($("#importOmgeving select").value) || undefined } }); await kijkImport(); }
     catch (e) { alert(e.message); }
   };
 }

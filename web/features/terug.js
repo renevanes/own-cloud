@@ -31,6 +31,13 @@ export function createTerug({ naarScherm }, delen) {
   document.addEventListener("input", (e) => { if (e.target.matches?.("textarea, select, input:not([type=search], [type=checkbox], [type=radio], [type=file])")) getypt.add(e.target); }, true);
   document.addEventListener("reset", (e) => vergeet(e.target), true);
 
+  // In een gewone browser gaat de terugknop meteen naar het vorige scherm. Een venster van het oude scherm, zoals een foto, gaat dan mee dicht.
+  globalThis.navigation?.addEventListener("navigate", (e) => {
+    if (e.navigationType !== "traverse" || new URL(e.destination.url).hash === location.hash) return;
+    const oud = [...vensters].filter((d) => d.open && ![...getypt].some((el) => d.contains(el) && el.value.trim()));
+    addEventListener("hashchange", () => { for (const d of oud) if (d.open) d.close(); }, { once: true });
+  });
+
   /** Een nieuw bericht wordt vanzelf een concept en scannen vraagt het zelf; verder gaat er niets weg wat je typte zonder te vragen. */
   const mag = (deel) => ["composeDlg", "scanDlg"].includes(deel.id) || ![...getypt].some((el) => deel.contains(el) && el.value.trim())
     || confirm("Wat je hebt ingevuld is nog niet bewaard. Toch sluiten?");

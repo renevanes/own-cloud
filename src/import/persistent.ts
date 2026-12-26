@@ -1,3 +1,4 @@
+import { omgevingen } from "../omgevingen/index.js";
 import { meld } from "../meldingen/index.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -86,8 +87,8 @@ export async function runImport(id: string) {
       db.prepare("UPDATE import_jobs SET status='paused',error='Een bronupload ontbreekt of is niet compleet',updated=? WHERE id=?").run(Date.now(), id); return;
     }
     const chosen = sources as Upload[];
-    const map = (JSON.parse(row.progress) as ImportProgress).map;
-    let progress: ImportProgress = { ...newProgress(), ...(map ? { map } : {}) };
+    const { map, omgeving } = JSON.parse(row.progress) as ImportProgress;
+    let progress: ImportProgress = { ...newProgress(), ...(map ? { map } : {}), ...(omgeving ? { omgeving } : {}) };
     let lastCheckpoint = 0;
     const checkpoint = () => {
       if (!runtime.isLeader()) throw new Error("NOT_LEADER");
@@ -170,14 +171,15 @@ export function importRoutes(app: FastifyInstance) {
     db.prepare("DELETE FROM import_uploads WHERE id=? AND user_id=?").run(req.params.id, uid(req));
     removeUnreferencedFiles(obsolete); return { ok: true };
   });
-  app.post<{ Body: { ids?: string[]; map?: string } }>("/api/import/start", async (req, reply) => {
+  app.post<{ Body: { ids?: string[]; map?: string; omgeving?: number } }>("/api/import/start", async (req, reply) => {
     const user = uid(req); await adoptLegacy(user);
     if (db.prepare("SELECT 1 FROM import_jobs WHERE user_id=? AND status IN ('queued','running')").get(user)) return reply.code(409).send({ error: "Er loopt al een import" });
     const chosen = uploads(user).filter((x) => !req.body?.ids?.length || req.body.ids.includes(x.id));
     if (!chosen.length || chosen.some((x) => x.received !== x.size)) return reply.code(400).send({ error: "Upload eerst je bestanden helemaal" });
-    const id = crypto.randomUUID(), map = req.body?.map?.trim() ? cleanName(req.body.map) : undefined;
+    const id = crypto.randomUUID(), map = req.body?.map?.trim() ? cleanName(req.body.map) : undefined, omgeving = Number(req.body?.omgeving) || undefined;
+    if (omgeving && !omgevingen(user).some((o) => o.id === omgeving)) return reply.code(404).send({ error: "Deze omgeving is er niet meer" });
     db.prepare("INSERT INTO import_jobs (id,user_id,uploads,status,progress,created,updated) VALUES (?,?,?,'queued',?,?,?)")
-      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), ...(map ? { map } : {}) }), Date.now(), Date.now());
+      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), ...(map ? { map } : {}), ...(omgeving ? { omgeving } : {}) }), Date.now(), Date.now());
     void runImport(id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true, id };
   });
   app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));

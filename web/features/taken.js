@@ -208,7 +208,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
     const form = $("form", dialog), fout = $(".error", form);
     $("[data-deel]", form)?.addEventListener("click", () => { dialog.close(); gezin().deel({ kind: "tasklist", id: l.id, naam: l.naam }); });
     const open = async (id) => { dialog.close(); await loadLists(); kies.value = String(id); st.page = 0; await load(); };
-    form.onsubmit = async (e) => { e.preventDefault(); try { const r = await send(l ? "PATCH" : "POST", l ? `/lijsten/${l.id}` : "/lijsten", { naam: form.elements.naam.value }); await open(r.id); } catch (err) { fout.textContent = err.message; } };
+    form.onsubmit = async (e) => { e.preventDefault(); try { const r = await send(l ? "PATCH" : "POST", l ? `/lijsten/${l.id}` : "/lijsten", { naam: form.elements.naam.value }); if (!l) await omgevingen().laad(); await open(r.id); } catch (err) { fout.textContent = err.message; } };
     $("[data-weg]", form)?.addEventListener("click", async () => {
       if (!confirm(`De lijst ${l.naam} verwijderen? De taken erin blijven bestaan en gaan naar Mijn taken.`)) return;
       try { await send("DELETE", `/lijsten/${l.id}`); await open("alles"); } catch (err) { fout.textContent = err.message; }

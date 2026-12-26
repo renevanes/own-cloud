@@ -93,7 +93,9 @@ export function takenRoutes(app: FastifyInstance) {
   app.post<{ Body: { naam: string } }>("/api/taken/lijsten", { schema: { body: object({ naam: string(100) }, ["naam"]) } }, async (req) => {
     const naam = title(req.body.naam);
     if ((db.prepare("SELECT COUNT(*) FROM task_lists WHERE user_id = ?").pluck().get(uid(req)) as number) >= MAX_LISTS) throw fail(400, `Je kunt hooguit ${MAX_LISTS} lijsten maken`);
-    return { id: Number(db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(uid(req), naam, Date.now()).lastInsertRowid), naam };
+    const id = Number(db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(uid(req), naam, Date.now()).lastInsertRowid);
+    plaatsNieuw(req, uid(req), "takenlijst", id);
+    return { id, naam };
   });
   app.patch<{ Params: { id: string }; Body: { naam: string } }>("/api/taken/lijsten/:id", { schema: { body: object({ naam: string(100) }, ["naam"]) } }, async (req) => {
     const l = list(req, req.params.id, "eigenaar"), naam = title(req.body.naam);

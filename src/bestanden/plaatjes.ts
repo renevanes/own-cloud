@@ -14,6 +14,7 @@ import { bewaard, maakBeeld, netRecept, type Recept } from "../photos/beeld.js";
 import { fotoBlocked, RECEPT } from "../photos/bewerken.js";
 import { sendFileRange } from "../photos/routes.js";
 import { boundedWork, reserveSpace } from "../work.js";
+import { plekVan, zetPlek } from "../omgevingen/index.js";
 import { access } from "./delen.js";
 import { addFile, blocked, fail, uploadDir, type FileRow } from "./store.js";
 
@@ -56,6 +57,8 @@ export function plaatjesRoutes(app: FastifyInstance) {
         const nu = mag(), los = req.body.nieuw || !!recept.zwart || !ZELFDE.test(nu.name), kaal = path.parse(nu.name).name;
         const naam = los ? `${kaal} (${recept.zwart ? "zwart gemaakt" : "bewerkt"}).${soort}` : nu.name;
         const r = addFile(tmp, { owner: nu.user_id, parent: nu.parent_id, name: naam, size, sha256 }, !los).file;
+        // Een kopie bovenaan hoort in dezelfde omgeving als het origineel.
+        const plek = r.id !== nu.id && nu.parent_id === null && nu.user_id === uid(req) ? plekVan(uid(req), "bestand", nu.id) : undefined; if (plek && !plek.vast) zetPlek(uid(req), "bestand", r.id, plek.id);
         return { id: r.id, naam: r.name, nieuw: r.id !== nu.id };
       } finally { vrij(); }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

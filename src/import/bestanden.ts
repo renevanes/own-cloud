@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import sharp from "sharp";
+import { binnenIn } from "../omgevingen/binnen.js";
 import { addFile, blocked, childByName, createFolder, type FileRow } from "../bestanden/store.js";
 import { heeftFoto, metFoto } from "../contacten/foto.js";
 import { db } from "../db.js";
@@ -65,7 +66,7 @@ export class BestandenImport {
   /** Hier zelf veranderd, dus niet overschreven. */
   behouden = 0;
   private mappen = new Map<string, number>(); private gehad = new Map<string, number>();
-  constructor(private userId: number, private staging: string, private stand: BestandenStand) {}
+  constructor(private userId: number, private staging: string, private stand: BestandenStand, private binnen = binnenIn(userId)) {}
 
   /** De map met dit pad; staat er een bestand met die naam, dan krijgt de map een volgnummer. */
   private map(delen: string[]): number | null {
@@ -76,7 +77,7 @@ export class BestandenImport {
       if (id === undefined) {
         for (let i = 1; id === undefined; i++) {
           const naam = i === 1 ? deel : `${deel} (${i})`, er: FileRow | undefined = childByName(this.userId, ouder, naam);
-          if (!er) id = createFolder(this.userId, ouder, naam).id; else if (er.is_folder) id = er.id;
+          if (!er) { id = createFolder(this.userId, ouder, naam).id; if (ouder === null) this.binnen.zet("bestand", id); } else if (er.is_folder) id = er.id;
         }
         this.mappen.set(sleutel, id);
       }

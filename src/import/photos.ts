@@ -86,7 +86,7 @@ export class FotoGegevens {
 export const inPrullenbak = (rel: string) => rel.split("/").slice(0, -1).some((d) => TRASH_FOLDER.test(d));
 
 /** Eén foto of video uit het archief toevoegen. Staat hij er al, dan vullen we aan wat we er nog niet van wisten. */
-export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, move = false): Promise<{ duplicate: boolean }> {
+export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, move = false): Promise<{ id: number; duplicate: boolean }> {
   const { meta, google, jaar } = wat;
   // Geen gegevens van Google: de datum in de foto zelf telt, en anders die van het bestand. Dat is vaak de dag van de export; dan weten we het jaar beter.
   if (!google && jaar && new Date(fs.statSync(file).mtimeMs).getUTCFullYear() !== jaar) fs.utimesSync(file, new Date(Date.UTC(jaar, 0, 1, 12)), new Date(Date.UTC(jaar, 0, 1, 12)));

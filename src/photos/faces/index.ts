@@ -7,6 +7,7 @@ import { runtime } from "../../cluster/runtime.js";
 import { getUser } from "../../users.js";
 import { boundedWork } from "../../work.js";
 import { accessiblePhoto } from "../../sharing.js";
+import { inOmgevingSql } from "../../omgevingen/index.js";
 import { object, string, integer } from "../../apiContract.js";
 import { cosine, FacesUnavailable, onnxEngine, type Face, type FaceEngine } from "./engine.js";
 
@@ -140,18 +141,18 @@ export function faceRoutes(app: FastifyInstance) {
     if (req.method !== "GET" && !writable()) return reply.code(503).header("Retry-After", "30").send({ error: runtime.featureMissing(FACES_FEATURE) ? "Gezichtsherkenning werkt na de update van alle servers" : "Even geduld, de cloud is bezig" });
   });
 
-  app.get("/api/faces", async (req) => {
-    const me = uid(req);
+  app.get<{ Querystring: { omgeving?: string } }>("/api/faces", async (req) => {
+    const me = uid(req), hier = (p: string) => inOmgevingSql(me, Number(req.query.omgeving) || undefined, "foto", `${p}.id`), open = hier("p") !== "1";
     const enabled = facesEnabled(me);
     if (!enabled) return { enabled, available: engineState !== "unavailable", people: [], groups: [], progress: { done: 0, total: 0 } };
     const total = (db.prepare("SELECT COUNT(*) AS n FROM photos WHERE user_id=? AND deleted_at IS NULL AND is_video=0").get(me) as { n: number }).n;
     const doneCount = (db.prepare("SELECT COUNT(*) AS n FROM face_scans s JOIN photos p ON p.id=s.photo_id WHERE s.user_id=? AND p.deleted_at IS NULL").get(me) as { n: number }).n;
     const people = db.prepare(`SELECT pe.id, pe.name, COUNT(DISTINCT f.photo_id) AS count,
-        (SELECT f2.id FROM faces f2 JOIN photos p2 ON p2.id=f2.photo_id WHERE f2.person_id=pe.id AND p2.deleted_at IS NULL ORDER BY f2.score*f2.w DESC LIMIT 1) AS cover
-      FROM face_people pe LEFT JOIN faces f ON f.person_id=pe.id AND f.photo_id IN (SELECT id FROM photos WHERE user_id=? AND deleted_at IS NULL)
-      WHERE pe.user_id=? GROUP BY pe.id ORDER BY count DESC, pe.name`).all(me, me);
-    const groups = db.prepare(`SELECT f.cluster, COUNT(DISTINCT f.photo_id) AS count, (SELECT f2.id FROM faces f2 WHERE f2.user_id=f.user_id AND f2.cluster=f.cluster ORDER BY f2.score*f2.w DESC LIMIT 1) AS cover
-      FROM faces f JOIN photos p ON p.id=f.photo_id AND p.deleted_at IS NULL WHERE f.user_id=? AND f.person_id IS NULL AND f.cluster IS NOT NULL
+        (SELECT f2.id FROM faces f2 JOIN photos p2 ON p2.id=f2.photo_id WHERE f2.person_id=pe.id AND p2.deleted_at IS NULL AND ${hier("p2")} ORDER BY f2.score*f2.w DESC LIMIT 1) AS cover
+      FROM face_people pe LEFT JOIN faces f ON f.person_id=pe.id AND f.photo_id IN (SELECT p.id FROM photos p WHERE p.user_id=? AND p.deleted_at IS NULL AND ${hier("p")})
+      WHERE pe.user_id=? GROUP BY pe.id HAVING count >= ${open ? 1 : 0} ORDER BY count DESC, pe.name`).all(me, me);
+    const groups = db.prepare(`SELECT f.cluster, COUNT(DISTINCT f.photo_id) AS count, (SELECT f2.id FROM faces f2 WHERE f2.user_id=f.user_id AND f2.cluster=f.cluster ${open ? `AND f2.photo_id IN (SELECT p2.id FROM photos p2 WHERE p2.deleted_at IS NULL AND ${hier("p2")})` : ""} ORDER BY f2.score*f2.w DESC LIMIT 1) AS cover
+      FROM faces f JOIN photos p ON p.id=f.photo_id AND p.deleted_at IS NULL WHERE f.user_id=? AND f.person_id IS NULL AND f.cluster IS NOT NULL AND ${hier("p")}
       GROUP BY f.cluster HAVING COUNT(DISTINCT f.photo_id) >= 2 ORDER BY count DESC LIMIT 60`).all(me);
     return { enabled, available: engineState !== "unavailable", progress: { done: doneCount, total }, people, groups };
   });
