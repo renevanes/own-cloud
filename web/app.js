@@ -1523,7 +1523,7 @@ function renderImport(st) {
   if (!p) return;
   const open = !!el.querySelector(".import-mis[open]");
   el.hidden = false;
-  const phase = st.error ? `Gestopt: ${st.error}` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
+  const phase = st.error ? `Gestopt: ${st.error}` : st.wachtTot ? `Wacht even omdat je cloud onverwacht stopte. Gaat verder om ${new Date(st.wachtTot).toLocaleTimeString("nl-NL", { hour: "numeric", minute: "2-digit" })}.` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
     <div class="counters"><div><b>${p.mail.added}</b>mails${p.mail.skipped ? ` · ${p.mail.skipped} al aanwezig` : ""}</div>
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>

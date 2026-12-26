@@ -477,6 +477,9 @@ PY`;
  * Zonder DNS-koppeling haalt Caddy het certificaat op via poort 80. Met twee dataservers achter één naam kan die vraag bij de
  * verkeerde server uitkomen; die geeft hem dan door aan `andere` (hun IPv4-adressen). Caddy beantwoordt zijn eigen vragen
  * altijd eerst zelf, en een doorgegeven vraag gaat nooit nog een keer door.
+ *
+ * Met `andere` gaan ook bezoekers door als de cloud op déze server niet antwoordt (gestopt, bevroren of nog aan het terughalen):
+ * zie `opvang`. Zo ziet niemand een fout zolang één van de servers werkt.
  */
 export function caddyfile(c: ClusterConfig, andere: string[] = []): string | null {
   if (!c.domain) return null;
@@ -496,7 +499,57 @@ export function caddyfile(c: ClusterConfig, andere: string[] = []): string | nul
   const samen = !(d && dnsLine) && andere.length > 0;
   const tls = d && dnsLine ? `\ttls {\n\t\t${dnsLine}\n\t}\n` : samen ? "\ttls {\n\t\tissuer acme {\n\t\t\tdisable_tlsalpn_challenge\n\t\t}\n\t}\n" : "";
   const door = samen ? `http://cloud.${c.domain}, http://mail.${c.domain} {\n\t@door {\n\t\tpath /.well-known/acme-challenge/*\n\t\tnot header X-Eigen-Door *\n\t}\n\thandle @door {\n\t\treverse_proxy ${andere.map((ip) => `${ip}:80`).join(" ")} {\n\t\t\theader_up X-Eigen-Door 1\n\t\t}\n\t}\n\thandle /.well-known/acme-challenge/* {\n\t\trespond 404\n\t}\n\thandle {\n\t\tredir https://{host}{uri} permanent\n\t}\n}\n` : "";
-  return `{\n\temail postmaster@${c.domain}\n}\n${door}cloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n\treverse_proxy 127.0.0.1:3000\n}\n`;
+  const vang = andere.length ? opvang(c.domain, andere) : { kop: "", app: "\treverse_proxy 127.0.0.1:3000\n" };
+  return `{\n\temail postmaster@${c.domain}\n${vang.kop}}\n${door}cloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n${vang.app}}\n`;
+}
+
+const WACHTPAGINA = `<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="10"><title>Eigen Cloud</title><body style="font:18px/1.5 system-ui,sans-serif;max-width:30em;margin:20vh auto;padding:0 1.5em"><h1 style="font-size:1.4em">Je cloud is zo terug</h1><p>Hij start opnieuw op. Deze pagina probeert het vanzelf nog eens; je hoeft niets te doen.</p><p lang="en">Your cloud is starting up. This page tries again by itself.</p>`;
+
+/**
+ * Antwoordt de cloud op deze server niet, dan haalt Caddy het antwoord bij een andere dataserver. Alleen als hij de eigen cloud echt niet
+ * kon bereiken: een fout die de cloud zelf geeft, en een verzoek dat halverwege afbrak, gaan nooit een tweede keer.
+ * - Elke 5 seconden kijkt hij of de cloud nog bij is (`/healthz?klaar=1`, zie opstart.ts). Oudere versies kennen `klaar` niet en antwoorden gewoon.
+ * - X-Eigen-Door houdt een lus tegen als geen van beide werkt. De console stuurt die ook mee, om één bepaalde server te bekijken.
+ * - Het adres van de bezoeker komt mee, en telt alleen als het van de andere server komt.
+ */
+function opvang(domein: string, andere: string[]) {
+  const kop = `\tservers {\n\t\ttrusted_proxies static ${andere.join(" ")}\n\t\ttrusted_proxies_strict\n\t}\n`;
+  const app = `\treverse_proxy 127.0.0.1:3000 {
+\t\theader_up X-Forwarded-For {client_ip}
+\t\theader_up -X-Eigen-Door
+\t\thealth_uri /healthz?klaar=1
+\t\thealth_interval 5s
+\t\thealth_timeout 5s
+\t\thealth_fails 2
+\t}
+\thandle_errors {
+\t\t@door {
+\t\t\texpression \`{err.status_code} == 503 || {err.message}.contains("connection refused")\`
+\t\t\tnot header X-Eigen-Door *
+\t\t\tnot header X-Eigen-Bezoeker *
+\t\t}
+\t\thandle @door {
+\t\t\treverse_proxy ${andere.map((ip) => `https://${ip}:443`).join(" ")} {
+\t\t\t\theader_up Host {host}
+\t\t\t\theader_up X-Eigen-Door 1
+\t\t\t\tlb_policy first
+\t\t\t\tlb_try_duration 3s
+\t\t\t\tfail_duration 10s
+\t\t\t\ttransport http {
+\t\t\t\t\ttls_server_name cloud.${domein}
+\t\t\t\t\tdial_timeout 5s
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\thandle {
+\t\t\theader Retry-After 5
+\t\t\theader Cache-Control no-store
+\t\t\theader Content-Type "text/html; charset=utf-8"
+\t\t\trespond \`${WACHTPAGINA}\` 503
+\t\t}
+\t}
+`;
+  return { kop, app };
 }
 
 /** Tijdelijke download-links voor de images in je eigen opslag (als ze daar staan). */

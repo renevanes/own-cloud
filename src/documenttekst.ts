@@ -7,10 +7,10 @@
  */
 import { execFile } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import { promisify } from "node:util";
 import yauzl from "yauzl";
 import { db } from "./db.js";
+import { hulp } from "./hulp.js";
 import { ensureLocal } from "./blobs.js";
 import { runtime } from "./cluster/runtime.js";
 import { SCAN_FEATURE } from "./bestanden/scannen.js";
@@ -72,7 +72,7 @@ function uitZip(file: string, welke: RegExp): Promise<[string, string][]> {
 
 async function pdf(file: string): Promise<string> {
   const bezig = promisify(execFile)(process.env.EIGEN_PDFTOTEXT ?? "pdftotext", ["-q", "-l", "300", "-enc", "UTF-8", file, "-"], { timeout: 60_000, maxBuffer: MAX_LEZEN, encoding: "utf8" });
-  try { if (bezig.child.pid) os.setPriority(bezig.child.pid, 15); } catch { /* al klaar, of het mag hier niet */ }
+  hulp(bezig.child, "tekst lezen in een pdf");
   return (await bezig).stdout;
 }
 

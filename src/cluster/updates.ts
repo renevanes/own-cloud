@@ -18,6 +18,9 @@ import { config } from "../config.js";
 import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
+import { geremd, volg } from "../druk.js";
+import { lastSeq } from "./changelog.js";
+import { vraagStand } from "./opstart.js";
 import { rpc } from "./transport.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
@@ -267,6 +270,18 @@ function readyToUpdate(svc: ClusterService) {
     && ready.every((n) => n.id === svc.self.id || Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) <= 30_000);
 }
 
+/** Zo lang moet alles na het bijwerken van een server goed gaan voordat de volgende aan de beurt is. */
+const STABIEL_MS = () => (process.env.CLUSTER_FAST === "1" ? 2000 : 60_000);
+/** Doet elke server mee, en hebben de dataservers (bijna) alles? */
+function allesBij(svc: ClusterService) {
+  const last = lastSeq(svc.db!);
+  return svc.nodes("status = 'ready'").every((n) => {
+    const peer = svc.raft.peers.get(n.id);
+    return n.id === svc.self.id || (!!peer && Date.now() - peer.lastContact <= 30_000 && (n.kind !== "data" || peer.ackSeq >= last - 100));
+  });
+}
+const ergensTerughalen = async (svc: ClusterService) => (await Promise.all(svc.nodes("status = 'ready'").filter((n) => n.id !== svc.self.id).map(vraagStand))).includes("terughalen");
+
 export async function maybeStartUpdate(svc: ClusterService) {
   const rel = updateAvailable(svc);
   if (!rel || openUpdateJob(svc) || svc.getSetting("cluster_mode") === "sleeping") return;
@@ -315,6 +330,9 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
   if (!s.step) {
     if (svc.getSetting("cluster_mode") === "sleeping") return { fail: "je cloud slaapt" };
     if (!readyToUpdate(svc)) return { fail: "niet alle servers zijn gezond; de update is uitgesteld" };
+    // Gaat er iets mis, dan is een server zo terug: hij hoeft dan niet duizenden wijzigingen één voor één op te halen.
+    if (svc.sindsBackup() > 2000 && !geremd("backup")) await volg("backup", () => svc.snapshot()).catch((e) => console.error("back-up voor het bijwerken:", (e as Error).message));
+    if (!svc.raft.isLeader()) return;
     setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null });
     setSetting(svc, "update_failed", "");
     svc.event("update", `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);
@@ -322,6 +340,19 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
   }
 
   if (s.step === "next") {
+    // Pas naar de volgende server als alle andere echt weer meedoen; anders liggen er straks twee tegelijk stil.
+    if (s.klaar) {
+      if (!allesBij(svc)) {
+        if (Date.now() - s.klaar > timeout && !(await ergensTerughalen(svc) && Date.now() - s.klaar < 6 * timeout)) {
+          setSetting(svc, "update_failed", { version: p.version, node: s.vorige, error: "niet alle servers doen weer mee", at: Date.now() });
+          return { fail: "niet alle servers deden na het bijwerken weer mee; de rest blijft op de huidige versie" };
+        }
+        return s.bij ? { state: { ...s, bij: null } } : undefined;
+      }
+      if (!s.bij) return { state: { ...s, bij: Date.now() } };
+      if (Date.now() - s.bij < STABIEL_MS()) return;
+      return { state: { ...s, klaar: null, bij: null } };
+    }
     const queue: string[] = [...s.queue];
     while (queue.length) {
       const n = node(queue[0]);
@@ -397,9 +428,11 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
       infos[n.id] = { ...info, at: Date.now() };
       setSetting(svc, "node_info", infos);
       svc.event("update", `${n.id} draait nu versie ${p.version}`);
-      return { state: { ...s, step: "next", queue: s.queue.slice(1), saved: s.saved || (s.saving && !!res?.saved), current: null } };
+      return { state: { ...s, step: "next", queue: s.queue.slice(1), saved: s.saved || (s.saving && !!res?.saved), current: null, klaar: Date.now(), bij: null, vorige: n.id } };
     }
     if (Date.now() - s.started > timeout) {
+      // Hij draait de nieuwe versie al, maar haalt zijn gegevens nog terug: dat mag langer duren.
+      if (Date.now() - s.started < 6 * timeout && await vraagStand(n) === "terughalen") return;
       setSetting(svc, "update_failed", { version: p.version, node: n.id, error: "duurde te lang", at: Date.now() });
       return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
     }

@@ -33,5 +33,7 @@
  "vervangen van {0} mislukt": "replacing {0} failed",
  "Je hoofdcloud neemt de leiding weer over": "Your main cloud takes over again",
  "geen image uit een registry ingesteld": "no image from a registry set",
- "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog": "Your main cloud could not take over again after the update; the standby is still doing the work"
+ "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog": "Your main cloud could not take over again after the update; the standby is still doing the work",
+ "niet alle servers doen weer mee": "not all servers are taking part again",
+ "niet alle servers deden na het bijwerken weer mee; de rest blijft op de huidige versie": "not all servers took part again after the update; the others stay on the current version"
 }
