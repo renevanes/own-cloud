@@ -42,10 +42,6 @@
  "Je cloud probeert het vanzelf opnieuw": "Your cloud will try again by itself",
  "Mail die niet aankwam": "Mail that did not arrive",
  "In de laatste week": "In the last week",
- "Gegevens van Google ophalen": "Getting data from Google",
- "Overstappen staat stil": "The switch has stalled",
- "Kijk bij Overstappen van Google": "See Switch from Google",
- "Er loopt nu niets en er bleef niets liggen.": "Nothing is running now and nothing got stuck.",
  "Dit is de server die nu het werk doet. De andere zie je bij <a>Waar draait je cloud</a>.": "This is the server doing the work now. You can see the others at <a>Where your cloud runs</a>.",
  ", en was {0} keer weg": ", and was away {0} times",
  "Nog geen onderbrekingen gezien.": "No interruptions seen yet.",
@@ -90,5 +86,6 @@
  "van {0}": "of {0}",
  "{0} vrij": "{0} free",
  "{0} van {1}": "{0} of {1}",
- "Limieten en spamcontrole": "Limits and spam check"
+ "Limieten en spamcontrole": "Limits and spam check",
+ "Bekijk wat er loopt, en zet het stil of laat het meteen doen": "See what's running, and pause it or do it right away"
 }

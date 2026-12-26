@@ -8,7 +8,6 @@ import { watErIs } from "./gezondheid.js";
 
 const PER_PAGINA = 6;
 const REDEN = { storing: "Storing", bijwerken: "Bijwerken naar een nieuwe versie", herstart: "Zelf opnieuw gestart", slapen: "Je cloud sliep" };
-const TAAK = { spawn: "Nieuwe server", remove: "Server weghalen", move: "Server verhuizen", sleep: "Gaan slapen", drill: "Back-uptest", snapshot: "Back-up", update: "Bijwerken" };
 const MATEN = { cpu: "Processor", mem: "Werkgeheugen", schijf: "Schijf", n: "Verzoeken" };
 const getal = (n) => Number(n).toLocaleString("nl-NL", { maximumFractionDigits: 2 });
 const duur = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)), u = Math.floor(m / 60); return m < 60 ? `${m} ${m === 1 ? "minuut" : "minuten"}` : u < 48 ? `${u} uur${m % 60 ? ` en ${m % 60} min` : ""}` : `${Math.round(u / 24)} dagen`; };
@@ -82,15 +81,8 @@ export function createBewaking({ api, esc, section, houdBij }) {
       ${b.herstart ? li("Opnieuw starten", "Helpt als je cloud traag is of vastloopt. Hij is dan ongeveer een minuut weg.", knop("herstart", "Herstarten")) : ""}</ul>
       ${b.cluster ? "" : `<p class="muted">Deze cloud draait op één losse server. Back-ups en bijwerken regel je daar zelf.</p>`}`;
   }
-  function werk() {
-    const w = b.werk, r = [];
-    for (const o of w.opdrachten) r.push(li(esc(TAAK[o.type] ?? o.type), esc(o.status === "failed" ? `Niet gelukt, ${kort(o.updated)}` : "Bezig")));
-    if (w.mail) r.push(li("Mail die nog weg moet", "Je cloud probeert het vanzelf opnieuw", `<b>${w.mail}</b>`));
-    if (w.mailFout) r.push(li("Mail die niet aankwam", "In de laatste week", `<b>${w.mailFout}</b>`));
-    if (w.overstappen) r.push(li("Gegevens van Google ophalen", "Bezig"));
-    if (w.overstappenFout) r.push(li("Overstappen staat stil", "Kijk bij Overstappen van Google"));
-    return r.length ? `<ul class="feature-list">${r.join("")}</ul>` : `<p class="muted">Er loopt nu niets en er bleef niets liggen.</p>`;
-  }
+  /** Wat er loopt en hoe je dat stilzet staat op een eigen scherm (achtergrond.js); hier alleen of er iets is. */
+  const werk = () => `<ul class="feature-list bewaak-links"><li><a href="#instellingen/achtergrond">Bekijk wat er loopt, en zet het stil of laat het meteen doen</a></li></ul>`;
 
   function teken(melding = "", fout = false) {
     const n = b.nu, h = b.bereikbaar, fouten = b.punten.reduce((a, p) => a + p.f, 0), verzoeken = b.punten.reduce((a, p) => a + p.n, 0), ms = verzoeken ? b.punten.reduce((a, p) => a + p.ms * p.n, 0) / verzoeken : 0;

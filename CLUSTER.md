@@ -125,6 +125,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   Hulpprogramma's starten via `src/hulp.ts` met lage voorrang; loopt er een uit de hand, dan stopt dat en niet de cloud.
 - **Rem na een crash**: stopte de cloud onverwacht tijdens een zware actie, dan wacht die 5 minuten, daarna 30 minuten, 2 uur en 6 uur, met een melding.
   Ook de server die het overneemt houdt zich daaraan.
+- **Zien en stilzetten** (`src/achtergrond.ts`, scherm Op de achtergrond): de eigenaar ziet per taak hoeveel er ligt en waarom hij wacht, en kan hem een uur, tot
+  morgen of langer stilzetten, of meteen laten doen. Dat staat in de instellingen en geldt dus ook na een wissel van server. Back-ups zijn niet stil te zetten.
 - **Doorsturen**: Caddy op elke dataserver kijkt of zijn eigen app klaar is (`/healthz?klaar=1`) en stuurt bezoekers anders door naar de andere
   dataserver (één keer, met `X-Eigen-Door`). Is er geen, dan komt er een wachtpagina met status 503. Zo maakt het niet uit welk IP-adres uit de DNS je krijgt.
 - **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.

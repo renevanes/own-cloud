@@ -110,6 +110,13 @@ async function lees(pad: string | null, naam: string, max: number): Promise<stri
   }
 }
 
+/** Hoeveel bestanden en bijlagen nog gelezen moeten worden, voor het scherm Op de achtergrond. */
+export function documentenTeLezen(): number {
+  const tel = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number;
+  return (runtime.featureMissing(SCAN_FEATURE) ? 0 : tel(`SELECT COUNT(*) FROM files f WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM file_text t WHERE t.file_id = f.id) AND (${EIND})`, ...EINDEN))
+    // Bijlagen in de prullenbak slaat het lezen over. Alleen van wat nog mist zoeken we het bericht op.
+    + (runtime.featureMissing(BIJLAGE_FEATURE) ? 0 : tel("SELECT COUNT(*) FROM attachments a CROSS JOIN messages m ON m.id = a.message_id WHERE NOT EXISTS (SELECT 1 FROM bijlage_tekst t WHERE t.id = a.id) AND m.folder NOT IN ('trash','spam')"));
+}
 const uitgesteld = new Map<string, number>();
 /** Geeft hoeveel documenten er nu gelezen zijn. `budget`: daarna mag de rest van de cloud weer. */
 export async function drainDocumenten(budget = 3000): Promise<number> {
