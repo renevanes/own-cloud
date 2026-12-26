@@ -25,6 +25,7 @@ import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde, eisPlaatsVoorBackup } from "./schijfwacht.js";
+import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -485,6 +486,7 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("terug", 5_000)) await terugRonde(this);
+    if (this.due("extraserver", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await ruimExtraOp(this);
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });

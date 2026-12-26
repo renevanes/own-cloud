@@ -1,0 +1,7 @@
+{
+ "Er was deze week al een update met een extra server; deze gaat op je eigen servers": "There was already an update with an extra server this week; this one runs on your own servers",
+ "Er is geen andere cloud waar een extra server kan komen; de update gaat op je eigen servers": "There is no other cloud where an extra server can go; the update runs on your own servers",
+ "Bij deze cloud kan geen extra server komen; de update gaat op je eigen servers": "An extra server is not possible at this cloud; the update runs on your own servers",
+ "Eerst komt er een tijdelijke extra server in {0}, met de nieuwe versie": "First a temporary extra server is added in {0}, with the new version",
+ "De tijdelijke server in {0} gaat weer weg": "The temporary server in {0} is being removed"
+}

@@ -30,7 +30,7 @@ function nep(zelf: string) {
   const zet = (k: string, v: unknown) => db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(k, typeof v === "string" ? v : JSON.stringify(v));
   db.exec("DELETE FROM cluster_jobs; DELETE FROM nodes; DELETE FROM settings WHERE key IN ('update_plan','update_failed','update_proef','node_info','versies_gedraaid','release_latest')");
   for (const [id, provider] of [["ams", "scaleway"], ["fra", "upcloud"]]) db.prepare("INSERT INTO nodes (id, kind, provider, status, cluster_url, created, updated) VALUES (?, 'data', ?, 'ready', 'http://127.0.0.1:1', 1, 1)").run(id, provider);
-  const svc: any = { db, cfg: {}, stores: [], keys: {}, self: { id: zelf }, getSetting: (k: string) => db.prepare("SELECT value FROM settings WHERE key = ?").pluck().get(k), setSettingRaw: zet, policy: () => ({ minDataNodes: 2 }),
+  const svc: any = { db, cfg: { providers: {} }, stores: [], keys: {}, self: { id: zelf }, getSetting: (k: string) => db.prepare("SELECT value FROM settings WHERE key = ?").pluck().get(k), setSettingRaw: zet, policy: () => ({ minDataNodes: 2, placement: [] }),
     nodes: (w = "1") => db.prepare(`SELECT * FROM nodes WHERE ${w}`).all(), event: (_: string, m: string) => { gebeurd.push(m); },
     raft: { isLeader: () => true, peers: new Map(["ams", "fra"].map((id) => [id, { get lastContact() { return Date.now(); }, ackSeq: 1e9 }])), transferTo: async (id: string) => { naar.push(id); return true; } } };
   const taak = (state: object, params: object) => db.prepare("INSERT OR REPLACE INTO cluster_jobs (id, type, params, state, status, created, updated) VALUES ('u1', 'update', ?, ?, 'running', ?, 1)").run(JSON.stringify(params), JSON.stringify(state), Date.now() - 30 * MIN);

@@ -67,5 +67,6 @@
  "Het proefdraaien van versie {0} op {1} is gestopt: {2}. Je cloud blijft op versie {3}": "The trial run of version {0} on {1} was stopped: {2}. Your cloud stays on version {3}",
  "Versie {0} is niet doorgegaan": "Version {0} did not go ahead",
  "De reserve hield het met de nieuwe versie niet vol. Je hoofdserver heeft het overgenomen en draait gewoon door op de vorige versie. Je hoeft niets te doen.": "The standby did not hold up with the new version. Your main server has taken over and keeps running on the previous version. You don't need to do anything.",
- "proefdraaien gestopt: {0}": "trial run stopped: {0}"
+ "proefdraaien gestopt: {0}": "trial run stopped: {0}",
+ "De extra server kwam niet goed op; de update gaat verder op je eigen servers": "The extra server did not start properly; the update continues on your own servers"
 }

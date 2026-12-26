@@ -31,30 +31,43 @@ function maak({ api, esc }) {
   const opties = (o, nu) => Object.entries(o).map(([k, naam]) => `<option value="${k}" ${k === String(nu) ? "selected" : ""}>${naam}</option>`).join("");
   const uren = (van, tot, nu) => Array.from({ length: tot - van + 1 }, (_, i) => van + i).map((h) => `<option value="${h}" ${h === nu ? "selected" : ""}>${h}:00</option>`).join("");
 
+  const zegtVangnet = (k) => [k.extra === "zelfde" ? "een extra server in hetzelfde datacenter" : k.extra === "ander" ? "een extra server bij een andere cloud" : "je eigen servers", k.proef ? `${PROEF[k.proef]} proefdraaien` : "niet proefdraaien"].join(", ");
+  /** Waar de extra server kan komen, met wat het ongeveer kost. Wat hier niet kan, is niet te kiezen. */
+  function extraOpties(u) {
+    const x = u.extra ?? {}, kost = x.kost ? `, ongeveer ${Math.max(1, Math.ceil(x.kost * 100))} cent per keer` : "";
+    const regel = (k, naam, plek) => `<option value="${k}" ${u.plan.extra === k ? "selected" : ""} ${k && !plek ? "disabled" : ""}>${naam}${plek ? ` (${esc(plek)}${kost})` : k ? " (kan nu niet)" : ""}</option>`;
+    return regel("", "Geen, op je eigen servers") + regel("zelfde", "In hetzelfde datacenter", x.zelfde) + regel("ander", "Bij een andere cloud", x.ander);
+  }
+
   async function open(klaar = () => {}) {
     let u;
     try { u = (await api("/api/cluster/status")).update; } catch (e) { return melding(e.message); }
     if (!u?.plan) return melding("Dit kan zodra je cloud de nieuwste versie draait.");
     const p = u.plan, nu = Date.now(), altijd = u.window[1] - u.window[0] >= 24, pauze = p.pauze > nu, keer = p.keer > nu;
+    const past = u.past && (u.past.proef !== p.proef || u.past.extra !== p.extra) && (!u.past.extra || u.extra?.[u.past.extra]);
     dialog.innerHTML = `<form><h3>Wanneer bijwerken</h3>
       <label>Wanneer<select name="hoe"><option value="meteen">Meteen, dag en nacht</option><option value="tijd" ${altijd && p.dagen.length === 7 ? "" : "selected"}>Op vaste dagen en tijden</option></select></label>
       <div data-tijd><div class="dagkeuze" role="group" aria-label="Dagen">${DAGEN.map((d, i) => `<label title="${VOLUIT[i]}"><input type="checkbox" name="dag" value="${i + 1}" aria-label="${VOLUIT[i]}" ${p.dagen.includes(i + 1) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div>
         <div class="tijdkeuze"><label>Van<select name="van">${uren(0, 23, altijd ? 3 : u.window[0])}</select></label><label>Tot<select name="tot">${uren(1, 24, altijd ? 5 : u.window[1] || 24)}</select></label></div></div>
       <label>Eerst even aankijken<select name="wacht">${opties(WACHT, p.wacht)}</select></label>
-      ${p.proef === undefined ? "" : `<label>Reserve eerst proefdraaien<select name="proef">${opties(PROEF, p.proef)}</select><small class="muted">De reserve krijgt een nieuwe versie altijd als eerste en neemt het dan over. Zo lang wacht je hoofdserver daarna nog als vangnet.</small></label>`}
+      ${p.proef === undefined ? "" : `<details class="fold" data-vangnet><summary>Vangnet</summary>
+        ${past ? `<p class="muted">Bij je profiel past: ${zegtVangnet(u.past)}. <button type="button" class="ghost" data-past>Neem over</button></p>` : ""}
+        <label>Extra server tijdens het bijwerken<select name="extra">${extraOpties(u)}</select><small class="muted">Die krijgt de nieuwe versie, neemt het over en verdwijnt daarna weer. Hooguit één keer per week; andere updates gaan op je eigen servers.</small></label>
+        <label>Eerst proefdraaien<select name="proef">${opties(PROEF, p.proef)}</select><small class="muted">De reserve of extra server leidt dan eerst een tijd met de nieuwe versie. Je hoofdserver wacht zo lang als vangnet.</small></label></details>`}
       <label>Pauze<select name="pauze">${pauze ? `<option value="blijft" selected>Tot ${esc(moment(p.pauze))}</option>` : ""}${opties(PAUZE, pauze ? "" : 0)}</select></label>
       <label class="check"><input type="checkbox" name="dringend" ${p.dringend ? "checked" : ""}><span>Dringende herstelversies meteen<small class="muted" style="display:block">Als er een lek of ernstige fout in jouw versie zit.</small></span></label>
       ${u.available ? `<details class="fold" ${keer ? "open" : ""}><summary>Versie ${esc(u.available)} op een eigen moment</summary><label>Datum en tijd<input type="datetime-local" name="keer" min="${lokaal(nu)}" max="${lokaal(nu + 30 * DAG)}" value="${keer ? lokaal(p.keer) : ""}"></label><p class="muted">Dit gaat één keer voor je andere keuzes. Laat leeg om het niet te gebruiken.</p></details>` : ""}
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
     const form = dialog.querySelector("form"), f = form.elements, bij = () => { form.querySelector("[data-tijd]").hidden = f.hoe.value !== "tijd"; form.querySelector(".error").textContent = ""; };
     form.onchange = bij; bij();
+    form.querySelector("[data-past]")?.addEventListener("click", (e) => { f.proef.value = String(u.past.proef); f.extra.value = u.past.extra; e.target.closest("p").remove(); });
     form.onsubmit = async (e) => {
       e.preventDefault();
       const fout = form.querySelector(".error"), knop = form.querySelector("button.primary"), tijd = f.hoe.value === "tijd"; fout.textContent = "";
       const dagen = tijd ? [...form.querySelectorAll("[name=dag]:checked")].map((x) => Number(x.value)) : [1, 2, 3, 4, 5, 6, 7];
       if (!dagen.length) { fout.textContent = "Kies minstens één dag."; return; }
       if (tijd && f.van.value === f.tot.value) { fout.textContent = "Kies twee verschillende tijden."; return; }
-      const plan = { dagen, wacht: Number(f.wacht.value), dringend: f.dringend.checked, ...(f.proef ? { proef: Number(f.proef.value) } : {}) };
+      const plan = { dagen, wacht: Number(f.wacht.value), dringend: f.dringend.checked, ...(f.proef ? { proef: Number(f.proef.value), extra: f.extra.value } : {}) };
       if (f.pauze.value !== "blijft") plan.pauze = Number(f.pauze.value) ? Date.now() + Number(f.pauze.value) * DAG : 0;
       // Alleen meesturen wat veranderde: een moment dat net voorbij is, zou anders het opslaan tegenhouden.
       const was = keer ? lokaal(p.keer) : ""; if (f.keer && f.keer.value !== was) plan.keer = f.keer.value ? new Date(f.keer.value).getTime() : 0;

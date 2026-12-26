@@ -4,7 +4,8 @@
  *  - hoe lang een versie eerst uit moet zijn ("eerst even aankijken");
  *  - een pauze tot een datum, die vanzelf afloopt;
  *  - voor de versie die klaarstaat één keer een eigen moment: dat gaat voor de rest;
- *  - hoe lang de bijgewerkte reserve proefdraait als hoofdserver voordat de oude hoofdserver aan de beurt is (proef.ts).
+ *  - hoe lang de bijgewerkte reserve proefdraait als hoofdserver voordat de oude hoofdserver aan de beurt is (proef.ts);
+ *  - of er tijdens het bijwerken een tijdelijke extra server bij komt (extraserver.ts).
  * Een dringende herstelversie wacht nergens op, tenzij de eigenaar dat uitzette: "dringendTot" en "tegenhouden" in rustig.json zeggen welke
  * versies zo snel mogelijk weg moeten. "Nu bijwerken" kan altijd. Tijden zijn in Nederlandse tijd.
  *
@@ -13,12 +14,19 @@
 import { compareVersions } from "../version.js";
 import { inWindow, type Release } from "./updates.js";
 import { magVersie } from "./vorige.js";
+import { EXTRA_KEUZES, type ExtraKeuze } from "./extraserver.js";
 
 const DAG = 86400_000, UUR = 3600_000;
 /** 1 = maandag … 7 = zondag. */
-export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean; proef: number }
+export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean; proef: number; extra: ExtraKeuze }
 export const WACHTEN = [0, 1, 3, 7, 14], /** In minuten. */ PROEVEN = [0, 10, 60, 1440], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
-export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0 };
+export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0, extra: "" };
+
+/** Wat bij een profiel past (afweging.ts): hoe zwaarder uitval telt, hoe meer vangnet. Een voorstel; iets wat geld kost gaat nooit vanzelf aan. */
+export const PAST_BIJ: Record<string, { proef: number; extra: ExtraKeuze }> = {
+  goedkoopst: { proef: 0, extra: "" }, zuinig: { proef: 0, extra: "" }, voordelig: { proef: 10, extra: "" }, gewoon: { proef: 10, extra: "" },
+  snel: { proef: 10, extra: "" }, ruim: { proef: 10, extra: "" }, veilig: { proef: 60, extra: "zelfde" }, altijd: { proef: 60, extra: "ander" },
+};
 
 type Bron = { getSetting(k: string): string | undefined };
 function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(s) as T : null; } catch { return null; } }
@@ -26,7 +34,7 @@ function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(
 export function plan(b: Bron): Plan {
   const p = json<Partial<Plan>>(b.getSetting("update_plan")) ?? {}, dagen = Array.isArray(p.dagen) ? LEEG.dagen.filter((d) => p.dagen!.includes(d)) : [];
   const getal = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false, proef: PROEVEN.includes(p.proef!) ? p.proef! : 0 };
+  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false, proef: PROEVEN.includes(p.proef!) ? p.proef! : 0, extra: EXTRA_KEUZES.includes(p.extra!) ? p.extra! : "" };
 }
 /** Controleert een wijziging. Geeft het nieuwe plan, of een zin die zegt wat er niet klopt. */
 export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = Date.now()): Plan | string {
@@ -40,6 +48,7 @@ export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = 
   if (w.keer !== undefined) { if (!moment(w.keer, KEER_MAX)) return "Kies een moment binnen dertig dagen"; p.keer = w.keer as number; }
   if (w.dringend !== undefined) { if (typeof w.dringend !== "boolean") return "Kies aan of uit"; p.dringend = w.dringend; }
   if (w.proef !== undefined) { if (!PROEVEN.includes(w.proef as number)) return "Kies hoe lang de reserve proefdraait"; p.proef = w.proef as number; }
+  if (w.extra !== undefined) { if (!EXTRA_KEUZES.includes(w.extra as ExtraKeuze)) return "Kies waar je cloud zich bijwerkt"; p.extra = w.extra as ExtraKeuze; }
   return p;
 }
 

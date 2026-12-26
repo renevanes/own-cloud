@@ -25,9 +25,10 @@ import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
 import { lastSeq } from "./changelog.js";
-import { isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
+import { PAST_BIJ, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
+import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
 import { rpc } from "./transport.js";
 import { erbij, gedraaid, keuzes, magVersie, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
@@ -516,7 +517,8 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
   setSetting(svc, "update_failed", { version: p.version, node: proef.naar, error: waarom, proef: true, at: Date.now() });
   svc.event("update", `Het proefdraaien van versie ${p.version} op ${proef.naar} is gestopt: ${waarom}. Je cloud blijft op versie ${VERSION()}`, zelf ? "info" : "warn");
   const oud = gedraaid(svc).find((g) => g.version === VERSION()), { createJob } = await import("./jobs.js");
-  if (oud?.image) createJob(svc, "update", { version: oud.version, image: oud.image, caddyImage: oud.caddyImage ?? null, terug: true, volgt: true, naProef: true });
+  // Met een extra server draaien de eigen servers de nieuwe versie nog niet; die ene gaat gewoon weg.
+  if (oud?.image && !s.extra?.id) createJob(svc, "update", { version: oud.version, image: oud.image, caddyImage: oud.caddyImage ?? null, terug: true, volgt: true, naProef: true });
   if (!zelf) {
     const { meld } = await import("../meldingen/index.js"), { OWNER_ID } = await import("../users.js");
     meld(OWNER_ID, "cloud.server", { titel: `Versie ${p.version} is niet doorgegaan`, link: "bewaking", sleutel: `proef:${p.version}`, tekst: "De reserve hield het met de nieuwe versie niet vol. Je hoofdserver heeft het overgenomen en draait gewoon door op de vorige versie. Je hoeft niets te doen." });
@@ -573,7 +575,23 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
         tekst: p.terug ? "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist."
           : "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist." });
     }
-    return { state: { step: "next", queue: plan(svc, stil), stil, done: [] } };
+    const extra = p.terug || !mee.gezond || haast(svc) ? null : await vraagExtra(svc, tijden(svc).extra, job?.id ?? "");
+    return { state: { step: extra ? "extra" : "next", queue: plan(svc, stil), stil, done: [], ...(extra ? { extra } : {}) } };
+  }
+
+  if (s.step === "extra") {
+    const extra = s.extra as Extra, n = gemaakt(svc, extra);
+    if (n === "bezig") return;
+    const info = n === "mislukt" ? null : await fetchNodeInfo(svc, n).catch(() => null);
+    if (n !== "mislukt" && info && (info.version === p.version || info.updater) && await bereikbaar(svc, n)) {
+      setSetting(svc, "node_info", { ...nodeInfos(svc), [n.id]: { ...info, at: Date.now() } });
+      // De hoofdserver eerst: de extra server neemt het over terwijl alle eigen servers nog op de vorige versie klaarstaan. Begon de
+      // extra server toch met een andere versie (een kopie uit de eigen opslag), dan werkt hij zichzelf eerst bij.
+      return { state: { ...s, step: "next", queue: [n.id, extra.van, ...s.queue.filter((x: string) => x !== extra.van)], extra: { ...extra, id: n.id }, klaar: Date.now(), bij: null, vorige: n.id } };
+    }
+    if (n !== "mislukt" && Date.now() - extra.sinds < 2 * timeout) return; // het certificaat komt vaak een paar minuten later
+    svc.event("update", "De extra server kwam niet goed op; de update gaat verder op je eigen servers", "warn");
+    return { state: { ...s, step: "next", extra: undefined } };
   }
 
   if (s.step === "backup") {
@@ -611,7 +629,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     }
     if (!queue.length) {
       // Bijwerken geeft de leiding door; daarna gaat hij terug naar de server die je als hoofdcloud koos. Lukt dat niet, dan is dat geen fout.
-      const thuis = vasteHoofd(svc), keer = Number(s.terug ?? 0);
+      const thuis = vasteHoofd(svc) ?? (s.extra?.id === svc.self.id ? node(s.extra.van) : undefined), keer = Number(s.terug ?? 0);
       if (thuis && thuis.id !== svc.self.id && keer < 3) {
         svc.event("update", "Je hoofdcloud neemt de leiding weer over");
         bewaarStand(svc, { ...s, queue, terug: keer + 1 });
@@ -729,6 +747,9 @@ export function updateSummary(svc: ClusterService) {
     mode: updateMode(svc),
     window: updateWindow(svc),
     plan: tijden(svc),
+    past: PAST_BIJ[j<{ profiel?: string }>(svc.getSetting("plaats_voorkeur"))?.profiel ?? ""] ?? null,
+    extra: (() => { const hoofd = vasteHoofd(svc) ?? svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id), plek = (k: "zelfde" | "ander") => { const x = plekVoor(svc, k, hoofd); return x ? place(x) : null; };
+      return { zelfde: plek("zelfde"), ander: plek("ander"), kost: kostPerKeer(svc) }; })(),
     komt: (() => { const k = job ? null : vanzelfKomt(svc); return k && (updateMode(svc) === "auto" || tijden(svc).keer) ? { version: k.rel.version, om: k.om, dringend: k.dringend } : null; })(),
     checkError: svc.getSetting("release_error") || null,
     failed: j<{ version: string; node: string; error: string; at: number; terug?: boolean; backup?: boolean; proef?: boolean }>(svc.getSetting("update_failed")),
