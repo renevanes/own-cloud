@@ -73,7 +73,7 @@ const features = createFeatures({ api, esc, datum: fmtDate, me: () => me, opener
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos) fillAlbums(await api("/api/albums"));
 }, openAlbum: (id) => showAlbum(id), photosChanged: () => verversFotos(), ververs: { mail: verversMail, agenda: verversAgenda, fotos: verversFotos }, tasksChanged: () => { if (loaded.agenda) loadCalendar().catch(() => {}); return features.vandaag.refresh(); },
-  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd() }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop,
+  agenda: { open: afspraakHier, nieuw: nieuweAfspraak, gewijzigd: () => afspraakGewijzigd(), stand: () => cal }, lijst: { items: () => mail.items, draw: () => drawMessages(), changed: () => mailGewijzigd(true), shut: () => sluitBericht() }, melding, naarScherm: (hash) => switchTab(hash), post: { open: zoekMail, vegen: veegMail, rondje: (m) => avatar(m.from_name || m.from_addr) }, metTerugknop,
   gezond: () => healthData, logUit: () => $("#logout").click(), klapTelefoon: (deel) => { phoneFold.open = deel; } });
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud

@@ -39,3 +39,14 @@
 #contactGroepen[hidden], .contacts.bewerken > #contactGroepen { display: none; }
 #contactGroepen [aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 @media (min-width: 901px) { .contacts.bewerken > #contactGroepen:not([hidden]) { display: flex; } }
+/* Foto bij een contact. */
+.ava:has(> img) { position: relative; overflow: hidden; }
+.ava > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.contact-foto button { white-space: nowrap; }
+.contact-foto { display: flex; align-items: center; gap: 10px; }
+.contact-foto [data-foto-weg] { color: var(--muted); }
+.contact-foto .ava { width: 64px; height: 64px; font-size: 24px; }
+#contactList [data-edit] { display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; }
+#contactList [data-edit] .ava { grid-row: 1 / span 2; }
+#contactList [data-edit] > :is(b, small) { grid-column: 2; }
+#contactList [data-edit] > b:has(+ small:empty) { grid-row: 1 / span 2; }

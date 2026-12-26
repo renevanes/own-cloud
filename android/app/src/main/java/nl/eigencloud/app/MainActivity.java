@@ -153,7 +153,7 @@ public final class MainActivity extends Scherm {
 
             @Override public void onPageFinished(WebView v, String url) {
                 getSystemService(PrintManager.class).print(titel, v.createPrintDocumentAdapter(titel),
-                        new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                        new PrintAttributes.Builder().setMediaSize(html.contains("size:A4 landscape") ? PrintAttributes.MediaSize.ISO_A4.asLandscape() : PrintAttributes.MediaSize.ISO_A4).build());
             }
         });
         vel.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);

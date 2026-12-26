@@ -101,6 +101,7 @@ import { nabestaandenRonde, nabestaandenRoutes } from "./nabestaanden/index.js";
 import { nabestaandenPaginas } from "./nabestaanden/paginas.js";
 import { adresboekRoutes } from "./contacten/boeken.js";
 import { dubbelRoutes } from "./contacten/dubbel.js";
+import { contactFotoRoutes } from "./contacten/foto.js";
 import { exportRoutes } from "./export.js";
 import { photoToolRoutes, drainMedia } from "./photos/tools.js";
 import { faceRoutes, drainFaces } from "./photos/faces/index.js";
@@ -317,7 +318,7 @@ export async function buildApp() {
   await app.register(async (s) => sharingRoutes(s));
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
-  await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s));
+  await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s));
   await app.register(davRoutes);
   await app.register(async (s) => exportRoutes(s));
   await app.register(async (s) => photoToolRoutes(s));
