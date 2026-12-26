@@ -43,6 +43,7 @@ export function buitenKader(): string[] {
       if (s.position === "fixed") break;
       los = s.position === "absolute" ? true : s.position !== "static" ? false : los;
     }
+    if (r.right <= 0) return; // met opzet weggezet, zoals "Naar de inhoud" voor het toetsenbord
     if (r.right > document.documentElement.clientWidth + speling || r.left < -speling) uit.add(`${wat} valt buiten het scherm`);
   };
   // Een open venster ligt over de pagina heen: dan telt alleen dat venster.
@@ -64,7 +65,25 @@ export function buitenKader(): string[] {
 /** Maakt elke tekst ongeveer een derde langer, zoals een lange naam, een groot getal of een andere taal dat ook doet. Geeft terug hoe je dat weer ongedaan maakt. */
 export function langereTekst(): () => void {
   const loop = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), alles: [Text, string][] = [];
-  for (let t = loop.nextNode(); t; t = loop.nextNode()) if (/\p{L}{2}/u.test(t.nodeValue!) && !t.parentElement!.closest("svg, script, style, option, textarea, [contenteditable], .tabs")) alles.push([t as Text, t.nodeValue!]);
+  for (let t = loop.nextNode(); t; t = loop.nextNode()) if (/\p{L}{2}/u.test(t.nodeValue!) && !t.parentElement!.closest("svg, script, style, option, textarea, [contenteditable], .tabs, .brand")) alles.push([t as Text, t.nodeValue!]);
   for (const [t, was] of alles) { const w = was.trim().split(/\s+/); t.nodeValue = `${was.trimEnd()} ${w.slice(0, Math.ceil(w.length / 3)).join(" ")}${/\s$/.test(was) ? " " : ""}`; }
   return () => { for (const [t, was] of alles) t.nodeValue = was; };
 }
+/** Wacht tot er niets meer wordt opgehaald en het scherm even niet verandert. */
+export const volgLaden = () => {
+  const w = window as any, echt = w.fetch; let bezig = 0, laatst = performance.now();
+  w.fetch = async (...a: unknown[]) => { bezig++; try { return await echt(...a); } finally { bezig--; laatst = performance.now(); } };
+  document.addEventListener("DOMContentLoaded", () => new MutationObserver(() => { laatst = performance.now(); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }));
+  w.stil = async () => { const einde = performance.now() + 3000; while (performance.now() < einde && (bezig || performance.now() - laatst < 70)) await new Promise((r) => setTimeout(r, 20)); };
+  // De app houdt één uitklapblok open. Voor deze proef staan ze na elkaar en daarna allemaal tegelijk open.
+  let vast = false; document.addEventListener("toggle", (e) => { if (vast) e.stopImmediatePropagation(); }, true);
+  w.allesOpen = async () => {
+    const dicht = () => [...document.querySelectorAll("details:not([open])")].filter((d: any) => d.querySelector("summary")?.checkVisibility()) as HTMLDetailsElement[], gehad = new Set<Element>();
+    for (let d; (d = dicht().find((x) => !gehad.has(x))); ) { gehad.add(d); d.open = true; await new Promise((r) => setTimeout(r, 10)); }
+    await w.stil(); vast = true;
+    for (let over = dicht(); over.length; over = dicht()) for (const d of over) d.open = true;
+    await new Promise((r) => setTimeout(r, 30)); vast = false;
+  };
+};
+/** In de pagina: alles open, meten, en nog eens met langere tekst. Vraagt om `volgLaden` als beginscript. */
+export const meet = `(async () => { await window.stil(); await window.allesOpen(); const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;

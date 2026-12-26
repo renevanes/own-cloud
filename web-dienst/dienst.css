@@ -217,3 +217,7 @@ details.fold[open] { padding-bottom: 10px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Een lange knoptekst blijft binnen zijn kader. */
 .row > .btn { max-width: 100%; white-space: normal; }
+/* Een lange naam in de bovenbalk wordt korter met puntjes; Uitloggen blijft heel. */
+.bar .brand, .bar #meLink { min-width: 0; }
+#brandName, .bar #meLink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#logoutBtn { flex: none; }

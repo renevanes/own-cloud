@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { buitenKader, langereTekst } from "../helpers/kaders.js";
+import { meet, volgLaden } from "../helpers/kaders.js";
 // Niets valt buiten zijn kader: elk scherm op een smalle telefoon, met elk uitklapblok open, in beide talen en met langere teksten.
 // De schermen komen uit de app zelf, dus een nieuw scherm of onderdeel doet vanzelf mee.
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
@@ -25,22 +25,6 @@ async function vul(page: Page) {
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
 }
-/** Wacht tot er niets meer wordt opgehaald en het scherm even niet verandert. */
-const volgLaden = () => {
-  const w = window as any, echt = w.fetch; let bezig = 0, laatst = performance.now();
-  w.fetch = async (...a: unknown[]) => { bezig++; try { return await echt(...a); } finally { bezig--; laatst = performance.now(); } };
-  document.addEventListener("DOMContentLoaded", () => new MutationObserver(() => { laatst = performance.now(); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }));
-  w.stil = async () => { const einde = performance.now() + 3000; while (performance.now() < einde && (bezig || performance.now() - laatst < 70)) await new Promise((r) => setTimeout(r, 20)); };
-  // De app houdt één uitklapblok open. Voor deze proef staan ze na elkaar en daarna allemaal tegelijk open.
-  let vast = false; document.addEventListener("toggle", (e) => { if (vast) e.stopImmediatePropagation(); }, true);
-  w.allesOpen = async () => {
-    const dicht = () => [...document.querySelectorAll("details:not([open])")].filter((d: any) => d.querySelector("summary")?.checkVisibility()) as HTMLDetailsElement[], gehad = new Set<Element>();
-    for (let d; (d = dicht().find((x) => !gehad.has(x))); ) { gehad.add(d); d.open = true; await new Promise((r) => setTimeout(r, 10)); }
-    await w.stil(); vast = true;
-    for (let over = dicht(); over.length; over = dicht()) for (const d of over) d.open = true;
-    await new Promise((r) => setTimeout(r, 30)); vast = false;
-  };
-};
 
 for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een smalle telefoon (${taal})`, async ({ page, context, request }) => {
   test.setTimeout(120_000);
@@ -56,7 +40,6 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
     ...(await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen).filter((o: any) => o.scherm).map((o: any) => `deel/${o.id}`)]);
   expect(schermen.length).toBeGreaterThan(60); expect(schermen).toContain("nodes");
   const fout: string[] = [], rij = [...new Set(schermen)], gehad = new Set(rij);
-  const meet = `(async () => { await window.stil(); await window.allesOpen(); const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;
   // Een enkel onderdeel gaat naar de pagina van de Kluis; die heeft zijn eigen proeven. Met 204 blijft de browser waar hij is.
   await context.route(/\/kluis\//, (r) => r.fulfill({ status: 204 }));
   // Vier tabbladen naast elkaar.
