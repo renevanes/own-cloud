@@ -37,6 +37,7 @@ import { uitbreidingRoutes } from "./gebruik/uitbreidingen.js";
 import { toegangRoutes } from "./rollen/toegang.js";
 import { meekijkRoutes } from "./meekijken/index.js";
 import { installCloudlog } from "./rollen/logboek.js";
+import { achtergrondRoutes } from "./achtergrond.js";
 import { bewakingRoutes, installBewaking } from "./bewaking.js";
 import { installApiSchemas, ownerOnly } from "./apiContract.js";
 import { installOperations } from "./operations.js";
@@ -301,7 +302,7 @@ export async function buildApp() {
   await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
-  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
+  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => telefoonRoutes(s));

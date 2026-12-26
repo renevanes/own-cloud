@@ -9,7 +9,7 @@ import { requireAuth, uid } from "../auth.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
-import { geremd, zwaar } from "../druk.js";
+import { geremd, pauze, zwaar } from "../druk.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace, vrijeRuimte } from "../work.js";
@@ -185,7 +185,7 @@ export function importRoutes(app: FastifyInstance) {
   app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));
   app.get("/api/import/status", async (req) => {
     const row = db.prepare("SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 1").get(uid(req)) as Job | undefined;
-    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
+    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, stil: ["queued", "running"].includes(row.status) && !!pauze("import"), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
   });
   app.post<{ Params: { id: string } }>("/api/import/jobs/:id/resume", async (req, reply) => {
     const row = job(req.params.id); if (!row || row.user_id !== uid(req)) return reply.code(404).send({ error: "Niet gevonden" });

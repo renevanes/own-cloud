@@ -20,5 +20,6 @@
  "Je cloud stopte weer onverwacht terwijl dit bezig was. Het gaat over twee uur vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly again while this was running. It continues by itself in two hours. The rest of your cloud works as usual.",
  "Je cloud stopte weer onverwacht terwijl dit bezig was. Het gaat over zes uur vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly again while this was running. It continues by itself in six hours. The rest of your cloud works as usual.",
  "Wachten tot er weer genoeg ruimte op de schijf vrij is": "Waiting until there is enough free disk space again",
- "Het bijhouden van Google Drive of OneDrive wacht even": "Keeping up with Google Drive or OneDrive is waiting for a moment"
+ "Het bijhouden van Google Drive of OneDrive wacht even": "Keeping up with Google Drive or OneDrive is waiting for a moment",
+ "Je hebt werk al meer dan drie dagen stilgezet. Laat het verdergaan bij Op de achtergrond.": "You paused work more than three days ago. Resume it under In the background."
 }

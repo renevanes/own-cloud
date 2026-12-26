@@ -201,7 +201,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   /** Loopt een zip langs; is de zip zelf niet te lezen, dan wordt dat genoemd en gaan de andere door. */
   const langs = async (f: Bron, doe: Parameters<typeof elk>[1]) => {
     if (kapot.has(f)) return;
-    try { await elk(f, async (entry, zip) => { await adem(); if (cancelled()) throw new Error("IMPORT_CANCELLED"); if (!entry.fileName.endsWith("/")) await doe(entry, zip); }); }
+    try { await elk(f, async (entry, zip) => { await adem(cancelled); if (cancelled()) throw new Error("IMPORT_CANCELLED"); if (!entry.fileName.endsWith("/")) await doe(entry, zip); }); }
     catch (e) { if (stoptImport(e) || /uploadblok|IMPORT|uitpakt|pakt veel/.test((e as Error).message)) throw e; kapot.add(f); mislukt(`${f.name}: beschadigd of niet compleet. Download dit bestand opnieuw en zet het er nog eens in.`); }
   };
 

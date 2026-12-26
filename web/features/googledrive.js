@@ -40,6 +40,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     return [soorten, k.vanaf && `Sinds ${new Date(`${k.vanaf}T12:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}`, k.max && (GROOTTES.find(([n]) => n === k.max)?.[1] ?? `Tot ${bytes(k.max)}`)].filter(Boolean).join(" · ");
   }
   function stand(b) {
+    if (b.stil && (b.aan || b.lezen)) return "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.";
     if (b.lezen) return b.gelezen ? `${D.kijken} ${`Al ${bestanden(b.gelezen)} gezien.`}` : D.kijken;
     if (!b.aan && !b.binnen) return b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
     if (!b.aan) return `Staat stil. ${bestanden(b.binnen)} binnen.`;

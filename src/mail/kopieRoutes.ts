@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { gaVerder } from "../druk.js";
 import { requireOwner } from "../auth.js";
 import { setSetting } from "../db.js";
 import { AANBIEDERS, aanbieder } from "./aanbieders.js";
@@ -92,6 +93,7 @@ export function kopieRoutes(app: FastifyInstance) {
 
   app.post<{ Params: { id: string }; Querystring: { wait?: string } }>("/api/mail-kopie/:id/nu", async (req) => {
     if (!need(req.params.id).on) throw bad("Het kopiëren staat uit");
+    gaVerder(["mailkopie"]); // wie hier zelf om vraagt, wil niet dat het stil blijft staan
     const p = kickKopie([req.params.id]);
     if (req.query.wait) await p;
     return overview();
