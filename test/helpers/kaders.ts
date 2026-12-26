@@ -1,3 +1,4 @@
+import { expect, type Page } from "@playwright/test";
 /**
  * Zoekt tekst, knoppen en plaatjes die buiten hun kader vallen: over de rand van een kaart, knop of venster, afgeknipt zonder puntjes,
  * of buiten het scherm. Draait in de pagina (page.evaluate(buitenKader)) en gebruikt daarom niets van buiten de functie.
@@ -85,5 +86,17 @@ export const volgLaden = () => {
     await new Promise((r) => setTimeout(r, 30)); vast = false;
   };
 };
+/** Zet lopende animaties op hun eind: een venster dat nog invloeit is doorzichtig en telt anders niet mee. */
+const klaarMetBewegen = `for (const a of document.getAnimations()) try { a.finish(); } catch { /* draait eindeloos */ }`;
 /** In de pagina: alles open, meten, en nog eens met langere tekst. Vraagt om `volgLaden` als beginscript. */
-export const meet = `(async () => { await window.stil(); await window.allesOpen(); const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;
+export const meet = `(async () => { await window.stil(); await window.allesOpen(); ${klaarMetBewegen} const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;
+/** Opent een venster met deze knoppen, na elkaar gescheiden met ">>", meet het en doet het weer dicht. */
+export async function meetVenster(page: Page, knoppen: string): Promise<string[]> {
+  for (const k of knoppen.split(" >> ")) { await page.evaluate("window.stil()"); await page.locator(k).locator("visible=true").first().evaluate((e) => (e as HTMLElement).click(), null, { timeout: 10_000 }); }
+  await expect(page.locator("dialog:modal").last(), `${knoppen} opent een venster`).toBeVisible({ timeout: 10_000 });
+  const fout = await page.evaluate(meet) as string[];
+  await page.evaluate(() => { for (const d of [...document.querySelectorAll("dialog:modal")].reverse()) (d as HTMLDialogElement).close(); });
+  // Sluiten gaat een stap terug in de geschiedenis; komt die stap later, dan sluit hij het volgende venster.
+  await page.waitForFunction(() => !history.state?.venster); await page.evaluate("window.stil()");
+  return fout.map((x) => `venster ${knoppen}: ${x}`);
+}

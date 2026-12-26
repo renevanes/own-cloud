@@ -1,4 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect as standaard, type Page } from "@playwright/test";
+// Een foto rechtzetten is veel rekenwerk; met drie browsers naast elkaar op GitHub duurt dat soms langer dan de gewone 5 seconden.
+const expect = standaard.configure({ timeout: 15_000 });
 
 const errors: string[] = [];
 let brief: Buffer;
