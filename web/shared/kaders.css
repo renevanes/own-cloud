@@ -1,6 +1,7 @@
 /* Tekst en knoppen blijven binnen hun kader, ook met een lange naam, een groot getal of in een andere taal (test/browser/kaders.spec.ts). */
 .node { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .node .acts { flex-wrap: wrap; }
+.day-list { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 /* Passen de knoppen onder een venster niet naast elkaar, dan gaat er één naar de volgende regel. */
 .dlg .row:not(:has(> :is(h2, h3, label, input:not([hidden]), select))) { flex-wrap: wrap; }
 .dlg .row:has(> .grow) { justify-content: flex-end; }
