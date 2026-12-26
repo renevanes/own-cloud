@@ -4,7 +4,7 @@ import { watErIs } from "./gezondheid.js";
 
 /** Alle plekken waar een scherm of lijst in het menu staat, de vaste plek vooraan. */
 const plekken = new Map(), erbij = (sec, id, r) => { const l = plekken.get(sec) ?? []; plekken.set(sec, r.ook ? [...l, { id, r }] : [{ id, r }, ...l]); };
-for (const [id, m] of Object.entries(MENU)) for (const r of [...m.regels, ...(m.voet ? [m.voet] : [])]) if (r.sec) erbij(r.sec, id, r);
+for (const [id, m] of Object.entries(MENU)) for (const r of [...m.regels, ...(m.voet ? [m.voet] : [])]) if (r.sec || r.naar === "nodes" && !r.plek) erbij(r.sec ?? r.naar, id, r);
 erbij("gezondheid", "mijncloud", {});
 const TANDWIEL = Object.fromEntries(Object.entries(MENU).filter(([, m]) => m.tab).map(([id, m]) => [m.tab, id]));
 
@@ -103,12 +103,16 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const doel = $(waar); if (tab === "agenda") doel.after(a); else if (tab === "mail") doel.querySelector("small").before(a); else doel.append(a);
   }
 
+  /** De lijst waar een scherm in staat, als adres. */
+  const boven = (sec) => { const id = voorMij(sec)?.id ?? "meer"; return MENU[sec]?.tab ?? (id === "meer" ? "instellingen" : `instellingen/${id}`); };
+
   return {
-    teken, bij,
+    teken, bij, boven,
     /** Een scherm dat niet voor jou is (via een oude link of het adres) opent niet. */
     mag: (sec) => !plekken.has(sec) || !!voorMij(sec),
-    /** De plek waar een scherm hoort, als adres. */
-    boven(sec) { const id = voorMij(sec)?.id ?? "meer"; return MENU[sec]?.tab ?? (id === "meer" ? "instellingen" : `instellingen/${id}`); },
+    /** De hele weg erheen, van buiten naar binnen: ["instellingen", "instellingen/mijncloud", "instellingen/mensen"]. */
+    weg(sec) { const uit = [boven(sec)]; while (uit[0].includes("/")) uit.unshift(boven(uit[0].split("/")[1])); return uit; },
+    isLijst: (sec) => !!MENU[sec],
     naam: (sec) => MENU[sec]?.naam ?? $(`#settingsNav a[data-sec="${sec}"]`)?.textContent ?? "",
     tandwiel(tab) { kop.hidden = !TANDWIEL[tab]; if (TANDWIEL[tab]) kop.href = `#instellingen/${TANDWIEL[tab]}`; },
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
