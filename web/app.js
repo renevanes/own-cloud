@@ -45,6 +45,7 @@ async function api(path, opts = {}) {
     headers.set("Idempotency-Key", pendingRequests.get(fingerprint) ?? headers.get("Idempotency-Key") ?? crypto.randomUUID());
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
+  if (method !== "GET") headers.set("X-Omgeving", features.omgevingen.open()?.id ?? 0); // iets nieuws hoort in wat er open staat, ook als het pas later aankomt
   const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body });
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw Object.assign(new Error("Niet ingelogd"), { status: 401 }); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
