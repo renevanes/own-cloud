@@ -6,7 +6,6 @@ export const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-222
 export function fakeScaleway() {
   let n = 0;
   const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], namen: {} as Record<string, string>, maten: {} as Record<string, number>, adresWeigert: false, vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
-  const toon = (s: any) => ({ ...s, public_ips: st.ips.filter((i) => i.server?.id === s.id) });
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => { raw += d; });
@@ -25,14 +24,14 @@ export function fakeScaleway() {
       }
       if (p === "/product-catalog/v2alpha1/public-catalog/products") return uit(200, { products: Object.entries({ "DEV1-L": 42840000, "DEV1-S": 8980000, "PLAY2-PICO": 14280000 }).map(([offer_id, nanos]) => ({ properties: { instance: { offer_id } }, price: { retail_price: { currency_code: "EUR", units: 0, nanos } }, unit_of_measure: { unit: "hour", size: 1 } })) });
       if (p === "/marketplace/v2/local-images") return uit(200, { local_images: [{ id: "img-1" }] });
-      if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => !u.searchParams.has("tags") || s.tags.includes(u.searchParams.get("tags"))).map(toon) });
+      if (p === `${z}/servers` && req.method === "GET") return uit(200, { servers: st.servers.filter((s) => !u.searchParams.has("tags") || s.tags.includes(u.searchParams.get("tags"))) });
       if (p === `${z}/ips`) { const ip = { id: `ip-${++n}`, address: `203.0.113.${n}` }; st.ips.push(ip); return uit(201, { ip }); }
       if (p === `${z}/servers`) {
         if (st.vol) return uit(400, { message: "out of stock" });
         const schijf = `schijf-${++n}`; st.schijven.push(schijf);
-        const s = { id: `srv-${n}`, state: "stopped", ...b, volumes: { 0: { id: schijf, ...b.volumes[0] } } };
+        const s = { id: `srv-${n}`, state: "stopped", ...b, get public_ips() { return st.ips.filter((i) => i.server?.id === this.id); }, volumes: { 0: { id: schijf, ...b.volumes[0] } } };
         for (const i of st.ips) if (b.public_ips.includes(i.id)) i.server = { id: s.id };
-        st.maten[schijf] = b.volumes[0].size; st.servers.push(s); return uit(201, { server: toon(s) });
+        st.maten[schijf] = b.volumes[0].size; st.servers.push(s); return uit(201, { server: s });
       }
       const sm = /^\/instance\/v1\/zones\/nl-ams-1\/servers\/([^/]+)(\/.*)?$/.exec(p);
       if (sm) {
@@ -41,8 +40,8 @@ export function fakeScaleway() {
         if (sm[2] === "/user_data/cloud-init") { s.user_data = req.method === "DELETE" ? null : raw; res.writeHead(204); return res.end(); }
         if (sm[2] === "/user_data/eigen-slot" && req.method === "PATCH") { s.slot = raw; res.writeHead(204); return res.end(); }
         if (sm[2] === "/user_data") return uit(200, { user_data: [...(s.user_data ? ["cloud-init"] : []), ...(s.slot ? ["eigen-slot"] : [])] });
-        if (!sm[2] && req.method === "GET") return uit(200, { server: toon(s) });
-        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped" && b.commercial_type) return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: toon(s) }); }
+        if (!sm[2] && req.method === "GET") return uit(200, { server: s });
+        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped" && b.commercial_type) return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
         if (!sm[2] || b.action === "terminate") {
           if (b.action === "terminate" && s.state !== "running") return uit(400, { message: "instance should be running" });
           st.servers = st.servers.filter((x) => x !== s); return uit(202, {});
