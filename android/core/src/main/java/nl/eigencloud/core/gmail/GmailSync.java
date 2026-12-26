@@ -47,8 +47,12 @@ public final class GmailSync {
         /** Also download the window over mobile data. */
         public boolean mobileData;
         public boolean notify = true;
+        /** Opening a message marks it as read; otherwise the user does that. */
+        public boolean openRead = true;
+        /** Show images from the internet right away. */
+        public boolean images;
 
-        public Map<String, Object> toJson() { return Json.obj("months", (long) months, "attachLimitMb", attachLimit / (1024 * 1024), "mobileData", mobileData, "notify", notify); }
+        public Map<String, Object> toJson() { return Json.obj("months", (long) months, "attachLimitMb", attachLimit / (1024 * 1024), "mobileData", mobileData, "notify", notify, "openRead", openRead, "images", images); }
     }
 
     public static final class Options {
@@ -96,6 +100,8 @@ public final class GmailSync {
         if (j.get("attachLimitMb") instanceof Number) s.attachLimit = Math.max(1, ((Number) j.get("attachLimitMb")).longValue()) * 1024 * 1024;
         s.mobileData = Boolean.TRUE.equals(j.get("mobileData"));
         if (j.containsKey("notify")) s.notify = Boolean.TRUE.equals(j.get("notify"));
+        if (j.containsKey("openRead")) s.openRead = Boolean.TRUE.equals(j.get("openRead"));
+        s.images = Boolean.TRUE.equals(j.get("images"));
         return s;
     }
 

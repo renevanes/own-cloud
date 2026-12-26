@@ -431,6 +431,7 @@
   "Stopwatch erbij": "Add stopwatch",
   "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size.",
   "loopt misschien achter": "may be behind",
+  "Met opmaak tonen": "Show with formatting",
   "Wacht even omdat je cloud onverwacht stopte. Gaat verder om {0}.": "Paused because your cloud stopped unexpectedly. Continues at {0}.",
   "De servers die meedoen hebben de nieuwste versie. {0} antwoordt nu niet en krijgt versie <b>{1}</b> zodra hij weer meedoet.": "The servers taking part have the newest version. {0} does not answer now and gets version <b>{1}</b> as soon as it is back.",
   "Versie <b>{0}</b> is beschikbaar, maar {1} antwoordt nu niet.": "Version <b>{0}</b> is available, but {1} does not answer now.",

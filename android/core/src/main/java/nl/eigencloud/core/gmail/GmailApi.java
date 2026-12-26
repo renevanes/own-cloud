@@ -223,6 +223,8 @@ public final class GmailApi {
         if (b.get("attachLimitMb") instanceof Number) cur.attachLimit = Math.max(1, Math.min(25, ((Number) b.get("attachLimitMb")).longValue())) * 1024 * 1024;
         if (b.get("mobileData") instanceof Boolean) cur.mobileData = (Boolean) b.get("mobileData");
         if (b.get("notify") instanceof Boolean) cur.notify = (Boolean) b.get("notify");
+        if (b.get("openRead") instanceof Boolean) cur.openRead = (Boolean) b.get("openRead");
+        if (b.get("images") instanceof Boolean) cur.images = (Boolean) b.get("images");
         s.saveSettings(cur);
         s.wake();
         return ok(state());
@@ -360,7 +362,7 @@ public final class GmailApi {
                 if (store.get(id) == null) return new Reply(404, Json.obj("error", fetchError));
             }
         }
-        if (!m.seen) {
+        if (!m.seen && s.settings().openRead) {
             store.setFlag(id, "seen", true);
             s.queue(id, "seen", null);
             m.seen = true;

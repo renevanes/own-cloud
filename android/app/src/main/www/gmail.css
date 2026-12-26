@@ -94,3 +94,6 @@
 #settings .fold { scroll-margin-top: 61px; }
 #awayForm .datums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #awayForm .datums input { min-width: 0; width: 100%; }
+
+/* Lange namen en adressen blijven binnen hun kader (test/browser/kaders-app.spec.ts). */
+#outbox li, #accountLine, .thread li { overflow-wrap: anywhere; }
