@@ -71,7 +71,6 @@
  "Alleen melden": "Only notify",
  "Wanneer": "When",
  "Meteen, dag en nacht": "Right away, day and night",
- "'s Nachts tussen 3:00 en 5:00": "At night between 3:00 and 5:00",
  "Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.": "Your cloud checks every 5 minutes for a new version. One server at a time; the leader last. If a server does not come back healthy, it restores the previous version itself and the update stops.",
  "Nu kijken": "Check now",
  "<a>Gezondheid</a> <a>Mail</a> <a>Gmail</a> <a>Importeren uit Google</a> <a>Tijdmachine</a> <a>Telefoon</a> <a>Gebruikers</a> <a>Account</a> <a>Weergave en regio</a>": "<a>Health</a> <a>Mail</a> <a>Gmail</a> <a>Import from Google</a> <a>Time machine</a> <a>Phone</a> <a>Users</a> <a>Account</a> <a>Display and region</a>",
@@ -225,5 +224,6 @@
  "Scheidsrechters": "Referees",
  "Hier komt alles wat nieuw is. Alleen mail komt altijd in je eigen postvak.": "Everything new goes here. Only mail always goes to your own mailbox.",
  "Foto's selecteren": "Select photos",
- "Gekozen foto's": "Selected photos"
+ "Gekozen foto's": "Selected photos",
+ "Wanneer bijwerken": "When to update"
 }

@@ -39,7 +39,9 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    Voeg samen zodra je controles groen zijn; wacht niet op anderen of op een lopende uitgave. Wat er tijdens een uitgave
    bij komt, gaat samen in één volgende versie.
    Clouds van klanten krijgen een versie pas na een week. Los je een ernstige fout op die al uit is, zet de foute versies dan in
-   `rustig.json` (BROKER.md, "Rustige updates").
+   `rustig.json` (BROKER.md, "Rustige updates"). Zit er een lek of ernstige fout
+   in een versie die al uit is, zet dan de laatste foute versie bij `dringendTot`: wie die of een oudere draait werkt meteen bij, ook buiten zijn
+   eigen tijden (`src/cluster/bijwerktijd.ts`).
 7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
    nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
    altijd helemaal (`ci.yml`). Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).

@@ -1,0 +1,23 @@
+{
+ "Niet, meteen als hij er is": "No, as soon as it is available",
+ "Geen pauze": "No pause",
+ "4 weken": "4 weeks",
+ "Versie {0} komt {1}": "Version {0} is coming {1}",
+ "Gepauzeerd tot {0}": "Paused until {0}",
+ "Elke dag tussen {0}:00 en {1}:00": "Every day between {0}:00 and {1}:00",
+ "Op {0} tussen {1}:00 en {2}:00": "On {0} between {1}:00 and {2}:00",
+ "{0}. Eerst aankijken: {1}": "{0}. Wait and see first: {1}",
+ "Dit kan zodra je cloud de nieuwste versie draait.": "This is possible once your cloud runs the latest version.",
+ "Versie {0} op een eigen moment": "Version {0} at a time you choose",
+ "Datum en tijd": "Date and time",
+ "Dit gaat één keer voor je andere keuzes. Laat leeg om het niet te gebruiken.": "This overrides your other choices once. Leave empty if you don't want to use it.",
+ "Wanneer bijwerken": "When to update",
+ "Op vaste dagen en tijden": "On set days and times",
+ "Eerst even aankijken": "Wait and see first",
+ "Dringende herstelversies meteen": "Urgent fixes right away",
+ "Als er een lek of ernstige fout in jouw versie zit.": "If your version has a security hole or a serious bug.",
+ "Kies minstens één dag.": "Choose at least one day.",
+ "Kies twee verschillende tijden.": "Choose two different times.",
+ "Versie {0} wordt binnen een paar minuten geïnstalleerd.": "Version {0} will be installed within a few minutes.",
+ "Versie {0} komt vanzelf {1}.": "Version {0} will come by itself on {1}."
+}

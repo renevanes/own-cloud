@@ -3,6 +3,9 @@
 
 Schrijft de waarde van het label nl.eigencloud.terug op het image (src/cluster/vorige.ts): de oudste versie die nog mag, en daarna
 wat bij "tegenhouden" staat, bijvoorbeeld "1.172 1.180-1.183". De oudste is de hoogste van "terugTot" en "meteen".
+
+  terug.py rustig.json dringend    schrijft nl.eigencloud.dringend: "dringendTot", of niets. Wie die versie of een oudere draait, werkt
+                                   zo snel mogelijk bij, ook buiten de gekozen tijden (src/cluster/bijwerktijd.ts).
 """
 import json
 import sys
@@ -21,4 +24,11 @@ def label(regels):
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as f:
-        print(label(json.load(f)))
+        regels = json.load(f)
+    if sys.argv[2:] == ["dringend"]:
+        v = regels.get("dringendTot") or ""
+        if v and not nummer(v):
+            sys.exit(f"Onleesbare versie in rustig.json: {v!r}")
+        print(v)
+    else:
+        print(label(regels))

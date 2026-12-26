@@ -22,6 +22,8 @@ const DAG = 86400_000;
 export const WACHT_MS = 7 * DAG;
 /** Het label op het image; de waarde is "<oudste versie> <van>-<tot> …", bijvoorbeeld "1.172 1.180-1.183". */
 export const TERUG_LABEL = "nl.eigencloud.terug";
+/** Tot en met welke versie bijwerken haast heeft ("dringendTot" in rustig.json); leeg als er niets dringends is. */
+export const DRINGEND_LABEL = "nl.eigencloud.dringend";
 
 export interface Gedraaid { version: string; image: string | null; caddyImage: string | null; /** Sinds wanneer alle servers hem draaien. */ at: number }
 export interface Wacht { van: string; naar: string; job: string; tot: number }

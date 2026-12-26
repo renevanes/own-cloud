@@ -14,8 +14,6 @@
  "Je servers worden nog bijgewerkt. Gebruikers toevoegen kan zodra alle servers de nieuwste versie draaien.": "Your servers are still being updated. Adding users works as soon as all servers run the newest version.",
  "Je servers worden nog bijgewerkt. Nieuwe mogelijkheden komen beschikbaar zodra alle dataservers klaar zijn.": "Your servers are still being updated. New features become available as soon as all data servers are done.",
  "geen adres": "no address",
- ":00 en": ":00 and",
- "Versie {0} is beschikbaar; je servers worden tussen {1}:00 bijgewerkt": "Version {0} is available; your servers are updated between {1}:00",
  "Versie {0} is beschikbaar. Bijwerken kan onder \"Waar draai ik\"": "Version {0} is available. You can update under \"Where am I running\"",
  "je cloud slaapt": "your cloud is asleep",
  "niet alle servers zijn gezond; de update is uitgesteld": "not all servers are healthy; the update is postponed",
@@ -54,5 +52,6 @@
  "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist.": "One server is not taking part. Your cloud goes back to the previous version without it. It is away for a few minutes. Nothing is erased.",
  "de back-up vooraf lukte niet": "the backup beforehand failed",
  "Je cloud gaat naar versie {0}": "Your cloud is moving to version {0}",
- "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost."
+ "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost.",
+ "Versie {0} is beschikbaar; je cloud werkt zich bij {1}": "Version {0} is available; your cloud will update on {1}"
 }

@@ -10,6 +10,7 @@ import { zetDns } from "./adresvolgt.js";
 import { hoofdStand, stelReserveIn, type ReserveOpdracht } from "./reserve.js";
 import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
+import { plan as tijden, wijzig } from "./bijwerktijd.js";
 import { klaar } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { cloudRoutes } from "./clouds.js";
@@ -130,7 +131,7 @@ export function clusterRoutes(app: FastifyInstance) {
   });
 
   /** Updates: instelling wijzigen (automatisch/melden/uit, venster), nu kijken, of nu bijwerken. */
-  app.post<{ Body: { mode?: string; window?: string; check?: boolean; now?: boolean } }>("/api/cluster/update", async (req, reply) => {
+  app.post<{ Body: { mode?: string; window?: string; plan?: Record<string, unknown>; check?: boolean; now?: boolean } }>("/api/cluster/update", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
     const b = req.body ?? {};
     const set = (k: string, v: string) => svc!.db!.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v);
@@ -141,6 +142,11 @@ export function clusterRoutes(app: FastifyInstance) {
     if (b.window !== undefined) {
       if (!/^\d{1,2}-\d{1,2}$/.test(b.window) || b.window.split("-").some((x) => Number(x) > 24)) return reply.code(400).send({ error: "Geef het venster als uren, bijvoorbeeld 3-5" });
       set("update_window", b.window);
+    }
+    if (b.plan !== undefined) {
+      const p = b.plan && typeof b.plan === "object" ? wijzig(tijden(svc), b.plan) : "Kies wanneer je cloud zich bijwerkt";
+      if (typeof p === "string") return reply.code(400).send({ error: p });
+      set("update_plan", JSON.stringify(p));
     }
     if (b.now) {
       await updates.startNu(svc);

@@ -8,7 +8,7 @@ const STAND = {
   alles: ["Vraag alles", "Bijwerken, herstarten en vervangen gebeurt pas na jouw ja. Je reserve neemt het bij een storing wel gewoon over."],
 };
 const ACTIE = {
-  bijwerken: ["Bijwerken", "Naar de nieuwste versie."],
+  bijwerken: ["Bijwerken", "Naar de nieuwste versie, op de tijden die jij kiest."],
   herstarten: ["Server opnieuw starten", "Als hij tien minuten niet antwoordt. Er wordt niets gewist."],
   schoonmaken: ["Reserve een schone schijf geven", "Als hij een dag bijna vol is en zelf opruimen niet hielp."],
   vervangen: ["Kapotte server vervangen", "Als hij lang niet antwoordt. Er komt een nieuwe met al je gegevens."],
@@ -16,7 +16,7 @@ const ACTIE = {
 const WIJZE = { stil: "Vanzelf", bericht: "Vanzelf, met bericht", vraag: "Eerst vragen" };
 const NA = { 0: "Wachten op mijn antwoord", 4: "Na 4 uur toch doen", 24: "Na 1 dag toch doen", 72: "Na 3 dagen toch doen" };
 
-function maak({ api, esc, section }) {
+function maak({ api, esc, section }, delen) {
   const root = section("vanzelf", "Onderhoud");
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "vanzelfDlg"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
@@ -56,6 +56,7 @@ function maak({ api, esc, section }) {
     const opties = (o, nu) => Object.entries(o).map(([k, naam]) => `<option value="${k}" ${k === String(nu) ? "selected" : ""}>${naam}</option>`).join("");
     toon(`<h3>${ACTIE[a.id][0]}</h3><p>${ACTIE[a.id][1]}</p><label>Hoe wil je het?<select name="wijze">${opties(WIJZE, a.wijze)}</select></label><label data-na>Als je niet reageert<select name="na">${opties(NA, a.na)}</select></label>`,
       (f) => stuur({ actie: a.id, wijze: f.wijze.value, ...(f.wijze.value === "vraag" ? { na: Number(f.na.value) } : {}) }));
+    if (a.id === "bijwerken") { const knop = document.createElement("button"); knop.type = "button"; knop.className = "ghost"; knop.textContent = "Wanneer bijwerken"; knop.onclick = () => { dialog.close(); delen.bijwerktijd.open(); }; dialog.querySelector(".error").before(knop); }
     const w = dialog.querySelector("[name=wijze]"), bij = () => { dialog.querySelector("[data-na]").hidden = w.value !== "vraag"; };
     w.onchange = bij; bij();
   }

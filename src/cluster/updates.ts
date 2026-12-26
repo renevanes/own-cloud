@@ -23,13 +23,14 @@ import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
 import { lastSeq } from "./changelog.js";
+import { isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
 import { rpc } from "./transport.js";
-import { erbij, gedraaid, keuzes, magVersie, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
+import { erbij, gedraaid, keuzes, magVersie, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null }
+export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
 export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte }
@@ -113,7 +114,7 @@ async function registryGet(url: string, accept: string, token: { v?: string }): 
 }
 
 /** Vaste verwijzing (repo@sha256:…) en versie (label org.opencontainers.image.version) van een tag. */
-export async function resolveImage(ref: string): Promise<{ pinned: string; version: string | null; terug?: string | null }> {
+export async function resolveImage(ref: string): Promise<{ pinned: string; version: string | null; terug?: string | null; dringend?: string | null }> {
   const p = parseRef(ref);
   if (!p) throw new Error(`onbekende image-verwijzing ${ref}`);
   const token: { v?: string } = {};
@@ -130,15 +131,15 @@ export async function resolveImage(ref: string): Promise<{ pinned: string; versi
     const sub = await registryGet(`${base}/manifests/${pick.digest}`, ACCEPT, token);
     manifest = JSON.parse(sub.body);
   }
-  let version: string | null = null, terug: string | null = null;
+  let version: string | null = null, terug: string | null = null, dringend: string | null = null;
   if (manifest.config?.digest) {
     const cfg = await registryGet(`${base}/blobs/${manifest.config.digest}`, "application/json", token);
     try {
       const labels = (JSON.parse(cfg.body) as { config?: { Labels?: Record<string, string> } }).config?.Labels;
-      version = labels?.["org.opencontainers.image.version"] ?? null; terug = labels?.[TERUG_LABEL] ?? null;
+      version = labels?.["org.opencontainers.image.version"] ?? null; terug = labels?.[TERUG_LABEL] ?? null; dringend = labels?.[DRINGEND_LABEL] ?? null;
     } catch { /* geen labels */ }
   }
-  return { pinned: `${p.registry}/${p.repo}@${digest}`, version, terug };
+  return { pinned: `${p.registry}/${p.repo}@${digest}`, version, terug, dringend };
 }
 
 /** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. */
@@ -149,7 +150,7 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
     const text = src.startsWith("file://") ? fs.readFileSync(src.slice(7), "utf8") : await (await request(src, { headersTimeout: 15_000 })).body.text();
     const alles = JSON.parse(text) as Release & { rustig?: Release };
     if (rustig && !alles.rustig) return null;
-    const j: Release = rustig ? { ...(alles.rustig as unknown as Release), rustig: true } : { version: alles.version, image: alles.image, caddyImage: alles.caddyImage, terug: alles.terug };
+    const j: Release = rustig ? { ...(alles.rustig as unknown as Release), rustig: true } : { version: alles.version, image: alles.image, caddyImage: alles.caddyImage, terug: alles.terug, ...(alles.dringend ? { dringend: alles.dringend } : {}) };
     if (!j.version || !j.image) throw new Error("onvolledige release-informatie");
     return j;
   }
@@ -161,7 +162,7 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
   try { app = await resolveImage(p ? `${p.registry}/${p.repo}:${RUSTIG}` : appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest")); }
   catch (e) { if (p && (e as { status?: number }).status === 404) return null; throw e; }
   if (!app.version) throw new Error("het image heeft geen versielabel");
-  return { version: app.version, image: app.pinned, caddyImage: await caddyVan(svc, app.version), terug: app.terug, ...(rustig ? { rustig } : {}) };
+  return { version: app.version, image: app.pinned, caddyImage: await caddyVan(svc, app.version), terug: app.terug, ...(app.dringend ? { dringend: app.dringend } : {}), ...(rustig ? { rustig } : {}) };
 }
 
 async function caddyVan(svc: ClusterService, version: string) {
@@ -253,6 +254,8 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
   try {
     rel = await latestRelease(svc);
     setSetting(svc, "release_latest", rel);
+    const erbij = rel && onthoud(gezien(svc), rel, Date.now());
+    if (erbij) setSetting(svc, GEZIEN, erbij);
     setSetting(svc, "release_error", "");
   } catch (e) {
     setSetting(svc, "release_error", (e as Error).message);
@@ -262,12 +265,30 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
   return rel;
 }
 
+const GEZIEN = "releases_gezien";
+const gezien = (svc: ClusterService) => (j<Gezien[]>(svc.getSetting(GEZIEN)) ?? []).filter((g) => !!g.rustig === rustigeLijn(svc));
+const draait = (svc: ClusterService) => { const infos = nodeInfos(svc); return svc.nodes("status = 'ready'").map((n) => (n.id === svc.self.id ? VERSION() : infos[n.id]?.version ?? "?")); };
+
+/**
+ * Welke versie er vanzelf komt, en wanneer (bijwerktijd.ts). Wie eerst wil aankijken, krijgt niet de nieuwste maar de nieuwste die lang genoeg
+ * uit is: anders zou het bij een nieuwe versie per dag nooit zover komen. Bij een eigen moment of haast gaat het wel om de nieuwste.
+ */
+export function vanzelfKomt(svc: ClusterService, nu = Date.now()): { rel: Release; om: number; dringend: boolean } | null {
+  const nieuwste = updateAvailable(svc);
+  if (!nieuwste) return null;
+  const p = tijden(svc), win = updateWindow(svc), nuDraait = draait(svc), dringend = isDringend(nieuwste, nuDraait), lijst = gezien(svc);
+  if (!p.wacht || p.keer || (dringend && p.dringend)) return { rel: nieuwste, om: wanneer(p, win, 0, dringend, nu), dringend };
+  const nieuwer = (v: string) => nuDraait.some((d) => compareVersions(d, v) === -1), klaar = rijp(lijst, nieuwste, p.wacht, nu);
+  if (klaar && nieuwer(klaar.version)) return { rel: klaar, om: wanneer(p, win, 0, false, nu), dringend };
+  const eerste = lijst.find((g) => nieuwer(g.version));
+  return { rel: eerste ?? nieuwste, om: wanneer(p, win, eerste?.at ?? nu, false, nu), dringend };
+}
+
 /** Is er een nieuwere versie dan wat er draait? */
 export function updateAvailable(svc: ClusterService): Release | null {
   const rel = latestKnown(svc);
   if (!rel) return null;
-  const infos = nodeInfos(svc);
-  const versions = svc.nodes("status = 'ready'").map((n) => (n.id === svc.self.id ? VERSION() : infos[n.id]?.version ?? "?"));
+  const versions = draait(svc);
   // Bijwerken als een server een oudere versie draait (ontwikkelversies "…-dev" en onbekende laten we met rust).
   return versions.some((v) => compareVersions(v, rel.version) === -1) ? rel : null;
 }
@@ -389,18 +410,21 @@ export async function startNu(svc: ClusterService, akkoord: (versie: string) => 
   return { versie: rel.version };
 }
 
+const moment = (t: number) => new Date(t).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+
 export async function maybeStartUpdate(svc: ClusterService) {
   if (openUpdateJob(svc) || svc.getSetting("cluster_mode") === "sleeping") return;
-  const rel = updateAvailable(svc), terug = terugWacht(svc);
+  const nu = Date.now(), komt = vanzelfKomt(svc, nu), rel = komt?.rel ?? null, terug = terugWacht(svc);
   if (terug && magVersie(latestKnown(svc)?.terug, terug.naar)) return haalTerug(svc, terug.naar); // de eigenaar ging terug naar een eerdere versie
-  if (!rel) return;
-  const mode = updateMode(svc);
+  if (!komt || !rel) return;
+  const mode = updateMode(svc), p = tijden(svc);
   const failed = j<{ version: string }>(svc.getSetting("update_failed"));
   if (failed?.version === rel.version) return; // lukte niet; staat bij Gezondheid, met een knop om het opnieuw te proberen
   // Staat het op vragen, dan staat de vraag klaar bij Onderhoud. Na een ja, of als er na de gekozen tijd geen antwoord kwam, gaat het door.
   const { mag, vertel, klaar } = await import("../onderhoud/keuze.js"), { vraagBijwerken } = await import("../onderhoud/vraag.js");
-  const magNu = mode === "auto" || (mode === "melden" && mag(svc, "bijwerken", vraagBijwerken(rel.version)));
-  if (magNu && inWindow(updateWindow(svc))) {
+  // Wie zelf een moment koos, heeft al ja gezegd. Wie eerst wil aankijken, krijgt de vraag pas als de versie lang genoeg uit is.
+  const magNu = mode === "auto" || !!p.keer || (mode === "melden" && (!p.wacht || komt.om <= nu) && mag(svc, "bijwerken", vraagBijwerken(rel.version)));
+  if (magNu && komt.om <= nu) {
     const mee = wieDoetMee(svc);
     if (mee.gezond) setSetting(svc, WACHT, "");
     // Alleen de stille server loopt achter: die volgt vanzelf zodra hij weer meedoet.
@@ -412,12 +436,13 @@ export async function maybeStartUpdate(svc: ClusterService) {
     }
     const { createJob } = await import("./jobs.js");
     createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null, auto: true });
+    if (p.keer) setSetting(svc, "update_plan", { ...p, keer: 0 });
     klaar(svc, "bijwerken:");
     vertel(svc, "bijwerken", { sleutel: rel.version, titel: `Je cloud gaat naar versie ${rel.version}`, tekst: "Hij is daarbij even weg. Er gaat niets verloren." });
   } else if (svc.getSetting("update_announced") !== rel.version) {
     setSetting(svc, "update_announced", rel.version);
     svc.event("update", mode === "auto"
-      ? `Versie ${rel.version} is beschikbaar; je servers worden tussen ${updateWindow(svc).join(":00 en ")}:00 bijgewerkt`
+      ? `Versie ${rel.version} is beschikbaar; je cloud werkt zich bij ${moment(komt.om)}`
       : `Versie ${rel.version} is beschikbaar. Bijwerken kan onder "Waar draai ik"`);
   }
 }
@@ -632,6 +657,8 @@ export function updateSummary(svc: ClusterService) {
     rustig: rustigeLijn(svc),
     mode: updateMode(svc),
     window: updateWindow(svc),
+    plan: tijden(svc),
+    komt: (() => { const k = job ? null : vanzelfKomt(svc); return k && (updateMode(svc) === "auto" || tijden(svc).keer) ? { version: k.rel.version, om: k.om, dringend: k.dringend } : null; })(),
     checkError: svc.getSetting("release_error") || null,
     failed: j<{ version: string; node: string; error: string; at: number; terug?: boolean; backup?: boolean }>(svc.getSetting("update_failed")),
     running: job ? { id: job.id, current: j<S>(job.state)?.current ?? null, version: (opdracht?.version as string) ?? null, terug: !!opdracht?.terug } : null,

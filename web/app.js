@@ -961,7 +961,7 @@ function renderUpdate(u) {
     : u.failed ? `<span class="error">Versie ${esc(u.failed.version)} kwam op ${esc(u.failed.node)} niet goed op (${esc(u.failed.error)}).</span> De update is gestopt; je servers draaien gewoon door op de vorige versie.`
     : u.available && u.volgt ? `De servers die meedoen hebben de nieuwste versie. ${u.volgt.map(esc).join(" en ")} antwoordt nu niet en krijgt versie <b>${esc(u.available)}</b> zodra hij weer meedoet.`
     : u.available && u.wacht && u.mode === "auto" ? `${u.wacht.op.length ? `Versie <b>${esc(u.available)}</b> is beschikbaar, maar ${u.wacht.op.map(esc).join(" en ")} antwoordt nu niet.` : `Versie <b>${esc(u.available)}</b> is beschikbaar, maar er is nu geen reserve.`} ${u.wacht.vanzelf > Date.now() ? `Je cloud wacht tot ${fmtDate(u.wacht.vanzelf)} en gaat dan vanzelf verder.` : "Je cloud gaat zo vanzelf verder."} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.`
-    : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar${u.mode === "auto" ? u.window[1] - u.window[0] >= 24 ? " en wordt binnen een paar minuten geïnstalleerd" : ` en wordt tussen ${u.window[0]}:00 en ${u.window[1]}:00 geïnstalleerd` : ""}.`
+    : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar. ${esc(features.bijwerktijd.komt(u))}`
     : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : "Dat is de nieuwste versie.");
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
   $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
@@ -969,11 +969,8 @@ function renderUpdate(u) {
   const f = $("#updateForm");
   if (document.activeElement?.form !== f) {
     f.elements.mode.value = u.mode;
-    const win = u.window.join("-"), sel = f.elements.window;
-    if (![...sel.options].some((o) => o.value === win)) sel.add(new Option(`Tussen ${u.window[0]}:00 en ${u.window[1]}:00`, win));
-    sel.value = win;
   }
-  $(".win", f).hidden = f.elements.mode.value !== "auto";
+  $(".win small", f).textContent = features.bijwerktijd.zegt(u);
   $("#updateNow").hidden = !(u.available && !u.running && !u.volgt);
   features.vorigeversie.teken(u, loadCluster);
 }
@@ -1024,11 +1021,11 @@ async function initNodes() {
     if (rm && confirm(`${rm} verwijderen? Het beleid maakt eventueel automatisch een vervanger.`)) startJob("remove", { nodeId: rm });
   };
   const umsg = (t, ok) => { $("#updateMsg").textContent = t; $("#updateMsg").className = "form-msg " + (ok ? "ok" : "error"); };
-  $("#updateForm").onchange = () => { $("#updateForm .win").hidden = $("#updateForm").elements.mode.value !== "auto"; };
+  $("#updateForm .win").onclick = () => features.bijwerktijd.open(loadCluster);
   $("#updateForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    try { await api("/api/cluster/update", { method: "POST", body: { mode: f.elements.mode.value, window: f.elements.window.value } }); umsg("Opgeslagen.", true); loadCluster(); }
+    try { await api("/api/cluster/update", { method: "POST", body: { mode: f.elements.mode.value } }); umsg("Opgeslagen.", true); loadCluster(); }
     catch (err) { umsg(err.message, false); }
   };
   $("#updateCheck").onclick = async (e) => {
