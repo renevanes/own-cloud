@@ -179,6 +179,7 @@ export class ClusterService {
 
   private wireRuntime() {
     runtime.enabled = true;
+    runtime.server = this.self.id;
     runtime.isLeader = () => this.raft.isLeader();
     runtime.overgenomen = () => this.raft.overgenomen?.term === this.raft.term;
     runtime.apiServername = this.cfg.apiServername ?? (this.cfg.domain ? `cloud.${this.cfg.domain}` : undefined);

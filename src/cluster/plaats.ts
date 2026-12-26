@@ -13,6 +13,7 @@ import { schijfmeter } from "../schijfruimte.js";
 import { listChain, readSegment, storedUpTo } from "./backup.js";
 import type { Entry } from "./changelog.js";
 import { encryptedSize } from "./crypto.js";
+import { laatsteWijziging } from "./keuren.js";
 import { SERVER_MIN, doetMee, magVanServer } from "./lagen.js";
 import type { ObjectStore } from "./stores.js";
 import { Elders, lijsten } from "./verdelen.js";
@@ -33,25 +34,24 @@ export function ruimKopieen(map: string, ouder = 0, tijdelijk = process.env.NODE
 
 const MAPPEN = ["mail/raw", "mail/attachments", "photos/originals", "photos/thumbs", "files"], SHA = /^[0-9a-f]{64}/;
 async function* bestanden(map: string): AsyncGenerator<string> {
-  const wacht = MAPPEN.map((m) => path.join(map, m));
+  const wacht = MAPPEN.map((m) => path.join(map, m)); let n = 0;
   for (let dir = wacht.pop(); dir; dir = wacht.pop()) {
     for (const d of await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (++n % 200 === 0) await new Promise((r) => setImmediate(r)); // de cloud antwoordt intussen gewoon
       if (d.isDirectory()) wacht.push(path.join(dir, d.name)); else if (d.isFile() && SHA.test(d.name)) yield path.join(dir, d.name);
     }
   }
 }
 
 /** Databases in orphans/ waarvan de laatste wijziging precies zo in twee opslagplaatsen staat (of in de enige), in een reeks die daar heel is. */
-async function ruimOpzijGezet(map: string, stores: ObjectStore[], dbKey: Buffer): Promise<number> {
+export async function ruimOpzijGezet(map: string, stores: ObjectStore[], dbKey: Buffer): Promise<number> {
   const base = path.join(map, "orphans"), lijst = namen(base).filter((n) => fs.existsSync(path.join(base, n, "eigen-cloud.sqlite")));
   if (!lijst.length) return 0;
-  const Database = (await import("better-sqlite3")).default, nodig = Math.min(2, stores.length);
+  const nodig = Math.min(2, stores.length);
   let n = 0;
   for (const naam of lijst) {
     try {
-      const d = new Database(path.join(base, naam, "eigen-cloud.sqlite")); // niet alleen-lezen: wat nog in de -wal staat hoort erbij
-      let e: Entry | undefined;
-      try { e = d.prepare("SELECT seq, term, ts, tbl, op, data FROM _changelog ORDER BY seq DESC LIMIT 1").get() as Entry | undefined; } finally { d.close(); }
+      const e = await laatsteWijziging(path.join(base, naam, "eigen-cloud.sqlite"));
       if (!e) continue;
       let gevonden = 0;
       for (const s of stores) if (await staatErin(s, dbKey, e).catch(() => false)) gevonden++;

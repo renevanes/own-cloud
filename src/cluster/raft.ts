@@ -1,3 +1,4 @@
+import { watWasTraag } from "../tragevragen.js";
 import fs from "node:fs";
 import { rpc } from "./transport.js";
 import { ConflictError, type Entry } from "./changelog.js";
@@ -76,7 +77,7 @@ export class RaftNode {
   private gestart = Date.now();
   private vorigeTik = Date.now();
   /** De laatste keren dat dit proces zelf stilstond (te druk, of de server stond even stil). */
-  private haperingen: { ts: number; ms: number }[] = [];
+  private haperingen: { ts: number; ms: number; wat?: string }[] = [];
 
   constructor(
     readonly self: Member,
@@ -145,7 +146,7 @@ export class RaftNode {
   private tick() {
     const now = Date.now(), stil = now - this.vorigeTik;
     this.vorigeTik = now;
-    if (stil > 2000) this.haperingen = [...this.haperingen, { ts: now, ms: stil }].slice(-20);
+    if (stil > 2000) this.haperingen = [...this.haperingen, { ts: now, ms: stil, wat: watWasTraag(now - stil, now) }].slice(-20);
     if (this.role === "leader") {
       this.leaderTick(now);
     } else if (this.self.kind === "data" && this.isVoter(this.self.id) && now - this.lastHeard > this.electionTimeout) {
@@ -457,7 +458,7 @@ export class RaftNode {
       leaderSince: this.role === "leader" ? this.leaderSince : null,
       members: this.members,
       draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee
-      haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms })) as { geleden: number; ms: number }[] | undefined,
+      haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms, ...(h.wat ? { wat: h.wat } : {}) })) as { geleden: number; ms: number; wat?: string }[] | undefined,
       peers: Object.fromEntries([...this.peers].map(([id, p]) => [id, { ackSeq: p.ackSeq, lastContact: p.lastContact }])),
     };
   }

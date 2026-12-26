@@ -85,6 +85,8 @@ test("Gezondheid: te weinig metingen zegt niets, vol geheugen is een probleem, e
   const d = (schijf: number) => ({ m: 1, cpu: 1, cpuMax: 1, mem: 1, memMax: 1, schijf, n: 0, f: 0 });
   assert.equal(b.dagenTotVol({ "2026-12-01": d(50), "2026-12-02": d(52) }), null);
   assert.equal(b.dagenTotVol({ "2026-12-01": d(80), "2026-12-02": d(82), "2026-12-03": d(84), "2026-12-04": d(86) }), 7);
+  const op = (schijf: number, server: string) => ({ ...d(schijf), server });
+  assert.equal(b.dagenTotVol({ "2026-12-01": op(20, "a"), "2026-12-02": op(20, "a"), "2026-12-03": op(80, "b"), "2026-12-04": op(80, "b") }), null, "een andere server met een kleinere schijf is geen groei");
   assert.equal(b.dagenTotVol({ "2026-12-01": d(80), "2026-12-02": d(80), "2026-12-03": d(79), "2026-12-04": d(80) }), null);
 });
 
