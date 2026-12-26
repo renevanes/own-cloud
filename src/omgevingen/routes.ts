@@ -9,6 +9,7 @@ import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
 import { legEersteVast, meerZaken, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
 import { thuisIn } from "./binnen.js";
+import { laatste, telling, verhuis, zetTerug } from "./verhuis.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
 
 const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
@@ -26,7 +27,7 @@ export function omgevingRoutes(app: FastifyInstance) {
 
   const stand = (me: number) => {
     const lijst = omgevingen(me);
-    return { lijst, dingen: Object.fromEntries(dingSoorten.map((s) => [s, DINGEN[s].lijst(me).map((d) => ({ ...d, omgeving: plekVan(me, s, d.id, d.eigenaar)?.id ?? null }))])) };
+    return { lijst, terug: laatste(me), dingen: Object.fromEntries(dingSoorten.map((s) => [s, DINGEN[s].lijst(me).map((d) => ({ ...d, omgeving: plekVan(me, s, d.id, d.eigenaar)?.id ?? null }))])) };
   };
   const zoek = (req: FastifyRequest, id: unknown): Omgeving => {
     const o = omgevingen(uid(req)).find((x) => x.id === Number(id)); if (!o) throw fail(404, "Deze omgeving bestaat niet meer"); return o;
@@ -94,6 +95,14 @@ export function omgevingRoutes(app: FastifyInstance) {
     db.transaction(() => { for (const id of ids) { zetPlek(me, soort, id, o.id); na?.(me, Number(id), o.id); } })();
     return stand(me);
   });
+  /** Wat er in deze omgeving zit, per soort geteld. */
+  app.get<{ Params: { id: string } }>("/api/omgevingen/:id/telling", async (req) => telling(uid(req), zoek(req, req.params.id).id));
+  /** Alles in één keer naar een andere omgeving. Met `later` hoort ook wat er nog bij komt daar. */
+  app.post<{ Params: { id: string }; Body: { naar: number; later?: boolean } }>("/api/omgevingen/:id/verhuis", { schema: { body: object({ naar: integer(1), later: { type: "boolean" } }, ["naar"]) } }, async (req) => {
+    const me = uid(req), van = zoek(req, req.params.id), naar = zoek(req, req.body.naar); if (van.id === naar.id) throw fail(400, "Kies een andere omgeving");
+    const n = await verhuis(me, van.id, naar.id, !!req.body.later); return { ...stand(me), n };
+  });
+  app.post("/api/omgevingen/terug", async (req) => { const me = uid(req); await zetTerug(me); return stand(me); });
   /** Waar iets nieuws in deze omgeving komt. Is er nog geen eigen agenda of lijst, dan komt die er nu. */
   app.post<{ Params: { id: string }; Body: { soort: DingSoort } }>("/api/omgevingen/:id/thuis", { schema: { body: object({ soort: { enum: dingSoorten.filter((s) => DINGEN[s].maak) } }, ["soort"]) } }, async (req) => {
     const me = uid(req), o = zoek(req, req.params.id);

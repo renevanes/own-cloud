@@ -86,3 +86,15 @@ test("zoeken in de open omgeving en de vraag over de afzender", async ({ page, r
   await knop.click(); await d.getByRole("button", { name: "Werk", exact: true }).click(); await naar(page, "instellingen/mailgemak"); await expect(page.locator("#gemakVak option:checked")).toHaveText(/^bakkerij@/); await page.locator("#signatureForm textarea").fill("De bakker"); await page.locator("#signatureForm button.primary").click();
   await expect(page.locator("#gemakVak")).toBeVisible(); await foto(page, "handtekening"); await expect.poll(async () => (await (await request.get(`/api/mail/prefs?postvak=${vak}`, { headers })).json()).signature).toBe("De bakker"); expect((await (await request.get("/api/mail/prefs", { headers })).json()).signature).toBe(""); expect(fouten).toEqual([]);
 });
+
+test("alles in één keer van Privé naar Werk, en weer terug", async ({ page, request }) => {
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
+  const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }; await request.post("/api/omgevingen/begin", { headers, data: {} }); await request.post("/api/taken", { headers, data: { titel: "Offerte maken" } });
+  await page.setViewportSize({ width: 390, height: 780 }); await binnen(page, "instellingen/omgevingen");
+  const sec = page.locator('.settings-sec[data-sec="omgevingen"]'), knop = page.locator(".bovenbalk .omg-knop"), d = page.locator("dialog[open]"), kies = async (naam: string) => { await knop.click(); await d.getByRole("button", { name: naam, exact: true }).click(); await expect(knop).toHaveText(naam); };
+  await sec.getByRole("button", { name: "Alles verplaatsen" }).click(); await expect(d.locator("[data-wat]")).toContainText("Postvakken: 1"); await expect(d.locator("[name=van]").locator("option:checked")).toHaveText("Privé"); await expect(d.locator("[name=naar]").locator("option:checked")).toHaveText("Werk");
+  await foto(page, "verhuis"); await d.getByRole("button", { name: "Verplaatsen", exact: true }).click(); await expect(d).toHaveCount(0); await expect(sec).toContainText("Alles uit Privé staat nu in Werk."); await foto(page, "verhuisd");
+  await kies("Werk"); await naar(page, "taken"); await expect(page.locator("#tab-taken")).toContainText("Offerte maken"); await kies("Privé"); await expect(page.locator("#tab-taken")).not.toContainText("Offerte maken");
+  await naar(page, "instellingen/omgevingen"); await sec.getByRole("button", { name: "Terugzetten" }).click(); await expect(sec).not.toContainText("staat nu in"); await naar(page, "taken"); await expect(page.locator("#tab-taken")).toContainText("Offerte maken");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
+});
