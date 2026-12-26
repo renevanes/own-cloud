@@ -129,6 +129,7 @@ export const MENU = {
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },
   ] },
   mailkeuzes: { naam: "Instellingen van Mail", tab: "mail", regels: [
+    { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen" },
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, ook samen te gebruiken", icoon: "mail" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },

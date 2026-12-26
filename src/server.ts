@@ -59,6 +59,7 @@ import { eisenRoutes } from "./security/eisen.js";
 import { gastenBeheer } from "./gasten/index.js";
 import { outboxRoutes, drainOutbox } from "./mail/outbox.js";
 import { gemakRoutes } from "./mail/gemak.js";
+import { gedragRoutes } from "./mail/gedrag.js";
 import { postvakRoutes } from "./postvakken/routes.js";
 import { postTeamRoutes } from "./postvakken/team.js";
 import { adressenRoutes } from "./mail/adressen.js";
@@ -302,6 +303,7 @@ export async function buildApp() {
   await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
+  await app.register(async (s) => gedragRoutes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
   await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
