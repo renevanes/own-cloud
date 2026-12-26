@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - name: Programma hoort bij SHA256SUMS
         run: cd spraak && sha256sum -c SHA256SUMS
@@ -37,6 +37,6 @@ jobs:
           set -o pipefail; slecht=0
           for m in ${{ matrix.modellen }}; do
             case $m in klein) k=1 g=700m f=0.4;; midden) k=2 g=1100m f=0.2;; groot) k=2 g=1900m f=0.1;; esac
-            docker run --rm --cpus=$k --memory=$g --memory-swap=$g --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/uitschrijf-proef.ts $m $f || slecht=1
+            docker run --rm --cpus=$k --memory=$g --memory-swap=$g --network none -v "$PWD:/w" -w /w node:26-trixie-slim node --import tsx scripts/uitschrijf-proef.ts $m $f || slecht=1
           done
           exit $slecht

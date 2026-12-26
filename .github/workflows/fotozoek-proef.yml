@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - name: Model en foto's ophalen
         run: python3 -I scripts/fotozoek-proef.py
@@ -36,7 +36,7 @@ jobs:
         run: npx tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json
       - name: Kleine server, foto's bekijken
         if: success() || failure()
-        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json beeld
+        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:26-trixie-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json beeld
       - name: Kleine server, zoeken
         if: success() || failure()
-        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:22-bookworm-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json tekst
+        run: docker run --rm --cpus=1 --memory=700m --memory-swap=700m --network none -v "$PWD:/w" -w /w node:26-trixie-slim node --import tsx scripts/fotozoek-proef.ts proef/model proef/fotos proef/antwoorden.json tekst
