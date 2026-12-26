@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.170",
+    "date": "2026-12-26",
+    "changes": [
+      "Trek je een app-wachtwoord in of log je overal uit, dan stopt een mailprogramma dat nog open staat meteen.",
+      "Inloggen, limieten en het logboek zijn op een paar punten strenger en nauwkeuriger geworden.",
+      "Overal uitloggen haalt nu ook je passkeys en goedgekeurde telefoons weg, zodat niemand daarmee nog binnenkomt. De knop zegt dat vooraf; daarna log je in met je wachtwoord."
+    ]
+  },
+  {
     "version": "1.169",
     "date": "2026-12-26",
     "changes": [

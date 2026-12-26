@@ -1,1 +1,0 @@
-Overal uitloggen haalt nu ook je passkeys en goedgekeurde telefoons weg, zodat niemand daarmee nog binnenkomt. De knop zegt dat vooraf; daarna log je in met je wachtwoord.
