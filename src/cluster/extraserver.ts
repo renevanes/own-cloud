@@ -7,7 +7,7 @@
  *  - Heeft de cloud geen scheidsrechter, dan komt er tijdelijk ook een bij: met twee servers mag er anders geen enkele stilstaan.
  *  - Lukt het maken niet, of kunnen de andere servers hem niet bereiken, dan gaat de update gewoon op de eigen servers.
  *  - Opruimen staat los van de update-taak (`ruimExtraOp`), zodat er nooit een server blijft staan die geld kost, ook niet na een fout.
- *  - Hooguit eens per week: elke nieuwe server vraagt een eigen certificaat, en daarvan geeft Let's Encrypt er vijf per week voor dezelfde naam.
+ *  - Hooguit eens per week (`extraElke`: ook een maand of drie dagen): elke nieuwe server vraagt een eigen certificaat, en daarvan geeft Let's Encrypt er vijf per week voor dezelfde naam.
  */
 import { Agent, request } from "undici";
 import { lastSeq } from "./changelog.js";
@@ -17,7 +17,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 
 export type ExtraKeuze = "" | "zelfde" | "ander";
 export const EXTRA_KEUZES: ExtraKeuze[] = ["", "zelfde", "ander"];
-const INST = "update_extra", LAATST = "update_extra_laatst", WEEK = 7 * 86400_000, MAX = 3 * 86400_000;
+const INST = "update_extra", LAATST = "update_extra_laatst", DAG = 86400_000, MAX = 3 * DAG;
 /** Bij de update-taak: de taken die de servers maken, en later de extra server zelf. */
 export interface Extra { van: string; taken: string[]; sinds: number; id?: string }
 
@@ -33,13 +33,13 @@ export function plekVoor(svc: ClusterService, keuze: ExtraKeuze, hoofd: NodeRow 
     .sort((a, b) => Number(bezet.has(a.provider)) - Number(bezet.has(b.provider)))[0] ?? null;
 }
 
-/** Mag het deze keer met een extra server? */
-export const weekOm = (svc: ClusterService, nu = Date.now()) => nu - Number(svc.getSetting(LAATST) || 0) >= WEEK;
+/** Mag het deze keer met een extra server? `elke`: hooguit eens per zoveel dagen. */
+export const magWeer = (svc: ClusterService, elke: number, nu = Date.now()) => nu - Number(svc.getSetting(LAATST) || 0) >= elke * DAG;
 
 /** Vraagt de extra server aan. null: niet gekozen, of het kan nu niet; dan gaat de update op de eigen servers. */
-export async function vraagExtra(svc: ClusterService, keuze: ExtraKeuze, job: string): Promise<Extra | null> {
+export async function vraagExtra(svc: ClusterService, keuze: ExtraKeuze, elke: number, job: string): Promise<Extra | null> {
   if (!keuze) return null;
-  if (!weekOm(svc)) { svc.event("update", "Er was deze week al een update met een extra server; deze gaat op je eigen servers"); return null; }
+  if (!magWeer(svc, elke)) { svc.event("update", "Er was kort geleden al een update met een extra server; deze gaat op je eigen servers"); return null; }
   const zelf = svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id), plek = plekVoor(svc, keuze, zelf);
   if (!plek) { svc.event("update", keuze === "ander" ? "Er is geen andere cloud waar een extra server kan komen; de update gaat op je eigen servers" : "Bij deze cloud kan geen extra server komen; de update gaat op je eigen servers", "warn"); return null; }
   const { createJob, choosePlacement } = await import("./jobs.js"), nu = Date.now();

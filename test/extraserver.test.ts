@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { api, killAll, startFirstNode, waitFor, zetWachtwoord } from "./helpers/cluster.js";
-import { plekVoor, weekOm } from "../src/cluster/extraserver.js";
+import { magWeer, plekVoor } from "../src/cluster/extraserver.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-extra-")), uitgave = path.join(base, "release.json"), PW = "slakkenhuis-geheim";
 const release = (v: string) => fs.writeFileSync(uitgave, JSON.stringify({ version: v, image: `lokaal@sha256:${v.at(-1)!.repeat(64)}`, caddyImage: null }));
@@ -15,7 +15,7 @@ test("waar de extra server komt, en hooguit eens per week", () => {
   const svc: any = { cfg: { providers: { scaleway: {}, upcloud: {}, hetzner: {} } }, nodes: () => [hoofd, rij("f", "upcloud")], getSetting: () => String(Date.now() - 6 * 864e5),
     policy: () => ({ placement: [{ provider: "scaleway", region: "x", size: "s" }, { provider: "upcloud", region: "x", size: "s" }, { provider: "hetzner", region: "y", size: "s" }, { provider: "hetzner", region: "w", size: "s", kind: "witness" }] }) };
   assert.equal(plekVoor(svc, "zelfde", hoofd)!.provider, "scaleway"); assert.deepEqual([plekVoor(svc, "ander", hoofd)!.provider, plekVoor(svc, "ander", hoofd)!.region], ["hetzner", "y"], "het liefst een cloud waar nog niets staat");
-  assert.equal(plekVoor(svc, "", hoofd), null); assert.equal(plekVoor(svc, "zelfde", { ...hoofd, provider: "manual" }), null); assert.ok(!weekOm(svc)); assert.ok(weekOm({ ...svc, getSetting: () => undefined }));
+  assert.equal(plekVoor(svc, "", hoofd), null); assert.equal(plekVoor(svc, "zelfde", { ...hoofd, provider: "manual" }), null); assert.ok(!magWeer(svc, 7)); assert.ok(magWeer({ ...svc, getSetting: () => undefined }, 7));
 });
 
 test("één server: de extra server neemt het over tijdens het bijwerken en gaat daarna weg", { skip: process.env.SKIP_CLUSTER === "1", timeout: 480_000 }, async (t) => {

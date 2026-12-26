@@ -41,6 +41,14 @@ test("stille server: bericht na vijf minuten, opnieuw starten na tien, hooguit d
   assert.match(berichten().at(-1)!.titel, /werkt weer/); assert.ok(gebeurd.some((m) => /werkt weer, na 1\d\d minuten/.test(m)));
 });
 
+test("eigen wachttijden: later bericht, later opnieuw starten, en hooguit één keer", async () => {
+  const begin = Date.now() + 90 * 24 * UUR; let nu = begin; const { svc, inst, herstart } = nep(() => nu, () => begin), voor = berichten().length;
+  inst.onderhoud_grenzen = JSON.stringify({ meld: 15, herstart: 30, keren: 1 });
+  const loop = async (ms: number) => { for (const tot = nu + ms; nu < tot; nu += 5000) await stilRonde(svc, nu, async () => null); };
+  await loop(14 * MIN); assert.equal(berichten().length, voor); await loop(2 * MIN); assert.equal(berichten().length, voor + 1); assert.match(berichten().at(-1)!.tekst, /langer dan 30 minuten/);
+  await loop(13 * MIN); assert.equal(herstart.length, 0); await loop(2 * UUR); assert.equal(herstart.length, 1);
+});
+
 test("haalt hij zijn gegevens terug, dan starten we hem niet opnieuw", async () => {
   const begin = Date.now(); let nu = begin;
   const { svc, herstart } = nep(() => nu, () => begin);

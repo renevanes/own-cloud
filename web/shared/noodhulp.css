@@ -15,3 +15,14 @@
 #serverVersies li[data-stand="goed"] svg { color: var(--accent); }
 #serverVersies li[data-stand="stil"] svg { color: var(--danger); }
 #serverVersies .versie-nr { font-variant-numeric: tabular-nums; }
+/* Hoe het verloopt en wie wat koos (features/verloop.js, features/herkomst.js). */
+.verloop { list-style: none; counter-reset: stap; margin: 0 0 12px; padding: 0; }
+.verloop li { counter-increment: stap; position: relative; padding: 0 0 14px 36px; }
+.verloop li::before { content: counter(stap); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--panel); border: 1px solid var(--border); }
+.verloop li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 1px; background: var(--border); }
+.verloop b, .verloop small, .keuze-lijst b, .keuze-lijst small { display: block; overflow-wrap: anywhere; }
+.verloop small, .keuze-lijst small { color: var(--muted); }
+.keuze-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
+.keuze-lijst li { padding: 8px 0; border-top: 1px solid var(--line); }
+.keuze-lijst li:first-child { border-top: 0; }
+.keuze-lijst b { font-weight: 600; }

@@ -25,6 +25,7 @@ import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
 import { lastSeq } from "./changelog.js";
+import { herkomst } from "../onderhoud/herkomst.js";
 import { PAST_BIJ, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
@@ -355,12 +356,11 @@ function antwoordt(svc: ClusterService, n: NodeRow) {
   return !s || !!s.weer;
 }
 
-/** Zo lang wacht een update op een server die niet meedoet; daarna gaan de andere zonder hem verder. */
-export const ALLEEN_NA = 30 * 60_000;
 /** Zonder reserve is de cloud tijdens het bijwerken een paar minuten weg. Vanzelf doen we dat dus hooguit eens per dag. */
 export const ALLEEN_TUSSEN = 24 * 3600_000;
 const WACHT = "update_wacht", ALLEEN = "update_alleen";
-const alleenNa = () => ALLEEN_NA * Number(process.env.EIGEN_ALLEEN_FACTOR ?? 1); // alleen voor proeven
+/** Zo lang wacht een update op een server die niet meedoet (`alleen` in bijwerktijd.ts); daarna gaan de andere zonder hem verder. */
+const alleenNa = (svc: ClusterService) => tijden(svc).alleen * 60_000 * Number(process.env.EIGEN_ALLEEN_FACTOR ?? 1); // factor: alleen voor proeven
 
 /** Wie doen er mee, wie zijn er stil, en is er genoeg om een server te missen? */
 export function wieDoetMee(svc: ClusterService) {
@@ -382,11 +382,11 @@ export function volgtLater(svc: ClusterService, versie: string): string[] | null
 export function updateWacht(svc: ClusterService): { sinds: number; vanzelf: number; op: string[] } | null {
   const w = j<{ sinds: number }>(svc.getSetting(WACHT));
   if (!w?.sinds) return null;
-  return { sinds: w.sinds, vanzelf: Math.max(w.sinds + alleenNa(), Number(svc.getSetting(ALLEEN) || 0) + ALLEEN_TUSSEN), op: wieDoetMee(svc).stil.map(place) };
+  return { sinds: w.sinds, vanzelf: Math.max(w.sinds + alleenNa(svc), Number(svc.getSetting(ALLEEN) || 0) + ALLEEN_TUSSEN), op: wieDoetMee(svc).stil.map(place) };
 }
 
-/** Zo lang moet alles na het bijwerken van een server goed gaan voordat de volgende aan de beurt is. */
-const STABIEL_MS = () => (process.env.CLUSTER_FAST === "1" ? 2000 : 60_000);
+/** Zo lang moet alles na het bijwerken van een server goed gaan voordat de volgende aan de beurt is (`rust` in bijwerktijd.ts). */
+const stabiel = (svc: ClusterService) => (process.env.CLUSTER_FAST === "1" ? 2000 : haast(svc) ? 60_000 : tijden(svc).rust * 60_000);
 /** Doet elke server mee, en hebben de dataservers (bijna) alles? Wie bij het begin al stil was, telt niet mee. */
 function allesBij(svc: ClusterService, stil: string[] = []) {
   const last = lastSeq(svc.db!);
@@ -575,7 +575,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
         tekst: p.terug ? "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist."
           : "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist." });
     }
-    const extra = p.terug || !mee.gezond || haast(svc) ? null : await vraagExtra(svc, tijden(svc).extra, job?.id ?? "");
+    const extra = p.terug || !mee.gezond || haast(svc) ? null : await vraagExtra(svc, tijden(svc).extra, tijden(svc).extraElke, job?.id ?? "");
     return { state: { step: extra ? "extra" : "next", queue: plan(svc, stil), stil, done: [], ...(extra ? { extra } : {}) } };
   }
 
@@ -617,7 +617,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
         return s.bij ? { state: { ...s, bij: null } } : undefined;
       }
       if (!s.bij) return { state: { ...s, bij: Date.now() } };
-      if (Date.now() - s.bij < STABIEL_MS()) return;
+      if (Date.now() - s.bij < stabiel(svc)) return;
       return { state: { ...s, klaar: null, bij: null } };
     }
     const queue: string[] = [...s.queue];
@@ -747,6 +747,8 @@ export function updateSummary(svc: ClusterService) {
     mode: updateMode(svc),
     window: updateWindow(svc),
     plan: tijden(svc),
+    herkomst: herkomst(svc),
+    hoofd: vasteHoofd(svc)?.id ?? null,
     past: PAST_BIJ[j<{ profiel?: string }>(svc.getSetting("plaats_voorkeur"))?.profiel ?? ""] ?? null,
     extra: (() => { const hoofd = vasteHoofd(svc) ?? svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id), plek = (k: "zelfde" | "ander") => { const x = plekVoor(svc, k, hoofd); return x ? place(x) : null; };
       return { zelfde: plek("zelfde"), ander: plek("ander"), kost: kostPerKeer(svc) }; })(),

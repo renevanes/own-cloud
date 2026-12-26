@@ -44,6 +44,8 @@ test("wijzigen: alleen wat kan, en iets onleesbaars is de standaard", () => {
   assert.equal(wijzig(LEEG, { dagen: [] }), "Kies minstens één dag"); assert.match(wijzig(LEEG, { pauze: Date.now() + 60 * DAG }) as string, /vijf weken/);
   assert.match(wijzig(LEEG, { keer: Date.now() - 1 }) as string, /dertig dagen/); assert.match(wijzig(LEEG, { wacht: 2 }) as string, /wacht/);
   assert.deepEqual(wijzig(LEEG, { dagen: [7, 6], wacht: 7 }), { ...LEEG, dagen: [6, 7], wacht: 7 });
+  assert.match(wijzig(LEEG, { extraElke: 1 }) as string, /extra server/); assert.match(wijzig(LEEG, { rust: 0 }) as string, /elke server/); assert.match(wijzig(LEEG, { alleen: 5 }) as string, /stille server/);
+  assert.deepEqual(wijzig(LEEG, { extraElke: 30, rust: 5, alleen: 1440 }), { ...LEEG, extraElke: 30, rust: 5, alleen: 1440 });
   for (const s of [undefined, "{", "null", '{"dagen":[],"wacht":99,"pauze":"x"}']) assert.deepEqual(plan({ getSetting: () => s }), LEEG);
 });
 

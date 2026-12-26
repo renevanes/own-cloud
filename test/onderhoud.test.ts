@@ -34,7 +34,7 @@ function pas(anders: Record<string, unknown> = {}, o: { kop?: Record<string, unk
   return `${data}.${crypto.sign("sha256", Buffer.from(data), (o.vals ? vreemd : paar).privateKey).toString("base64url")}`;
 }
 const gebeurd: string[] = [];
-const svc: any = { db, self: { id: "a" }, cfg: { domain: "proef.nl", masterKey: "m", providers: {}, dns: [], cluster: "proef", image: {} }, stores: [], getSetting, setSettingRaw: setSetting, event: (_: string, m: string) => { gebeurd.push(m); } };
+const svc: any = { db, self: { id: "a" }, cfg: { domain: "proef.nl", masterKey: "m", providers: {}, dns: [], cluster: "proef", image: {} }, stores: [], nodes: () => [], policy: () => ({ autoReplaceAfterMin: 1440, ...JSON.parse(getSetting("cluster_policy") || "{}") }), getSetting, setSettingRaw: setSetting, event: (_: string, m: string) => { gebeurd.push(m); } };
 const berichten = (soort: string) => (db.prepare("SELECT titel FROM meldingen WHERE soort = ? ORDER BY id").pluck().all(soort) as string[]);
 
 test("de standen: wat vanzelf gaat, wat gevraagd wordt, en per handeling anders", () => {
@@ -93,6 +93,13 @@ test("de routes: losser vraagt het wachtwoord, en het pasje opent niets anders",
   for (const url of ["/api/mail-start", "/api/contacts", "/api/bestanden", "/api/onderhoud", "/api/cluster/status", "/api/bewaking"]) for (const h of [{ "x-eigen-pasje": pas() }, { authorization: `Bearer ${pas()}` }]) assert.equal((await app.inject({ url, headers: h as Record<string, string> })).statusCode, 401, url);
   assert.equal((await app.inject({ method: "POST", url: "/api/onderhoud", headers: { "x-eigen-pasje": pas() }, payload: { stand: "alles" } })).statusCode, 401);
   assert.deepEqual(db.prepare("SELECT detail FROM cloud_log WHERE soort = 'onderhoud' ORDER BY at").pluck().all(), ["keuze", "keuze", "github-aan"]);
+  // Wie wat koos, en de wachttijden.
+  const h = na.json().herkomst; assert.equal(h.wie["onderhoud.stand"], undefined, "weer de standaard"); assert.deepEqual(h.laatst.map((w: any) => [w.wat, w.was, w.nu, w.door]), [["onderhoud.stand", "alles", "regel", "jij"], ["onderhoud.stand", "regel", "alles", "jij"]]);
+  assert.equal((await zet({ grenzen: { herstart: 11 } })).statusCode, 400);
+  const g = (await zet({ grenzen: { herstart: 30, vervang: 4320 }, actie: "vervangen", wijze: "vraag", na: 24, reden: "Zo blijft er tijd" })).json(); assert.deepEqual(g.grenzen, { meld: 5, herstart: 30, keren: 3, vervang: 4320 });
+  assert.equal(g.herkomst.wie["grens.herstart"].reden, "Zo blijft er tijd"); assert.equal(g.herkomst.wie["onderhoud.vervangen"].door, "jij"); assert.equal(g.herkomst.wie["grens.meld"], undefined);
+  db.prepare("UPDATE auth_sessions SET label = 'Mijn cloud (GitHub)'").run(); assert.equal((await zet({ grenzen: { herstart: 60 } })).json().herkomst.wie["grens.herstart"].door, "claude", "onderhoud van buitenaf herkennen we zelf");
+  const terug = (await zet({ stand: "alles", grenzen: { meld: 5, herstart: 10, keren: 3, vervang: 1440 } })).json(); assert.deepEqual(Object.keys(terug.herkomst.wie), ["onderhoud.stand"]); assert.equal(terug.acties.find((a: any) => a.id === "vervangen").na, 0);
   assert.equal((await zet({ github: null })).statusCode, 200, "uitzetten mag altijd"); assert.equal((await gh("status", pas())).statusCode, 403);
 });
 

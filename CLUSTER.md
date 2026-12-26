@@ -205,10 +205,14 @@ Zo gaat een update:
    nieuwe versie, in hetzelfde datacenter als de hoofdserver of bij een andere cloud (uit `placement`). Heeft hij alles en is hij met een geldig
    certificaat te bereiken, dan neemt hij de leiding over, eventueel met proefdraaien; daarna gaan de hoofdserver en de rest mee en verdwijnt hij
    weer. Met maar één server en geen scheidsrechter komt er tijdelijk ook een scheidsrechter bij, zodat de cloud tijdens het bijwerken bereikbaar
-   blijft. Bezoekers blijven bij de eigen servers binnenkomen, dus de DNS hoeft niet te veranderen. Hooguit eens per week (Let's Encrypt
-   geeft vijf certificaten per week voor dezelfde naam); bij een dringende herstelversie en bij teruggaan niet. Lukt het niet, dan gaat de update
+   blijft. Bezoekers blijven bij de eigen servers binnenkomen, dus de DNS hoeft niet te veranderen. Hooguit eens per week, of naar keuze per maand of per drie dagen (Let's
+   Encrypt geeft vijf certificaten per week voor dezelfde naam); bij een dringende herstelversie en bij teruggaan niet. Lukt het niet, dan gaat de update
    op de eigen servers. Het opruimen (`ruimExtraOp`) staat los van de update-taak, zodat er ook na een fout geen server blijft staan.
    Per profiel staat een voorstel klaar (`PAST_BIJ` in bijwerktijd.ts); het gaat nooit vanzelf aan.
+   **Inzicht**: *Wanneer bijwerken* en *Onderhoud* laten met de echte servers en keuzes zien hoe een update of een storing verloopt
+   (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
+   (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
+   elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

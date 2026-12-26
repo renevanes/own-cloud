@@ -5,7 +5,8 @@
  *  - een pauze tot een datum, die vanzelf afloopt;
  *  - voor de versie die klaarstaat één keer een eigen moment: dat gaat voor de rest;
  *  - hoe lang de bijgewerkte reserve proefdraait als hoofdserver voordat de oude hoofdserver aan de beurt is (proef.ts);
- *  - of er tijdens het bijwerken een tijdelijke extra server bij komt (extraserver.ts).
+ *  - of er tijdens het bijwerken een tijdelijke extra server bij komt, en hoe vaak hooguit (extraserver.ts);
+ *  - hoe lang het na elke server goed moet gaan, en hoe lang een update wacht op een server die niet antwoordt.
  * Een dringende herstelversie wacht nergens op, tenzij de eigenaar dat uitzette: "dringendTot" en "tegenhouden" in rustig.json zeggen welke
  * versies zo snel mogelijk weg moeten. "Nu bijwerken" kan altijd. Tijden zijn in Nederlandse tijd.
  *
@@ -18,9 +19,10 @@ import { EXTRA_KEUZES, type ExtraKeuze } from "./extraserver.js";
 
 const DAG = 86400_000, UUR = 3600_000;
 /** 1 = maandag … 7 = zondag. */
-export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean; proef: number; extra: ExtraKeuze }
-export const WACHTEN = [0, 1, 3, 7, 14], /** In minuten. */ PROEVEN = [0, 10, 60, 1440], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
-export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0, extra: "" };
+export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean; proef: number; extra: ExtraKeuze; extraElke: number; rust: number; alleen: number }
+export const WACHTEN = [0, 1, 3, 7, 14], /** In minuten. */ PROEVEN = [0, 10, 60, 1440], /** In dagen. Vaker dan eens per drie dagen past niet bij de grens van Let's Encrypt (extraserver.ts). */ EXTRA_ELKE = [30, 7, 3],
+  /** In minuten. */ RUST = [1, 5, 15], /** In minuten. Altijd een einde: anders blijft een kapotte cloud op een kapotte versie. */ ALLEEN = [30, 120, 720, 1440], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
+export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0, extra: "", extraElke: 7, rust: 1, alleen: 30 };
 
 /** Wat bij een profiel past (afweging.ts): hoe zwaarder uitval telt, hoe meer vangnet. Een voorstel; iets wat geld kost gaat nooit vanzelf aan. */
 export const PAST_BIJ: Record<string, { proef: number; extra: ExtraKeuze }> = {
@@ -34,7 +36,8 @@ function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(
 export function plan(b: Bron): Plan {
   const p = json<Partial<Plan>>(b.getSetting("update_plan")) ?? {}, dagen = Array.isArray(p.dagen) ? LEEG.dagen.filter((d) => p.dagen!.includes(d)) : [];
   const getal = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false, proef: PROEVEN.includes(p.proef!) ? p.proef! : 0, extra: EXTRA_KEUZES.includes(p.extra!) ? p.extra! : "" };
+  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false, proef: PROEVEN.includes(p.proef!) ? p.proef! : 0, extra: EXTRA_KEUZES.includes(p.extra!) ? p.extra! : "",
+    extraElke: EXTRA_ELKE.includes(p.extraElke!) ? p.extraElke! : LEEG.extraElke, rust: RUST.includes(p.rust!) ? p.rust! : LEEG.rust, alleen: ALLEEN.includes(p.alleen!) ? p.alleen! : LEEG.alleen };
 }
 /** Controleert een wijziging. Geeft het nieuwe plan, of een zin die zegt wat er niet klopt. */
 export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = Date.now()): Plan | string {
@@ -49,6 +52,9 @@ export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = 
   if (w.dringend !== undefined) { if (typeof w.dringend !== "boolean") return "Kies aan of uit"; p.dringend = w.dringend; }
   if (w.proef !== undefined) { if (!PROEVEN.includes(w.proef as number)) return "Kies hoe lang de reserve proefdraait"; p.proef = w.proef as number; }
   if (w.extra !== undefined) { if (!EXTRA_KEUZES.includes(w.extra as ExtraKeuze)) return "Kies waar je cloud zich bijwerkt"; p.extra = w.extra as ExtraKeuze; }
+  if (w.extraElke !== undefined) { if (!EXTRA_ELKE.includes(w.extraElke as number)) return "Kies hoe vaak er een extra server mag komen"; p.extraElke = w.extraElke as number; }
+  if (w.rust !== undefined) { if (!RUST.includes(w.rust as number)) return "Kies hoe lang je cloud na elke server wacht"; p.rust = w.rust as number; }
+  if (w.alleen !== undefined) { if (!ALLEEN.includes(w.alleen as number)) return "Kies hoe lang een update op een stille server wacht"; p.alleen = w.alleen as number; }
   return p;
 }
 
@@ -86,3 +92,8 @@ export function wanneer(p: Plan, win: [number, number], sinds: number, dringend:
   for (let i = 0; i < 8 * 24; i++) { t = (Math.floor(t / UUR) + 1) * UUR; if (past(p, win, t)) return t; }
   return t;
 }
+
+/** De keuzes zoals het scherm ze noemt, voor wie wat koos (onderhoud/herkomst.ts). Een pauze en een eigen moment gaan vanzelf voorbij. */
+export const alsKeuzes = (p: Plan, win: [number, number]) => ({ "update.tijd": `${p.dagen.join("")} ${win.join("-")}`, "update.wacht": p.wacht, "update.dringend": p.dringend, "update.proef": p.proef,
+  "update.extra": p.extra, "update.extraElke": p.extraElke, "update.rust": p.rust, "update.alleen": p.alleen, "update.pauze": p.pauze, "update.keer": p.keer });
+export const STANDAARD_KEUZES = alsKeuzes(LEEG, [0, 24]);

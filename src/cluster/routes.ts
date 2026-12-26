@@ -10,8 +10,10 @@ import { zetDns } from "./adresvolgt.js";
 import { hoofdStand, stelReserveIn, type ReserveOpdracht } from "./reserve.js";
 import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
-import { plan as tijden, wijzig } from "./bijwerktijd.js";
-import { klaar } from "../onderhoud/keuze.js";
+import { STANDAARD_KEUZES, alsKeuzes, plan as tijden, wijzig } from "./bijwerktijd.js";
+import { onthoudKeuzes } from "../onderhoud/herkomst.js";
+import { wieVraagt } from "../security/onderhoud.js";
+import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { cloudRoutes } from "./clouds.js";
 import { profielRoutes } from "./profiel.js";
@@ -126,14 +128,16 @@ export function clusterRoutes(app: FastifyInstance) {
     const allowed = ["minDataNodes", "witnesses", "autoHeal", "autoReplaceAfterMin", "placement", "snapshotEveryHours", "retentionDays", "drillEveryDays", "terugNaarHoofd"];
     const cur = JSON.parse(svc.getSetting("cluster_policy") ?? "{}");
     for (const k of allowed) if (k in req.body) cur[k] = req.body[k];
+    const was = svc.policy().autoReplaceAfterMin;
     svc.db.prepare("INSERT INTO settings (key, value) VALUES ('cluster_policy', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(cur));
+    onthoudKeuzes(svc, { "grens.vervang": was }, { "grens.vervang": svc.policy().autoReplaceAfterMin }, { "grens.vervang": 1440 }, { door: wieVraagt(req.sessionId) });
     return { ok: true, policy: svc.policy() };
   });
 
   /** Updates: instelling wijzigen (automatisch/melden/uit, venster), nu kijken, of nu bijwerken. */
-  app.post<{ Body: { mode?: string; window?: string; plan?: Record<string, unknown>; check?: boolean; now?: boolean } }>("/api/cluster/update", async (req, reply) => {
+  app.post<{ Body: { mode?: string; window?: string; plan?: Record<string, unknown>; reden?: string; check?: boolean; now?: boolean } }>("/api/cluster/update", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
-    const b = req.body ?? {};
+    const b = req.body ?? {}, keuzes = () => { const k = keuze(svc!, "bijwerken"); return { ...alsKeuzes(tijden(svc!), updates.updateWindow(svc!)), "onderhoud.bijwerken": `${k.wijze} ${k.na}` }; }, was = keuzes();
     const set = (k: string, v: string) => svc!.db!.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v);
     if (b.mode !== undefined) {
       if (!["auto", "melden", "uit"].includes(b.mode)) return reply.code(400).send({ error: "Kies automatisch, melden of uit" });
@@ -148,6 +152,7 @@ export function clusterRoutes(app: FastifyInstance) {
       if (typeof p === "string") return reply.code(400).send({ error: p });
       set("update_plan", JSON.stringify(p));
     }
+    onthoudKeuzes(svc, was, keuzes(), (() => { const k = standaard(stand(svc!), "bijwerken"); return { ...STANDAARD_KEUZES, "onderhoud.bijwerken": `${k.wijze} ${k.na}` }; })(), { door: wieVraagt(req.sessionId), reden: typeof b.reden === "string" ? b.reden : undefined });
     if (b.now) {
       await updates.startNu(svc);
       klaar(svc, "bijwerken:");

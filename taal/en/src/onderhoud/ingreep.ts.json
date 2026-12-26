@@ -25,5 +25,6 @@
  "Hij heeft al een dag bijna geen ruimte meer.": "It has had almost no space left for a day.",
  "Oude schijf bij {0} weggooien?": "Discard the old disk at {0}?",
  "Hij is van een server die is vervangen en kost geld zolang hij er staat. Na je ja is hij voorgoed weg.": "It belongs to a server that was replaced and costs money while it is there. After you say yes it is gone for good.",
- "De oude schijf bij {0} is weggegooid, zoals je vroeg": "The old disk at {0} was discarded, as you asked"
+ "De oude schijf bij {0} is weggegooid, zoals je vroeg": "The old disk at {0} was discarded, as you asked",
+ "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased."
 }

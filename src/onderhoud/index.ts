@@ -14,11 +14,14 @@ import { startNu } from "../cluster/updates.js";
 import { openBinnen } from "../platform/binnen.js";
 import { schrijf } from "../rollen/logboek.js";
 import { secondFactor } from "../security/account.js";
+import { wieVraagt } from "../security/onderhoud.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { OWNER_ID } from "../users.js";
 import { keurPasje, type Repo } from "./githubpas.js";
+import { GRENS_STANDAARD, GRENZEN, grenzen, zetGrens, type Grens } from "./grenzen.js";
+import { herkomst, onthoudKeuzes } from "./herkomst.js";
 import { VANUIT_GITHUB, opVerzoek } from "./ingreep.js";
-import { ACTIES, NA, STANDEN, WIJZEN, antwoord, bewaar, gekozen, keuze, klaar, mag, nieuweKeuzes, stand, streng, vragen, wachttijd, type ActieId, type Stand, type Wijze } from "./keuze.js";
+import { ACTIES, NA, STANDEN, WIJZEN, antwoord, bewaar, gekozen, keuze, klaar, mag, nieuweKeuzes, stand, standaard, uitProfiel, streng, vragen, wachttijd, type ActieId, type Stand, type Wijze } from "./keuze.js";
 import { vraagBijwerken } from "./vraag.js";
 
 export const GITHUB_ROUTE = "/api/onderhoud/github";
@@ -27,10 +30,24 @@ const fout = (statusCode: number, tekst: string, erbij = {}) => Object.assign(ne
 const json = <T>(s: string | undefined): T | null => { try { return s ? JSON.parse(s) as T : null; } catch { return null; } };
 const repo = (svc: ClusterService) => json<Repo>(svc.getSetting(GITHUB));
 
+/** Een dag, zoals bij het aanzetten van de reserve: zo krijgt herstellen eerst de kans. */
+const VERVANG = 1440;
+const alleGrenzen = (svc: ClusterService) => ({ ...grenzen(svc), vervang: svc.policy().autoReplaceAfterMin });
+const grensStandaard = (svc: ClusterService) => ({ ...GRENS_STANDAARD, vervang: VERVANG });
+/** De keuzes zoals het scherm ze noemt, voor wie wat koos. */
+function alsKeuzes(svc: ClusterService): Record<string, unknown> {
+  return { "onderhoud.stand": stand(svc), ...Object.fromEntries((Object.keys(ACTIES) as ActieId[]).map((a) => { const k = keuze(svc, a); return [`onderhoud.${a}`, `${k.wijze} ${k.na}`]; })),
+    ...Object.fromEntries(Object.entries(alleGrenzen(svc)).map(([k, n]) => [`grens.${k}`, n])) };
+}
+function standaardKeuzes(svc: ClusterService): Record<string, unknown> {
+  return { "onderhoud.stand": uitProfiel(svc), ...Object.fromEntries((Object.keys(ACTIES) as ActieId[]).map((a) => { const k = standaard(stand(svc), a); return [`onderhoud.${a}`, `${k.wijze} ${k.na}`]; })),
+    ...Object.fromEntries(Object.entries(grensStandaard(svc)).map(([k, n]) => [`grens.${k}`, n])) };
+}
+
 function toon(svc: ClusterService) {
-  const r = repo(svc);
+  const r = repo(svc), data = svc.nodes("status = 'ready' AND kind = 'data'").length;
   return {
-    cluster: true, stand: stand(svc), gekozen: !!gekozen(svc),
+    cluster: true, stand: stand(svc), gekozen: !!gekozen(svc), uitProfiel: uitProfiel(svc), standaard: standaardKeuzes(svc), herkomst: herkomst(svc), grenzen: alleGrenzen(svc), reserve: data > 1,
     acties: (Object.keys(ACTIES) as ActieId[]).map((id) => ({ id, ...keuze(svc, id) })),
     vragen: vragen(svc).filter((v) => !v.antwoord).map((v) => ({ id: v.id, titel: v.titel, tekst: v.tekst, sinds: v.sinds, ...(wachttijd(svc, v) ? { vanzelf: v.sinds + wachttijd(svc, v) * 3600_000 } : {}) })),
     github: r && { repo: r.repo, laatst: json<{ at: number; actie: string }>(svc.getSetting(LAATST)) },
@@ -42,12 +59,13 @@ export function onderhoudRoutes(app: FastifyInstance) {
 
   app.get("/api/onderhoud", { preHandler: requireOwner }, async () => (clusterService()?.db ? toon(kern()) : { cluster: false }));
 
-  app.post<{ Body: { stand?: Stand; actie?: ActieId; wijze?: Wijze; na?: number; github?: Repo | null; password?: string; code?: string } }>("/api/onderhoud", {
+  app.post<{ Body: { stand?: Stand; actie?: ActieId; wijze?: Wijze; na?: number; github?: Repo | null; grenzen?: Partial<Record<Grens, number>>; reden?: string; password?: string; code?: string } }>("/api/onderhoud", {
     preHandler: requireOwner,
-    schema: { body: object({ stand: { type: "string", enum: STANDEN }, actie: { type: "string", enum: Object.keys(ACTIES) }, wijze: { type: "string", enum: WIJZEN }, na: { type: "integer", enum: NA },
+    schema: { body: object({ stand: { type: "string", enum: STANDEN }, actie: { type: "string", enum: Object.keys(ACTIES) }, wijze: { type: "string", enum: WIJZEN }, na: { type: "integer", enum: NA }, reden: string(200),
+      grenzen: object(Object.fromEntries(Object.entries(GRENZEN).map(([k, n]) => [k, { type: "integer", enum: [...n] }]))),
       github: { type: ["object", "null"], additionalProperties: false, required: ["repo", "id"], properties: { repo: { type: "string", pattern: "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$" }, id: { type: "string", pattern: "^[0-9]{1,20}$" } } }, password: string(1024), code: string(100) }) },
   }, async (req) => {
-    const svc = kern(), b = req.body, nieuw = nieuweKeuzes(svc, b);
+    const svc = kern(), b = req.body, nieuw = nieuweKeuzes(svc, b), was = alsKeuzes(svc);
     const losser = (Object.keys(ACTIES) as ActieId[]).some((a) => streng(nieuw[a]) < streng(keuze(svc, a)));
     if (losser || b.github) {
       if (!b.password) throw fout(403, "Vul je wachtwoord in. Je cloud mag hierna meer zonder het jou te vragen.");
@@ -56,6 +74,8 @@ export function onderhoudRoutes(app: FastifyInstance) {
       if (!hash || !verifyPassword(b.password, hash) || !secondFactor(OWNER_ID, b.code ?? "")) throw fout(403, "Controleer je wachtwoord en tweede inlogcode");
     }
     if (b.stand || (b.actie && b.wijze)) { bewaar(svc, b, nieuw); schrijf(uid(req), { soort: "onderhoud", detail: "keuze" }); }
+    for (const [k, n] of Object.entries(b.grenzen ?? {})) zetGrens(svc, k as Grens, n);
+    onthoudKeuzes(svc, was, alsKeuzes(svc), standaardKeuzes(svc), { door: wieVraagt(req.sessionId), reden: b.reden }, b.stand ? Object.keys(ACTIES).map((a) => `onderhoud.${a}`) : []);
     if (b.github !== undefined) {
       svc.setSettingRaw(GITHUB, b.github ? JSON.stringify({ repo: b.github.repo, id: b.github.id }) : "");
       schrijf(uid(req), { soort: "onderhoud", detail: b.github ? "github-aan" : "github-uit" });
