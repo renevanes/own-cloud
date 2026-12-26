@@ -216,6 +216,14 @@ public class GmailSyncTest {
         smallLimitForBig(api);
 
         // ── reading ──
+        String unread = idOf(original);
+        call(api, "PUT", "/api/settings", Json.obj("openRead", false, "images", true));
+        T.eq(true, Json.map(call(api, "GET", "/api/state", null), "settings").get("images"), "images right away saved");
+        boolean was = s.get(unread).seen;
+        s.setFlag(unread, "seen", false);
+        T.eq(false, call(api, "GET", "/api/message?id=" + unread, null).get("seen"), "opening leaves it unread when the user wants that");
+        call(api, "PUT", "/api/settings", Json.obj("openRead", true, "images", false));
+        if (was) s.setFlag(unread, "seen", true);
         Map<String, Object> msg = call(api, "GET", "/api/message?id=" + idOf(original), null);
         T.eq(true, msg.get("hasHtml"), "html message");
         T.eq(1L, msg.get("remoteImages"), "one remote image blocked");

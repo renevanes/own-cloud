@@ -134,7 +134,7 @@ async function boot() {
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
-  features.indeling.zet(r.indeling);
+  features.indeling.zet(r.indeling); features.agendagedrag.start();
   // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.
   if (!location.hash && !r.tweedeStap?.nu && !me.gast) history.replaceState(null, "", "#" + (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
@@ -326,18 +326,18 @@ function mailVraag(limit) {
 }
 let mailBeurt = 0;
 async function loadMessages(append = false) {
-  const beurt = ++mailBeurt, p = mailVraag(50);
+  const beurt = ++mailBeurt, per = features.mailgedrag.aantal(), p = mailVraag(per);
   if (append && mail.items.length) { p.set("before", mail.items.at(-1).date); p.set("beforeId", mail.items.at(-1).id); }
   const postvak = features.postvakken.huidig(), rows = await api("/api/mail/messages?" + p);
   if (postvak !== features.postvakken.huidig() || beurt !== mailBeurt) return; // intussen een andere map gekozen
   features.postvakken.onthoud(rows);
   mail.items = append ? mail.items.concat(rows) : rows;
-  $("#moreMail").hidden = rows.length < 50;
+  $("#moreMail").hidden = rows.length < per;
   drawMessages();
 }
 /** Stil bijwerken: wat je al had geladen en je plek in de lijst blijven. false = er kwam iets tussen, straks nog eens. */
 async function verversMail() {
-  const beurt = mailBeurt, oud = mail.items, aantal = Math.min(200, Math.max(50, oud.length)), postvak = features.postvakken.huidig();
+  const beurt = mailBeurt, oud = mail.items, aantal = Math.min(200, Math.max(features.mailgedrag.aantal(), oud.length)), postvak = features.postvakken.huidig();
   const [rows] = await Promise.all([api("/api/mail/messages?" + mailVraag(aantal)), loadFolders()]);
   if (beurt !== mailBeurt || oud !== mail.items || postvak !== features.postvakken.huidig()) return false;
   features.postvakken.onthoud(rows);
@@ -385,8 +385,7 @@ async function veeg(m, naar) {
 }
 function veegMail(m) {
   return {
-    rechts: m.folder === "inbox" ? { icoon: "archief", tekst: "Archiveren", kleur: "goed", doe: () => veeg(m, "archive") } : ["archive", "trash"].includes(m.folder) ? { icoon: "inbox", tekst: "Naar inbox", kleur: "goed", doe: () => veeg(m, "inbox") } : null,
-    links: ["trash", "drafts"].includes(m.folder) ? null : { icoon: "prullenbak", tekst: "Verwijderen", kleur: "weg", doe: () => veeg(m, "trash") },
+    rechts: features.mailgedrag.veeg("rechts", m, veeg), links: features.mailgedrag.veeg("links", m, veeg),
   };
 }
 function sluitBericht() {
@@ -395,26 +394,25 @@ function sluitBericht() {
   $("#tab-mail").classList.remove("reading");
 }
 
-async function openMessage(id) {
+async function openMessage(id, opmaak = false) {
   mail.current = id;
-  const m = await api("/api/mail/messages/" + id);
+  const m = Object.assign(await api("/api/mail/messages/" + id), { opmaak });
   features.postvakken.onthoud([m]);
   $$("#messages li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === id));
-  $(`#messages li[data-id="${id}"]`)?.classList.remove("unread");
   $("#tab-mail").classList.add("reading");
+  features.mailgedrag.open(m);
   const to = JSON.parse(m.to_addrs || "[]").map((a) => a.name ? `${esc(a.name)} &lt;${esc(a.address)}&gt;` : esc(a.address)).join(", ");
   const r = $("#reader");
   r.classList.remove("empty");
   r.innerHTML = `
     <div class="actions">
       <button class="ghost back" data-act="back">${icoon("links")}Terug</button>
-      <button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>
-      ${m.has_others ? `<button class="ghost" data-act="replyAll" title="Allen beantwoorden" aria-label="Allen beantwoorden">${icoon("allen")}Allen</button>` : ""}
+      ${features.mailgedrag.volgorde(`<button class="ghost" data-act="reply">${icoon("antwoord")}Beantwoorden</button>`, m.has_others ? `<button class="ghost" data-act="replyAll" title="Allen beantwoorden" aria-label="Allen beantwoorden">${icoon("allen")}Allen</button>` : "")}
       <button class="ghost" data-act="forward">${icoon("doorsturen")}Doorsturen</button>
       <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
       ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
       <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
-      <button class="ghost" data-act="unread" title="Ongelezen" aria-label="Markeren als ongelezen">${icoon("ongelezen")}</button>
+      ${features.mailgedrag.knop(m)}
       <button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>
       ${m.folder === "spam" ? `<button class="ghost" data-act="notspam" title="Geen spam" aria-label="Geen spam">${icoon("inbox")}Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox" title="Naar inbox" aria-label="Naar inbox">${icoon("inbox")}Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
@@ -430,20 +428,22 @@ async function openMessage(id) {
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${features.bijlagen.rij(m)}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
-    ${m.body_html
+    ${features.mailgedrag.alsTekst(m) ? `<p class="muted"><small><a href="#" id="metOpmaak">Met opmaak tonen</a></small></p>` : ""}
+    ${m.body_html && !features.mailgedrag.alsTekst(m)
       ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
 
   void features.postteam.vul(m); void features.mailideeen.vul(m);
-  if (m.body_html) {
+  $("#metOpmaak")?.addEventListener("click", (e) => { e.preventDefault(); openMessage(m.id, true); });
+  if (m.body_html && !features.mailgedrag.alsTekst(m)) {
     const frame = $("iframe", r);
     const render = (allowImgs) => {
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${allowImgs ? "https: http:" : ""}; font-src data:">`;
       frame.srcdoc = `<!doctype html><html><head>${csp}<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111}</style></head><body>${m.body_html}</body></html>`;
       frame.onload = () => { frame.style.height = Math.max(phoneScreen() ? 120 : 400, frame.contentDocument?.body?.scrollHeight + 40 || 600) + "px"; };
     };
-    render(false);
-    $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };
+    const meteen = features.mailgedrag.toonAfbeeldingen(m); render(meteen); if (meteen) $("#imgNote").remove();
+    else $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };
   }
 
   $$(".thread div", r).forEach((d) => (d.onclick = () => openMessage(Number(d.dataset.id))));
@@ -469,10 +469,11 @@ async function openMessage(id) {
     if (act === "reply" || act === "replyAll") {
       const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
       if (!wie) return;
-      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak });
+      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: features.mailgedrag.is("citaat", "nee") ? "" : `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak });
     }
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments, postvak: m.postvak });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
+    if (act === "read") return features.mailgedrag.zetGelezen(m);
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;
     if (act === "nu") await api(`/api/mail/messages/${m.id}/snooze`, { method: "POST", body: { until: null } });
     if (act === "unread") await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_read: false } });
@@ -480,7 +481,8 @@ async function openMessage(id) {
     if (naar && naar !== m.folder) { const undo = await verplaats(m, naar); melding(VERPLAATST[naar], async () => { await undo(); mailGewijzigd(true); }); }
     if (act === "spam" || act === "notspam") await api(`/api/mail/messages/${m.id}/spam`, { method: "POST", body: { spam: act === "spam" } });
     if (act === "delete" && m.folder === "trash") { if (!confirm("Definitief verwijderen?")) return; await api("/api/mail/messages/" + m.id, { method: "DELETE" }); }
-    sluitBericht();
+    const volgende = act === "unread" || mail.vanZoeken ? null : features.mailgedrag.volgende(m.id);
+    if (volgende) await openMessage(volgende); else sluitBericht();
     loadMessages(); loadFolders();
   };
 }
@@ -520,7 +522,7 @@ function initMail() {
   $("#moreMail").onclick = () => loadMessages(true);
   $("#composeFab").onclick = () => openCompose();
   $("#compose").onclick = () => { klapIn(); openCompose(); };
-  features.gemak.start();
+  features.gemak.start(); features.mailgedrag.start();
   loadFolders(); loadMessages();
 }
 
@@ -537,7 +539,7 @@ async function loadCalendar() {
   const start = new Date(first); if (!cal.lijst) start.setDate((cal.week ? first.getDate() : 1) - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
   const end = new Date(start); end.setDate(start.getDate() + aantal);
   // Open taken met een datum staan er ook bij (zonder verbinding of tijdens een update gewoon niet).
-  const [events, taken] = await Promise.all([api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`), api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null)]);
+  const [events, taken] = await Promise.all([api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`), features.agendagedrag.is("taken", "nee") ? null : api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null)]);
   if (beurt !== calBeurt) return; // intussen opnieuw gevraagd: een ouder antwoord mag het nieuwere niet overschrijven
   cal.events = events.filter((e) => !features.gezin.hidden(e.calendar_id)); cal.tasks = taken?.items ?? [];
   const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
@@ -552,7 +554,7 @@ async function loadCalendar() {
   if (cal.week) {
     const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; }), kort = (d) => d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
     $("#calTitle").textContent = days[0].getMonth() === days[6].getMonth() ? `${days[0].getDate()} – ${kort(days[6])}` : `${kort(days[0])} – ${kort(days[6])}`; $("#calTitle").title = `Week ${weeknummer(days[3])}`;
-    return drawWeek($("#calWeek"), { days, events: cal.events, bounds: dagGrens, tasksOn: (d) => cal.tasks.filter((t) => t.datum === dagVan(d)).length, color, esc, names: dagNamen() });
+    return drawWeek($("#calWeek"), { days, events: cal.events, bounds: dagGrens, tasksOn: (d) => cal.tasks.filter((t) => t.datum === dagVan(d)).length, color, esc, names: dagNamen(), begin: features.agendagedrag.begin() });
   }
   $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", ...(phoneScreen() && first.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
   const today = dayKey(new Date());
@@ -565,7 +567,7 @@ async function loadCalendar() {
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
     const evs = cal.events.filter((e) => dagGrens(e)[0] < de && dagGrens(e)[1] > ds);
     html += `<div class="day ${d.getMonth() !== first.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
-      <span class="num">${d.getDate()}</span>${i % 7 ? "" : `<small class="weeknr" title="Weeknummer">${weeknummer(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3))}</small>`}
+      <span class="num">${d.getDate()}</span>${i % 7 || features.agendagedrag.is("weeknummers", "nee") ? "" : `<small class="weeknr" title="Weeknummer">${weeknummer(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3))}</small>`}
       ${evs.slice(0, 3).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : fmtTime(e.occurrence_start) + " "}${esc(e.title)}</div>`).join("")}
       ${cal.tasks.some((t) => t.datum === dagVan(d)) ? `<div class="ev taak">${icoon("taken", "klein")}${cal.tasks.filter((t) => t.datum === dagVan(d)).length}</div>` : ""}
       ${evs.length > 3 ? `<div class="muted" style="font-size:11px">+${evs.length - 3}</div>` : ""}
@@ -610,7 +612,7 @@ function openEvent(ev, bewaard = null) {
   $("#eventDlgTitle").textContent = readOnly ? "Afspraak bekijken" : ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
   $("#deleteEvent").hidden = !ev?.id || readOnly;
   const start = ev?.occurrence_start ?? ev?.start ?? (() => { const d = new Date(cal.selected); d.setHours(Math.min(23, new Date().getHours() + 1), 0, 0, 0); return d.getTime(); })();
-  const end = ev?.end ? start + ev.end - ev.start : start + 3600e3;
+  const end = ev?.end ? start + ev.end - ev.start : start + features.agendagedrag.duur();
   const allDay = !!ev?.all_day;
   f.elements.all_day.checked = allDay;
   setAllDayInputs(allDay);
@@ -672,7 +674,7 @@ async function eventAction(action) {
     const allDay = f.elements.all_day.checked;
     let start = new Date(allDay ? f.elements.start.value + "T00:00:00Z" : f.elements.start.value).getTime();
     let end = new Date(allDay ? f.elements.end.value + "T00:00:00Z" : f.elements.end.value).getTime() + (allDay ? 864e5 : 0);
-    if (end <= start) end = start + (allDay ? 864e5 : 3600e3);
+    if (end <= start) end = start + (allDay ? 864e5 : features.agendagedrag.duur());
     const body = {
       title: f.elements.title.value, location: f.elements.location.value || null, description: f.elements.description.value || null,
       start, end, all_day: allDay, rrule: features.reeks.rrule(), calendar_id: f.elements.calendar_id.value === "nieuw" ? await features.omgevingen.thuis("agenda") : Number(f.elements.calendar_id.value),
@@ -692,6 +694,7 @@ async function eventAction(action) {
 }
 
 async function initAgenda() {
+  const vast = features.agendagedrag.weergave(); if (vast) Object.assign(cal, agendaStand(vast));
   // De knoppen werken meteen, ook als de agenda's bij een trage verbinding nog onderweg zijn.
   const agendas = api("/api/calendars").then((all) => { cal.calendars = all; });
   $("#calGrid").onclick = (e) => { const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
@@ -700,7 +703,7 @@ async function initAgenda() {
   $("#calWeek").onclick = async (e) => {
     if (e.target.closest(".week-ev")) return openItem(e.target.closest(".week-ev"));
     const kolom = e.target.closest(".week-kolom"); if (!kolom) return;
-    await agendas.catch(() => {}); const start = timeAt(kolom, e.clientY); cal.selected = new Date(start); openEvent({ start, end: start + 3600e3 });
+    await agendas.catch(() => {}); const start = timeAt(kolom, e.clientY); cal.selected = new Date(start); openEvent({ start, end: start + features.agendagedrag.duur() });
   };
   $("#dayList").onclick = (e) => {
     if (e.target.closest("[data-agendas]")) return features.gezin.calendars();
