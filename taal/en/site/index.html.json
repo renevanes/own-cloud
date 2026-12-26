@@ -28,7 +28,6 @@
  "De agenda met een maandoverzicht": "The calendar with a month view",
  "De app met verzonnen gegevens": "The app with made-up data (in Dutch; it is available in English too)",
  "In één minuut uitgelegd": "Explained in one minute",
- "De film heeft geen geluid. Liever alles zien, ook hoe herstellen gaat? <a>Bekijk de lange versie</a>.": "The film has no sound. Want to see everything, including how recovery works? <a>Watch the long version</a>.",
  "Dit geldt voor de opzet met twee servers en een scheidsrechter. Met één server heb je wel back-ups, maar neemt niets het vanzelf over.": "This applies to the setup with two servers and a referee. With one server you do have backups, but nothing takes over by itself.",
  "Kies clouds die weinig met elkaar te maken hebben: andere eigenaar, andere stad, ander land. Bij elke aanbieder zie je wie de eigenaar is en welk recht er geldt. Zo weet je of je cloud echt Europees is.": "Choose clouds that have little to do with each other: a different owner, a different city, a different country. For each provider you see who owns it and which law applies. So you know whether your cloud really is European.",
  "Helemaal los van elkaar kan niet. Je adres en je herstelsleutel zijn er maar één keer. <a>Dit delen de plekken toch</a>.": "Complete independence is not possible. Your address and your recovery key exist only once. <a>This is what the locations still share</a>.",
@@ -53,5 +52,6 @@
  "Keuzevrijheid": "Freedom of choice",
  "Kan ik weg als ik wil?": "Can I leave if I want to?",
  "Een grote cloud, een kleine Europese aanbieder of je eigen server: het mag allemaal, ook door elkaar. Je kunt verhuizen zonder je gegevens kwijt te raken. De broncode is openbaar, dus iedereen kan ermee verder als wij stoppen.": "A large cloud, a small European provider or your own server: all of it is fine, also mixed. You can move without losing your data. The source code is public, so anyone can carry on with it if we stop.",
- "Eén app voor Android en voor elke browser. Overstappen van Google kan met je hele archief: Drive, foto's, mail, agenda's en contacten.": "One app for Android and for any browser. You can move from Google with your whole archive: Drive, photos, mail, calendars and contacts."
+ "Eén app voor Android en voor elke browser. Overstappen van Google kan met je hele archief: Drive, foto's, mail, agenda's en contacten.": "One app for Android and for any browser. You can move from Google with your whole archive: Drive, photos, mail, calendars and contacts.",
+ "Liever alles zien, ook hoe herstellen gaat? <a>Bekijk de lange versie</a>.": "Want to see everything, including how recovery works? <a>Watch the long version</a>."
 }

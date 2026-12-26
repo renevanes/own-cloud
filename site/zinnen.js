@@ -2,7 +2,7 @@
 export default {
   kort: "Film: hoe Eigen Cloud werkt, korte versie",
   lang: "Film: hoe Eigen Cloud werkt, lange versie",
-  filmtaal: "De tekst in deze film is Nederlands.",
+  filmtaal: "De tekst en de stem in deze film zijn Nederlands.", filmstem: "De stem is een computerstem.",
   aanbieder: "Aanbieder", eigenaar: "Eigenaar", oordeel: "Oordeel", echt: "In het echt gebruikt", ja: "Ja", nee: "Nog niet",
   naam_klein: "Klein", naam_compleet: "Compleet", naam_ruim: "Ruim",
   een_server: "Eén server",

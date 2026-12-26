@@ -7,6 +7,7 @@ online na elke wijziging op `main`. Er komt geen nieuwe versie van de app door.
 - `_schil.html` is de kop en voet van elke pagina, `zinnen.js` de tekst bij stukken die `scripts/site.ts` zelf maakt.
 - Prijzen komen uit `src/broker/config.ts`, het oordeel over aanbieders uit `web/shared/soevereiniteit.js`. Typ ze niet over.
 - De films en de beelden van de app zijn met verzonnen gegevens gemaakt.
+- De stem in de films is een computerstem (Supertonic 3). Volgens de licentie moet dat erbij staan; `scripts/site.ts` zet het onder elke film.
 
 Afspraken over de inhoud:
 

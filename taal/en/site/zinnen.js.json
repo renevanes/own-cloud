@@ -1,7 +1,6 @@
 {
  "Film: hoe Eigen Cloud werkt, korte versie": "Film: how Eigen Cloud works, short version",
  "Film: hoe Eigen Cloud werkt, lange versie": "Film: how Eigen Cloud works, long version",
- "De tekst in deze film is Nederlands.": "The text in this film is in Dutch.",
  "Oordeel": "Rating",
  "In het echt gebruikt": "Used for real",
  "Klein": "Small",
@@ -19,5 +18,7 @@
  "Opslag, twee kopieën": "Storage, two copies",
  "Betaling en domeinnaam": "Payment and domain name",
  "Onze service": "Our service",
- "Jij betaalt": "You pay"
+ "Jij betaalt": "You pay",
+ "De tekst en de stem in deze film zijn Nederlands.": "The text and the voice in this film are in Dutch.",
+ "De stem is een computerstem.": "The voice is computer-generated."
 }

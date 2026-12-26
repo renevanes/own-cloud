@@ -32,7 +32,7 @@ async function zinnen(taal: string): Promise<Zinnen> {
 
 function film(naam: "kort" | "lang", taal: string, wortel: string, z: Zinnen) {
   const een = (vorm: "breed" | "telefoon", maat: string) => `<video class="${vorm === "breed" ? "liggend" : "staand"}" controls playsinline preload="none" ${maat} poster="${wortel}beeld/${naam}-${vorm}.jpg" aria-label="${esc(z[naam])}"><source src="${wortel}video/${naam}-${vorm}.mp4" type="video/mp4"></video>`;
-  return een("breed", 'width="1280" height="720"') + een("telefoon", 'width="720" height="1280"') + (taal !== BASIS ? `<p class="klein">${z.filmtaal}</p>` : "");
+  return een("breed", 'width="1280" height="720"') + een("telefoon", 'width="720" height="1280"') + `<p class="klein">${taal !== BASIS ? `${z.filmtaal} ` : ""}${z.filmstem}</p>`;
 }
 
 async function aanbieders(taal: string, z: Zinnen) {
