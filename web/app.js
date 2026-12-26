@@ -910,12 +910,12 @@ async function loadCluster() {
 
   if ($("#nodeMap")) $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
   $("#nodeCards").innerHTML = active.map((n) => {
-    const stale = n.status === "ready" && !n.isSelf && n.lastContact && Date.now() - n.lastContact > 15000;
+    const nooit = n.status === "ready" && !n.isSelf && !n.lastContact, stale = n.status === "ready" && !n.isSelf && (nooit || Date.now() - n.lastContact > 15000);
     const roleText = n.kind === "witness" ? "Witness · beslist mee bij storingen" : n.isLeader ? "Hoofdcloud" : "Reserve · houdt alles bij en neemt het over bij een storing";
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
       <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><span class="name">${esc(n.place || n.id)}</span></div>
-      <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
-        ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
+      <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? nooit ? "nog geen contact" : "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
+        ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}${nooit && n.kind === "data" ? "loopt misschien achter" : `contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}`}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
       <div class="tech">${esc(n.id)} · ${esc(n.size ?? "")}${n.ipv4 ? " · " + esc(n.ipv4) : ""}${c.update?.nodes?.[n.id]?.version ? " · versie " + esc(c.update.nodes[n.id].version) : ""}</div>
       ${n.mailPortsClosed ? `<p class="warn-text"><small>Mailprogramma's (zoals Thunderbird of Outlook) kunnen deze server niet bereiken: de firewall van deze oudere server laat poort 993 en 465 nog niet door. Vernieuwen zet een nieuwe server op dezelfde plek, met die poorten open; je gegevens gaan vanzelf mee.</small></p>` : ""}
       ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}${n.kind === "data" && !n.isLeader && !stale ? `<button class="ghost" data-hoofd="${n.id}">${icoon("server")}Hoofdcloud maken</button>` : ""}<button class="ghost" data-move="${n.id}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}">Opheffen</button></div>` : ""}

@@ -12,13 +12,14 @@ import { makeStore } from "../src/cluster/stores.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "herstart-"));
 const { mijnCloud, extraConfig, verpakSleutel, SLEUTEL, EXTRA_BUCKET } = await import("../src/console/mijncloud.js");
+const snapshotSleutel = (ts: number) => `db/snapshots/${"9".padStart(12, "0")}-1-${ts}.snap`;
 const WW = "een-heel-lang-wachtwoord", HOOFD = "203.0.113.2", RESERVE = "203.0.113.1";
 
 test("de reserve herstarten: alleen die server, en alleen als hij stil is", async (t) => {
   const s3 = fakeS3(), scw = fakeScaleway(), backupUrl = `http://127.0.0.1:${await s3.listening}`;
   process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
   t.after(async () => { await s3.close(); await scw.close(); delete process.env.EIGEN_SCW_API; fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
-  let stil = true, hoofdStil = false, binnen = true;
+  let stil = true, hoofdStil = false, binnen = true, opdrachten = 0;
   const regels: string[] = [];
   const o: any = {
     upcloudToken: "up-tok", wachtwoord: WW, domein: "mijn.vanes.nl", wachtMs: 5, maxWachtMs: 200, log: (s: string) => regels.push(s), backup: SCW, backupUrl, webserver: async () => true, zoekAdres: async () => [],
@@ -26,6 +27,7 @@ test("de reserve herstarten: alleen die server, en alleen als hij stil is", asyn
       if (ip === RESERVE) { if (scw.st.servers.some((s) => s.herstart)) stil = false; return { status: stil ? 502 : 200, json: null }; }
       if (hoofdStil) return { status: 502, json: null };
       if (pad === "/api/login") return binnen ? { status: 200, json: { token: "t" } } : { status: 503, json: { error: "nog niet bevestigd" } };
+      if (pad === "/api/cluster/jobs") { opdrachten++; assert.equal(scw.st.servers.some((s) => s.herstart), false, "eerst de back-up"); await winkel.put(snapshotSleutel(2e12), Buffer.from("x")); return { status: 503, json: null }; }
       if (pad === "/api/cluster/status") return { status: 200, json: { lastSeq: 90, term: 7, nodes: [{ id: "ams", place: "Scaleway Amsterdam", status: "ready", lastContact: 0, lag: 90 }], stores: [], jobs: [], events: [{ ts: 1e12, level: "warn", message: "Er was iets" }] } };
       if (pad === "/api/beheer/extra-backup") return { status: 200, json: { hoofd: "fra", servers: [{ id: "ams", kind: "data", status: "ready", bij: false }] } };
       return { status: 200, json: {} };
@@ -53,7 +55,10 @@ test("de reserve herstarten: alleen die server, en alleen als hij stil is", asyn
   hoofdStil = false;
   assert.ok(!scw.st.servers.some((s) => s.herstart), "nog niets herstart");
 
-  await mijnCloud("reserve-herstarten", o);
+  await winkel.put(snapshotSleutel(1e12), Buffer.from("x"));
+  binnen = true;
+  await mijnCloud("reserve-herstarten", { ...o, maxWachtMs: 5000 });
+  assert.equal(opdrachten, 1); assert.ok(regels.some((r) => /eerst een verse volledige back-up/.test(r)));
   assert.deepEqual(scw.st.servers.map((s) => [s.id, s.state, s.herstart ?? 0]), [["ams", "running", 1], ["ander", "running", 0]], "alleen de reserve, en niets weg");
   assert.ok(regels.some((r) => /De reserve antwoordt weer/.test(r)));
   await assert.rejects(mijnCloud("reserve-herstarten", o), /antwoordt gewoon/);
