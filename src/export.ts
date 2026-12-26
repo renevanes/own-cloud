@@ -18,7 +18,7 @@ import { pathOf } from "./bestanden/store.js";
 import { beeld, type FotoRij, type Recept } from "./photos/beeld.js";
 
 const selections = {
-  messages: "SELECT * FROM messages WHERE user_id=? ORDER BY id",
+  messages: "SELECT * FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id=?) ORDER BY id",
   attachments: "SELECT a.* FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?",
   environments: "SELECT id,naam,soort,kleur,vast,uren FROM omgevingen WHERE user_id=?",
   environmentItems: "SELECT soort,ding,omgeving_id FROM omgeving_plek WHERE user_id=?",
@@ -153,7 +153,7 @@ export function exportRoutes(app: FastifyInstance) {
         const h = crypto.createHash("sha256"); for await (const b of fs.createReadStream(local)) h.update(b);
         manifest.push({ name, bytes: fs.statSync(local).size, sha256: h.digest("hex") }); archive.file(local, { name });
       };
-      for (const m of copy.prepare("SELECT id,raw_path FROM messages WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) if (m.raw_path) await appendFile(m.raw_path, `mail/${m.id}.eml`);
+      for (const m of copy.prepare("SELECT id,raw_path FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id=?) ORDER BY id").iterate(userId) as Iterable<any>) if (m.raw_path) await appendFile(m.raw_path, `mail/${m.id}.eml`);
       for (const a of copy.prepare(selections.attachments).iterate(userId) as Iterable<any>) await appendFile(a.path, `bijlagen/${a.id}-${path.basename(a.filename ?? "bijlage").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 180)}`);
       for (const p of copy.prepare("SELECT id,path,filename FROM photos WHERE user_id=? ORDER BY id").iterate(userId) as Iterable<any>) await appendFile(p.path, `fotos/${p.id}${path.extname(p.filename).replace(/[^a-zA-Z0-9.]/g, "").slice(0, 12)}`);
       // Wat je aan een foto bewerkte zit niet in het origineel: die foto's ook zoals jij ze maakte. Eén voor één, want ze zijn groot.

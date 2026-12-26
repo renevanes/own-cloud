@@ -93,8 +93,11 @@ zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, 
 zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf, k) {
   const fts = ftsQuery(woorden.join(" "));
   if (!fts) return { totaal: 0, items: [] };
-  const r = bladzijde(`id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read${metOmgeving(me, "postvak", "messages.user_id", "messages.user_id")}`,
-    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND ${inOmgevingSql(me, k.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
+  // Kiezen en tellen gaat uit de index; alleen van wat op het scherm komt, lezen we het bericht. Anders leest elk zoekwoord alle mail waar het in staat.
+  const keuze = bladzijde("id",
+    `FROM messages INDEXED BY messages_tellen WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND ${inOmgevingSql(me, k.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
+  const r = { totaal: keuze.totaal, rijen: db.prepare(`SELECT id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read${metOmgeving(me, "postvak", "messages.user_id", "messages.user_id")}
+    FROM messages WHERE id IN (${keuze.rijen.map((x) => x.id).join(",")}) ORDER BY date DESC, id DESC`).all() as any[] };
   const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `${vertaalBericht(k.taal, "Bijlage", { los: true })} ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
   return { totaal: r.totaal, items: r.rijen.map((m) => ({ ...plek(m), id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: inBijlage(m.id) ?? m.snippet ?? "", datum: m.date })) };

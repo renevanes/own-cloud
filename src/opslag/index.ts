@@ -94,7 +94,8 @@ export function opslagRoutes(app: FastifyInstance) {
   /** De grootste dingen, van alle soorten door elkaar. Openen gaat zoals bij zoeken, weggooien via het onderdeel zelf. */
   app.get("/api/opslag/groot", async (req) => {
     const me = uid(req), ids = mijnPostvakken(me), top = 30;
-    const mail = db.prepare(`SELECT m.id, COALESCE(m.subject, '') AS naam, m.date AS datum, m.folder, COALESCE(m.from_name, m.from_addr, '') AS van, ${BERICHT} AS bytes FROM messages m WHERE m.user_id IN (${vraag(ids.length)}) AND m.folder NOT IN ('trash','spam') ORDER BY bytes DESC LIMIT ${top}`).all(...ids) as { bytes: number }[];
+    const mail = db.prepare(`SELECT m.id, COALESCE(m.subject, '') AS naam, m.date AS datum, m.folder, COALESCE(m.from_name, m.from_addr, '') AS van, g.bytes
+      FROM (SELECT m.id, ${BERICHT} AS bytes FROM messages m INDEXED BY messages_tellen WHERE m.user_id IN (${vraag(ids.length)}) AND m.folder NOT IN ('trash','spam') ORDER BY bytes DESC LIMIT ${top}) g JOIN messages m ON m.id = g.id ORDER BY g.bytes DESC`).all(...ids) as { bytes: number }[];
     const fotos = db.prepare(`SELECT id, filename AS naam, filename, mime, taken_at AS datum, taken_at, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, COALESCE(size, 0) AS bytes FROM photos WHERE user_id = ? AND deleted_at IS NULL ORDER BY size DESC LIMIT ${top}`).all(me) as { bytes: number }[];
     const bestanden = (db.prepare(`SELECT id, name AS naam, updated AS datum, parent_id AS map, size AS bytes FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 ORDER BY size DESC LIMIT ${top}`).all(me) as { bytes: number; map: number | null }[])
       .map((f) => ({ ...f, in: pathOf(db, f.map).map((p) => p.name).join(" / ") }));
