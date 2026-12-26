@@ -33,8 +33,7 @@ function createReeks({ api }) {
       return `${f.rrule.value.split(";").filter((d) => !d.startsWith("COUNT=")).join(";")};UNTIL=${einde}`;
     },
     /** "een", "volgend" of "alles"; null als je toch niets wilt. Een andere herhaling kan niet voor één keer gelden. */
-    vraag(soort) {
-      const een = soort === "weg" || this.rrule() === was?.rrule;
+    vraag(soort, een = soort === "weg" || this.rrule() === was?.rrule) {
       dialog.innerHTML = `<h3>${VRAAG[soort]}</h3><ul class="files-acts">
         ${een ? `<li><button type="button" class="meer-row" data-deel="een">${icoon("agenda")}<span class="grow">Alleen deze keer</span></button></li>` : ""}
         <li><button type="button" class="meer-row" data-deel="volgend">${icoon("verder")}<span class="grow">Deze en alle volgende</span></button></li>

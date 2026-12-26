@@ -19,6 +19,7 @@ import { checkRevision, revisionTag } from "./security/preconditions.js";
 import { davFilterMatches } from "./davFilter.js";
 import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
+import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 
 const xml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
@@ -61,8 +62,7 @@ export function importVCards(text: string, userId: number) {
   const insert = db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)");
   db.transaction(() => {
     for (const [raw] of text.replace(/^\uFEFF/, "").matchAll(/^BEGIN:VCARD\r?\n[\s\S]*?^END:VCARD[ \t]*$/gim)) {
-      // Foto's bewaart de cloud niet bij een contact, en ze maken een kaart al snel te groot.
-      let card = raw.replace(/\r?\n[ \t]/g, "").replace(/^(?:[^:;.\r\n]+\.)?PHOTO[;:].*\r?\n/gim, "") + "\r\n";
+      let card = zonderGroteFoto(raw.replace(/\r?\n[ \t]/g, "") + "\r\n");
       const value = (f: string) => new RegExp(`^(?:[^:;.\\r\\n]+\\.)?${f}(?:;[^:\\r\\n]*)?:[ \\t]*(\\S.*)$`, "im").exec(card)?.[1]?.trim();
       if (!value("FN")) { // zonder naam: bedrijf, mailadres of nummer als naam
         const name = value("ORG")?.replace(/;+$/, "") || value("EMAIL") || value("TEL");
@@ -289,7 +289,7 @@ export async function davRoutes(app: FastifyInstance) {
 }
 
 const waarden = list(object({ waarde: string(320), soort: { enum: [...SOORTEN] } }, ["waarde"]), 30), kort = string(300);
-const contactVelden = { boek: { ...integer(1), type: ["integer", "null"] }, name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100),
+const contactVelden = { boek: { ...integer(1), type: ["integer", "null"] }, name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100), foto: { ...string(MAX_FOTO), type: ["string", "null"] }, // base64; null haalt de foto weg
   details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000), groepen: list(string(60), 20),
     adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) }) };
 const kaartMet = (kaart: string, d?: Partial<Details>) => parseVCard(d ? metDetails(kaart, netteDetails(d)) : kaart);
@@ -308,18 +308,18 @@ export function contactRoutes(app: FastifyInstance) {
     const me = uid(req), boeken = new Map(mijnBoeken(me).map((b) => [b.id, b]));
     // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen.
     return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { vcard: string; boek: number | null }[])
-      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
+      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
   });
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');
     return (db.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY name").all(uid(req)) as { vcard: string }[]).map((c) => c.vcard).join("");
   });
-  app.post<{ Body: { name: string; email?: string; phone?: string; details?: Partial<Details>; boek?: number | null } }>("/api/contacts", { schema: { body: object(contactVelden, ["name"]) } }, async (req) => {
+  app.post<{ Body: { name: string; email?: string; phone?: string; foto?: string | null; details?: Partial<Details>; boek?: number | null } }>("/api/contacts", { schema: { body: object(contactVelden, ["name"]) } }, async (req) => {
     const id = crypto.randomUUID(), b = req.body;
-    const c = kaartMet(composeVCard(id, b.name, b.email, b.phone), b.details);
+    const c = kaartMet(metFoto(composeVCard(id, b.name, b.email, b.phone), b.foto), b.details);
     db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (b.boek) zetInBoek(id, b.boek, uid(req)); })(); return { id };
   });
-  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; revision: number; details?: Partial<Details>; boek?: number | null } }>("/api/contacts/:id", { schema: { body: object({ ...contactVelden, revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
+  app.put<{ Params: { id: string }; Body: { name: string; email?: string; phone?: string; foto?: string | null; revision: number; details?: Partial<Details>; boek?: number | null } }>("/api/contacts/:id", { schema: { body: object({ ...contactVelden, revision: integer(1) }, ["name", "revision"]) } }, async (req, reply) => {
     const b = req.body, van = magWijzigen(req.params.id, uid(req));
     const current = van !== null && db.prepare("SELECT vcard,revision FROM contacts WHERE id=? AND user_id=?").get(req.params.id, van) as { vcard: string; revision: number } | undefined;
     if (!current) return reply.code(404).send({ error: "Niet gevonden" });
@@ -330,6 +330,7 @@ export function contactRoutes(app: FastifyInstance) {
       const pattern = new RegExp(`^((?:[^:;.]+\\.)?${field}(?:;[^:]*)?):[^\\r\\n]*\\r?\\n`, "im");
       card = pattern.test(card) ? card.replace(pattern, (_line, prefix: string) => `${prefix}:${vescape(value!)}\r\n`) : card.replace(/END:VCARD/i, `${field}:${vescape(value!)}\r\nEND:VCARD`);
     }
+    card = metFoto(card, b.foto);
     const c = b.details ? kaartMet(card, b.details) : { name: b.name, email: b.email ?? "", phone: b.phone ?? "", data: card };
     const gelukt = db.transaction(() => {
       const r = db.prepare("UPDATE contacts SET name=?,email=?,phone=?,vcard=?,revision=revision+1,updated=? WHERE id=? AND user_id=? AND revision=?")

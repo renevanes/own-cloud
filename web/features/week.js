@@ -31,6 +31,10 @@ export function drawWeek(root, { days, events, bounds, tasksOn, color, esc, name
       ${per.map((p) => `<div class="week-kolom" data-ms="${p.start}">${p.timed.map((x) => `<button type="button" class="week-ev" data-geen-icoon data-i="${x.i}" style="background:${color(x.e.calendar_id)};top:${x.from / 60 * HOUR}px;height:${(x.to - x.from) / 60 * HOUR - 2}px;left:${x.col / x.of * 100}%;width:${100 / x.of}%"><b>${esc(x.e.title)}</b></button>`).join("")}${p.d.toDateString() === today ? `<i class="week-nu" style="top:${minutes(Date.now()) / 60 * HOUR}px"></i>` : ""}</div>`).join("")}</div></div>`;
   root.querySelector(".week-uren").scrollTop = keep ?? 7 * HOUR;
 }
+/** Hoeveel minuten een sleep van `minuten` echt opschuift: het begin (of eind) komt op een kwartier, binnen de dag. Een klein beetje is niets. */
+export const opKwartier = (was, minuten, min = 0, max = 1425) => (Math.abs(minuten) < 8 ? 0 : Math.max(min, Math.min(max, Math.round((was + minuten) / 15) * 15)) - was);
+/** Een tijdstip zoveel dagen en minuten later op de klok aan de muur: 9 uur blijft 9 uur, ook over de zomertijd heen. */
+export function verschuif(ms, dagen, min = 0) { const d = new Date(ms); d.setDate(d.getDate() + dagen); d.setMinutes(d.getMinutes() + min); return d.getTime(); }
 /** Het tijdstip waar je in een kolom tikte, afgerond op een half uur. */
 export function timeAt(column, clientY) {
   const half = Math.max(0, Math.min(47, Math.floor((clientY - column.getBoundingClientRect().top) / HOUR * 2))), d = new Date(Number(column.dataset.ms));

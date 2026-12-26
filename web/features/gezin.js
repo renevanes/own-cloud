@@ -11,7 +11,7 @@ const PER_PAGINA = 60;
  * `reloadShared` haalt agenda's en albums opnieuw op, `photosChanged` tekent de foto's opnieuw en `openAlbum(id)` opent een album.
  * `aangenomen(soort)` ververst het scherm waar de uitnodiging stond.
  */
-export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, photosChanged, aangenomen }) {
+export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, photosChanged, aangenomen, afdruk }) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "gezinDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s);
   function open(html) {
@@ -68,8 +68,9 @@ export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, 
     const [all, p] = await Promise.all([api("/api/calendars"), api("/api/werk-prive").catch(() => prive)]), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
     prive = p; const thuis = new Set(p.agendas), delen = p.aan && rows.some((c) => thuis.has(c.id)) && rows.some((c) => !thuis.has(c.id));
     open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}${delen ? `<div class="row" role="group" aria-label="Welke agenda's"><button type="button" class="ghost" data-deel="alles">Allebei</button><button type="button" class="ghost" data-deel="werk">Werk</button><button type="button" class="ghost" data-deel="prive">Privé</button></div>` : ""}<ul class="files-acts kies">${rows.map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
-      <div class="row"><button type="button" class="link" data-boeken>Anderen een moment laten kiezen</button></div><div class="row"><span class="grow"></span><button type="button" class="ghost" data-volgen>Agenda volgen</button><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
+      <div class="row"><button type="button" class="link" data-boeken>Anderen een moment laten kiezen</button><button type="button" class="link" data-afdruk>Afdrukken</button></div><div class="row"><span class="grow"></span><button type="button" class="ghost" data-volgen>Agenda volgen</button><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
     for (const b of dialog.querySelectorAll("[data-deel]")) b.onclick = () => attempt(async () => { await werkprive().zet(b.dataset.deel); await calendars(); });
+    $("[data-afdruk]").onclick = () => { dialog.close(); afdruk(); };
     $("[data-boeken]").onclick = () => attempt(() => boeken.start());
     $("[data-volgen]").onclick = () => volgen.kies(rows);
     $("ul").onchange = async (e) => {
@@ -195,4 +196,4 @@ export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, 
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGezin({ ...c, werkprive: () => delen.werkprive, aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, werkprive: () => delen.werkprive, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };

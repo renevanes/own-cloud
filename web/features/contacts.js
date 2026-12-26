@@ -1,11 +1,12 @@
 import { phoneScreen } from "./fold.js";
 import { createDubbel } from "./dubbel.js";
+import { createContactfoto, metFoto } from "./contactfoto.js";
 import { icoon } from "/shared/iconen.js";
 const PER_PAGINA = 7;
 const SOORT = { "": "Soort", home: "Thuis", work: "Werk", cell: "Mobiel" };
 const ADRES = [["straat", "Straat en nummer"], ["postcode", "Postcode"], ["plaats", "Plaats"], ["land", "Land"]];
 const LEEG = { emails: [], phones: [], adressen: [], verjaardag: "", bedrijf: "", notitie: "", groepen: [] };
-export function createContacts({ api, esc, melding }, delen) {
+export function createContacts({ api, esc, melding, post }, delen) {
   const form = document.querySelector("#contactForm"), root = document.querySelector("#contactList"), status = document.querySelector("#contactMessage");
   let rows = [], pagina = 0, zoek = "", groep = "", boek = null, boekStand = ""; // boek = het adresboek waar je naar kijkt
   // Telefoon: eerst je contacten (met zoeken, een paar per bladzijde), het formulier pas bij een nieuw of gekozen contact.
@@ -34,6 +35,7 @@ export function createContacts({ api, esc, melding }, delen) {
 
   // ───────── Het formulier: meer nummers en adressen, en wat je minder vaak nodig hebt in een uitklapblok ─────────
   const acties = document.createElement("div"); acties.className = "contact-acties"; acties.hidden = true; form.prepend(acties);
+  const rondje = (c) => metFoto(post.rondje({ from_name: c.name }), c), foto = createContactfoto({ form, rondje, zeg: (t) => { status.textContent = t; } });
   const keuze = (naam, welke, soort) => `<select data-soort aria-label="${naam}">${welke.map((k) => `<option value="${k}" ${k === soort ? "selected" : ""}>${SOORT[k]}</option>`).join("")}</select>`;
   const LIJST = { emails: { veld: form.elements.email, naam: "Soort mailadres", type: "email", max: 320, soorten: ["", "home", "work"], nog: "Nog een mailadres" }, phones: { veld: form.elements.phone, naam: "Soort nummer", type: "tel", max: 100, soorten: ["", "cell", "home", "work"], nog: "Nog een nummer" } };
   for (const [k, l] of Object.entries(LIJST)) {
@@ -103,7 +105,7 @@ export function createContacts({ api, esc, melding }, delen) {
       pager.querySelector('[data-blad="-1"]').disabled = !pagina; pager.querySelector('[data-blad="1"]').disabled = pagina >= bladen - 1;
       list = list.slice(pagina * PER_PAGINA, (pagina + 1) * PER_PAGINA);
     }
-    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}"><b>${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : "Je adresboek is nog leeg."}</li>`;
+    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : "Je adresboek is nog leeg."}</li>`;
   }
   async function load() {
     void delen.gezin.refresh();
@@ -113,12 +115,13 @@ export function createContacts({ api, esc, melding }, delen) {
   }
   form.onsubmit = async (e) => {
     e.preventDefault(); const f = form.elements, id = f.id.value;
-    try { const details = lees(), r = await api(id ? `/api/contacts/${id}` : "/api/contacts", { method: id ? "PUT" : "POST", body: { name: f.name.value, email: f.email.value, phone: f.phone.value, details, ...(f.boek ? { boek: Number(f.boek.value) || null } : {}), ...(id ? { revision: Number(f.revision.value) } : {}) } });
+    try { const details = lees(), r = await api(id ? `/api/contacts/${id}` : "/api/contacts", { method: id ? "PUT" : "POST", body: { name: f.name.value, email: f.email.value, phone: f.phone.value, details, ...foto.lees(), ...(f.boek ? { boek: Number(f.boek.value) || null } : {}), ...(id ? { revision: Number(f.revision.value) } : {}) } });
       form.reset(); edit(false); status.textContent = r.queued ? "Wijziging staat op dit apparaat in de wachtrij." : "Contact opgeslagen."; load();
     } catch (err) { status.textContent = err.message; }
   };
   const bewerk = (c) => {
     for (const key of ["id", "revision", "name", "email", "phone"]) form.elements[key].value = c[key] ?? "";
+    foto.vul(c);
     vul({ ...LEEG, ...(c.details ?? { emails: c.email ? [{ waarde: c.email, soort: "" }] : [], phones: c.phone ? [{ waarde: c.phone, soort: "" }] : [] }) });
     boekVak.innerHTML = delen.adresboeken.keuze(c.boek ?? null);
     edit(true); alleenKijken(!!c.kijken); if (!phoneScreen()) form.elements.name.focus(); scrollTo(0, 0);
@@ -128,6 +131,7 @@ export function createContacts({ api, esc, melding }, delen) {
     form.classList.toggle("kijken", kijk);
     for (const el of form.querySelectorAll("input, select, textarea")) el.disabled = kijk;
     for (const el of [form.querySelector("button.primary"), nog, ...form.querySelectorAll("[data-rij-weg], [data-nog-adres]")]) el.hidden = kijk;
+    foto.alleenKijken(kijk);
     if (kijk) status.textContent = "Dit contact mag je alleen bekijken.";
   }
   /** Vanuit zoeken: haal de nieuwste versie op en open dit contact. */
@@ -143,7 +147,7 @@ export function createContacts({ api, esc, melding }, delen) {
     } catch (err) { status.textContent = err.message; }
   };
   form.querySelector("[type=reset]").addEventListener("click", () => edit(false));
-  form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; alleenKijken(false); vul(LEEG); boekVak.innerHTML = delen.adresboeken.keuze(boek); }); };
+  form.onreset = () => { queueMicrotask(() => { form.elements.id.value = ""; form.elements.revision.value = ""; alleenKijken(false); foto.vul(null); vul(LEEG); boekVak.innerHTML = delen.adresboeken.keuze(boek); }); };
   vul(LEEG);
   return { load, ververs: load, open, async toonBoek(id) { boek = id; pagina = 0; await load(); } };
 }

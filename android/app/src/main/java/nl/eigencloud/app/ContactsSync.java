@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.Email;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.provider.ContactsContract.CommonDataKinds.Photo;
 import android.provider.ContactsContract.CommonDataKinds.StructuredName;
 import android.provider.ContactsContract.Data;
 import android.provider.ContactsContract.RawContacts;
@@ -30,7 +31,7 @@ import nl.eigencloud.core.Json;
  * Zet je cloud-contacten in de contacten-app van de telefoon, in twee richtingen, onder een eigen account
  * "Eigen Cloud" (Instellingen → Accounts). Wat je in de contacten-app bij dat account maakt, wijzigt of verwijdert,
  * gaat bij de volgende ronde naar je cloud; daarna halen we alles opnieuw op, dus de cloud blijft leidend. Per contact
- * gaan naam, één mailadres en één telefoonnummer mee (zoals in de cloud).
+ * gaan naam, één mailadres en één telefoonnummer mee (zoals in de cloud). De foto gaat alleen van de cloud naar de telefoon.
  */
 final class ContactsSync {
     private ContactsSync() {}
@@ -149,6 +150,7 @@ final class ContactsSync {
         }
 
         ArrayList<ContentProviderOperation> batch = new ArrayList<>();
+        int zwaar = 0; // bytes aan foto's in deze stapel: Android neemt per keer hoogstens ongeveer 1 MB aan
         try {
             for (Object o : contacts) {
                 Map<String, Object> e = Json.asMap(o);
@@ -157,9 +159,17 @@ final class ContactsSync {
                 if (busy.contains(id)) continue;
                 String name = str(e.get("name")), email = str(e.get("email")), phone = str(e.get("phone"));
                 String revision = Json.jsString(e.get("revision"));
-                String hash = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("n", name, "e", email, "p", phone, "r", revision)))).substring(0, 16);
+                String kaal = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("n", name, "e", email, "p", phone, "r", revision)))).substring(0, 16);
+                boolean metFoto = Boolean.TRUE.equals(e.get("foto"));
+                String hash = metFoto ? kaal + "-foto" : kaal;
                 Long existing = have.remove(id);
                 if (existing != null && hash.equals(haveHash.get(id))) continue;
+                byte[] foto = null;
+                if (metFoto) {
+                    try { foto = api.contactFoto(id, revision); } catch (CloudApi.NotLoggedIn x) { throw x; } catch (IOException x) { /* de volgende ronde weer */ }
+                    if (foto == null) hash = kaal;
+                    if (foto == null && existing != null && hash.equals(haveHash.get(id))) continue;
+                }
                 if (existing != null) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, existing), rekening)).build());
                 int back = batch.size();
                 batch.add(ContentProviderOperation.newInsert(asSync(RawContacts.CONTENT_URI, rekening))
@@ -171,7 +181,12 @@ final class ContactsSync {
                         .withValue(Data.MIMETYPE, Email.CONTENT_ITEM_TYPE).withValue(Email.ADDRESS, email).withValue(Email.TYPE, Email.TYPE_OTHER).build());
                 if (!phone.isEmpty()) batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI, rekening)).withValueBackReference(Data.RAW_CONTACT_ID, back)
                         .withValue(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER, phone).withValue(Phone.TYPE, Phone.TYPE_MOBILE).build());
-                if (batch.size() >= 300) { cr.applyBatch(ContactsContract.AUTHORITY, batch); batch = new ArrayList<>(); }
+                if (foto != null) {
+                    batch.add(ContentProviderOperation.newInsert(asSync(Data.CONTENT_URI, rekening)).withValueBackReference(Data.RAW_CONTACT_ID, back)
+                            .withValue(Data.MIMETYPE, Photo.CONTENT_ITEM_TYPE).withValue(Photo.PHOTO, foto).build());
+                    zwaar += foto.length;
+                }
+                if (batch.size() >= 300 || zwaar >= 250_000) { cr.applyBatch(ContactsContract.AUTHORITY, batch); batch = new ArrayList<>(); zwaar = 0; }
             }
             for (long gone : have.values()) batch.add(ContentProviderOperation.newDelete(asSync(ContentUris.withAppendedId(RawContacts.CONTENT_URI, gone), rekening)).build());
             if (!batch.isEmpty()) cr.applyBatch(ContactsContract.AUTHORITY, batch);

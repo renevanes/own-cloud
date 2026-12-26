@@ -1,0 +1,9 @@
+/* Agenda: afspraken verslepen in de week (slepen.js) en de knop Afdrukken. */
+.week-ev { -webkit-touch-callout: none; user-select: none; }
+.week-ev.weg { opacity: .35; }
+.week.sleept, .week.sleept * { cursor: grabbing; }
+.week-ev.schim { pointer-events: none; z-index: 3; box-shadow: var(--shadow, 0 6px 18px #0004); opacity: .95; }
+.week-kolom .week-ev.schim { flex-direction: column; }
+.week-ev.schim small { font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .week-kolom .week-ev:not(.schim)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; } }
+@media (max-width: 900px) { #calPrint { display: none; } }

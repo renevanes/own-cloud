@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 import { _android, type AndroidDevice, type Page } from "@playwright/test";
 
 const [apk, ntfy] = process.argv.slice(2);
@@ -177,11 +178,13 @@ await step("Agenda: een herhalende afspraak van de telefoon blijft herhalen", as
 });
 
 await step("Contacten: van de cloud naar de telefoon", async () => {
-  await api("POST", "/api/contacts", { name: "Anna Wolk", email: "anna@elders.test", phone: "+31612345678" });
+  const foto = (await sharp({ create: { width: 200, height: 200, channels: 3, background: "#3377aa" } }).jpeg().toBuffer()).toString("base64");
+  await api("POST", "/api/contacts", { name: "Anna Wolk", email: "anna@elders.test", phone: "+31612345678", foto });
   await phoneSection("Contacten"); await flag("contacts").click({ force: true });
   await tap(/^allow$/i);
   await until("contact op de telefoon", () => rows("content://com.android.contacts/raw_contacts", "display_name:account_type", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes("Anna Wolk")));
   need(rows("content://com.android.contacts/data", "data1:mimetype", "account_type='nl.eigencloud.app'").length >= 3, "mailadres of nummer ontbreekt");
+  need(rows("content://com.android.contacts/data", "mimetype", "account_type='nl.eigencloud.app' AND mimetype='vnd.android.cursor.item/photo'").length === 1, "de foto ontbreekt");
 });
 
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
