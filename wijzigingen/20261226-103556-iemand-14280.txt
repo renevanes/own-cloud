@@ -1,2 +1,0 @@
-Valt een nieuwe versie tegen, dan kun je terug naar een eerdere versie die bij jou al goed draaide. Dat staat bij Waar draait je cloud, onder Software.
-Voor het teruggaan komt er eerst een back-up. Je gegevens blijven staan, en nieuwe versies wachten daarna een week.

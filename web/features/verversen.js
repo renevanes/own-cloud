@@ -89,7 +89,7 @@ export function createVerversen({ api, ververs }, delen) {
   setInterval(kijk, ELKE); setInterval(volgRonde, SNEL);
   document.addEventListener("visibilitychange", () => { kijk(); volgRonde(true); });
   addEventListener("online", () => { kijk(); volgRonde(true); });
-  navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") kijk(); });
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (["melding", "bijgewerkt"].includes(e.data?.type)) kijk(); });
 
   return {
     /**
@@ -100,7 +100,7 @@ export function createVerversen({ api, ververs }, delen) {
      */
     houdBij,
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
-    alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => kijk(!stand)); },
+    alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
     /** Je opent een scherm bij Instellingen. */
     sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam])); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */

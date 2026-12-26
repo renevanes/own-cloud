@@ -918,6 +918,7 @@ button.link { padding: 0; min-height: 0; text-decoration: underline; text-underl
 .photo-annotations pre, .feature-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .settings-sec code { overflow-wrap: anywhere; }
 #offlineBanner { margin: 0; }
+.botsing { display: grid; gap: 2px; margin: 4px 0; } .botsing dt { font-weight: 600; margin-top: 4px; } .botsing dd { margin: 0; overflow-wrap: anywhere; } .botsing small { display: inline; margin: 0; } #offlineWacht .row { flex-wrap: wrap; }
 
 /* Weergave en regio (web/shared/weergave.js) */
 form.weergave { display: grid; gap: 12px; }

@@ -1,0 +1,2 @@
+Tekst en knoppen blijven nu binnen hun kader, ook op een smalle telefoon en met lange namen. Dat was onder meer mis bij Waar draai ik, bij je agenda's, bij het schrijven op een pdf en in de balk met Ongedaan maken
+In Beheer en Mijn dienst past de bovenste balk nu ook op een smalle telefoon
