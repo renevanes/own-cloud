@@ -78,6 +78,7 @@ export const MENU = {
     { doe: "abonnement", naam: "Abonnement", sub: "Bundel, betalingen en opzeggen", icoon: "bedrijf", als: ["app", "klant"] },
     { sec: "mensen", naam: "Mensen", sub: "Wie erin mag en hoeveel ruimte", icoon: "personen" },
     { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },
+    { sec: "huisstijl", naam: "Huisstijl", sub: "Eigen naam, logo en kleur", icoon: "palet" },
     { sec: "bedrijfinrichten", naam: "Je bedrijf inrichten", sub: "Wat er nog te doen is, stap voor stap", icoon: "taken", als: ["bedrijf"] },
     { sec: "klaarzetten", naam: "Klaarzetten", sub: "Mappen, lijsten en ruimtes voor jouw bedrijf of club", icoon: "pakket" },
     { sec: "plekken", naam: "Servers en aanbieders", sub: "Waar je cloud draait", icoon: "server" },

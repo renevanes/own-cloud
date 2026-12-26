@@ -138,8 +138,8 @@ export function opslagRoutes(app: FastifyInstance) {
 function wisFotos(ids: number[]) {
   const weg: string[] = [];
   db.transaction(() => {
-    const get = db.prepare("SELECT path, thumb_path FROM photos WHERE id = ?"), del = db.prepare("DELETE FROM photos WHERE id = ?");
-    for (const id of ids) { const p = get.get(id) as { path: string; thumb_path: string | null }; weg.push(p.path, p.thumb_path ?? ""); del.run(id); }
+    const get = db.prepare("SELECT path, thumb_path FROM photos WHERE id = ?"), del = db.prepare("DELETE FROM photos WHERE id = ?"), plek = db.prepare("DELETE FROM omgeving_plek WHERE soort = 'foto' AND ding = ?");
+    for (const id of ids) { const p = get.get(id) as { path: string; thumb_path: string | null }; weg.push(p.path, p.thumb_path ?? ""); del.run(id); plek.run(String(id)); }
   })();
   removeUnreferencedFiles(weg);
 }

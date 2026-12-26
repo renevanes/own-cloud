@@ -17,7 +17,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   root.before(bar); root.after(pager);
   // Je groepen, om op te filteren; van een gekozen groep mail je iedereen in één keer.
   const groepen = document.createElement("div"); groepen.className = "chips"; groepen.id = "contactGroepen"; groepen.setAttribute("role", "group"); groepen.setAttribute("aria-label", "Groepen"); groepen.hidden = true; root.before(groepen);
-  const inGroep = (c) => (!boek || c.boek === boek) && (!groep || (c.details?.groepen ?? []).some((g) => g.toLowerCase() === groep));
+  const inGroep = (c) => delen.omgevingen.hoort("adresboek", c.boek ?? 0) && (!boek || c.boek === boek) && (!groep || (c.details?.groepen ?? []).some((g) => g.toLowerCase() === groep));
   groepen.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if ("groepMail" in b.dataset) return delen.mail.open({ to: rows.filter((c) => inGroep(c) && c.email).map((c) => (c.name && !/[",;<>]/.test(c.name) ? `${c.name} <${c.email}>` : c.email)) });
@@ -90,7 +90,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
     const namen = new Map(rows.flatMap((c) => c.details?.groepen ?? []).map((g) => [g.toLowerCase(), g]));
     if (!namen.has(groep)) groep = "";
     const boeken = delen.adresboeken.alle(); if (!boeken.some((b) => b.id === boek)) boek = null;
-    const stand = JSON.stringify([boek, boeken]); // alleen bij iets nieuws: anders verdwijnt wat je net koos
+    const stand = JSON.stringify([boek, boeken, delen.omgevingen.open()?.id]); // alleen bij iets nieuws: anders verdwijnt wat je net koos
     if (!form.elements.id.value && stand !== boekStand) { boekStand = stand; boekVak.innerHTML = delen.adresboeken.keuze(boek); }
     groepen.hidden = false;
     groepen.innerHTML = boeken.map((b) => `<button type="button" data-boek="${b.id}" aria-pressed="${b.id === boek}">${icoon("contacten", "klein")} ${esc(b.naam)}</button>`).join("") + (boek ? `<button type="button" data-boek-meer>${icoon("delen", "klein")} Delen en wijzigen</button>` : `<button type="button" data-boek-nieuw>${icoon("plus", "klein")} Adresboek</button>`) + [...namen].sort((a, b) => a[1].localeCompare(b[1], "nl")).map(([k, n]) => `<button type="button" data-groep="${esc(k)}" aria-pressed="${k === groep}">${esc(n)}</button>`).join("") + (groep && rows.some((c) => inGroep(c) && c.email) ? `<button type="button" data-groep-mail>${icoon("mail", "klein")} Groep mailen</button>` : "");
@@ -105,7 +105,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
       pager.querySelector('[data-blad="-1"]').disabled = !pagina; pager.querySelector('[data-blad="1"]').disabled = pagina >= bladen - 1;
       list = list.slice(pagina * PER_PAGINA, (pagina + 1) * PER_PAGINA);
     }
-    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : "Je adresboek is nog leeg."}</li>`;
+    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${delen.omgevingen.stip("adresboek", c.boek ?? 0)}${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : "Je adresboek is nog leeg."}</li>`;
   }
   async function load() {
     void delen.gezin.refresh();
@@ -115,7 +115,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   }
   form.onsubmit = async (e) => {
     e.preventDefault(); const f = form.elements, id = f.id.value;
-    try { const details = lees(), r = await api(id ? `/api/contacts/${id}` : "/api/contacts", { method: id ? "PUT" : "POST", body: { name: f.name.value, email: f.email.value, phone: f.phone.value, details, ...foto.lees(), ...(f.boek ? { boek: Number(f.boek.value) || null } : {}), ...(id ? { revision: Number(f.revision.value) } : {}) } });
+    try { const details = lees(), r = await api(id ? `/api/contacts/${id}` : "/api/contacts", { method: id ? "PUT" : "POST", body: { name: f.name.value, email: f.email.value, phone: f.phone.value, details, ...foto.lees(), ...(f.boek ? { boek: f.boek.value === "nieuw" ? await delen.omgevingen.thuis("adresboek") || null : Number(f.boek.value) || null } : {}), ...(id ? { revision: Number(f.revision.value) } : {}) } });
       form.reset(); edit(false); status.textContent = r.queued ? "Wijziging staat op dit apparaat in de wachtrij." : "Contact opgeslagen."; load();
     } catch (err) { status.textContent = err.message; }
   };
@@ -123,7 +123,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
     for (const key of ["id", "revision", "name", "email", "phone"]) form.elements[key].value = c[key] ?? "";
     foto.vul(c);
     vul({ ...LEEG, ...(c.details ?? { emails: c.email ? [{ waarde: c.email, soort: "" }] : [], phones: c.phone ? [{ waarde: c.phone, soort: "" }] : [] }) });
-    boekVak.innerHTML = delen.adresboeken.keuze(c.boek ?? null);
+    boekVak.innerHTML = delen.adresboeken.keuze(c.boek ?? 0);
     edit(true); alleenKijken(!!c.kijken); if (!phoneScreen()) form.elements.name.focus(); scrollTo(0, 0);
   };
   /** Een contact uit een adresboek dat je alleen mag bekijken. */

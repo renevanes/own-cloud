@@ -53,7 +53,7 @@ export const notitieAccessSql = (alias: string) => `(${alias}.user_id = ? OR (${
 /** Wie er naast de eigenaar in een gedeelde takenlijst mag schrijven. */
 export const lijstLeden = (lijst: number | null) => (lijst === null ? [] : db.prepare("SELECT member_id FROM resource_shares WHERE kind='tasklist' AND resource_id=? AND status='accepted' AND role='write'").pluck().all(lijst) as number[]);
 /** Zo heten ze bij de omgevingen (src/omgevingen). */
-const PLEK: Partial<Record<SharedKind, string>> = { calendar: "agenda", tasklist: "takenlijst" };
+const PLEK: Partial<Record<SharedKind, string>> = { calendar: "agenda", tasklist: "takenlijst", album: "album", note: "notitie", addressbook: "adresboek", file: "bestand" };
 /** Het delen stopt omdat het ding zelf verdwijnt. */
 export function stopDelen(kind: SharedKind, id: number) {
   if (PLEK[kind]) db.prepare("DELETE FROM omgeving_plek WHERE soort=? AND ding=?").run(PLEK[kind], String(id)); // een nummer kan opnieuw gebruikt worden

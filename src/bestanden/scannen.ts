@@ -26,6 +26,7 @@ import { boundedWork, reserveSpace, spoolUpload } from "../work.js";
 import { access } from "./delen.js";
 import { addFile, blocked, cleanName, fail, getFile, liveFolder, uploadDir } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
+import { plaatsNieuw } from "../omgevingen/index.js";
 
 export const SCAN_FEATURE = "scannen-v1";
 export const MAX_BLADEN = 40;
@@ -133,6 +134,7 @@ export function scanRoutes(app: FastifyInstance) {
         db.prepare("INSERT OR IGNORE INTO file_text (file_id,user_id,sha256,status,created,updated) VALUES (?,?,?,'queued',?,?)").run(r.id, owner, sha256, now, now);
         return r;
       })();
+      if (map === null) plaatsNieuw(req, uid(req), "bestand", f.id);
       bestandErbij(f.id, uid(req));
       return { id: f.id, naam: f.name, bladen: bladen.length };
     } finally { release?.(); fs.rmSync(dir, { recursive: true, force: true }); }

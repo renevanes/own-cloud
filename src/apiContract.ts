@@ -52,7 +52,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/import/uploads": { body: object({ name: string(255), size: integer(1, 1024 * 1024 * 1024 * 1024) }, ["name", "size"]) },
   "POST /api/import/start": { body: object({ ids: list({ type: "string", pattern: "^[0-9a-f]{16}$" }, 100), map: string(80) }) },
   "GET /api/mail/messages": { querystring: object({ team: { enum: ["mij", "niemand", "klaar"] }, folder: string(30), q: string(1000), label: string(1000), starred: string(5), omgeving: integer(1), before: integer(), beforeId: integer(1), limit: integer(1, 200) }) },
-  "GET /api/photos": { querystring: object({ before: date, beforeId: integer(1), limit: integer(1, 500), album: integer(1), favorites: string(5), videos: string(5), q: string(1000), trash: string(5), tag: string(120), person: integer(1), gebied: { type: "string", pattern: "^-?\\d{1,3}(\\.\\d{1,9})?(,-?\\d{1,3}(\\.\\d{1,9})?){3}$" } }) },
+  "GET /api/photos": { querystring: object({ before: date, beforeId: integer(1), limit: integer(1, 500), album: integer(1), favorites: string(5), videos: string(5), q: string(1000), trash: string(5), tag: string(120), person: integer(1), omgeving: integer(0), gebied: { type: "string", pattern: "^-?\\d{1,3}(\\.\\d{1,9})?(,-?\\d{1,3}(\\.\\d{1,9})?){3}$" } }) },
 };
 
 export function ownerOnly(path: string, method: string) {

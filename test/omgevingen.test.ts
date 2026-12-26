@@ -12,7 +12,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db, setSetting } = await import("../src/db.js");
 const { voorstellenUren } = await import("../src/werk/uren.js");
 
-type O = { id: number; naam: string; vast: boolean; uren: { aan: boolean; van: string } }; type Stand = { id: number; lijst: O[]; dingen: Record<string, { id: number; omgeving: number }[]> };
+type O = { id: number; naam: string; vast: boolean; uren: { aan: boolean; van: string } }; type Stand = { id: number; lijst: O[]; dingen: Record<string, { id: number | string; omgeving: number }[]> };
 let app: Awaited<ReturnType<typeof buildApp>>, token = "";
 const doe = async (method: string, url: string, payload?: unknown) => { const r = await app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } }); assert.equal(r.statusCode, 200, r.body); return r.json(); };
 const fout = async (method: string, url: string, payload: unknown, code: number) => { const r = await app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } }); assert.equal(r.statusCode, code, r.body); };
@@ -47,6 +47,46 @@ test("taken en mail per omgeving, en iets nieuws krijgt daar een plek", async ()
   assert.deepEqual(await titels(werk.id), ["Offerte"]); assert.deepEqual(await titels(prive.id), ["Ramen lappen"]); assert.equal((await doe("GET", "/api/taken")).items.length, 2);
   db.prepare("INSERT INTO messages (user_id, message_id, thread_key, folder, from_addr, to_addrs, subject, date) VALUES (1,'m1','t','inbox','a@b.test','[]','Hoi',1)").run();
   const mail = async (o: number) => (await doe("GET", `/api/mail/messages?folder=inbox&omgeving=${o}`)).length; assert.deepEqual([await mail(prive.id), await mail(werk.id)], [1, 0]); await doe("GET", `/api/mail/folders?omgeving=${werk.id}`);
+});
+
+test("bestanden, notities, contacten en foto's per omgeving", async () => {
+  const [prive, werk] = (await stand()).lijst, open = (id: number | "") => ({ authorization: `Bearer ${token}`, cookie: `omgeving=${id}` });
+  const in_ = async (id: number | "", method: string, url: string, payload?: unknown) => { const r = await app.inject({ method: method as "GET", url, payload: payload as never, headers: open(id) }); assert.equal(r.statusCode, 200, r.body); return r.json(); };
+  const map = (id: number | "", naam: string, extra = {}) => in_(id, "POST", "/api/bestanden/map", { naam, ...extra }), namen = async (q: string) => (await doe("GET", `/api/bestanden?${q}`)).items.map((f: { naam: string }) => f.naam);
+  const facturen = await map(werk.id, "Facturen"); await map("", "Recepten"); await map(prive.id, "2026", { map: facturen.id });
+  assert.deepEqual(await namen(`omgeving=${werk.id}`), ["Facturen"]); assert.deepEqual(await namen(`omgeving=${prive.id}`), ["Recepten"]); assert.deepEqual(await namen("omgeving=0"), ["Facturen", "Recepten"]);
+  assert.equal((await doe("GET", "/api/bestanden")).items[0].omgeving, werk.id);
+  // Wat in een map zit, hoort waar de map hoort; haal je het eruit, dan blijft dat zo.
+  assert.deepEqual(await namen(`q=2026&omgeving=${werk.id}`), ["2026"]); assert.deepEqual(await namen(`q=2026&omgeving=${prive.id}`), []);
+  const jaar = (await doe("GET", `/api/bestanden?map=${facturen.id}`)).items[0].id; await doe("PATCH", `/api/bestanden/${jaar}`, { map: null }); assert.deepEqual(await namen(`omgeving=${werk.id}`), ["2026", "Facturen"]);
+  // Dezelfde naam in een andere omgeving: zeg waar het staat, en meng nooit twee mappen.
+  const r = await app.inject({ method: "POST", url: "/api/bestanden/map", payload: { naam: "Facturen" }, headers: open(prive.id) }); assert.equal(r.statusCode, 409); assert.match(r.json().error, /in Werk/);
+  const los = await map(prive.id, "Facturen", { hergebruik: true, hier: true }); assert.equal(los.naam, "Facturen (2)"); assert.equal((await map(prive.id, "Facturen", { hergebruik: true, hier: true })).id, los.id); assert.equal((await map(prive.id, "Facturen", { hergebruik: true })).id, facturen.id);
+  await doe("PUT", `/api/omgevingen/${prive.id}/dingen`, { soort: "bestand", ids: [facturen.id] }); assert.ok((await namen(`omgeving=${prive.id}`)).includes("Facturen"));
+  await doe("DELETE", `/api/bestanden/${facturen.id}`); await doe("DELETE", `/api/bestanden/${facturen.id}`); assert.equal(db.prepare("SELECT COUNT(*) FROM omgeving_plek WHERE soort = 'bestand' AND ding = ?").pluck().get(String(facturen.id)), 0);
+
+  await in_(werk.id, "POST", "/api/notities", { titel: "Overleg" }); await in_("", "POST", "/api/notities", { titel: "Boodschappen" });
+  const notities = async (o: number) => (await doe("GET", `/api/notities?omgeving=${o}`)).items.map((n: { titel: string }) => n.titel); assert.deepEqual([await notities(werk.id), await notities(prive.id)], [["Overleg"], ["Boodschappen"]]);
+
+  const boek = (await doe("POST", `/api/omgevingen/${werk.id}/thuis`, { soort: "adresboek" })).id; assert.equal((await doe("GET", "/api/adresboeken"))[0].id, boek); assert.equal((await stand()).dingen.adresboek.find((b) => b.id === boek)!.omgeving, werk.id);
+
+  const foto = (id: number, dag: number) => db.prepare("INSERT INTO photos (id, user_id, filename, mime, size, sha256, path, taken_at, added) VALUES (?,1,?,'image/jpeg',1,?,?,?,1)").run(id, `${id}.jpg`, `s${id}`, `p${id}`, dag); foto(901, 2); foto(902, 1);
+  const album = await in_(werk.id, "POST", "/api/albums", { name: "Bouwplaats" }); await doe("POST", `/api/albums/${album.id}/photos`, { photo_ids: [901] });
+  const fotos = async (o: number) => (await doe("GET", `/api/photos?omgeving=${o}`)).map((p: { id: number }) => p.id); assert.deepEqual([await fotos(werk.id), await fotos(prive.id)], [[], [901, 902]]);
+  await doe("PUT", `/api/omgevingen/${werk.id}/dingen`, { soort: "album", ids: [album.id] }); assert.deepEqual([await fotos(werk.id), await fotos(prive.id)], [[901], [902]]); // de foto's uit het album gaan mee
+  assert.deepEqual((await doe("GET", `/api/albums?omgeving=${prive.id}`)), []); await doe("GET", `/api/photos/map?omgeving=${werk.id}`); await doe("GET", `/api/photos/summary?omgeving=${werk.id}`); await doe("GET", `/api/photos/herinneringen?dag=2026-01-01&omgeving=${werk.id}`);
+  await doe("PUT", `/api/omgevingen/${prive.id}/dingen`, { soort: "foto", ids: [901] }); await fout("PUT", `/api/omgevingen/${prive.id}/dingen`, { soort: "foto", ids: [999] }, 404); assert.deepEqual(await fotos(werk.id), []);
+});
+
+test("foto's uit een map op je telefoon", async () => {
+  const sharp = (await import("sharp")).default, [prive, werk] = (await stand()).lijst;
+  const stuur = async (kleur: string, telefoonmap: string) => {
+    const vorm = new FormData(); vorm.append("file", new Blob([new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: kleur } }).jpeg().toBuffer())], { type: "image/jpeg" }), `${kleur}.jpg`); const uit = new Response(vorm);
+    const r = await app.inject({ method: "POST", url: "/api/photos/upload", payload: Buffer.from(await uit.arrayBuffer()), headers: { authorization: `Bearer ${token}`, "x-telefoonmap": telefoonmap, "content-type": uit.headers.get("content-type")! } }); assert.equal(r.statusCode, 200, r.body); return r.json()[0].id as number;
+  };
+  const plek = async (id: number) => (await doe("GET", `/api/photos/${id}`)).omgeving; assert.equal(await plek(await stuur("red", "WhatsApp%20Images")), prive.id);
+  assert.deepEqual((await stand()).dingen.telefoonmap, [{ id: "WhatsApp Images", naam: "WhatsApp Images", eigenaar: 1, omgeving: prive.id }]);
+  await doe("PUT", `/api/omgevingen/${werk.id}/dingen`, { soort: "telefoonmap", ids: ["WhatsApp Images"] }); assert.equal(await plek(await stuur("blue", "WhatsApp%20Images")), werk.id);
 });
 
 test("maken, wijzigen en weghalen: er gaat niets verloren", async () => {
