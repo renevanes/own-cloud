@@ -35,8 +35,11 @@ const opSchijf = (st: fs.Stats) => (st.blocks ?? 0) * 512;
 /** Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. */
 function inGebruik(): Map<string, number> {
   const uit = new Map<string, number>();
+  // Twee keer uit een index: de tabel met berichten zelf lezen (met alle teksten) zou een grote cloud lang stilzetten.
+  const maat = new Map(db.prepare("SELECT id, size FROM messages INDEXED BY messages_ruimte").raw().all() as [number, number | null][]);
+  for (const [id, p] of db.prepare("SELECT id, raw_path FROM messages INDEXED BY messages_raw_path WHERE raw_path IS NOT NULL").raw().iterate() as Iterable<[number, string]>) uit.set(p, Math.max(uit.get(p) ?? 0, maat.get(id) ?? 0));
   const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel, 0 FROM blob_queue" : "";
-  for (const { p, n } of db.prepare(`SELECT raw_path AS p, size AS n FROM messages WHERE raw_path IS NOT NULL UNION ALL SELECT path, size FROM attachments
+  for (const { p, n } of db.prepare(`SELECT path AS p, size AS n FROM attachments
     UNION ALL SELECT path, 0 FROM photos UNION ALL SELECT thumb_path, 0 FROM photos WHERE thumb_path IS NOT NULL
     UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT raw_path, 0 FROM mail_wacht UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, 0 FROM appbackup_delen UNION ALL SELECT path, size FROM file_versions
     UNION ALL SELECT path, size FROM files WHERE path IS NOT NULL${wachtrij}`).iterate() as Iterable<{ p: string; n: number | null }>) if (n || !uit.has(p)) uit.set(p, n ?? 0);

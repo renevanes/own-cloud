@@ -64,11 +64,12 @@ function messagesOf(me: number, query: ListQuery, limit: number, ik = me): { top
   // Teruggekomen mail staat bovenaan de inbox, ook als hij oud is; op de volgende pagina's slaan we hem over.
   const top = folder === "inbox" && !q && !label && !starred && !query.team ? returnedIds(me, Math.min(20, Math.floor(limit / 2))) : [];
   if (top.length) where.push(`id NOT IN (${top.join(",")})`);
-  if (label) { where.push("EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)"); params.push(label); }
+  if (label) { where.push("labels <> '[]' AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)"); params.push(label); }
   if (starred) where.push("is_starred = 1");
   if (query.team) { where.push(teamSql(query.team)); if (query.team === "mij") params.push(ik); }
   if (before) { where.push("(date < ? OR (date = ? AND id < ?))"); params.push(Number(before), Number(before), Number(query.beforeId ?? 0)); }
-  const sql = `SELECT ${LIST_COLS} FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?`;
+  // Eerst alleen kiezen welke berichten: dat kan uit een index. Anders leest sorteren op datum van elk bericht de hele rij.
+  const sql = `SELECT ${LIST_COLS} FROM messages WHERE id IN (SELECT id FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?) ORDER BY date DESC, id DESC`;
   if (!top.length || before) return { top: [], rest: db.prepare(sql).all(...params, limit) as ListRow[] };
   const first = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE id IN (${top.join(",")}) ORDER BY returned DESC, id DESC`).all() as ListRow[];
   return { top: first, rest: db.prepare(sql).all(...params, limit - top.length) as ListRow[] };
