@@ -4,10 +4,10 @@ import type { ObjectStore } from "../cluster/stores.js";
 import { sleep } from "../cluster/adapters/http.js";
 
 /** Rechtstreeks met de leider praten over de clusterpoort (verzegeld, opdrachten ondertekend met de hoofdsleutel). Vervangbaar in tests. */
-export interface Overleg { stand(c: ClusterConfig): Promise<{ leaderUrl: string | null; live: any }>; opdracht(c: ClusterConfig, url: string, soort: string): Promise<{ ok: boolean }>; leeft(url: string): Promise<string> }
+export interface Overleg { stand(c: ClusterConfig): Promise<{ leaderUrl: string | null; live: any }>; opdracht(c: ClusterConfig, url: string, soort: string, params?: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string }>; leeft(url: string): Promise<string> }
 export const overleg: Overleg = {
   stand: clusterStatus,
-  opdracht: (c, url, soort) => sendJob(c, url, soort),
+  opdracht: (c, url, soort, params) => sendJob(c, url, soort, params),
   leeft: (url) => fetch(`${url}/cluster/health`, { signal: AbortSignal.timeout(5000) }).then(async (r) => `${r.status} ${(await r.text()).slice(0, 120)}`, () => "geen antwoord"),
 };
 
