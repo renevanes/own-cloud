@@ -11,8 +11,11 @@
  *
  * Daarna wacht het automatisch bijwerken een week, anders stond de nieuwe versie er na vijf minuten weer op. Nu bijwerken kan altijd,
  * en een versie die niet meer mag wordt meteen vervangen. Lukt het teruggaan niet, dan vervalt het wachten.
+ *
+ * Er is altijd een uitweg, juist als de nieuwe versie iets stillegt: een server die niet antwoordt houdt het teruggaan niet tegen en volgt
+ * zodra hij weer meedoet, en lukt de back-up vooraf niet, dan kan het daarna zonder.
  */
-import { VERSION, compareVersions } from "../version.js";
+import { compareVersions } from "../version.js";
 import type { ClusterService } from "./service.js";
 
 const DAG = 86400_000;
@@ -65,6 +68,3 @@ export function terugWacht(svc: ClusterService, now = Date.now()): Wacht | null 
   const job = svc.db!.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(w.job) as { status: string } | undefined;
   return job?.status === "failed" ? null : w;
 }
-
-/** Moet de cloud ondanks het wachten door, omdat wat hij draait niet meer mag? */
-export const moetDoor = (label: string | null | undefined) => !magVersie(label, VERSION());

@@ -1012,7 +1012,7 @@ export class ClusterService {
         if (job.type === "update") {
           if (updates.openUpdateJob(this)) return { ok: false, error: "er loopt al een update" };
           if (job.params.terug) {
-            try { return { ok: true, id: await updates.gaTerug(this, String(job.params.terug)) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
+            try { return { ok: true, id: await updates.gaTerug(this, String(job.params.terug), job.params.zonderBackup === true) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
           }
           const rel = (await updates.checkForUpdates(this, { force: true })) ?? updates.latestKnown(this);
           if (!rel) return { ok: false, error: this.getSetting("release_error") || "geen nieuwe versie gevonden" };

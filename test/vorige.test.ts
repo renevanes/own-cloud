@@ -68,3 +68,20 @@ test("migraties voegen alleen iets toe, anders kan een cloud niet terug", async 
     for (const a of sql.match(/ALTER\s+TABLE[^;]*/gi) ?? []) assert.ok(/ADD\s+COLUMN/i.test(a) && (!/NOT\s+NULL/i.test(a) || /DEFAULT/i.test(a)), `${m.name}: ${a}`);
   }
 });
+
+test("lukt de back-up vooraf niet, dan stopt het teruggaan en blijft er een uitweg", async () => {
+  const { updateStep } = await import("../src/cluster/updates.js");
+  const db = new Database(":memory:");
+  db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE cluster_events (kind TEXT, level TEXT, ts INTEGER);
+    CREATE TABLE cluster_jobs (id TEXT, status TEXT, created INTEGER, attempts INTEGER); INSERT INTO cluster_jobs VALUES ('bezig', 'running', 5, 1), ('vast', 'running', 5, 3), ('leeg', 'done', 5, 0)`);
+  const getSetting = (k: string) => (db.prepare("SELECT value FROM settings WHERE key = ?").get(k) as { value: string } | undefined)?.value;
+  const svc = { db, getSetting, stores: [{}], event: () => {} } as unknown as ClusterService;
+  const stap = (backup: string) => updateStep(svc, { version: "1.1", terug: true }, { step: "backup", backup });
+  assert.equal(await stap("bezig"), undefined, "nog even wachten");
+  assert.match((await stap("vast"))!.fail!, /back-up vooraf lukte niet/);
+  assert.equal(db.prepare("SELECT status FROM cluster_jobs WHERE id = 'vast'").pluck().get(), "failed", "blijft niet proberen");
+  assert.ok((await stap("leeg"))!.fail, "klaar, maar geen opslagplaats nam hem aan");
+  assert.equal(JSON.parse(getSetting("update_failed")!).backup, true, "het scherm biedt nu doorgaan zonder back-up");
+  db.exec("INSERT INTO cluster_events VALUES ('snapshot', 'info', 6)");
+  assert.deepEqual(await stap("leeg"), { state: { backup: "leeg" } });
+});
