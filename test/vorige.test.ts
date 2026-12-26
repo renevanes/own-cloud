@@ -46,7 +46,7 @@ test("bijhouden wat hier draaide", () => {
   const een = erbij([], { version: "1.1", image: null, caddyImage: null }, 1)!;
   assert.equal(erbij(een, { version: "1.1", image: null, caddyImage: null }, 2), null, "niets nieuws, niets te schrijven");
   const met = erbij(een, { version: "1.1", ...img }, 2)!;
-  assert.deepEqual(met, [{ version: "1.1", ...img, at: 1 }]);
+  assert.deepEqual(met, [{ version: "1.1", ...img, at: 1, slot: true }]);
   const terug = erbij(erbij(met, { version: "1.2", ...img }, 3)!, { version: "1.1", image: null, caddyImage: null }, 4)!;
   assert.deepEqual(terug.map((x) => [x.version, x.image, x.at]), [["1.2", "a", 3], ["1.1", "a", 4]]);
   assert.equal(erbij([], { version: "1.1-dev", ...img }), null);

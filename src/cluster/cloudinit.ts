@@ -168,7 +168,8 @@ sleutel() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen
   local h; h=$(curl -fsS --max-time 5 --local-port 700-1000 "$URL" 2>/dev/null) || return 1
   [[ "$h" =~ ^[0-9a-f]{64}$ ]] && printf '%b' "$(sed 's/../\\\\x&/g' <<<"$h")" > "$K"
 }
-open() { fscrypt status "$MAP" 2>/dev/null | grep -q '^Unlocked: Yes'; }
+# Niet met "| grep -q": stopt grep eerder, dan breekt pipefail een goed antwoord af.
+open() { [[ "$(fscrypt status "$MAP" 2>/dev/null)" == *"Unlocked: Yes"* ]]; }
 if [ "\${1:-}" = maak ]; then
   for i in 1 2 3; do sleutel && break; [ "$i" = 3 ] && exit 1; sleep 2; done
   mkdir -p "$MAP" && FS=$(findmnt -no TARGET -T "$MAP") && DEV=$(findmnt -no SOURCE -T "$MAP") && [ "$(findmnt -no FSTYPE -T "$MAP")" = ext4 ] || exit 1
