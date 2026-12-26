@@ -835,7 +835,7 @@ async function uploadFiles(files) {
 $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
 $("#pvNext").onclick = () => showPhoto(ph.index + 1);
 $("#pvClose").onclick = () => $("#photoDlg").close();
-$("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); showPhoto(ph.index); };
+$("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); if ($("#photoDlg").open) showPhoto(ph.index); }; // intussen gesloten? Dan niet weer open
 $("#pvBewerk").onclick = () => features.fotobewerken.open(ph.lijst[ph.index], (nieuw) => { if (nieuw) { $("#photoDlg").close(); return loadPhotos(true); } showPhoto(ph.index); tekenFotos(); });
 $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
 $("#pvDelete").onclick = async () => {
