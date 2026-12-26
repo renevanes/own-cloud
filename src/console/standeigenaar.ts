@@ -1,9 +1,16 @@
+import { adminProof, BACKUP_ROUTE } from "../cluster/admin.js";
+
 /** Bij "status" met een leessleutel: hoe elke server ervoor staat en wat er gebeurde. Alleen lezen; scripts/mijn-cloud.ts versleutelt het. */
 type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<{ status: number; json: any }>;
 
-export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, wachtwoord: string, nu = Date.now()): Promise<string[]> {
-  const token = (await vraag(ip, host, "/api/login", { password: wachtwoord }).catch(() => null))?.json?.token as string | undefined;
-  if (!token) return ["Inloggen met CLOUD_WACHTWOORD lukt niet; de stand is niet te lezen"];
+export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, wachtwoord: string, masterKey: string, nu = Date.now()): Promise<string[]> {
+  const a = await vraag(ip, host, "/api/login", { password: wachtwoord }).catch(() => null), token = a?.json?.token as string | undefined;
+  if (!token) {
+    // Zonder inloggen: alleen wie leidt en wie bij is, ondertekend met de hoofdsleutel. Zonder id verandert dat niets.
+    const hoofd = {}, s = await vraag(ip, host, BACKUP_ROUTE, { hoofd, proof: adminProof(masterKey, { hoofd }) }).catch(() => null);
+    return [`Inloggen met CLOUD_WACHTWOORD lukt niet (${a?.status ?? "geen antwoord"}: ${a?.json?.error ?? ""})`, `leidt: ${s?.json?.hoofd ?? `onbekend (${s?.status})`}`,
+      ...(s?.json?.servers ?? []).map((n: any) => `${n.id} ${n.kind}: ${n.status}, ${n.kind === "witness" ? "getuige" : n.bij ? "helemaal bij" : "niet bij"}`)];
+  }
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
     const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
