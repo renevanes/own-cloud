@@ -11,6 +11,7 @@ import { FEATURES } from "../cluster/updates.js";
 import { accessiblePhoto } from "../sharing.js";
 import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from "./beeld.js";
 import { sendFileRange } from "./routes.js";
+import { addPhotoFromFile } from "./store.js";
 
 export const FOTO_FEATURE = "fotos-bewerken-v1";
 export const fotoBlocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FOTO_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
@@ -19,6 +20,9 @@ export const VLAK_FEATURE = "fotos-zwart-v1";
 FEATURES.push(VLAK_FEATURE);
 const vierhoek = { type: "array", minItems: 8, maxItems: 8, items: { type: "number", minimum: 0, maximum: 1 } } as const;
 const schuif = { type: "integer", minimum: -100, maximum: 100 } as const;
+
+/** Wat er aan een foto mag gebeuren; ook voor een plaatje in Bestanden (bestanden/plaatjes.ts). */
+export const RECEPT = { zwart: { type: "array", maxItems: 40, items: vierhoek }, recht: vierhoek, snij: { type: "array", minItems: 4, maxItems: 4, items: { type: "number", minimum: 0, maximum: 1 } }, spiegel: { type: "boolean" }, draai: { enum: [0, 90, 180, 270] }, licht: schuif, contrast: schuif, kleur: schuif } as const;
 
 export function bewerkRoutes(app: FastifyInstance) {
   type Id = { Params: { id: string }; Querystring: { origineel?: string } };
@@ -44,7 +48,7 @@ export function bewerkRoutes(app: FastifyInstance) {
 
   const mag = (id: string, wie: number) => !!db.prepare("SELECT 1 FROM photos WHERE id=? AND user_id=? AND is_video=0 AND deleted_at IS NULL").get(id, wie);
   app.put<{ Params: { id: string }; Body: Recept }>("/api/photos/:id/bewerking", {
-    schema: { body: object({ zwart: { type: "array", maxItems: 40, items: vierhoek }, recht: vierhoek, snij: { type: "array", minItems: 4, maxItems: 4, items: { type: "number", minimum: 0, maximum: 1 } }, spiegel: { type: "boolean" }, draai: { enum: [0, 90, 180, 270] }, licht: schuif, contrast: schuif, kleur: schuif }) },
+    schema: { body: object(RECEPT) },
   }, async (req, reply) => {
     const why = fotoBlocked(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });
     if (!mag(req.params.id, uid(req))) return reply.code(404).send({ error: "Alleen je eigen foto's kun je bewerken" });
@@ -53,6 +57,19 @@ export function bewerkRoutes(app: FastifyInstance) {
     if (recept) db.prepare("INSERT INTO foto_bewerkingen (photo_id, recept, gewijzigd) VALUES (?,?,?) ON CONFLICT(photo_id) DO UPDATE SET recept=excluded.recept, gewijzigd=excluded.gewijzigd").run(req.params.id, JSON.stringify(recept), nu);
     else db.prepare("DELETE FROM foto_bewerkingen WHERE photo_id=?").run(req.params.id);
     return { ok: true, bewerkt: recept ? nu : null };
+  });
+
+  /** Bewerkt bewaren als een nieuwe foto, op dezelfde dag en plek. De foto zelf blijft zoals hij was. */
+  app.post<{ Params: { id: string }; Body: Recept }>("/api/photos/:id/kopie", { schema: { body: object(RECEPT) } }, async (req, reply) => {
+    const why = fotoBlocked(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });
+    if (!mag(req.params.id, uid(req))) return reply.code(404).send({ error: "Alleen je eigen foto's kun je bewerken" });
+    const recept = netRecept(req.body), p = fotoRij(req.params.id)!; if (!recept) return reply.code(400).send({ error: "Er is nog niets veranderd aan deze foto" });
+    const klaar = await beeld(p, "vol", { recept }), oud = db.prepare("SELECT taken_at, lat, lon, camera, description FROM photos WHERE id=?").get(p.id) as { taken_at: number; lat: number | null; lon: number | null; camera: string | null; description: string | null };
+    if (!klaar) return reply.code(404).send({ error: "De inhoud van deze foto is nu niet beschikbaar" });
+    const { id, duplicate } = await addPhotoFromFile(klaar.file, { filename: `${path.parse(p.filename).name}-bewerkt.jpg`, takenAt: oud.taken_at }, { userId: uid(req) });
+    if (duplicate) db.prepare("UPDATE photos SET deleted_at=NULL WHERE id=? AND user_id=?").run(id, uid(req)); // dezelfde bewerking lag nog in de prullenbak
+    else db.prepare("UPDATE photos SET lat=?, lon=?, camera=?, description=? WHERE id=?").run(oud.lat, oud.lon, oud.camera, oud.description, id);
+    return { id };
   });
 
   /**

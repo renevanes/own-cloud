@@ -4,8 +4,6 @@
  "Naar Foto's": "To Photos",
  "Foto op bladzijde {0}": "Photo on page {0}",
  "Deze pdf kan hier niet worden gelezen.": "This pdf can't be read here.",
- "Vink uit wat je niet wilt bewaren.": "Untick what you don't want to keep.",
- "Er zitten geen foto's in deze pdf.": "There are no photos in this pdf.",
  "Bewaren… {0} van {1}": "Saving… {0} of {1}",
  "Bewaard. Je vindt ze bij Foto's.": "Saved. You'll find them in Photos.",
  "Bewaard. Je vindt ze bij Bestanden.": "Saved. You'll find them in Files.",
@@ -30,5 +28,15 @@
  "Hooguit {0} delen tegelijk. Schrijf hierboven welke delen je wilt.": "At most {0} parts at once. Write above which parts you want.",
  "Klaar. Er staat 1 nieuw bestand bij Bestanden.": "Done. There is 1 new file in Files.",
  "Klaar. Er staan {0} nieuwe bestanden bij Bestanden.": "Done. There are {0} new files in Files.",
- "Splitsen in losse bestanden": "Split into separate files"
+ "Splitsen in losse bestanden": "Split into separate files",
+ "Vink aan wat je wilt bewaren.": "Tick what you want to keep.",
+ "Er zitten geen losse foto's in deze pdf. Je kunt wel een hele bladzijde als foto bewaren.": "There are no separate photos in this pdf. You can keep a whole page as a photo.",
+ "Kijken wat erin staat…": "Checking what's in it…",
+ "In deze pdf zit al tekst. Je kunt hem al doorzoeken en kopiëren.": "This pdf already contains text. You can already search and copy it.",
+ "Dit kan tot {0} bladzijden. Splits de pdf eerst.": "This works for up to {0} pages. Split the pdf first.",
+ "Je eigen server leest de tekst van de plaatjes. Je krijgt een nieuwe pdf waarin je kunt zoeken. Deze pdf blijft zoals hij is.": "Your own server reads the text from the pictures. You get a new pdf you can search. This pdf stays as it is.",
+ "Bladzijde {0} van {1} klaarmaken…": "Preparing page {0} of {1}…",
+ "{0} (met tekst)": "{0} (with text)",
+ "{0} staat bij Bestanden. Het lezen gaat op de achtergrond verder; daarna kun je erin zoeken.": "{0} is in Files. Reading continues in the background; after that you can search it.",
+ "Tekst in een scan herkennen": "Recognise text in a scan"
 }

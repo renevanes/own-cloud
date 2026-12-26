@@ -73,17 +73,8 @@ function opVolgorde(p) {
 
 export const HELE_FOTO = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
-/**
- * Zoekt een licht vel op een donkerder ondergrond, op een verkleinde foto (ongeveer 400 punten breed is genoeg).
- * Geeft de hoeken als deel van de foto (0 tot 1). gevonden = false: niet zeker, dan de hele foto.
- */
-export function vindPapier(foto) {
-  const { width: w, height: h } = foto, g = vervaag(grijswaarden(foto), w, h, Math.max(1, Math.round(Math.min(w, h) / 120))), t = grens(g);
-  const nee = { hoeken: HELE_FOTO, gevonden: false };
-  let licht = 0, donker = 0, nl = 0;
-  for (const v of g) if (v > t) { licht += v; nl++; } else donker += v;
-  if (!nl || nl === g.length || licht / nl - donker / (g.length - nl) < 35) return nee;
-  // De grootste aaneengesloten lichte plek.
+/** De grootste aaneengesloten plek boven de grens `t`: hoeveel punten, de buitenrand en de vierhoek die erin past. */
+function grootsteVlak(g, w, h, t) {
   const gezien = new Uint8Array(g.length), stapel = new Int32Array(g.length); let groot = 0, rand = [];
   for (let s = 0; s < g.length; s++) {
     if (gezien[s] || g[s] <= t) continue;
@@ -97,14 +88,42 @@ export function vindPapier(foto) {
     }
     if (tel > groot) { groot = tel; rand = [...links].map(([y, x]) => [x, y]).concat([...rechts].map(([y, x]) => [x + 1, y])); }
   }
-  if (groot < g.length * 0.08) return nee;
-  const buiten = omhulsel(rand), vier = buiten.length >= 4 ? vierhoek(buiten) : null;
+  const buiten = groot ? omhulsel(rand) : [], vier = buiten.length >= 4 ? vierhoek(buiten) : null; return { groot, buiten, vier };
+}
+
+/**
+ * Zoekt een licht vel op een donkerder ondergrond, op een verkleinde foto (ongeveer 400 punten breed is genoeg).
+ * Geeft de hoeken als deel van de foto (0 tot 1). gevonden = false: niet zeker, dan de hele foto.
+ */
+export function vindPapier(foto) {
+  const { width: w, height: h } = foto, g = vervaag(grijswaarden(foto), w, h, Math.max(1, Math.round(Math.min(w, h) / 120))), t = grens(g);
+  const nee = { hoeken: HELE_FOTO, gevonden: false };
+  let licht = 0, donker = 0, nl = 0;
+  for (const v of g) if (v > t) { licht += v; nl++; } else donker += v;
+  if (!nl || nl === g.length || licht / nl - donker / (g.length - nl) < 35) return nee;
+  const { groot, buiten, vier } = grootsteVlak(g, w, h, t); if (groot < g.length * 0.08) return nee;
   // Een vel vult zijn vierhoek; een grillige lichte plek (een raam, een tafelblad) niet.
   if (!vier || oppervlak(vier) / oppervlak(buiten) < 0.88 || groot / oppervlak(vier) < 0.72) return nee;
-  // Een haartje naar binnen, anders blijft er een randje tafel in beeld.
+  const hoeken = binnenRand(vier, w, h); return { hoeken, gevonden: goedeVorm(hoeken) };
+}
+/** Een haartje naar binnen, anders blijft er een randje tafel in beeld. */
+function binnenRand(vier, w, h) {
   const mx = vier.reduce((s, p) => s + p[0], 0) / 4, my = vier.reduce((s, p) => s + p[1], 0) / 4, krimp = 0.992;
-  const hoeken = opVolgorde(vier).map(([x, y]) => [Math.min(1, Math.max(0, (mx + (x - mx) * krimp) / w)), Math.min(1, Math.max(0, (my + (y - my) * krimp) / h))]);
-  return { hoeken, gevonden: goedeVorm(hoeken) };
+  return opVolgorde(vier).map(([x, y]) => [Math.min(1, Math.max(0, (mx + (x - mx) * krimp) / w)), Math.min(1, Math.max(0, (my + (y - my) * krimp) / h))]);
+}
+
+/** Iets dat geen wit papier is, zoals een pas, een boek of een schilderij: het grootste vlak met een andere kleur dan de rand van de foto. */
+export function vindVlak(foto) {
+  const { data: d, width: w, height: h } = foto, nee = { hoeken: HELE_FOTO, gevonden: false }, rand = [[], [], []];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) for (let k = 0; k < 3; k++) rand[k].push(d[(y * w + x) * 4 + k]);
+  const midden = rand.map((r) => r.sort((a, b) => a - b)[r.length >> 1]), anders = new Uint8Array(w * h);
+  for (let i = 0; i < anders.length; i++) anders[i] = Math.min(255, midden.reduce((s, m, k) => s + Math.abs(d[i * 4 + k] - m), 0) / 2);
+  // Halverwege de twee groepen: bij een egale ondergrond ligt de grens zelf vlak boven de ruis.
+  const g = grens(anders); let hoog = 0, laag = 0, nh = 0; for (const v of anders) if (v > g) { hoog += v; nh++; } else laag += v;
+  const t = (hoog / (nh || 1) + laag / (anders.length - nh || 1)) / 2; if (t < 10) return nee; // het lijkt te veel op de ondergrond
+  const { groot, buiten, vier } = grootsteVlak(anders, w, h, t); if (groot < anders.length * 0.1 || !vier) return nee;
+  if (oppervlak(vier) / oppervlak(buiten) < 0.88 || groot / oppervlak(vier) < 0.6 || oppervlak(vier) > anders.length * 0.97) return nee;
+  const hoeken = binnenRand(vier, w, h); return { hoeken, gevonden: goedeVorm(hoeken) };
 }
 
 /** Bol en met de klok mee: anders is er niets recht te zetten. */

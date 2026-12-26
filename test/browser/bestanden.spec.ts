@@ -48,10 +48,10 @@ test("een pdf is te lezen, ook in de app waar de telefoon dat zelf niet kan", as
   await page.reload(); await expect(page.locator("#fileList")).toContainText("Nog geen bestanden");
   await put(page, { name: "contract.pdf", mimeType: "application/pdf", buffer: pdf() });
   await row(page, "contract.pdf").click();
-  await expect(page.locator(".pdf-balk span")).toHaveText("1 van 2");
-  const ink = () => page.locator(".pdf-blad canvas").evaluate((c: HTMLCanvasElement) => { const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 100) n++; return n; });
-  expect(await ink()).toBeGreaterThan(200);
-  await page.locator('.pdf-balk [data-blad="1"]').click(); await expect(page.locator(".pdf-balk span")).toHaveText("2 van 2");
+  await expect(page.locator(".pdf-stand")).toHaveText("1 van 2");
+  const ink = () => page.locator(".pdf-blad canvas").first().evaluate((c: HTMLCanvasElement) => { const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 100) n++; return n; });
+  await expect.poll(ink).toBeGreaterThan(200);
+  await page.locator(".pdf-stand").click(); await page.getByLabel("Naar bladzijde").fill("2"); await page.keyboard.press("Enter"); await expect(page.locator(".pdf-stand")).toHaveText("2 van 2");
   await page.locator("#fileViewer [data-shut]").click(); await expect(page.locator("#fileViewer")).toBeHidden();
 });
 
@@ -72,7 +72,7 @@ test("offline bewaren: zonder verbinding te openen, en weg zodra het in je cloud
   await row(page, "ticket.txt").click(); await expect(page.locator("#fileViewer pre")).toHaveText("stoel 12"); await page.goBack();
   const part = await page.evaluate(async () => { const id = (await (await fetch("/api/bestanden")).json()).items.find((f: any) => f.naam === "ticket.txt").id; const r = await fetch(`/api/bestanden/${id}/inhoud/x`, { headers: { range: "bytes=6-" } }); return [r.status, await r.text()]; });
   expect(part).toEqual([206, "12"]);
-  await row(page, "reis.pdf").click(); await expect(page.locator(".pdf-balk span")).toHaveText("1 van 2"); await page.goBack();
+  await row(page, "reis.pdf").click(); await expect(page.locator(".pdf-stand")).toHaveText("1 van 2"); await page.goBack();
 
   await context.setOffline(false); await page.reload(); await expect(row(page, "thuis.txt")).toBeVisible();
   await more(page, "ticket.txt", "Naar de prullenbak"); await expect(row(page, "ticket.txt")).toHaveCount(0);

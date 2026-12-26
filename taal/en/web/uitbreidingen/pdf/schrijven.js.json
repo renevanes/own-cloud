@@ -1,7 +1,6 @@
 {
  "Helvetica, Arial, sans-serif": "Helvetica, Arial, sans-serif",
  "Schrijven op de bladzijde": "Writing on the page",
- "Wat je op deze bladzijde zette weggooien?": "Discard what you put on this page?",
  "Zwart vlak": "Black area",
  "translate(-50%, -50%) rotate({0}deg)": "translate(-50%, -50%) rotate({0}deg)",
  "Sleep over wat weg moet. Bij het opslaan verdwijnt de tekst eronder echt.": "Drag over what should go. When you save, the text underneath really disappears.",
@@ -9,12 +8,17 @@
  "Kies wat je erop wilt zetten.": "Choose what to put on it.",
  "Zet je handtekening": "Draw your signature",
  "Tekenvlak": "Drawing area",
- "Met je vinger, pen of muis. Hij wordt niet bewaard.": "With your finger, pen or mouse. It isn't stored.",
  "Kruisje": "Cross",
  "Zwart maken": "Black out",
  "Letter": "Letters",
  "Erop zetten": "Put on it",
  "Deze bladzijde kan hier niet worden getoond.": "This page can't be shown here.",
  "Zwart": "Black",
- "Lettergrootte": "Text size"
+ "Lettergrootte": "Text size",
+ "Weggooien wat je erop zette?": "Discard what you added?",
+ "Sleep om te verplaatsen, of aan het rondje om groter te maken.": "Drag to move, or drag the dot to make it bigger.",
+ "Vorige bladzijde": "Previous page",
+ "Volgende bladzijde": "Next page",
+ "Stap terug": "Step back",
+ "Andere": "Another"
 }

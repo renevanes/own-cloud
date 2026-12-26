@@ -119,6 +119,7 @@ import { webSchilRoutes } from "./webschil.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
+import { plaatjesRoutes } from "./bestanden/plaatjes.js";
 import { zekerheidRoutes } from "./zekerheid/routes.js";
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
@@ -329,7 +330,7 @@ export async function buildApp() {
   await app.register(async (s) => zoekRoutes(s));
   await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
-  await app.register(async (s) => bewerkenRoutes(s));
+  await app.register(async (s) => bewerkenRoutes(s)); await app.register(async (s) => plaatjesRoutes(s));
   await app.register(async (s) => versieRoutes(s));
   await app.register(async (s) => delenRoutes(s));
   await app.register(async (s) => scanRoutes(s));
