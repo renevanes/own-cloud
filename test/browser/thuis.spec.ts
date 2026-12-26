@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+// De cloud rekent in Nederlandse dagen. Anders gaat dit mis tussen middernacht hier en middernacht op een machine in UTC.
+process.env.TZ = "Europe/Amsterdam"; test.use({ timezoneId: "Europe/Amsterdam" });
 const phone = { width: 390, height: 780 };
 let auth: { authorization: string }, noor = 0, fouten: string[];
 const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.SCHERM}/thuis-${naam}.png` })); };
