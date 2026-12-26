@@ -53,6 +53,8 @@ export function stukken(titel: string, tekst: string): string[] {
 
 // ───────── Lezen, op de achtergrond ─────────
 
+/** Hoeveel notities nog gelezen moeten worden, voor het scherm Op de achtergrond; null als het uit staat. */
+export const notitiesTeLezen = () => (model.aan() ? db.prepare("SELECT COUNT(*) FROM user_notes n WHERE deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM notitie_betekenis b WHERE b.note_id = n.id AND b.versie = n.updated AND b.model = ?)").pluck().get(model.MODEL.id) as number : null);
 let bezig = false, pauzeTot = 0;
 export async function leesNotities(budget = 8000, nu = Date.now()): Promise<number> {
   if (bezig || !schrijfbaar() || !model.aan()) return 0;

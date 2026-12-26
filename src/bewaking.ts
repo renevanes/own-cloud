@@ -218,6 +218,16 @@ export function herstart(reply: FastifyReply) {
 
 // ───────── Het scherm ─────────
 
+/** Wat er verder op de achtergrond loopt of bleef liggen, naast het zware werk (achtergrond.ts). */
+export function overigWerk(now = Date.now()) {
+  const tel = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number;
+  return {
+    mail: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('processing','retry') OR (status = 'queued' AND next_attempt <= ?)", now), mailFout: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('failed','uncertain') AND updated > ?", now - 7 * DAG),
+    overstappen: tel("SELECT COUNT(*) FROM import_jobs WHERE status IN ('queued','running')"), overstappenFout: tel("SELECT COUNT(*) FROM import_jobs WHERE status = 'paused'"),
+    opdrachten: db.prepare("SELECT type, status, updated FROM cluster_jobs WHERE status IN ('pending','running') OR (status = 'failed' AND updated > ?) ORDER BY created DESC LIMIT 10").all(now - 7 * DAG) as { type: string; status: string; updated: number }[],
+  };
+}
+
 export function bewakingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireOwner);
 
@@ -232,11 +242,7 @@ export function bewakingRoutes(app: FastifyInstance) {
       bereikbaar: bereikbaar(now), storingen: json<Storing[]>("bewaking_storingen", []), punten: punten.filter((p) => p.at > now - DAG),
       dagen: Object.entries(dagen).sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([dag, d]) => ({ dag, cpu: r1(d.cpu), cpuMax: d.cpuMax, mem: r1(d.mem), memMax: d.memMax, schijf: d.schijf, n: d.n, f: d.f })),
       gebruikers: { totaal: listUsers().filter((u) => u.status === "active").length, actief: tel("SELECT COUNT(DISTINCT user_id) FROM auth_sessions WHERE revoked = 0 AND last_used > ?", now - DAG) },
-      werk: {
-        mail: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('processing','retry') OR (status = 'queued' AND next_attempt <= ?)", now), mailFout: tel("SELECT COUNT(*) FROM mail_outbox WHERE status IN ('failed','uncertain') AND updated > ?", now - 7 * DAG),
-        overstappen: tel("SELECT COUNT(*) FROM import_jobs WHERE status IN ('queued','running')"), overstappenFout: tel("SELECT COUNT(*) FROM import_jobs WHERE status = 'paused'"),
-        opdrachten: db.prepare("SELECT type, status, updated FROM cluster_jobs WHERE status IN ('pending','running') OR (status = 'failed' AND updated > ?) ORDER BY created DESC LIMIT 10").all(now - 7 * DAG),
-      },
+      werk: overigWerk(now),
       logboek: db.prepare("SELECT ts, level, message FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 30").all(),
     };
   });
