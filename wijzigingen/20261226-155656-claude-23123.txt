@@ -1,3 +1,0 @@
-Google Drive bijhouden: gebruik Google Drive en je cloud naast elkaar. Nieuwe en gewijzigde bestanden komen vanzelf in Bestanden. In Google verandert er niets.
-Je kiest zelf welke mappen meekomen, en welke soorten bestanden, vanaf welke datum en hoe groot. Je vindt het bij Instellingen, Overstappen.
-Wat al binnen was via Takeout komt niet dubbel. Wat jij hier wijzigde blijft staan, en wat je in Google weggooit blijft hier bewaard.
