@@ -32,7 +32,7 @@ function maten(s: PlanServer[]) {
 function regel(s: PlanServer[], r: Regels): [string, string][] {
   const data = s.filter((x) => x.kind === "data").length, m = maten(s), plek = steden(s), bij = bedrijven(s), kopie = uniek(r.kopieen);
   return [
-    ["Servers", data === s.length ? aantal.servers(data) : `${data} met al je gegevens, en een kleine derde server`],
+    ["Servers", data === s.length ? aantal.servers(data) : `${data} met al je gegevens, en een scheidsrechter`],
     ["Plekken", plek.length === 1 ? `1 stad: ${plek[0]}` : plek.length ? `${plek.length} steden: ${plek.join(", ")}` : "Eigen server"],
     ["Clouds", bij.length === 1 ? bij[0] : `${bij.length}: ${bij.join(", ")}`],
     ["Als er iets uitvalt", UITVAL[trede(s.map((x) => ({ ...x, oordeel: "", vast: false })))]],

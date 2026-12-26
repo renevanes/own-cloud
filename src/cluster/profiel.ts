@@ -321,8 +321,8 @@ async function stap(svc: ClusterService, w: Werk) {
 }
 
 const omschrijf = (p: Plan) => [
-  ...p.erbij.map((s) => (s.kind === "data" ? `Erbij: een server in ${s.stad} bij ${s.naam}.` : `Erbij: een kleine derde server in ${s.stad} bij ${s.naam}.`)),
-  ...p.weg.map((s) => (s.kind === "data" ? `Weg: een server in ${s.stad} bij ${s.naam}.` : `Weg: de derde server in ${s.stad} bij ${s.naam}.`)),
+  ...p.erbij.map((s) => (s.kind === "data" ? `Erbij: een server in ${s.stad} bij ${s.naam}.` : `Erbij: een scheidsrechter in ${s.stad} bij ${s.naam}.`)),
+  ...p.weg.map((s) => (s.kind === "data" ? `Weg: een server in ${s.stad} bij ${s.naam}.` : `Weg: de scheidsrechter in ${s.stad} bij ${s.naam}.`)),
   `Je cloud kost dan ongeveer ${euro(p.bedrag)} per maand, nu ${euro(p.nu)}.`,
 ].join(" ");
 

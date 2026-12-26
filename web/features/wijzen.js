@@ -18,9 +18,16 @@ function zoek(root, stap, soorten, na) {
   const raak = [...root.querySelectorAll(soorten.join())].filter((el) => inBeeld(el) && namen.some((n) => tekst(el).startsWith(n)) && (!na || na.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
   return raak.find((el) => namen.includes(tekst(el))) ?? raak.sort((a, b) => tekst(a).length - tekst(b).length)[0] ?? null;
 }
+/** Staat het achter een ander knopje bovenaan het scherm (role=tab)? Dan eerst daarheen. */
+function open(root, plek) {
+  const namen = plek[0].split("\n");
+  const vak = [...root.querySelectorAll("[role=tabpanel][hidden][aria-labelledby]")].find((v) => [...v.querySelectorAll(DINGEN.join())].some((el) => namen.some((n) => tekst(el).startsWith(n))));
+  if (vak) document.getElementById(vak.getAttribute("aria-labelledby"))?.click();
+}
 function vind(plek) {
   const root = document.querySelector("#tab-instellingen:not([hidden]) .settings-sec:not([hidden])") ?? document.querySelector("main.tab:not([hidden])");
   if (!root) return null;
+  open(root, plek);
   const kop = plek.length > 1 ? zoek(root, plek[0], KOPPEN) : null;
   return zoek(root, plek.at(-1), plek.length > 1 ? DINGEN : DINGEN.slice(0, -1), kop) ?? kop;
 }

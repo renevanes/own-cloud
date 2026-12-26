@@ -16,6 +16,11 @@ Regels voor het scherm (Meer, Waar alles staat):
 - Werkt door betekent: na het wegvallen blijft een meerderheid van de servers over, met minstens één volledige kopie.
 - Geen IP-adressen, namen van servers of sleutels: iedereen in de cloud kan dit lezen, gasten niet.
 
+Het scherm heeft drie weergaven van dezelfde plekken: Tekening (opent vooraan, in de stijl van het uitlegfilmpje), Kaart en Lijst. De
+tekening en de kaart staan in `web/features/cloudtekening.js` en krijgen alleen plekken uit `/api/zekerheid`. Meer dan twee back-ups: de rest
+staat achter `+1`, maar wat het niet doet staat altijd in beeld. Wat er nog niet is (reserve, scheidsrechter, back-up) staat er als leeg vak.
+De derde server heet voor mensen overal "scheidsrechter"; in de code blijft het `witness` of `getuige`.
+
 ## Kopie thuis
 
 Een NAS haalt de versleutelde back-up zelf op via WebDAV (`/dav/thuis/`, alleen lezen, met een eigen wachtwoord van de eigenaar). Er hoeft thuis

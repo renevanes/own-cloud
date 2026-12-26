@@ -26,9 +26,7 @@
  "Je cloud is aangepast": "Your cloud has been adapted",
  "Alles draait nu op de plek die bij je profiel past, voor ongeveer {0} per maand.": "Everything now runs in the place that fits your profile, for about {0} per month.",
  "Erbij: een server in {0} bij {1}.": "Added: a server in {0} at {1}.",
- "Erbij: een kleine derde server in {0} bij {1}.": "Added: a small third server in {0} at {1}.",
  "Weg: een server in {0} bij {1}.": "Removed: a server in {0} at {1}.",
- "Weg: de derde server in {0} bij {1}.": "Removed: the third server in {0} at {1}.",
  "Je cloud kost dan ongeveer {0} per maand, nu {1}.": "Your cloud will then cost about {0} per month, now {1}.",
  "Advies voor je cloud": "Advice for your cloud",
  "Je cloud past zich morgen aan": "Your cloud will adapt itself tomorrow",
@@ -41,5 +39,7 @@
  "Het advies is net veranderd. Bekijk het nog eens.": "The advice has just changed. Take another look.",
  "De oude servers worden al weggehaald. Stoppen kan niet meer; terugdraaien kan zodra het klaar is.": "The old servers are already being removed. You can't stop anymore; you can undo it once it's done.",
  "Je hebt het zelf gestopt.": "You stopped it yourself.",
- "Er is niets om terug te draaien.": "There is nothing to undo."
+ "Er is niets om terug te draaien.": "There is nothing to undo.",
+ "Erbij: een scheidsrechter in {0} bij {1}.": "Added: a referee in {0} at {1}.",
+ "Weg: de scheidsrechter in {0} bij {1}.": "Removed: the referee in {0} at {1}."
 }

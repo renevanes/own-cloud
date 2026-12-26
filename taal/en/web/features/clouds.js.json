@@ -1,8 +1,6 @@
 {
  "Hoofdcloud in {0}": "Main cloud in {0}",
  "Reserve in {0}": "Standby in {0}",
- "Derde server": "Third server",
- "Derde server in {0}": "Third server in {0}",
  "Opslag in {0}": "Storage in {0}",
  "Back-up in {0}": "Backup in {0}",
  "Sleutel werkt niet": "Key doesn't work",
@@ -31,5 +29,6 @@
  "Dit ziet alleen de eigenaar van deze cloud.": "Only the owner of this cloud can see this.",
  "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien.": "Enter the key below. Your cloud stores it and never shows it again.",
  "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in.": "Your cloud can no longer sign in with this key. Enter a new one.",
- "<a>Waar draait je cloud</a> · <a>Profiel</a> ·": "<a>Where your cloud runs</a> · <a>Profile</a> ·"
+ "<a>Waar draait je cloud</a> · <a>Profiel</a> ·": "<a>Where your cloud runs</a> · <a>Profile</a> ·",
+ "Scheidsrechter in {0}": "Referee in {0}"
 }
