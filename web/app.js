@@ -947,7 +947,7 @@ async function loadCluster() {
     f.elements.terugNaarHoofd.checked = c.policy.terugNaarHoofd !== false;
     for (const k of ["minDataNodes", "witnesses", "autoReplaceAfterMin"]) f.elements[k].value = c.policy[k];
   }
-  renderUpdate(c.update);
+  renderUpdate(c.update); features.serverversies.teken(c);
   const JOB = { update: "Bijwerken", spawn: "Server aanmaken", move: "Verhuizen", remove: "Server opheffen", sleep: "Laten slapen", drill: "Back-up testen", snapshot: "Back-up maken" };
   const JST = { pending: "wacht", running: "bezig", done: "klaar", failed: "mislukt" };
   $("#jobList").innerHTML = c.jobs.map((j) => `<li class="${j.status === "failed" ? "error" : ""}"><time>${fmtDate(j.created)}</time><b>${JOB[j.type] ?? esc(j.type)}</b> · ${JST[j.status] ?? esc(j.status)}${j.error && j.status !== "done" ? " — " + esc(j.error) : ""}</li>`).join("") || `<li class="muted">Niets bezig</li>`;
