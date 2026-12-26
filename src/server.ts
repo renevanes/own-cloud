@@ -11,7 +11,7 @@ import { calendarRoutes } from "./calendar/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { albumLinkRoutes } from "./photos/albumlink.js";
 import { runtime } from "./cluster/runtime.js";
-import { proxyTo } from "./cluster/proxy.js";
+import { doorgestuurdVoor, installBezoeker, proxyTo } from "./cluster/proxy.js";
 import { isNotLeader } from "./cluster/fence.js";
 import { BACKUP_ROUTE } from "./cluster/admin.js";
 import { clusterRoutes } from "./cluster/routes.js";
@@ -195,11 +195,12 @@ export async function buildApp() {
   app.addHook("onRequest", async () => verversEigenaar());
   const eigenaarTimer = setInterval(() => { try { verversEigenaar(); } catch { /* database even dicht */ } }, 5_000);
   eigenaarTimer.unref(); app.addHook("onClose", async () => { clearInterval(eigenaarTimer); });
+  installBezoeker(app);
   installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
   app.addHook("onRequest", async (req, reply) => {
-    if (!runtime.enabled || req.headers["x-eigen-proxied"]) return;
+    if (!runtime.enabled || doorgestuurdVoor(req)) return;
     const url = req.url;
     if (!(url.startsWith("/api/") || url.startsWith("/ical/") || url.startsWith("/dav/") || url.startsWith("/d/")) || url.startsWith("/api/cluster/local")) return;
     const target = runtime.leaderApiUrl();

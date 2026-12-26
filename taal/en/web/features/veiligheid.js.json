@@ -36,5 +36,6 @@
  "Sleutel van een aanbieder ingevuld": "Provider key entered",
  "Sleutel van een aanbieder weggehaald": "Provider key removed",
  "Sleutel voor een programma gemaakt": "Key for a program created",
- "Sleutel ingetrokken": "Key revoked"
+ "Sleutel ingetrokken": "Key revoked",
+ "Alle andere apparaten en apps worden uitgelogd. Ook al je passkeys en goedgekeurde telefoons vervallen.\n\nJe logt daarna in met je wachtwoord. Zorg dus dat je dat weet. Dit apparaat blijft ingelogd.\n\nDoorgaan?": "All other devices and apps will be signed out. All your passkeys and approved phones are removed as well.\n\nAfter that you sign in with your password, so make sure you know it. This device stays signed in.\n\nContinue?"
 }

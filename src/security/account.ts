@@ -66,7 +66,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
   };
   app.get("/api/security", async (req) => {
     const row = mfa(uid(req));
-    return { mfa: !!row?.secret, mfaNodig: regels.eisen.nodig(uid(req)), recoveryCodes: row ? (JSON.parse(row.recovery) as string[]).length : 0,
+    return { wachtwoord: !!passwordHashOf(uid(req)), mfa: !!row?.secret, mfaNodig: regels.eisen.nodig(uid(req)), recoveryCodes: row ? (JSON.parse(row.recovery) as string[]).length : 0,
       sessions: db.prepare("SELECT id,label,created,last_used AS lastUsed,expires FROM auth_sessions WHERE user_id = ? AND revoked = 0 AND generation = ? AND expires > ? ORDER BY created DESC").all(uid(req), getUser(uid(req))!.sessionGen, Date.now())
         .map((s: any) => ({ ...s, current: s.id === req.sessionId })),
       credentials: db.prepare("SELECT id,label,scopes,created,expires FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ?").all(uid(req), getUser(uid(req))!.sessionGen, Date.now()),
@@ -100,8 +100,18 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     log(req, req.body.open ? "links-open" : "links-dicht");
     return { ok: true, open: linksOn() };
   });
-  app.post("/api/security/sessions/revoke-others", async (req, reply) => {
-    revokeAll(uid(req)); log(req, "uitgelogd", "Alle andere apparaten en app-wachtwoorden"); return { ok: true, token: fresh(uid(req), reply) };
+  /**
+   * `sleutels`: ook passkeys en telefoons die inloggen goedkeuren. Anders kan wie er zelf een toevoegde gewoon terugkomen. Alleen als het
+   * scherm dat vooraf heeft verteld, en nooit bij wie geen wachtwoord heeft: die zou er zelf niet meer in kunnen.
+   */
+  app.post<{ Body?: { sleutels?: boolean } }>("/api/security/sessions/revoke-others", async (req, reply) => {
+    const id = uid(req), ook = req.body?.sleutels === true && !!passwordHashOf(id);
+    db.transaction(() => {
+      revokeAll(id);
+      if (ook) for (const tabel of ["passkeys", "telefoon_sleutels"]) db.prepare(`DELETE FROM ${tabel} WHERE user_id = ?`).run(id);
+    })();
+    log(req, "uitgelogd", ook ? "Alle andere apparaten, app-wachtwoorden, passkeys en telefoons" : "Alle andere apparaten en app-wachtwoorden");
+    return { ok: true, sleutels: ook, token: fresh(id, reply) };
   });
   app.post<{ Body: { password: string; code?: string } }>("/api/security/mfa/enrol", { schema: { body: sensitive } }, async (req, reply) => {
     const id = uid(req);
