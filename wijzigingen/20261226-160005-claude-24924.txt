@@ -1,0 +1,1 @@
+Tik je in een formulier meteen een veld aan, dan komt je tekst ook echt in dat veld.
