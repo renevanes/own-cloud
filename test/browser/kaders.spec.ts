@@ -11,7 +11,7 @@ const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hi
 const VENSTERS: Record<string, string[]> = {
   vandaag: ["[data-omgeving-knop]"], mail: ["#composeFab", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter"],
   agenda: ["#dayList [data-agendas]", "#newEvent", "#newEvent >> #eventDlg [data-moment]", "#dayList .item"], taken: ["#taskListNew", "#taskMore", "#taskList [data-open]"], contacten: [".contact-dubbel button"],
-  fotos: ["#facesButton", "#albumButton", "#albumButton >> #gezinDlg [data-nieuw]", "#photoMapButton", "#photoGrid .ph"],
+  fotos: ["#facesButton", "#albumButton", "#albumButton >> #gezinDlg [data-nieuw]", "#photoMapButton", "#photoGrid .ph", "#fotoKies >> #photoGrid .ph >> #fotoBalk [data-doe=meer]", "#fotoBalk [data-doe=album]", "#fotoBalk [data-doe=meer] >> dialog:modal [data-act=tag]"],
   bestanden: ["#filesNew", "#filesScan", "[data-more]", ...["share", "rename", "move"].map((a) => `[data-more] >> dialog:modal [data-act=${a}]`), "[data-more='1'] >> dialog:modal [data-act=versions]", "[data-more='1'] >> dialog:modal [data-act=akkoord]", "[data-open='1']"],
   "thuis/prikbord": ["#thuisNieuw"], werk: ["#werkKeuzes", "#werkNieuw", ...["urenerbij", "ritterbij", "factuurerbij", "bonerbij"].map((d) => `#werkNieuw >> #werkDlg [data-doe=${d}]`), "[data-doe=mijnweek]", "[data-doe=inzicht]"],
   "instellingen/gebruikers": ["#userVeel"], "instellingen/adressen": ["[data-nieuw=adres]", "[data-nieuw=domein]"], "instellingen/apps": ["[data-erbij]", "[data-eigen]", "[data-beleid]"], "instellingen/automatisch": ["[data-nieuw]", "[data-nieuw] >> #automatischDlg [data-v='0']"],

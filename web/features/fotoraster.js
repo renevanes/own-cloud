@@ -1,5 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 
+/** Het rondje om te kiezen; fotoselectie.js doet de rest. */
+const VINK = `<i class="ph-vink" aria-hidden="true">${icoon("vink")}</i>`;
 const maand = (ms) => new Date(ms).toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
 
 /**
@@ -13,11 +15,11 @@ export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "" }) {
   let vorige = "";
   fotos.forEach((f, i) => {
     const m = maand(f.taken_at);
-    if (m !== vorige) neem(`maand ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; return h; });
+    if (m !== vorige) neem(`maand ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; h.insertAdjacentHTML("beforeend", VINK); return h; });
     neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt, stip(f.omgeving)].join(), () => {
       const el = document.createElement("div"); el.className = "ph";
       el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
-      <span class="badge">${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}</span>`;
+      <span class="badge">${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}</span>${VINK}`;
       return el;
     }).dataset.i = i;
   });
