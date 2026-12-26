@@ -155,6 +155,15 @@ export function clusterRoutes(app: FastifyInstance) {
     return { ok: true, update: updates.updateSummary(svc) };
   });
 
+  /** Tijdens het proefdraaien: nu afmaken, of terug naar de vorige versie (proef.ts). */
+  app.post<{ Body: { keuze?: string } }>("/api/cluster/proef", async (req, reply) => {
+    if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
+    const keuze = req.body?.keuze;
+    if (keuze !== "door" && keuze !== "terug") return reply.code(400).send({ error: "Kies afronden of terugzetten" });
+    try { updates.kiesProef(svc, keuze); } catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
+    return { ok: true, update: updates.updateSummary(svc) };
+  });
+
   /** Terug naar een versie die hier al goed draaide (vorige.ts). */
   app.post<{ Body: { version?: string; zonderBackup?: boolean } }>("/api/cluster/terug", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });

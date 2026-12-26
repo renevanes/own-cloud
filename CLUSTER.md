@@ -193,6 +193,12 @@ Zo gaat een update:
    eigen registry-map, start ze, en kijkt tot 5 minuten of de server gezond terugkomt met de nieuwe versie. Zo
    niet, dan zet hij zelf de vorige versie terug, stopt de update en blijven de andere servers onaangeroerd.
    Hetzelfde IP-adres, geen gegevens kopiëren.
+   **Proefdraaien** (`src/cluster/proef.ts`, *Wanneer bijwerken* → *Reserve eerst proefdraaien*; standaard uit): na het overdragen blijft de
+   oude hoofdserver nog 10 minuten, een uur of een dag op de vorige versie staan. Valt de reserve in die tijd weg, of kiest de eigenaar
+   *Vorige versie terug*, dan heeft de oude hoofdserver de leiding weer, stopt de update en gaan de andere servers terug naar zijn versie.
+   Die versie komt niet vanzelf opnieuw. Het wachten stopt eerder met *Nu afronden*, bij een dringende herstelversie, en als de oude
+   hoofdserver een minuut achterloopt: dat gebeurt zodra de nieuwe versie een tabel vult die de vorige niet kent. Er komt pas weer een
+   nieuwe versie als de proef voorbij is.
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

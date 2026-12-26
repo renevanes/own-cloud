@@ -44,7 +44,7 @@ import { eersteGrens, verlopen } from "../prullenbak.js";
 import { pakUit, staatHier } from "../ingepakt.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
-import { profielRonde } from "./profiel.js";
+import { profielRonde, voorkeur } from "./profiel.js";
 import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, telOp } from "./lagen.js";
 import { Elders, lijsten, tempo, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
@@ -97,12 +97,14 @@ export class ClusterService {
   private healthRunning = false;
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
-  private storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null }>();
+  private storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null; archief: boolean }>();
   /** Prijzen per formaat van de aanbieder zelf ("aanbieder/regio"), en verbruik en tegoed ("aanbieder/maand"). */
   private livePrices = new Map<string, { at: number; prices: Record<string, number> }>();
   private accounts = new Map<string, { at: number; costs: AccountCosts }>();
   /** Laatste stand van de kosten (null: nog niet berekend). */
   private costs: Stand | null = null;
+  /** Per opslag wat erin staat en wat dat kost, van dezelfde meting als `costs`. */
+  opslagMaten: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step: { gb: number; price: number } | null; archief: boolean }[] = [];
   private costsBusy: Promise<Stand> | null = null;
 
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
@@ -408,15 +410,16 @@ export class ClusterService {
   }
 
   /**
-   * Een opslagplaats niet meer gebruiken. Er wordt niets gewist, en het kan alleen als alles al in minstens twee andere staat.
+   * Een opslagplaats niet meer gebruiken. Er wordt niets gewist, en het kan alleen als alles al in minstens twee andere staat. Koos de
+   * eigenaar in het profiel voor één back-up, dan is één andere genoeg (`over`); dan staat ook elk bestand nog op deze server.
    */
-  async unlinkStore(name: string) {
+  async unlinkStore(name: string, over: 1 | 2 = 2) {
     if (!this.raft.isLeader() || !this.db) throw geenLeider();
     if (!this.cfg.stores.some((s) => s.name === name)) return { ok: true };
     // Een bestand telt pas als het in álle opslag staat; de lijst met wachtende bestanden is dus streng genoeg.
     const vol = this.cfg.stores.filter((s) => s.name !== name && !this.toCheck.has(s.name) && (this.storeProgress.get(s.name) ?? 0) >= lastSeq(this.db!));
     const bestanden = this.blobQueueLength() ? await this.blobsElders(name) : true;
-    if (vol.length < 2 || !bestanden || this.fetchQueue.size) return { ok: false };
+    if (vol.length < over || (over === 1 && this.elders.lijst.length > 0) || !bestanden || this.fetchQueue.size) return { ok: false };
     // Er moet een opslag overblijven die alles meteen kan geven.
     const lijst = await lijsten(this);
     if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
@@ -1221,12 +1224,13 @@ export class ClusterService {
       lastDrill: drill ? { ts: drill.ts, ok: drill.level === "info", message: drill.message } : null,
       recovery: this.recoveryInfo(),
       drillEveryDays: pol.drillEveryDays,
+      eenBackup: voorkeur(this)?.kopie === 0,
       dataReady: ready.filter((n) => n.kind === "data").length,
       witnessReady: ready.filter((n) => n.kind === "witness").length,
       wantData: pol.minDataNodes,
       wantWitness: pol.witnesses,
       autoHeal: pol.autoHeal,
-      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
+      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, proef: u.running?.proef ?? null, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
       schijven: ready.filter((n) => n.id !== this.self.id).flatMap((n) => { const r = updates.nodeInfos(this)[n.id]?.ruimte; return r ? [{ id: n.id, naam: place(n), ...r }] : []; }),
       costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
@@ -1261,13 +1265,14 @@ export class ClusterService {
       let m = this.storeBytes.get(s.name);
       if (!m || Date.now() - m.at > 6 * 3600e3) {
         const l = await s.list("").catch(() => null);
-        const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, kosten = l ? telOp(s.config, l, this.gewonePrijs(s.name)).kosten : null;
-        m = { at: Date.now(), bytes, prijs: l ? (kosten !== null && bytes ? (kosten / bytes) * 1e9 : null) : m?.prijs ?? null };
+        const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, kosten = l ? telOp(s.config, l, this.gewonePrijs(s.name)).kosten : null, archief = l ? l.some((o) => laagVan(o.klasse) === "archief") : m?.archief ?? false;
+        m = { at: Date.now(), bytes, prijs: l ? (kosten !== null && bytes ? (kosten / bytes) * 1e9 : null) : m?.prijs ?? null, archief };
         this.storeBytes.set(s.name, m);
       }
       const provider = storeOfferId(s.name, ids), offer = provider ? getAdapter(provider)?.storage : undefined;
-      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: m.prijs ?? offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null });
+      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: m.prijs ?? offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null, archief: m.archief });
     }
+    this.opslagMaten = stores;
     const e = estimate(servers, stores, (id) => getAdapter(id)?.name ?? id);
     const now = Date.now(), maand = new Date(now).toISOString().slice(0, 7);
     const providers = await Promise.all(e.providers.map(async (p) => ({ ...p, ...(await this.accountCosts(p.id, maand, vers ? 60e3 : 3600e3)) })));

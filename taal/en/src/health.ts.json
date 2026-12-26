@@ -106,5 +106,8 @@
  "Vrije schijfruimte op {0}": "Free disk space on {0}",
  "Nog {0} GB vrij ({1}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.": "{0} GB left ({1}%). Your cloud clears what can safely go by itself. If this doesn't change, get a bigger server.",
  "versie {0} komt vanzelf {1}": "version {0} will come by itself on {1}",
- "wordt vanzelf geïnstalleerd, binnen een paar minuten": "will be installed by itself within a few minutes"
+ "wordt vanzelf geïnstalleerd, binnen een paar minuten": "will be installed by itself within a few minutes",
+ "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server.": "You chose one backup in your profile. If it is lost, everything is only on your server.",
+ "Het proefdraaien van versie {0} is gestopt: {1}. Je cloud draait gewoon door op de vorige versie.": "The trial run of version {0} was stopped: {1}. Your cloud keeps running on the previous version.",
+ "Versie {0} draait proef op {1}, tot {2}. Daarna is {3} aan de beurt": "Version {0} is doing a trial run on {1}, until {2}. After that it is {3}'s turn"
 }

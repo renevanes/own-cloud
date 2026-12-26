@@ -19,5 +19,17 @@
  "Kies minstens één dag.": "Choose at least one day.",
  "Kies twee verschillende tijden.": "Choose two different times.",
  "Versie {0} wordt binnen een paar minuten geïnstalleerd.": "Version {0} will be installed within a few minutes.",
- "Versie {0} komt vanzelf {1}.": "Version {0} will come by itself on {1}."
+ "Versie {0} komt vanzelf {1}.": "Version {0} will come by itself on {1}.",
+ "Niet, meteen verder": "No, continue right away",
+ "10 minuten": "10 minutes",
+ "Reserve eerst proefdraaien": "Trial run on the standby first",
+ "De reserve krijgt een nieuwe versie altijd als eerste en neemt het dan over. Zo lang wacht je hoofdserver daarna nog als vangnet.": "The standby always gets a new version first and then takes over. Your main server then waits this long as a safety net.",
+ "Versie <b>{0}</b> draait proef op {1}, tot {2}. {3} staat klaar met de vorige versie.": "Version <b>{0}</b> is doing a trial run on {1}, until {2}. {3} is ready with the previous version.",
+ "Nu afronden": "Finish now",
+ "Vorige versie terug": "Put previous version back",
+ "Het proefdraaien van versie {0} is gestopt: {1}.": "The trial run of version {0} was stopped: {1}.",
+ "Je cloud draait gewoon door op de vorige versie.": "Your cloud keeps running on the previous version.",
+ "Terug naar de vorige versie?\n\nJe gegevens blijven staan. Je cloud is een paar tellen niet te gebruiken.": "Back to the previous version?\n\nYour data stays in place. Your cloud can't be used for a few seconds.",
+ "Je cloud gaat terug naar de vorige versie.": "Your cloud is going back to the previous version.",
+ "De hoofdserver wordt nu ook bijgewerkt.": "The main server is now being updated too."
 }

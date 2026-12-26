@@ -3,7 +3,8 @@
  *  - op welke dagen, en tussen welke uren;
  *  - hoe lang een versie eerst uit moet zijn ("eerst even aankijken");
  *  - een pauze tot een datum, die vanzelf afloopt;
- *  - voor de versie die klaarstaat één keer een eigen moment: dat gaat voor de rest.
+ *  - voor de versie die klaarstaat één keer een eigen moment: dat gaat voor de rest;
+ *  - hoe lang de bijgewerkte reserve proefdraait als hoofdserver voordat de oude hoofdserver aan de beurt is (proef.ts).
  * Een dringende herstelversie wacht nergens op, tenzij de eigenaar dat uitzette: "dringendTot" en "tegenhouden" in rustig.json zeggen welke
  * versies zo snel mogelijk weg moeten. "Nu bijwerken" kan altijd. Tijden zijn in Nederlandse tijd.
  *
@@ -15,9 +16,9 @@ import { magVersie } from "./vorige.js";
 
 const DAG = 86400_000, UUR = 3600_000;
 /** 1 = maandag … 7 = zondag. */
-export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean }
-export const WACHTEN = [0, 1, 3, 7, 14], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
-export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true };
+export interface Plan { dagen: number[]; wacht: number; pauze: number; keer: number; dringend: boolean; proef: number }
+export const WACHTEN = [0, 1, 3, 7, 14], /** In minuten. */ PROEVEN = [0, 10, 60, 1440], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
+export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0 };
 
 type Bron = { getSetting(k: string): string | undefined };
 function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(s) as T : null; } catch { return null; } }
@@ -25,7 +26,7 @@ function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(
 export function plan(b: Bron): Plan {
   const p = json<Partial<Plan>>(b.getSetting("update_plan")) ?? {}, dagen = Array.isArray(p.dagen) ? LEEG.dagen.filter((d) => p.dagen!.includes(d)) : [];
   const getal = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false };
+  return { dagen: dagen.length ? dagen : LEEG.dagen, wacht: WACHTEN.includes(p.wacht!) ? p.wacht! : 0, pauze: getal(p.pauze), keer: getal(p.keer), dringend: p.dringend !== false, proef: PROEVEN.includes(p.proef!) ? p.proef! : 0 };
 }
 /** Controleert een wijziging. Geeft het nieuwe plan, of een zin die zegt wat er niet klopt. */
 export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = Date.now()): Plan | string {
@@ -38,6 +39,7 @@ export function wijzig(oud: Plan, w: Partial<Record<keyof Plan, unknown>>, nu = 
   if (w.pauze !== undefined) { if (!moment(w.pauze, PAUZE_MAX)) return "Pauzeren kan tot hooguit vijf weken vooruit"; p.pauze = w.pauze as number; }
   if (w.keer !== undefined) { if (!moment(w.keer, KEER_MAX)) return "Kies een moment binnen dertig dagen"; p.keer = w.keer as number; }
   if (w.dringend !== undefined) { if (typeof w.dringend !== "boolean") return "Kies aan of uit"; p.dringend = w.dringend; }
+  if (w.proef !== undefined) { if (!PROEVEN.includes(w.proef as number)) return "Kies hoe lang de reserve proefdraait"; p.proef = w.proef as number; }
   return p;
 }
 

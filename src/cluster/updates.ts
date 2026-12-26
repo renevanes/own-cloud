@@ -11,6 +11,8 @@
  *  - komt een server niet gezond terug, dan zet die zelf de vorige versie terug en stopt de update;
  *  - doet een server niet mee, dan wacht de rest daar een half uur op en gaat dan zonder hem verder (`wieDoetMee`). Anders krijgt een
  *    werkende server juist de versie niet die het probleem oplost. De stille server volgt zodra hij weer antwoordt;
+ *  - kiest de eigenaar daarvoor, dan draait de bijgewerkte reserve eerst een tijd als hoofdserver, terwijl de oude hoofdserver nog op de
+ *    vorige versie staat (proef.ts). Gaat dat mis, dan neemt die het weer over;
  *  - valt een versie tegen, dan kan de eigenaar terug naar een eerdere (vorige.ts), met dezelfde update-job.
  */
 import { schijfmeter, type Ruimte } from "../schijfruimte.js";
@@ -26,6 +28,7 @@ import { lastSeq } from "./changelog.js";
 import { isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
+import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
 import { rpc } from "./transport.js";
 import { erbij, gedraaid, keuzes, magVersie, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
@@ -469,10 +472,65 @@ function versionOf(svc: ClusterService, n: NodeRow) {
 export const HOOFD = "cluster_hoofd";
 const vasteHoofd = (svc: ClusterService) => svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id === svc.getSetting(HOOFD));
 
+/** De stand van de lopende update meteen opslaan, voor de leider die hierna komt. */
+const bewaarStand = (svc: ClusterService, s: S) => svc.db!.prepare("UPDATE cluster_jobs SET state = ? WHERE type = 'update' AND status = 'running'").run(JSON.stringify(s));
+
+// ───────── Proefdraaien (proef.ts) ─────────
+
+const PROEF_KEUZE = "update_proef";
+/** Draait de leider een versie met een ernstige fout, dan is wachten geen vangnet. */
+const haast = (svc: ClusterService) => { const l = latestKnown(svc); return !!l && tijden(svc).dringend && isDringend(l, [VERSION()]); };
+const proefKeuze = (svc: ClusterService, job?: { id: string }) => { const k = j<{ job: string; keuze: Keuze }>(svc.getSetting(PROEF_KEUZE)); return k && k.job === job?.id ? k.keuze : null; };
+
+/** De eigenaar wacht niet af: de oude hoofdserver nu ook bijwerken, of terug naar de vorige versie. */
+export function kiesProef(svc: ClusterService, keuze: Keuze) {
+  const job = openUpdateJob(svc);
+  if (!job || !loopt(j<S>(job.state)?.proef)) throw new Error("Er wordt nu niets uitgeprobeerd");
+  setSetting(svc, PROEF_KEUZE, { job: job.id, keuze });
+}
+
+/** Op de reserve die de leiding heeft. Geeft null als de oude hoofdserver nu aan de beurt is. */
+async function proefStap(svc: ClusterService, s: S, proef: Proef, queue: string[], job?: { id: string }): Promise<{ state?: S; fail?: string } | null> {
+  const nu = Date.now(), verder = (p: Partial<Proef>) => ({ state: { ...s, queue, proef: { ...proef, ...p } } });
+  if (!loopt(proef)) {
+    const tot = nu + proef.minuten * 60_000;
+    svc.event("update", `${svc.self.id} draait proef als hoofdserver met versie ${VERSION()}, tot ${moment(tot)}. ${proef.van} blijft zo lang op de vorige versie`);
+    return verder({ sinds: nu, tot, keer: 0 });
+  }
+  const bij = allesBij(svc, s.stil), b = besluit(proef, { bij, haast: haast(svc), keuze: proefKeuze(svc, job) }, nu);
+  if (b === "wacht") return bij === !proef.achter ? {} : verder({ achter: bij ? null : nu });
+  if (b === "terug") {
+    if (proef.keer >= 3) return { fail: `${proef.van} kon de leiding niet terugnemen; teruggaan kan ook met een eerdere versie` };
+    const na = verder({ keer: proef.keer + 1 });
+    bewaarStand(svc, na.state);
+    await svc.raft.transferTo(proef.van);
+    return na;
+  }
+  svc.event("update", { tijd: "Het proefdraaien ging goed", knop: "Het proefdraaien is klaar, want je wilde niet langer wachten", haast: "Het proefdraaien stopt eerder, want er is een dringende herstelversie", achter: `Het proefdraaien stopt eerder, want ${proef.van} loopt achter` }[b.door] + `. ${proef.van} is nu aan de beurt`);
+  return verder({ klaar: nu });
+}
+
+/** Op de oude hoofdserver, die de leiding terug heeft: de proef is mislukt of gestopt. De andere servers gaan terug naar zijn versie. */
+async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?: { id: string }): Promise<{ state: S; fail: string }> {
+  const zelf = proefKeuze(svc, job) === "terug", waarom = zelf ? "je zette de vorige versie terug" : "hij hield het als hoofdserver niet vol";
+  setSetting(svc, "update_failed", { version: p.version, node: proef.naar, error: waarom, proef: true, at: Date.now() });
+  svc.event("update", `Het proefdraaien van versie ${p.version} op ${proef.naar} is gestopt: ${waarom}. Je cloud blijft op versie ${VERSION()}`, zelf ? "info" : "warn");
+  const oud = gedraaid(svc).find((g) => g.version === VERSION()), { createJob } = await import("./jobs.js");
+  if (oud?.image) createJob(svc, "update", { version: oud.version, image: oud.image, caddyImage: oud.caddyImage ?? null, terug: true, volgt: true, naProef: true });
+  if (!zelf) {
+    const { meld } = await import("../meldingen/index.js"), { OWNER_ID } = await import("../users.js");
+    meld(OWNER_ID, "cloud.server", { titel: `Versie ${p.version} is niet doorgegaan`, link: "bewaking", sleutel: `proef:${p.version}`, tekst: "De reserve hield het met de nieuwe versie niet vol. Je hoofdserver heeft het overgenomen en draait gewoon door op de vorige versie. Je hoeft niets te doen." });
+  }
+  return { state: { ...s, proef: { ...proef, klaar: Date.now() } }, fail: `proefdraaien gestopt: ${waarom}` };
+}
+
 export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const timeout = Number(process.env.EIGEN_UPDATE_TIMEOUT_MS ?? 20 * 60_000);
+
+  // Zetten we na een mislukte proef de vorige versie terug, dan blijft staan waarom: anders begint dezelfde update vanzelf opnieuw.
+  const mislukt = (waarom: S) => { if (!p.naProef) setSetting(svc, "update_failed", waarom); };
 
   if (!s.step) {
     if (svc.getSetting("cluster_mode") === "sleeping") return { fail: "je cloud slaapt" };
@@ -487,6 +545,8 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     }
     const later = volgtLater(svc, p.version);
     if (later) return { fail: `alleen ${later.join(", ")} loopt nog achter en antwoordt nu niet; die volgt zodra hij weer meedoet` };
+    // Na een mislukte proef start de reserve vaak net opnieuw op: even wachten, zodat hij meteen mee teruggaat.
+    if (p.naProef && !wieDoetMee(svc).gezond && Date.now() - ((db.prepare("SELECT created FROM cluster_jobs WHERE id = ?").get(job?.id) as { created: number } | undefined)?.created ?? 0) < timeout) return;
     const mee = wieDoetMee(svc), stil = mee.stil.map((n) => n.id), { geremd, volg } = await import("../druk.js");
     // Vanzelf begonnen, en net viel er een server weg: dan eerst wachten (maybeStartUpdate). Met de knop mag het meteen.
     if (!mee.gezond && p.auto && Date.now() < (updateWacht(svc)?.vanzelf ?? Infinity)) return { fail: "niet alle servers zijn gezond; de update is uitgesteld" };
@@ -502,14 +562,14 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     if (!svc.raft.isLeader()) return;
     if (!p.terug) setSetting(svc, "terug_wacht", "");
     setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null });
-    setSetting(svc, "update_failed", "");
+    if (!p.naProef) setSetting(svc, "update_failed", "");
     svc.event("update", p.terug ? `Je servers gaan terug naar versie ${p.version}, één voor één` : `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);
     if (!mee.gezond) {
       if (!p.terug) setSetting(svc, ALLEEN, String(Date.now()));
       const wie = mee.stil.map(place).join(", ");
       svc.event("update", wie ? `${wie} doet niet mee; de andere servers wachten daar niet langer op` : "Er is nu geen reserve; de update wacht daar niet langer op", "warn");
       const { meld } = await import("../meldingen/index.js"), { OWNER_ID } = await import("../users.js");
-      meld(OWNER_ID, "cloud.server", { titel: "Je cloud is even weg voor een update", link: "bewaking", sleutel: `alleen:${p.version}`,
+      if (!p.naProef) meld(OWNER_ID, "cloud.server", { titel: "Je cloud is even weg voor een update", link: "bewaking", sleutel: `alleen:${p.version}`,
         tekst: p.terug ? "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist."
           : "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist." });
     }
@@ -522,7 +582,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     const gelukt = () => db.prepare("SELECT 1 FROM cluster_events WHERE kind = 'snapshot' AND level = 'info' AND ts >= ?").get(b!.created);
     if (!b || b.status === "failed" || b.attempts >= 3 || (b.status === "done" && !gelukt())) {
       db.prepare("UPDATE cluster_jobs SET status = 'failed' WHERE id = ? AND status != 'done'").run(s.backup); // niet blijven proberen
-      setSetting(svc, "update_failed", { version: p.version, terug: true, backup: true, node: "", error: "de back-up vooraf lukte niet", at: Date.now() });
+      mislukt({ version: p.version, terug: true, backup: true, node: "", error: "de back-up vooraf lukte niet", at: Date.now() });
       return { fail: "de back-up vooraf lukte niet; je cloud blijft op de huidige versie" };
     }
     return b.status === "done" ? { state: { backup: s.backup } } : undefined;
@@ -533,7 +593,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     if (s.klaar) {
       if (!allesBij(svc, s.stil)) {
         if (Date.now() - s.klaar > timeout && !(await ergensTerughalen(svc) && Date.now() - s.klaar < 6 * timeout)) {
-          setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: s.vorige, error: "niet alle servers doen weer mee", at: Date.now() });
+          mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: s.vorige, error: "niet alle servers doen weer mee", at: Date.now() });
           return { fail: "niet alle servers deden na het bijwerken weer mee; de rest blijft op de huidige versie" };
         }
         return s.bij ? { state: { ...s, bij: null } } : undefined;
@@ -554,7 +614,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       const thuis = vasteHoofd(svc), keer = Number(s.terug ?? 0);
       if (thuis && thuis.id !== svc.self.id && keer < 3) {
         svc.event("update", "Je hoofdcloud neemt de leiding weer over");
-        svc.db!.prepare("UPDATE cluster_jobs SET state = ? WHERE type = 'update' AND status = 'running'").run(JSON.stringify({ ...s, queue, terug: keer + 1 }));
+        bewaarStand(svc, { ...s, queue, terug: keer + 1 });
         await svc.raft.transferTo(thuis.id);
         return { state: { ...s, queue, terug: keer + 1 } };
       }
@@ -566,6 +626,8 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       return { done: true, state: { ...s, queue, current: null } };
     }
     const n = node(queue[0])!;
+    const proef = s.proef as Proef | undefined;
+    if (n.id === svc.self.id && proef?.van === n.id && (loopt(proef) || proef.keer >= 3)) return proefMislukt(svc, p, s, proef, job);
     if (n.id === svc.self.id) {
       // De leider zelf: eerst de leiding overdragen aan een dataserver die al bijgewerkt is.
       const infos = nodeInfos(svc);
@@ -573,12 +635,21 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
         .sort((a, b) => Number(infos[b.id]?.version === p.version) - Number(infos[a.id]?.version === p.version))[0];
       if (target) {
         svc.event("update", `Leiding naar ${target.id}, zodat ook deze server bijgewerkt kan worden`);
+        const minuten = p.terug || infos[target.id]?.version !== p.version || haast(svc) ? 0 : tijden(svc).proef;
+        if (minuten || proef) {
+          s = { ...s, queue, proef: proef?.klaar ? proef : minuten ? { van: n.id, naar: target.id, minuten, keer: (proef?.keer ?? 0) + 1 } : undefined };
+          bewaarStand(svc, s); // vóór het overdragen: daarna mag deze server niet meer schrijven
+        }
         await svc.raft.transferTo(target.id);
         return { state: { ...s, queue } }; // de nieuwe leider gaat verder met deze job
       }
       // Geen andere dataserver die meedoet: deze werkt zichzelf bij op de plek zelf (even offline) en gaat na de herstart verder
       // met deze job. Vervangen kan hier niet, dus zonder updater stopt de update. Valt de andere pas tijdens de update weg, dan stopt hij ook.
       if (!localNodeInfo().updater || (svc.nodes("status = 'ready' AND kind = 'data'").some((x) => x.id !== svc.self.id && !s.stil?.includes(x.id)))) return { fail: "geen andere dataserver om de leiding aan over te dragen" };
+    }
+    if (proef && proef.van === n.id && !proef.klaar) {
+      const verder = await proefStap(svc, s, proef, queue, job);
+      if (verder) return verder;
     }
     let info: NodeInfo | null = null;
     try { info = await fetchNodeInfo(svc, n); } catch { /* onbereikbaar */ }
@@ -615,7 +686,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     const info = await fetchNodeInfo(svc, n).catch(() => null);
     const res = info?.result ?? null;
     if (info && res && res.id === s.reqId && !res.ok) {
-      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: res.error, at: Date.now() });
+      mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: res.error, at: Date.now() });
       svc.event("update", `Bijwerken van ${n.id} naar ${p.version} mislukt: ${res.error}. De andere servers blijven op de huidige versie.`, "error");
       return { fail: `${n.id}: ${res.error}` };
     }
@@ -630,7 +701,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     if (Date.now() - s.started > timeout) {
       // Hij draait de nieuwe versie al, maar haalt zijn gegevens nog terug: dat mag langer duren.
       if (Date.now() - s.started < 6 * timeout && await vraagStand(n) === "terughalen") return;
-      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
+      mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
       return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
     }
     return;
@@ -639,7 +710,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
   if (s.step === "moving") {
     const child = db.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(s.move) as { status: string } | undefined;
     if (child?.status === "failed") {
-      setSetting(svc, "update_failed", { version: p.version, ...(p.terug ? { terug: true } : {}), node: s.current, error: "vervangen mislukt", at: Date.now() });
+      mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: s.current, error: "vervangen mislukt", at: Date.now() });
       return { fail: `vervangen van ${s.current} mislukt` };
     }
     if (child?.status === "done") return { state: { ...s, step: "next", queue: s.queue.slice(1), current: null } };
@@ -660,8 +731,8 @@ export function updateSummary(svc: ClusterService) {
     plan: tijden(svc),
     komt: (() => { const k = job ? null : vanzelfKomt(svc); return k && (updateMode(svc) === "auto" || tijden(svc).keer) ? { version: k.rel.version, om: k.om, dringend: k.dringend } : null; })(),
     checkError: svc.getSetting("release_error") || null,
-    failed: j<{ version: string; node: string; error: string; at: number; terug?: boolean; backup?: boolean }>(svc.getSetting("update_failed")),
-    running: job ? { id: job.id, current: j<S>(job.state)?.current ?? null, version: (opdracht?.version as string) ?? null, terug: !!opdracht?.terug } : null,
+    failed: j<{ version: string; node: string; error: string; at: number; terug?: boolean; backup?: boolean; proef?: boolean }>(svc.getSetting("update_failed")),
+    running: job ? { id: job.id, current: j<S>(job.state)?.current ?? null, version: (opdracht?.version as string) ?? null, terug: !!opdracht?.terug, proef: (() => { const p = j<S>(job.state)?.proef as Proef | undefined, n = loopt(p) ? svc.nodes("status = 'ready'") : [], naam = (id: string) => { const x = n.find((y) => y.id === id); return x ? place(x) : id; }; return loopt(p) ? { tot: p.tot, op: naam(p.naar), van: naam(p.van) } : null; })() } : null,
     teruggegaan: (() => { const w = terugWacht(svc); return w && { van: w.van, tot: w.tot }; })(),
     stil: wieDoetMee(svc).stil.map(place),
     terug: terugKeuzes(svc).map((g) => ({ version: g.version, laatst: g.laatst })),

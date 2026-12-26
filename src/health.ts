@@ -67,6 +67,8 @@ export interface ClusterInfo {
   lastDrill: { ts: number; ok: boolean; message: string } | null;
   recovery?: { pendingBlobs: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
+  /** Koos de eigenaar in het profiel bewust voor één back-up? */
+  eenBackup?: boolean;
   dataReady: number;
   witnessReady: number;
   wantData: number;
@@ -75,7 +77,7 @@ export interface ClusterInfo {
   unreachable: string[];
   /** De schijven van de andere servers; de eigen meten we hier zelf. */
   schijven?: { id: string; naam: string; totaal: number; vrij: number }[];
-  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean } | null; running: boolean; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
@@ -319,9 +321,10 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   }
   const countries = new Set(cluster.stores.map((s) => s.country).filter(Boolean));
   const hasBackup = cluster.stores.some((s) => s.purpose === "backup");
+  const bewust = !!cluster.eenBackup && cluster.stores.length === 1;
   const spreadOk = cluster.stores.length >= 2 && countries.size >= 2 && hasBackup;
-  checks.push({ id: "backup.spread", group: "Back-up", title: "Back-ups verspreid", status: spreadOk ? "ok" : "warn",
-    detail: spreadOk ? `${cluster.stores.length} opslagplaatsen in ${countries.size} landen, waarvan ${cluster.stores.filter((s) => s.purpose === "backup").length} onveranderbare back-up` : "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups" });
+  checks.push({ id: "backup.spread", group: "Back-up", title: "Back-ups verspreid", status: spreadOk || bewust ? "ok" : "warn",
+    detail: spreadOk ? `${cluster.stores.length} opslagplaatsen in ${countries.size} landen, waarvan ${cluster.stores.filter((s) => s.purpose === "backup").length} onveranderbare back-up` : bewust ? "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server." : "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups" });
   const drillAge = cluster.lastDrill ? (Date.now() - cluster.lastDrill.ts) / 864e5 : null;
   if (cluster.recovery) {
     const r = cluster.recovery, age = r.oldestPendingAt ? Date.now() - r.oldestPendingAt : 0;
@@ -352,8 +355,9 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     const base = { id: "software", group: "Servers" as const, title: "Software bijgewerkt" };
     if (u.failed?.backup) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.` });
     else if (u.failed?.terug) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}).`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
+    else if (u.failed?.proef) checks.push({ ...base, status: "warn", detail: `Het proefdraaien van versie ${u.failed.version} is gestopt: ${u.failed.error}. Je cloud draait gewoon door op de vorige versie.`, fix: { action: "update:run", label: "Opnieuw proberen" } });
     else if (u.failed) checks.push({ ...base, status: "warn", detail: `Bijwerken naar ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}); de vorige versie draait gewoon door.`, fix: { action: "update:run", label: "Opnieuw proberen" } });
-    else if (u.running) checks.push({ ...base, status: "ok", detail: u.terug ? `Gaat nu terug naar versie ${u.naar}` : `Wordt nu bijgewerkt naar ${u.naar ?? u.available ?? "de nieuwste versie"}` });
+    else if (u.running) checks.push({ ...base, status: "ok", detail: u.proef ? `Versie ${u.naar} draait proef op ${u.proef.op}, tot ${new Date(u.proef.tot).toLocaleString("nl-NL", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" })}. Daarna is ${u.proef.van} aan de beurt` : u.terug ? `Gaat nu terug naar versie ${u.naar}` : `Wordt nu bijgewerkt naar ${u.naar ?? u.available ?? "de nieuwste versie"}` });
     else if (u.teruggegaan) checks.push({ ...base, status: "ok", detail: `Je ging terug naar versie ${u.current}. Automatisch bijwerken wacht nog.`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
     else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? `; ${u.komt && u.komt.om - Date.now() > 10 * 60_000 ? `versie ${u.komt.version} komt vanzelf ${new Date(u.komt.om).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" })}` : "wordt vanzelf geïnstalleerd, binnen een paar minuten"}` : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });

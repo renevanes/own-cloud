@@ -23,3 +23,24 @@ test("bijwerken op eigen tijden: dagen, uren, aankijken, pauze en een eigen mome
   await open(); await expect(dlg.locator("[name=pauze]")).toHaveValue("blijft"); await expect(dlg.locator("[name=keer]")).toHaveValue(t);
   await dlg.locator("[name=pauze]").selectOption("0"); await dlg.getByRole("button", { name: "Opslaan" }).click(); await expect(dlg).toBeHidden(); expect(gestuurd.pop().plan).toEqual({ dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 3, dringend: true, pauze: 0 });
 });
+
+test("de reserve draait proef: kiezen hoe lang, en daarna afmaken of terug", async ({ page, request }) => {
+  await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 });
+  const gestuurd: any[] = [], update: any = { current: "1.299", latest: { version: "1.300" }, available: "1.300", window: [0, 24], plan: { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0 }, mode: "auto", failed: null, running: null, teruggegaan: null, wacht: null, checkError: null, rustig: false, terug: [], stil: [], nodes: { een: { version: "1.299", updater: true } } };
+  await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true, self: "een", leader: "een", lastSeq: 1, monthlyCost: 5, policy: {}, stores: [], jobs: [], events: [], dns: [], update,
+    nodes: [{ id: "een", status: "ready", kind: "data", provider: "hetzner", place: "een", country: "DE", monthly_cost: 5, isSelf: true, isLeader: true, lastContact: Date.now() }] } }));
+  await page.route(/api\/cluster\/(update|proef)$/, (r) => { gestuurd.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, update } }); });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/#nodes"); const knop = page.locator("[data-bijwerktijd]"), dlg = page.locator("#bijwerktijdDlg"), vak = page.locator("#updateBox");
+  await expect(vak).toContainText("1.300"); if (!(await knop.isVisible())) await page.getByText("Software", { exact: true }).first().click();
+  await knop.click(); await dlg.getByLabel("Reserve eerst proefdraaien").selectOption({ label: "1 uur" });
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/proefdraaien.png` });
+  await dlg.getByRole("button", { name: "Opslaan" }).click(); await expect(dlg).toBeHidden(); expect(gestuurd.pop().plan.proef).toBe(60);
+  update.running = { id: "u", version: "1.300", terug: false, current: null, proef: { tot: Date.now() + 36e5, op: "UpCloud Frankfurt", van: "Scaleway Amsterdam" } };
+  await expect(vak).toContainText("draait proef op UpCloud Frankfurt", { timeout: 8000 }); await vak.scrollIntoViewIfNeeded();
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/proefloopt.png` });
+  await vak.getByRole("button", { name: "Nu afronden" }).click(); await expect.poll(() => gestuurd.pop()).toEqual({ keuze: "door" });
+  page.once("dialog", (d) => d.accept()); await vak.getByRole("button", { name: "Vorige versie terug" }).click(); await expect.poll(() => gestuurd.pop()).toEqual({ keuze: "terug" });
+  Object.assign(update, { running: null, failed: { version: "1.300", node: "x", error: "hij hield het als hoofdserver niet vol", proef: true, at: 1 } });
+  await expect(vak).toContainText("Je cloud draait gewoon door op de vorige versie", { timeout: 8000 });
+});
