@@ -11,6 +11,9 @@ import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { mini } from "./beeld.js";
 
+/** Wat een scherm van een foto nodig heeft, voor elke lijst met foto's. */
+export const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
+
 const run = promisify(execFile);
 
 const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".avif", ".dng", ".bmp", ".jfif", ".jpe", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf"]);

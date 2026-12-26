@@ -14,6 +14,7 @@ const KNOPPEN = [
 const BLOKKEN = [
   { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
   { id: "mail", naam: "Nieuwe mail", icoon: "mail" }, { id: "thuis", naam: "Thuis", icoon: "huis", deel: "thuis" }, { id: "notities", naam: "Notities", icoon: "notitie" }, { id: "fotos", naam: "Nieuwste foto's", icoon: "foto" },
+  { id: "herinnering", naam: "Op deze dag", icoon: "klok" },
 ];
 const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten", "thuis", "werk"];
 /** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder. */
@@ -21,7 +22,7 @@ const MAX_TELEFOON = 5;
 const STANDAARD = {
   telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
   computer: KNOPPEN.map((k) => k.id).filter((id) => !["kluis", "nodes", "thuis", "werk"].includes(id)),
-  vandaag: ["snel", "agenda", "taken", "mail", "thuis"],
+  vandaag: ["snel", "agenda", "taken", "mail", "thuis", "herinnering"],
 };
 
 /**

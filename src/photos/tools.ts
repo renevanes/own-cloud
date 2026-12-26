@@ -10,6 +10,8 @@ import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork } from "../work.js";
 import { object, string, list } from "../apiContract.js";
+import { taalVan } from "../taal/index.js";
+import { plekVan } from "./plaatsen.js";
 
 const run = promisify(execFile);
 const active = new Set<string>();
@@ -41,11 +43,11 @@ export async function drainMedia() {
 }
 export function photoToolRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/photos/map", async (req) => db.prepare("SELECT id,filename,lat,lon,taken_at FROM photos WHERE user_id=? AND deleted_at IS NULL AND lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180 ORDER BY taken_at DESC LIMIT 5000").all(uid(req)));
   app.get("/api/photos/tags", async (req) => db.prepare("SELECT t.tag,COUNT(*) AS count FROM photo_tags t JOIN photos p ON p.id=t.photo_id WHERE p.user_id=? AND p.deleted_at IS NULL GROUP BY t.tag ORDER BY t.tag").all(uid(req)));
   app.get<{ Params: { id: string } }>("/api/photos/:id/annotations", async (req, reply) => {
     if (!accessiblePhoto(req.params.id, uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
-    return { tags: db.prepare("SELECT tag FROM photo_tags WHERE photo_id=? ORDER BY tag").all(req.params.id).map((r: any) => r.tag),
+    const plaats = db.prepare("SELECT lat, lon FROM photos WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as { lat: number | null; lon: number | null } | undefined;
+    return { plek: plaats ? plekVan(plaats.lat, plaats.lon, taalVan(req)) : null, tags: db.prepare("SELECT tag FROM photo_tags WHERE photo_id=? ORDER BY tag").all(req.params.id).map((r: any) => r.tag),
       canEdit: !!db.prepare("SELECT 1 FROM photos WHERE id=? AND user_id=?").get(req.params.id, uid(req)),
       text: (db.prepare("SELECT text FROM photo_text WHERE photo_id=?").get(req.params.id) as { text: string } | undefined)?.text ?? "",
       ocr: db.prepare("SELECT id,status,error FROM media_jobs WHERE photo_id=? ORDER BY created DESC LIMIT 1").get(req.params.id) ?? null };

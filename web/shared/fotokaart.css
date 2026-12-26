@@ -1,0 +1,48 @@
+/* Foto's op de kaart (features/fotokaart.js) en herinneringen (features/herinneringen.js). */
+:root { --kaart-zee: #cfe0e6; --kaart-land: #f4f3ec; --kaart-grens: #a9aea2; }
+@media (prefers-color-scheme: dark) { :root:not([data-thema=licht]) { --kaart-zee: #15242b; --kaart-land: #2a3330; --kaart-grens: #5f6d67; } }
+:root[data-thema=donker] { --kaart-zee: #15242b; --kaart-land: #2a3330; --kaart-grens: #5f6d67; }
+#photoMapButton { order: -1; } /* naast Albums: de rest staat op een telefoon buiten beeld */
+.kaart-dlg { width: min(1200px, 94vw); height: 88dvh; max-height: none; padding: 0; overflow: hidden; }
+.kaart-dlg[open] { display: flex; flex-direction: column; }
+.kaart-kop { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 20px; }
+.kaart-kop select { width: auto; flex: none; }
+.kaart-vlak { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; background: var(--kaart-zee); }
+.kaart-vlak:active { cursor: grabbing; }
+.kaart-vlak canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kaart-vlak canvas:focus-visible { outline-offset: -3px; }
+.kaart-groepen { position: absolute; inset: 0; pointer-events: none; }
+.kaart-groep { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; min-height: 0; padding: 0; border: 3px solid #fff; border-radius: 14px; background: var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / .35); pointer-events: auto; cursor: pointer; }
+.kaart-groep img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; pointer-events: none; }
+.kaart-groep span { position: absolute; right: -9px; top: -9px; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; line-height: 22px; text-align: center; }
+.kaart-groep.gekozen { z-index: 1; border-color: var(--accent); }
+.kaart-zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 8px; }
+.kaart-zoom button { width: 44px; height: 44px; border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); font-size: 24px; line-height: 1; }
+.kaart-melding { position: absolute; left: 50%; top: 40%; translate: -50% -50%; width: min(340px, 84%); margin: 0; padding: 14px 18px; border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); text-align: center; }
+.kaart-gekozen { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.kaart-gekozen .row { align-items: center; margin-bottom: 8px; padding-left: 8px; }
+.kaart-gekozen p { margin: 0; min-width: 0; } .kaart-gekozen :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; } .kaart-gekozen small { color: var(--muted); }
+.kaart-rij { display: flex; gap: 6px; min-height: 92px; overflow-x: auto; }
+.kaart-rij button { flex: none; width: 92px; height: 92px; min-height: 0; padding: 0; overflow: hidden; border-radius: 10px; background: var(--sunk); }
+.kaart-rij img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.foto-plek { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.foto-plek .ic { flex: none; }
+
+#herinneringen { margin-bottom: 14px; }
+/* Alleen boven al je foto's: niet in een album, bij een filter of tijdens het zoeken. */
+#albumBar:not([hidden]) ~ #herinneringen, #tab-fotos:has(:is(#photoTextSearch:not(:placeholder-shown), .photo-filters option:checked:not([value=""]))) #herinneringen { display: none; }
+.herinner-rij { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.herinner-rij button { position: relative; flex: none; width: 168px; height: 112px; min-height: 0; padding: 0; overflow: hidden; border-radius: 14px; background: var(--sunk); text-align: left; }
+.herinner-rij img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.herinner-rij span { position: absolute; inset: auto 0 0; padding: 26px 10px 8px; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .7)); line-height: 1.25; }
+.herinner-rij :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.herinner-mensen { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px; max-height: 168px; overflow-y: auto; }
+#dagHerinnering { margin-top: 10px; background: var(--panel); border-radius: 14px; }
+#dagHerinnering img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 900px) {
+  .kaart-dlg { width: 100vw; max-width: none; height: 100dvh; margin: 0; border-radius: 0; }
+  .kaart-kop { padding: calc(6px + env(safe-area-inset-top)) 6px 6px 14px; } .kaart-kop h2 { font-size: 18px; }
+  .herinner-rij { margin: 0 -14px; padding: 0 14px; } .herinner-rij button { width: 140px; height: 94px; }
+}
+#herinneringDlg .file-row { display: flex; align-items: center; } #herinneringDlg .file-list { max-height: 300px; overflow-y: auto; }
+.kaart-bron { position: absolute; left: 8px; bottom: 4px; margin: 0; font-size: 11px; color: var(--muted); } .kaart-bron a { color: inherit; }

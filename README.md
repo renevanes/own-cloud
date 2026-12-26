@@ -253,5 +253,6 @@ internet gebruiken, dan moet je hun ook de broncode van jouw versie geven, onder
 *Broncode en licentie* (webapp en beheer van de Dienst) aan. Er is geen garantie.
 
 Onderdelen van anderen houden hun eigen licentie: `kern/` is GPL-3.0-or-later (zie [kern/LEESMIJ.md](kern/LEESMIJ.md)), en de
-teksten bij de motor, het lettertype en de pdf-lezer staan in `motor/licenties/`, `web/fonts/OFL.txt` en `web/pdf/LICENSE.txt`.
+teksten bij de motor, het lettertype en de pdf-lezer staan in `motor/licenties/`, `web/fonts/OFL.txt` en `web/pdf/LICENSE.txt`. De plaatsnamen bij de kaart
+komen van GeoNames (CC BY 4.0, `web/kaart/LICENTIE.txt`).
 De namen en het logo van aanbieders vallen niet onder deze licentie.
