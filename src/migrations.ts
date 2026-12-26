@@ -304,10 +304,13 @@ export function migrateFeatures(db: Database.Database) {
     );
   ` }];
   for (const m of [...migrations, ...LOSSE]) {
-    if (db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id)) continue;
+    const gedaan = () => !!db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id);
+    if (gedaan()) continue;
+    // Een ander proces (een opdracht naast de draaiende cloud) kan net hetzelfde doen: pas kijken als wij aan de beurt zijn.
     db.transaction(() => {
+      if (gedaan()) return;
       db.exec(m.sql);
       db.prepare("INSERT INTO _schema_migrations VALUES (?, ?)").run(m.id, m.name);
-    })();
+    }).immediate();
   }
 }

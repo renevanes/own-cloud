@@ -5,6 +5,8 @@
  *   hoofdsleutel   32 willekeurige bytes, gemaakt op het apparaat. Verlaat het apparaat alleen versleuteld:
  *     wachtwoord   AES-256-GCM met PBKDF2-SHA256(wachtwoord, zout, rondes)
  *     herstel      AES-256-GCM met HKDF(herstelcode van 160 willekeurige bits)
+ *     fysiek       AES-256-GCM met HKDF(32 bytes die een fysieke sleutel of passkey uitrekent, WebAuthn PRF); per sleutel één
+ *     alleen       true = het wachtwoordslot is vervangen door iets wat niemand kent; open gaat met een fysieke sleutel of herstelcode
  *   kop            naam, soort, tekst van een notitie: AES-256-GCM met HKDF(hoofdsleutel, "koppen"). De kluis, het item en de
  *                  versie tellen mee in de controle: de server kan geen koppen verwisselen of een oude als nieuw laten doorgaan.
  *   inhoud         per bestand een eigen willekeurige sleutel (die staat in de kop), in delen van 2 MB. Het nummer van het deel
@@ -75,9 +77,9 @@ const herstelSleutel = async (code, id) => aes(await hkdf(leesCode(code), id, "h
 
 // ───────── De kluis maken, openen en het slot vervangen ─────────
 
-async function opSlot(id, hoofd, wachtwoord, herstel) {
+async function opSlot(id, hoofd, wachtwoord, herstel, fysiek) {
   const zout = b64(random(16));
-  return { v: V, rondes: RONDES, zout, wachtwoord: await dicht(await wachtwoordSleutel(wachtwoord, zout, RONDES), hoofd, `${id} wachtwoord`), herstel };
+  return { v: V, rondes: RONDES, zout, wachtwoord: await dicht(await wachtwoordSleutel(wachtwoord, zout, RONDES), hoofd, `${id} wachtwoord`), herstel, ...(fysiek?.length ? { fysiek } : {}) };
 }
 const metCode = async (id, hoofd, code) => dicht(await herstelSleutel(code, id), hoofd, `${id} herstel`);
 const bewijsVan = async (id, hoofd) => b64(await hkdf(hoofd, id, "bewijs"));
@@ -98,12 +100,36 @@ export async function hoofdsleutel({ id, sleutels }, { wachtwoord, code }) {
 
 /** Een ander wachtwoord. De inhoud hoeft niet opnieuw versleuteld te worden: alleen het slot verandert. */
 export async function nieuwWachtwoord({ id, sleutels, versie }, hoofd, wachtwoord) {
-  return { sleutels: await opSlot(id, hoofd, wachtwoord, sleutels.herstel), bewijs: await bewijsVan(id, hoofd), versie: versie + 1 };
+  return { sleutels: await opSlot(id, hoofd, wachtwoord, sleutels.herstel, sleutels.fysiek), bewijs: await bewijsVan(id, hoofd), versie: versie + 1 };
 }
 /** Een nieuwe herstelcode; de oude werkt daarna niet meer. */
 export async function nieuweCode({ id, sleutels, versie }, hoofd) {
   const code = maakCode();
   return { code, verzoek: { sleutels: { ...sleutels, herstel: await metCode(id, hoofd, code) }, bewijs: await bewijsVan(id, hoofd), versie: versie + 1 } };
+}
+
+/** Wat een fysieke sleutel voor deze kluis moet uitrekenen: voor elke kluis iets anders. */
+export const fysiekeVraag = async (id) => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`eigen-kluis-${V} ${id}`)));
+const fysiekeSleutel = async (id, uitkomst) => { if (uitkomst.length !== 32) throw new Error("Deze sleutel gaf geen goed antwoord"); return aes(await hkdf(uitkomst, id, "fysiek")); };
+export async function metFysiek({ id, sleutels }, nummer, uitkomst) {
+  const f = sleutels.fysiek?.find((x) => x.id === nummer);
+  try { return await open(await fysiekeSleutel(id, uitkomst), f.dicht, `${id} fysiek ${nummer}`); } catch { throw new Error("Deze sleutel hoort niet bij je kluis"); }
+}
+/** Een sleutel erbij. De inhoud verandert niet. */
+export async function fysiekErbij({ id, sleutels, versie }, hoofd, nummer, uitkomst) {
+  const nieuw = { id: nummer, sinds: Date.now(), dicht: await dicht(await fysiekeSleutel(id, uitkomst), hoofd, `${id} fysiek ${nummer}`) };
+  return { sleutels: { ...sleutels, fysiek: [...(sleutels.fysiek ?? []), nieuw] }, bewijs: await bewijsVan(id, hoofd), versie: versie + 1 };
+}
+/** Een sleutel weg. De laatste kan alleen weg zolang het wachtwoord nog werkt. */
+export async function fysiekWeg({ id, sleutels, versie }, hoofd, nummer) {
+  const { fysiek = [], ...rest } = sleutels, over = fysiek.filter((f) => f.id !== nummer);
+  if (!over.length && sleutels.alleen) throw new Error("Zet eerst je wachtwoord weer aan");
+  return { sleutels: { ...rest, ...(over.length ? { fysiek: over } : {}) }, bewijs: await bewijsVan(id, hoofd), versie: versie + 1 };
+}
+/** Het wachtwoord uitzetten: het slot krijgt een wachtwoord dat nergens bewaard blijft. Een nieuw wachtwoord zet het weer aan. */
+export async function alleenFysiek({ id, sleutels, versie }, hoofd) {
+  if (!sleutels.fysiek?.length) throw new Error("Voeg eerst een sleutel toe");
+  return { sleutels: { ...(await opSlot(id, hoofd, b64(random(32)), sleutels.herstel, sleutels.fysiek)), alleen: true }, bewijs: await bewijsVan(id, hoofd), versie: versie + 1 };
 }
 
 /** Een open kluis: koppen lezen en schrijven. De sleutel erin is niet uit de browser te halen. */

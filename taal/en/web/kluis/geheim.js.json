@@ -5,5 +5,9 @@
  "Een herstelcode heeft 32 tekens": "A recovery code has 32 characters",
  "Deze kluis is met een nieuwere versie gemaakt. Werk eerst bij.": "This vault was made with a newer version. Update first.",
  "Dit wachtwoord klopt niet": "This password is not correct",
- "Deze herstelcode klopt niet": "This recovery code is not correct"
+ "Deze herstelcode klopt niet": "This recovery code is not correct",
+ "Deze sleutel gaf geen goed antwoord": "This key didn't give a valid answer",
+ "Deze sleutel hoort niet bij je kluis": "This key doesn't belong to your vault",
+ "Zet eerst je wachtwoord weer aan": "Turn your password back on first",
+ "Voeg eerst een sleutel toe": "Add a key first"
 }

@@ -54,5 +54,6 @@
  "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist.": "One server is not taking part. Your cloud goes back to the previous version without it. It is away for a few minutes. Nothing is erased.",
  "de back-up vooraf lukte niet": "the backup beforehand failed",
  "Je cloud gaat naar versie {0}": "Your cloud is moving to version {0}",
- "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost."
+ "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost.",
+ "Nog niet al je servers draaien de nieuwste versie. Probeer het daarna opnieuw.": "Not all your servers run the latest version yet. Try again after that."
 }

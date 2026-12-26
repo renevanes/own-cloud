@@ -42,7 +42,7 @@ test("bestand tegen quantumcomputers wordt gemeten: ja, nee, of we weten het nie
 });
 
 test("per server, zonder de scheidsrechter, en zonder adressen of sleutels", async () => {
-  assert.deepEqual(await vraag(), { cluster: false, slot: true, servers: [], opslag: 0, thuis: false, links: false, quantum: { app: null, opslag: null } });
+  assert.deepEqual(await vraag(), { cluster: false, kluis: null, slot: true, streng: { mail: false, op: null, slotOp: null, wijzigen: true }, servers: [], opslag: 0, thuis: false, links: false, quantum: { app: null, opslag: null } });
   assert.equal((await app.inject({ url: "/api/versleuteling" })).statusCode, 401);
   const node = (id: string, kind: string, provider: string, region: string) => ({ id, kind, provider, region, country: "NL", status: "ready", ipv4: "192.0.2.7" });
   const nodes = [node("n-1", "data", "scaleway", "nl-ams-1"), node("w-1", "witness", "hetzner", "hel1"), node("n-2", "data", "upcloud", "de-fra1")];

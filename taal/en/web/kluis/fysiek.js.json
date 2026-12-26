@@ -1,0 +1,7 @@
+{
+ "Deze sleutel hoort al bij je kluis.": "This key already belongs to your vault.",
+ "Dit werkt alleen op het gewone adres van je cloud, met https.": "This only works at the regular address of your cloud, with https.",
+ "Deze sleutel kan je kluis niet openen. Probeer een andere.": "This key can't open your vault. Try another one.",
+ "Deze sleutel of browser kan je kluis niet openen. Probeer een andere.": "This key or browser can't open your vault. Try another one.",
+ "Eigen Cloud, kluis": "Eigen Cloud, vault"
+}
