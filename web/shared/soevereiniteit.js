@@ -233,7 +233,7 @@ export function rij(id, sub) {
   return `<li><button type="button" data-soev="${esc(id)}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${esc(sub ?? wie)}${sub || a.eigen ? "" : breed(a)}</small></span>${merk(klasse(a))}</button></li>`;
 }
 
-function venster(html) {
+export function venster(html) {
   const d = document.createElement("dialog"); d.className = "sv-dlg";
   d.innerHTML = `${html}<div class="sv-uit"><button type="button" class="btn ghost" data-dicht>Sluiten</button></div>`;
   d.querySelector("[data-dicht]").onclick = () => d.close(); d.onclose = () => d.remove();

@@ -20,9 +20,9 @@ async function open(page: Page, waar: string) {
 test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: STAND }));
-  const root = await open(page, "zekerheid");
+  const root = await open(page, "zekerheid"); await root.getByRole("tab", { name: "Lijst" }).click();
   await expect(root.locator(".zk-groot")).toHaveText("3 plekken3 landen2 cloudbedrijven");
-  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator("svg.eu-map .eu-node")).toHaveCount(5);
+  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator(".zk-stand")).toBeHidden(); await expect(root.locator("svg.eu-map .eu-node")).toHaveCount(5);
   expect(await hoogte(page)).toBeLessThan(1.3); await shot(page, "zekerheid");
   await root.locator("summary", { hasText: "Blijft het werken?" }).click();
   await expect(root.locator("li", { hasText: "Als een land wegvalt" })).toContainText("Duitsland: Je gegevens staan er nog"); await shot(page, "zekerheid-werken");
@@ -34,10 +34,55 @@ test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({
   expect(errors).toEqual([]);
 });
 
+const AMS = plek("hoofd", "Amsterdam", "NL", "scaleway", "Scaleway", "scaleway/nl-ams-1"), FRA = plek("reserve", "Frankfurt", "DE", "upcloud", "UpCloud", "upcloud/de-fra1"), HEL = plek("getuige", "Helsinki", "FI", "hetzner", "Hetzner", "hetzner/hel1");
+const KOPIE = [plek("kopie", "Amsterdam", "NL", "scaleway", "Scaleway", "scaleway/nl-ams"), plek("kopie", "Parijs", "FR", "scaleway", "Scaleway", "scaleway/fr-par"), plek("kopie", null, "FI", "upcloud", "UpCloud", "upcloud/europe-1")], THUIS = plek("thuis", null, null, null, "thuis");
+const met = (...plekken: object[]) => ({ ...STAND, wissel: null, plekken });
+
+test("tekening: opent vooraan, laat zien wie wat doet, en een tik geeft uitleg", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: met(AMS, FRA, HEL, ...KOPIE) }));
+  const root = await open(page, "zekerheid"), teken = root.locator("#zk-tekening svg");
+  for (const naam of ["Hoofdserver, Amsterdam, Scaleway", "Reserve, Frankfurt, UpCloud", "Scheidsrechter, Helsinki, Hetzner", "Back-up, Parijs, Scaleway", "Back-up, Finland, UpCloud"]) await expect(teken.getByRole("button", { name: naam })).toBeVisible();
+  await expect(root.locator(".zk-stand")).toContainText("Al je gegevens op 2 servers en in 3 back-ups.");
+  expect(await hoogte(page), "past zonder scrollen").toBeLessThanOrEqual(1); await shot(page, "tekening");
+  await teken.getByRole("button", { name: /^Reserve/ }).click(); const dlg = page.locator("dialog[open]");
+  await expect(dlg).toContainText("Valt de hoofdserver uit, dan neemt hij het over."); await expect(dlg).toContainText("UpCloud is een bedrijf uit Finland."); await shot(page, "tekening-tik"); await dlg.getByRole("button", { name: "Sluiten" }).click();
+  // De derde back-up staat achter het knopje met +1.
+  await teken.getByRole("button", { name: "Nog één back-up" }).focus(); await page.keyboard.press("Enter"); await expect(dlg).toContainText("Amsterdam · Scaleway"); await dlg.getByRole("button", { name: "Sluiten" }).click();
+  await root.getByRole("tab", { name: "Tekening" }).focus(); await page.keyboard.press("ArrowRight");
+  const kaart = root.locator("#zk-kaart svg"); await expect(kaart.getByRole("button")).toHaveCount(4); await expect(kaart.getByRole("button", { name: /^Amsterdam/ })).toContainText("Back-up · Scaleway");
+  await expect(root).toContainText("Niet op de kaart: Finland · UpCloud."); expect(await hoogte(page)).toBeLessThanOrEqual(1.05); await shot(page, "tekening-kaart");
+  // De labels liggen niet over elkaar.
+  const vak = await kaart.locator(".ct-label").evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.top, b.right, b.bottom]));
+  for (const [i, a] of vak.entries()) for (const b of vak.slice(i + 1)) expect(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]).toBe(false);
+  // De keuze blijft, en zoeken brengt je bij de lijst.
+  await page.reload(); await expect(root.locator("#zk-kaart")).toBeVisible();
+  await page.evaluate(async () => { const m = await import("/features/wijzen.js" as string); await m.wijsAan({ naar: "#instellingen/zekerheid", plek: ["Blijft het werken?"] }); });
+  await expect(root.getByRole("tab", { name: "Lijst" })).toHaveAttribute("aria-selected", "true"); await expect(root.locator("details[open] > summary", { hasText: "Blijft het werken?" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("tekening: valt er iets uit terwijl je kijkt, dan zie je dat vanzelf", async ({ page, request }) => {
+  let json = met(AMS, FRA, HEL, KOPIE[1], THUIS);
+  await request.post("/__test/reset"); await page.clock.install(); await page.route("**/api/zekerheid", (r) => r.fulfill({ json }));
+  const root = await open(page, "zekerheid"); await expect(root.locator(".ct-stuk")).toHaveCount(0); await expect(root.getByRole("button", { name: "Kopie thuis" })).toBeVisible(); await shot(page, "tekening-thuis");
+  json = met({ ...AMS, soort: "reserve", werkt: false }, { ...FRA, soort: "hoofd" }, HEL, KOPIE[1], { ...THUIS, werkt: false });
+  await page.clock.runFor(35_000); await expect(root.getByRole("button", { name: "Reserve, Amsterdam, Scaleway, Reageert niet" })).toBeVisible(); await expect(root.getByRole("button", { name: /^Hoofdserver, Frankfurt/ })).toBeVisible();
+  await expect(root.locator(".zk-stand")).toHaveText("Amsterdam reageert nu niet. De andere plekken vangen het op."); await shot(page, "tekening-uitval");
+});
+
+test("tekening: wat er nog niet is, staat er als leeg vak", async ({ page, request }) => {
+  await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: met(AMS, FRA) }));
+  const root = await open(page, "zekerheid"); await root.getByRole("button", { name: "Nog geen scheidsrechter" }).click();
+  await expect(page.locator("dialog[open]")).toContainText("neemt de reserve het niet vanzelf over"); await page.keyboard.press("Escape"); await shot(page, "tekening-leeg");
+  await root.getByRole("button", { name: "Nog geen back-up" }).click(); await page.getByRole("link", { name: "Een extra plek regelen" }).click(); await expect(page).toHaveURL(/#instellingen\/clouds$/);
+});
+
 test("zonder tweede plek staat dat er gewoon", async ({ page, request }) => {
   await request.post("/__test/reset");
   const root = await open(page, "zekerheid");
   await expect(root).toContainText("Alles staat op één server"); await expect(root.locator(".zk-groot")).toHaveCount(0);
+  await expect(root.getByRole("button", { name: "Nog geen reserve" })).toBeVisible(); await expect(root.getByRole("tab")).toHaveCount(0); await shot(page, "tekening-los");
 });
 
 test("kopie thuis: wachtwoord maken, stappen per merk en weer stoppen", async ({ page, request }) => {

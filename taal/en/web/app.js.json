@@ -104,7 +104,6 @@
   "nog niet bevestigd": "not confirmed yet",
   "Volledig herstel {0}{1}": "Full restore {0}{1}",
   "{0}: {1} bestanden gecontroleerd, {2} ontbreken, {3} beschadigd · {4} ms": "{0}: {1} files checked, {2} missing, {3} damaged · {4} ms",
-  "Witness · beslist mee bij storingen": "Witness · has a vote during outages",
   "{0} per maand ·": "{0} per month ·",
   "nu (deze server)": "now (this server)",
   "· {0} wijzigingen achter": "· {0} changes behind",
@@ -138,7 +137,6 @@
   "Automatisch (spreiden over aanbieders en landen)": "Automatic (spread across providers and countries)",
   "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.": "The new server fetches the encrypted data itself and joins. This usually takes a few minutes.",
   "Nieuwe data-node": "New data node",
-  "Nieuwe witness": "New witness",
   "Cluster laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake": "Put the cluster to sleep?\n\nEverything is stored encrypted and then ALL servers are removed. You then only pay for storage.\nWake it up with: eigen wake",
   "{0} vernieuwen?\n\nEr komt een nieuwe server op dezelfde plek ({1} / {2}). Die haalt de gegevens op en neemt het over; daarna verdwijnt de oude. Dat duurt meestal een paar minuten.": "Renew {0}?\n\nA new server comes in the same place ({1} / {2}). It fetches the data and takes over; then the old one disappears. This usually takes a few minutes.",
   "{0} verhuizen naar…": "Move {0} to…",
@@ -443,5 +441,7 @@
   "Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?": "There are still changes on this device that are not in your cloud. If you log out, they are gone. Log out anyway?",
   "De verbinding viel weg. Kies de foto's opnieuw.": "The connection was lost. Choose the photos again.",
   "Eén foto gaat naar je cloud zodra er verbinding is.": "One photo goes to your cloud as soon as there is a connection.",
-  "{0} foto's gaan naar je cloud zodra er verbinding is.": "{0} photos go to your cloud as soon as there is a connection."
+  "{0} foto's gaan naar je cloud zodra er verbinding is.": "{0} photos go to your cloud as soon as there is a connection.",
+  "Scheidsrechter · beslist mee bij storingen": "Referee · has a vote during outages",
+  "Nieuwe scheidsrechter": "New referee"
 }

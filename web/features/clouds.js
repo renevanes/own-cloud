@@ -4,7 +4,7 @@ import { STAPPEN } from "/shared/cloudstappen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
-const ROL = { hoofd: ["Hoofdcloud", "Hoofdcloud in {0}"], reserve: ["Reserve", "Reserve in {0}"], getuige: ["Derde server", "Derde server in {0}"], opslag: ["Opslag", "Opslag in {0}"], "back-up": ["Back-up", "Back-up in {0}"], adres: ["Adres (DNS)", "Adres (DNS)"] };
+const ROL = { hoofd: ["Hoofdcloud", "Hoofdcloud in {0}"], reserve: ["Reserve", "Reserve in {0}"], getuige: ["Scheidsrechter", "Scheidsrechter in {0}"], opslag: ["Opslag", "Opslag in {0}"], "back-up": ["Back-up", "Back-up in {0}"], adres: ["Adres (DNS)", "Adres (DNS)"] };
 const STAND = { gebruikt: ["In gebruik", "goed"], klaar: ["Klaar", "goed"], kapot: ["Sleutel werkt niet", "slecht"], niet: ["Niet ingesteld", "onbekend"] };
 const TEKEN = { true: ["ok", "✓"], false: ["fail", "✕"], null: ["warn", "?"] };
 const WAT = { servers: "Servers", opslag: "Opslag", adres: "Adres (DNS)" };

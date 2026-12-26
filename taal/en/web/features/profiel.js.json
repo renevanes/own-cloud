@@ -1,7 +1,6 @@
 {
  "Advies": "Advice",
  "Server met je gegevens": "Server with your data",
- "Kleine derde server": "Small third server",
  "Erbij": "Added",
  "Blijft": "Stays",
  "Met deze keuzes past er geen enkele server. Verhoog je grens, of kies ruimer.": "No server fits these choices. Raise your limit or choose more broadly.",
@@ -23,7 +22,6 @@
  "{0} per maand, lukt nog niet helemaal": "{0} per month, not fully possible yet",
  "Aanrader": "Recommended",
  "Aan": "On",
- "Je cloud kan je adres niet zelf bijwerken. De derde server verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.": "Your cloud can't update your address by itself. The third server does move by itself. It won't remove a server with your data.",
  "Zelf bijstellen": "Adjust yourself",
  "Vanzelf doorvoeren": "Carry out automatically",
  "Hooguit per maand, in euro": "At most per month, in euros",
@@ -67,5 +65,6 @@
  "Oude bestanden en het testen van de back-up gaan meteen in. Je servers veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers only change when you apply the advice.",
  "Welke servers": "Which servers",
  "Zelf bijstellen met schuiven": "Adjust it yourself with sliders",
- "Bijstellen": "Adjust"
+ "Bijstellen": "Adjust",
+ "Je cloud kan je adres niet zelf bijwerken. De scheidsrechter verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.": "Your cloud can't update your address by itself. The referee does move by itself. It does not remove a server with your data."
 }

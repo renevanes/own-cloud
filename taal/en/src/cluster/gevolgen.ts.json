@@ -6,7 +6,6 @@
  "Werkt door, ook als een stad uitvalt": "Keeps working, even if a city fails",
  "Elke dag": "Every day",
  "Elke {0} dagen": "Every {0} days",
- "{0} met al je gegevens, en een kleine derde server": "{0} with all your data, and a small third server",
  "Plekken": "Places",
  "Snelheid": "Speed",
  "Nog niet bekend": "Not known yet",
@@ -30,5 +29,6 @@
  "1 kopie buiten je servers, bij {0}": "1 copy outside your servers, at {0}",
  "{0} kopieën buiten je servers, bij {1}": "{0} copies outside your servers, at {1}",
  "1 stad: {0}": "1 city: {0}",
- "{0} steden: {1}": "{0} cities: {1}"
+ "{0} steden: {1}": "{0} cities: {1}",
+ "{0} met al je gegevens, en een scheidsrechter": "{0} with all your data, and a referee"
 }

@@ -18,7 +18,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
 
   const gekozen = () => p.profielen.find((x) => x.id === p.voorkeur?.profiel);
   const aangepast = () => TREDEN.some((t) => gekozen().v[t] !== p.voorkeur[t]);
-  const servernaam = (s) => (s.kind === "data" ? "Server met je gegevens" : "Kleine derde server");
+  const servernaam = (s) => (s.kind === "data" ? "Server met je gegevens" : "Scheidsrechter");
   const serverRij = (s, soort) => `<li><div><span class="sv-naam"><b>${esc(s.stad ? `${s.naam}, ${s.stad}` : s.naam)}</b><small>${servernaam(s)}${s.bedrag ? `, ${eur(s.bedrag)}` : ""}</small></span><span class="sv-merk ${soort === "erbij" ? "goed" : soort === "weg" ? "slecht" : "onbekend"}">${soort === "erbij" ? "Erbij" : soort === "weg" ? "Weg" : "Blijft"}</span></div></li>`;
   const lijst = (plan) => `<ul class="sv-lijst">${plan.erbij.map((s) => serverRij(s, "erbij")).join("")}${plan.weg.map((s) => serverRij(s, "weg")).join("")}${plan.servers.filter((s) => s.nodeId).map((s) => serverRij(s, "blijft")).join("")}</ul>`;
   const planHtml = (plan) => (plan ? `${lijst(plan)}
@@ -65,7 +65,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
         <label class="check"><input type="checkbox" name="zelf" ${v.zelf ? "checked" : ""}> Mijn cloud mag het advies zelf uitvoeren</label>
         <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
-        ${p.adresVanzelf ? "" : `<p class="note">Je cloud kan je adres niet zelf bijwerken. De derde server verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.</p>`}
+        ${p.adresVanzelf ? "" : `<p class="note">Je cloud kan je adres niet zelf bijwerken. De scheidsrechter verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.</p>`}
         <p class="error" role="alert"></p><button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>` : ""}
       <p class="muted" data-nofold>${p.sleutels ? "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw." : "Je cloud heeft nog geen sleutel om zelf servers te maken."} <a href="#instellingen/clouds">Mijn clouds</a></p>`;
     if (!v) fold.open = "Kies een profiel";
