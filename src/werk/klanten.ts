@@ -86,8 +86,9 @@ function mailSql(me: number, adressen: string[]): { sql: string; params: string[
   const like = (s: string) => s.replace(/[\\%_]/g, "\\$&"), vak = mijnPostvakken(me).join(","), heel = adressen.filter((a) => !a.startsWith("@")), domein = adressen.filter((a) => a.startsWith("@"));
   const van = [...(heel.length ? [`lower(from_addr) IN (${heel.map(() => "?").join(",")})`] : []), ...domein.map(() => "lower(from_addr) LIKE ? ESCAPE '\\'")];
   const aan = adressen.map(() => "(to_addrs LIKE ? ESCAPE '\\' OR cc_addrs LIKE ? ESCAPE '\\')");
+  // Eerst uit een index welke berichten het zijn, dan pas die berichten zelf lezen: anders gaat elke keer alle mail langs.
   return {
-    sql: `user_id IN (${vak}) AND folder NOT IN ('trash','spam','drafts') AND ((folder <> 'sent' AND (${van.join(" OR ")})) OR (folder = 'sent' AND (${aan.join(" OR ")})))`,
+    sql: `user_id IN (${vak}) AND id IN (SELECT id FROM messages INDEXED BY messages_van WHERE user_id IN (${vak}) AND (${van.join(" OR ")}) AND id NOT IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder = 'sent') UNION SELECT id FROM messages WHERE user_id IN (${vak}) AND folder = 'sent' AND (${aan.join(" OR ")})) AND folder NOT IN ('trash','spam','drafts')`,
     params: [...heel, ...domein.map((d) => `%${like(d)}`), ...adressen.flatMap((a) => { const l = a.startsWith("@") ? `%${like(a)}"%` : `%"${like(a)}"%`; return [l, l]; })],
   };
 }
@@ -179,7 +180,7 @@ interface Moment { soort: "mail" | "agenda" | "contact" | "taak" | "notitie"; id
 /** Alles van één klant op volgorde, het nieuwste eerst. `voor` = verder terug dan dit moment. */
 function tijdlijn(me: number, k: KlantRij, voor: number, aantal: number): Moment[] {
   const m = mailSql(me, adressenVan(k)), uit: Moment[] = [];
-  if (m) for (const r of db.prepare(`SELECT id, subject, snippet, date, folder FROM messages WHERE ${m.sql} AND date < ? ORDER BY date DESC LIMIT ?`).all(...m.params, voor, aantal) as any[])
+  if (m) for (const r of db.prepare(`SELECT id, subject, snippet, date, folder FROM messages WHERE id IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE ${m.sql} AND date < ? ORDER BY date DESC LIMIT ?) ORDER BY date DESC`).all(...m.params, voor, aantal) as any[])
     uit.push({ soort: "mail", id: r.id, op: r.date, titel: r.subject || "", tekst: r.snippet ?? "", uit: r.folder === "sent" });
   for (const r of db.prepare("SELECT * FROM klant_contact WHERE klant_id = ? AND moment < ? ORDER BY moment DESC LIMIT ?").all(k.id, voor, aantal) as any[]) uit.push({ soort: "contact", id: r.id, op: r.moment, titel: "", hoe: r.soort, tekst: r.tekst });
   // Verder dan twee jaar terug kijken we alleen in mail en contactmomenten; een lange reeks afspraken uitrekenen kost tijd.
@@ -278,7 +279,7 @@ export function klantRoutes(app: FastifyInstance) {
     const map = k.map_id === null ? undefined : getFile(k.map_id), uren = db.prepare("SELECT COALESCE(SUM(minuten),0) FROM uren WHERE klant_id = ? AND dag LIKE ?").pluck();
     return {
       ...klantView(k), map: map && !map.deleted_at && map.user_id === me ? { id: map.id, bestanden: db.prepare("SELECT COUNT(*) FROM files WHERE parent_id = ? AND deleted_at IS NULL").pluck().get(map.id) } : null,
-      laatst: laatsteContact(me, [k], nu).get(k.id) ?? null, mails: m ? db.prepare(`SELECT COUNT(*) FROM messages WHERE ${m.sql}`).pluck().get(...m.params) : 0,
+      laatst: laatsteContact(me, [k], nu).get(k.id) ?? null, mails: m ? db.prepare(`SELECT COUNT(*) FROM messages INDEXED BY messages_tellen WHERE ${m.sql}`).pluck().get(...m.params) : 0,
       straks: klantAfspraken(me, [k], nu, nu + 90 * DAG).slice(0, 5), taken, projecten: (db.prepare("SELECT * FROM klant_projecten WHERE klant_id = ? ORDER BY klaar IS NOT NULL, naam COLLATE NOCASE").all(k.id) as ProjectRij[]).map(projectView),
       uren: { maand: uren.get(k.id, `${maand}%`), jaar: uren.get(k.id, `${maand.slice(0, 4)}%`), open: openMinuten(me).get(k.id) ?? 0 }, tijdlijn: tijdlijn(me, k, Number.MAX_SAFE_INTEGER, 20),
     };
