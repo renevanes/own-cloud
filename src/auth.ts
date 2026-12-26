@@ -6,6 +6,7 @@ import { OWNER_ID, getUser, findLogin, hasExtraUsers, mailDomain, userByInvite, 
 import { regels, SESSION_DAYS } from "./inlogregels.js";
 import { hasMfa, secondFactor, revokeAll } from "./security/account.js";
 import { runtime } from "./cluster/runtime.js";
+import { bijwerkStand } from "./cluster/bijwerkstand.js";
 import { visitorKey } from "./net.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { VERSION } from "./version.js";
@@ -198,12 +199,15 @@ export function vertrouw(userId: number, visitor: string) {
   trusted.add(`${userId}:${visitor}`);
 }
 
-/** Wordt de cloud nu bijgewerkt? Alleen dan staat het in het antwoord: de webapp laat het zien omdat een scherm even weg kan zijn. */
-const wordtBijgewerkt = () => (db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() ? true : undefined);
+/** Wordt de cloud nu bijgewerkt? Alleen dan staat het in het antwoord. Hoe ver hij is, ziet alleen wie is ingelogd; welke servers, alleen de eigenaar. */
+function wordtBijgewerkt(req: FastifyRequest) {
+  const wie = tokenUser(tokenFrom(req)), stand = bijwerkStand(wie === OWNER_ID);
+  return stand ? (wie === null ? true : stand) : undefined;
+}
 
 export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
-  app.get("/api/login/info", async () => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), bedrijf: knoppen(), version: VERSION(), bijwerken: wordtBijgewerkt() }));
+  app.get("/api/login/info", async (req) => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), bedrijf: knoppen(), version: VERSION(), bijwerken: wordtBijgewerkt(req) }));
 
   app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
     const visitor = visitorKey(req.ip);
