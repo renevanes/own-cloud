@@ -4,7 +4,7 @@ test("een factuur op de telefoon: van open uren tot betaald, met pdf in een mail
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
   await request.put("/api/gebruik", { headers, data: { soort: "zelfstandige" } });
-  const k = await (await request.post("/api/klanten", { headers, data: { naam: "Bakkerij <b>Jansen</b>", adressen: ["jan@outside.test"], tarief: 9000 } })).json(), dag = new Date().toISOString().slice(0, 10);
+  const k = await (await request.post("/api/klanten", { headers, data: { naam: "Bakkerij <b>Jansen</b>", adressen: ["jan@outside.test"], tarief: 9000 } })).json(), dag = new Date().toLocaleDateString("sv-SE");
   await request.post("/api/uren", { headers, data: { klant: k.id, dag, minuten: 80, tekst: "Ontwerp" } });
   await request.post("/api/ritten", { headers, data: { klant: k.id, dag, van: "Thuis", naar: "Zeist", meters: 10000 } });
   await page.setViewportSize({ width: 390, height: 780 });

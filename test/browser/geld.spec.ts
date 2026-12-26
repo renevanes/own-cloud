@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const dag = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), kort = (d: string) => d.slice(2).replace(/-/g, "");
+const dag = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE"), kort = (d: string) => d.slice(2).replace(/-/g, "");
 
 test("geld volgen op de telefoon: herinneren, betalen, bankafschrift en btw", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
