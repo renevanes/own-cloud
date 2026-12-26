@@ -188,6 +188,15 @@ async function ophalen(request, event, c) {
     return json({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }, 503);
   }
 }
+/** De huisstijl (src/huisstijl): vers als je cloud vlot antwoordt, en anders zoals hij het laatst was. */
+async function huisstijl(request, event) {
+  const c = await caches.open(PUBLIC), pad = new URL(request.url).pathname;
+  const echt = fetch(request).then((r) => { if (storing(r)) throw new Error("stil"); if (r.ok) event.waitUntil(c.put(pad, r.clone()).catch(() => {})); return r; });
+  echt.catch(() => {});
+  const oud = async () => c.match(pad, { ignoreVary: true });
+  // Nooit lang op wachten: de pagina tekent pas als de kleuren er zijn. Is er niets bewaard, dan gewoon de kleuren van Eigen Cloud.
+  try { return (Date.now() < schermTot ? null : await Promise.race([echt, wacht(KORT)])) ?? await oud() ?? Response.error(); } catch { return await oud() ?? Response.error(); }
+}
 /**
  * Wat er op dit toestel staat en deze vraag beantwoordt: precies dezelfde vraag, of een ruimere (de hele agenda van deze maanden
  * voor alleen vandaag, alle taken voor één lijst). Bij meer dan één telt het nieuwste.
@@ -381,6 +390,7 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
+  else if (request.method === "GET" && /^\/huisstijl(\.css|\.json|\/logo)$/.test(url.pathname)) event.respondWith(huisstijl(request, event));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(scherm(request));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });
