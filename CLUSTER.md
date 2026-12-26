@@ -138,6 +138,11 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Zichzelf helpen** (`src/cluster/redding.ts`): start de cloud op een server vier keer in een uur, dan zoekt die server zelf een nieuwere versie en vraagt
   die aan, zonder de leider. Dat volgt de keuze voor bijwerken en de rustige lijn van klanten. Na het terughalen gaan halve kopieën weg, en opzij gezette
   databases die helemaal in de nieuwe zitten.
+- **Schijfruimte** (`src/schijfruimte.ts`, `src/cluster/plaats.ts`, `schijfwacht.ts`): grote acties blijven van de laatste 3% af (hooguit 1 GB). Gezondheid
+  kijkt naar de schijf van elke server, ook de reserve en de getuige: onder 20% een waarschuwing, onder 10% een probleem. Onder 10% ruimt een dataserver zelf
+  op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote
+  bestanden die op twee andere plekken staan van de schijf; wie er een opent krijgt hem uit de opslag. Terughalen begint pas als het past en stopt
+  vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
 - **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende

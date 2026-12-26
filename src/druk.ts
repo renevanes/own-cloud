@@ -20,6 +20,7 @@ import { config } from "./config.js";
 import { getSetting, setSetting } from "./db.js";
 import type { Check } from "./health.js";
 import { hulpjes, inGebruik } from "./hulp.js";
+import { schijfVol } from "./schijfruimte.js";
 
 const SEC = 1000, MIN = 60 * SEC, UUR = 60 * MIN;
 
@@ -58,10 +59,12 @@ export const drukBron = { meld: (_b: { titel: string; tekst: string; sleutel: st
 // ───────── Hoe staat de server ervoor? ─────────
 
 export interface Ruimte { vrij: number; totaal: number }
-/** Te vervangen in tests. Vrij en totaal geheugen in MB, en hoe lang zwaar werk rust als de cloud even stilstond (beide in ms). */
+/** Te vervangen in tests. */
 export const meter = {
+  /** Vrij en totaal geheugen in MB. */
   geheugen: (): Ruimte => geheugen(),
-  rust: (stil: number): number => Math.min(MIN, stil * (stil > 3 * SEC ? 5 : 2)),
+  /** Zo lang rust zwaar werk uit nadat alles `stil` ms stilstond. */
+  rust: (stil: number) => Math.min(MIN, stil * (stil > 3 * SEC ? 5 : 2)),
 };
 /** Onder deze grens (MB) begint er geen nieuw stukje zwaar werk; onder de helft ervan stopt het zwaarste hulpprogramma. */
 export const grens = (totaal: number) => Math.min(400, Math.max(120, Math.round(totaal * 0.1)));
@@ -99,10 +102,13 @@ function eruit(beurt: Beurt) {
   if (volgende) volgende.door(); else binnen--;
 }
 
-/** Zwaar werk, om de beurt. Mag de taak nu niet (de rem), dan gebeurt er niets en is de uitkomst undefined. */
+/** De schijf is bijna vol: wat er iets bij zet wacht. Opruimen en back-ups gaan door. */
+const geenPlek = (taak: Taak) => taak !== "inpakken" && taak !== "backup" && schijfVol(config.dataDir);
+
+/** Zwaar werk, om de beurt. Mag de taak nu niet (de rem, of een volle schijf), dan gebeurt er niets en is de uitkomst undefined. */
 export async function zwaar<T>(taak: Taak, fn: () => Promise<T>): Promise<T | undefined> {
   if (context.getStore()) return fn(); // hoort bij werk dat al aan de beurt is
-  if (geremd(taak)) return undefined;
+  if (geremd(taak) || geenPlek(taak)) return undefined;
   const beurt: Beurt = { taak, binnen: false, sinds: 0, toch: 0 };
   await erin(beurt);
   bezig.set(beurt, Date.now());
@@ -235,5 +241,6 @@ export function startDruk(): () => void {
 export function drukControle(nu = Date.now()): Check | null {
   const stil = (Object.keys(remmen()) as Taak[]).filter((t) => t in TAKEN && geremd(t, nu)), check = { id: "load.heavy", group: "Servers", title: "Zware acties", status: "warn" } as const;
   if (stil.length) return { ...check, detail: "Je cloud stopte onverwacht tijdens een zware actie. Die wacht nu even en gaat daarna vanzelf verder." };
+  if (schijfVol(config.dataDir)) return { ...check, detail: "Wachten tot er weer genoeg ruimte op de schijf vrij is" };
   return krap() ? { ...check, detail: "Wachten tot er weer genoeg werkgeheugen vrij is" } : null;
 }
