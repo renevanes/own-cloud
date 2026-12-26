@@ -16,6 +16,7 @@ import { importVCards } from "../dav.js";
 import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
 import { BestandenImport, DRIVE_MAP, DriveGegevens, inDrive, isContactfoto, KEEP_MAP, OVERIG_MAP, plekVoor, uitDrivePrullenbak, zetContactfoto, type BestandenStand } from "./bestanden.js";
 import { OWNER_ID } from "../users.js";
+import { door } from "../stroom.js";
 
 export interface ImportProgress {
   phase: "uitpakken" | "mail" | "agenda" | "contacten" | "notities" | "bestanden" | "foto's" | "klaar";
@@ -142,8 +143,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       cb(null, chunk);
     // De zip onthoudt van elk bestand een controlegetal; yauzl kijkt daar zelf niet naar.
     }, flush(cb) { cb(entry.crc32 && entry.crc32 !== som ? new Error("beschadigd in de zip") : null); } });
-    source.on("error", (e) => guard.destroy(e)); guard.on("close", () => source.destroy());
-    return source.pipe(guard);
+    return door(source, guard);
   };
   const lees = async (zip: yauzl.ZipFile, entry: yauzl.Entry, limit: number) => { const chunks: Buffer[] = []; for await (const c of await safeEntry(zip, entry, limit)) chunks.push(c as Buffer); return Buffer.concat(chunks); };
   const log = (m: string) => { p.log.push(m); if (p.log.length > 200) p.log.shift(); onUpdate(); };

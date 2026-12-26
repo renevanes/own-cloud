@@ -1,8 +1,21 @@
 import rrulePkg from "rrule";
 const { RRule } = rrulePkg as unknown as typeof import("rrule");
+/** Een klok per tijdzone. Hem maken kost dertig keer zoveel als hem aflezen, en een grote agenda leest hem tienduizenden keren af. */
+const klokken = new Map<string, Intl.DateTimeFormat>();
+/** De klok van een tijdzone; een zone die niet bestaat geeft een fout. */
+export function klokVan(tz: string): Intl.DateTimeFormat {
+  let k = klokken.get(tz);
+  if (!k) {
+    k = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (klokken.size >= 600) klokken.clear(); // namen komen ook uit bestanden van anderen
+    klokken.set(tz, k);
+  }
+  return k;
+}
+
 export function validateRecurrence(rrule: string | null | undefined, tz?: string | null) {
   try {
-    if (tz) new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    if (tz) klokVan(tz);
     if (!rrule) return;
     if (rrule.length > 1000) throw new Error();
     const opts = RRule.parseString(rrule.replace(/^RRULE:/, ""));
@@ -19,9 +32,7 @@ export function validateRecurrence(rrule: string | null | undefined, tz?: string
 
 /** Offset (ms) van tijdzone tz t.o.v. UTC op moment `utcMs`. */
 function tzOffset(utcMs: number, tz: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  }).formatToParts(new Date(utcMs));
+  const parts = klokVan(tz).formatToParts(new Date(utcMs));
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second"));
   return asUtc - Math.floor(utcMs / 1000) * 1000;

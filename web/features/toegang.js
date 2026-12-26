@@ -143,7 +143,7 @@ export function createToegang({ api, esc, me, section }) {
     try {
       const d = await api(`/api/logboek?aantal=${aantal}${groep ? `&groep=${groep}` : ""}`);
       if (deze !== laatste) return;
-      log.innerHTML = `<h2>Logboek van de cloud</h2><p class="muted">Wat er het afgelopen jaar gebeurde. Wat iemand bewaart of deelt, staat er niet in.</p>
+      log.innerHTML = `<h2>Logboek van de cloud</h2><p class="muted">Wat er in je cloud gebeurde. Wat iemand bewaart of deelt, staat er niet in.</p>
         <label class="narrow-form">Laat zien<select id="logGroep">${Object.entries(GROEP).map(([k, n]) => `<option value="${k}" ${k === groep ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${d.regels.length ? `<ul class="feature-list">${d.regels.map((r) => rij(zin(r), [datumTijd(r.at), r.soort.startsWith("veilig-") && r.detail, r.aantal > 1 && `${r.aantal} keer`].filter(Boolean).join(" · "))).join("")}</ul>` : "<p>Er is nog niets gebeurd.</p>"}
         ${d.meer ? '<button type="button" class="ghost" id="logMeer">Meer laten zien</button>' : ""}

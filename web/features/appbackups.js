@@ -46,7 +46,7 @@ export function createAppbackups({ api, esc, section, melding }) {
     const mappen = r.mappen.map((m) => `<li><button type="button" class="link grow" data-pad="${esc(`${st.pad}/${m.naam}`)}"><b>${esc(m.naam)}</b><small>${items(m.aantal)}, ${grootte(m.bytes)}</small></button>${icoon("rechts", "chev")}</li>`).join("");
     const rijen = l.map((b) => `<li><span class="grow"><b>${esc(naam(b.pad))}</b><small>${datumTijd(b.gewijzigd)}, ${grootte(b.grootte)}${b.dicht ? ", versleuteld" : ""}</small></span>${st.weg ? `<button type="button" class="ghost" data-terug="${b.id}">Terugzetten</button>` : `<a class="btn ghost icoonknop" href="/api/appbackups/items/${b.id}/inhoud" download="${esc(naam(b.pad))}" aria-label="Downloaden: ${esc(naam(b.pad))}">${icoon("download")}</a>`}</li>`).join("");
     return `<h2>${esc(naam(st.pad))}</h2><p><button type="button" class="ghost" data-op>${icoon("links")} Terug</button></p>
-      ${st.weg ? `<p class="muted">Dit ruimde de app zelf op. Na 30 dagen gaat het vanzelf definitief weg.</p>` : ""}
+      ${st.weg ? `<p class="muted">Dit ruimde de app zelf op. Na ${r.bewaarDagen ?? 30} dagen gaat het vanzelf definitief weg.</p>` : ""}
       ${mappen || rijen ? `<ul class="feature-list">${mappen}${rijen}</ul>` : `<p>${st.weg ? "Er is niets opgeruimd." : "Deze map is leeg."}</p>`}
       ${r.bestanden.length > st.toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}
       ${top ? `<div class="row">${st.weg ? `<button type="button" class="ghost danger" data-wis="weg">Definitief wissen</button>` : `<button type="button" class="ghost" data-weg>Opgeruimd</button><button type="button" class="ghost danger" data-wis="alles">Alles van deze telefoon wissen</button>`}</div>` : ""}`;

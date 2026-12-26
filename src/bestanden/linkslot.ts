@@ -9,7 +9,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db, getSetting, setSetting } from "../db.js";
 import { hashPassword, verifyPassword } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
-import { geldt, registreerInstelling } from "../beleid/index.js";
+import { geldt } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
+import { linkDuur } from "../bewaren.js";
 import { visitorKey } from "../net.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -17,7 +19,6 @@ import { opLinkpagina } from "../huisstijl/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 
-export const LINK_DAYS = 7;
 const MAX_DAYS = 90, MAX_LINKS = 100;
 export const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 registreerInstelling({
@@ -30,7 +31,7 @@ export const linksOn = () => getSetting("file_links") === "on";
 export const linksMag = (userId: number) => geldt("delen-buiten", userId).waarde === true;
 export const linksVan = (userId: number) => linksOn() && linksMag(userId);
 /** Voor een scherm om te delen: staat het aan, en zo niet, komt dat door een regel? */
-export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: Math.min(LINK_DAYS, linkHooguit(userId)), hooguit: linkHooguit(userId) });
+export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: Math.min(linkDuur(userId), linkHooguit(userId)), hooguit: linkHooguit(userId) });
 export const setLinks = (on: boolean) => setSetting("file_links", on ? "on" : "off");
 
 /** Hoe lang een link van deze persoon hooguit mag werken (instelling "link-einddatum", src/security/eisen.ts). */
@@ -44,7 +45,7 @@ export function nieuweLink(me: number, vraag: { dagen?: number; wachtwoord?: str
   if (password && password.length < 6) throw fout(400, "Kies een wachtwoord van minstens 6 tekens");
   const aantal = db.prepare("SELECT (SELECT COUNT(*) FROM file_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM album_links WHERE user_id=? AND expires>?) + (SELECT COUNT(*) FROM ontvang_links WHERE user_id=? AND expires>?)").pluck().get(me, created, me, created, me, created) as number;
   if (aantal >= MAX_LINKS) throw fout(400, `Je hebt al ${MAX_LINKS} links. Trek er eerst een in.`);
-  const hooguit = linkHooguit(me), dagen = vraag.dagen ?? Math.min(LINK_DAYS, hooguit);
+  const hooguit = linkHooguit(me), dagen = vraag.dagen ?? Math.min(linkDuur(me), hooguit);
   if (dagen > hooguit) throw fout(400, hooguit === 1 ? "Een link mag hier hooguit 1 dag werken" : `Een link mag hier hooguit ${hooguit} dagen werken`);
   const token = crypto.randomBytes(32).toString("base64url");
   return { id: crypto.randomUUID(), token, hash: sha(token), wachtwoord: password ? hashPassword(password) : null, created, expires: created + dagen * 864e5 };

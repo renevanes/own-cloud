@@ -68,14 +68,33 @@ export const adressenVan = (k: Pick<KlantRij, "adressen">): string[] => { try { 
 /** Van het bedrijf dat open staat; met `alle` van al je bedrijven. */
 export const alleKlanten = (me: number, alle = false) => db.prepare(`SELECT * FROM klanten WHERE user_id = ?${alle ? "" : hier(me, "klant", "klanten.id")} ORDER BY naam COLLATE NOCASE, id`).all(me) as KlantRij[];
 
-const past = (adressen: string[], adres: string) => adressen.some((a) => (a.startsWith("@") ? adres.endsWith(a) : adres === a));
+/** Een lijst klanten om snel in te zoeken; bij duizenden klanten en afspraken scheelt dat seconden. Eén keer per lijst gemaakt. */
+interface Zoeker { heel: Map<string, KlantRij>; domein: Map<string, KlantRij>; /** Op het eerste woord van de naam: de hele naam, en de plek in de lijst. */ naam: Map<string, { naam: string; nr: number }[]> }
+const zoekers = new WeakMap<KlantRij[], Zoeker>();
+const woorden = (s: string) => plat(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function zoekerVan(klanten: KlantRij[]): Zoeker {
+  let z = zoekers.get(klanten); if (z) return z;
+  z = { heel: new Map(), domein: new Map(), naam: new Map() };
+  klanten.forEach((k, nr) => {
+    for (const a of adressenVan(k)) { const m = a.startsWith("@") ? z!.domein : z!.heel; if (!m.has(a)) m.set(a, k); }
+    const naam = woorden(k.naam), eerste = naam.split(" ")[0];
+    if (plat(k.naam).trim().length >= 3 && naam) { const l = z!.naam.get(eerste); if (l) l.push({ naam, nr }); else z!.naam.set(eerste, [{ naam, nr }]); }
+  });
+  zoekers.set(klanten, z);
+  return z;
+}
 /** Bij welke klant hoort dit mailadres? Een heel adres gaat voor een domein. */
 export function klantBij(klanten: KlantRij[], adres: string): KlantRij | undefined {
   const a = adres.trim().toLowerCase(); if (!a) return undefined;
-  return klanten.find((k) => adressenVan(k).includes(a)) ?? klanten.find((k) => past(adressenVan(k), a));
+  const z = zoekerVan(klanten);
+  return z.heel.get(a) ?? z.domein.get(a.slice(a.lastIndexOf("@")));
 }
-/** Alleen als de naam als los woord in de titel staat: "Bos" hoort niet bij "Boswandeling". */
-const naamIn = (tekst: string, naam: string) => { const n = plat(naam).trim(); return n.length >= 3 && ` ${plat(tekst).replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${n.replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `); };
+/** De eerste klant van wie de naam als los woord in de titel staat: "Bos" hoort niet bij "Boswandeling". */
+function klantInTekst(klanten: KlantRij[], tekst: string): KlantRij | undefined {
+  const z = zoekerVan(klanten), t = woorden(tekst), ruim = ` ${t} `; let nr = Infinity;
+  for (const w of new Set(t.split(" "))) for (const k of z.naam.get(w) ?? []) if (k.nr < nr && ruim.includes(` ${k.naam} `)) nr = k.nr;
+  return klanten[nr];
+}
 
 // ───────── Mail ─────────
 
@@ -96,20 +115,34 @@ function mailSql(me: number, adressen: string[]): { sql: string; params: string[
 /** Per mailadres: hoe vaak en wanneer het laatst, in en uit. Zo lang er geen mail bij komt, rekenen we dit één keer uit. */
 interface Druk { naam: string; in: number; uit: number; laatst: number }
 const geheugen = new Map<number, { stand: string; druk: Map<string, Druk> }>();
+/** Aan wie een verzonden bericht ging. Dat verandert niet meer, dus elk bericht lezen we hooguit één keer. */
+const verzonden = new Map<number, Map<string, { address: string; name?: string }[]>>();
 export function mailDruk(me: number): Map<string, Druk> {
   const stand = standVan(me).mail, g = geheugen.get(me);
   if (g?.stand === stand) return g.druk;
+  if (geheugen.size > 200) { geheugen.clear(); verzonden.clear(); }
   const druk = new Map<string, Druk>(), vak = mijnPostvakken(me).join(","), van = Date.now() - 3 * 365 * DAG;
   const geef = (a: string) => { let d = druk.get(a); if (!d) druk.set(a, (d = { naam: "", in: 0, uit: 0, laatst: 0 })); return d; };
-  for (const r of db.prepare(`SELECT lower(from_addr) AS adres, MAX(from_name) AS naam, COUNT(*) AS n, MAX(date) AS laatst FROM messages WHERE user_id IN (${vak}) AND folder NOT IN ('sent','trash','spam','drafts') AND from_addr IS NOT NULL GROUP BY user_id, lower(from_addr)`).all() as { adres: string; naam: string | null; n: number; laatst: number }[]) {
-    const d = geef(r.adres); d.naam ||= r.naam ?? ""; d.in += r.n; d.laatst = Math.max(d.laatst, r.laatst);
+  // Alleen uit de indexen: de berichten zelf lezen zou een grote cloud lang stilzetten. De naam zoekt `naamBij` op als die nodig is.
+  // Tellen doen we zelf: met GROUP BY leest SQLite er toch de berichten bij.
+  for (const [adres, op] of db.prepare(`SELECT lower(from_addr), date FROM messages INDEXED BY messages_van WHERE user_id IN (${vak})
+      AND id NOT IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder IN ('sent','trash','spam','drafts'))`).raw().iterate() as Iterable<[string | null, number]>) {
+    if (adres === null) continue;
+    const d = geef(adres); d.in++; if (op > d.laatst) d.laatst = op;
   }
-  for (const r of db.prepare(`SELECT to_addrs, cc_addrs, date FROM messages WHERE user_id IN (${vak}) AND folder = 'sent' AND date > ?`).iterate(van) as Iterable<{ to_addrs: string | null; cc_addrs: string | null; date: number }>)
-    for (const a of [...adressenIn(r.to_addrs), ...adressenIn(r.cc_addrs)]) { const d = geef(a.address.toLowerCase()); d.naam ||= a.name ?? ""; d.uit++; d.laatst = Math.max(d.laatst, r.date); }
-  if (geheugen.size > 200) geheugen.clear();
+  const was = verzonden.get(me), nu = new Map<string, { address: string; name?: string }[]>(), lees = db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE id = ?");
+  for (const { id, date } of db.prepare(`SELECT id, date FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder = 'sent' AND date > ?`).all(van) as { id: number; date: number }[]) {
+    const sleutel = `${id}:${date}`; let aan = was?.get(sleutel);
+    if (!aan) { const r = lees.get(id) as { to_addrs: string | null; cc_addrs: string | null }; aan = [...adressenIn(r.to_addrs), ...adressenIn(r.cc_addrs)].map(({ address, name }) => ({ address, name })); }
+    nu.set(sleutel, aan);
+    for (const a of aan) { const d = geef(a.address.toLowerCase()); d.naam ||= a.name ?? ""; d.uit++; d.laatst = Math.max(d.laatst, date); }
+  }
+  verzonden.set(me, nu);
   geheugen.set(me, { stand, druk });
   return druk;
 }
+/** Zoals iemand zichzelf noemde in zijn laatste berichten. */
+const naamBij = (me: number, adres: string) => (db.prepare(`SELECT from_name FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND lower(from_addr) = ? ORDER BY date DESC LIMIT 5`).pluck().all(adres) as (string | null)[]).find(Boolean) ?? "";
 
 // ───────── Agenda ─────────
 
@@ -125,7 +158,7 @@ export function klantAfspraken(me: number, klanten: KlantRij[], van: number, tot
   for (const e of rijen) {
     if (!e.vast && prive.has(e.calendar_id)) continue; // zelf gekoppeld aan een klant blijft staan
     const gasten = JSON.parse(e.gasten || "[]") as string[];
-    const k = klanten.find((x) => x.id === e.vast) ?? gasten.map((g) => klantBij(klanten, g)).find(Boolean) ?? klanten.find((x) => naamIn(`${e.title} ${e.location ?? ""}`, x.naam));
+    const k = (e.vast ? klanten.find((x) => x.id === e.vast) : undefined) ?? gasten.map((g) => klantBij(klanten, g)).find(Boolean) ?? klantInTekst(klanten, `${e.title} ${e.location ?? ""}`);
     if (!k) continue;
     let keren: ReturnType<typeof expand> = [];
     try { keren = expand(e, van, tot); } catch { /* een vreemde herhaling uit een import */ }
@@ -199,10 +232,10 @@ export function voorstellen(me: number, aantal = 12) {
   for (const [adres, d] of mailDruk(me)) {
     if (!d.in || !d.uit || d.laatst < sinds || !adres.includes("@") || eigen.has(domeinVan(adres)) || /^(no-?reply|noreply|info-noreply|mailer-daemon|notifications?)@/.test(adres) || klantBij(klanten, adres)) continue;
     const dom = domeinVan(adres), samen = !VOOR_IEDEREEN.has(dom), sleutel = samen ? `@${dom}` : adres, g = groep.get(sleutel);
-    const naam = kaarten.get(adres) || (samen ? dom.split(".").at(-2)!.replace(/^./, (c) => c.toUpperCase()) : d.naam || adres);
+    const naam = kaarten.get(adres) || (samen ? dom.split(".").at(-2)!.replace(/^./, (c) => c.toUpperCase()) : "");
     if (g) { g.bericht += d.in + d.uit; g.laatst = Math.max(g.laatst, d.laatst); } else groep.set(sleutel, { naam, adressen: [sleutel], bericht: d.in + d.uit, laatst: d.laatst });
   }
-  return [...groep.values()].sort((a, b) => b.bericht - a.bericht).slice(0, aantal);
+  return [...groep.values()].sort((a, b) => b.bericht - a.bericht).slice(0, aantal).map((g) => ({ ...g, naam: g.naam || naamBij(me, g.adressen[0]) || mailDruk(me).get(g.adressen[0])?.naam || g.adressen[0] }));
 }
 
 const orNull = (type: string, rest: object) => ({ type: [type, "null"], ...rest });

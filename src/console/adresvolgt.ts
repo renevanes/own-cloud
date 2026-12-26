@@ -19,6 +19,7 @@ import { adminProof, saveAdminCopy } from "../cluster/admin.js";
 import type { DnsConfig } from "../cluster/config.js";
 import type { Antwoord } from "./mijncloud.js";
 import type { AdminConfig } from "./vault.js";
+import { haal } from "../haal.js";
 
 export interface DnsSleutels { desec: string; ovh: string }
 /** Vraag aan één nameserver; niets gevonden is een lege lijst, geen antwoord is een fout. */
@@ -83,7 +84,7 @@ export async function laatAdresVolgen(x: {
 
   // De cloud krijgt bij deSEC een sleutel die alleen deze regels kan wijzigen.
   const oud = c.dns.find((d) => d.type === "desec" && d.zone === domein && d.naam === naam)?.token;
-  const werkt = !!oud && (await fetch(`${desecApi()}/domains/${domein}/`, { headers: { authorization: `Token ${oud}` } })).ok;
+  const werkt = !!oud && (await haal(`${desecApi()}/domains/${domein}/`, { headers: { authorization: `Token ${oud}` } })).ok;
   const token = werkt ? oud! : (await desec.scopedToken(domein, "eigen cloud", namen.flatMap((subname) => ["A", "AAAA"].map((type) => ({ subname, type }))))).token;
   const nieuw: DnsConfig[] = [
     { type: "desec", name: "desec", token, zone: domein, alleenAdressen: true, ...(naam ? { naam } : {}) },

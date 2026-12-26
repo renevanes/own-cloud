@@ -12,7 +12,8 @@ import { huurt } from "../cluster/huurt.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object } from "../apiContract.js";
-import { geldt, registreerInstelling } from "../beleid/index.js";
+import { geldt } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { OWNER_ID } from "../users.js";
 

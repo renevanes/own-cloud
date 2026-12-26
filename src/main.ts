@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { maakPlaats, nodigVoorHerstel, ruimKopieen } from "./cluster/plaats.js";
 import { houdVrij, schijfmeter } from "./schijfruimte.js";
+import { stopNetjes, vangFouten } from "./afronden.js";
 import { onthoudGezond, redJezelf, ruimDubbele, ruimHalveKopieen } from "./cluster/redding.js";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
@@ -112,7 +113,8 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
 
 async function main() {
   // Docker vraagt met SIGTERM om te stoppen. Zonder antwoord wacht hij tien seconden, en lijkt het bij het opstarten op een storing (druk.ts).
-  process.on("SIGTERM", () => process.exit(0));
+  vangFouten();
+  process.on("SIGTERM", () => void stopNetjes());
   if (process.env.NODE_ID && !process.env.CLUSTER_CONFIG) delete process.env.CLUSTER_CONFIG;
   const cfgFile = process.env.CLUSTER_CONFIG || path.join(DATA_DIR, "cluster.json");
   if (!fs.existsSync(cfgFile) && process.env.BOOTSTRAP_URL) await bootstrap(cfgFile);
@@ -199,7 +201,7 @@ async function main() {
   // In een eigen container zet Docker de cloud na het stoppen meteen weer aan (restart: unless-stopped).
   if (process.env.NODE_ENV === "production" && fs.existsSync("/.dockerenv")) {
     const { bewakingBron } = await import("./bewaking.js");
-    bewakingBron.herstart = () => { svc.event("herstart", "Je cloud is opnieuw gestart op verzoek"); process.exit(0); };
+    bewakingBron.herstart = () => { svc.event("herstart", "Je cloud is opnieuw gestart op verzoek"); void stopNetjes(); };
   }
   const { timeMachine } = await import("./cluster/timemachine.js");
   timeMachine.svc = svc;

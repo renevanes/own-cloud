@@ -30,6 +30,7 @@ import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { LEESMIJ } from "./leesmij.js";
+import { door } from "../stroom.js";
 
 const ROOT = "/dav/thuis/", STAND = "thuiskopie", DAG = 864e5;
 /** Zoveel volledige back-ups staan er klaar. De NAS bewaart de oudere zelf, als hij niets weggooit. */
@@ -139,7 +140,7 @@ async function haal(svc: ClusterService, sleutel: string): Promise<Readable | nu
   for (const s of opVolgorde(svc)) try { const r = await s.get(sleutel); if (r) return r; } catch { /* volgende plek */ }
   if (!sleutel.startsWith("blobs/") || !svc.keys.blobs) return null;
   const abs = path.join(svc.dataDir, sleutel.slice(6));
-  return (await pakUit(abs)) ? fs.createReadStream(abs).pipe(new EncryptStream(svc.keys.blobs)) : null;
+  return (await pakUit(abs)) ? door(fs.createReadStream(abs), new EncryptStream(svc.keys.blobs)) : null;
 }
 
 // ───────── WebDAV, alleen lezen ─────────
@@ -210,9 +211,7 @@ export async function thuisDavRoutes(app: FastifyInstance) {
       // Pas als alles onderweg is telt het mee; een afgebroken back-up mag nooit als opgehaald gelden.
       flush(cb) { if (n !== size) return cb(new Error(`${sleutel} is niet compleet`)); tel(n, { bestand: sleutel.startsWith("blobs/"), backup: Number(/^db\/snapshots\/\d+-\d+-(\d+)\.snap$/.exec(sleutel)?.[1]) || undefined, totaal }); cb(); },
     });
-    bron.on("error", (e) => telt.destroy(e));
-    telt.on("close", () => { if (!bron.destroyed) bron.destroy(); });
-    return reply.header("Content-Length", size).send(bron.pipe(telt));
+    return reply.header("Content-Length", size).send(door(bron, telt));
   };
   const methods = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"] as never;
   app.addHook("onClose", async () => { if (teller.bestanden || teller.bytes) tel(0, { nu: true }); });

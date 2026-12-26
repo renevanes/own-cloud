@@ -42,7 +42,7 @@ function dichtbij(lat: number, lon: number): number {
     const dLon = Math.abs(l.lon[i] - lon), km = Math.hypot(l.lat[i] - lat, Math.min(dLon, 360 - dLon) * krimp) * 111.2;
     if (km <= VER && km - l.straal[i] < score) { score = km - l.straal[i]; beste = i; }
   }
-  if (onthouden.size > 50_000) onthouden.clear();
+  if (onthouden.size > 300_000) onthouden.clear();
   onthouden.set(sleutel, beste); return beste;
 }
 const landen = new Map<string, Intl.DisplayNames>();

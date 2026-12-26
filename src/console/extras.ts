@@ -10,6 +10,7 @@ import type { AdminConfig } from "./vault.js";
 import { DEFAULT_POLICY, type Placement } from "../cluster/config.js";
 import { temRecords, subnameOf } from "../tem.js";
 import { scwApi } from "../cluster/providers.js";
+import { haal } from "../haal.js";
 
 export const DESEC_URL = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/api/v1").replace(/\/$/, "");
 /** Uit EIGEN_DIENST_URL, anders uit het bestand DIENST_URL in de repository (eerste regel zonder #). */
@@ -44,7 +45,7 @@ export function desecError(j: unknown): string {
 // ───────── deSEC ─────────
 
 export async function desecCaptcha() {
-  const r = await fetch(`${DESEC_URL()}/captcha/`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const r = await haal(`${DESEC_URL()}/captcha/`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   const j = await json(r);
   if (!r.ok || !j?.id) throw new Error(`deSEC is niet bereikbaar (${r.status})`);
   return { id: j.id as string, challenge: j.challenge as string, kind: (j.kind as string) ?? "image" };
@@ -57,7 +58,7 @@ export async function desecRegister(c: AdminConfig, b: { captchaId: string; solu
   const password = crypto.randomBytes(18).toString("base64url");
   const body: Record<string, unknown> = { email, password, captcha: { id: b.captchaId, solution: (b.solution ?? "").trim() }, outreach_preference: false };
   if (c.domain?.endsWith(".dedyn.io")) body.domain = c.domain;
-  const r = await fetch(`${DESEC_URL()}/auth/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await haal(`${DESEC_URL()}/auth/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (r.status !== 202 && !r.ok) throw new Error(desecError(await json(r)));
   c.console.desec = { email, password, at: Date.now() };
   if (!c.console.alertEmail) c.console.alertEmail = email; // nog geen meldadres: dit adres werkt, dus meldingen gaan hierheen
@@ -71,7 +72,7 @@ export async function desecRegister(c: AdminConfig, b: { captchaId: string; solu
 export async function desecFinish(c: AdminConfig): Promise<string | null> {
   const acc = c.console.desec;
   if (!acc) throw new Error("Maak eerst het deSEC-account aan");
-  const login = await fetch(`${DESEC_URL()}/auth/login/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: acc.email, password: acc.password }) });
+  const login = await haal(`${DESEC_URL()}/auth/login/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: acc.email, password: acc.password }) });
   if (login.status === 403 || login.status === 401) {
     if (Date.now() - acc.at > 12 * 3_600_000) throw new Error("De bevestigingslink is verlopen. Maak het account opnieuw aan.");
     return null;
@@ -79,7 +80,7 @@ export async function desecFinish(c: AdminConfig): Promise<string | null> {
   const lj = await json(login);
   if (!login.ok || !lj?.token) throw new Error(`Inloggen bij deSEC mislukt: ${desecError(lj)}`);
   const h = { authorization: `Token ${lj.token}`, "content-type": "application/json" };
-  const tr = await fetch(`${DESEC_URL()}/auth/tokens/`, { method: "POST", headers: h, body: JSON.stringify({ name: `eigen-cloud ${c.domain}`, perm_manage_tokens: false }) });
+  const tr = await haal(`${DESEC_URL()}/auth/tokens/`, { method: "POST", headers: h, body: JSON.stringify({ name: `eigen-cloud ${c.domain}`, perm_manage_tokens: false }) });
   const tj = await json(tr);
   if (!tr.ok || !tj?.token) throw new Error(`Token maken bij deSEC mislukt: ${desecError(tj)}`);
   return tj.token as string;
@@ -121,7 +122,7 @@ export const zetTaalDienst = (t: string) => { taal = t; };
 async function dienst(path: string, opts: { method?: string; body?: unknown; token?: string; base?: string } = {}) {
   const base = (opts.base || defaultDienst()).replace(/\/$/, "");
   if (!base) throw new Error("Kies eerst een aanbieder");
-  const r = await fetch(base + path, {
+  const r = await haal(base + path, {
     method: opts.method ?? (opts.body ? "POST" : "GET"),
     headers: { "x-taal": taal, ...(opts.body ? { "content-type": "application/json" } : {}), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -258,7 +259,7 @@ export async function dienstAuthcode(c: AdminConfig) {
 export async function dienstInvoice(c: AdminConfig, id: string) {
   const o = order(c);
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Onbekende factuur");
-  const r = await fetch(`${o.base}/v1/invoices/${encodeURIComponent(id)}`, { headers: { "x-taal": taal, authorization: `Bearer ${o.token}` }, signal: AbortSignal.timeout(20_000) });
+  const r = await haal(`${o.base}/v1/invoices/${encodeURIComponent(id)}`, { headers: { "x-taal": taal, authorization: `Bearer ${o.token}` }, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(r.status === 404 ? "Factuur niet gevonden" : `De dienst antwoordt ${r.status}`);
   return { html: await r.text() };
 }
@@ -339,7 +340,7 @@ export const SCW_KEYS_URL = "https://console.scaleway.com/iam/api-keys";
 export async function scw(method: string, pathname: string, secretKey: string, body?: unknown) {
   let r: Response;
   try {
-    r = await fetch(`${scwApi()}${pathname}`, { method, headers: { "x-auth-token": secretKey, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+    r = await haal(`${scwApi()}${pathname}`, { method, headers: { "x-auth-token": secretKey, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   } catch (e) {
     throw new Error(`Scaleway is niet bereikbaar (${(e as Error).message})`);
   }
@@ -442,7 +443,7 @@ export async function dienstBereikbaar(url: string): Promise<boolean> {
   if (hit && Date.now() - hit.at < (hit.ok ? BEREIK_OK_MS : BEREIK_NEE_MS)) return hit.ok;
   let ok = false;
   try {
-    const r = await fetch(`${url}/v1/info`, { signal: AbortSignal.timeout(BEREIK_TIMEOUT_MS), headers: { accept: "application/json" } });
+    const r = await haal(`${url}/v1/info`, { signal: AbortSignal.timeout(BEREIK_TIMEOUT_MS), headers: { accept: "application/json" } });
     const j = await json(r);
     ok = r.ok && !!j && typeof j === "object" && !Array.isArray(j) && !(j as { error?: unknown }).error;
   } catch { ok = false; }
@@ -478,7 +479,7 @@ export async function aanbieders(): Promise<Aanbieder[]> {
   if (aanbiedersCache && aanbiedersCache.from === from && Date.now() - aanbiedersCache.at < 3600_000) list = aanbiedersCache.list;
   else {
     try {
-      const r = await fetch(from, { signal: AbortSignal.timeout(10_000) });
+      const r = await haal(from, { signal: AbortSignal.timeout(10_000) });
       if (r.ok) list = ((await r.json()) as Aanbieder[]).filter((a) => a && a.naam && a.url);
     } catch { /* geen internet: de meegeleverde lijst */ }
     if (!list.length) {
@@ -512,7 +513,7 @@ export async function dienstBrand(base: string) {
   let logo: string | null = null;
   if (brand.logoUrl) {
     try {
-      const r = await fetch(`${base}/v1/brand/logo`, { signal: AbortSignal.timeout(10_000) });
+      const r = await haal(`${base}/v1/brand/logo`, { signal: AbortSignal.timeout(10_000) });
       const type = r.headers.get("content-type") ?? "";
       const buf = Buffer.from(await r.arrayBuffer());
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;

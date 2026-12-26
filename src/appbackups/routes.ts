@@ -24,11 +24,11 @@ import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
+import { bewaarDagen, eersteGrens, verlopen } from "../prullenbak.js";
 import { fsyncFile, reserveSpace } from "../work.js";
 
 export const APPBACKUPS_FEATURE = "appbackups-v1";
 FEATURES.push(APPBACKUPS_FEATURE); // hier en niet in de lijst zelf: daar botst elke nieuwe regel met die van een ander
-export const BEWAAR_DAGEN = 30;
 /** Hoe groot een deel is; het laatste is kleiner. De app gebruikt dezelfde maat (Bewaarplek.DEEL). */
 export const DEEL = 4 * 1024 ** 2;
 const MAX_BYTES = 20 * 1024 ** 3, MAX_ITEMS = 50_000, PER_KEER = 1000, DAG = 864e5;
@@ -63,10 +63,11 @@ function wis(ids: string[]) {
   removeUnreferencedFiles(weg);
 }
 
-/** Wat de app 30 dagen geleden opruimde, en wat een week geleden halverwege bleef steken. */
+/** Wat de app 30 dagen of langer (src/prullenbak.ts) geleden opruimde, en wat een week geleden halverwege bleef steken. */
 export function purgeAppbackups(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
-  wis(db.prepare("SELECT id FROM appbackups WHERE deleted_at < ? OR (klaar = 0 AND updated < ?)").pluck().all(now - BEWAAR_DAGEN * DAG, now - 7 * DAG) as string[]);
+  const weg = verlopen(db.prepare("SELECT id, user_id, deleted_at FROM appbackups WHERE deleted_at < ?").all(eersteGrens(now)) as { id: string; user_id: number; deleted_at: number }[], now);
+  wis([...new Set([...weg.map((r) => r.id), ...db.prepare("SELECT id FROM appbackups WHERE klaar = 0 AND updated < ?").pluck().all(now - 7 * DAG) as string[]])]);
 }
 
 export function appbackupRoutes(app: FastifyInstance) {
@@ -85,7 +86,7 @@ export function appbackupRoutes(app: FastifyInstance) {
 
   /** Per telefoon: hoeveel, hoe groot, wanneer er voor het laatst iets bij kwam, en hoeveel daarvan leesbaar is. */
   app.get("/api/appbackups", async (req) => ({
-    bewaarDagen: BEWAAR_DAGEN,
+    bewaarDagen: bewaarDagen(uid(req)),
     telefoons: db.prepare(`SELECT substr(pad, 1, instr(pad, '/') - 1) AS naam, SUM(deleted_at IS NULL) AS aantal, COALESCE(SUM(CASE WHEN deleted_at IS NULL THEN grootte END), 0) AS bytes,
       COALESCE(SUM(deleted_at IS NULL AND NOT dicht), 0) AS leesbaar, SUM(deleted_at IS NOT NULL) AS weg, COALESCE(SUM(CASE WHEN deleted_at IS NOT NULL THEN grootte END), 0) AS wegBytes, MAX(created) AS laatste
       FROM appbackups WHERE user_id = ? AND klaar = 1 GROUP BY 1 ORDER BY laatste DESC`).all(uid(req)),
@@ -107,7 +108,7 @@ export function appbackupRoutes(app: FastifyInstance) {
       m.aantal++; m.bytes += r.grootte; mappen.set(m.naam, m);
     }
     bestanden.sort((a, b) => (req.query.weg ? b.weg! - a.weg! : b.gewijzigd - a.gewijzigd));
-    return { mappen: [...mappen.values()].sort((a, b) => a.naam.localeCompare(b.naam, "nl")), bestanden: bestanden.slice(0, 500), totaal: bestanden.length };
+    return { mappen: [...mappen.values()].sort((a, b) => a.naam.localeCompare(b.naam, "nl")), bestanden: bestanden.slice(0, 500), totaal: bestanden.length, bewaarDagen: bewaarDagen(uid(req)) };
   });
 
   /** Een nieuw bestand aankondigen, of een bestaand een andere naam geven. Hetzelfde nog eens sturen mag altijd. */

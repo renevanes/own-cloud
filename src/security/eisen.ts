@@ -7,7 +7,8 @@
  */
 import type { FastifyInstance } from "fastify";
 import { passwordHashOf, requireAuth } from "../auth.js";
-import { geldt, registreerInstelling } from "../beleid/index.js";
+import { geldt } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { regels } from "../inlogregels.js";

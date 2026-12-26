@@ -1,5 +1,6 @@
 /** Meldingen die bij de klok horen: afspraken, het overzicht van je dag, foto's van toen, je opslag en wat er stil bleef. */
 import { db } from "../db.js";
+import { meldingenGrens } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { calendarAccessSql, takenAccessSql } from "../sharing.js";
@@ -109,7 +110,8 @@ function naStilte(now: number) {
 
 export function ruimOp(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
-  db.prepare("DELETE FROM meldingen WHERE gemaakt < ?").run(now - KEEP_MS);
+  for (const id of db.prepare("SELECT DISTINCT user_id FROM meldingen WHERE gemaakt < ?").pluck().all(now - KEEP_MS) as number[])
+    db.prepare("DELETE FROM meldingen WHERE user_id = ? AND gemaakt < ?").run(id, meldingenGrens(id, now));
   for (const id of db.prepare("SELECT user_id FROM meldingen GROUP BY user_id HAVING COUNT(*) > ?").pluck().all(MAX_ROWS) as number[])
     db.prepare("DELETE FROM meldingen WHERE user_id = ? AND id NOT IN (SELECT id FROM meldingen WHERE user_id = ? ORDER BY id DESC LIMIT ?)").run(id, id, MAX_ROWS);
 }

@@ -8,13 +8,15 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { persoon } from "../auth.js";
+import { logboekDagen } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { delingVan } from "../groepen/delen.js";
 import { findLogin, getUser } from "../users.js";
 import { rollenDicht } from "./index.js";
 
-export const BEWAAR_MS = 365 * 864e5, MAX_REGELS = 10_000;
+/** Hoe lang het blijft kiest de eigenaar (src/bewaren.ts); per jaar hooguit zoveel regels. */
+export const MAX_REGELS = 10_000;
 export type Groep = "mensen" | "delen" | "inloggen" | "weg";
 interface Wat { soort: string; over?: number | null; detail?: string }
 /** `voor` = wat er staat voordat de handeling gebeurt; na verwijderen is dat niet meer op te zoeken. */
@@ -81,7 +83,8 @@ export function schrijf(wie: number | string, w: Wat, nu = Date.now()) {
   if (runtime.enabled && !runtime.isLeader() || rollenDicht()) return;
   db.prepare("INSERT INTO cloud_log (id, at, wie, soort, over, detail, van_buiten) VALUES (?,?,?,?,?,?,?)")
     .run(crypto.randomUUID(), nu, typeof wie === "number" ? wie : 0, w.soort, w.over ?? null, String(w.detail ?? "").slice(0, 200), typeof wie === "string" ? wie.slice(0, 80) : "");
-  db.prepare("DELETE FROM cloud_log WHERE at < ? OR id IN (SELECT id FROM cloud_log ORDER BY at DESC, id LIMIT -1 OFFSET ?)").run(nu - BEWAAR_MS, MAX_REGELS);
+  const dagen = logboekDagen();
+  db.prepare("DELETE FROM cloud_log WHERE at < ? OR id IN (SELECT id FROM cloud_log ORDER BY at DESC, id LIMIT -1 OFFSET ?)").run(nu - dagen * 864e5, MAX_REGELS * Math.ceil(dagen / 365));
 }
 
 /** Vóór de routes aanroepen. Het logboek houdt een handeling nooit tegen: gaat het schrijven mis, dan gaat de rest gewoon door. */

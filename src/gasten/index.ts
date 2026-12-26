@@ -8,7 +8,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
-import { geldt, registreerInstelling } from "../beleid/index.js";
+import { geldt } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
 import { runtime } from "../cluster/runtime.js";
 import { config } from "../config.js";
 import { db } from "../db.js";

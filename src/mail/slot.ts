@@ -1,4 +1,5 @@
 import { db, getSetting, setSetting } from "../db.js";
+import { mailGrens } from "../bewaren.js";
 import { mailSettings } from "./send.js";
 
 /**
@@ -9,6 +10,7 @@ import { mailSettings } from "./send.js";
  * zijn wachtwoord. Oudere servers kennen deze instellingen niet en negeren ze.
  */
 const HOUR = 3600_000;
+/** Het hoogste wat kan. De eigenaar kan het bij Regels lager zetten (src/bewaren.ts), nooit hoger. */
 export const OUT_PER_HOUR = 100;
 export const OUT_PER_DAY = 300;
 
@@ -35,8 +37,9 @@ export function countMailOut(userId: number, recipients: number, now = Date.now(
     const recent = Object.fromEntries(Object.entries(saved).filter(([h]) => Number(h) > hour - 24));
     const day = Object.values(recent).reduce((a, n) => a + n, 0);
     const refuse = (when: string) => { throw Object.assign(new Error(`Je hebt het maximale aantal ontvangers buiten je cloud bereikt. Probeer het ${when} opnieuw.`), { statusCode: 429, responseCode: 451 }); };
-    if (day + recipients > OUT_PER_DAY) refuse("morgen");
-    if ((recent[hour] ?? 0) + recipients > OUT_PER_HOUR) refuse("over een uur");
+    const { uur, dag } = mailGrens();
+    if (day + recipients > dag) refuse("morgen");
+    if ((recent[hour] ?? 0) + recipients > uur) refuse("over een uur");
     recent[hour] = (recent[hour] ?? 0) + recipients;
     setSetting(key, JSON.stringify(recent));
   })();

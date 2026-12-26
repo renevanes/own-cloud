@@ -1,0 +1,30 @@
+/**
+ * Bewaartijden en grenzen die je zelf kiest, naast de prullenbak (prullenbak.ts). Ze staan bij Regels. Zolang niemand iets kiest blijft
+ * alles zoals het was. Bewaren kan alleen langer dan de standaard, de grenzen op mail kunnen alleen strenger.
+ */
+import { cloudGeldt, geldt } from "./beleid/index.js";
+import { registreerInstelling } from "./beleid/lijst.js";
+
+const langst = (a: number, b: number) => Math.max(a, b), kortst = (a: number, b: number) => Math.min(a, b), DAG = 864e5;
+
+registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies van een bestand blijven", uitleg: "Zo haal je terug wat er eerst in een bestand stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
+  soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
+registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand", uitleg: "Meer dan dit, dan gaat de oudste weg.",
+  soort: "getal", vak: "bewaren", standaard: 50, strengst: langst, keuzes: [[50, "50 versies"], [100, "100 versies"], [200, "200 versies"]] });
+registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de lijst blijven", uitleg: "Daarna verdwijnen ze vanzelf. Alleen de melding, niet waar hij over gaat.",
+  soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
+registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
+  soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
+registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
+  soort: "getal", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
+registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
+  soort: "getal", vak: "server", standaard: 100, alleenCloud: true, keuzes: [[10, "10 ontvangers"], [25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"]] });
+registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
+  soort: "getal", vak: "server", standaard: 300, alleenCloud: true, keuzes: [[25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"], [200, "200 ontvangers"], [300, "300 ontvangers"]] });
+
+export const versieDagen = (userId: number) => geldt("oude-versies", userId).waarde as number;
+export const versieAantal = (userId: number) => geldt("oude-versies-aantal", userId).waarde as number;
+export const meldingenGrens = (userId: number, nu: number) => nu - (geldt("meldingen-bewaren", userId).waarde as number) * DAG;
+export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
+export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
+export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });
