@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.181",
+    "date": "2026-12-26",
+    "changes": [
+      "Op \"Op deze telefoon\", in Gmail op je telefoon en in Agenda lopen lange namen, adressen en plaatsen niet meer buiten beeld"
+    ]
+  },
+  {
     "version": "1.180",
     "date": "2026-12-26",
     "changes": [

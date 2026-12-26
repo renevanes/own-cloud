@@ -67,6 +67,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `src/migrations.ts` groeit niet meer.
 - **`web/app.js`, `src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
+  scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`
   uit `test/helpers/cluster.ts` of poort 0, nooit een vaste poort. Duurt een bestand langer dan 30 seconden, zet het dan in `LANG`
   (`scripts/testen.mjs`). In de browser draaien er drie tegelijk met elk een eigen server: gebruik `ADRES` uit `test/browser/adres.ts`.
