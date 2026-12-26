@@ -17,7 +17,7 @@ function veld(esc, i, w) {
 const lees = (el) => (el.type === "number" ? Number(el.value) : JSON.parse(el.value));
 
 /** Waar er veel van zijn, staan ze samen onder één kopje. */
-const VAKKEN = [["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"]];
+const VAKKEN = [["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"], ["elders", "Onderdelen"]];
 
 /** Alle regels van één laag ("cloud" of "groep") in `plek`, met per regel een uitklapblok om hem te wijzigen. */
 export function regelLijst(plek, { api, esc }, pad, laag, gegevens) {
@@ -30,9 +30,9 @@ export function regelLijst(plek, { api, esc }, pad, laag, gegevens) {
         <label>Regel<select name="stand"><option value="vrij">Geen regel</option><option value="voor" ${nu?.stand === "voor" ? "selected" : ""}>Vooraf ingevuld, afwijken mag</option><option value="verplicht" ${nu?.stand === "verplicht" ? "selected" : ""}>Verplicht voor iedereen</option></select></label>
         <label data-waarde>Wat geldt er?${veld(esc, i, nu?.waarde ?? basis)}</label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`}</details>`;
     };
-    plek.innerHTML = d.instellingen.filter((i) => !i.vak).map(rij).join("") + VAKKEN.map(([vak, titel]) => {
-      const l = d.instellingen.filter((i) => i.vak === vak);
-      return l.length ? `<details class="fold vak" ${l.some((i) => i.id === open) ? "open" : ""}><summary>${esc(titel)}</summary>${l.map(rij).join("")}</details>` : "";
+    plek.innerHTML = d.instellingen.filter((i) => !i.vak && !i.elders).map(rij).join("") + VAKKEN.map(([vak, titel]) => {
+      const l = d.instellingen.filter((i) => (i.elders ? "elders" : i.vak) === vak);
+      return l.length ? `<details class="fold regel-vak" ${l.some((i) => i.id === open) ? "open" : ""}><summary>${esc(titel)}</summary>${l.map(rij).join("")}</details>` : "";
     }).join("");
     for (const form of plek.querySelectorAll("form")) {
       const f = form.elements, id = form.closest("[data-id]").dataset.id, pas = () => { form.querySelector("[data-waarde]").hidden = f.stand.value === "vrij"; };
