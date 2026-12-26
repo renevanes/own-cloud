@@ -67,6 +67,8 @@ export interface ClusterInfo {
   lastDrill: { ts: number; ok: boolean; message: string } | null;
   recovery?: { pendingBlobs: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
+  /** Koos de eigenaar in het profiel bewust voor één back-up? */
+  eenBackup?: boolean;
   dataReady: number;
   witnessReady: number;
   wantData: number;
@@ -319,9 +321,10 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   }
   const countries = new Set(cluster.stores.map((s) => s.country).filter(Boolean));
   const hasBackup = cluster.stores.some((s) => s.purpose === "backup");
+  const bewust = !!cluster.eenBackup && cluster.stores.length === 1;
   const spreadOk = cluster.stores.length >= 2 && countries.size >= 2 && hasBackup;
-  checks.push({ id: "backup.spread", group: "Back-up", title: "Back-ups verspreid", status: spreadOk ? "ok" : "warn",
-    detail: spreadOk ? `${cluster.stores.length} opslagplaatsen in ${countries.size} landen, waarvan ${cluster.stores.filter((s) => s.purpose === "backup").length} onveranderbare back-up` : "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups" });
+  checks.push({ id: "backup.spread", group: "Back-up", title: "Back-ups verspreid", status: spreadOk || bewust ? "ok" : "warn",
+    detail: spreadOk ? `${cluster.stores.length} opslagplaatsen in ${countries.size} landen, waarvan ${cluster.stores.filter((s) => s.purpose === "backup").length} onveranderbare back-up` : bewust ? "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server." : "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups" });
   const drillAge = cluster.lastDrill ? (Date.now() - cluster.lastDrill.ts) / 864e5 : null;
   if (cluster.recovery) {
     const r = cluster.recovery, age = r.oldestPendingAt ? Date.now() - r.oldestPendingAt : 0;
