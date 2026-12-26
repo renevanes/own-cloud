@@ -13,6 +13,7 @@ test.beforeEach(async ({ request, page }) => {
   await request.post("/api/events", { headers: auth, data: { title: "Tandarts", start: morgen(12), end: morgen(13), location: "Utrecht" } });
   await request.post("/api/contacts", { headers: auth, data: { name: "Anna", email: "anna@outside.test" } });
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
+  await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]); // de offline-werker volgt hier anders de taal van deze computer (taal.spec.ts)
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   // De app zet alles klaar; het laatste is de tekst van je berichten.
   await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true; return false; }), { timeout: 15_000 }).toBe(true);

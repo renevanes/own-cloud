@@ -299,7 +299,7 @@ function bewaar(w, url, c, poging = null) {
       if (!nu) return fout("De stopwatch loopt niet", 409);
       // Startte hij ook hier, dan hoeft je cloud er niets van te weten; alleen de uren gaan erheen.
       const alleenHier = laatst?.op === "start" && laatst.basis.begin === null;
-      if (alleenHier) await table("queue", "delete", laatst.id); else await table("queue", "put", nieuw({ item: "klok", basis: { begin: laatst?.op === "start" ? laatst.body.begin : nu.begin } }));
+      if (alleenHier) await table("queue", "delete", laatst.id); else await table("queue", "put", nieuw({ item: "klok", body: { tekst: nu.tekst }, basis: { begin: laatst?.op === "start" ? laatst.body.begin : nu.begin } }));
       if (w.body.weg) return json({ uren: null }, 202);
       const stap = oud.keuzes?.afronden || 1, precies = Math.max(1, Math.round((Date.now() - nu.begin) / 60_000)), d = new Date(nu.begin), op = nuNummer();
       const r = nieuw({ soort: "uren", op: "maak", item: `wacht-${op}`, created: op, url: PADEN.uren, naKlok: !alleenHier, velden: { klant: nu.klant, project: nu.project, tekst: nu.tekst, declarabel: !!nu.klant, dag: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, minuten: Math.min(1440, Math.ceil(precies / stap) * stap) } });
