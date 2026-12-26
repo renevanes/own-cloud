@@ -31,14 +31,14 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["project_team", "'werk'", EIGENAAR], ["uren_samen", "'werk'", EIGENAAR, "user_id FROM klant_projecten WHERE id = {rij}.project_id"], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["inkoop_websites", "'werk'", EIGENAAR], ["inkoop_overzet", "'werk'", EIGENAAR], ["boekhoud_over", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR], ["offertes", "'werk'", EIGENAAR], ["factuur_herhalen", "'werk'", EIGENAAR], ["klant_afspraken", "'werk'", EIGENAAR], ["urenbriefjes", "'werk'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
-  ["persoonlijk", "'persoonlijk'", EIGENAAR],
+  ["persoonlijk", "'persoonlijk'", EIGENAAR], ["omgevingen", "'omgevingen'", EIGENAAR], ["omgeving_plek", "'omgevingen'", EIGENAAR],
   ["vragenlijsten", "'vragenlijsten'", EIGENAAR, "user_id FROM vragenlijst_wie WHERE lijst_id = {rij}.id"], ["vragenlijst_wie", "'vragenlijsten'", EIGENAAR], ["vragenlijst_antwoorden", "'vragenlijsten'", "user_id FROM vragenlijsten WHERE id = {rij}.lijst_id"],
   ...["boodschappen", "boodschap_eerder", "recepten", "weekmenu", "klusjes", "klus_gedaan", "zakgeld", "zakgeld_vast", "prikbord", "gezin_gegevens"].map((t): [string, string, string] => [t, "'thuis'", EIGENAAR]), // van de groep
   ["kind_vragen", "'thuis'", EIGENAAR, "groep_id FROM groep_leden WHERE user_id = {rij}.user_id"], ["kinderen", "'thuis'", EIGENAAR], ["kind_onderdelen", "'thuis'", EIGENAAR],
   ["groep_leden", "'thuis'", "{rij}.groep_id"],
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["ereader", "spotify", "later-lezen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "vragenlijsten", "thuis", "werk"] as const;
+const ONDERDELEN = ["ereader", "spotify", "later-lezen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "vragenlijsten", "thuis", "werk", "omgevingen"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 

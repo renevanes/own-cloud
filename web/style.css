@@ -509,11 +509,6 @@ input[type=search]:focus { background-color: var(--panel); }
 .werk-team { list-style: none; margin: 0 0 8px; padding: 0; }
 .werk-team li { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .werk-team .check { flex: 1; margin: 0; } .werk-team small { display: block; color: var(--muted); } .werk-team input[data-tarief] { width: 110px; }
-.werkprive { display: flex; gap: 6px; margin: 0 0 12px; }
-.werkprive[hidden] { display: none; }
-.werkprive button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--muted); font-size: 14px; }
-.werkprive [aria-pressed=true] { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
-.werkprive-lijst { display: grid; gap: 4px; margin: 0 0 16px; }
 .postvak-balk { display: flex; gap: 6px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
 .postvak-balk > button[data-postvak] { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 200px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--muted); font-size: 13px; }
 .postvak-balk > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
