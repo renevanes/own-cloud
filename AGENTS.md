@@ -101,6 +101,8 @@ en `kern/OVERSTAPPEN.md`.
 - **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
   routes en exact dezelfde JSON, want beide gebruiken `web-console/console.js`. Gedeelde formaten staan in de
   golden-tests (`scripts/golden.ts` ↔ `FormatsGoldenTest.java`).
+- **Zwaar werk** (veel geheugen, processor of schijf, of een hulpprogramma) loopt altijd via `src/druk.ts` en `src/hulp.ts`, zodat het de cloud niet kan laten
+  omvallen (CLUSTER.md, "Storingen").
 - **Meldingen** lopen altijd via `src/meldingen`: meld een nieuwe soort aan met `registreerSoort({ id: "onderdeel.wat", … })`
   (`soorten.ts`) en roep daarna `meld(userId, "onderdeel.wat", { titel, tekst, link, sleutel })` aan. Instelscherm, lijst,
   telefoon, computer, stille uren en pauze werken dan vanzelf. Stuur zelf geen push en geen mail om iets te melden.
