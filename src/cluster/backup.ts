@@ -11,6 +11,7 @@ import { applyEntries, lastSeqTerm, type Entry } from "./changelog.js";
 import { migrateUserSchema } from "../userSchema.js";
 import { migrateFeatures } from "../migrations.js";
 import type { ObjectStore } from "./stores.js";
+import { SchijfVol, eisRuimte } from "../schijfruimte.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -43,6 +44,9 @@ export async function uploadSegment(stores: ObjectStore[], dbKey: Buffer, entrie
  */
 export async function makeSnapshot(db: Database.Database, dbKey: Buffer, tmpDir = os.tmpdir()) {
   const base = path.join(tmpDir, `snap-${crypto.randomBytes(4).toString("hex")}`);
+  try { return await snapshotIn(base, db, dbKey); } catch (e) { for (const s of [".sqlite", ".sqlite-journal", ".enc"]) fs.rmSync(base + s, { force: true }); throw e; }
+}
+async function snapshotIn(base: string, db: Database.Database, dbKey: Buffer) {
   await db.backup(base + ".sqlite");
   const copy = new Database(base + ".sqlite", { readonly: true });
   const { seq, term } = lastSeqTerm(copy);
@@ -134,6 +138,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
   const load = async (seg: SegmentRef) => {
     let l = loaded.get(seg.key);
     if (!l) {
+      eisRuimte(map);
       const entries = await readSegment(store, dbKey, seg);
       l = { kort: entries.map(({ seq, term, ts }) => ({ seq, term, ts })), file: path.join(map, `${loaded.size}-${crypto.randomBytes(4).toString("hex")}`) };
       await fs.promises.writeFile(l.file, JSON.stringify(entries));
@@ -188,7 +193,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
     if (!snapStream) continue;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dest + suffix, { force: true });
-    await pipeline(snapStream, new DecryptStream(dbKey), zlib.createGunzip(), fs.createWriteStream(dest));
+    await pipeline(snapStream, new DecryptStream(dbKey), zlib.createGunzip(), metRuimte(map), fs.createWriteStream(dest));
 
     const db = new Database(dest);
     try {
@@ -211,6 +216,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
           const rij: Entry[] = [];
           for (let e = wacht.get(seq + 1); e; e = wacht.get(e.seq + 1)) { rij.push(e); wacht.delete(e.seq); }
           if (!rij.length) continue;
+          eisRuimte(map);
           const r = applyEntries(db, seq, term, rij);
           if (r < 0) throw new Error("Herstel: wijzigingen sluiten niet aan op snapshot");
           seq = r; term = rij.at(-1)!.term;
@@ -226,12 +232,22 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
     } finally {
       db.close();
     }
-    } catch (e) { errors.push(`${snap.key}: ${(e as Error).message}`); }
+    } catch (e) {
+      if (isVol(e)) throw e; // een oudere back-up past ook niet
+      errors.push(`${snap.key}: ${(e as Error).message}`);
+    }
   }
   if (errors.length) throw new Error(errors.slice(0, 3).join("; "));
   return null;
   } finally { fs.rmSync(map, { recursive: true, force: true }); }
 }
+
+const isVol = (e: unknown) => /^(ENOSPC|SQLITE_FULL)/.test((e as { code?: string }).code ?? "");
+/** Stopt ruim voordat de schijf echt vol is: anders valt ook om wat er verder op de server draait. */
+const metRuimte = (map: string) => {
+  let n = 0;
+  return async function* (bron: AsyncIterable<Buffer>) { for await (const c of bron) { if ((n += c.length) >= 32 * 1024 ** 2) { n = 0; eisRuimte(map); } yield c; } };
+};
 
 /** Probeert opslagplaatsen op volgorde (meest recente eerst) tot herstel lukt. */
 export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest: string, opts: { until?: number } = {}) {
@@ -239,6 +255,7 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
   const tmp = fs.mkdtempSync(path.join(path.dirname(path.resolve(dest)), "restore-"));
   let best: (RestoreResult & { store: string; file: string }) | null = null;
   const errors: string[] = [];
+  let vol = false;
   try {
     // Eerst alleen de lijsten: de opslag die het verst kan komen gaat voor. Kan een andere niet verder komen dan wat we dan hebben, dan slaan we die over.
     const grens = await Promise.all(stores.map(async (store) => {
@@ -254,10 +271,15 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
       try {
         const r = await restoreFromStore(store, dbKey, file, opts);
         if (r && (!best || r.term > best.term || (r.term === best.term && (r.seq > best.seq || (r.seq === best.seq && (r.lastTs ?? 0) > (best.lastTs ?? 0)))))) best = { ...r, store: store.name, file };
-      } catch (e) { errors.push(`${store.name}: ${(e as Error).message}`); }
+      } catch (e) {
+        errors.push(`${store.name}: ${(e as Error).message}`);
+        vol ||= isVol(e);
+        for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(file + suffix, { force: true }); // de volgende heeft de ruimte nodig
+      }
     }
     if (errors.length) console.warn("Herstel: " + errors.join("; "));
     // "Er is geen back-up" mag alleen als elke opslag dat zelf zei. Anders begint een nieuwe server leeg terwijl alles er nog staat.
+    if (!best && vol) throw new SchijfVol();
     if (!best && errors.length) throw new Error(`Een back-up is nu niet te lezen. ${errors.join("; ")}`);
     if (!best) return null;
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dest + suffix, { force: true });
