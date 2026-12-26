@@ -12,6 +12,8 @@ export interface PasOpties {
   domein: string; pasje(publiek: string): Promise<string | null>; log(s: string): void; lees?: boolean; wachtMs?: number; maxWachtMs?: number;
   zoekAdres?: (host: string) => Promise<string[]>; vraag?: (ip: string, host: string, pad: string, body?: unknown, pas?: string) => Promise<Antwoord>;
 }
+/** Dit doet je cloud zelf; hier vragen we het alleen. */
+const INGREEP = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf"];
 const PAD = "/api/onderhoud/github";
 
 /** Vraagt GitHub om een pasje; alleen in een taak met `id-token: write`. */
@@ -23,7 +25,7 @@ export async function haalPasje(aud: string, env = process.env): Promise<string 
 }
 
 export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: boolean; gezondheid?: string[] } | null> {
-  if (!["status", "bijwerken"].includes(actie) || !o.domein) return null;
+  if (!["status", "bijwerken", ...INGREEP].includes(actie) || !o.domein) return null;
   const host = `cloud.${o.domein}`, vraag = o.vraag ?? ((ip, h, pad, body, pas) => vraagServer(ip, h, pad, body, undefined, undefined, pas)), wacht = o.wachtMs ?? 10_000;
   /** Er kunnen adressen in de DNS staan waar je cloud niet meer draait: daar klopt het certificaat niet, dus het volgende. Elke vraag krijgt een nieuw pasje. */
   const stuur = async (wat: string): Promise<Antwoord | null> => {
@@ -47,6 +49,12 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
     const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
     o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
     return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag) } : {}) };
+  }
+  if (INGREEP.includes(actie)) {
+    const r = await stuur(actie);
+    if (r?.status !== 200) return null; // een oudere versie van je cloud kent dit nog niet
+    o.log(r.json.begonnen ? "✓ Je cloud is begonnen en doet de rest zelf. Kies later 'status'" : r.json.vraag ? "○ Je cloud vraagt het eerst: zeg ja in de app bij Onderhoud" : `○ Er is niets veranderd: ${r.json.niet}`);
+    return { draait: true };
   }
   o.log(`  Je cloud draait versie ${u.current}`);
   const r = await stuur("bijwerken");

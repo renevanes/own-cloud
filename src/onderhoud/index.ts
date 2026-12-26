@@ -1,9 +1,9 @@
 /**
  * Onderhoud: wat je cloud zelf doet en wat hij eerst vraagt (keuze.ts), en onderhoud vanuit GitHub zonder wachtwoord (githubpas.ts).
  *
- * Losser zetten vraagt het wachtwoord van de eigenaar, strenger zetten niet. Vanuit GitHub kan alleen wat in `VANUIT_GITHUB` staat: kijken hoe
- * de cloud ervoor staat, en bijwerken naar de nieuwste versie. Dat pasje is nergens anders geldig, dus mail, foto's, bestanden en
- * instellingen blijven dicht. Bijwerken houdt zich aan de keuze van de eigenaar.
+ * Losser zetten vraagt het wachtwoord van de eigenaar, strenger zetten niet. Vanuit GitHub kan alleen: kijken hoe de
+ * cloud ervoor staat, bijwerken, en vragen om een reserve te herstarten, te vervangen of een schone schijf te geven (ingreep.ts). Dat pasje is nergens anders geldig, dus mail, foto's, bestanden en
+ * instellingen blijven dicht. Alles houdt zich aan de keuze van de eigenaar.
  */
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
@@ -17,11 +17,12 @@ import { secondFactor } from "../security/account.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { OWNER_ID } from "../users.js";
 import { keurPasje, type Repo } from "./githubpas.js";
-import { ACTIES, NA, STANDEN, WIJZEN, antwoord, bewaar, gekozen, keuze, klaar, mag, nieuweKeuzes, stand, streng, vragen, type ActieId, type Stand, type Wijze } from "./keuze.js";
+import { VANUIT_GITHUB, opVerzoek } from "./ingreep.js";
+import { ACTIES, NA, STANDEN, WIJZEN, antwoord, bewaar, gekozen, keuze, klaar, mag, nieuweKeuzes, stand, streng, vragen, wachttijd, type ActieId, type Stand, type Wijze } from "./keuze.js";
 import { vraagBijwerken } from "./vraag.js";
 
 export const GITHUB_ROUTE = "/api/onderhoud/github";
-const GITHUB = "onderhoud_github", LAATST = "onderhoud_github_laatst", VANUIT_GITHUB = ["status", "bijwerken"] as const;
+const GITHUB = "onderhoud_github", LAATST = "onderhoud_github_laatst", KIJKEN = ["status", "bijwerken"] as const;
 const fout = (statusCode: number, tekst: string, erbij = {}) => Object.assign(new Error(tekst), { statusCode, ...erbij });
 const json = <T>(s: string | undefined): T | null => { try { return s ? JSON.parse(s) as T : null; } catch { return null; } };
 const repo = (svc: ClusterService) => json<Repo>(svc.getSetting(GITHUB));
@@ -31,7 +32,7 @@ function toon(svc: ClusterService) {
   return {
     cluster: true, stand: stand(svc), gekozen: !!gekozen(svc),
     acties: (Object.keys(ACTIES) as ActieId[]).map((id) => ({ id, ...keuze(svc, id) })),
-    vragen: vragen(svc).filter((v) => !v.antwoord).map((v) => ({ id: v.id, titel: v.titel, tekst: v.tekst, sinds: v.sinds, ...(keuze(svc, v.actie).na ? { vanzelf: v.sinds + keuze(svc, v.actie).na * 3600_000 } : {}) })),
+    vragen: vragen(svc).filter((v) => !v.antwoord).map((v) => ({ id: v.id, titel: v.titel, tekst: v.tekst, sinds: v.sinds, ...(wachttijd(svc, v) ? { vanzelf: v.sinds + wachttijd(svc, v) * 3600_000 } : {}) })),
     github: r && { repo: r.repo, laatst: json<{ at: number; actie: string }>(svc.getSetting(LAATST)) },
   };
 }
@@ -71,8 +72,8 @@ export function onderhoudRoutes(app: FastifyInstance) {
     return toon(svc);
   });
 
-  /** Geen sessie: alleen het pasje, en alleen voor deze twee handelingen. Zegt niet waarom iets geweigerd wordt; dat staat in het logboek van de server. */
-  app.post<{ Body: { actie: (typeof VANUIT_GITHUB)[number] } }>(GITHUB_ROUTE, { bodyLimit: 1024, schema: { body: object({ actie: { type: "string", enum: [...VANUIT_GITHUB] } }, ["actie"]) } }, async (req, reply) => {
+  /** Geen sessie: alleen het pasje, en alleen voor deze handelingen. Zegt niet waarom iets geweigerd wordt; dat staat in het logboek van de server. */
+  app.post<{ Body: { actie: (typeof KIJKEN)[number] | (typeof VANUIT_GITHUB)[number] } }>(GITHUB_ROUTE, { bodyLimit: 1024, schema: { body: object({ actie: { type: "string", enum: [...KIJKEN, ...VANUIT_GITHUB] } }, ["actie"]) } }, async (req, reply) => {
     checkRateLimit(`githubpas:${req.ip}`, 200);
     const svc = clusterService(), mee = svc?.db ? repo(svc) : null;
     const waarom = !svc || !mee || !svc.cfg.domain ? "staat uit" : await keurPasje(req.headers["x-eigen-pasje"], { mag: mee, domein: svc.cfg.domain });
@@ -82,6 +83,10 @@ export function onderhoudRoutes(app: FastifyInstance) {
     if (actie === "bijwerken") {
       s.event("onderhoud", "Vanuit GitHub is gevraagd om bij te werken");
       return { ok: true, ...(await startNu(s, (versie) => mag(s, "bijwerken", vraagBijwerken(versie)))) };
+    }
+    if (actie !== "status") {
+      s.event("onderhoud", `Vanuit GitHub is gevraagd om onderhoud: ${actie}`);
+      return { ok: true, ...(await opVerzoek(s, actie)) };
     }
     // Deze vaste schermen van de eigenaar, en niets anders.
     const b = openBinnen(OWNER_ID), lees = async (url: string) => { const r = await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${b.token}` } }); return r.statusCode === 200 ? r.json() : null; };
