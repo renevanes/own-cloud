@@ -2,5 +2,7 @@
   "Ongeldige herstelopdracht": "Invalid repair request",
   "Er is geen opslag waar het verslag in kan; er is niets veranderd": "There is no storage for the report; nothing was changed",
   "── verslag {0}": "── report {0}",
-  "[ -f \"$DATA/Caddyfile\" ] && sed -i 's|^\\treverse_proxy 127\\.0\\.0\\.1:3000$|\\treverse_proxy https://{0} {\\n\\t\\ttransport http {\\n\\t\\t\\ttls_server_name {1}\\n\\t\\t}\\n\\t}|' \"$DATA/Caddyfile\" && stap \"bezoekers gaan zolang naar de andere server\"": "[ -f \"$DATA/Caddyfile\" ] && sed -i 's|^\\treverse_proxy 127\\.0\\.0\\.1:3000$|\\treverse_proxy https://{0} {\\n\\t\\ttransport http {\\n\\t\\t\\ttls_server_name {1}\\n\\t\\t}\\n\\t}|' \"$DATA/Caddyfile\" && stap \"bezoekers gaan zolang naar de andere server\""
+  "geen opslag": "no storage",
+  "klopt niet": "does not match",
+  "schrijven {0}{1}, teruglezen {2}": "write {0}{1}, read back {2}"
 }

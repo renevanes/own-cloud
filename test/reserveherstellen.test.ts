@@ -21,7 +21,7 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
   fs.writeFileSync(compose, oud);
   fs.writeFileSync(path.join(root, "data/Caddyfile"), caddyfile({ domain: "voorbeeld.nl", dns: [] } as never)!);
   const nep = (naam: string, inhoud: string) => fs.writeFileSync(path.join(bin, naam), `#!/bin/bash\n${inhoud}\n`, { mode: 0o755 });
-  nep("docker", `echo "docker $*" >> "${log}"; exit 0`); nep("sleep", "exit 0");
+  nep("docker", `echo "docker $*" >> "${log}"; exit 0`); for (const n of ["sleep", "apt-get", "journalctl", "systemctl"]) nep(n, "exit 0");
   nep("curl", `echo "curl $*" >> "${log}"; while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "${root}/verslag-$(grep -c -- -T "${log}")"; shift; done; exit 0`);
   const draai = (app: string) => {
     fs.writeFileSync(path.join(root, "s.sh"), herstelScript({ app, caddy: CADDY, versie: "1.173", verslagen: ["https://o/1?a=1&b=2", "https://o/2"], door: { ip: "192.0.2.7", host: "cloud.voorbeeld.nl" } }));
@@ -35,7 +35,7 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
   assert.match(fs.readFileSync(compose, "utf8"), new RegExp(`${APP}  # eigen-app[^]*${CADDY}  # eigen-caddy`));
   assert.deepEqual(fs.readdirSync(path.join(root, "data")).sort(), ["Caddyfile", "eigen-cloud.sqlite", "mail", "orphans", "restore-van-mij"], "niets van de gebruiker weg");
   assert.ok(fs.existsSync(path.join(root, "data/orphans/1/eigen-cloud.sqlite")));
-  assert.match(fs.readFileSync(path.join(root, "data/Caddyfile"), "utf8"), /\n\treverse_proxy https:\/\/192\.0\.2\.7 \{\n\t\ttransport http \{\n\t\t\ttls_server_name cloud\.voorbeeld\.nl\n\t\t\}\n\t\}\n\}\n$/);
+  assert.match(fs.readFileSync(path.join(root, "data/Caddyfile"), "utf8"), /\n\t@door not header X-Eigen-Door \*\n[^]*https:\/\/192\.0\.2\.7:443 \{\n\t\t\theader_up Host \{host\}\n[^]*tls_server_name cloud\.voorbeeld\.nl\n[^]*\n\thandle \{\n\t\treverse_proxy 127\.0\.0\.1:3000\n\t\}\n\}\n$/);
   assert.match(fs.readFileSync(log, "utf8"), /compose stop[^]*pull -q[^]*compose up -d/);
   assert.match(fs.readFileSync(path.join(root, "verslag-2"), "utf8"), /versie 1\.173 staat klaar[^]*je cloud antwoordt/);
 });

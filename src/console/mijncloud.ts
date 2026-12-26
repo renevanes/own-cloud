@@ -109,7 +109,8 @@ export function vraagServer(ip: string, host: string, pad: string, body?: unknow
   return new Promise((res, rej) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
     const r = https.request({ host: ip, servername: host, path: pad, method: data ? "POST" : "GET", timeout: 30_000,
-      headers: { host, "user-agent": "Mijn cloud (GitHub)", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
+      headers: { host, "user-agent": "Mijn cloud (GitHub)", "x-eigen-door": "1", // deze server zelf: niet doorsturen naar de andere (cloudinit.ts, opvang)
+        ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
       const delen: Buffer[] = [];
       a.on("data", (d: Buffer) => delen.push(d));
       a.on("end", () => { let json: any = null; try { json = JSON.parse(Buffer.concat(delen).toString("utf8")); } catch { /* geen json */ } res({ status: a.statusCode ?? 0, json }); });
