@@ -11,7 +11,6 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { publicHost } from "../security/appleProfile.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { blocked, deelSetup, fail, luisterDeel } from "./basis.js";
-import { volgOpNaam } from "./podcasts.js";
 import { alles, beginKoppelen, isWeg, koppelingVan, maakKoppeling, OPNIEUW, spotify, vergeet, type Koppeling } from "./spotifyapi.js";
 import { regel } from "./tekst.js";
 
@@ -197,11 +196,6 @@ export function spotifyRoutes(app: FastifyInstance) {
   app.post<{ Params: { soort: Soort } }>("/api/spotify/bieb/:soort/terug", { schema: { params: object({ soort: { enum: SOORTEN } }) } }, async (req) => {
     const me = uid(req), { soort } = req.params, uris = biebLijst(me, soort, true).filter((x) => /^spotify:\w+:[A-Za-z0-9]+$/.test(x.u)).reverse().map((x) => x.u); if (!uris.length) throw fail(400, "Er is niets om terug te zetten");
     return alleen(me, async () => { for (const deel of inDelen(uris, 40)) { await spotify(me, `/me/library?uris=${encodeURIComponent(deel.join(","))}`, "PUT"); db.transaction(() => { for (const u of deel) db.prepare("UPDATE spotify_bieb SET weg = NULL WHERE user_id = ? AND soort = ? AND uri = ?").run(me, soort, u); })(); } return { aantal: uris.length }; });
-  });
-  /** Een podcast die je in Spotify volgt ook in Podcasts volgen: op naam, want Spotify zegt niet waar de feed staat. */
-  app.post<{ Body: { uri: string } }>("/api/spotify/podcast", { schema: { body: object({ uri: string(300) }, ["uri"]) } }, async (req) => {
-    const me = uid(req), naam = db.prepare("SELECT naam FROM spotify_bieb WHERE user_id = ? AND soort = 'shows' AND uri = ?").pluck().get(me, req.body.uri) as string | undefined; if (!naam) throw fail(404, "Deze podcast staat niet in je backup");
-    if (!onderdeelAan("podcasts", me)) throw fail(400, "Zet eerst Podcasts aan bij Uitbreidingen"); return { naam, id: await volgOpNaam(me, naam) };
   });
   /** Alles in één bestand, ook wat al uit Spotify verdween. */
   app.get("/api/spotify/alles", async (req, reply) => {

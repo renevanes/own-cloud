@@ -151,7 +151,7 @@ async function read(request, event) {
     const file = await keptResponse(request, c); if (file) return file;
     if (allowed(path, c)) {
       const cached = await (await caches.open(PRIVATE + c.identity)).match(request);
-      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "podcasts") || await caches.has(PRIVATE + "ereader") || await caches.has(PRIVATE + "later-lezen")) ? KEEP_AGE : MAX_AGE)) {
+      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "ereader") || await caches.has(PRIVATE + "later-lezen")) ? KEEP_AGE : MAX_AGE)) {
         const headers = new Headers(cached.headers); headers.set("X-Eigen-Offline", "true"); return new Response(cached.body, { headers, status: cached.status });
       }
     }
@@ -246,7 +246,7 @@ async function syncQueue() {
   return syncing;
 }
 self.addEventListener("install", (event) => event.waitUntil(caches.open(PUBLIC).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
-self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-") && name !== PUBLIC) await caches.delete(name); await self.clients.claim(); })()));
+self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-") && name !== PUBLIC || name === PRIVATE + "podcasts" /* bestaat niet meer: de geluiden weg van dit toestel */) await caches.delete(name); await self.clients.claim(); })()));
 self.addEventListener("fetch", (event) => {
   const request = event.request, url = new URL(request.url); if (url.origin !== self.location.origin) return;
   if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
@@ -273,7 +273,7 @@ self.addEventListener("message", (event) => {
       else if (message.type === "push-aan") { await table("meta", "put", message.push, "push"); value = { ok: true }; }
       else if (message.type === "uitbreidingen") { await bewaarUitbreidingen(message.ids); value = { ok: true }; }
       else if (message.type === "keep-start") value = await keepStart(message.file);
-      // Een podcast op dit toestel bewaren: dan moet de app zelf ook zonder verbinding open kunnen.
+      // Een boek op dit toestel bewaren: dan moet de app zelf ook zonder verbinding open kunnen.
       else if (message.type === "keep-app") { await keepStart({ id: 0, grootte: 0 }); value = { ok: true }; }
       else if (message.type === "keep-done") { await keepDone(message.file, message.identity); value = { ok: true }; }
       else if (message.type === "keep-drop") { await drop(message.id); value = { ok: true }; }

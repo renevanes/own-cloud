@@ -522,31 +522,6 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
   await page.locator("#app").waitFor({ timeout: 40_000 });
 });
 
-voor(1);
-await step("Radiowekker: gaat op tijd in zijn eigen proces, valt terug op de wekkertoon, nog 10 minuten en stoppen", async () => {
-  const wekkers = (doe: string) => page.evaluate((d) => JSON.parse((window as any).EigenPhone.wekkers(d)), doe), alarmen = () => sh("dumpsys alarm"), gaat = () => notes().includes("radiowekker");
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); // zonder gaat hij ook, maar dan staat de knop Stoppen alleen in de app
-  // Een zender die er niet is: dan moet de wekkertoon het overnemen. Eén keer, op de eerstvolgende hele minuut die ver genoeg weg is.
-  const [u, m] = sh("date '+%H %M'").trim().split(" ").map(Number), sec = Number(sh("date +%S")), over = u * 60 + m + (sec > 35 ? 2 : 1);
-  const st = await wekkers(JSON.stringify({ lijst: [{ id: "w1", aan: true, uur: Math.floor(over / 60) % 24, minuut: over % 60, dagen: 0, zender: { naam: "Radio Nergens", url: "http://127.0.0.1:9/stroom" } }] }));
-  need(st.volgende > Date.now() - 5000 && st.volgende < Date.now() + 130_000, "verkeerd tijdstip: " + JSON.stringify(st)); need(alarmen().includes("nl.eigencloud.app.WEKKER_GAAT"), "de wekker staat niet bij Android");
-  await thuis(); await until("de wekker gaat", gaat, 150_000); console.log(`  ${Math.round((Date.now() - st.volgende) / 1000)} s na de gekozen tijd`);
-  need(sh("ps -A -o NAME").includes(`${PKG}:wekker`), "geen eigen proces"); await until("wekkertoon in plaats van de zender", () => notes().includes("De zender doet het niet"), 40_000); sh("cmd statusbar expand-notifications"); await sleep(1500); shot("radiowekker");
-  await tap(/^nog 10 minuten$/i); await until("stil", () => !gaat()); sh("cmd statusbar collapse"); open(); await sleep(1000);
-  const na = await wekkers(""); need(na.lijst[0].aan === false && !na.gaat, "één keer hoort daarna uit te staan: " + JSON.stringify(na)); need(Math.abs(na.volgende - Date.now() - 600_000) < 60_000, "niet over tien minuten: " + JSON.stringify(na));
-  await wekkers("proef:w1"); await until("proef", gaat); need((await wekkers("")).gaat, "de app ziet hem niet gaan"); await wekkers("stop"); await until("weer stil", () => !gaat()); need((await wekkers('{"lijst":[]}')).volgende === null, "er staat nog iets klaar");
-  // Lezen kan ook met de telefoon nog op slot: het bestand staat in de opslag die Android dan al kan openen.
-  need(sh(`run-as ${PKG} ls /data/user_de/0/${PKG}/files`).includes("wekker-lijst.json"), "de wekkers staan niet in de opslag van vóór het ontgrendelen");
-});
-
-voor(1);
-await step("Zwevende speler: over een andere app, pauzeren en weer weg", async () => {
-  sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW allow`); const zweeft = () => sh("dumpsys window windows").includes("eigencloud-speler");
-  need(await page.evaluate(() => (window as any).EigenPhone.zweef("aan")) === "aan", "gaat niet aan"); await page.evaluate(() => (window as any).EigenPhone.speler(JSON.stringify({ titel: "Proef", sub: "Zweef", speelt: true, plek: 0, duur: 60000 })));
-  await until("speler draait", () => notes().includes("Zweef")); need(!zweeft(), "hij hoort er niet te staan als de app open is"); await thuis(); await until("zwevend balkje", zweeft); shot("zwevend"); open(); await until("weer weg in de app", () => !zweeft());
-  await page.evaluate(() => { const p = (window as any).EigenPhone; p.zweef("uit"); p.speler("{}"); });
-});
-
 voor(3);
 await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
   const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");

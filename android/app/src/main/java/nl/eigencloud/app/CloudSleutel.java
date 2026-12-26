@@ -13,7 +13,7 @@ final class CloudSleutel {
 
     /** Hoort bij de telefoon zelf. Met een sterretje: alles wat zo begint. */
     private static final String[] TELEFOON = {"clouds.*", "cloud.voorkeuze.uit", "taal", "slot", "slot.na", "updates", "autoInstall", "update.*", "whatsnew.*",
-            "fouten", "fouten.*", "dienst.*", "invite.*", "ai.*", "bio.*", "agenda.*", "takeout.*", "speler.*"};
+            "fouten", "fouten.*", "dienst.*", "invite.*", "ai.*", "bio.*", "agenda.*", "takeout.*"};
     /** Begint als iets van de telefoon, maar gaat over één cloud. */
     private static final String PER_CLOUD = "agenda.skipFollowed";
 

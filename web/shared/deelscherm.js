@@ -2,13 +2,17 @@ import { icoon } from "./iconen.js";
 
 /**
  * Het geraamte van een uitbreiding met meer schermen: bovenaan de delen (of een knop terug), daaronder één vak, en bladeren in plaats van
- * lang scrollen. Gebruikt door Podcasts, Radio, Nieuws, E-reader en Spotify (web/uitbreidingen).
+ * lang scrollen. Gebruikt door E-reader, Later lezen en Spotify (web/uitbreidingen).
  */
 export const smal = () => matchMedia("(max-width: 900px)").matches;
 export const keus = (naam, label, opties, nu) => `<label>${label}<select name="${naam}">${opties.map(([w, t]) => `<option value="${w}" ${String(w) === String(nu) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
 export const vink = (naam, label, aan) => `<label class="check"><input type="checkbox" name="${naam}" ${aan ? "checked" : ""}> ${label}</label>`;
 export const leeg = (ic, tekst, knop = "") => `<div class="files-empty ds-leeg">${icoon(ic)}<span>${tekst}</span>${knop}</div>`;
 export const chips = (soort, lijst, nu) => `<div class="ds-chips" data-geen-icoon>${lijst.map(([w, naam]) => `<button type="button" data-${soort}="${w}" aria-pressed="${w === nu}">${naam}</button>`).join("")}</div>`;
+/** Een plaatje, met een icoon eronder voor als het er niet is. */
+export const beeldVak = (url, naam, klas = "") => `<span class="hoes ${klas}">${icoon(naam)}${url ? `<img src="${url.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>`;
+// Een plaatje dat er niet is: dan zie je het icoon eronder.
+document.addEventListener("error", (e) => { if (e.target.tagName === "IMG" && e.target.closest(".hoes")) e.target.remove(); }, true);
 
 let stijl;
 /** delen: [["", "Luisteren"], …]; tandwiel: wat de instellingenknop doet; terug: waar de knop Terug heen gaat zonder geschiedenis. */
