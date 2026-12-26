@@ -30,8 +30,10 @@ async function vraagToegang(d: Dienst, v: Velden, wat: Record<string, string>): 
   const begin = Date.now(), r = await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, client_secret: v.geheim }).toString() });
   if ([400, 401, 403].includes(r.status)) return null;
   let t: { access_token?: string; refresh_token?: string; expires_in?: string | number } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
-  if (r.status !== 200 || !t.access_token || !t.refresh_token) throw fout(`${d.naam} is nu niet te bereiken. Probeer het later opnieuw.`, 502);
-  return { _toegang: t.access_token, _vernieuw: t.refresh_token, _tot: String(begin + (Number(t.expires_in) || 600) * 1000) };
+  // Niet elke dienst geeft bij het vernieuwen een nieuwe; dan blijft de oude gelden.
+  const vernieuw = t.refresh_token || wat.refresh_token;
+  if (r.status !== 200 || !t.access_token || !vernieuw) throw fout(`${d.naam} is nu niet te bereiken. Probeer het later opnieuw.`, 502);
+  return { _toegang: t.access_token, _vernieuw: vernieuw, _tot: String(begin + (Number(t.expires_in) || 600) * 1000) };
 }
 
 const rij = (id: string) => db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij | undefined;
@@ -76,7 +78,7 @@ export function beginAanmelden(req: FastifyRequest, r: Rij, d: Dienst): string {
   ruimOp(); for (const [s] of [...wacht].filter(([, w]) => w.id === r.id).slice(0, -4)) wacht.delete(s);
  
   const staat = crypto.randomBytes(24).toString("base64url"), velden = veldenVan(r), terug = terugAdres(req); wacht.set(staat, { id: r.id, terug, velden, tot: Date.now() + GELDIG, mis: 0 });
-  const u = new URL(d.oauth!().aanmelden); for (const [n, w] of Object.entries({ client_id: velden.id, redirect_uri: terug, response_type: "code", state: staat })) u.searchParams.set(n, w);
+  const { aanmelden, extra } = d.oauth!(), u = new URL(aanmelden); for (const [n, w] of Object.entries({ ...extra, client_id: velden.id, redirect_uri: terug, response_type: "code", state: staat })) u.searchParams.set(n, w);
   return u.href;
 }
 /** De code van de pagina. Klopt hij, dan staat de aanmelding daarna bij de koppeling. */

@@ -216,10 +216,10 @@
  "Samenvatten": "Summarise",
  "Na een storing vanzelf terug naar je hoofdcloud": "Switch back to your main cloud by itself after an outage",
  "Omgeving kiezen": "Choose a space",
- "Haal je Google Drive, foto's, contacten, agenda, notities, taken en mail in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.": "Bring over your Google Drive, photos, contacts, calendar, notes, tasks and mail in one go. What is already there is skipped, so you can always import again.",
  "Ga naar <a>takeout.google.com</a>, tik op <b>Selectie ongedaan maken</b> en kies <b>Drive</b>, <b>Google Foto's</b>, <b>Contacten</b>, <b>Agenda</b>, <b>Keep</b> en <b>Taken</b>. Kies <b>Mail</b> alleen als je die niet al <a>rechtstreeks kopieert</a>.": "Go to <a>takeout.google.com</a>, tap <b>Deselect all</b> and choose <b>Drive</b>, <b>Google Photos</b>, <b>Contacts</b>, <b>Calendar</b>, <b>Keep</b> and <b>Tasks</b>. Only choose <b>Mail</b> if you don't already <a>copy it directly</a>.",
  "Kies <b>.zip</b> en <b>10 GB</b> per bestand. Google mailt je als de export klaar is. Je hebt dan een week om hem te downloaden.": "Choose <b>.zip</b> and <b>10 GB</b> per file. Google emails you when the export is ready. You then have a week to download it.",
  "Download de zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.": "Download the zip files and drag them below. You don't need to unpack them.",
  "Map in Bestanden voor je Drive": "Folder in Files for your Drive",
- "Heb je meer Google-accounts? Doe ze na elkaar en geef elk een eigen map, zoals Drive werk.": "Do you have more Google accounts? Do them one after another and give each its own folder, such as Drive work."
+ "Heb je meer Google-accounts? Doe ze na elkaar en geef elk een eigen map, zoals Drive werk.": "Do you have more Google accounts? Do them one after another and give each its own folder, such as Drive work.",
+ "Haal je Google Drive, foto's, contacten, agenda, notities, taken en mail in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd. Blijf je Google Drive ook gebruiken? Dan kun je hem <a>vanzelf bijhouden</a>.": "Bring over your Google Drive, photos, contacts, calendar, notes, tasks and mail in one go. Anything already here is skipped, so you can always import again. Still using Google Drive as well? Then you can <a>keep up with it automatically</a>."
 }

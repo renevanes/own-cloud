@@ -45,7 +45,8 @@ export function koppelingRoutes(app: FastifyInstance) {
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
   const test = async (id: string, d: Dienst, v: Velden) => (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null;
-  const delen = (req: FastifyRequest, wil: boolean | undefined) => {
+  const delen = (req: FastifyRequest, d: Dienst, wil: boolean | undefined) => {
+    if (wil && d.alleenJij) throw fout("Deze koppeling is alleen voor jezelf");
     if (wil && uid(req) !== OWNER_ID) throw fout("Alleen de eigenaar kan een koppeling met iedereen delen", 403);
     return wil ? 1 : 0;
   };
@@ -54,15 +55,16 @@ export function koppelingRoutes(app: FastifyInstance) {
     const me = uid(req), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     return {
       reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
-      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, inloggen: !!d.oauth, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
+      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
       koppelingen: rijenVan(me).filter((r) => dienst(r.dienst)).map((r) => toon(r, me)),
     };
   });
 
   const velden = { type: "object", additionalProperties: string(4000), maxProperties: 20 }, naam = string(80), gedeeld = { type: "boolean" };
   app.post<{ Body: { dienst: string; naam?: string; velden: Velden; gedeeld?: boolean } }>("/api/koppelingen", { schema: { body: object({ dienst: string(40), naam, velden, gedeeld }, ["dienst", "velden"]) } }, async (req) => {
-    const me = uid(req), d = dienst(req.body.dienst), deel = delen(req, req.body.gedeeld);
+    const d = dienst(req.body.dienst), me = uid(req);
     if (!d) throw fout("Deze dienst kennen we niet", 404);
+    const deel = delen(req, d, req.body.gedeeld);
     if ((db.prepare("SELECT COUNT(*) FROM koppelingen WHERE user_id = ?").pluck().get(me) as number) >= MAX) throw fout(`Je kunt hooguit ${MAX} koppelingen maken`);
     const id = crypto.randomUUID(), v = lees(d, req.body.velden), gevonden = d.oauth ? null : await test(id, d, v), nu = Date.now();
     db.prepare("INSERT INTO koppelingen (id, user_id, dienst, naam, velden, gedeeld, gemaakt, gelukt, fout) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -70,7 +72,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     return toon(db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij, me);
   });
   app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld }) } }, async (req) => {
-    const { r, d } = eigen(req), b = req.body, oud = veldenVan(r), v = b.velden && neemAanmeldingMee(lees(d, b.velden, oud), d.oauth ? oud : {}), wacht = !!d.oauth && !!v && !aangemeld(v), deel = b.gedeeld === undefined ? r.gedeeld : delen(req, b.gedeeld);
+    const { r, d } = eigen(req), b = req.body, oud = veldenVan(r), v = b.velden && neemAanmeldingMee(lees(d, b.velden, oud), d.oauth ? oud : {}), wacht = !!d.oauth && !!v && !aangemeld(v), deel = b.gedeeld === undefined ? r.gedeeld : delen(req, d, b.gedeeld);
     if (v && !wacht) await test(r.id, d, v);
     db.prepare("UPDATE koppelingen SET naam = ?, velden = ?, gedeeld = ?, gelukt = ?, fout = ? WHERE id = ?")
       .run(b.naam?.trim() || r.naam, v ? dicht(r.id, v) : r.velden, deel, v && !wacht ? Date.now() : r.gelukt, wacht ? nogAanmelden(d) : v ? null : r.fout, r.id);
@@ -88,6 +90,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     const { r, d } = eigen(req), v = rondAf(r, req.body.code); db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(r.id, v), r.id);
     let mis: string | null = null, gevonden: string | null = null; try { gevonden = await test(r.id, d, v); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = (e as Error).message; }
     db.prepare("UPDATE koppelingen SET naam = ?, gelukt = ?, fout = ? WHERE id = ?").run((r.gelukt ? null : gevonden) ?? r.naam, mis ? r.gelukt : Date.now(), mis, r.id);
+    if (!mis) d.klaar?.(uid(req), r.id);
     return toon(eigen(req).r, uid(req));
   });
   app.delete<{ Params: { id: string } }>("/api/koppelingen/:id", async (req) => { db.prepare("DELETE FROM koppelingen WHERE id = ?").run(eigen(req).r.id); return { ok: true }; });

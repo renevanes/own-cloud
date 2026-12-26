@@ -57,6 +57,7 @@ export function createVerversen({ api, ververs }, delen) {
     const v = { waar, haal, gezien: false, vanaf: 0, loopt: false };
     if (typeof waar === "string") { plekken[waar] = v; v.waar = () => tab === "instellingen" && sectie === waar; }
     volgers.push(v);
+    return () => { v.vanaf = 0; };
   }
   async function haalBij(v) {
     v.loopt = true;
@@ -96,7 +97,7 @@ export function createVerversen({ api, ververs }, delen) {
      * Voor werk dat even duurt, zoals mail ophalen. `waar` is de naam van een scherm bij Instellingen (dan staat ook de knop erbij)
      * of een functie die zegt of je het ziet. `haal(knop)` haalt de stand op en tekent hem; geeft hij true, dan loopt er nog iets en
      * vragen we het elke drie seconden, anders elke tien. `knop` is true als je zelf op verversen tikte. Teken nooit over een
-     * formulier heen waar iemand in typt.
+     * formulier heen waar iemand in typt. Start iemand zelf iets, roep dan de functie aan die je terugkrijgt: dan kijken we meteen weer mee.
      */
     houdBij,
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
