@@ -1,0 +1,1 @@
+Valt een server uit, dan maakt je cloud vóór het herstarten eerst zelf een verse back-up, ook als inloggen even niet lukt.

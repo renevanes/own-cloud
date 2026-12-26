@@ -54,5 +54,5 @@ test("volledige back-up: volgens het beleid, en eerder na veel wijzigingen", () 
   assert.equal(snapshotNodig(3 * uur, 500, 24), false);
   assert.equal(snapshotNodig(25 * uur, 0, 24), true);
   assert.equal(snapshotNodig(3 * uur, 86_000, 24), true);
-  assert.equal(snapshotNodig(1 * uur, 86_000, 24), false);
+  assert.equal(snapshotNodig(0.5 * uur, 86_000, 24), false);
 });

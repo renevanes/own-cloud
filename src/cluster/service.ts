@@ -228,20 +228,15 @@ export class ClusterService {
     const persist = async () => {
       const peers = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id);
       const peerDurable = peers.length > 0 && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750));
-      let everyBlobCopied = true;
-      for (const rel of pending) {
-        if (this.safeBlobs.has(rel)) continue;
-        const abs = path.join(this.dataDir, rel);
-        if (!(await pakUit(abs))) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
-        let copied = false;
-        for (const store of this.stores) {
-          try {
-            if (!(await store.head(`blobs/${rel}`))) await this.zetBlob(store, rel, abs, fs.statSync(abs).size);
-            copied = true; this.safeBlobs.add(rel); break;
-          } catch { /* try the next independent store */ }
+      let everyBlobCopied = true, weg = false;
+      const rij = pending.filter((rel) => !this.safeBlobs.has(rel));
+      await Promise.all(Array.from({ length: Math.min(8, rij.length) }, async () => {
+        for (let rel = rij.shift(); rel && !weg; rel = rij.shift()) {
+          const uit = await this.veiligeKopie(rel);
+          if (uit === "weg") weg = true; else if (uit === "nergens") everyBlobCopied = false;
         }
-        if (!copied) everyBlobCopied = false;
-      }
+      }));
+      if (weg) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
       if (!everyBlobCopied) {
         for (const peer of peers) {
           try {
@@ -273,6 +268,27 @@ export class ClusterService {
       if (!ok || !this.raft.isLeader()) console.warn(`[bevestigen] nog niet bevestigd: ${ok ? "niet meer de leider" : waarom} (wijziging ${seq}, ${pending.length} bestanden wachten)`);
       return ok && this.raft.isLeader();
     } finally { if (timer) clearTimeout(timer); }
+  }
+
+  /** Een wachtend bestand naar één opslag. Wachten er meer schrijfacties op hetzelfde bestand, dan gaat het toch maar één keer. */
+  private onderweg = new Map<string, Promise<"ok" | "weg" | "nergens">>();
+  private veiligeKopie(rel: string) {
+    const loopt = this.onderweg.get(rel);
+    if (loopt) return loopt;
+    const p = (async () => {
+      const abs = path.join(this.dataDir, rel);
+      if (!(await pakUit(abs))) return "weg" as const;
+      for (const store of this.stores) {
+        try {
+          if (!(await store.head(`blobs/${rel}`))) await this.zetBlob(store, rel, abs, fs.statSync(abs).size);
+          this.safeBlobs.add(rel);
+          return "ok" as const;
+        } catch { /* de volgende opslag */ }
+      }
+      return "nergens" as const;
+    })().finally(() => this.onderweg.delete(rel));
+    this.onderweg.set(rel, p);
+    return p;
   }
 
   /** Opslag waarvan we weten dat er een volledige back-up staat. Eén keer kijken is genoeg: bij elke schrijfactie de hele lijst lezen duurt te lang. */
