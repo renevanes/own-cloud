@@ -38,7 +38,7 @@ export const bewakingBron: { herstart?: () => void } = {};
 export interface Meting { cpu: number; mem: number; schijf: number | null }
 /** Eén blok van 5 minuten. n = verzoeken, ms = gemiddelde wachttijd, f = verzoeken die misgingen. */
 export interface Punt extends Meting { at: number; n: number; ms: number; f: number }
-export interface Dag { m: number; cpu: number; cpuMax: number; mem: number; memMax: number; schijf: number | null; n: number; f: number }
+export interface Dag { m: number; cpu: number; cpuMax: number; mem: number; memMax: number; schijf: number | null; /** Van welke server die schijf is: ze zijn niet even groot. */ server?: string; n: number; f: number }
 export type Reden = "storing" | "bijwerken" | "herstart" | "slapen";
 export interface Storing { van: number; tot: number; reden: Reden }
 
@@ -132,7 +132,7 @@ function telDag(p: Punt[], now: number) {
   const d = vandaag.d;
   for (const x of p) {
     d.cpu = (d.cpu * d.m + x.cpu) / (d.m + 1); d.mem = (d.mem * d.m + x.mem) / (d.m + 1); d.m++;
-    d.cpuMax = Math.max(d.cpuMax, x.cpu); d.memMax = Math.max(d.memMax, x.mem); d.schijf = x.schijf ?? d.schijf; d.n += x.n; d.f += x.f;
+    d.cpuMax = Math.max(d.cpuMax, x.cpu); d.memMax = Math.max(d.memMax, x.mem); if (x.schijf !== null) { d.schijf = x.schijf; if (runtime.server) d.server = runtime.server; } d.n += x.n; d.f += x.f;
   }
 }
 function bewaarDagen() {
@@ -182,7 +182,7 @@ export function bewaakRonde(now = Date.now()) {
 
 /** Dagen tot de schijf vol is als het zo doorgaat, of null (te weinig gemeten, of hij groeit niet). */
 export function dagenTotVol(dagen: Record<string, Dag>): number | null {
-  const l = Object.entries(dagen).filter(([, d]) => d.schijf !== null).sort(([a], [b]) => a.localeCompare(b)).slice(-14);
+  const l = Object.entries(dagen).filter(([, d]) => d.schijf !== null).sort(([a], [b]) => a.localeCompare(b)).slice(-14).filter(([, d], _i, alle) => d.server === alle.at(-1)![1].server);
   if (l.length < 4) return null;
   const [a, b] = [l[0], l.at(-1)!], n = (Date.parse(b[0]) - Date.parse(a[0])) / DAG, per = (b[1].schijf! - a[1].schijf!) / n;
   return per > 0.05 ? Math.max(0, Math.floor((100 - b[1].schijf!) / per)) : null;

@@ -3,8 +3,10 @@ import { paths } from "./config.js";
 import { migrateUserSchema } from "./userSchema.js";
 import { migrateFeatures } from "./migrations.js";
 import { schema } from "./schema.js";
+import { meetVragen } from "./tragevragen.js";
 
 export const db = new Database(paths.db);
+meetVragen(db);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.pragma("synchronous = FULL");

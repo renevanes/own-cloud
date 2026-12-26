@@ -3,6 +3,8 @@
  */
 export const runtime = {
   enabled: false,
+  /** De naam van deze server in het cluster. */
+  server: "",
   isLeader: (): boolean => true,
   /** Nam deze server de leiding over omdat de vorige stil viel (dus niet gepland)? */
   overgenomen: (): boolean => false,

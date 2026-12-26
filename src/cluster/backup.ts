@@ -10,6 +10,7 @@ import { DecryptStream, EncryptStream, decryptBuffer, encryptBuffer } from "./cr
 import { applyEntries, lastSeqTerm, type Entry } from "./changelog.js";
 import { migrateUserSchema } from "../userSchema.js";
 import { migrateFeatures } from "../migrations.js";
+import { keurDatabase } from "./keuren.js";
 import type { ObjectStore } from "./stores.js";
 import { SchijfVol, eisRuimte } from "../schijfruimte.js";
 
@@ -225,9 +226,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
       }
       db.prepare("UPDATE _repl_meta SET lease_until = 0, applying = 0 WHERE id = 1").run();
       db.prepare("DELETE FROM blob_queue").run();
-      const check = db.pragma("integrity_check", { simple: true });
-      if (check !== "ok") throw new Error("Integriteitscontrole mislukt: " + check);
-      if ((db.pragma("foreign_key_check") as unknown[]).length) throw new Error("Verwijzingen in de database zijn beschadigd");
+      await keurDatabase(dest);
       return { seq, term: lastSeqTerm(db).term, snapshot: snap.key, snapshotSeq: snap.seq, applied: valid.length, lastTs: valid.at(-1)?.ts ?? snap.ts };
     } finally {
       db.close();
