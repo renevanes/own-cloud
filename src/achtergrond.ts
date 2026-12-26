@@ -52,12 +52,12 @@ const FOUT: Partial<Record<Taak, () => string | null>> = {
   gdrive: () => (db.prepare("SELECT COALESCE(k.fout, b.fout) AS f FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.aan = 1 AND f IS NOT NULL LIMIT 1").pluck().get() as string | undefined) ?? null,
 };
 /** Wat niet binnen een paar tellen uit zichzelf begint. De rest kijkt elke tien seconden of er werk is. */
-const BEGIN: Partial<Record<Taak, () => unknown>> = {
+const BEGIN = new Map<Taak, () => unknown>(Object.entries({
   gmail: () => gmailConfig().mode !== "uit" && kickGmail(),
   mailkopie: () => kickKopie(koppelt().map((b) => b.id)),
   gdrive: () => { db.prepare("UPDATE gdrive_bron SET gekeken = 0, wacht = 0 WHERE aan = 1").run(); gauw(); },
   inpakken: snelInpakken,
-};
+} satisfies Partial<Record<Taak, () => unknown>>) as [Taak, () => unknown][]);
 
 /** Tellen kan met honderdduizend foto's merkbaar duren; dan geldt de uitkomst wat langer. */
 const geteld = new Map<Taak, { tot: number; n: number | null | undefined }>();
@@ -92,13 +92,14 @@ export function achtergrondRoutes(app: FastifyInstance) {
   app.get("/api/achtergrond", async () => achtergrond());
   app.post<{ Params: { taak: string }; Body: Doe }>("/api/achtergrond/:taak", { schema: { body: object({ doe: { enum: ["stil", "verder", "nu"] }, tot: { enum: ["uur", "morgen", "zelf"] } }, ["doe"]) } }, async (req, reply) => {
     const { taak } = req.params, { doe, tot = "zelf" } = req.body, alles = taak === "alles";
-    if (!alles && !Object.hasOwn(TAKEN, taak)) return reply.code(404).send({ error: "Deze taak bestaat niet" });
-    const welke = alles ? Object.keys(TAKEN) as Taak[] : [taak as Taak];
+    // De naam uit onze eigen lijst, niet die uit het adres.
+    const welke = (Object.keys(TAKEN) as Taak[]).filter((t) => alles || t === taak);
+    if (!welke.length) return reply.code(404).send({ error: "Deze taak bestaat niet" });
     if (taak === "backup") return reply.code(400).send({ error: "Back-ups gaan altijd door. Zo raak je bij pech niets kwijt." });
     if (doe === "nu" && alles) return reply.code(400).send({ error: "Kies één taak om meteen te doen" });
     if (doe === "stil") zetStil(welke, tot === "uur" ? Date.now() + 3600_000 : tot === "morgen" ? morgen() : 0);
     else if (doe === "verder") gaVerder(welke);
-    else { doeNu(welke[0]); void Promise.resolve(BEGIN[welke[0]]?.()).catch((e) => console.error("achtergrond:", (e as Error).message)); }
+    else { doeNu(welke[0]); void Promise.resolve(BEGIN.get(welke[0])?.()).catch((e) => console.error("achtergrond:", (e as Error).message)); }
     return achtergrond();
   });
 }
