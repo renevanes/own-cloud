@@ -2,10 +2,15 @@
 // Welke bestanden de app zonder verbinding nodig heeft (SHELL) en de naam van die verzameling (PUBLIC) zet de server
 // hierboven, uit de bestanden zelf (src/webschil.ts). Niet met de hand bijhouden.
 const { naam: PUBLIC, bestanden: SHELL, uitbreidingen: UITBREIDINGEN } = self.EIGEN_SCHIL;
-const PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 24 * 3600_000;
+const PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 7 * 24 * 3600_000; // zo lang blijft de app zonder verbinding te lezen (keuze van Rene)
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/aanvulling.js", "/pdf/worker.js", "/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
-let syncing, cacheWork = Promise.resolve();
+// Hoe lang we op je cloud wachten als er iets op dit toestel staat: daarna laten we dat zien. Weten we al dat hij weg is, dan korter.
+const GEDULD = 8000, KORT = 2000, SCHERM = 4000, wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+/** 502, 503, 504 en verder: de cloud zelf is er niet (de webserver ervoor antwoordt), of kan er nu niet bij. */
+const storing = (r) => r.status >= 502, vanCloud = (r) => !!r.headers.get("content-type")?.includes("json");
+let syncing, cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen;
+async function zetWeg(aan) { if (cloudWeg !== aan) { cloudWeg = aan; await notify(); } }
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
   open.onupgradeneeded = () => { open.result.createObjectStore("meta"); open.result.createObjectStore("queue", { keyPath: "id" }); };
@@ -19,7 +24,7 @@ async function table(store, method, value, key) {
 const config = () => table("meta", "get", "config");
 const identity = (user) => `${user.cloudInstance ?? "legacy"}:${user.id}:${user.sessionGeneration ?? 0}`;
 async function clear() {
-  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("queue", "clear"); await cacheWork.catch(() => {});
+  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("meta", "put", null, "voorraad"); await table("queue", "clear"); await cacheWork.catch(() => {});
   for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
 }
 const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
@@ -32,9 +37,10 @@ const bewaarUitbreidingen = async (ids) => {
   for (const f of hebben) if (f.startsWith("/uitbreidingen/") && !nodig.includes(f)) await c.delete(f);
 };
 const kept = async () => (await table("meta", "get", "files")) ?? [];
-async function online(c) {
+/** Hoe lang geleden had dit toestel voor het laatst contact met je cloud? Zo oud is /api/me. */
+async function online(c, max = KEEP_AGE) {
   const me = await (await caches.open(PRIVATE + c.identity)).match("/api/me");
-  return Date.now() - Number(me?.headers.get("X-Eigen-Cached-At") ?? 0) < KEEP_AGE;
+  return Date.now() - Number(me?.headers.get("X-Eigen-Cached-At") ?? 0) < max;
 }
 /** Eerste stap van bewaren: hoort de app bij deze gebruiker en past het nog? De pagina haalt het bestand daarna zelf op. */
 async function keepStart(file) {
@@ -101,7 +107,7 @@ async function session(c) {
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
-  if (path === "/api/me") return true;
+  if (/^\/api\/(me|postvakken|werk-prive)$/.test(path)) return true; // nodig om de app te openen
   if (c.mail && /^\/api\/mail\/(folders|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && path === "/api/contacts") return true;
@@ -138,8 +144,10 @@ async function read(request, event) {
     await clear(); await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     return json({ error: "Niet ingelogd" }, 401);
   }
-  try {
+  const echt = (async () => {
     const response = await fetch(request);
+    if (storing(response)) throw Object.assign(new Error("storing"), { response });
+    if (path.startsWith("/api/")) event.waitUntil(zetWeg(false));
     if (response.status === 401 && path.startsWith("/api/")) { await clear(); await notify(); }
     if (path === "/api/me" && response.ok && c && identity((await response.clone().json()).user) !== c.identity) { await clear(); await notify(); }
     if (allowed(path, c)) {
@@ -147,16 +155,102 @@ async function read(request, event) {
       else if ([403, 404].includes(response.status)) await (await caches.open(PRIVATE + c.identity)).delete(request);
     }
     return response;
-  } catch {
-    const file = await keptResponse(request, c); if (file) return file;
-    if (allowed(path, c)) {
-      const cached = await (await caches.open(PRIVATE + c.identity)).match(request);
-      if (cached && Date.now() - Number(cached.headers.get("X-Eigen-Cached-At")) < (path === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "ereader") || await caches.has(PRIVATE + "later-lezen")) ? KEEP_AGE : MAX_AGE)) {
-        const headers = new Headers(cached.headers); headers.set("X-Eigen-Offline", "true"); return new Response(cached.body, { headers, status: cached.status });
-      }
+  })();
+  const bewaard = async () => {
+    const oud = await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
+    if (oud) event.waitUntil(zetWeg(true)); return oud;
+  };
+  try {
+    if (!allowed(path, c)) {
+      // Weten we dat je cloud weg is, dan niet eindeloos op iets wachten wat hier toch niet staat.
+      const r = cloudWeg && path.startsWith("/api/") ? await Promise.race([echt, wacht(GEDULD)]) : await echt; if (r) return r;
+      throw new Error("stil");
     }
-    return new Response(JSON.stringify({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }), { status: 503, headers: { "content-type": "application/json" } });
+    const optijd = await Promise.race([echt, wacht(cloudWeg ? KORT : GEDULD)]); if (optijd) return optijd;
+    const oud = await bewaard(); if (!oud) return await echt;
+    event.waitUntil(echt.catch(() => {})); return oud; // komt het antwoord alsnog, dan staat het klaar voor de volgende keer
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    const oud = await bewaard(); if (oud) return oud;
+    if (e.response && vanCloud(e.response)) return e.response;
+    event.waitUntil(zetWeg(true));
+    return json({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }, 503);
   }
+}
+/**
+ * Wat er op dit toestel staat en deze vraag beantwoordt: precies dezelfde vraag, of een ruimere (de hele agenda van deze maanden
+ * voor alleen vandaag, alle taken voor één lijst). Bij meer dan één telt het nieuwste.
+ */
+async function uitVoorraad(request, c) {
+  const cache = await caches.open(PRIVATE + c.identity), url = new URL(request.url), hits = [];
+  const lang = url.pathname === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "ereader") || await caches.has(PRIVATE + "later-lezen"));
+  if (!await online(c, lang ? KEEP_AGE : MAX_AGE)) return null;
+  for (const key of await cache.keys()) {
+    const ander = new URL(key.url); if (ander.pathname !== url.pathname) continue;
+    const r = await cache.match(key), op = Number(r.headers.get("X-Eigen-Cached-At"));
+    hits.push({ r, op, ander });
+  }
+  for (const { r, ander } of hits.sort((a, b) => b.op - a.op)) {
+    if (ander.search === url.search) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
+    const deel = ruimer(url, ander) && neemDeel(url, ander, await r.json());
+    if (deel) { const uit = json(deel); uit.headers.set("X-Eigen-Offline", "true"); return uit; }
+  }
+  return null;
+}
+/** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"] };
+function ruimer(vraag, ander) {
+  const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
+  const rest = (u) => [...u.searchParams].filter(([k]) => !zelf.includes(k)).sort().join("&");
+  return rest(vraag) === rest(ander);
+}
+function neemDeel(vraag, ander, data) {
+  const v = vraag.searchParams, a = ander.searchParams, getal = (p, k, anders) => Number(p.get(k) ?? anders);
+  if (vraag.pathname === "/api/events") {
+    const van = getal(v, "from"), tot = getal(v, "to");
+    return getal(a, "from") <= van && getal(a, "to") >= tot ? data.filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van) : null;
+  }
+  if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.slice(0, getal(v, "limit", 50)) : null;
+  // Taken en notities per bladzijde: alleen uit een lijst die vooraan begint en zelf geen filter heeft.
+  if (getal(a, "vanaf", 0) || ["van", "tot", "lijst"].some((k) => a.has(k))) return null;
+  const compleet = data.items.length >= data.totaal, vanaf = getal(v, "vanaf", 0), aantal = getal(v, "aantal", 100), lijst = v.get("lijst");
+  const filter = ["van", "tot", "lijst"].some((k) => v.has(k));
+  if (!compleet && (filter || vanaf + aantal > data.items.length)) return null;
+  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst));
+  return { ...data, totaal: filter ? items.length : data.totaal, items: items.slice(vanaf, vanaf + aantal) };
+}
+/** Alvast ophalen wat je zonder verbinding nodig hebt, ook als je dat scherm nog niet opende. Alleen als er iets veranderd is. */
+function vul() {
+  return vullen ??= (async () => {
+    const c = await config(); if (!c?.enabled) return;
+    const haal = async (pad) => {
+      const request = new Request(new URL(pad, self.location.origin), { credentials: "same-origin" });
+      if (!allowed(new URL(request.url).pathname, c)) return null;
+      const r = await fetch(request, { cache: "no-store" }); if (!r.ok) return null;
+      await remember(request, r.clone(), c); return r.json();
+    };
+    const r = await fetch("/api/stand", { cache: "no-store", credentials: "same-origin" }); if (!r.ok) return;
+    const nu = new Date(), stand = JSON.stringify([await r.json(), c, nu.toDateString()]), vorige = await table("meta", "get", "voorraad");
+    if (vorige?.stand === stand && Date.now() - vorige.op < 12 * 3600_000) return;
+    const van = new Date(nu.getFullYear(), nu.getMonth() - 1, -7).getTime(), tot = new Date(nu.getFullYear(), nu.getMonth() + 4, 8).getTime();
+    for (const pad of ["/api/me", "/api/postvakken", "/api/werk-prive", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/folders", "/api/mail/messages?folder=inbox&limit=100"]) await haal(pad);
+    for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
+    await table("meta", "put", { stand, op: Date.now() }, "voorraad");
+  })().catch(() => { /* geen verbinding: de volgende keer weer */ }).finally(() => { vullen = undefined; });
+}
+/** De app zelf: het nieuwste van je cloud, en anders (geen verbinding, een storing, of te traag) wat er op dit toestel staat. */
+async function scherm(request) {
+  const oud = async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true, ignoreSearch: request.mode === "navigate" });
+  // Net bleek je cloud weg: dan ook de rest van de app van dit toestel, zodat alles bij elkaar hoort en het openen niet telkens wacht.
+  if (Date.now() < schermTot) { const r = await oud(); if (r) return r; }
+  const echt = fetch(request); let mis;
+  try {
+    const r = request.mode === "navigate" ? await Promise.race([echt, wacht(SCHERM)]) : await echt;
+    if (r && r.status < 500) return r;
+    mis = r;
+  } catch { mis = Response.error(); }
+  const r = await oud(); if (!r) return mis ?? echt;
+  echt.catch(() => {}); schermTot = Date.now() + 15_000; return r;
 }
 /** De kaart bij je foto's: na de eerste keer staat hij op dit toestel, tot er een nieuwe versie van de app is. */
 async function kaart(request, event) {
@@ -180,10 +274,14 @@ async function write(request) {
     return response;
   }
   if (await table("meta", "get", "signedOut")) return json({ error: "Niet ingelogd" }, 401);
-  try { const response = await fetch(request); if (response.status === 401) { await clear(); await notify(); } return response; }
-  catch {
-    const c = await config();
-    if (!c?.enabled || !c.queue || !editable(saved.method, path)) return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503);
+  const c = await config(), kanWachten = !!c?.enabled && !!c.queue && editable(saved.method, path);
+  try {
+    const response = await fetch(request); if (response.status === 401) { await clear(); await notify(); }
+    // Bij een storing kan de wijziging toch zijn aangekomen. Dat geeft niet: hij gaat later met hetzelfde nummer, en telt dan één keer.
+    if (storing(response) && (kanWachten || !vanCloud(response))) throw new Error("storing");
+    return response;
+  } catch {
+    if (!kanWachten) return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503);
     const existing = await table("queue", "getAll");
     if (existing.length >= 50) return json({ error: "Er staan al 50 wijzigingen in de wachtrij. Verbind eerst met je cloud." }, 507);
     const data = await limitedBody(saved.body, 2 * 1024 ** 2);
@@ -258,7 +356,7 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
-  else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(fetch(request).catch(async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true }) ?? Response.error()));
+  else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(scherm(request));
 });
 self.addEventListener("sync", (event) => { if (event.tag === "eigen-edits") event.waitUntil(syncQueue()); });
 self.addEventListener("message", (event) => {
@@ -286,7 +384,8 @@ self.addEventListener("message", (event) => {
       else if (message.type === "keep-check") value = await keepCheck();
       else if (message.type === "kept") value = await kept();
       else if (message.type === "discard") { await table("queue", "delete", message.id); value = { ok: true }; }
-      else if (message.type === "status") value = { config: await config(), queue: await table("queue", "getAll") };
+      else if (message.type === "voorraad") { event.waitUntil(vul()); value = { ok: true }; }
+      else if (message.type === "status") value = { weg: cloudWeg, config: await config(), queue: await table("queue", "getAll") };
       else throw new Error("Onbekende handeling");
       event.ports[0]?.postMessage({ value }); if (message.type !== "status") await notify();
     } catch (error) { event.ports[0]?.postMessage({ error: error.message }); }

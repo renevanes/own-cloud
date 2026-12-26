@@ -1,0 +1,2 @@
+De app opent nu ook als je cloud een storing heeft of niet antwoordt. Je ziet dan je mail, agenda, taken, notities en contacten zoals ze op je telefoon staan, en bovenaan staat dat je cloud even weg is.
+Op je telefoon staat offline bewaren vanzelf aan. Je kunt tot 7 dagen zonder verbinding verder lezen; uitzetten kan bij Offline op dit apparaat.

@@ -16,7 +16,6 @@
  "Mijn wijziging bekijken": "View my change",
  "Deze poging verwijderen": "Remove this attempt",
  "De wachtrij is leeg.": "The queue is empty.",
- "Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens maximaal 24 uur, tot 100 MB. Ze zijn leesbaar voor iemand die dit browserprofiel kan openen. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen, een andere account of een ongeldige sessie wist de lokale gegevens en de wachtrij.": "Only do this on your own device. Your browser keeps the chosen data for at most 24 hours, up to 100 MB. It can be read by anyone who can open this browser profile. Files for which you chose <b>Keep offline</b> yourself stay longer: up to 30 days after your last connection, up to 1 GB in total. Signing out, another account or an invalid session erases the local data and the queue.",
  "Offline toegang inschakelen": "Turn on offline access",
  "Alles wissen en uitschakelen": "Erase everything and turn off",
  "Wijzigingen op dit apparaat": "Changes on this device",
@@ -25,5 +24,7 @@
  "Ingeschakeld. Gegevens die je vanaf nu opent worden bewaard.": "Turned on. Data you open from now on is kept.",
  "Lokale gegevens en nog niet gesynchroniseerde wijzigingen wissen?": "Erase local data and changes that have not been synced yet?",
  "Deze lokale wijziging verwijderen?": "Delete this local change?",
- "en": "s"
+ "en": "s",
+ "Je cloud is nu niet bereikbaar. Je ziet wat op dit apparaat is bewaard.": "Your cloud can't be reached right now. You see what is saved on this device.",
+ "Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 100 MB. Ze zijn leesbaar voor iemand die dit browserprofiel kan openen. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen, een andere account of een ongeldige sessie wist de lokale gegevens en de wachtrij.": "Only do this on your own device. Your browser keeps the chosen data until 7 days after your last connection, up to 100 MB. It can be read by anyone who can open this browser profile. Files for which you chose <b>Keep offline</b> yourself stay longer: up to 30 days after your last connection, up to 1 GB in total. Signing out, another account or an invalid session erases the local data and the queue."
 }

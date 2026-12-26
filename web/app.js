@@ -46,7 +46,7 @@ async function api(path, opts = {}) {
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
   const res = await fetch(features.postvakken.pad(path), { ...opts, headers, body });
-  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
+  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw Object.assign(new Error("Niet ingelogd"), { status: 401 }); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
@@ -122,10 +122,17 @@ async function showLogin() {
 }
 let phoneSignInTried = false;
 window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
+/** De cloud antwoordt niet en er staat hier niets bewaard: dat zeggen, en vanzelf opnieuw proberen. Een wachtwoord vragen helpt dan niet. */
+let straksWeer;
+function cloudWeg() {
+  phoneSignInTried = true; if ($("#app").hidden) $("#login").hidden = false;
+  $("#loginError").textContent = "Je cloud is nu niet bereikbaar. De app probeert het vanzelf opnieuw.";
+  clearTimeout(straksWeer); straksWeer = setTimeout(() => { phoneSignInTried = false; $("#loginError").textContent = ""; boot(); }, 10_000);
+}
 let booted = false;
 async function boot() {
   let r;
-  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch { return showLogin(); }
+  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;

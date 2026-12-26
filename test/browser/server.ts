@@ -157,6 +157,14 @@ app.post("/__test/bewaking", async () => {
 });
 await (await import("./luisteren.js")).luisterProef(app);
 app.get("/__test/herstarts", async () => ({ herstarts }));
+// De cloud ligt eruit: "fout" = de webserver ervoor geeft een kale 502, "stil" = er komt helemaal geen antwoord.
+let storing = "", wachten: (() => void)[] = [];
+app.post<{ Body: { soort: string } }>("/__test/storing", async (req) => { storing = req.body.soort; for (const weg of wachten.splice(0)) weg(); return { ok: true }; });
+const gewoon = app.server.listeners("request") as ((...a: unknown[]) => void)[]; app.server.removeAllListeners("request");
+app.server.on("request", (req, res) => {
+  if (!storing || req.url?.startsWith("/__test/")) for (const doe of gewoon) doe.call(app.server, req, res);
+  else if (storing === "fout") res.writeHead(502).end(); else wachten.push(() => req.socket.destroy());
+});
 await app.listen({ port: 4137, host: "127.0.0.1" });
 const close = async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", () => void close()); process.on("SIGINT", () => void close());
