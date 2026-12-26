@@ -253,6 +253,8 @@ jobs:
               echo "$NAME=true" >> "$GITHUB_OUTPUT"
             fi
           done
+      - id: terug # naar welke versies een cloud terug mag (rustig.json)
+        run: echo "label=$(python3 scripts/terug.py rustig.json)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         if: steps.fixed.outputs.cloud != 'true'
         with:
@@ -260,6 +262,7 @@ jobs:
           push: true
           build-args: EIGEN_VERSION=${{ needs.versie.outputs.name }}
           labels: |
+            nl.eigencloud.terug=${{ steps.terug.outputs.label }}
             org.opencontainers.image.version=${{ needs.versie.outputs.name }}
             org.opencontainers.image.revision=${{ github.sha }}
           annotations: |

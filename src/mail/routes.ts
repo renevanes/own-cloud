@@ -5,6 +5,7 @@ import { persoon, requireAuth, tokenFrom, uid } from "../auth.js";
 import { BINNEN } from "../platform/binnen.js";
 import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
+import { plekVan } from "../omgevingen/index.js";
 import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { viewType } from "../bestanden/store.js";
@@ -76,8 +77,12 @@ function messagesOf(me: number, query: ListQuery, limit: number, ik = me): { top
 export function mailRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
-  /** Met ?postvak=alle: je eigen mail en die van al je extra postvakken bij elkaar. */
-  const boxesOf = (req: FastifyRequest) => ((req.query as { postvak?: string }).postvak === "alle" ? mijnPostvakken(persoon(req)) : [uid(req)]);
+  /** Met ?postvak=alle: je eigen mail en die van al je extra postvakken bij elkaar. Met ?omgeving=: alleen die daar horen. */
+  const boxesOf = (req: FastifyRequest) => {
+    const { postvak, omgeving } = req.query as { postvak?: string; omgeving?: string }, me = persoon(req);
+    if (omgeving) return mijnPostvakken(me).filter((id) => plekVan(me, "postvak", id, id)?.id === Number(omgeving));
+    return postvak === "alle" ? mijnPostvakken(me) : [uid(req)];
+  };
 
   app.get("/api/mail/folders", async (req) => {
     const all = boxesOf(req).map(foldersOf);

@@ -31,7 +31,7 @@ function alsAfspraak(p) {
  * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, gedrag }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, omgevingen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, thuis: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
@@ -92,10 +92,10 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     const vandaag = st.agenda.items.filter((e) => dagGrens(e)[0] < morgen).length;
     lijst.agenda.innerHTML = (vandaag || !st.agenda.items.length ? "" : leeg({}, "Vandaag niets meer.")) + st.agenda.items.slice(0, na).map((e, i) => {
       const [van, tot] = dagGrens(e), wanneer = e.all_day ? "Hele dag" : van <= Date.now() ? `Nu, tot ${tijd(tot)}` : `${tijd(van)} tot ${tijd(tot)}`;
-      return `<li><button type="button" class="file-row" data-afspraak="${i}"><i class="dag-kleur" style="background:${esc(st.kleur.get(e.calendar_id) ?? "var(--accent)")}"></i><span class="grow"><b>${esc(e.title)}</b><small>${van >= morgen ? "Morgen, " : ""}${van >= morgen ? wanneer.toLowerCase() : wanneer}${e.location ? ` · ${esc(e.location)}` : ""}</small></span></button></li>`;
+      return `<li><button type="button" class="file-row" data-afspraak="${i}"><i class="dag-kleur" style="background:${esc(st.kleur.get(e.calendar_id) ?? "var(--accent)")}"></i><span class="grow"><b>${omgevingen().stip("agenda", e.calendar_id)}${esc(e.title)}</b><small>${van >= morgen ? "Morgen, " : ""}${van >= morgen ? wanneer.toLowerCase() : wanneer}${e.location ? ` · ${esc(e.location)}` : ""}</small></span></button></li>`;
     }).join("") || leeg(st.agenda, "Geen afspraken, vandaag en morgen.");
-    lijst.taken.innerHTML = st.taken.items.slice(0, nt).map((t, i) => taakRegel(t, i, esc)).join("") || leeg(st.taken, "Niets te doen voor vandaag.");
-    lijst.mail.innerHTML = st.mail.items.slice(0, nm).map((m, i) => `<li><button type="button" class="file-row" data-mail="${i}">${post.rondje(m)}<span class="grow"><b>${esc(m.from_name || m.from_addr)}</b><small>${esc(m.subject || "(geen onderwerp)")}</small></span></button></li>`).join("") || leeg(st.mail, "Geen nieuwe mail.");
+    lijst.taken.innerHTML = st.taken.items.slice(0, nt).map((t, i) => taakRegel(t, i, esc, "", omgevingen().stip("takenlijst", t.lijst))).join("") || leeg(st.taken, "Niets te doen voor vandaag.");
+    lijst.mail.innerHTML = st.mail.items.slice(0, nm).map((m, i) => `<li><button type="button" class="file-row" data-mail="${i}">${post.rondje(m)}<span class="grow"><b>${omgevingen().stip("postvak", m.postvak)}${esc(m.from_name || m.from_addr)}</b><small>${esc(m.subject || "(geen onderwerp)")}</small></span></button></li>`).join("") || leeg(st.mail, "Geen nieuwe mail.");
     lijst.thuis.innerHTML = st.thuis.items.slice(0, nh).map((x, i) => (x.klus ? `<li><button type="button" class="vinkje" role="checkbox" aria-checked="false" aria-label="${esc(x.tekst)}" data-klus="${i}">${icoon("vink")}</button><button type="button" class="file-row" data-naar="klusjes"><span class="grow"><b>${esc(x.tekst)}</b><small>Klusje voor vandaag</small></span></button></li>` : `<li><button type="button" class="file-row" data-naar="${x.naar}"><span class="tegel">${icoon(x.icoon)}</span><span class="grow"><b>${esc(x.tekst)}</b>${x.sub ? `<small>${x.sub}</small>` : ""}</span></button></li>`)).join("");
     lijst.notities.innerHTML = st.notities.items.slice(0, nn).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
     lijst.fotos.innerHTML = st.fotos.items.slice(0, phoneScreen() ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
@@ -147,7 +147,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   async function voegToe(p) {
     const w = wanneer(p);
     if (p.soort === "taak") { const t = await taken.maak(alsTaak(p)); melding(`Taak erbij${w ? `: ${w}` : ""}.`, () => taken.weg(t, false)); return; }
-    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), reminder_min: gedrag().herinnering(p.start === null), ...(agenda.erin?.(st.agendas ?? []) ?? {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), reminder_min: gedrag().herinnering(p.start === null), ...(await agenda.erin()), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
     melding(`Afspraak erbij: ${w}.`, r.id ? async () => { await api(`/api/events/${r.id}`, { method: "DELETE" }); agenda.gewijzigd(); } : undefined); // zonder verbinding wacht hij nog en heeft hij geen nummer
     agenda.gewijzigd();
   }
@@ -169,4 +169,4 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, gedrag: () => delen.agendagedrag, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: (rijen) => { const a = delen.werkprive.stand() !== "alles" && delen.werkprive.agendaVoor(rijen); return a ? { calendar_id: a.id } : {}; } } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, omgevingen: () => delen.omgevingen, gedrag: () => delen.agendagedrag, indeling: () => delen.indeling, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: async () => { const id = await delen.omgevingen.thuis("agenda"); return id ? { calendar_id: id } : {}; } } }) };

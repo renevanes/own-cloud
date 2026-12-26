@@ -45,7 +45,7 @@ async function api(path, opts = {}) {
     headers.set("Idempotency-Key", pendingRequests.get(fingerprint) ?? headers.get("Idempotency-Key") ?? crypto.randomUUID());
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
-  const res = await fetch(features.postvakken.pad(path), { ...opts, headers, body });
+  const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body });
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
@@ -137,7 +137,7 @@ async function boot() {
   $("#logout").title = `Uitloggen (${me.address})`;
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true;
-  await Promise.all([features.postvakken.load(), features.werkprive.laad()]);
+  await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); features.postvakken.teken();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   features.inloggen.ingelogd();
@@ -341,7 +341,7 @@ function drawMessages() {
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
       ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
-      <span class="subj">${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
+      <span class="subj">${features.omgevingen.stip("postvak", m.postvak)}${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("") || `<li class="muted">Geen berichten</li>`;
   if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
   features.selectie.bar();
@@ -579,10 +579,10 @@ function renderDayList() {
 function afspraakRij(e) {
   const c = cal.calendars.find((x) => x.id === e.calendar_id), whose = c?.ownerName ? ` · ${esc(c.name)} van ${esc(c.ownerName)}` : "";
   return `<div class="item" data-i="${cal.events.indexOf(e)}" style="border-left-color:${c?.color || "#3f6f4a"}">
-      <b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}${whose}</small>
+      ${features.omgevingen.stip("agenda", e.calendar_id)}<b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}${whose}</small>
     </div>`;
 }
-const taakRij = (t) => `<a class="item taak" href="#taken/${t.id}">${icoon("taken", "klein")}<b>${esc(t.titel)}</b></a>`;
+const taakRij = (t) => `<a class="item taak" href="#taken/${t.id}">${icoon("taken", "klein")}${features.omgevingen.stip("takenlijst", t.lijst)}<b>${esc(t.titel)}</b></a>`;
 
 const toLocalInput = (ms, dateOnly) => {
   const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString();
@@ -595,7 +595,7 @@ function openEvent(ev, bewaard = null) {
   const f = $("#eventForm");
   f.reset(); f.dataset.revision = ev?.updated ?? ""; $("#eventError").textContent = "";
   const writable = cal.calendars.filter((c) => c.role !== "read");
-  $("#calSelect").innerHTML = cal.calendars.filter((c) => c.role !== "read" || c.id === ev?.calendar_id).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  $("#calSelect").innerHTML = (ev?.id ? "" : features.omgevingen.nieuwOptie("agenda")) + cal.calendars.filter((c) => c.role !== "read" || c.id === ev?.calendar_id).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   const readOnly = !!ev && cal.calendars.find((c) => c.id === ev.calendar_id)?.role === "read";
   for (const el of f.elements) if (el.value !== "cancel" && el.type !== "hidden") el.disabled = readOnly;
   $("#eventDlgTitle").textContent = readOnly ? "Afspraak bekijken" : ev?.id ? "Afspraak bewerken" : "Nieuwe afspraak";
@@ -609,7 +609,7 @@ function openEvent(ev, bewaard = null) {
   f.elements.end.value = toLocalInput(allDay ? end - 864e5 : end, allDay);
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
   features.reeks.vul(ev, readOnly); features.samenplannen.vul(ev, readOnly); features.videogesprek.vul(readOnly);
-  f.elements.calendar_id.value = ev?.calendar_id ?? (features.werkprive.agendaVoor(writable))?.id;
+  f.elements.calendar_id.value = ev?.calendar_id ?? features.omgevingen.eerste("agenda") ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);
   $("#eventDlg").showModal(); if (ev?.id) zonderToetsenbord($("#eventDlg"));
@@ -666,7 +666,7 @@ async function eventAction(action) {
     if (end <= start) end = start + (allDay ? 864e5 : features.agendagedrag.duur());
     const body = {
       title: f.elements.title.value, location: f.elements.location.value || null, description: f.elements.description.value || null,
-      start, end, all_day: allDay, rrule: features.reeks.rrule(), calendar_id: Number(f.elements.calendar_id.value),
+      start, end, all_day: allDay, rrule: features.reeks.rrule(), calendar_id: f.elements.calendar_id.value === "nieuw" ? await features.omgevingen.thuis("agenda") : Number(f.elements.calendar_id.value),
       reminder_min: f.elements.reminder_min.value ? Number(f.elements.reminder_min.value) : null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
     const mis = wanted.find((g) => !/^[^<>]*<?[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+>?$/.test(g));
@@ -677,7 +677,7 @@ async function eventAction(action) {
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
-  if (action === "save") { afspraakBewaard?.(saved); await features.samenplannen.bewaar(saved); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
+  if (action === "save") { afspraakBewaard?.(saved); await features.samenplannen.bewaar(saved); if (!cal.calendars.some((c) => c.id === Number(f.elements.calendar_id.value))) cal.calendars = await api("/api/calendars"); await saveGuests(saved, f.elements.guests.hidden ? [] : wanted).catch((err) => melding(`De afspraak staat in je agenda. ${err.message}`)); }
   afspraakGewijzigd(); if (ongedaan) melding("De afspraak is verwijderd.", ongedaan);
   } catch (err) { $("#eventError").textContent = err.message; }
 }
@@ -944,12 +944,12 @@ async function loadCluster() {
 function renderUpdate(u) {
   if (!u) return;
   const versions = [...new Set(Object.values(u.nodes).map((n) => n.version).filter(Boolean))];
-  const line = u.running ? `Bezig met bijwerken naar <b>${esc(u.latest?.version ?? "")}</b>${u.running.current ? ` — nu ${esc(u.running.current)}` : ""}`
+  const line = features.vorigeversie.regel(u) ?? (u.running ? `Bezig met bijwerken naar <b>${esc(u.running.version ?? u.latest?.version ?? "")}</b>${u.running.current ? ` — nu ${esc(u.running.current)}` : ""}`
     : u.failed ? `<span class="error">Versie ${esc(u.failed.version)} kwam op ${esc(u.failed.node)} niet goed op (${esc(u.failed.error)}).</span> De update is gestopt; je servers draaien gewoon door op de vorige versie.`
     : u.available && u.volgt ? `De servers die meedoen hebben de nieuwste versie. ${u.volgt.map(esc).join(" en ")} antwoordt nu niet en krijgt versie <b>${esc(u.available)}</b> zodra hij weer meedoet.`
     : u.available && u.wacht && u.mode === "auto" ? `${u.wacht.op.length ? `Versie <b>${esc(u.available)}</b> is beschikbaar, maar ${u.wacht.op.map(esc).join(" en ")} antwoordt nu niet.` : `Versie <b>${esc(u.available)}</b> is beschikbaar, maar er is nu geen reserve.`} ${u.wacht.vanzelf > Date.now() ? `Je cloud wacht tot ${fmtDate(u.wacht.vanzelf)} en gaat dan vanzelf verder.` : "Je cloud gaat zo vanzelf verder."} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.`
     : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar${u.mode === "auto" ? u.window[1] - u.window[0] >= 24 ? " en wordt binnen een paar minuten geïnstalleerd" : ` en wordt tussen ${u.window[0]}:00 en ${u.window[1]}:00 geïnstalleerd` : ""}.`
-    : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : "Dat is de nieuwste versie.";
+    : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : "Dat is de nieuwste versie.");
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
   $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
@@ -962,6 +962,7 @@ function renderUpdate(u) {
   }
   $(".win", f).hidden = f.elements.mode.value !== "auto";
   $("#updateNow").hidden = !(u.available && !u.running && !u.volgt);
+  features.vorigeversie.teken(u, loadCluster);
 }
 
 function choosePlacement(title, kind) {
@@ -1081,6 +1082,7 @@ function foldOnce(sec) {
 function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
   if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "meer";
+  if (sec === "werkprive") sec = "omgevingen"; // zo heette het eerst
   if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "meer";
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));

@@ -41,6 +41,7 @@ export const MENU = {
   ] },
   voorkeuren: { naam: "Instellingen", onder: "meer", uitleg: "Zoek je iets van Mail, Agenda of Foto's? Tik daar op het tandwiel.", regels: [
     { sec: "inrichten", naam: "Werkomgeving", sub: "De belangrijkste keuzes op een rij", icoon: "taken" },
+    { sec: "omgevingen", naam: "Omgevingen", sub: "Werk en privé uit elkaar", icoon: "wissel" },
     { sec: "meldingen", naam: "Meldingen", sub: "Waarvan, waar en wanneer", icoon: "bel" },
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },
@@ -141,7 +142,6 @@ export const MENU = {
     { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen" },
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
-    { sec: "werkprive", naam: "Werk en privé", sub: "Met één tik wisselen, en je werktijd", icoon: "wissel", als: ["deel-werk"] },
     { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },

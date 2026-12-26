@@ -3,7 +3,7 @@ import { createDelen, createMensen } from "./delen.js";
 import { createVolgen } from "./volgen.js";
 import { createBoeken } from "./boeken.js";
 
-const KLEUREN = [["#3f6f4a", "Groen"], ["#2f6db3", "Blauw"], ["#a73528", "Rood"], ["#8a5a00", "Oker"], ["#7a4fa3", "Paars"], ["#b0406f", "Roze"], ["#1f7a7a", "Zeegroen"], ["#5b6470", "Grijs"]];
+export const KLEUREN = [["#3f6f4a", "Groen"], ["#2f6db3", "Blauw"], ["#a73528", "Rood"], ["#8a5a00", "Oker"], ["#7a4fa3", "Paars"], ["#b0406f", "Roze"], ["#1f7a7a", "Zeegroen"], ["#5b6470", "Grijs"]];
 const PER_PAGINA = 60;
 
 /**
@@ -11,7 +11,7 @@ const PER_PAGINA = 60;
  * `reloadShared` haalt agenda's en albums opnieuw op, `photosChanged` tekent de foto's opnieuw en `openAlbum(id)` opent een album.
  * `aangenomen(soort)` ververst het scherm waar de uitnodiging stond.
  */
-export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, photosChanged, aangenomen, afdruk }) {
+export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum, photosChanged, aangenomen, afdruk }) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "gezinDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s);
   function open(html) {
@@ -57,25 +57,20 @@ export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, 
   // Welke agenda's je even niet wilt zien; geldt alleen op dit toestel.
   const hiddenKey = () => `eigen-agenda-verborgen:${me()?.id}`;
   const readHidden = () => { try { return new Set(JSON.parse(localStorage.getItem(hiddenKey())) ?? []); } catch { return new Set(); } };
-  const hidden = (id) => readHidden().has(id) || werkprive().weg(id); // ook wat niet hoort bij Werk of Privé
+  const hidden = (id) => readHidden().has(id) || !omgevingen().hoort("agenda", id); // ook wat niet in de open omgeving hoort
   function setHidden(id, off) {
     const all = readHidden(); off ? all.add(id) : all.delete(id);
     try { localStorage.setItem(hiddenKey(), JSON.stringify([...all])); } catch { /* geen opslag: dan niet onthouden */ }
   }
 
-  let prive = { aan: false, agendas: [] }; // werk en privé uit elkaar (src/werk/prive.ts), alleen met Werk aan
   async function calendars() {
-    const [all, p] = await Promise.all([api("/api/calendars"), api("/api/werk-prive").catch(() => prive)]), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
-    prive = p; const thuis = new Set(p.agendas), delen = p.aan && rows.some((c) => thuis.has(c.id)) && rows.some((c) => !thuis.has(c.id));
-    open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}${delen ? `<div class="row" role="group" aria-label="Welke agenda's"><button type="button" class="ghost" data-deel="alles">Allebei</button><button type="button" class="ghost" data-deel="werk">Werk</button><button type="button" class="ghost" data-deel="prive">Privé</button></div>` : ""}<ul class="files-acts kies">${rows.map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
+    const all = await api("/api/calendars"), rows = [...all.filter((c) => c.role === "owner"), ...all.filter((c) => c.role !== "owner" && !c.ownerName), ...all.filter((c) => c.ownerName)];
+    open(`${head("Agenda's", "Haal een vinkje weg om een agenda op dit toestel even niet te zien.")}<ul class="files-acts kies">${rows.filter((c) => omgevingen().hoort("agenda", c.id)).map((c) => `<li class="deel-rij"><label class="check grow agenda-keuze"><input type="checkbox" data-toon="${c.id}" ${hidden(c.id) ? "" : "checked"}><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b>${from(c) ? `<small>${esc(from(c))}</small>` : ""}</span></label><button type="button" class="ghost icoonknop" data-meer="${c.id}" aria-label="Meer over ${esc(c.name)}">${icoon("puntjes")}</button></li>`).join("")}</ul>${fault}
       <div class="row"><button type="button" class="link" data-boeken>Anderen een moment laten kiezen</button><button type="button" class="link" data-afdruk>Afdrukken</button></div><div class="row"><span class="grow"></span><button type="button" class="ghost" data-volgen>Agenda volgen</button><button type="button" class="primary" data-nieuw>Nieuwe agenda</button></div>`);
-    for (const b of dialog.querySelectorAll("[data-deel]")) b.onclick = () => attempt(async () => { await werkprive().zet(b.dataset.deel); await calendars(); });
     $("[data-afdruk]").onclick = () => { dialog.close(); afdruk(); };
     $("[data-boeken]").onclick = () => attempt(() => boeken.start());
     $("[data-volgen]").onclick = () => volgen.kies(rows);
     $("ul").onchange = async (e) => {
-      // Kies je zelf, dan geldt dat vanaf nu, en niet meer Werk of Privé.
-      if (werkprive().stand() !== "alles") { for (const c of rows) setHidden(c.id, hidden(c.id)); await werkprive().zet("alles"); }
       setHidden(Number(e.target.dataset.toon), !e.target.checked); reloadShared().catch(failed); };
     $("ul").onclick = (e) => { const id = e.target.closest("[data-meer]")?.dataset.meer; if (id) calendar(rows.find((c) => c.id === Number(id)), rows); };
     $("[data-nieuw]").onclick = () => calendarForm();
@@ -83,14 +78,14 @@ export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, 
 
   function calendar(c, rows) {
     const volgt = !c.ownerName && c.volgt, own = c.role === "owner" || !!volgt, last = !volgt && rows.filter((r) => r.role === "owner").length < 2;
-    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (prive.aan ? act("prive", "slot", prive.agendas.includes(c.id) ? "Weer meetellen in Werk" : "Privé, niet in Werk") : "") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : c.beheer ? act("share", "delen", "Delen") : c.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
+    open(`${head(c.name, volgt ? "" : from(c))}${volgt ? volgen.stand(volgt) : ""}<ul class="files-acts">${omgevingen().meer() ? act("omgeving", "wissel", `Omgeving: ${esc(omgevingen().van("agenda", c.id).naam)}`) : ""}${volgt ? act("nu", "ververs", "Nu bijwerken") : ""}${own ? act("share", "delen", "Delen") + act("edit", "palet", "Naam en kleur") + (last ? "" : volgt ? act("remove", "sluit", "Niet meer volgen", "danger") : act("remove", "prullenbak", "Verwijderen", "danger")) : c.beheer ? act("share", "delen", "Delen") : c.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       if (a === "share") return attempt(() => people({ kind: "calendar", id: c.id, naam: c.name }));
       // Is het venster intussen dicht, dan springt het niet weer open.
       if (a === "nu") return attempt(async () => { const lijst = $("ul"); await volgen.nu(c); const all = await api("/api/calendars"); if (dialog.open && lijst.isConnected) calendar(all.find((x) => x.id === c.id), all); });
       if (a === "edit") return calendarForm(c);
-      if (a === "prive") return attempt(async () => { await api(`/api/werk-prive/${c.id}`, { method: "PUT", body: { prive: !prive.agendas.includes(c.id) } }); await werkprive().laad(); await calendars(); });
+      if (a === "omgeving") { dialog.close(); return omgevingen().kiesVoor("agenda", c.id, c.name); }
       if (a === "leave") return attempt(async () => { await api(`/api/sharing/${c.shareId}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
       if (confirm(volgt ? `De agenda ${c.name} niet meer volgen?` : `De agenda ${c.name} met alle afspraken erin verwijderen?${c.shared ? "\n\nOok de mensen met wie je hem deelt, zijn hem dan kwijt." : ""}`)) attempt(async () => { await api(`/api/calendars/${c.id}`, { method: "DELETE" }); await reloadShared(); await calendars(); });
     };
@@ -196,4 +191,4 @@ export function createGezin({ api, esc, me, werkprive, reloadShared, openAlbum, 
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGezin({ ...c, werkprive: () => delen.werkprive, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, omgevingen: () => delen.omgevingen, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
