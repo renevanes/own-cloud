@@ -16,8 +16,11 @@ const kenmerk = (inhoud: string) => `h1:${crypto.createHmac("sha256", sleutel).u
 const oudKenmerk = (inhoud: string) => crypto.createHash("sha256").update(inhoud).digest("hex");
 
 const DAG = 864e5, BEWAAR = 30 * DAG, BEWAAR_OUD = 2 * DAG;
-/** Een bewaard antwoord is er om een verzoek te kunnen herhalen; daarna hoeft het er niet meer te staan. */
-export function ruimOp(nu = Date.now(), max = 2000) {
+/**
+ * Een bewaard antwoord is er om een verzoek te kunnen herhalen; daarna hoeft het er niet meer te staan. Weinig tegelijk: elke verwijderde rij is
+ * een wijziging die naar alle andere servers en de back-up moet.
+ */
+export function ruimOp(nu = Date.now(), max = 100) {
   return db.prepare("DELETE FROM api_operations WHERE id IN (SELECT id FROM api_operations WHERE created < ? OR (created < ? AND request_hash NOT LIKE 'h1:%') LIMIT ?)").run(nu - BEWAAR, nu - BEWAAR_OUD, max).changes;
 }
 
