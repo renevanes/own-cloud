@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.192",
+    "date": "2026-12-26",
+    "changes": [
+      "Een server die je laat herstellen, ruimt daarna bij elke update ook oude versies op, zodat zijn schijf niet langzaam volloopt."
+    ]
+  },
+  {
     "version": "1.191",
     "date": "2026-12-26",
     "changes": [
