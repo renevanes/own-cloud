@@ -142,6 +142,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         o.log(`  De server in ${stad(reserve.region)} herstelt zichzelf met versie ${app.version}`);
         const r = await herstelServer({
           app: app.pinned, caddy: caddy?.pinned ?? null, versie: app.version ?? "nieuwste", stores: c.stores.map((st) => makeStore(st)), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 28 * 60_000,
+          door: { ip: oudIp!, host },
           zet: (u) => beheer.setUserData(server, u), herstart: () => beheer.restart(server), wis: () => beheer.clearUserData(server), leeft: () => leeft(reserve.ipv4),
         });
         if (r.ok) stap("De reserve antwoordt weer"); else o.log("○ De reserve antwoordt nog niet. Je hoofdcloud werkt door; het verslag van de server zegt waarom.");

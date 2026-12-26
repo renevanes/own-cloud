@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
+import { isIP } from "node:net";
 import { sleep } from "../cluster/adapters/http.js";
 import type { ObjectStore } from "../cluster/stores.js";
 
-export interface HerstelOpdracht { app: string; caddy: string | null; versie: string; verslagen: string[]; root?: string }
+export interface HerstelOpdracht { app: string; caddy: string | null; versie: string; verslagen: string[]; root?: string; /** Waar bezoekers heen kunnen zolang de cloud hier nog niet antwoordt. */ door?: { ip: string; host: string } }
 
 const VAST = /^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$/;
 
@@ -12,7 +13,7 @@ const VAST = /^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$/;
  * databases in orphans/ blijven staan.
  */
 export function herstelScript(o: HerstelOpdracht) {
-  if (![o.app, ...(o.caddy ? [o.caddy] : [])].every((x) => VAST.test(x)) || !/^[\w.-]+$/.test(o.versie) || o.verslagen.some((u) => /['\s]/.test(u))) throw new Error("Ongeldige herstelopdracht");
+  if (![o.app, ...(o.caddy ? [o.caddy] : [])].every((x) => VAST.test(x)) || !/^[\w.-]+$/.test(o.versie) || o.verslagen.some((u) => /['\s]/.test(u)) || (o.door && !(isIP(o.door.ip) === 4 && /^[a-z0-9.-]+$/.test(o.door.host)))) throw new Error("Ongeldige herstelopdracht");
   return `#!/bin/bash
 # Eigen Cloud — een server herstellen waarvan de cloud niet opkomt. Wist geen gegevens.
 set -uo pipefail
@@ -32,6 +33,8 @@ verslag() {
   curl -fsS --max-time 60 -X PUT -H "Content-MD5: $(openssl dgst -md5 -binary "$f" | base64)" -T "$f" "$1" >/dev/null 2>&1
   rm -f "$f"
 }
+# Bezoekers gaan zolang naar de andere server; staat de cloud hier weer aan, dan schrijft hij dit bestand zelf opnieuw.
+${o.door ? `[ -f "$DATA/Caddyfile" ] && sed -i 's|^\\treverse_proxy 127\\.0\\.0\\.1:3000$|\\treverse_proxy https://${o.door.ip} {\\n\\t\\ttransport http {\\n\\t\\t\\ttls_server_name ${o.door.host}\\n\\t\\t}\\n\\t}|' "$DATA/Caddyfile" && stap "bezoekers gaan zolang naar de andere server"` : ""}
 for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 3; done
 verslag '${o.verslagen[0]}'
 ALLOWED=$(head -n1 "$ROOT/update-allowed" 2>/dev/null)
@@ -66,12 +69,12 @@ export const herstelUserData = (script: string) => `#cloud-config\nbootcmd:\n  -
 /** Zet de opdracht klaar, start de server opnieuw en wacht op het verslag en op antwoord. */
 export async function herstelServer(o: {
   app: string; caddy: string | null; versie: string; stores: ObjectStore[]; zet(userData: string): Promise<void>; herstart(): Promise<void>; wis(): Promise<void>;
-  leeft(): Promise<boolean>; log(s: string): void; wachtMs: number; maxWachtMs: number;
+  door?: HerstelOpdracht["door"]; leeft(): Promise<boolean>; log(s: string): void; wachtMs: number; maxWachtMs: number;
 }): Promise<{ ok: boolean; verslag: string[] }> {
   const id = crypto.randomBytes(6).toString("hex"), sleutels = [`herstel/${id}-1.txt`, `herstel/${id}-2.txt`];
   const store = o.stores.find((s) => s.presignPut), verslagen = store ? sleutels.map((k) => store.presignPut!(k, 7200)) : [];
   if (!store || verslagen.some((u) => !u)) throw new Error("Er is geen opslag waar het verslag in kan; er is niets veranderd");
-  await o.zet(herstelUserData(herstelScript({ app: o.app, caddy: o.caddy, versie: o.versie, verslagen: verslagen as string[] })));
+  await o.zet(herstelUserData(herstelScript({ app: o.app, caddy: o.caddy, versie: o.versie, verslagen: verslagen as string[], door: o.door })));
   const verslag: string[] = [], gelezen = new Set<string>();
   const lees = async () => {
     for (const k of sleutels) {

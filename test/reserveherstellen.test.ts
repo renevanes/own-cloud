@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { herstelScript, herstelServer, herstelUserData } from "../src/console/reserveherstellen.js";
+import { caddyfile } from "../src/cluster/cloudinit.js";
 import { makeStore } from "../src/cluster/stores.js";
 
 const d = (x: string) => `sha256:${x.repeat(64)}`, APP = `ghcr.io/rene/eigen-cloud@${d("a")}`, CADDY = `ghcr.io/rene/eigen-caddy@${d("b")}`;
@@ -18,11 +19,12 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
   fs.writeFileSync(path.join(root, "update-allowed"), "ghcr.io/rene/\n");
   const compose = path.join(root, "docker-compose.yml"), oud = "services:\n  app:\n    image: ghcr.io/rene/eigen-cloud@oud  # eigen-app\n  caddy:\n    image: ghcr.io/rene/eigen-caddy@oud  # eigen-caddy\n";
   fs.writeFileSync(compose, oud);
+  fs.writeFileSync(path.join(root, "data/Caddyfile"), caddyfile({ domain: "voorbeeld.nl", dns: [] } as never)!);
   const nep = (naam: string, inhoud: string) => fs.writeFileSync(path.join(bin, naam), `#!/bin/bash\n${inhoud}\n`, { mode: 0o755 });
   nep("docker", `echo "docker $*" >> "${log}"; exit 0`); nep("sleep", "exit 0");
   nep("curl", `echo "curl $*" >> "${log}"; while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "${root}/verslag-$(grep -c -- -T "${log}")"; shift; done; exit 0`);
   const draai = (app: string) => {
-    fs.writeFileSync(path.join(root, "s.sh"), herstelScript({ app, caddy: CADDY, versie: "1.173", verslagen: ["https://o/1?a=1&b=2", "https://o/2"] }));
+    fs.writeFileSync(path.join(root, "s.sh"), herstelScript({ app, caddy: CADDY, versie: "1.173", verslagen: ["https://o/1?a=1&b=2", "https://o/2"], door: { ip: "192.0.2.7", host: "cloud.voorbeeld.nl" } }));
     const r = spawnSync("bash", [path.join(root, "s.sh")], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, EIGEN_ROOT: root, EIGEN_ZONDER_SWAP: "1", EIGEN_KEREN: "2" }, encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
   };
@@ -31,8 +33,9 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
 
   fs.rmSync(log); draai(APP);
   assert.match(fs.readFileSync(compose, "utf8"), new RegExp(`${APP}  # eigen-app[^]*${CADDY}  # eigen-caddy`));
-  assert.deepEqual(fs.readdirSync(path.join(root, "data")).sort(), ["eigen-cloud.sqlite", "mail", "orphans", "restore-van-mij"], "niets van de gebruiker weg");
+  assert.deepEqual(fs.readdirSync(path.join(root, "data")).sort(), ["Caddyfile", "eigen-cloud.sqlite", "mail", "orphans", "restore-van-mij"], "niets van de gebruiker weg");
   assert.ok(fs.existsSync(path.join(root, "data/orphans/1/eigen-cloud.sqlite")));
+  assert.match(fs.readFileSync(path.join(root, "data/Caddyfile"), "utf8"), /\n\treverse_proxy https:\/\/192\.0\.2\.7 \{\n\t\ttransport http \{\n\t\t\ttls_server_name cloud\.voorbeeld\.nl\n\t\t\}\n\t\}\n\}\n$/);
   assert.match(fs.readFileSync(log, "utf8"), /compose stop[^]*pull -q[^]*compose up -d/);
   assert.match(fs.readFileSync(path.join(root, "verslag-2"), "utf8"), /versie 1\.173 staat klaar[^]*je cloud antwoordt/);
 });
