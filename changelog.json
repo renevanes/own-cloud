@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.200",
+    "date": "2026-12-26",
+    "changes": [
+      "Je zet alles in één keer van de ene omgeving in de andere, bijvoorbeeld van Privé naar je bedrijf: Instellingen, Omgevingen, Alles verplaatsen. Wat er later bij komt gaat dan ook daarheen, en een week lang kun je het terugzetten."
+    ]
+  },
+  {
     "version": "1.199",
     "date": "2026-12-26",
     "changes": [
