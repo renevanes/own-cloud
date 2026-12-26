@@ -1,2 +1,0 @@
-De automatische back-uptest laat een grote cloud niet meer haperen.
-De voorspelling wanneer je schijf vol is, klopt nu ook als een andere server het werk overneemt.

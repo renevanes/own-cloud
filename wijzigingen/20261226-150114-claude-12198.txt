@@ -1,3 +1,0 @@
-Je cloud let nu op de schijf van al je servers, ook die van je reserve. Je krijgt op tijd een melding als er een volloopt.
-Wordt een schijf krap, dan ruimt de server zelf op wat ergens anders veilig bewaard is.
-Een server begint pas met je gegevens terughalen als er genoeg ruimte is, en gaat vanzelf verder zodra die er is.
