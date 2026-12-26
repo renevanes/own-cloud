@@ -9,6 +9,7 @@ import { geblokkeerd, strafpunt } from "../security/blokkade.js";
 import { perBezoeker } from "../security/verbindingen.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { mailLogin } from "../security/appCredentials.js";
+import { volgInlog } from "../security/mailverbinding.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { extraAdressen } from "../domeinen/index.js";
 import { mailSettings, ownAddress, senderFor, signPrepared } from "./send.js";
@@ -91,12 +92,12 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
       const found = mailLogin(auth.username ?? "", auth.password ?? "");
       if (!found) strafpunt(session.remoteAddress, 1, `mail|${auth.username}|${auth.password}`);
       if (!found) return setTimeout(() => cb(fail("Gebruik je mailadres en een app-wachtwoord met recht op mail", 535)), 500);
-      magNog.set(session, () => { const nu = mailLogin(auth.username ?? "", auth.password ?? ""); return nu?.id === found.id && nu.person === found.person; });
+      magNog.set(session, volgInlog(found.id, found.person));
       cb(null, { user: `${found.id}:${found.person}` });
     },
     onMailFrom(address, session, cb) {
       const [id] = who(session.user);
-      if (!magNog.get(session)?.()) return cb(fail("Je hebt geen toegang meer tot dit postvak", 535));
+      if (!magNog.get(session)?.()) return cb(fail("Log opnieuw in", 421));
       if (!allowedSenders(id).has(address.address.toLowerCase())) return cb(fail("Gebruik je eigen adres als afzender", 553));
       cb();
     },

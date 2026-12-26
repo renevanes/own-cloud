@@ -51,7 +51,7 @@ test("een ingetrokken app-wachtwoord sluit ook een mailprogramma dat nog verbond
     await s.tot(/^220 /m); await s.zeg("EHLO x", /^250 /m); assert.match(await s.zeg(`AUTH PLAIN ${een.plain}`, /^\d{3} /m), /^235/); assert.match(await s.zeg("MAIL FROM:<owner@grens.test>", /^\d{3} /m), /^250/); await s.zeg("RSET", /^250/m);
     ok(await call("DELETE", `/api/security/credentials/${een.id}`));
     assert.doesNotMatch(await i.zeg("c SELECT INBOX", /^c |BYE/m), /c OK/);
-    assert.match(await s.zeg("MAIL FROM:<owner@grens.test>", /^\d{3} /m), /^535/);
+    assert.match(await s.zeg("MAIL FROM:<owner@grens.test>", /^\d{3} /m), /^421/);
   } finally { for (const s of open) s.destroy(); imap.close(); smtp.close(); }
 });
 
