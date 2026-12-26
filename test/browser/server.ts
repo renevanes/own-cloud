@@ -161,7 +161,7 @@ app.get("/__test/herstarts", async () => ({ herstarts }));
 let storing = "", wachten: (() => void)[] = [];
 app.post<{ Body: { soort: string } }>("/__test/storing", async (req) => { storing = req.body.soort; for (const weg of wachten.splice(0)) weg(); return { ok: true }; });
 /** Een ander toestel, dat je cloud nog wel kan bereiken. */
-app.post<{ Body: { method: "PATCH"; url: string; payload: object; auth: Record<string, string> } }>("/__test/binnen", async (req) => (await app.inject({ method: req.body.method, url: req.body.url, payload: req.body.payload, headers: req.body.auth })).json());
+app.post<{ Body: { method: "PATCH" | "DELETE" | "POST"; url: string; payload: object; auth: Record<string, string> } }>("/__test/binnen", async (req) => (await app.inject({ method: req.body.method, url: req.body.url, payload: req.body.payload, headers: req.body.auth })).json());
 const gewoon = app.server.listeners("request") as ((...a: unknown[]) => void)[]; app.server.removeAllListeners("request");
 app.server.on("request", (req, res) => {
   // "antwoordkwijt": wijzigingen komen wel aan, maar het antwoord raakt onderweg kwijt.

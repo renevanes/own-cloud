@@ -136,3 +136,30 @@ test("een gewijzigde keer weer weghalen, en de reeks is intussen ergens anders w
   await page.locator("#offlineWacht li").getByRole("button", { name: "Mijn versie terugzetten" }).click(); await bijgewerkt(page);
   expect((await haal(request, `/api/events?from=${van}&to=${tot}`)).map((e: any) => e.title).sort()).toEqual(["Koor met taart", "Lopen", "Tandarts"]);
 });
+
+test("uren schrijven, wijzigen en de stopwatch zonder verbinding", async ({ page, request }) => {
+  test.setTimeout(60_000); await request.put("/api/gebruik", { headers: auth, data: { soort: "zelfstandige" } });
+  const k = await (await request.post("/api/klanten", { headers: auth, data: { naam: "Jansen", tarief: 8000 } })).json(), nu = new Date(), dag = `${nu.getFullYear()}-${String(nu.getMonth() + 1).padStart(2, "0")}-${String(nu.getDate()).padStart(2, "0")}`;
+  for (const [tekst, minuten] of [["Bouwen", 60], ["Weg ermee", 30]] as const) await request.post("/api/uren", { headers: auth, data: { klant: k.id, dag, minuten, tekst } });
+  await page.reload(); await expect(page.locator("#app")).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if ((await (await caches.open(n)).keys()).some((x) => x.url.includes("/api/inkoop"))) return true; return false; }), { timeout: 15_000 }).toBe(true);
+  await storing(page, "fout"); await naar(page, "werk"); const dlg = page.locator("#werkDlg"), rijen = page.locator(".werk-uren [data-uur]");
+  // Stopwatch: hier gestart en gestopt.
+  await page.locator('[data-doe="start"]').click(); await dlg.locator("[name=klant]").selectOption(k.id); await dlg.locator("[name=tekst]").fill("Onderweg"); await dlg.locator("button.primary").click();
+  await expect(page.locator(".werk-klok.loopt")).toContainText("Jansen"); await page.locator('[data-doe="stop"]').click(); await expect(page.locator("#melding")).toContainText("0:05 uur opgeschreven bij Jansen");
+  await page.locator('[data-deel="uren"]').click(); await expect(rijen).toHaveCount(3); await expect(page.locator(".werk-uren .taak-kop")).toContainText("1:35");
+  await rijen.filter({ hasText: "Bouwen" }).click(); await dlg.locator("[name=duur]").fill("2"); await dlg.locator("button.primary").click(); await expect(page.locator(".werk-uren .taak-kop")).toContainText("2:35");
+  await rijen.filter({ hasText: "Weg ermee" }).click(); await dlg.getByRole("button", { name: "Verwijderen" }).click(); await expect(rijen).toHaveCount(2);
+  await page.locator("#werkNieuw").click(); await dlg.locator("[name=duur]").fill("0:45"); await dlg.locator("[name=klant]").selectOption(k.id); await dlg.locator("[name=tekst]").fill("Bellen"); await dlg.locator("button.primary").click(); await expect(rijen).toHaveCount(3);
+  await weer(page); await bijgewerkt(page);
+  const uren = await haal(request, "/api/uren"); expect(uren.items.map((u: any) => [u.tekst, u.minuten, u.klant === k.id, u.declarabel, u.tarief]).sort()).toEqual([["Bellen", 45, true, true, 8000], ["Bouwen", 120, true, true, 8000], ["Onderweg", 5, true, true, 8000]]);
+  expect((await haal(request, "/api/uren/klok")).loopt).toBeNull();
+});
+
+test("de stopwatch liep al, en is ergens anders ook gestopt", async ({ page, request }) => {
+  await request.put("/api/gebruik", { headers: auth, data: { soort: "zelfstandige" } }); await request.post("/api/uren/klok", { headers: auth, data: { tekst: "Schilderen" } });
+  const stop = () => page.evaluate(async () => { const r = await fetch("/api/uren/klok/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); return [r.status, (await r.json()).uren?.tekst, (await (await fetch("/api/uren/klok")).json()).loopt]; });
+  await page.evaluate(async () => { await fetch("/api/uren/klok"); await new Promise((r) => setTimeout(r, 300)); }); await storing(page, "fout"); await page.evaluate(() => fetch("/api/uren/klok"));
+  expect(await stop()).toEqual([202, "Schilderen", null]); await page.request.post("/__test/binnen", { data: { method: "POST", url: "/api/uren/klok/stop", payload: {}, auth } }); await weer(page);
+  await expect(page.locator("#offlineWacht")).toContainText("Kijk of deze uren er al staan", { timeout: 20_000 }); expect((await haal(request, "/api/uren")).items).toHaveLength(1);
+});

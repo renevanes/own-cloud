@@ -1,15 +1,15 @@
 import { foldSections } from "./fold.js";
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
-const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
-const SOORT = { taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
-const VELD = { titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", vast: "Bovenaan", boek: "Adresboek",
+const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["work", "Klanten en uren"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
+const SOORT = { taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], uren: ["Uren", "klok"], klok: ["Stopwatch", "klok"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
+const VELD = { titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", klant: "Klant", project: "Project", dag: "Datum", minuten: "Minuten", declarabel: "Op een factuur", soort: "Soort uren", vast: "Bovenaan", boek: "Adresboek",
   "details.emails": "Mailadressen", "details.phones": "Nummers", "details.adressen": "Adressen", "details.verjaardag": "Verjaardag", "details.bedrijf": "Bedrijf", "details.notitie": "Notitie", "details.groepen": "Groepen" };
 /** Een waarde in gewone tekst. */
 function waarde(veld, v) {
   if (v === null || v === "" || Array.isArray(v) && !v.length) return "Leeg";
   if (["start", "end", "herinnering"].includes(veld)) return datumTijd(v);
-  if (["all_day", "vast"].includes(veld)) return v ? "Ja" : "Nee";
+  if (["all_day", "vast", "declarabel"].includes(veld)) return v ? "Ja" : "Nee";
   if (Array.isArray(v)) return v.map((x) => (typeof x === "string" ? x : x.waarde ?? [x.straat, x.postcode, x.plaats].filter(Boolean).join(" "))).join(", ");
   return typeof v === "object" ? v.naam ?? "" : String(v).slice(0, 300);
 }
@@ -34,7 +34,10 @@ export function createOffline({ api, esc, section }, delen) {
   let klaargezet = false;
   const uitgezet = (v) => { try { if (v === undefined) return !!localStorage.getItem("eigen.offline.uit"); if (v) localStorage.setItem("eigen.offline.uit", "1"); else localStorage.removeItem("eigen.offline.uit"); } catch { /* geen opslag */ } return false; };
   async function vanzelf() {
-    if (!window.EigenPhone || uitgezet() || (await message("status")).config?.mail !== undefined) return;
+    if (!window.EigenPhone || uitgezet()) return;
+    const c = (await message("status")).config;
+    // Stond alles al aan, dan gaat wat er later bij kwam vanzelf mee.
+    if (c?.mail !== undefined && !(c.work === undefined && KEUZES.every(([naam]) => naam === "work" || c[naam]))) return;
     await message("configure", { choices: Object.fromEntries(KEUZES.map(([naam]) => [naam, true])) });
     navigator.storage?.persist?.().catch(() => {});
   }
@@ -82,7 +85,7 @@ export function createOffline({ api, esc, section }, delen) {
   /** Eén wachtende wijziging: wat het is, hoe het ervoor staat, en bij een botsing jouw versie naast die in je cloud. */
   function rij(r) {
     const [soort, teken] = SOORT[r.soort], b = r.botsing, knop = (keuze, tekst, stijl = "ghost") => `<button type="button" class="${stijl}" data-kies="${keuze}" data-id="${esc(r.id)}">${tekst}</button>`;
-    const wat = r.op === "weg" ? "Verwijderen" : r.op === "maak" ? "Nieuw" : r.op === "klaar" ? "Afvinken" : "Gewijzigd";
+    const wat = r.op === "weg" ? "Verwijderen" : r.op === "maak" ? "Nieuw" : r.op === "klaar" ? "Afvinken" : r.op === "start" ? "Gestart" : r.op === "stop" ? "Gestopt" : "Gewijzigd";
     const uitleg = !b ? (r.status === "pending" ? (r.soort === "post" ? "Gaat vanzelf weg zodra er verbinding is" : "Wacht op verbinding") : r.error ?? "Dit kon niet worden bijgewerkt.")
       : b.soort === "weg" ? "Jij wijzigde dit, maar het is ergens anders verwijderd." : b.soort === "gewijzigd" ? "Jij verwijderde dit, maar het is ergens anders gewijzigd." : "Dit is ook ergens anders gewijzigd. Welke versie wil je houden?";
     const vergelijk = b?.soort === "velden" ? `<dl class="botsing">${b.velden.map((v) => `<dt>${esc(VELD[v.veld] ?? v.veld)}</dt><dd><small>Hier</small> ${esc(waarde(v.veld, v.mijn))}</dd><dd><small>In je cloud</small> ${esc(waarde(v.veld, v.cloud))}</dd>`).join("")}</dl>` : "";

@@ -43,5 +43,6 @@
  "Allebei houden": "Keep both",
  "Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 300 MB. Ze zijn leesbaar voor iemand die dit browserprofiel kan openen. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen of een ander account wist alles wat hier staat, ook wijzigingen die nog wachten.": "Only save on your own device. Your browser keeps the data you choose for up to 7 days after your last connection, up to 300 MB. Anyone who can open this browser profile can read it. Files for which you chose <b>Keep offline</b> yourself stay longer: up to 30 days after your last connection, up to 1 GB together. Logging out or another account erases everything here, including changes that are still waiting.",
  "Ze gaan vanzelf naar je cloud zodra je verbinding hebt.": "They go to your cloud by themselves as soon as you have a connection.",
- "Deze wijziging weggooien? Hij gaat dan niet naar je cloud.": "Discard this change? It will not go to your cloud."
+ "Deze wijziging weggooien? Hij gaat dan niet naar je cloud.": "Discard this change? It will not go to your cloud.",
+ "Gestart": "Started"
 }

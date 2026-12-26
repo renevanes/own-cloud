@@ -8,5 +8,8 @@
  "Terugzetten kan zodra er weer verbinding is.": "You can restore this once there is a connection again.",
  "Log opnieuw in.": "Log in again.",
  "We weten niet zeker of dit is aangekomen. Kijk of het in je cloud staat voordat je het opnieuw probeert.": "We are not sure whether this arrived. Check whether it is in your cloud before you try again.",
- "Dit hoort bij iets wat niet kon worden bijgewerkt.": "This belongs to something that could not be updated."
+ "Dit hoort bij iets wat niet kon worden bijgewerkt.": "This belongs to something that could not be updated.",
+ "Je cloud gaf geen antwoord. Probeer het nog eens.": "Your cloud did not answer. Try again.",
+ "De stopwatch is intussen ergens anders gestopt of opnieuw gestart.": "The stopwatch has since been stopped or restarted somewhere else.",
+ "De stopwatch is ook ergens anders gestopt. Kijk of deze uren er al staan voordat je ze bijwerkt.": "The stopwatch was also stopped somewhere else. Check whether these hours are already there before you update them."
 }

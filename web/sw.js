@@ -115,6 +115,7 @@ function allowed(path, c) {
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && path === "/api/contacts") return true;
   if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
+  if (c.work && /^\/api\/(klanten(?:\/[0-9a-f-]{36})?|uren(?:\/(?:klok|inzicht|voorstellen))?|ritten|facturen|inkoop)$/.test(path)) return true;
   return c.photos && /^\/api\/photos(?:\/(?:summary|tags|map|\d+\/(?:thumb|annotations)))?$/.test(path);
 }
 async function limitedBody(stream, maximum) {
@@ -209,7 +210,7 @@ async function uitVoorraad(request, c) {
   return null;
 }
 /** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
-const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"] };
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"] };
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
   const rest = (u) => [...u.searchParams].filter(([k]) => !zelf.includes(k)).sort().join("&");
@@ -222,6 +223,12 @@ function neemDeel(vraag, ander, data) {
     return getal(a, "from") <= van && getal(a, "to") >= tot ? data.filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van) : null;
   }
   if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.slice(0, getal(v, "limit", 50)) : null;
+  if (vraag.pathname === "/api/facturen") return data;
+  if (vraag.pathname.startsWith("/api/uren")) {
+    if ((a.get("van") ?? "0") > (v.get("van") ?? "0") || (a.get("tot") ?? "9") < (v.get("tot") ?? "9") || data.totaal > data.items.length) return null;
+    const items = data.items.filter((u) => (!v.has("van") || u.dag >= v.get("van")) && (!v.has("tot") || u.dag <= v.get("tot")));
+    return { ...data, ...(vraag.pathname === "/api/uren" ? urenSom(items) : {}), items: items.slice(0, getal(v, "aantal", 200)) };
+  }
   // Taken en notities per bladzijde: alleen uit een lijst die vooraan begint en zelf geen filter heeft.
   if (getal(a, "vanaf", 0) || ["van", "tot", "lijst"].some((k) => a.has(k))) return null;
   const compleet = data.items.length >= data.totaal, vanaf = getal(v, "vanaf", 0), aantal = getal(v, "aantal", 100), lijst = v.get("lijst");
@@ -245,6 +252,10 @@ function vul(mail = {}) {
     if (vorige?.stand === stand && Date.now() - vorige.op < 12 * 3600_000) return;
     const van = new Date(nu.getFullYear(), nu.getMonth() - 1, -7).getTime(), tot = new Date(nu.getFullYear(), nu.getMonth() + 4, 8).getTime();
     for (const pad of ["/api/me", "/api/postvakken", "/api/werk-prive", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
+    if (c.work && (await session()).onderdelen?.includes("werk")) {
+      const dag = (n) => { const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + n, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+      for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
+    }
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
@@ -363,7 +374,7 @@ self.addEventListener("message", (event) => {
         const user = await session(), current = await config();
         if (current?.identity !== identity(user)) await clear(!current || zelfde(current, user)); // wachtende wijzigingen van een ander gooit werkBij weg
         const choices = message.choices ?? {};
-        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, queue: !!choices.queue }, "config");
+        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, work: !!choices.work, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
         await rememberUser(user);
         value = { ok: true };
