@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
 /** Mail zoals jij het kiest: het scherm Hoe Mail werkt, en wat er dan verandert. */
 let kop: Record<string, string>;
@@ -74,7 +75,7 @@ test("terug naar standaard, met een weg terug", async ({ page }) => {
 
 for (const [keuze, gelezen] of [["zelf", 0], ["meteen", 1]] as const) test(`zonder verbinding: een geopende mail is daarna ${gelezen ? "gelezen" : "nog ongelezen"} (${keuze})`, async ({ page }) => {
   const storing = (soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
-  await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]);
+  await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.addInitScript(() => { (window as unknown as Record<string, unknown>).EigenPhone = { info: () => "null" }; }); // de app zet je mail vast klaar
   await page.goto("/#instellingen/mailgedrag"); await page.reload(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   await expect.poll(() => page.evaluate(async (k) => {

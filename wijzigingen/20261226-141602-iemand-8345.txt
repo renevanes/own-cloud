@@ -1,0 +1,2 @@
+Teruggaan naar een eerdere versie kan nu ook als een van je servers stil ligt. Die volgt vanzelf zodra hij weer meedoet.
+Lukt de back-up vooraf niet, dan kun je er bewust voor kiezen om zonder back-up terug te gaan.

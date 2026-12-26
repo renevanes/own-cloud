@@ -4,13 +4,16 @@ name: Openbare site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "taal/*/web/shared/soevereiniteit.js.json", "web/shared/tokens.css", ".github/workflows/pages.yml"]
+    paths: &paden ["site/**", "taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "taal/*/web/shared/soevereiniteit.js.json", "web/shared/tokens.css", ".github/workflows/pages.yml", test/site.test.ts]
+  # Een voorstel voor alleen de site heeft hier zijn hele controle; de andere controles slaan het over.
+  pull_request:
+    paths: *paden
   workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:
-  group: openbare-site
-  cancel-in-progress: false
+  group: openbare-site-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   bouwen:
     runs-on: ubuntu-24.04
@@ -25,7 +28,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
-      - run: npx tsx --test test/site.test.ts
+      - run: npm test -- test/site.test.ts test/taal.test.ts
       - run: npm run site
       - id: pages
         name: Staat Pages aan?

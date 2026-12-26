@@ -73,7 +73,7 @@ export interface ClusterInfo {
   wantWitness: number;
   autoHeal: boolean;
   unreachable: string[];
-  update?: { current?: string; window?: [number, number]; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean } | null; running: boolean; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean } | null; running: boolean; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
@@ -349,7 +349,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const u = cluster.update;
   if (u) {
     const base = { id: "software", group: "Servers" as const, title: "Software bijgewerkt" };
-    if (u.failed?.terug) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}).`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
+    if (u.failed?.backup) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.` });
+    else if (u.failed?.terug) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}).`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
     else if (u.failed) checks.push({ ...base, status: "warn", detail: `Bijwerken naar ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}); de vorige versie draait gewoon door.`, fix: { action: "update:run", label: "Opnieuw proberen" } });
     else if (u.running) checks.push({ ...base, status: "ok", detail: u.terug ? `Gaat nu terug naar versie ${u.naar}` : `Wordt nu bijgewerkt naar ${u.naar ?? u.available ?? "de nieuwste versie"}` });
     else if (u.teruggegaan) checks.push({ ...base, status: "ok", detail: `Je ging terug naar versie ${u.current}. Automatisch bijwerken wacht nog.`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });

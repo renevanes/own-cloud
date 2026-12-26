@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ADRES } from "./adres.js";
 test.beforeEach(async ({ request }) => { await request.post("/__test/reset"); });
 
 test("iemand laten meekijken: code maken, de ander kijkt, jij ziet wat en stopt het", async ({ page, browser }) => {
@@ -9,7 +10,7 @@ test("iemand laten meekijken: code maken, de ander kijkt, jij ziet wat en stopt 
   await root.locator('[value="mail"]').check(); await root.locator("form button.primary").click();
   const code = (await root.locator(".meekijk-code").textContent())!; expect(code).toMatch(/^\w{5}-\w{5}$/); await beeld(page, "mk2-tel");
 
-  const ander = await browser.newContext({ baseURL: "http://127.0.0.1:4137", viewport: { width: 1000, height: 800 }, locale: "nl-NL" }), h = await ander.newPage();
+  const ander = await browser.newContext({ baseURL: ADRES, viewport: { width: 1000, height: 800 }, locale: "nl-NL" }), h = await ander.newPage();
   await h.goto("/d/meekijken"); await beeld(h, "mk3-pc"); await h.locator('[name="naam"]').fill("Piet <b>"); await h.locator('[name="code"]').fill(code.toLowerCase()); await h.locator("button").click();
   await expect(h.locator("h1")).toHaveText("Meekijken bij Owner"); await beeld(h, "mk4-pc"); await expect(h.locator(".tabs a")).toHaveText(["Start", "Techniek", "Mail"]);
   await h.locator(".tabs a", { hasText: "Techniek" }).click(); await expect(h.locator("main")).toContainText("Gezondheid"); await beeld(h, "mk5-pc");

@@ -161,6 +161,9 @@ er een volledige back-up, dan gaan de servers één voor één terug, met dezelf
 
 - De gegevens gaan niet terug in de tijd. Migraties voegen alleen iets toe, dus een oudere versie laat nieuwere tabellen met rust.
 - Automatisch bijwerken wacht daarna een week. *Nu bijwerken* kan altijd. Lukt het teruggaan niet, dan vervalt het wachten.
+- Ligt er een server stil, dan gaan de andere zonder hem terug. Komt hij in die week terug op de nieuwere versie, dan volgt hij vanzelf.
+  Heb je maar één werkende dataserver, dan is je cloud een paar minuten weg.
+- Lukt de back-up vooraf niet, dan stopt het teruggaan. Daarna kan het ook zonder back-up; dat vraagt een apart vinkje.
 - Versies met een lek of een ernstige fout vallen af. Draait een cloud er nog een, dan wacht het automatisch bijwerken niet
   (`rustig.json`, zie BROKER.md).
 - De Android-app gaat niet mee: Android staat geen oudere versie over een nieuwere toe.

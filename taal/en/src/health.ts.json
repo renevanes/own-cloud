@@ -104,5 +104,6 @@
  "Je cloud draait versie {0}. Een nieuwe versie komt vanzelf zodra die een week goed draait.": "Your cloud runs version {0}. A new version comes by itself once it has run well for a week.",
  "Teruggaan naar versie {0} lukte niet op {1} ({2}).": "Going back to version {0} did not work on {1} ({2}).",
  "Gaat nu terug naar versie {0}": "Going back to version {0} now",
- "Je ging terug naar versie {0}. Automatisch bijwerken wacht nog.": "You went back to version {0}. Automatic updates are on hold for now."
+ "Je ging terug naar versie {0}. Automatisch bijwerken wacht nog.": "You went back to version {0}. Automatic updates are on hold for now.",
+ "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.": "Going back to version {0} was stopped because the backup beforehand failed. Under Where I run you can also go back without one."
 }

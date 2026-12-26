@@ -1,5 +1,6 @@
 /** Zonder verbinding wisselen tussen omgevingen: je ziet alleen wat daar hoort, ook als je dat nog niet eerder opende. */
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 
 test("wisselen van omgeving werkt zonder verbinding", async ({ page, request, context }) => {
@@ -8,7 +9,7 @@ test("wisselen van omgeving werkt zonder verbinding", async ({ page, request, co
   const { lijst } = await stuur("/api/omgevingen/begin", {}), werk = lijst[1], lijstWerk = await stuur(`/api/omgevingen/${werk.id}/thuis`, { soort: "takenlijst" });
   await stuur("/api/taken", { titel: "Band plakken" }); await stuur("/api/taken", { titel: "Offerte sturen", lijst: lijstWerk.id });
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
-  await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]);
+  await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true; return false; }), { timeout: 20_000 }).toBe(true);
 
