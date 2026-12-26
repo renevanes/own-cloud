@@ -60,4 +60,4 @@ export function vulIconen(root = document) {
 }
 ''')
 PY
-cp web/shared/iconen.js web/shared/knopiconen.js web-dienst/   # de Dienst draait los van de cloud
+cp web/shared/iconen.js web/shared/knopiconen.js web/shared/tooltip.js web-dienst/   # de Dienst draait los van de cloud
