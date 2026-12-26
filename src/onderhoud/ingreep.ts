@@ -116,7 +116,9 @@ async function oudeSchijven(svc: ClusterService, nu: number) {
   for (const naam of new Set(svc.nodes("status IN ('ready','removed')").map((n) => n.provider))) {
     const prov = svc.cfg.providers[naam] ? svc.provider(naam) : null;
     if (!prov?.looseDisks || !prov.deleteDisk) continue;
-    const schijven = await prov.looseDisks(oudeSchijf(svc.cfg.cluster));
+    // Geeft de ene aanbieder geen antwoord, dan gaat de andere gewoon door. Niet weten wat er staat is nooit een reden om iets te doen.
+    const schijven = await prov.looseDisks(oudeSchijf(svc.cfg.cluster)).catch((e) => { console.error(`oude schijven bij ${naam}:`, (e as Error).message); return null; });
+    if (!schijven) continue;
     if (!svc.raft.isLeader()) return;
     if (!schijven.length) { klaar(svc, `wissen:${naam}:`); continue; }
     for (const s of schijven) {

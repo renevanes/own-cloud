@@ -1,9 +1,9 @@
 /**
  * Onderhoud: wat je cloud zelf doet en wat hij eerst vraagt (keuze.ts), en onderhoud vanuit GitHub zonder wachtwoord (githubpas.ts).
  *
- * Losser zetten vraagt het wachtwoord van de eigenaar, strenger zetten niet. Vanuit GitHub kan alleen: kijken hoe de
- * cloud ervoor staat, bijwerken, en vragen om een reserve te herstarten, te vervangen of een schone schijf te geven (ingreep.ts). Dat pasje is nergens anders geldig, dus mail, foto's, bestanden en
- * instellingen blijven dicht. Alles houdt zich aan de keuze van de eigenaar.
+ * Losser zetten vraagt het wachtwoord van de eigenaar, strenger zetten niet. Vanuit GitHub kan alleen: kijken hoe de cloud ervoor staat,
+ * bijwerken, en vragen om een reserve te herstarten, te vervangen of een schone schijf te geven (ingreep.ts). Dat pasje is nergens anders
+ * geldig, dus mail, foto's, bestanden en instellingen blijven dicht. Alles houdt zich aan de keuze van de eigenaar.
  */
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
