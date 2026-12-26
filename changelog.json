@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.191",
+    "date": "2026-12-26",
+    "changes": [
+      "Je cloud hapert niet meer als hij, bij veel mail, bijlagen doorzoekbaar maakt of een server net de leiding neemt."
+    ]
+  },
+  {
     "version": "1.190",
     "date": "2026-12-26",
     "changes": [
