@@ -123,6 +123,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (gezondheid && reserveIp) {
         const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
+        // Ruimte en wat hij nog moet ophalen: dat weet alleen de reserve zelf; zijn webadres geeft het antwoord van de leider.
+        const eigen = await rpc<NodeInfo>(keysFor(c).cluster, `http://${reserveIp}:${c.clusterPort}`, { type: "nodeInfo" }, 5000).catch(() => null);
+        gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist })}`);
         const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");
         if (scwReserve && !(await leeft(reserveIp))) gezondheid.unshift(...await Promise.all([
           poorten(reserveIp, [22, 25, 80, 443, 993, c.clusterPort, 9]).then((p) => `reserve poorten: ${p}`),

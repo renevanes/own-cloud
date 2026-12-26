@@ -1,0 +1,1 @@
+De controle van je cloud laat ook zien hoeveel ruimte de reserveserver heeft en of die alle bestanden heeft
