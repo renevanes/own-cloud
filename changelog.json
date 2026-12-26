@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.202",
+    "date": "2026-12-26",
+    "changes": [
+      "De melding dat je cloud wordt bijgewerkt zegt nu of je door kunt werken. Bij Details zie je of je cloud bereikbaar is, hoe ver hij is, hoe lang het meestal duurt en of je iets moet doen. Je kunt de melding ook wegtikken."
+    ]
+  },
+  {
     "version": "1.201",
     "date": "2026-12-26",
     "changes": [
