@@ -1,7 +1,7 @@
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson } from "./http.js";
 import { L, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
-import { haal } from "../../haal.js";
+import { grens } from "../../grens.js";
 
 // ───────── Hetzner Cloud (Duitsland, Finland) ─────────
 
@@ -73,13 +73,13 @@ export class HetznerDns implements DnsProvider {
     const h = { authorization: `Bearer ${this.cfg.token}`, "content-type": "application/json" };
     const name = sub || "@";
     if (!values.length) {
-      const r = await haal(`${base}/${name}/${type}`, { method: "DELETE", headers: h });
+      const r = await fetch(`${base}/${name}/${type}`, { signal: grens(), method: "DELETE", headers: h });
       if (!r.ok && r.status !== 404) throw new Error(`Hetzner DNS delete ${name}/${type}: ${r.status}`);
       return;
     }
     const records = values.map((value) => ({ value }));
-    let r = await haal(`${base}/${name}/${type}/actions/set_records`, { method: "POST", headers: h, body: JSON.stringify({ records }) });
-    if (r.status === 404) r = await haal(base, { method: "POST", headers: h, body: JSON.stringify({ name, type, ttl, records }) });
+    let r = await fetch(`${base}/${name}/${type}/actions/set_records`, { signal: grens(), method: "POST", headers: h, body: JSON.stringify({ records }) });
+    if (r.status === 404) r = await fetch(base, { signal: grens(), method: "POST", headers: h, body: JSON.stringify({ name, type, ttl, records }) });
     if (!r.ok) throw new Error(`Hetzner DNS ${name}/${type}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   }
 }
@@ -173,7 +173,7 @@ export const hetzner: ProviderAdapter = {
     name: "Hetzner DNS",
     keyHelp: "Hetzner Console → je project → Beveiliging → API-tokens. Maak de DNS-zone eerst aan (Console → DNS).",
     async connect(fields, zone) {
-      const r = await haal(`https://api.hetzner.cloud/v1/zones?name=${zone}`, { headers: { authorization: `Bearer ${fields.token}` } });
+      const r = await fetch(`https://api.hetzner.cloud/v1/zones?name=${zone}`, { signal: grens(), headers: { authorization: `Bearer ${fields.token}` } });
       if (!r.ok) throw new Error("Hetzner accepteert dit token niet (of DNS staat nog in de oude DNS-console)");
       const j = (await r.json()) as { zones?: { authoritative_nameservers?: { assigned?: string[] } }[] };
       if (!j.zones?.length) throw new Error(`Maak eerst de zone ${zone} aan in de Hetzner Console → DNS`);

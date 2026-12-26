@@ -15,7 +15,7 @@ process.env.DATA_DIR = tmp;
 const { default: Fastify } = await import("fastify");
 const { proxyTo } = await import("../src/cluster/proxy.js");
 const { door } = await import("../src/stroom.js");
-const { haal } = await import("../src/haal.js");
+const { grens } = await import("../src/grens.js");
 const { alleenVerbinding, installAfronden, nogBezig, rondAf } = await import("../src/afronden.js");
 const { buildApp } = await import("../src/server.js");
 const { db } = await import("../src/db.js");
@@ -62,7 +62,7 @@ test("een bestand dat net weg is geeft een fout bij wie leest, niet bij de hele 
 
 test("een aanbieder die niets meer zegt houdt een taak niet vast", async () => {
   const stil = http.createServer(() => {}); await new Promise<void>((r) => stil.listen(0, "127.0.0.1", r));
-  const begin = Date.now(); await assert.rejects(haal(`http://127.0.0.1:${poort(stil)}/`, {}, 200), { name: "TimeoutError" }); assert.ok(Date.now() - begin < 2000);
+  const begin = Date.now(); await assert.rejects(fetch(`http://127.0.0.1:${poort(stil)}/`, { signal: grens(200) }), { name: "TimeoutError" }); assert.ok(Date.now() - begin < 2000);
   stil.closeAllConnections(); stil.close();
 });
 

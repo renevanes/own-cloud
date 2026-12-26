@@ -1,6 +1,6 @@
 import type { DnsProvider, ProviderAdapter } from "./types.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
-import { haal } from "../../haal.js";
+import { grens } from "../../grens.js";
 
 /** Basisadres van deSEC (in tests een nepserver via EIGEN_DESEC_URL). */
 export const desecApi = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/api/v1").replace(/\/$/, "");
@@ -11,7 +11,7 @@ export class DesecDns implements DnsProvider {
   async setRecords(sub: string, type: string, values: string[], ttl: number) {
     // deSEC hanteert standaard een minimale TTL van 3600 s; dat is prima omdat failover niet van DNS afhangt.
     const api = (this.cfg.api || desecApi()).replace(/\/+$/, "");
-    const r = await haal(`${api}/domains/${this.cfg.zone}/rrsets/`, {
+    const r = await fetch(`${api}/domains/${this.cfg.zone}/rrsets/`, { signal: grens(),
       method: "PUT",
       headers: { authorization: `Token ${this.cfg.token}`, "content-type": "application/json" },
       body: JSON.stringify([{ subname: sub, type, ttl: Math.max(ttl, 3600), records: values }]),
@@ -60,11 +60,11 @@ export const desec: ProviderAdapter = {
     async connect(fields, zone) {
       const base = (fields.api || desecApi()).replace(/\/+$/, "");
       const h = { authorization: `Token ${fields.token}`, "content-type": "application/json" };
-      const r = await haal(`${base}/domains/${zone}/`, { headers: h });
+      const r = await fetch(`${base}/domains/${zone}/`, { signal: grens(), headers: h });
       if (r.status === 401 || r.status === 403) throw new Error("deSEC accepteert dit token niet");
       if (r.status === 404) {
         if (zone.endsWith(".dedyn.io")) throw new Error(`${zone} bestaat (nog) niet bij deSEC. Maak het account opnieuw aan met een andere naam.`);
-        const cr = await haal(`${base}/domains/`, { method: "POST", headers: h, body: JSON.stringify({ name: zone }) });
+        const cr = await fetch(`${base}/domains/`, { signal: grens(), method: "POST", headers: h, body: JSON.stringify({ name: zone }) });
         if (!cr.ok) throw new Error(`Domein toevoegen bij deSEC mislukt: ${(await cr.text()).slice(0, 200)}`);
       }
       return { nameservers: ["ns1.desec.io", "ns2.desec.org"] };

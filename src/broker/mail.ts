@@ -2,7 +2,6 @@ import nodemailer, { type Transporter } from "nodemailer";
 import type { BrokerConfig } from "./config.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
-import { haal } from "../haal.js";
 
 export interface Mailer { send(to: string, subject: string, text: string): Promise<void> }
 
@@ -26,7 +25,7 @@ export function parseFrom(from: string) {
 export async function temSend(url: string, apiBase: string, from: string, to: string, subject: string, text: string) {
   const u = new URL(url);
   const project = decodeURIComponent(u.username), key = decodeURIComponent(u.password), region = u.hostname || "fr-par";
-  const r = await haal(`${apiBase.replace(/\/+$/, "")}/transactional-email/v1alpha1/regions/${encodeURIComponent(region)}/emails`, {
+  const r = await fetch(`${apiBase.replace(/\/+$/, "")}/transactional-email/v1alpha1/regions/${encodeURIComponent(region)}/emails`, {
     method: "POST",
     headers: { "x-auth-token": key, "content-type": "application/json" },
     body: JSON.stringify({ from: parseFrom(from), to: [{ email: to }], subject, text, project_id: project }),

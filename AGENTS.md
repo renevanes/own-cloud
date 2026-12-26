@@ -109,7 +109,7 @@ en `kern/OVERSTAPPEN.md`.
 - **Grote clouds.** Eén trage vraag houdt iedereen op. Nieuw scherm of vaste ronde: `npx tsx scripts/proef-schermen.ts` opent alles met 60.000 mails en
   noemt wat te lang duurt. Lange lijsten in stukjes (`langs` in `src/davLijst.ts`), nooit een vraag per rij.
 - **Storingen klein houden.** Een bestand door een bewerking heen: `door(a, b)` (`src/stroom.ts`), nooit `a.pipe(b)`. Een vraag aan iets van buiten heeft altijd een
-  tijdslimiet: `haal` (`src/haal.ts`). Werk dat een herstart niet mag afbreken: `rondAf` (`src/afronden.ts`).
+  tijdslimiet: `signal: grens()` (`src/grens.ts`). Werk dat een herstart niet mag afbreken: `rondAf` (`src/afronden.ts`).
 - **Bewaartijden en grenzen** zijn een keuze bij Regels (`src/bewaren.ts`), met wat het was als standaard. Geen nieuwe vaste getallen voor hoelang iets blijft.
 - **Meldingen** lopen altijd via `src/meldingen`: meld een nieuwe soort aan met `registreerSoort({ id: "onderdeel.wat", … })`
   (`soorten.ts`) en roep daarna `meld(userId, "onderdeel.wat", { titel, tekst, link, sleutel })` aan. Instelscherm, lijst,

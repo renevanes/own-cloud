@@ -19,7 +19,6 @@
 import type { AdminConfig } from "./vault.js";
 import { aanbiederNet, beheerToken, type AanbiederState } from "./aanbieder.js";
 import { AANBIEDERS_URL } from "./extras.js";
-import { haal } from "../haal.js";
 
 export const GITHUB_API = () => (process.env.EIGEN_GITHUB_API ?? "https://api.github.com").replace(/\/+$/, "");
 export const LIJST_REPO = "renevanes/own-cloud";
@@ -43,7 +42,7 @@ interface GhRes { status: number; json: any; scopes: string | null }
 async function gh(token: string | undefined, method: string, path: string, body?: unknown): Promise<GhRes> {
   let r: Response;
   try {
-    r = await haal(`${GITHUB_API()}${path}`, {
+    r = await fetch(`${GITHUB_API()}${path}`, {
       method,
       headers: {
         accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "Eigen-Cloud",
@@ -108,7 +107,7 @@ export function branchFor(url: string) {
 /** De regel van de Dienst (GET /v1/status/lijst met het beheertoken). */
 async function dienstRegel(a: AanbiederState): Promise<{ entry: Regel; voorwaarden: { termsUrl: string | null; privacyUrl: string | null } | null }> {
   let r: Response;
-  try { r = await haal(`${aanbiederNet.reach(a.url!)}/v1/status/lijst`, { headers: { authorization: `Beheer ${beheerToken(a.secret!)}` }, signal: AbortSignal.timeout(10_000) }); }
+  try { r = await fetch(`${aanbiederNet.reach(a.url!)}/v1/status/lijst`, { headers: { authorization: `Beheer ${beheerToken(a.secret!)}` }, signal: AbortSignal.timeout(10_000) }); }
   catch { throw new Error("Je Dienst is nu niet bereikbaar. Probeer het zo opnieuw."); }
   const j: any = await r.json().catch(() => null);
   if (r.status === 404) throw new Error("Je Dienst kent dit nog niet: werk hem eerst bij (Updates), of zet je regel met de hand op de lijst.");
@@ -162,7 +161,7 @@ export async function view(c: AdminConfig, deps: { save: () => void }) {
   let cur: Regel | null = null, lijstFout: string | null = null;
   try {
     let r: Response;
-    try { r = await haal(AANBIEDERS_URL(), { signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } }); }
+    try { r = await fetch(AANBIEDERS_URL(), { signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } }); }
     catch { throw new Error("niet bereikbaar"); }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const list = await r.json().catch(() => null);
