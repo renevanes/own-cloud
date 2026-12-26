@@ -1,1 +1,0 @@
-Terwijl een server zichzelf herstelt, stuurt hij je door naar de server die het wel doet.

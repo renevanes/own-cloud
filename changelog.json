@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.175",
+    "date": "2026-12-26",
+    "changes": [
+      "Terwijl een server zichzelf herstelt, stuurt hij je door naar de server die het wel doet.",
+      "Een server met een volle schijf kan zichzelf nu ook herstellen: hij maakt eerst ruimte.",
+      "Ligt je reserve stil, dan kan je hoofdcloud toch alvast de nieuwste versie krijgen."
+    ]
+  },
+  {
     "version": "1.174",
     "date": "2026-12-26",
     "changes": [
