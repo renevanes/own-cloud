@@ -1148,7 +1148,7 @@ function initMailSettings() {
   const showOut = () => {
     const { open, perHour, perDay } = settings.mailOut;
     $("#mailOutState").textContent = open ? `Aan. Per gebruiker hooguit ${perHour} ontvangers per uur en ${perDay} per dag.` : "Uit. Mail binnen je cloud werkt gewoon; er gaat niets naar andere adressen, ook geen meldingen.";
-    $("#mailOutAsk").hidden = open; $("#mailOutBtn").textContent = open ? "Uitzetten" : "Aanzetten";
+    $("#mailOutAsk").hidden = open; $("#mailOutBtn").textContent = open ? "Uitzetten" : "Aanzetten"; $("#mailOutBtn").hidden = false;
   };
   showOut();
   $("#mailOutBtn").onclick = async () => {
