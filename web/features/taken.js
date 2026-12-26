@@ -23,13 +23,13 @@ export function dagTekst(dag) {
 }
 
 /** Eén taak als regel in een lijst, met een rondje om af te vinken (`t.kijk` = dat mag hier niet). `naam` = de lijst waar hij in staat, als dat iets toevoegt. */
-export function taakRegel(t, i, esc, naam = "") {
+export function taakRegel(t, i, esc, naam = "", stip = "") {
   const sub = [t.datum ? esc(dagTekst(t.datum)) : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !t.klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", t.voor ? `${icoon("persoon", "klein")}${esc(t.voor.naam)}` : "", t.stand && !t.klaar ? STANDEN[t.stand].toLowerCase() : "", t.reacties ? `${icoon("vraag", "klein")}${t.reacties}` : "", esc(naam)].filter(Boolean).join(" · ");
-  return `<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}"${t.kijk ? " disabled" : ""} aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
+  return `<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}"${t.kijk ? " disabled" : ""} aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${stip}${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
 }
 
 /** Takenlijsten met datum, herhaling en herinnering (src/taken). */
-export function createTaken({ api, esc, me, changed, gezin }) {
+export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView");
   const st = { items: [], total: 0, page: 0, lists: [] };
   let turn = 0;
@@ -47,9 +47,9 @@ export function createTaken({ api, esc, me, changed, gezin }) {
 
   async function loadLists() {
     st.lists = await api("/api/taken/lijsten");
-    const now = kies.value || "alles";
+    const now = kies.value || "alles", omg = omgevingen(), hier = st.lists.filter((l) => omg.hoort("takenlijst", l.id));
     const groep = (titel, lijsten) => (lijsten.length ? `<optgroup label="${titel}">${lijsten.map((l) => `<option value="${l.id ?? "geen"}">${esc(l.naam)}${l.open ? ` (${l.open})` : ""}</option>`).join("")}</optgroup>` : "");
-    const lijsten = st.lists.length > 1 ? groep("Lijsten", st.lists.filter((l) => !l.eigenaar)) + groep("Met je gedeeld", st.lists.filter((l) => l.eigenaar)) : "";
+    const lijsten = hier.length > 1 || omg.open() ? groep("Lijsten", hier.filter((l) => !l.eigenaar)) + groep("Met je gedeeld", hier.filter((l) => l.eigenaar)) : "";
     kies.innerHTML = `<option value="alles">Alle taken</option><option value="vandaag">Vandaag en te laat</option>${st.lists.some((l) => mensen(l.id).length) ? '<option value="mij">Op mijn naam</option><option value="anderen">Op naam van een ander</option>' : ""}${lijsten}<option value="klaar">Afgevinkt</option>`;
     kies.value = now; if (!kies.value) kies.value = "alles";
     $("#taskListEdit").hidden = inList() === null;
@@ -79,7 +79,7 @@ export function createTaken({ api, esc, me, changed, gezin }) {
     list.innerHTML = st.items.map((t, i) => {
       const g = klaar ? "" : groep(t), kop = g !== last ? `<li class="taak-kop${g === "Te laat" ? " laat" : ""}">${g}</li>` : ""; last = g;
       const naam = st.lists.length > 1 && ["alles", "vandaag", "mij", "anderen", "klaar"].includes(v) && t.lijst ? st.lists.find((l) => l.id === t.lijst)?.naam : "";
-      return kop + taakRegel({ ...t, kijk: alleen }, i, esc, naam ?? "");
+      return kop + taakRegel({ ...t, kijk: alleen }, i, esc, naam ?? "", omgevingen().stip("takenlijst", t.lijst));
     }).join("") || `<li class="files-empty">${icoon("taken")}${klaar ? "Nog niets afgevinkt." : v === "vandaag" ? "Niets te doen voor vandaag." : v === "mij" ? "Er staat niets op jouw naam." : v === "anderen" ? "Je hebt niets uitgedeeld." : "Geen open taken."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -90,6 +90,8 @@ export function createTaken({ api, esc, me, changed, gezin }) {
   const say = (text, undo) => melding(text, undo && (async () => { await undo(); await after(); }));
   /** Na elke wijziging: lijst, agenda en de wekker op de telefoon bijwerken. */
   async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); await changed(); if (!tab.hidden) await refresh(); }
+  /** In een omgeving komt een nieuwe taak in de lijst die daar hoort. */
+  const metLijst = async (b) => { const id = b.lijst == null || b.lijst === "nieuw" ? await omgevingen().thuis("takenlijst") : null; return { ...b, lijst: id || (b.lijst === "nieuw" ? null : b.lijst ?? null) }; };
   const send = (method, path, body) => api("/api/taken" + path, { method, body: body ?? (method === "DELETE" ? undefined : {}) });
   const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -123,13 +125,13 @@ export function createTaken({ api, esc, me, changed, gezin }) {
     const soort = !t.herinnering ? "" : t.herinnering === vast("dag", t.datum) ? "dag" : t.herinnering === vast("avond", t.datum) ? "avond" : "zelf";
     const lokaal = (ms) => `${dagVan(new Date(ms))}T${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
     const opties = (o, now) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === now ? "selected" : ""}>${l}</option>`).join("");
-    const alleen = kijken(t.lijst), lijsten = st.lists.filter((l) => l.schrijven !== false || l.id === t.lijst);
+    const alleen = kijken(t.lijst), lijsten = st.lists.filter((l) => l.schrijven !== false || l.id === t.lijst), erbij = t.id ? "" : omgevingen().nieuwOptie("takenlijst"), inLijst = t.lijst ?? (t.id ? null : omgevingen().eerste("takenlijst") || null);
     dialog.className = "dlg vol"; dialog.innerHTML = `<form><h3>${t.id ? "Taak" : "Nieuwe taak"}</h3>${alleen ? `<p class="muted">Je mag hier alleen kijken.</p>` : ""}
       <label>Wat wil je doen<input name="titel" required maxlength="500" autocomplete="off" value="${esc(t.titel)}"></label>
       <div class="row taak-rij"><label>Datum<input type="date" name="datum" value="${t.datum ?? ""}"></label><label>Herhalen<select name="herhaal">${opties(HERHAAL, t.herhaal ?? "")}</select></label></div>
       <label>Herinnering<select name="soort">${opties(HERINNER, soort)}</select></label>
       <label data-zelf>Dag en tijd<input type="datetime-local" name="moment" value="${lokaal(t.herinnering ?? moment(t.datum ?? over(1), 0, 9))}"></label>
-      ${lijsten.length > 1 ? `<label>Lijst<select name="lijst">${lijsten.map((l) => `<option value="${l.id ?? ""}" ${l.id === (t.lijst ?? null) ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select></label>` : ""}
+      ${lijsten.length > 1 || erbij ? `<label>Lijst<select name="lijst">${erbij}${lijsten.map((l) => `<option value="${l.id ?? ""}" ${l.id === inLijst ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select></label>` : ""}
       <div class="row taak-rij"><label data-voor>Voor<select name="voor"></select></label>${t.id ? `<label>Hoe ver<select name="stand">${opties(STANDEN, t.stand ?? "")}</select></label>` : ""}</div>
       <label>Notitie<textarea name="notitie" rows="2" maxlength="20000">${esc(t.notitie ?? "")}</textarea></label>
       ${t.id && (t.reacties || mensen(t.lijst).length) ? `<button type="button" class="ghost" data-reacties>${icoon("vraag")}${t.reacties ? `Reacties (${t.reacties})` : "Reageren"}</button>` : ""}
@@ -156,7 +158,7 @@ export function createTaken({ api, esc, me, changed, gezin }) {
       const herinnering = f.soort.value === "zelf" ? (f.moment.value ? new Date(f.moment.value).getTime() : null) : f.soort.value ? vast(f.soort.value, f.datum.value || null) : null;
       if (f.soort.value && herinnering === null) { fout.textContent = "Kies een dag en tijd voor de herinnering."; return; }
       if (herinnering && herinnering !== t.herinnering && herinnering <= Date.now()) { fout.textContent = "Dat moment is al voorbij. Kies een later moment voor de herinnering."; return; }
-      const body = { titel: f.titel.value, notitie: f.notitie.value, datum: f.datum.value || null, herhaal: f.herhaal.value, herinnering, lijst: f.lijst ? (f.lijst.value ? Number(f.lijst.value) : null) : t.lijst ?? null, tz: tz() };
+      const body = { titel: f.titel.value, notitie: f.notitie.value, datum: f.datum.value || null, herhaal: f.herhaal.value, herinnering, lijst: f.lijst ? (f.lijst.value === "nieuw" ? await omgevingen().thuis("takenlijst").catch(() => null) : f.lijst.value ? Number(f.lijst.value) : null) : t.lijst ?? null, tz: tz() };
       const voor = f.voor.value ? Number(f.voor.value) : null; if (voor !== (t.voor?.id ?? null)) body.voor = voor;
       if (f.stand && f.stand.value !== (t.stand ?? "")) body.stand = f.stand.value;
       try {
@@ -217,7 +219,7 @@ export function createTaken({ api, esc, me, changed, gezin }) {
   const fresh = () => ({ titel: $("#taskForm").elements.titel.value.trim(), datum: kies.value === "vandaag" ? over(0) : null, lijst: inList() });
   $("#taskForm").onsubmit = async (e) => {
     e.preventDefault(); const t = fresh(); if (!t.titel) return $("#taskForm").elements.titel.focus();
-    try { await send("POST", "", { ...t, tz: tz() }); $("#taskForm").reset(); await after(); } catch (err) { say(err.message); }
+    try { await send("POST", "", { ...(await metLijst(t)), tz: tz() }); $("#taskForm").reset(); await after(); } catch (err) { say(err.message); }
   };
   $("#taskMore").onclick = () => edit(fresh());
   $("#taskListNew").onclick = () => editList(); $("#taskListEdit").onclick = () => editList(st.lists.find((l) => l.id === inList()));
@@ -230,7 +232,7 @@ export function createTaken({ api, esc, me, changed, gezin }) {
   return {
     // Voor het beginscherm (vandaag.js): dezelfde handelingen, zonder dit scherm te openen.
     check, weg, vegen, ververs: refresh,
-    async maak(body) { const t = await send("POST", "", { ...body, tz: tz() }); await after(!!body.herinnering); return t; },
+    async maak(body) { const t = await send("POST", "", { ...(await metLijst(body)), tz: tz() }); await after(!!body.herinnering); return t; },
     async open(t, bewaard) { await loadLists(); edit(t, bewaard); return dialog; },
     /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
     leave() { if (dialog.open) dialog.close(); },
@@ -247,4 +249,4 @@ export function createTaken({ api, esc, me, changed, gezin }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin }) };
+export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin, omgevingen: () => delen.omgevingen }) };

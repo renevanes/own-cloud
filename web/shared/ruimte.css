@@ -15,7 +15,7 @@
   #tab-notities.reading { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
   /* De foto vult het scherm, de knoppen liggen eroverheen. */
-  #photoDlg { height: 100dvh; }
+  #photoDlg { height: calc(100dvh / var(--zoom, 1)); }
   #photoDlg .viewer-bar { position: absolute; inset: 0 0 auto; z-index: 1; padding: calc(6px + env(safe-area-inset-top)) 6px 18px; background: linear-gradient(rgb(0 0 0 / .65), transparent); }
   #photoDlg #pvInfo { padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
   #photoDlg :is(#pvPrev, #pvNext) { position: fixed; top: calc(50% - 22px); height: 44px; border-radius: 50%; background: #0006; }
@@ -25,7 +25,7 @@
   #photoDlg .photo-annotations { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); max-height: 45dvh; }
 
   /* Een afspraak of taak vult het scherm. Sluiten, titel, verwijderen en opslaan staan bovenin, dus ook boven het toetsenbord. */
-  .dlg.vol { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  .dlg.vol { inset: 0; width: 100%; max-width: none; height: calc(100dvh / var(--zoom, 1)); max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
   .vol > form { grid-template-columns: auto minmax(0, 1fr) auto auto; align-content: start; column-gap: 0; height: 100%; overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .vol > form > :not(h3) { grid-column: 1 / -1; margin-left: 16px; margin-right: 16px; }
   .vol > form > input:not([type=checkbox]), .vol > form > textarea { width: auto; }

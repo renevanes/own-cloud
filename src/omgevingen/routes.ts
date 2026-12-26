@@ -1,0 +1,83 @@
+/** Je omgevingen maken, inrichten en wissen (/api/omgevingen). Alles hier is van jezelf; een ander ziet er niets van. */
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { integer, list, object, string } from "../apiContract.js";
+import { requireAuth, uid } from "../auth.js";
+import { db } from "../db.js";
+import { DINGEN } from "./dingen.js";
+import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
+
+const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
+const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
+const tijd = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }, kleur = { type: "string", pattern: "^#[0-9a-fA-F]{6}$" };
+const body = { naam: { ...string(40), minLength: 1 }, soort: { enum: SOORTEN }, kleur, uren: object({ aan: { type: "boolean" }, van: tijd, tot: tijd, dagen: list(integer(0, 6), 7) }) };
+type Body = { naam?: string; soort?: Soort; kleur?: string; uren?: Partial<Uren> };
+
+export function omgevingRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.addHook("preHandler", async (req, reply) => {
+    const why = ["GET", "HEAD"].includes(req.method) ? null : omgevingenBlocked();
+    if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });
+  });
+
+  const stand = (me: number) => {
+    const lijst = omgevingen(me);
+    return { lijst, dingen: Object.fromEntries(dingSoorten.map((s) => [s, DINGEN[s].lijst(me).map((d) => ({ ...d, omgeving: plekVan(me, s, d.id, d.eigenaar)?.id ?? null }))])) };
+  };
+  const zoek = (req: FastifyRequest, id: unknown): Omgeving => {
+    const o = omgevingen(uid(req)).find((x) => x.id === Number(id)); if (!o) throw fail(404, "Deze omgeving bestaat niet meer"); return o;
+  };
+  const netteNaam = (me: number, naam: string, zelf?: number) => {
+    const n = naam.normalize("NFC").replace(/\s+/g, " ").trim(); if (!n) throw fail(400, "Geef de omgeving een naam");
+    if (n.toLowerCase() === "alles" || omgevingen(me).some((o) => o.id !== zelf && o.naam.toLowerCase() === n.toLowerCase())) throw fail(409, `Je hebt al iets dat ${n} heet. Kies een andere naam.`);
+    return n;
+  };
+
+  app.get("/api/omgevingen", async (req) => stand(uid(req)));
+  /** Beginnen met Privé en Werk, of één omgeving erbij. */
+  app.post("/api/omgevingen/begin", async (req) => {
+    const me = uid(req); if (!omgevingen(me).length) db.transaction(() => { metVaste(me); maakOmgeving(me, werk(me)); })();
+    return stand(me);
+  });
+  app.post<{ Body: Body & { naam: string; soort: Soort; kleur: string } }>("/api/omgevingen", { schema: { body: object(body, ["naam", "soort", "kleur"]) } }, async (req) => {
+    const me = uid(req);
+    const id = db.transaction(() => {
+      metVaste(me); if (omgevingen(me).length >= MAX) throw fail(400, `Je kunt hooguit ${MAX} omgevingen hebben`);
+      return maakOmgeving(me, { ...req.body, naam: netteNaam(me, req.body.naam) });
+    })();
+    return { ...stand(me), id };
+  });
+  app.patch<{ Params: { id: string }; Body: Body }>("/api/omgevingen/:id", { schema: { body: object(body) } }, async (req) => {
+    const me = uid(req), o = zoek(req, req.params.id), b = req.body;
+    db.prepare("UPDATE omgevingen SET naam = ?, soort = ?, kleur = ?, uren = ? WHERE id = ?")
+      .run(b.naam === undefined ? o.naam : netteNaam(me, b.naam, o.id), b.soort ?? o.soort, b.kleur ?? o.kleur, JSON.stringify({ ...o.uren, ...b.uren }), o.id);
+    return stand(me);
+  });
+  /** Er gaat niets weg: wat erin zat, hoort daarna bij `naar`. */
+  app.delete<{ Params: { id: string }; Body: { naar: number } }>("/api/omgevingen/:id", { schema: { body: object({ naar: integer(1) }, ["naar"]) } }, async (req) => {
+    const me = uid(req), o = zoek(req, req.params.id), naar = zoek(req, req.body.naar);
+    if (o.id === naar.id) throw fail(400, "Kies een andere omgeving voor wat erin zit");
+    db.transaction(() => {
+      db.prepare("UPDATE omgeving_plek SET omgeving_id = ? WHERE user_id = ? AND omgeving_id = ?").run(naar.id, me, o.id);
+      if (o.vast) db.prepare("UPDATE omgevingen SET vast = 1 WHERE id = ?").run(naar.id);
+      db.prepare("DELETE FROM omgevingen WHERE id = ?").run(o.id);
+    })();
+    return stand(me);
+  });
+
+  /** Dingen in deze omgeving zetten; ze horen daarna nergens anders meer bij. */
+  app.put<{ Params: { id: string }; Body: { soort: DingSoort; ids: number[] } }>("/api/omgevingen/:id/dingen", {
+    schema: { body: object({ soort: { enum: dingSoorten }, ids: list(integer(), 1000) }, ["soort", "ids"]) },
+  }, async (req) => {
+    const me = uid(req), o = zoek(req, req.params.id), { soort, ids } = req.body, van = new Set(DINGEN[soort].lijst(me).map((d) => d.id));
+    if (ids.some((id) => !van.has(id))) throw fail(404, "Dit is er niet meer");
+    db.transaction(() => { for (const id of ids) zetPlek(me, soort, id, o.id); })();
+    return stand(me);
+  });
+  /** Waar iets nieuws in deze omgeving komt. Is er nog geen eigen agenda of lijst, dan komt die er nu. */
+  app.post<{ Params: { id: string }; Body: { soort: DingSoort } }>("/api/omgevingen/:id/thuis", { schema: { body: object({ soort: { enum: dingSoorten.filter((s) => DINGEN[s].maak) } }, ["soort"]) } }, async (req) => {
+    const me = uid(req), o = zoek(req, req.params.id), { lijst, maak } = DINGEN[req.body.soort];
+    const er = lijst(me).find((d) => d.nieuw && plekVan(me, req.body.soort, d.id, d.eigenaar)?.id === o.id);
+    if (er) return { id: er.id };
+    return { id: db.transaction(() => { const id = maak!(me, o); zetPlek(me, req.body.soort, id, o.id); return id; })() };
+  });
+}

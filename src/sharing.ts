@@ -52,8 +52,11 @@ export const takenAccessSql = (alias: string, doen = false) => (doen
 export const notitieAccessSql = (alias: string) => `(${alias}.user_id = ? OR (${alias}.deleted_at IS NULL AND ${alias}.id IN ${gedeeld("note")}))`;
 /** Wie er naast de eigenaar in een gedeelde takenlijst mag schrijven. */
 export const lijstLeden = (lijst: number | null) => (lijst === null ? [] : db.prepare("SELECT member_id FROM resource_shares WHERE kind='tasklist' AND resource_id=? AND status='accepted' AND role='write'").pluck().all(lijst) as number[]);
+/** Zo heten ze bij de omgevingen (src/omgevingen). */
+const PLEK: Partial<Record<SharedKind, string>> = { calendar: "agenda", tasklist: "takenlijst" };
 /** Het delen stopt omdat het ding zelf verdwijnt. */
 export function stopDelen(kind: SharedKind, id: number) {
+  if (PLEK[kind]) db.prepare("DELETE FROM omgeving_plek WHERE soort=? AND ding=?").run(PLEK[kind], String(id)); // een nummer kan opnieuw gebruikt worden
   for (const s of db.prepare("SELECT kind, resource_id, member_id FROM resource_shares WHERE kind=? AND resource_id=?").all(kind, id) as Deling[]) if (kind === "tasklist") uitTeam(id, s.member_id);
   for (const tabel of ["resource_shares", "groep_delingen"]) db.prepare(`DELETE FROM ${tabel} WHERE kind=? AND resource_id=?`).run(kind, id);
 }

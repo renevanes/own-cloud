@@ -197,10 +197,10 @@ function past(soort, p, t) {
   if (p.get("voor")) return null;
   return !!p.get("klaar") === !!t.klaar && (!p.has("van") || !!t.datum && t.datum >= p.get("van")) && (!p.has("tot") || !!t.datum && t.datum <= p.get("tot")) && (!p.has("lijst") || String(t.lijst ?? "geen") === p.get("lijst"));
 }
-function overLijst(soort, url, data, st) {
+function overLijst(soort, url, data, st, hier) {
   const p = url.searchParams, items = [...data.items]; let totaal = data.totaal, geraakt = false;
   for (const s of st) {
-    const plek = items.findIndex((x) => String(x.id) === s.id), hoort = s.weg ? false : past(soort, p, s.nu) ?? plek >= 0;
+    const plek = items.findIndex((x) => String(x.id) === s.id), hoort = s.weg || !hier(s.nu) ? false : past(soort, p, s.nu) ?? plek >= 0;
     const nieuw = soort === "notities" ? (s.nu.tekst === undefined ? s.nu : inLijst(s.nu)) : s.nu;
     if (plek >= 0 && !hoort) { items.splice(plek, 1); totaal--; geraakt = true; }
     else if (plek >= 0) { items[plek] = { ...items[plek], ...nieuw }; geraakt = true; }
@@ -252,7 +252,7 @@ async function bovenop(request, response, c) {
   const soort = p === "/api/uren/klok" ? "klok" : Object.keys(PADEN).find((k) => p === PADEN[k] || p.startsWith(PADEN[k] + "/")) ?? (p === "/api/mail/folders" ? "mail" : p === "/api/mail/outbox" ? "post" : p === "/api/mail/drafts" ? "concept" : null);
   if (/\/inhoud\//.test(p) || !soort || !c?.queue || !response.ok || !vanCloud(response)) return response;
   const rijen = (await wachtend(c)).filter((r) => r.soort === soort || soort === "bestanden" && r.doel === soort); if (!rijen.length) return response;
-  let data = await response.clone().json(); const st = soort in PADEN ? stapels(rijen, soort) : [];
+  let data = await response.clone().json(); const st = soort in PADEN ? stapels(rijen, soort) : [], hier = (await omgevingVan(url, c)) ?? (() => true);
   if (soort === "post") {
     const eigen = wieVan(c).split(":")[1], vak = (u) => u.searchParams.get("postvak") ?? eigen;
     data = [...rijen.filter((r) => vak(new URL(r.url, url)) === vak(url)).map(wachtPost), ...data];
@@ -262,13 +262,13 @@ async function bovenop(request, response, c) {
   else if (p === "/api/photos") data = overFotos(url, data, st);
   else if (p === "/api/uren") data = overUren(url, data, st);
   else if (p === "/api/uren/voorstellen") data = { ...data, items: data.items.filter((x) => !rijen.some((r) => r.velden?.bron === x.bron)) };
-  else if (p === "/api/mail/folders") data = overMappen(data, st);
-  else if (p === "/api/mail/messages") data = overMail(url, data, st);
+  else if (p === "/api/mail/folders") data = overMappen(data, st.filter((s) => hier("postvak", s.nu?.postvak)));
+  else if (p === "/api/mail/messages") data = overMail(url, data, st.filter((s) => hier("postvak", s.nu?.postvak)));
   else if (p === "/api/events") data = overAgenda(url, data, st);
   else if (p === "/api/contacts") {
     for (const s of st) data = data.filter((x) => String(x.id) !== s.id).concat(s.weg ? [] : [s.nu]);
     data.sort((a, b) => a.name.localeCompare(b.name, "nl"));
-  } else if (p === PADEN[soort]) data = overLijst(soort, url, data, st);
+  } else if (p === PADEN[soort]) data = overLijst(soort, url, data, st, (t) => soort !== "taken" || hier("takenlijst", t.lijst));
   else { const s = st.find((x) => p === `${PADEN[soort]}/${x.id}`); if (!s || s.alleenKeren) return response; data = { ...data, ...s.nu, id: data.id }; }
   const headers = new Headers(response.headers); headers.delete("content-length"); headers.delete("content-encoding"); return new Response(JSON.stringify(data), { status: response.status, headers });
 }

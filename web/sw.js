@@ -110,7 +110,7 @@ async function session(c) {
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
-  if (/^\/api\/(me|postvakken|werk-prive)$/.test(path)) return true; // nodig om de app te openen
+  if (/^\/api\/(me|postvakken|omgevingen)$/.test(path)) return true; // nodig om de app te openen
   if (c.mail && /^\/api\/mail\/(folders|drafts|outbox|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && path === "/api/contacts") return true;
@@ -206,25 +206,33 @@ async function uitVoorraad(request, c) {
   const bericht = /^\/api\/mail\/messages\/\d+$/.test(url.pathname); // in welk postvak het zit staat soms in de vraag
   for (const { r, ander } of hits.sort((a, b) => b.op - a.op)) {
     if (bericht || ander.search === url.search) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
-    const deel = ruimer(url, ander) && neemDeel(url, ander, await r.json());
+    const deel = ruimer(url, ander) && neemDeel(url, ander, await r.json(), await omgevingVan(url, c));
     if (deel) { const uit = json(deel); uit.headers.set("X-Eigen-Offline", "true"); return uit; }
   }
   return null;
 }
 /** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
-const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf"] };
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst", "omgeving"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit", "omgeving"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf"] };
+/** Staat er een omgeving in de vraag: hoort dit ding daar? Zo zegt web/features/omgevingen.js het ook. Zonder omgeving hoort alles; null = dat weten we hier niet. */
+async function omgevingVan(url, c) {
+  const id = Number(url.searchParams.get("omgeving")); if (!id) return () => true;
+  const r = await (await caches.open(PRIVATE + c.identity)).match("/api/omgevingen"); if (!r) return null;
+  const { lijst, dingen } = await r.json(); return (soort, ding) => (dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id) === id;
+}
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
+  if (ander.searchParams.has("omgeving") && ander.searchParams.get("omgeving") !== vraag.searchParams.get("omgeving")) return false;
   const rest = (u) => [...u.searchParams].filter(([k]) => !zelf.includes(k)).sort().join("&");
   return rest(vraag) === rest(ander);
 }
-function neemDeel(vraag, ander, data) {
+function neemDeel(vraag, ander, data, hoort) {
+  if (!hoort) return null;
   const v = vraag.searchParams, a = ander.searchParams, getal = (p, k, anders) => Number(p.get(k) ?? anders);
   if (vraag.pathname === "/api/events") {
     const van = getal(v, "from"), tot = getal(v, "to");
     return getal(a, "from") <= van && getal(a, "to") >= tot ? data.filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van) : null;
   }
-  if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.slice(0, getal(v, "limit", 50)) : null;
+  if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.filter((m) => hoort("postvak", m.postvak)).slice(0, getal(v, "limit", 50)) : null;
   if (vraag.pathname === "/api/facturen") return data;
   if (vraag.pathname.startsWith("/api/uren")) {
     if ((a.get("van") ?? "0") > (v.get("van") ?? "0") || (a.get("tot") ?? "9") < (v.get("tot") ?? "9") || data.totaal > data.items.length) return null;
@@ -234,9 +242,9 @@ function neemDeel(vraag, ander, data) {
   // Taken en notities per bladzijde: alleen uit een lijst die vooraan begint en zelf geen filter heeft.
   if (getal(a, "vanaf", 0) || ["van", "tot", "lijst"].some((k) => a.has(k))) return null;
   const compleet = data.items.length >= data.totaal, vanaf = getal(v, "vanaf", 0), aantal = getal(v, "aantal", 100), lijst = v.get("lijst");
-  const filter = ["van", "tot", "lijst"].some((k) => v.has(k));
+  const filter = ["van", "tot", "lijst"].some((k) => v.has(k)) || v.has("omgeving") && !a.has("omgeving");
   if (!compleet && (filter || vanaf + aantal > data.items.length)) return null;
-  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst));
+  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst) && (vraag.pathname !== "/api/taken" || hoort("takenlijst", t.lijst)));
   return { ...data, totaal: filter ? items.length : data.totaal, items: items.slice(vanaf, vanaf + aantal) };
 }
 /** Alvast ophalen wat je zonder verbinding nodig hebt, ook als je dat scherm nog niet opende. Alleen als er iets veranderd is. */
@@ -253,7 +261,7 @@ function vul(mail = {}) {
     const nu = new Date(), stand = JSON.stringify([await r.json(), c, nu.toDateString()]), vorige = await table("meta", "get", "voorraad");
     if (vorige?.stand === stand && Date.now() - vorige.op < 12 * 3600_000) return;
     const van = new Date(nu.getFullYear(), nu.getMonth() - 1, -7).getTime(), tot = new Date(nu.getFullYear(), nu.getMonth() + 4, 8).getTime();
-    for (const pad of ["/api/me", "/api/postvakken", "/api/werk-prive", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
+    for (const pad of ["/api/me", "/api/postvakken", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
     if (c.work && (await session()).onderdelen?.includes("werk")) {
       const dag = (n) => { const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + n, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
@@ -266,6 +274,8 @@ function vul(mail = {}) {
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
     await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
+    // De aantallen per map kunnen we hier niet uitrekenen; berichten en taken per omgeving wel (omgevingVan).
+    const omg = (await haal("/api/omgevingen"))?.lijst ?? []; if (omg.length > 1) for (const o of omg) await haal(`/api/mail/folders?${vak && `${vak.slice(1)}&`}omgeving=${o.id}`);
     for (const m of await haal(`/api/mail/messages?folder=inbox&limit=200${vak}`) ?? []) {
       // Een bericht verandert niet meer: wat er al staat halen we niet nog eens. /bekijk laat het ongelezen.
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;

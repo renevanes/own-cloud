@@ -20,6 +20,8 @@ import { beeld, type FotoRij, type Recept } from "./photos/beeld.js";
 const selections = {
   messages: "SELECT * FROM messages WHERE user_id=? ORDER BY id",
   attachments: "SELECT a.* FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?",
+  environments: "SELECT id,naam,soort,kleur,vast,uren FROM omgevingen WHERE user_id=?",
+  environmentItems: "SELECT soort,ding,omgeving_id FROM omgeving_plek WHERE user_id=?",
   calendars: "SELECT * FROM calendars WHERE user_id=?",
   events: "SELECT * FROM events WHERE user_id=?",
   photos: "SELECT * FROM photos WHERE user_id=?",

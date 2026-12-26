@@ -11,7 +11,13 @@ export const kleinVan = (p) => `/api/photos/${p.id}/thumb${p.bewerkt ? `?v=${p.b
 
 function createFotokijker() {
   const vak = document.querySelector("#pvMedia"), klaar = new Map();
-  let nu = null; vergrootFoto(vak);
+  let nu = null; vergrootFoto(vak, scherper);
+  /** Ver ingezoomd is het schermformaat (2048 punten) te grof: dan de foto op volle grootte. Alleen formaten die elke browser kent. */
+  function scherper(img) {
+    const p = nu; if (!p || img.classList.contains("vast") || img.dataset.vol || Math.max(img.naturalWidth, img.naturalHeight) < 2048 || !(p.bewerkt || /\.(jpe?g|png|webp|avif)$/i.test(p.filename))) return;
+    img.dataset.vol = "1"; const vol = new Image(); vol.src = `/api/photos/${p.id}/download${p.bewerkt ? `?v=${p.bewerkt}` : ""}`;
+    vol.decode().then(() => { if (nu === p && img.isConnected) img.src = vol.src; }).catch(() => { delete img.dataset.vol; });
+  }
   /** Eén keer ophalen per foto; er blijven er hooguit acht in het geheugen. */
   function haal(p) {
     const adres = beeldVan(p); let img = klaar.get(adres);

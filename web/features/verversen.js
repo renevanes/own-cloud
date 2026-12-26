@@ -33,6 +33,8 @@ export function createVerversen({ api, ververs }, delen) {
     const vorige = stand;
     stand = await api("/api/stand");
     if (vorige && vorige.meldingen !== stand.meldingen) delen.meldingen.aantal();
+    // Op een ander toestel anders ingedeeld: opnieuw tekenen met de nieuwe indeling.
+    if (vorige && vorige.omgevingen !== stand.omgevingen) { await delen.omgevingen.laad(); delen.postvakken.teken(); for (const k of Object.keys(gezien)) gezien[k] = null; }
   }
   async function bij() {
     clearTimeout(straks);
@@ -97,6 +99,8 @@ export function createVerversen({ api, ververs }, delen) {
      * formulier heen waar iemand in typt.
      */
     houdBij,
+    /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
+    alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
     /** Je opent een scherm bij Instellingen. */
     sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam])); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */

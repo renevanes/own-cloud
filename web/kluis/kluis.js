@@ -6,6 +6,7 @@
 import "/shared/weergave.js";
 import { icoon } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
+import { vergrootFoto } from "/shared/vergroten.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg, wekkers } from "./brug.js";
 import * as delen from "./delen.js";
@@ -468,7 +469,7 @@ async function bekijk(i) {
     const url = URL.createObjectURL(blob), el = document.createElement(s.startsWith("image") ? "img" : s.split("/")[0]);
     opruimen = () => URL.revokeObjectURL(url);
     if (el.tagName === "IMG") el.alt = i.naam; else { el.controls = true; el.playsInline = true; }
-    el.onerror = () => zeg("Dit bestand kan hier niet worden getoond."); el.src = url; beeld.replaceChildren(el);
+    el.onerror = () => zeg("Dit bestand kan hier niet worden getoond."); el.src = url; beeld.replaceChildren(el); if (el.tagName === "IMG") vergrootFoto(beeld);
     el.addEventListener("timeupdate", () => { laatst = Date.now(); }); // een film kijken is ook iets doen
   } catch (err) { zeg(err.message); }
 }
