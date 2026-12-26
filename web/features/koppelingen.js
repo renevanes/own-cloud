@@ -5,7 +5,7 @@ const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"
 /** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
 export function createKoppelingen({ api, esc, section }, delen) {
   /** Een dienst met een eigen scherm: daar ga je na het aanmelden heen. */
-  const SCHERM = { "google-drive": "instellingen/googledrive" };
+  const SCHERM = { "google-drive": "instellingen/googledrive", onedrive: "instellingen/onedrive" };
   const root = section("koppelingen", "Koppelingen"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "koppelDlg"; document.body.append(dialog);
   let data = null;

@@ -1,0 +1,49 @@
+/**
+ * Wat een dienst moet kunnen om bijgehouden te worden (index.ts doet de rest). Elke dienst heeft een eigen bestand: google.ts, onedrive.ts.
+ * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
+ */
+import type { Readable } from "node:stream";
+import type { Koppeling } from "../koppelingen/index.js";
+
+/** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
+export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
+export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing }
+export interface Lijst { dingen: DriveDing[]; blad: string | null }
+export interface Lezer {
+  /** Zo heet het in een zin en als map in Bestanden: "Google Drive". */
+  naam: string;
+  /** Komt achter de naam van een bestand dat ook hier gewijzigd is: "Brief (Google).txt". */
+  merk: string;
+  /** Het soort melding en het scherm. */
+  soort: string; scherm: string;
+  /** Pas gebruiken als alle servers deze versie draaien. */
+  functie: string;
+  /** Kan hetzelfde al via een export van de dienst binnen zijn, met net een andere inhoud? Dan telt ook de plek met de datum. */
+  export: boolean;
+  wortel: (k: Koppeling) => Promise<string>;
+  /** Vanaf dit punt vragen we straks wat er veranderde. */
+  beginToken: (k: Koppeling) => Promise<string>;
+  /** Een blad van alles wat er staat. Met `in` alleen wat in die map staat; `mappen` = alleen mappen. */
+  lijst: (k: Koppeling, blad: string | null, o?: { in?: string; mappen?: boolean }) => Promise<Lijst>;
+  veranderd: (k: Koppeling, token: string) => Promise<{ lijst: Verandering[]; verder: string | null; volgende: string | null }>;
+  inhoud: (k: Koppeling, d: { drive_id: string; soort: string }) => Promise<Readable>;
+}
+const lezers = new Map<string, Lezer>();
+export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst, l); };
+export const lezer = (dienst: string) => lezers.get(dienst);
+export const alleLezers = () => [...lezers.keys()];
+
+/** Wie hier iets mee doet na het aanmelden. Gezet door index.ts. */
+export const bijAanmelden = { klaar: (_userId: number, _id: string): void => {} };
+
+/** De dienst is druk of even niet bereikbaar: later verder, dit ligt niet aan het bestand. */
+export class Later extends Error { statusCode = 502; constructor(public seconden: number, wie: string) { super(`${wie} is nu niet bereikbaar. We proberen het vanzelf opnieuw.`); } }
+/** De plek waar we gebleven waren geldt niet meer: de lijst opnieuw lezen. */
+export class Verlopen extends Error {}
+
+/** Geen verbinding is niet de schuld van een bestand. Een aanmelding die niet meer geldt gaat wel door als fout. */
+export const netwerk = (e: unknown, wie: string) => ((e as { pakket?: number }).pakket === 401 || (e as { statusCode?: number }).statusCode === 503 ? e : (e as { statusCode?: number }).statusCode ? new Later(300, wie) : e);
+/** Zo lang wachten we als de dienst daarom vraagt: minstens een halve minuut, hooguit een uur. */
+export const wachttijd = (kop: Record<string, string>) => Math.min(3600, Math.max(30, Number(kop["retry-after"]) || 300));
+/** De tekst van een foutmelding, zonder meer te lezen dan nodig. */
+export async function leesFout(inhoud: Readable): Promise<string> { let tekst = ""; for await (const s of inhoud) { tekst += String(s); if (tekst.length > 64_000) break; } return tekst; }

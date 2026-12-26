@@ -5,14 +5,14 @@ import { childByName, createFolder, getFile, pathOf } from "../bestanden/store.j
 import { db } from "../db.js";
 import { netteNaam } from "../import/bestanden.js";
 import { fout, koppeling } from "../koppelingen/index.js";
-import { plaatsNieuw } from "../omgevingen/index.js";
+import { omgevingen, omgevingenBlocked, openOmgeving, plekVan, zetPlek } from "../omgevingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { vrijeRuimte } from "../work.js";
-import { lijst, wortel } from "./google.js";
-import { blocked, bron, gauw, gdriveRonde, HIER_WEG, teDoen, type Bron } from "./index.js";
+import { blocked, bron, gauw, gdriveRonde, HIER_WEG, lezerVan, teDoen, type Bron } from "./index.js";
 import { GROEPEN, leesKeuze, type Keuze } from "./keuze.js";
+import { alleLezers, type Lijst } from "./lezer.js";
 
 /** Wat er aandacht vraagt of niet meekomt, met waar je het aan herkent in gdrive_ding. */
 const LIJSTEN = {
@@ -36,7 +36,7 @@ function telling(id: string) {
 function toon(req: FastifyRequest, b: Bron & { naam: string; kfout: string | null }) {
   const id = b.koppeling_id, tel = telling(id);
   const { gelezen, aantal, bytes, binnen, nogBytes, ...lijsten } = tel, map = b.map_id === null ? undefined : getFile(b.map_id), er = b.map_id === null ? childByName(b.user_id, null, b.mapnaam) : undefined;
-  return { id, naam: b.naam, aan: !!b.aan, opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
+  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
     map: map && !map.deleted_at ? { id: map.id, naam: map.name } : null, mapWeg: b.map_id !== null && !(map && !map.deleted_at), mapnaam: b.mapnaam, mapBestaat: !!er?.is_folder, gelezen, aantal, bytes, binnen, nogBytes, lijsten };
 }
 
@@ -44,25 +44,29 @@ export function gdriveRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.addHook("preHandler", async (req) => {
     if (req.method === "GET") return;
-    const why = blocked(); if (why) throw fout(why, 409);
     checkRateLimit(`gdrive:${uid(req)}`, 120);
   });
   /** Na een wijziging tellen we opnieuw. */
   const na = (req: FastifyRequest<{ Params: { id: string } }>) => { geteld.delete(req.params.id); gauw(); return toon(req, eigen(req)); };
-  const EIGEN = "SELECT b.*, k.naam, k.fout AS kfout FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.user_id = ?";
+  const EIGEN = "SELECT b.*, k.dienst, k.naam, k.fout AS kfout FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.user_id = ?";
   const eigen = (req: FastifyRequest<{ Params: { id: string } }>) => {
     const b = db.prepare(`${EIGEN} AND b.koppeling_id = ?`).get(uid(req), req.params.id) as (Bron & { naam: string; kfout: string | null }) | undefined;
-    if (!b) throw fout("Deze koppeling bestaat niet meer", 404); return b;
+    if (!b) throw fout("Deze koppeling bestaat niet meer", 404);
+    const why = req.method === "GET" ? null : blocked(b.dienst); if (why) throw fout(why, 409);
+    return b;
   };
 
-  app.get("/api/gdrive", async (req) => ({ reden: zeg(req, blocked()), vrij: vrijeRuimte(uid(req)), bronnen: (db.prepare(`${EIGEN} ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req)) as Parameters<typeof toon>[1][]).map((b) => toon(req, b)) }));
+  app.get<{ Querystring: { dienst?: string } }>("/api/gdrive", { schema: { querystring: object({ dienst: { enum: alleLezers() } }) } }, async (req) => ({
+    reden: zeg(req, blocked(req.query.dienst)), vrij: vrijeRuimte(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
+    bronnen: (db.prepare(`${EIGEN} AND k.dienst = ? ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req), req.query.dienst ?? "google-drive") as Parameters<typeof toon>[1][]).map((b) => toon(req, b)),
+  }));
 
-  /** De mappen in een map van Drive, rechtstreeks van Google: zo kun je kiezen voordat alles gelezen is. */
+  /** De mappen in een map van Drive, rechtstreeks van de dienst: zo kun je kiezen voordat alles gelezen is. */
   app.get<{ Params: { id: string }; Querystring: { in?: string } }>("/api/gdrive/:id/mappen", { schema: { querystring: object({ in: string(200) }) } }, async (req) => {
     checkRateLimit(`gdrive-mappen:${uid(req)}`, 120);
-    const b = eigen(req), k = koppeling(uid(req), b.koppeling_id), in_ = req.query.in || b.wortel || await wortel(k), mappen: { id: string; naam: string }[] = [];
+    const b = eigen(req), k = koppeling(uid(req), b.koppeling_id), in_ = req.query.in || b.wortel || await lezerVan(b).wortel(k), mappen: { id: string; naam: string }[] = [];
     let blad: string | null = null;
-    do { const r: Awaited<ReturnType<typeof lijst>> = await lijst(k, blad, { in: in_, mappen: true }); mappen.push(...r.dingen.map((d) => ({ id: d.id, naam: d.name }))); blad = r.blad; } while (blad && mappen.length < 5000);
+    do { const r: Lijst = await lezerVan(b).lijst(k, blad, { in: in_, mappen: true }); mappen.push(...r.dingen.map((d) => ({ id: d.id, naam: d.name }))); blad = r.blad; } while (blad && mappen.length < 5000);
     return { mappen };
   });
   app.get<{ Params: { id: string }; Querystring: { wat: Wat; vanaf?: number } }>("/api/gdrive/:id/lijst", { schema: { querystring: object({ wat: { enum: Object.keys(LIJSTEN) }, vanaf: integer(0) }, ["wat"]) } }, async (req) => {
@@ -73,20 +77,23 @@ export function gdriveRoutes(app: FastifyInstance) {
 
   const map = object({ id: string(200), naam: string(1000), aan: { type: "boolean" }, ouders: { type: "array", items: string(200), maxItems: 100 } }, ["id", "naam", "aan", "ouders"]);
   const keuze = object({ alles: { type: "boolean" }, mappen: { type: "array", items: map, maxItems: 500 }, soorten: { type: "array", items: { enum: [...GROEPEN] }, maxItems: GROEPEN.length }, vanaf: { type: ["string", "null"], maxLength: 10 }, max: integer(0) }, ["alles", "mappen", "soorten", "vanaf", "max"]);
-  app.put<{ Params: { id: string }; Body: { aan?: boolean; mapnaam?: string; keuze?: Keuze } }>("/api/gdrive/:id", { schema: { body: object({ aan: { type: "boolean" }, mapnaam: string(80), keuze }) } }, async (req) => {
+  app.put<{ Params: { id: string }; Body: { aan?: boolean; mapnaam?: string; keuze?: Keuze; omgeving?: number } }>("/api/gdrive/:id", { schema: { body: object({ aan: { type: "boolean" }, mapnaam: string(80), keuze, omgeving: integer(1) }) } }, async (req) => {
     const b = eigen(req), { aan, keuze: k } = req.body, me = uid(req), leeft = b.map_id !== null && getFile(b.map_id)?.deleted_at === null;
     if (k?.vanaf && (!/^\d{4}-\d\d-\d\d$/.test(k.vanaf) || Number.isNaN(Date.parse(k.vanaf)))) throw fout("Deze datum kan niet");
     if (k && !k.soorten.length) throw fout("Kies minstens één soort bestand");
     const naam = req.body.mapnaam === undefined ? b.mapnaam : netteNaam(req.body.mapnaam.trim() || b.mapnaam);
     if (!leeft && childByName(me, null, naam)?.is_folder === 0) throw fout("Er staat al een bestand met deze naam. Kies een andere naam voor de map.");
+    const plek = req.body.omgeving; if (plek !== undefined && !omgevingen(me).some((o) => o.id === plek)) throw fout("Deze omgeving bestaat niet meer", 404);
     db.transaction(() => {
-      let map_id = b.map_id;
+      let map_id = b.map_id, nieuw = false;
       // Begint het, of is de map hier weggegooid, dan komt er een. Een map die er al is (van Takeout) vullen we aan.
       if (aan && !leeft) {
-        const er = childByName(me, null, naam), f = er ?? createFolder(me, null, naam); if (!er) plaatsNieuw(req, me, "bestand", f.id);
+        const er = childByName(me, null, naam), f = er ?? createFolder(me, null, naam); nieuw = !er;
         if (b.map_id !== null) db.prepare("UPDATE gdrive_ding SET file_id = NULL, gezet = NULL, hier = '' WHERE koppeling_id = ?").run(b.koppeling_id);
         map_id = f.id;
       }
+      // Gekozen op het scherm. Anders hoort een nieuwe map in de omgeving die open staat.
+      const omg = plek ?? (nieuw ? openOmgeving(req, me) : undefined); if (omg && map_id !== null && !omgevingenBlocked()) zetPlek(me, "bestand", map_id, omg);
       db.prepare("UPDATE gdrive_bron SET aan = ?, mapnaam = ?, map_id = ?, keuze = ?, rekenen = CASE WHEN ? THEN 1 ELSE rekenen END, wacht = 0, fout = NULL WHERE koppeling_id = ?")
         .run(aan === undefined ? b.aan : aan ? 1 : 0, naam, map_id, k ? JSON.stringify(k) : b.keuze, k || (b.map_id !== null && b.map_id !== map_id) ? 1 : 0, b.koppeling_id);
     })();
@@ -108,6 +115,6 @@ export function gdriveRoutes(app: FastifyInstance) {
 }
 
 export function startGdrive(): () => void {
-  const timer = setInterval(() => void gdriveRonde().catch((e) => console.error("google drive:", (e as Error).message)), 30_000); timer.unref();
+  const timer = setInterval(() => void gdriveRonde().catch((e) => console.error("bron bijhouden:", (e as Error).message)), 30_000); timer.unref();
   return () => clearInterval(timer);
 }

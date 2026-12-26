@@ -6,7 +6,6 @@
  "Maak bij Clients een client van het soort Webapplicatie. Plak daar het adres voor de app dat hieronder staat, bij de toegestane omleidings-URI's.": "Under Clients, create a client of the type Web application. Paste the address for the app shown below there, under the authorized redirect URIs.",
  "Vul de Client ID en het Client secret hieronder in.": "Enter the Client ID and the Client secret below.",
  "Google Drive, {0}": "Google Drive, {0}",
- "Google is nu niet bereikbaar. We proberen het vanzelf opnieuw.": "Google can't be reached right now. We will try again automatically.",
  "De Google Drive API staat nog niet aan in je project bij Google. Zet hem daar aan en probeer het over een paar minuten opnieuw.": "The Google Drive API isn't enabled yet in your project at Google. Enable it there and try again in a few minutes.",
  "Google gaf geen toestemming om je Drive te lezen. Meld je opnieuw aan en zet het vinkje bij Google Drive.": "Google gave no permission to read your Drive. Sign in again and tick the box for Google Drive.",
  "Google geeft documenten boven 10 MB niet door. Download dit document zelf bij Google, of haal het met Takeout op.": "Google doesn't pass on documents over 10 MB. Download this document at Google yourself, or get it with Takeout.",

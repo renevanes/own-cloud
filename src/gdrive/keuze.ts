@@ -1,5 +1,7 @@
-/** Wat er meekomt uit Google Drive: welke mappen, welke soorten bestanden, vanaf wanneer en hoe groot hooguit. */
+/** Wat er meekomt uit Google Drive of OneDrive: welke mappen, welke soorten bestanden, vanaf wanneer en hoe groot hooguit. */
 export const MAP = "application/vnd.google-apps.folder", GOOGLE = "application/vnd.google-apps.";
+/** Iets zonder inhoud die op te halen is, zoals een notitieblok van OneNote. */
+export const PAKKET = `${GOOGLE}pakket`;
 /** Documenten van Google zelf hebben geen bestand; Google maakt er een van, zoals ook bij Takeout. */
 const ALS: Record<string, [mime: string, ext: string]> = {
   document: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"],

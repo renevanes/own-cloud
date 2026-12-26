@@ -68,6 +68,7 @@ export const MENU = {
     { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
     { sec: "importeren", naam: "Overstappen van Google", sub: "Mail, agenda, contacten en foto's ophalen", icoon: "ophalen" },
     { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf hierheen", icoon: "herhaal" },
+    { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "herhaal" },
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, oude mail erbij of overstappen", icoon: "verhuis" },
     { sec: "gmail", naam: "Gmail koppelen", icoon: "wissel", als: ["eigenaar"] },
     { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "mail", als: ["eigenaar"] },
