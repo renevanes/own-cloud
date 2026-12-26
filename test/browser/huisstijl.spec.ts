@@ -39,7 +39,7 @@ test.describe("op de telefoon", () => {
     const rand = (s: string, k: "left" | "right") => page.locator(s).evaluate((e, k) => e.getBoundingClientRect()[k], k);
     expect(await rand(".kop-naam small b", "right")).toBeLessThanOrEqual(await rand(".bovenbalk [data-omgeving-knop]", "left")); await foto(page, "huisstijl-omgeving");
     await page.goto("/#instellingen/huisstijl"); await page.locator("[data-terugzetten]").click();
-    await expect(page.locator(".kop-naam small")).toBeHidden(); expect(await accent(page)).toBe(groen);
+    await expect(page.locator(".kop-naam small")).toBeHidden(); await expect.poll(() => accent(page)).toBe(groen);
   });
 });
 

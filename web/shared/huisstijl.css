@@ -3,6 +3,7 @@ img.merk { object-fit: contain; }
 .huisbalk { display: none; }
 .kop-naam { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .kop-naam small, .kop-logo { display: none; }
+.huis-onder { margin: 0; text-align: center; }
 .werkt-op { color: var(--muted); font-size: 12px; }
 
 @media (min-width: 901px) {
