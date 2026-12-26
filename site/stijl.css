@@ -111,7 +111,7 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
 
 .voet { background: var(--nacht); color: var(--mist); padding: 36px 0; font-size: 15px; }
 .voet .vak { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; }
-.voet p { max-width: 58ch; } .voet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .voet a { color: #fff; }
+.voet p { max-width: 58ch; } .voet .versie { margin-top: 12px; } .voet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .voet a { color: #fff; }
 
 /* Het menu past dan niet meer naast de naam. */
 @media (max-width: 980px) {

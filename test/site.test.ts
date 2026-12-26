@@ -58,3 +58,7 @@ test("de verdeling van de prijs telt op tot de prijs, en er blijft iets over", (
 test("geen adressen van iemands eigen cloud of mail", () => {
   for (const f of alle) assert.doesNotMatch(lees(f), /esape|mijndomein|@[\w-]+\.\w|\b\d{1,3}(?:\.\d{1,3}){3}\b/i, f);
 });
+
+test("onderaan elke pagina staan de versie van de site en de dag van de laatste wijziging", () => {
+  for (const f of alle) assert.match(lees(f), f.startsWith("en/") ? /Version \d+ of this site, updated on \d+ \w+ \d{4}/ : /Versie \d+ van deze site, bijgewerkt op \d+ \w+ \d{4}/, f);
+});
