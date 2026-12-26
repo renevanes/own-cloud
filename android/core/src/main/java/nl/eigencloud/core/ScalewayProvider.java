@@ -73,6 +73,8 @@ public final class ScalewayProvider implements Provider {
             if (Json.truthy(cfg.get("disk"))) body.put("volumes", Json.obj("0", Json.obj("size", Long.parseLong(Json.jsString(cfg.get("disk"))) * 1_000_000_000L, "volume_type", "sbs_volume")));
             Object json = ProviderApi.call("POST", base(zone) + "/servers", h(), Json.stringify(body)).json;
             String id = Json.str(json, "server", "id");
+            // De sleutel voor de versleutelde map (nieuwSlot in scaleway.ts, Schijfslot).
+            if ("data".equals(s.kind)) ProviderApi.call("PATCH", base(zone) + "/servers/" + id + "/user_data/eigen-slot", h("text/plain"), slotSleutel());
             ProviderApi.call("PATCH", base(zone) + "/servers/" + id + "/user_data/cloud-init", h("text/plain"), s.userData);
             ProviderApi.call("POST", base(zone) + "/servers/" + id + "/action", h(), Json.stringify(Json.obj("action", "poweron")));
             ServerInfo info = new ServerInfo();
@@ -88,6 +90,14 @@ public final class ScalewayProvider implements Provider {
             }
             throw e;
         }
+    }
+
+    private static String slotSleutel() {
+        byte[] b = new byte[32];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(String.format("%02x", x & 0xff));
+        return s.toString();
     }
 
     @Override
