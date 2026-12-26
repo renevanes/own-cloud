@@ -140,7 +140,7 @@ const pagina = (app: FastifyInstance) => akkoordPagina<Voorgelegd & { r: Rij; s:
   },
 });
 
-zoekbron({ soort: "offertes", titel: "Offertes", icoon: "tekst", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "offertes", zakelijk: true, titel: "Offertes", icoon: "tekst", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
   const raak = (db.prepare("SELECT o.*, k.naam FROM offertes o JOIN klanten k ON k.id = o.klant_id WHERE o.user_id = ? AND o.nummer IS NOT NULL ORDER BY o.datum DESC").all(me) as (Rij & { naam: string })[]).filter((r) => { const t = plat(`${r.nummer} ${r.naam} ${r.kenmerk} ${(JSON.parse(r.regels) as Regel[]).map((x) => x.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((r) => ({ id: r.id, titel: r.nummer!, sub: `${r.naam} · ${r.datum}`, naar: `#werk/offerte/${r.id}` })) };

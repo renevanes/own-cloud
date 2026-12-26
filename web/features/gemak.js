@@ -23,7 +23,7 @@ export function snoozeTimes(now = new Date()) {
 /** Gemak in mail: handtekening, afwezigheidsbericht, later terugzien en uitnodigingen beantwoorden. */
 export function createGemak({ api, esc, section, postvakken }) {
   const root = section("mailgemak", "Handtekening en afwezigheid"), fold = { open: "Handtekening" };
-  let prefs = null, loading = null;
+  let prefs = null, loading = null, vak = null; // vak: over welk postvak dit scherm gaat
   const load = () => (loading ??= api("/api/mail/prefs").then((p) => { prefs = p; banner(); return p; }).finally(() => { loading = null; }));
   /** De handtekening voor een nieuw bericht; zonder verbinding gewoon geen. */
   async function signature(postvak) {
@@ -39,22 +39,26 @@ export function createGemak({ api, esc, section, postvakken }) {
 
   const standard = (until) => `Hallo,\n\nIk ben er tot en met ${dag(midnight(until), { weekday: "long" })} niet. Daarna lees ik je bericht.`;
   async function render(message = "", part = null) {
-    try { await load(); } catch (e) { root.textContent = e.message; return; }
-    const a = prefs.away, from = dateInput(a.on ? a.from : Date.now()), until = dateInput(a.on ? a.until - 1 : Date.now() + 7 * DAY);
+    // Elk adres heeft een eigen handtekening en afwezigheidsbericht. Eerst dat van de open omgeving.
+    const vakken = postvakken.afzenders(), eigen = postvakken.eigen(), id = [vak, postvakken.doel()].find((v) => vakken.some((b) => b.id === v)) ?? eigen, pad = id === eigen ? "/api/mail/prefs" : postvakken.metPostvak("/api/mail/prefs", id);
+    let hier; try { hier = id === eigen ? await load() : await api(pad); } catch (e) { root.textContent = e.message; return; }
+    const a = hier.away, from = dateInput(a.on ? a.from : Date.now()), until = dateInput(a.on ? a.until - 1 : Date.now() + 7 * DAY);
     if (part) fold.open = part;
     root.innerHTML = `<h2>Handtekening en afwezigheid</h2><p class="form-msg ok" role="status">${esc(message)}</p>
-      <h3 data-state="${prefs.signature ? "Aan" : "Uit"}">Handtekening</h3>
-      <form id="signatureForm" class="form narrow-form"><label>Staat onder elk nieuw bericht<textarea name="signature" rows="4" maxlength="2000" placeholder="Groeten,&#10;je naam">${esc(prefs.signature)}</textarea><small>Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</small></label><button class="primary">Handtekening opslaan</button></form>
+      ${vakken.length > 1 ? `<label>Voor welk adres<select id="gemakVak">${vakken.map((b) => `<option value="${b.id}" ${b.id === id ? "selected" : ""}>${esc(b.address)}</option>`).join("")}</select></label>` : ""}
+      <h3 data-state="${hier.signature ? "Aan" : "Uit"}">Handtekening</h3>
+      <form id="signatureForm" class="form narrow-form"><label>Staat onder elk nieuw bericht<textarea name="signature" rows="4" maxlength="2000" placeholder="Groeten,&#10;je naam">${esc(hier.signature)}</textarea><small>Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</small></label><button class="primary">Handtekening opslaan</button></form>
       <h3 data-state="${a.on ? "Aan" : "Uit"}">Afwezigheidsbericht</h3>
       <form id="awayForm" class="form narrow-form">
         <div class="row"><label>Vanaf<input type="date" name="from" value="${from}" required></label><label>Tot en met<input type="date" name="until" value="${until}" required></label></div>
         <label>Bericht<textarea name="text" rows="5" maxlength="5000" required>${esc(a.on && a.text ? a.text : standard(until))}</textarea></label>
-        <small>${prefs.mailOutOpen ? "Iedereen krijgt dit hooguit één keer per week. Nieuwsbrieven en afzenders die niet zeker echt zijn krijgen niets." : "Mail naar buiten staat uit. Alleen mensen binnen je cloud krijgen dit bericht."}</small>
+        <small>${hier.mailOutOpen ? "Iedereen krijgt dit hooguit één keer per week. Nieuwsbrieven en afzenders die niet zeker echt zijn krijgen niets." : "Mail naar buiten staat uit. Alleen mensen binnen je cloud krijgen dit bericht."}</small>
         <p class="error" role="alert"></p>
         <div class="row-actions"><button class="primary">${a.on ? "Opslaan" : "Aanzetten"}</button>${a.on ? '<button type="button" class="ghost" id="awayOff">Uitzetten</button>' : ""}</div></form>`;
     foldSections(root, fold);
     const signatureForm = root.querySelector("#signatureForm"), form = root.querySelector("#awayForm"), f = form.elements, say = (e) => { form.querySelector(".error").textContent = e.message; };
-    const save = async (body, text, open) => { prefs = await api("/api/mail/prefs", { method: "PUT", body }); banner(); await render(text, open); };
+    if (vakken.length > 1) root.querySelector("#gemakVak").onchange = (e) => { vak = Number(e.target.value); void render(); };
+    const save = async (body, text, open) => { const nieuw = await api(pad, { method: "PUT", body }); if (id === eigen) prefs = nieuw; vak = id; banner(); await render(text, open); };
     signatureForm.onsubmit = (e) => { e.preventDefault(); save({ signature: signatureForm.elements.signature.value }, "Handtekening opgeslagen.", "Handtekening").catch((err) => { root.querySelector("[role=status]").textContent = err.message; }); };
     // Zolang je de tekst niet zelf hebt aangepast, loopt de datum erin mee.
     let shown = until;

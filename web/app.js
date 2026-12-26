@@ -469,7 +469,7 @@ async function openMessage(id) {
     if (act === "reply" || act === "replyAll") {
       const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
       if (!wie) return;
-      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak });
+      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak, van: features.postvakken.binnenOp(m) });
     }
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments, postvak: m.postvak });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }

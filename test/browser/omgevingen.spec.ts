@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const foto = async (page: import("@playwright/test").Page, n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/omg-${n}.png` }); } };
+const naar = (page: import("@playwright/test").Page, waar: string) => page.evaluate((h) => { location.hash = h; }, waar);
 const binnen = async (page: import("@playwright/test").Page, waar: string) => { await page.goto(`/#${waar}`); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); };
 
 test("omgevingen maken, vullen en wisselen", async ({ page, request }) => {
@@ -59,4 +60,29 @@ test("bestanden, notities, contacten en foto's per omgeving", async ({ page, req
   await naar("bestanden"); await expect(lijst).toContainText("offerte.txt"); await lijst.getByRole("button", { name: "Meer voor Recepten" }).click(); await foto(page, "map-menu"); await d.getByRole("button", { name: "Omgeving: Privé" }).click(); await foto(page, "map-kies"); await d.getByRole("button", { name: "Werk", exact: true }).click(); await expect(d).toHaveCount(0);
   await kies("Werk"); await expect(lijst).toContainText("Recepten"); await naar("notities"); await expect(page.locator("#noteList")).not.toContainText("Boodschappen");
   await naar("instellingen/omgevingen"); await page.locator('.settings-sec[data-sec="omgevingen"]').getByRole("button", { name: /Werk/ }).first().click(); await d.getByRole("button", { name: /Wat hoort erbij/ }).click(); await expect(d.getByLabel(/^Recepten/)).toBeChecked(); await foto(page, "alles-erbij"); expect(fouten).toEqual([]);
+});
+
+test("zoeken in de open omgeving en de vraag over de afzender", async ({ page, request }) => {
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
+  const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }, post = async (url: string, data: object) => { const r = await request.post(url, { headers, data }); expect(r.ok(), url).toBe(true); return r.json(); };
+  await post("/api/omgevingen/begin", {}); const [prive, werk] = (await (await request.get("/api/omgevingen", { headers })).json()).lijst;
+  const vak = (await post("/api/postvakken", { name: "Bakkerij", localpart: "bakkerij", members: [1] })).id, boek = (await post(`/api/omgevingen/${werk.id}/thuis`, { soort: "adresboek" })).id;
+  expect((await request.put(`/api/omgevingen/${werk.id}/dingen`, { headers, data: { soort: "postvak", ids: [vak] } })).ok()).toBe(true);
+  await post("/api/contacts", { name: "Molen Jansen", email: "owner@browser.test", boek }); await post("/api/contacts", { name: "Molen Oma", email: "oma@thuis.test" });
+  await page.setViewportSize({ width: 390, height: 780 }); await binnen(page, "zoeken");
+  const knop = page.locator(".bovenbalk .omg-knop"), d = page.locator("dialog[open]"), lijst = page.locator("#zoekLijst"), waar = page.locator(".zoek-waar");
+  await page.locator("#zoekQ").fill("molen"); await expect(lijst).toContainText("Molen Oma"); await expect(lijst).toContainText("Molen Jansen"); await expect(lijst.locator(".omg-stip")).toHaveCount(2); await expect(waar).toBeHidden(); await foto(page, "zoek-alles");
+  await knop.click(); await d.getByRole("button", { name: "Werk", exact: true }).click(); await expect(lijst).not.toContainText("Molen Oma"); await expect(lijst).toContainText("Molen Jansen"); await expect(waar).toContainText("Je zoekt in Werk."); await foto(page, "zoek-werk");
+  await waar.getByRole("button", { name: "Overal zoeken" }).click(); await expect(lijst).toContainText("Molen Oma"); await waar.getByRole("button", { name: "Alleen in Werk" }).click(); await expect(lijst).not.toContainText("Molen Oma");
+
+  const schrijf = async () => { await page.goto("/#mail"); await page.getByRole("button", { name: "Nieuw bericht" }).first().click(); }, van = page.locator("#composeForm [name=from]");
+  await schrijf(); await expect(van).toHaveValue(String(vak)); await page.locator("#composeForm").getByRole("button", { name: "Sluiten" }).click();
+  await knop.click(); await d.getByRole("button", { name: "Privé", exact: true }).click(); await schrijf(); await expect(van).not.toHaveValue(String(vak));
+  await page.locator("#composeForm [name=to]").fill("owner@browser.test"); await page.locator("#composeForm [name=subject]").fill("Meel"); await page.locator("#sendBtn").click();
+  const vraag = page.locator("dialog[open]").last(); await expect(vraag).toContainText("owner@browser.test hoort bij Werk, maar je schrijft vanuit Privé."); await foto(page, "afzender");
+  await page.keyboard.press("Escape"); await expect(page.locator("#composeForm")).toContainText("Nog niet verstuurd."); await page.locator("#sendBtn").click(); await vraag.getByRole("button", { name: /^Versturen als bakkerij@/ }).click();
+  await expect(page.locator("#composeForm")).toBeHidden(); expect((await (await request.get(`/api/mail/outbox?postvak=${vak}`, { headers })).json())[0].mail.subject).toBe("Meel"); expect(prive.soort).toBe("prive");
+  // Elk adres heeft een eigen handtekening; het scherm begint met het adres van de open omgeving.
+  await knop.click(); await d.getByRole("button", { name: "Werk", exact: true }).click(); await naar(page, "instellingen/mailgemak"); await expect(page.locator("#gemakVak option:checked")).toHaveText(/^bakkerij@/); await page.locator("#signatureForm textarea").fill("De bakker"); await page.locator("#signatureForm button.primary").click();
+  await expect(page.locator("#gemakVak")).toBeVisible(); await foto(page, "handtekening"); await expect.poll(async () => (await (await request.get(`/api/mail/prefs?postvak=${vak}`, { headers })).json()).signature).toBe("De bakker"); expect((await (await request.get("/api/mail/prefs", { headers })).json()).signature).toBe(""); expect(fouten).toEqual([]);
 });

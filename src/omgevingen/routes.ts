@@ -3,8 +3,10 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { integer, list, object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { db } from "../db.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
+import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
-import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
+import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
 
 const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -15,7 +17,7 @@ type Body = { naam?: string; soort?: Soort; kleur?: string; uren?: Partial<Uren>
 export function omgevingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.addHook("preHandler", async (req, reply) => {
-    const why = ["GET", "HEAD"].includes(req.method) ? null : omgevingenBlocked();
+    const why = ["GET", "HEAD"].includes(req.method) || req.url.startsWith("/api/omgevingen/afzender") ? null : omgevingenBlocked();
     if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });
   });
 
@@ -33,6 +35,12 @@ export function omgevingRoutes(app: FastifyInstance) {
   };
 
   app.get("/api/omgevingen", async (req) => stand(uid(req)));
+  /** Schrijf je een zakelijk contact vanuit je privépostvak? */
+  app.post<{ Body: { postvak: number; aan: string[] } }>("/api/omgevingen/afzender", { schema: { body: object({ postvak: integer(1), aan: list(string(320), 500) }, ["postvak", "aan"]) } }, async (req) => {
+    const me = uid(req); return { anders: mijnPostvakken(me).includes(req.body.postvak) ? andereAfzender(me, req.body.postvak, req.body.aan) : null };
+  });
+  /** Hoeveel ruimte je eigen bestanden en foto's per omgeving innemen, in bytes. */
+  app.get("/api/omgevingen/ruimte", async (req) => ruimtePer(uid(req)));
   /** Beginnen met Privé en Werk, of één omgeving erbij. */
   app.post("/api/omgevingen/begin", async (req) => {
     const me = uid(req); if (!omgevingen(me).length) db.transaction(() => { metVaste(me); maakOmgeving(me, werk(me)); })();

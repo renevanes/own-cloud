@@ -57,7 +57,7 @@ export function suggestAddresses(input, { api }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
@@ -151,6 +151,9 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     await fetching.catch((err) => { fetching = Promise.resolve(); throw err; });
     await saving.catch(() => {}); const body = await contents();
     if (!body.to.length) throw new Error("Vul een ontvanger in");
+    const wie = await omgevingen().afzender(from, [...body.to, ...(body.cc ?? []), ...(body.bcc ?? [])].map((a) => /<([^>]+)>/.exec(a)?.[1] ?? a));
+    if (wie === "stop") throw new Error("Nog niet verstuurd.");
+    if (wie !== "goed") { form.elements.from.value = String(wie); await form.elements.from.onchange({ target: form.elements.from }); return contents(); }
     return body;
   }
   $("#sendLater").onclick = async () => {
@@ -257,4 +260,4 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen }) };

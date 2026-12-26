@@ -21,6 +21,7 @@ import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
+import { openOmgeving } from "../omgevingen/index.js";
 import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
@@ -55,15 +56,15 @@ const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(
   over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]) }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
-export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = []) {
+export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
   const m = mijn(me), naam = getUser(me)?.name, vraag = b.vraag.trim();
   if (!vraag) throw fail(400, "Stel eerst een vraag");
   const eerder = (b.gesprek ?? []).slice(-6);
   // "En morgen?" gaat over de vorige vraag: zoek dan ook op die woorden.
   const vorige = vraag.length < 40 ? eerder.filter((g) => g.rol === "ik").at(-1)?.tekst ?? "" : "";
   const tz = checkZone(b.tz || "Europe/Amsterdam");
-  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over });
-  if (!g.bronnen.length && vorige) g = verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app });
+  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over, omgeving });
+  if (!g.bronnen.length && vorige) g = verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app, omgeving });
   const zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   const systeem = zeg(`Je bent de assistent van Eigen Cloud, de privécloud van ${naam || zeg("de gebruiker")}. Je antwoordt in het Nederlands, tenzij om een andere taal wordt gevraagd. ${zeg(m.lengte === "kort" ? "Antwoord in één of twee zinnen." : m.lengte === "uitgebreid" ? "Antwoord uitgebreid, met uitleg." : "Antwoord kort en duidelijk.")}
 Gebruik voor vragen over de gebruiker alleen de gegevens die bij de vraag staan. Staat het antwoord er niet in, zeg dan dat je het niet kunt vinden. Verzin niets.
@@ -78,7 +79,7 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
 async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
   if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
   const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);
-  return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over);
+  return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over, openOmgeving(req, uid(req)));
 }
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
 const bezig = new Set<number>();

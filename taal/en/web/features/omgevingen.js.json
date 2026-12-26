@@ -26,5 +26,10 @@
  "Waar moet het heen": "Where should it go",
  "omgeving={0}; path=/; SameSite=Lax; max-age={1}": "omgeving={0}; path=/; SameSite=Lax; max-age={1}",
  "Je eigen foto's uit dit album gaan mee.": "Your own photos in this album move along.",
- "Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.": "Keep work and private apart, with one login. Your mail, calendars, tasks, files and photos each get their place, and with one tap you see only your work, only private or everything."
+ "Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.": "Keep work and private apart, with one login. Your mail, calendars, tasks, files and photos each get their place, and with one tap you see only your work, only private or everything.",
+ "Klopt de afzender?": "Is this the right sender?",
+ "{0} hoort bij {1}, maar je schrijft vanuit {2}.": "{0} belongs to {1}, but you are writing from {2}.",
+ "Versturen als {0}": "Send as {0}",
+ "Toch zo versturen": "Send like this anyway",
+ "Bestanden en foto's: {0}": "Files and photos: {0}"
 }

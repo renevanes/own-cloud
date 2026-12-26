@@ -325,7 +325,7 @@ export function klantRoutes(app: FastifyInstance) {
   });
 }
 
-zoekbron({ soort: "klanten", titel: "Klanten", icoon: "bedrijf", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "klanten", zakelijk: true, titel: "Klanten", icoon: "bedrijf", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
   const raak = alleKlanten(me).filter((k) => { const t = plat(`${k.naam} ${adressenVan(k).join(" ")} ${k.telefoon} ${k.plaats} ${k.kvk} ${k.btw} ${k.nummer} ${k.notitie}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((k) => ({ id: k.id, titel: k.naam, sub: [k.plaats, adressenVan(k)[0]].filter(Boolean).join(" · "), naar: `#werk/klant/${k.id}` })) };
