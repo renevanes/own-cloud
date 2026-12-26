@@ -45,6 +45,8 @@ export function migrateUserSchema(db: DB) {
       CREATE INDEX IF NOT EXISTS messages_msgid_any ON messages(message_id);
       CREATE INDEX IF NOT EXISTS messages_van ON messages(user_id, lower(from_addr), date);
       CREATE INDEX IF NOT EXISTS messages_ruimte ON messages(user_id, size);
+      -- Welke mail kan worden ingepakt: elke server vraagt dit elk uur, ook als er niets te doen is.
+      CREATE INDEX IF NOT EXISTS messages_inpakken ON messages(size, raw_path) WHERE raw_path IS NOT NULL;
       -- Tellen per map, met de kleine kolommen erbij. In de tabel staan die achter de tekst van het bericht: zonder deze index leest tellen alle mail.
       CREATE INDEX IF NOT EXISTS messages_tellen ON messages(user_id, folder, date DESC, is_read, size);
       CREATE INDEX IF NOT EXISTS messages_labels ON messages(user_id, date DESC, labels) WHERE labels <> '[]';

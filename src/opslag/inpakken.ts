@@ -30,7 +30,8 @@ const pad = (rel: string) => path.join(config.dataDir, rel);
 
 function inTePakken(): string[] {
   const soort = (kolom: string) => TEKST.map(() => `${kolom} LIKE ?`).join(" OR ");
-  return db.prepare(`SELECT raw_path FROM messages WHERE raw_path IS NOT NULL AND size > ${KLEINST}
+  // Uit de index: de tabel zelf lezen (met alle teksten) zette een server met veel mail tien minuten na de start drie minuten stil.
+  return db.prepare(`SELECT raw_path FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND size > ${KLEINST}
     UNION SELECT path FROM attachments WHERE size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("filename")})
     UNION SELECT path FROM files WHERE path IS NOT NULL AND size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("name")})`).pluck().all(...EINDEN, ...EINDEN) as string[];
 }
