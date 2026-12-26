@@ -1,0 +1,26 @@
+import { adminProof, BACKUP_ROUTE } from "../cluster/admin.js";
+
+/** Bij "status" met een leessleutel: hoe elke server ervoor staat en wat er gebeurde. Alleen lezen; scripts/mijn-cloud.ts versleutelt het. */
+type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<{ status: number; json: any }>;
+
+export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, wachtwoord: string, masterKey: string, nu = Date.now()): Promise<string[]> {
+  const a = await vraag(ip, host, "/api/login", { password: wachtwoord }).catch(() => null), token = a?.json?.token as string | undefined;
+  if (!token) {
+    // Zonder inloggen: alleen wie leidt en wie bij is, ondertekend met de hoofdsleutel. Zonder id verandert dat niets.
+    const hoofd = {}, s = await vraag(ip, host, BACKUP_ROUTE, { hoofd, proof: adminProof(masterKey, { hoofd }) }).catch(() => null);
+    return [`Inloggen met CLOUD_WACHTWOORD lukt niet (${a?.status ?? "geen antwoord"}: ${a?.json?.error ?? ""})`, `leidt: ${s?.json?.hoofd ?? `onbekend (${s?.status})`}`,
+      ...(s?.json?.servers ?? []).map((n: any) => `${n.id} ${n.kind}: ${n.status}, ${n.kind === "witness" ? "getuige" : n.bij ? "helemaal bij" : "niet bij"}`)];
+  }
+  try {
+    const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
+    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
+    return [
+      `nu ${tijd(nu)}, stand ${s?.lastSeq}, ronde ${s?.term}`,
+      ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `${n.place} ${n.id}: ${n.status}${n.isLeader ? ", leidt" : ""}, versie ${s.update?.nodes?.[n.id]?.version ?? "?"}, contact ${n.lastContact ? `${Math.round((nu - n.lastContact) / 1000)} s geleden` : "nog niet"}, achter ${n.lag ?? "?"}`),
+      ...(s?.stores ?? []).map((x: any) => `opslag ${x.name}: ${x.uploadedSeq == null ? "?" : s.lastSeq - x.uploadedSeq} achter`),
+      ...(h?.checks ?? []).filter((c: any) => c.status === "fail" || c.status === "warn").map((c: any) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`),
+      ...(s?.jobs ?? []).slice(0, 8).map((j: any) => `taak ${tijd(j.created)}-${tijd(j.updated)} ${j.type} ${j.status}${j.error ? ` ${j.error}` : ""}`),
+      ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}`),
+    ];
+  } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
+}

@@ -24,6 +24,8 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **bijwerken**: zet meteen de nieuwste versie erop. Meestal niet nodig: de cloud doet dat zelf.
 - **herstarten**: zet de server uit en weer aan, met behoud van alles. Handig als je de DNS-regel pas later hebt gezet: de cloud
   vraagt dan meteen zijn certificaat aan in plaats van te wachten op zijn volgende poging.
+- **reserve-herstarten**: start de server van je reserve bij Scaleway opnieuw als die niet meer antwoordt. De schijf en alles erop blijven staan,
+  en je hoofdcloud werkt door. Die maakt eerst een verse volledige back-up, zodat de reserve snel weer bij is.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
   ook zelf, elke 6 uur. **firewall-open** is de noodknop: alles weer open, tot je *firewall-dicht* kiest.
 - **vernieuwen**: geeft je server een nieuwe, versleutelde schijf met de nieuwste beveiliging, op hetzelfde adres. Je cloud is

@@ -46,11 +46,11 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
   const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
   const alles = Buffer.from(regels.join("\n") || "alles in orde");
   // Altijd evenveel blokken, zodat ook het aantal niets zegt over wat er aan de hand is.
-  for (let i = 0; i < 24; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
+  for (let i = 0; i < 60; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;

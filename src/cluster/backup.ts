@@ -58,6 +58,12 @@ export async function makeSnapshot(db: Database.Database, dbKey: Buffer, tmpDir 
   };
 }
 
+/**
+ * Tijd voor een volledige back-up? Volgens het beleid, en eerder als er veel veranderde (een import): een server die zijn database
+ * terughaalt, moet alles van daarna één voor één ophalen, en is zolang niet te gebruiken.
+ */
+export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: number) => oudMs > elkeUren * 3600e3 || (wijzigingen > 10_000 && oudMs > 2 * 3600e3);
+
 /** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
 export async function listChain(store: ObjectStore, vanaf?: string) {
   const snapshots: SnapshotRef[] = [];
@@ -125,12 +131,19 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
     return loaded.get(seg.key)!;
   };
 
+  /** Een paar tegelijk: na een import zijn het er duizenden, en één voor één duurt dat minuten. */
+  const loadAll = async (refs: SegmentRef[]) => {
+    const rij = refs.filter((r) => !loaded.has(r.key));
+    await Promise.all(Array.from({ length: Math.min(16, rij.length) }, async () => { for (let r = rij.shift(); r; r = rij.shift()) await load(r); }));
+  };
+
   const errors: string[] = [];
   for (const snap of candidates) {
     try {
     // Prefix-maximum van termen tot en met snap.seq
     let baseMax = 0;
     const later: Entry[] = [];
+    await loadAll(segments.filter((seg) => seg.end > snap.seq));
     for (const seg of segments) {
       if (seg.end <= snap.seq) baseMax = Math.max(baseMax, seg.termMax);
       else {
@@ -203,7 +216,16 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
   let best: (RestoreResult & { store: string; file: string }) | null = null;
   const errors: string[] = [];
   try {
-    for (const [i, store] of stores.entries()) {
+    // Eerst alleen de lijsten: de opslag die het verst kan komen gaat voor. Kan een andere niet verder komen dan wat we dan hebben, dan slaan we die over.
+    const grens = await Promise.all(stores.map(async (store) => {
+      try {
+        const { snapshots, segments } = await listChain(store), hoogst = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), 0);
+        return { store, term: hoogst([...snapshots.map((s) => s.term), ...segments.map((s) => s.termMax)]), seq: hoogst([...snapshots.map((s) => s.seq), ...segments.map((s) => s.end)]) };
+      } catch { return { store, term: Infinity, seq: Infinity }; } // hieronder nog eens, en dan telt de fout
+    }));
+    grens.sort((a, b) => (b.term === a.term ? 0 : b.term - a.term) || (b.seq === a.seq ? 0 : b.seq - a.seq));
+    for (const [i, { store, term, seq }] of grens.entries()) {
+      if (best && (term < best.term || (term === best.term && seq <= best.seq))) continue;
       const file = path.join(tmp, `${i}.sqlite`);
       try {
         const r = await restoreFromStore(store, dbKey, file, opts);

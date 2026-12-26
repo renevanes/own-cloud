@@ -1,0 +1,15 @@
+{
+ "geen antwoord": "no answer",
+ "Inloggen met CLOUD_WACHTWOORD lukt niet ({0}: {1})": "Signing in with CLOUD_WACHTWOORD doesn't work ({0}: {1})",
+ "onbekend ({0})": "unknown ({0})",
+ "leidt: {0}": "leads: {0}",
+ "helemaal bij": "fully up to date",
+ "niet bij": "not up to date",
+ "nu {0}, stand {1}, ronde {2}": "now {0}, position {1}, round {2}",
+ ", leidt": ", leads",
+ "{0} s geleden": "{0} s ago",
+ "nog niet": "not yet",
+ "{0} {1}: {2}{3}, versie {4}, contact {5}, achter {6}": "{0} {1}: {2}{3}, version {4}, contact {5}, behind {6}",
+ "opslag {0}: {1} achter": "storage {0}: {1} behind",
+ "taak {0}-{1} {2} {3}{4}": "job {0}-{1} {2} {3}{4}"
+}
