@@ -101,6 +101,10 @@ export class ScalewayProvider implements Provider {
     const [zone, id] = serverId.split("/");
     return (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server.commercial_type as string;
   }
+  async setUserData(serverId: string, userData: string) {
+    const [zone, id] = serverId.split("/");
+    await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: userData });
+  }
   async clearUserData(serverId: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "DELETE", headers: this.h(), okStatus: [404] });
