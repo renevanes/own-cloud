@@ -75,7 +75,12 @@ test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { sk
   const cloud = () => { const s = [...upc.upc.values()].find((x) => x.labels.label.some((l: any) => l.value === "mijn-cloud")); return { uuid: s.uuid as string, url: url(s.ip_addresses.ip_address[0].address) }; };
 
   await assert.rejects(mijnCloud("hersteltest", met).then((r) => { if (!r.draait) throw new Error("geen cloud"); }), /geen cloud/);
-  assert.equal((await mijnCloud("opzetten", o)).draait, true);
+  const opgezet = await mijnCloud("opzetten", o).catch((e) => {
+    // Antwoordt de server nooit, dan staat de reden alleen in zijn eigen logboek.
+    for (const [id, k] of kinderen) console.error(`server ${id}: ${k.exitCode ?? k.signalCode ?? "draait nog"}\n${fs.readFileSync(path.join(base, id, "log"), "utf8").slice(-3000)}`);
+    throw e;
+  });
+  assert.equal(opgezet.draait, true);
 
   // Bestanden van vóór de extra back-up, waarvan één te groot voor het geheugen (gaat via de schijf).
   const token = (await api(cloud().url, "/api/login", { method: "POST", body: { password: WW } })).json.token;
@@ -121,8 +126,13 @@ test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { sk
   const upBucket = () => upS3.buckets.get("mijn-cloud-gegevens")!;
   const blobs = (b: { objects: Map<string, unknown> }) => [...b.objects.keys()].filter((k) => k.startsWith("blobs/")).length;
   const uploadFoto = async (i: number) => {
-    const form = new FormData(); form.append("file", new Blob([new Uint8Array(await ruis(20 + i))], { type: "image/png" }), `storing${i}.png`);
-    assert.equal((await fetch(`${cloud().url}/api/photos/upload`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form })).status, 200);
+    const foto = new Blob([new Uint8Array(await ruis(20 + i))], { type: "image/png" });
+    const r = await waitFor(`foto ${i} bewaard`, async () => { // 503: nog niet zeker bevestigd; de app stuurt het dan ook opnieuw
+      const form = new FormData(); form.append("file", foto, `storing${i}.png`);
+      const a = await fetch(`${cloud().url}/api/photos/upload`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+      return a.status !== 503 && a;
+    });
+    assert.equal(r.status, 200);
   };
   const nu = Date.now(), blobsVoor = blobs(upBucket());
   scw.st.hangt = true;
