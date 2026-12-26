@@ -119,7 +119,7 @@ export function clusterRoutes(app: FastifyInstance) {
 
   app.put<{ Body: Record<string, unknown> }>("/api/cluster/policy", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
-    const allowed = ["minDataNodes", "witnesses", "autoHeal", "autoReplaceAfterMin", "placement", "snapshotEveryHours", "retentionDays", "drillEveryDays"];
+    const allowed = ["minDataNodes", "witnesses", "autoHeal", "autoReplaceAfterMin", "placement", "snapshotEveryHours", "retentionDays", "drillEveryDays", "terugNaarHoofd"];
     const cur = JSON.parse(svc.getSetting("cluster_policy") ?? "{}");
     for (const k of allowed) if (k in req.body) cur[k] = req.body[k];
     svc.db.prepare("INSERT INTO settings (key, value) VALUES ('cluster_policy', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(cur));

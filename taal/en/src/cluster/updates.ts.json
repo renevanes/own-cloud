@@ -32,5 +32,6 @@
  "vervangen mislukt": "replacing failed",
  "vervangen van {0} mislukt": "replacing {0} failed",
  "Je hoofdcloud neemt de leiding weer over": "Your main cloud takes over again",
- "geen image uit een registry ingesteld": "no image from a registry set"
+ "geen image uit een registry ingesteld": "no image from a registry set",
+ "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog": "Your main cloud could not take over again after the update; the standby is still doing the work"
 }

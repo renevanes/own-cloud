@@ -21,6 +21,7 @@ import { makeDns } from "./dns.js";
 import { adresRegels, bereikbaar } from "./adresvolgt.js";
 import { caddyfile } from "./cloudinit.js";
 import { runtime } from "./runtime.js";
+import { terugRonde } from "./terug.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { verifyAdminProof } from "./admin.js";
 import { geenLeider, isNotLeader } from "./fence.js";
@@ -447,6 +448,7 @@ export class ClusterService {
     if (this.due("trim", 60_000)) this.trimLog();
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
+    if (this.due("terug", 5_000)) await terugRonde(this);
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
@@ -557,6 +559,8 @@ export class ClusterService {
     }
     this.leaderInit = true;
     { const me = this.db!.prepare("SELECT provider, region FROM nodes WHERE id = ?").get(this.self.id) as { provider: string; region: string | null } | undefined; this.event("leader", `${me ? place(me) : this.self.id} leidt nu het cluster`); }
+    const weg = this.raft.overgenomen, vorige = weg && this.nodes().find((n) => n.id === weg.van);
+    if (vorige) this.event("leader", `${place(vorige)} gaf ${Math.round(weg.stil / 1000)} seconden geen antwoord`, "warn");
     if (this.ingehaald?.aantal) this.event("leader", `${this.ingehaald.aantal} wijzigingen stonden alleen nog in de opslag en zijn overgenomen`);
     if (this.ingehaald?.gemist.length) this.event("leader", `Bij het overnemen gaf ${this.ingehaald.gemist.join(" en ")} geen antwoord; de laatste wijzigingen daar zijn niet nagekeken`, "warn");
     this.ingehaald = null;

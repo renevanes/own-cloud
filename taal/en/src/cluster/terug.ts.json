@@ -1,0 +1,8 @@
+{
+ "{0} is opnieuw opgestart, rond of na het moment dat de reserve het overnam": "{0} restarted, around or after the moment the standby took over",
+ "{0} stond {1} seconden stil; daarom nam de reserve het over": "{0} stood still for {1} seconds, so the standby took over",
+ "{0} draaide door, maar was niet te bereiken; daarom nam de reserve het over": "{0} kept running but could not be reached, so the standby took over",
+ "{0} haperde te vaak. De reserve blijft voorlopig je hoofdcloud": "{0} faltered too often. The standby stays your main cloud for now",
+ "{0} is weer stabiel en neemt de leiding terug": "{0} is stable again and takes over again",
+ "{0} kon de leiding niet overnemen; later opnieuw": "{0} could not take over; trying again later"
+}

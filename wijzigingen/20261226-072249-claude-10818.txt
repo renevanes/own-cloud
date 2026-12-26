@@ -1,0 +1,2 @@
+Hapert je hoofdcloud even, dan neemt hij het daarna vanzelf weer over van de reserve, zodra hij een tijdje stabiel is. Hapert hij vaker, dan blijft de reserve het doen
+Bij de gebeurtenissen van je servers staat nu waarom de reserve het overnam. Vanzelf terugwisselen kun je uitzetten
