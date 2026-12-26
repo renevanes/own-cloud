@@ -6,12 +6,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.util.AtomicFile;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,20 +48,26 @@ public final class RadioWekker extends BroadcastReceiver {
 
     // ───────── Opslag ─────────
 
-    private static AtomicFile bestand(Context c, String naam) { return new AtomicFile(new File(c.createDeviceProtectedStorageContext().getFilesDir(), "wekker-" + naam + ".json")); }
+    /**
+     * Geen AtomicFile: de app en de wekker zijn twee processen, en een lezer daarvan ruimt het halve bestand op dat de ander net aan het
+     * schrijven is. Dan ging een wijziging verloren. Hier schrijft ieder zijn eigen tijdelijke bestand en zet het in één keer op zijn plek.
+     */
+    private static File bestand(Context c, String naam) { return new File(c.createDeviceProtectedStorageContext().getFilesDir(), "wekker-" + naam + ".json"); }
 
     private static Map<String, Object> open(Context c, String naam) {
         try {
-            Map<String, Object> m = Json.asMap(Json.parse(new String(bestand(c, naam).readFully(), StandardCharsets.UTF_8)));
+            Map<String, Object> m = Json.asMap(Json.parse(new String(Files.readAllBytes(bestand(c, naam).toPath()), StandardCharsets.UTF_8)));
             return m == null ? Json.obj() : m;
         } catch (IOException | RuntimeException e) { return Json.obj(); }
     }
 
     static void bewaar(Context c, String naam, Map<String, Object> inhoud) {
-        AtomicFile f = bestand(c, naam);
-        FileOutputStream uit = null;
-        try { uit = f.startWrite(); uit.write(Json.stringify(inhoud).getBytes(StandardCharsets.UTF_8)); f.finishWrite(uit); }
-        catch (IOException e) { if (uit != null) f.failWrite(uit); throw new IllegalStateException(e); }
+        File f = bestand(c, naam), nieuw = null;
+        try {
+            nieuw = File.createTempFile("wekker-", ".tmp", f.getParentFile());
+            try (FileOutputStream uit = new FileOutputStream(nieuw)) { uit.write(Json.stringify(inhoud).getBytes(StandardCharsets.UTF_8)); uit.getFD().sync(); }
+            Files.move(nieuw.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) { if (nieuw != null) nieuw.delete(); throw new IllegalStateException(e); }
     }
 
     static Map<String, Object> lees(Context c) { return open(c, "lijst"); }

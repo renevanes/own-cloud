@@ -537,7 +537,7 @@ await step("Radiowekker: gaat op tijd in zijn eigen proces, valt terug op de wek
   need(sh("ps -A -o NAME").includes(`${PKG}:wekker`), "geen eigen proces"); await until("wekkertoon in plaats van de zender", () => notes().includes("De zender doet het niet"), 40_000); sh("cmd statusbar expand-notifications"); await sleep(1500); shot("radiowekker");
   await tap(/^nog 10 minuten$/i); await until("stil", () => !gaat()); sh("cmd statusbar collapse"); open(); await sleep(1000);
   const na = await wekkers(""); need(na.lijst[0].aan === false && !na.gaat, "één keer hoort daarna uit te staan: " + JSON.stringify(na)); need(Math.abs(na.volgende - Date.now() - 600_000) < 60_000, "niet over tien minuten: " + JSON.stringify(na));
-  await wekkers("proef:w1"); await until("proef", gaat); need((await wekkers("")).gaat, "de app ziet hem niet gaan"); await wekkers("stop"); await until("weer stil", () => !gaat()); need((await wekkers('{"lijst":[]}')).volgende === null, "er staat nog iets klaar");
+  await wekkers("proef:w1"); await until("proef", gaat); await until("de app ziet hem gaan", async () => (await wekkers("")).gaat, 10_000); await wekkers("stop"); await until("weer stil", () => !gaat()); need((await wekkers('{"lijst":[]}')).volgende === null, "er staat nog iets klaar");
   // Lezen kan ook met de telefoon nog op slot: het bestand staat in de opslag die Android dan al kan openen.
   need(sh(`run-as ${PKG} ls /data/user_de/0/${PKG}/files`).includes("wekker-lijst.json"), "de wekkers staan niet in de opslag van vóór het ontgrendelen");
 });
