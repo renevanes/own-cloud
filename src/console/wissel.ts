@@ -12,7 +12,7 @@ import { listChain } from "../cluster/backup.js";
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
 import { overleg, verseBackup } from "./versebackup.js";
-import { herstelServer } from "./reserveherstellen.js";
+import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
 import { resolveImage } from "../cluster/updates.js";
 import { standVoorEigenaar } from "./standeigenaar.js";
 import crypto from "node:crypto";
@@ -117,6 +117,12 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (gezondheid && reserveIp) {
         const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
+        const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");
+        if (scwReserve && !(await leeft(reserveIp))) gezondheid.unshift(...await Promise.all([
+          poorten(reserveIp, [22, 25, 80, 443, 993, c.clusterPort, 9]).then((p) => `reserve poorten: ${p}`),
+          verslagWeg(c.stores.map((st) => makeStore(st))).then((v) => `reserve verslagweg: ${v}`),
+          kant.scaleway.servers().then((l) => Promise.all(l.map((s) => kant.scaleway.beheer.kijk(s)))).then((l) => `reserve bij Scaleway: ${JSON.stringify(l)}`),
+        ].map((p) => p.catch((e: Error) => `reserve: ${e.message}`))));
         // Hoeveel een server moet ophalen als hij zijn database uit de opslag terughaalt, en hoe lang alleen al de lijst duurt.
         for (const st of c.stores) {
           const t0 = Date.now(), k = await listChain(makeStore(st)).catch(() => null), nieuwste = k?.snapshots[0];

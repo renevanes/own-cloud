@@ -1,9 +1,28 @@
 import crypto from "node:crypto";
-import { isIP } from "node:net";
+import net, { isIP } from "node:net";
 import { sleep } from "../cluster/adapters/http.js";
 import type { ObjectStore } from "../cluster/stores.js";
 
 export interface HerstelOpdracht { app: string; caddy: string | null; versie: string; verslagen: string[]; root?: string; /** Waar bezoekers heen kunnen zolang de cloud hier nog niet antwoordt. */ door?: { ip: string; host: string } }
+
+/** Wat er van buiten aan de server te zien is: per poort open, dicht (server leeft, programma niet) of stil. */
+export async function poorten(ip: string, lijst: number[]) {
+  const een = (port: number) => new Promise<string>((res) => {
+    const s = net.connect({ host: ip, port, timeout: 5000 });
+    s.on("connect", () => { s.destroy(); res("open"); }).on("timeout", () => { s.destroy(); res("stil"); }).on("error", (e) => res((e as NodeJS.ErrnoException).code === "ECONNREFUSED" ? "dicht" : "stil"));
+  });
+  return (await Promise.all(lijst.map(async (p) => `${p} ${await een(p)}`))).join(", ");
+}
+
+/** Komt een verslag langs deze weg echt aan? Zo niet, dan zegt een ontbrekend verslag niets over de server. */
+export async function verslagWeg(stores: ObjectStore[]) {
+  const store = stores.find((s) => s.presignPut), k = "herstel/proef.txt", url = store?.presignPut?.(k, 600);
+  if (!store || !url) return "geen opslag";
+  const inhoud = Buffer.from(`proef ${Date.now()}`);
+  const r = await fetch(url, { method: "PUT", body: inhoud, headers: { "content-md5": crypto.createHash("md5").update(inhoud).digest("base64") } });
+  const terug = await store.getBuffer(k).catch((e: Error) => Buffer.from(e.message));
+  return `schrijven ${r.status}${r.ok ? "" : ` ${(await r.text()).slice(0, 200)}`}, teruglezen ${terug?.equals(inhoud) ? "klopt" : "klopt niet"}`;
+}
 
 const VAST = /^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$/;
 
