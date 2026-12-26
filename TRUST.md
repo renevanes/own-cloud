@@ -41,7 +41,7 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Tussen servers | AES-256-GCM met een clustersleutel; doorgestuurde bezoekers via HTTPS |
 | App en browser | TLS 1.2 of 1.3 (Caddy) |
 | Mailprogramma's | IMAP en SMTP met TLS 1.2 of hoger |
-| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat |
+| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat. Met "Mail alleen versleuteld versturen" aan: TLS 1.2 of hoger met een geldig certificaat, anders gaat het bericht niet weg (`src/mail/streng.ts`) |
 | Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
 | Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=5). Wachtwoorden van voor januari 2027 hebben p=1 tot de volgende keer inloggen |
 | Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
@@ -49,7 +49,8 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Android | AES-256-GCM met een sleutel in de Android Keystore |
 
 De laatste twee nieuwe vormen (wachtwoorden met p=5 en postvakwachtwoorden op slot) gaan pas in als alle servers ze kennen en ook elke versie
-waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan.
+waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan. De eigenaar kan het bij Zelf kiezen ook meteen aanzetten
+(`slot_nu`); de cloud kan dan niet meer terug naar een versie van daarvoor.
 
 **Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
 door de aanbieder. Scaleway versleutelt een opstartschijf niet. Daar versleutelt een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden,
@@ -77,6 +78,11 @@ kluis ook zonder deze software openen.
 - **In een browser** komt de pagina van je server. Tegen iemand die meeleest op de schijf, in het geheugen of in de back-up ben
   je beschermd. Tegen iemand die de server heeft overgenomen én de pagina aanpast voordat jij de kluis opent, niet: gebruik
   bij twijfel de app.
+- **Fysieke sleutel of passkey:** in een browser kan de kluis ook open met een sleutel die WebAuthn PRF kent (hooguit vijf). De sleutel rekent
+  32 bytes uit die het toestel niet verlaten; daarmee is de hoofdsleutel nog een keer ingepakt. Het wachtwoord kan daarna uit: het krijgt een
+  willekeurige waarde die nergens bewaard blijft. De herstelcode blijft altijd werken. In de app kan een fysieke sleutel niet, de vingerafdruk wel.
+- **Map op slot:** het toestel leest de map uit Bestanden, versleutelt elk bestand en zet het in de kluis. De server gooit het origineel pas weg als
+  elk bestand compleet in de kluis staat en er in de map niets is veranderd. Dat mappen bestaan en hoe ze heten staat in de versleutelde kop.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
 - **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
   kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.

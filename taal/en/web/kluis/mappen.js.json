@@ -1,0 +1,6 @@
+{
+ "Een bestand groter dan 250 MB past niet in de kluis: {0}": "A file larger than 250 MB doesn't fit in the vault: {0}",
+ "Deze map heeft te veel bestanden voor je kluis. Zet liever een map die erin zit op slot.": "This folder has too many files for your vault. Lock a folder inside it instead.",
+ "{0} kwam niet helemaal over. Probeer het opnieuw.": "{0} didn't come across completely. Try again.",
+ "Gestopt. Je map staat nog gewoon in Bestanden.": "Stopped. Your folder is still in Files as before."
+}

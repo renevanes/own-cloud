@@ -61,3 +61,17 @@ test("een ander lid ook, en veel pogingen tegelijk komen niet langs de rem", asy
   const codes = (await Promise.all(Array.from({ length: 12 }, () => inloggen("fout wachtwoord hier", "192.0.2.9")))).map((r) => r.statusCode);
   assert.equal(codes.filter((c) => c === 401).length, 5); assert.equal(codes.filter((c) => c === 429).length, 7);
 });
+
+test("niet wachten: de eigenaar zet het slot nu aan, en versies van daarvoor zijn dan niet meer te kiezen", async () => {
+  const { nieuwSlot, terugKeuzes, zetSlotNu, FEATURES } = await import("../src/cluster/updates.js");
+  process.env.EIGEN_VERSION = "1.3";
+  const nu = Date.now(), v = "1.3", waarden = new Map<string, string>([["versies_gedraaid", JSON.stringify([{ version: "1.1", image: "x@1", caddyImage: null, at: nu - 9e6 }, { version: "1.2", image: "x@2", caddyImage: null, at: nu - 6e6, slot: true }, { version: v, image: "x@3", caddyImage: null, at: nu - 3e6, slot: true }])]]);
+  let kent = false;
+  const svc = { cfg: {}, self: { id: "a" }, db, getSetting: (k: string) => waarden.get(k) ?? getSetting(k), nodes: () => [{ id: "b", kind: "data", status: "ready" }] } as any;
+  const infos = () => waarden.set("node_info", JSON.stringify({ b: { version: v, features: kent ? FEATURES : [] } })); infos();
+  assert.throws(() => zetSlotNu(svc), /nieuwste versie/);
+  kent = true; infos(); assert.equal(nieuwSlot(svc), false);
+  assert.deepEqual(terugKeuzes(svc).map((g) => g.version), ["1.2", "1.1"]); zetSlotNu(svc);
+  assert.equal(nieuwSlot(svc), true); assert.deepEqual(terugKeuzes(svc).map((g) => g.version), ["1.2"]);
+  delete process.env.EIGEN_VERSION;
+});

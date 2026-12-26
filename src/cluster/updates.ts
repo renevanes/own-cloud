@@ -290,12 +290,18 @@ export function noteerVersie(svc: ClusterService) {
   sluitAlles(svc.db!);
 }
 
-/** Mogen geheimen in de nieuwe vorm (src/sloten.ts)? */
-export const nieuwSlot = (svc: ClusterService) => !featureMissing(svc, SLOTEN_FEATURE) && slotOveral(gedraaid(svc), VERSION());
+/** Mogen geheimen in de nieuwe vorm (src/sloten.ts)? Vanzelf als elke versie van hiervoor ze kent, of eerder als de eigenaar dat koos (slot_nu). */
+const slotNu = (svc: ClusterService) => !!svc.getSetting("slot_nu");
+export const nieuwSlot = (svc: ClusterService) => !featureMissing(svc, SLOTEN_FEATURE) && (slotNu(svc) || slotOveral(gedraaid(svc), VERSION()));
+/** Niet wachten. Daarna kan de cloud niet meer terug naar een versie die de nieuwe vorm niet kent (terugKeuzes), ook niet later. */
+export function zetSlotNu(svc: ClusterService) {
+  if (featureMissing(svc, SLOTEN_FEATURE)) throw Object.assign(new Error("Nog niet al je servers draaien de nieuwste versie. Probeer het daarna opnieuw."), { statusCode: 409 });
+  setSetting(svc, "slot_nu", Date.now()); sluitAlles(svc.db!);
+}
 
 export function terugKeuzes(svc: ClusterService) {
   const uitRegister = !!parseRef(svc.cfg.image?.ref ?? "");
-  return keuzes(gedraaid(svc), VERSION(), latestKnown(svc)?.terug).filter((g) => g.image || uitRegister);
+  return keuzes(gedraaid(svc), VERSION(), latestKnown(svc)?.terug).filter((g) => (g.image || uitRegister) && (g.slot || !slotNu(svc)));
 }
 
 /** Begint met teruggaan. Gooit een fout met uitleg als het niet kan. `zonderBackup`: de uitweg als de back-up vooraf niet lukt. */
