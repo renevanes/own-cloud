@@ -135,7 +135,7 @@ export function takenRoutes(app: FastifyInstance) {
   app.get("/api/taken/herinneringen", async (req) => (db.prepare(`SELECT id, title, due, remind_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND remind_at BETWEEN ? AND ? AND done_at IS NULL AND deleted_at IS NULL
     ORDER BY remind_at, id LIMIT 200`).all(uid(req), uid(req), Date.now() - DAY, Date.now() + 31 * DAY) as TaskRow[]).map((t) => ({ id: t.id, titel: t.title, datum: t.due, herinnering: t.remind_at })));
 
-  app.get<{ Params: { id: string } }>("/api/taken/:id", async (req) => compleet(own(req, req.params.id)));
+  app.get<{ Params: { id: string } }>("/api/taken/:id", async (req) => { const t = own(req, req.params.id); return { ...compleet(t), ...(t.deleted_at ? { weg: t.deleted_at } : {}) }; });
   app.post<{ Body: TaskBody }>("/api/taken", { schema: { body: object(taskBody, ["titel"]) } }, async (req) => {
     const n = merged(req, req.body), now = Date.now();
     // Kan `voor` niet, dan komt de taak er ook niet.

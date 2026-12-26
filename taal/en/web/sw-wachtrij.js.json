@@ -1,0 +1,12 @@
+{
+ "Dit kan zodra er weer verbinding is.": "This is possible once there is a connection again.",
+ "Er wachten al te veel wijzigingen op dit apparaat. Verbind eerst met je cloud.": "Too many changes are already waiting on this device. Connect to your cloud first.",
+ "Dit bericht is al verstuurd. Kijk bij Postvak uit.": "This message has already been sent. Look in the outbox.",
+ "Dit bericht is misschien al onderweg. Kijk zodra er verbinding is bij Postvak uit.": "This message may already be on its way. Look in the outbox once there is a connection.",
+ "Vul eerst een naam in.": "Enter a name first.",
+ "Dit staat niet op dit apparaat. Je kunt het wijzigen zodra er verbinding is.": "This is not on this device. You can change it once there is a connection.",
+ "Terugzetten kan zodra er weer verbinding is.": "You can restore this once there is a connection again.",
+ "Log opnieuw in.": "Log in again.",
+ "We weten niet zeker of dit is aangekomen. Kijk of het in je cloud staat voordat je het opnieuw probeert.": "We are not sure whether this arrived. Check whether it is in your cloud before you try again.",
+ "Dit hoort bij iets wat niet kon worden bijgewerkt.": "This belongs to something that could not be updated."
+}

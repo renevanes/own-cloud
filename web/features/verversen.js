@@ -87,7 +87,7 @@ export function createVerversen({ api, ververs }, delen) {
   setInterval(kijk, ELKE); setInterval(volgRonde, SNEL);
   document.addEventListener("visibilitychange", () => { kijk(); volgRonde(true); });
   addEventListener("online", () => { kijk(); volgRonde(true); });
-  navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") kijk(); });
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (["melding", "bijgewerkt"].includes(e.data?.type)) kijk(); });
 
   return {
     /**

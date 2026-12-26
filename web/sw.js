@@ -2,14 +2,14 @@
 // Welke bestanden de app zonder verbinding nodig heeft (SHELL) en de naam van die verzameling (PUBLIC) zet de server
 // hierboven, uit de bestanden zelf (src/webschil.ts). Niet met de hand bijhouden.
 const { naam: PUBLIC, bestanden: SHELL, uitbreidingen: UITBREIDINGEN } = self.EIGEN_SCHIL;
-const PRIVATE = "eigen-private-", MAX_ENTRIES = 300, MAX_BYTES = 100 * 1024 ** 2, MAX_AGE = 7 * 24 * 3600_000; // zo lang blijft de app zonder verbinding te lezen (keuze van Rene)
+const PRIVATE = "eigen-private-", MAX_ENTRIES = 1000, MAX_BYTES = 300 * 1024 ** 2, MAX_AGE = 7 * 24 * 3600_000; // zo lang blijft de app zonder verbinding te lezen (keuze van Rene)
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/aanvulling.js", "/pdf/worker.js", "/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
 // Hoe lang we op je cloud wachten als er iets op dit toestel staat: daarna laten we dat zien. Weten we al dat hij weg is, dan korter.
 const GEDULD = 8000, KORT = 2000, SCHERM = 4000, wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 502, 503, 504 en verder: de cloud zelf is er niet (de webserver ervoor antwoordt), of kan er nu niet bij. */
 const storing = (r) => r.status >= 502, vanCloud = (r) => !!r.headers.get("content-type")?.includes("json");
-let syncing, cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen;
+let cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen, bewaardTeller = 0;
 async function zetWeg(aan) { if (cloudWeg !== aan) { cloudWeg = aan; await notify(); } }
 const database = new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
@@ -22,10 +22,13 @@ async function table(store, method, value, key) {
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(request.result); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
 }
 const config = () => table("meta", "get", "config");
+const zelfde = (c, user) => c.identity.startsWith(`${user.cloudInstance ?? "legacy"}:${user.id}:`);
 const identity = (user) => `${user.cloudInstance ?? "legacy"}:${user.id}:${user.sessionGeneration ?? 0}`;
-async function clear() {
-  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("meta", "put", null, "voorraad"); await table("queue", "clear"); await cacheWork.catch(() => {});
+/** Alles van dit toestel. `houd`: alleen de aanmelding is verlopen; wat je nog niet kon bijwerken blijft dan staan voor als je weer inlogt. */
+async function clear(houd = false) {
+  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("meta", "put", null, "voorraad"); await cacheWork.catch(() => {});
   for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
+  if (!houd) { await table("queue", "clear"); await table("meta", "put", null, "nummers"); }
 }
 const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
 /** Uitbreidingen: alleen bewaren wat voor deze gebruiker aan staat (web/features/uitbreidingen.js). Een nieuwe versie haalt ze opnieuw op. */
@@ -46,7 +49,7 @@ async function online(c, max = KEEP_AGE) {
 async function keepStart(file) {
   const user = await session(); let c = await config();
   if (c?.identity !== identity(user)) {
-    await clear(); c = { identity: identity(user), enabled: true };
+    await clear(!c || zelfde(c, user)); c = { identity: identity(user), enabled: true };
     await table("meta", "put", c, "config");
   }
   await rememberUser(user);
@@ -99,16 +102,16 @@ async function keptResponse(request, c) {
 async function notify() { for (const client of await self.clients.matchAll()) client.postMessage({ type: "offline-status" }); }
 async function session(c) {
   const response = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
-  if (response.status === 401) { await clear(); throw new Error("Log opnieuw in. Lokale gegevens zijn gewist."); }
+  if (response.status === 401) { await clear(true); throw new Error("Log opnieuw in. Lokale gegevens zijn gewist."); }
   if (!response.ok) throw new Error("Je cloud is nog niet bereikbaar.");
   const user = (await response.json()).user;
-  if (c && c.identity !== identity(user)) { await clear(); throw new Error("De sessie is veranderd. Lokale gegevens zijn gewist."); }
+  if (c && c.identity !== identity(user)) { await clear(zelfde(c, user)); throw new Error("De sessie is veranderd. Lokale gegevens zijn gewist."); }
   return user;
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
   if (/^\/api\/(me|postvakken|werk-prive)$/.test(path)) return true; // nodig om de app te openen
-  if (c.mail && /^\/api\/mail\/(folders|messages(?:\/\d+)?)$/.test(path)) return true;
+  if (c.mail && /^\/api\/mail\/(folders|drafts|outbox|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && path === "/api/contacts") return true;
   if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
@@ -130,6 +133,7 @@ async function remember(request, response, c) {
     const cache = await caches.open(PRIVATE + c.identity), headers = new Headers(response.headers);
     headers.set("X-Eigen-Cached-At", String(Date.now())); headers.set("Content-Length", String(bytes.length));
     await cache.delete(request); await cache.put(request, new Response(bytes, { headers, status: response.status }));
+    if (++bewaardTeller % 50 !== 1) return; // opruimen hoeft niet bij elk antwoord
     const keys = (await cache.keys()).filter((key) => new URL(key.url).pathname !== "/api/me"); let total = 0;
     for (const key of keys) total += Number((await cache.match(key)).headers.get("content-length") ?? 0);
     while (keys.length > MAX_ENTRIES || total > MAX_BYTES) { const oldest = keys.shift(); const r = await cache.match(oldest); total -= Number(r.headers.get("content-length") ?? 0); await cache.delete(oldest); }
@@ -139,7 +143,11 @@ async function remember(request, response, c) {
 // Wie je bent: nodig om de app zonder verbinding te kunnen openen.
 const rememberUser = async (user) => remember(new Request(new URL("/api/me", self.location.origin)), json({ ok: true, user, mailFrom: user.address }), await config());
 async function read(request, event) {
-  const path = new URL(request.url).pathname, c = await config();
+  const c = await config(), hier = c?.queue ? await alleenHier(request, c) : null; if (hier?.response) return hier.response;
+  const r = await ophalen(hier?.request ?? request, event, c); return bovenop(hier?.request ?? request, r, c);
+}
+async function ophalen(request, event, c) {
+  const path = new URL(request.url).pathname;
   if (await table("meta", "get", "signedOut") && !["/api/login/info"].includes(path)) {
     await clear(); await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     return json({ error: "Niet ingelogd" }, 401);
@@ -147,9 +155,9 @@ async function read(request, event) {
   const echt = (async () => {
     const response = await fetch(request);
     if (storing(response)) throw Object.assign(new Error("storing"), { response });
-    if (path.startsWith("/api/")) event.waitUntil(zetWeg(false));
-    if (response.status === 401 && path.startsWith("/api/")) { await clear(); await notify(); }
-    if (path === "/api/me" && response.ok && c && identity((await response.clone().json()).user) !== c.identity) { await clear(); await notify(); }
+    if (path.startsWith("/api/")) { if (cloudWeg) event.waitUntil(werkBij().catch(() => {})); event.waitUntil(zetWeg(false)); }
+    if (response.status === 401 && path.startsWith("/api/")) { await clear(true); await notify(); }
+    if (path === "/api/me" && response.ok && c && identity((await response.clone().json()).user) !== c.identity) { await clear(zelfde(c, (await response.clone().json()).user)); await notify(); }
     if (allowed(path, c)) {
       if (response.ok) event.waitUntil(remember(request, response.clone(), c));
       else if ([403, 404].includes(response.status)) await (await caches.open(PRIVATE + c.identity)).delete(request);
@@ -158,7 +166,7 @@ async function read(request, event) {
   })();
   const bewaard = async () => {
     const oud = await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
-    if (oud) event.waitUntil(zetWeg(true)); return oud;
+    if (oud) event.waitUntil(zetWeg(true)); return oud && gelezen(request, oud, c);
   };
   try {
     if (!allowed(path, c)) {
@@ -190,8 +198,11 @@ async function uitVoorraad(request, c) {
     const r = await cache.match(key), op = Number(r.headers.get("X-Eigen-Cached-At"));
     hits.push({ r, op, ander });
   }
+  const los = /^\/api\/(taken|events)\/(\d+)$/.exec(url.pathname);
+  if (!hits.length && los) { const x = await losUitVoorraad(c, los[1], los[2]); return x && json(x); }
+  const bericht = /^\/api\/mail\/messages\/\d+$/.test(url.pathname); // in welk postvak het zit staat soms in de vraag
   for (const { r, ander } of hits.sort((a, b) => b.op - a.op)) {
-    if (ander.search === url.search) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
+    if (bericht || ander.search === url.search) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
     const deel = ruimer(url, ander) && neemDeel(url, ander, await r.json());
     if (deel) { const uit = json(deel); uit.headers.set("X-Eigen-Offline", "true"); return uit; }
   }
@@ -220,7 +231,7 @@ function neemDeel(vraag, ander, data) {
   return { ...data, totaal: filter ? items.length : data.totaal, items: items.slice(vanaf, vanaf + aantal) };
 }
 /** Alvast ophalen wat je zonder verbinding nodig hebt, ook als je dat scherm nog niet opende. Alleen als er iets veranderd is. */
-function vul() {
+function vul(mail = {}) {
   return vullen ??= (async () => {
     const c = await config(); if (!c?.enabled) return;
     const haal = async (pad) => {
@@ -233,8 +244,17 @@ function vul() {
     const nu = new Date(), stand = JSON.stringify([await r.json(), c, nu.toDateString()]), vorige = await table("meta", "get", "voorraad");
     if (vorige?.stand === stand && Date.now() - vorige.op < 12 * 3600_000) return;
     const van = new Date(nu.getFullYear(), nu.getMonth() - 1, -7).getTime(), tot = new Date(nu.getFullYear(), nu.getMonth() + 4, 8).getTime();
-    for (const pad of ["/api/me", "/api/postvakken", "/api/werk-prive", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/folders", "/api/mail/messages?folder=inbox&limit=100"]) await haal(pad);
+    for (const pad of ["/api/me", "/api/postvakken", "/api/werk-prive", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
+    // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
+    const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
+    await haal(`/api/mail/folders${vak.replace("&", "?")}`);
+    for (const m of await haal(`/api/mail/messages?folder=inbox&limit=200${vak}`) ?? []) {
+      // Een bericht verandert niet meer: wat er al staat halen we niet nog eens. /bekijk laat het ongelezen.
+      const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
+      const r = await fetch(`${pad}/bekijk`, { cache: "no-store", credentials: "same-origin" }); if (r.status === 404) continue; if (!r.ok) return;
+      await remember(new Request(new URL(pad, self.location.origin)), r, c);
+    }
     await table("meta", "put", { stand, op: Date.now() }, "voorraad");
   })().catch(() => { /* geen verbinding: de volgende keer weer */ }).finally(() => { vullen = undefined; });
 }
@@ -257,12 +277,9 @@ async function kaart(request, event) {
   const c = await caches.open(PUBLIC), al = await c.match(request); if (al) return al;
   const r = await fetch(request); if (r.ok) event.waitUntil(c.put(request, r.clone()).catch(() => {})); return r;
 }
-function editable(method, path) {
-  return /^(POST|PATCH|DELETE)$/.test(method) && /^\/api\/events(?:\/\d+)?$/.test(path) || /^(POST|PUT|DELETE)$/.test(method) && /^\/api\/contacts(?:\/[A-Za-z0-9_-]+)?$/.test(path) || /^(PUT|DELETE)$/.test(method) && /^\/api\/mail\/drafts\/[A-Za-z0-9_-]+$/.test(path);
-}
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 async function write(request) {
-  const saved = request.clone(), path = new URL(request.url).pathname;
+  const path = new URL(request.url).pathname;
   if (path === "/api/logout") {
     await table("meta", "put", true, "signedOut"); await pushUit(); await clear(); // eerst dicht: wat nog loopt zet dan niets terug
     return fetch(request).catch(() => json({ ok: true, localSignOut: true }));
@@ -274,27 +291,12 @@ async function write(request) {
     return response;
   }
   if (await table("meta", "get", "signedOut")) return json({ error: "Niet ingelogd" }, 401);
-  const c = await config(), kanWachten = !!c?.enabled && !!c.queue && editable(saved.method, path);
+  const c = await config(), bewaard = await wijzig(request, c); if (bewaard) return bewaard;
   try {
-    const response = await fetch(request); if (response.status === 401) { await clear(); await notify(); }
-    // Bij een storing kan de wijziging toch zijn aangekomen. Dat geeft niet: hij gaat later met hetzelfde nummer, en telt dan één keer.
-    if (storing(response) && (kanWachten || !vanCloud(response))) throw new Error("storing");
+    const response = await fetch(request); if (response.status === 401) { await clear(true); await notify(); }
+    if (storing(response) && !vanCloud(response)) throw new Error("storing");
     return response;
-  } catch {
-    if (!kanWachten) return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503);
-    const existing = await table("queue", "getAll");
-    if (existing.length >= 50) return json({ error: "Er staan al 50 wijzigingen in de wachtrij. Verbind eerst met je cloud." }, 507);
-    const data = await limitedBody(saved.body, 2 * 1024 ** 2);
-    if (!data) return json({ error: "Deze wijziging is te groot om offline te bewaren." }, 413);
-    const body = new TextDecoder().decode(data), headers = { "Content-Type": "application/json", "Idempotency-Key": saved.headers.get("idempotency-key") ?? crypto.randomUUID() };
-    for (const name of ["If-Match", "If-None-Match"]) if (saved.headers.has(name)) headers[name] = saved.headers.get(name);
-    if (saved.method !== "POST" && !path.includes("/drafts/") && !headers["If-Match"] && !(path.startsWith("/api/contacts/") && saved.method === "PUT" && JSON.parse(body || "{}").revision))
-      return json({ error: "Haal eerst de nieuwste versie op voordat je dit offline wijzigt." }, 428);
-    const id = crypto.randomUUID();
-    await table("queue", "put", { id, identity: c.identity, method: saved.method, url: new URL(saved.url).pathname + new URL(saved.url).search, body, headers, created: Date.now(), status: "pending" });
-    await notify(); if (self.registration.sync) await self.registration.sync.register("eigen-edits").catch(() => {});
-    return json({ ok: true, queued: true, operationId: id }, 202);
-  }
+  } catch { return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503); }
 }
 // ───────── Meldingen op deze computer ─────────
 // Een seintje bevat zelf niets; wat er te melden is haalt deze browser op bij je eigen cloud.
@@ -331,22 +333,14 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 async function syncQueue() {
-  if (syncing) return syncing;
-  syncing = (async () => {
-    const c = await config(); if (!c?.queue) return;
-    await session(c);
-    const rows = await table("queue", "getAll"); rows.sort((a, b) => a.created - b.created);
-    for (const row of rows) {
-      if (row.status !== "pending" || row.identity !== c.identity) continue;
-      if ((await config())?.identity !== c.identity) return;
-      const response = await fetch(row.url, { method: row.method, headers: row.headers, body: row.body || (row.method === "DELETE" ? "{}" : undefined), credentials: "same-origin" });
-      if (response.status === 401) { await clear(); return; }
-      if (response.ok) await table("queue", "delete", row.id);
-      else if (response.status >= 500 || response.status === 429) return;
-      else { row.status = [409, 412, 428].includes(response.status) ? "conflict" : "failed"; row.error = (await response.json().catch(() => ({}))).error ?? `HTTP ${response.status}`; await table("queue", "put", row); }
-    }
-  })().finally(async () => { syncing = undefined; await notify(); });
-  return syncing;
+  // Wat een vorige versie van de app nog had klaarstaan.
+  for (const row of (await table("queue", "getAll")).filter((r) => !r.soort && r.status === "pending").sort((a, b) => a.created - b.created)) {
+    const user = await session(); if (!row.identity.startsWith(`${user.cloudInstance ?? "legacy"}:${user.id}:`)) { await table("queue", "delete", row.id); continue; }
+    const response = await fetch(row.url, { method: row.method, headers: row.headers, body: row.body || (row.method === "DELETE" ? "{}" : undefined), credentials: "same-origin" });
+    if (response.ok) await table("queue", "delete", row.id); else if (response.status >= 500 || response.status === 429 || response.status === 401) return;
+    else await table("queue", "put", { ...row, status: "failed", error: (await response.json().catch(() => ({}))).error ?? `HTTP ${response.status}` });
+  }
+  await werkBij();
 }
 self.addEventListener("install", (event) => event.waitUntil(caches.open(PUBLIC).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-") && name !== PUBLIC || name === PRIVATE + "podcasts" /* bestaat niet meer: de geluiden weg van dit toestel */) await caches.delete(name); await self.clients.claim(); })()));
@@ -367,7 +361,7 @@ self.addEventListener("message", (event) => {
       if (message.type === "clear") { await clear(); value = { ok: true }; }
       else if (message.type === "configure") {
         const user = await session(), current = await config();
-        if (current?.identity !== identity(user)) await clear();
+        if (current?.identity !== identity(user)) await clear(!current || zelfde(current, user)); // wachtende wijzigingen van een ander gooit werkBij weg
         const choices = message.choices ?? {};
         await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
@@ -383,9 +377,9 @@ self.addEventListener("message", (event) => {
       else if (message.type === "keep-drop") { await drop(message.id); value = { ok: true }; }
       else if (message.type === "keep-check") value = await keepCheck();
       else if (message.type === "kept") value = await kept();
-      else if (message.type === "discard") { await table("queue", "delete", message.id); value = { ok: true }; }
-      else if (message.type === "voorraad") { event.waitUntil(vul()); value = { ok: true }; }
-      else if (message.type === "status") value = { weg: cloudWeg, config: await config(), queue: await table("queue", "getAll") };
+            else if (message.type === "voorraad") { event.waitUntil(vul(message.mail)); value = { ok: true }; }
+      else if (message.type === "status") { const c = await config(); value = { weg: cloudWeg, config: c, wacht: await wachtlijst(c) }; }
+      else if (message.type === "kies") { await kies(message.id, message.keuze); value = { ok: true }; }
       else throw new Error("Onbekende handeling");
       event.ports[0]?.postMessage({ value }); if (message.type !== "status") await notify();
     } catch (error) { event.ports[0]?.postMessage({ error: error.message }); }

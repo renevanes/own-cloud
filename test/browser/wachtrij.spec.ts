@@ -1,0 +1,102 @@
+/** Wijzigen zonder verbinding: je ziet het meteen, het komt later één keer aan, en bij een botsing kies je zelf. */
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+let auth: Record<string, string>, errors: string[];
+const storing = (page: Page, soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
+const morgen = (uur: number) => { const d = new Date(); d.setHours(uur, 0, 0, 0); return d.getTime(); };
+const haal = async (r: APIRequestContext, pad: string) => (await r.get(pad, { headers: auth })).json();
+const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+test.beforeEach(async ({ request, page }) => {
+  errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("dialog", (d) => d.accept());
+  auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
+  await request.post("/api/taken", { headers: auth, data: { titel: "Band plakken", notitie: "voorwiel" } });
+  await request.post("/api/notities", { headers: auth, data: { titel: "Lijst", tekst: "melk" } });
+  await request.post("/api/events", { headers: auth, data: { title: "Tandarts", start: morgen(12), end: morgen(13), location: "Utrecht" } });
+  await request.post("/api/contacts", { headers: auth, data: { name: "Anna", email: "anna@outside.test" } });
+  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  // De app zet alles klaar; het laatste is de tekst van je berichten.
+  await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true; return false; }), { timeout: 15_000 }).toBe(true);
+});
+test.afterEach(async ({ page }) => { await storing(page, ""); expect(errors).toEqual([]); });
+const weer = async (page: Page) => { await storing(page, ""); await naar(page, "instellingen/offline"); await page.locator("#syncOffline").click(); };
+const bijgewerkt = (page: Page) => expect(page.locator("#offlineWacht")).toContainText("Alles is bijgewerkt", { timeout: 20_000 });
+
+test("klaarzetten laat je mail ongelezen", async ({ request }) => {
+  expect((await haal(request, "/api/mail/messages?folder=inbox"))[0].is_read).toBe(0);
+});
+
+for (const hoe of ["storing", "offline"] as const) test(`taken, notities, agenda en contacten: maken, wijzigen en weggooien (${hoe})`, async ({ page, request, context }) => {
+  test.setTimeout(90_000);
+  if (hoe === "storing") await storing(page, "fout"); else await context.setOffline(true);
+  // Taken: een nieuwe, die ook weer wijzigen, en een bestaande afvinken.
+  await naar(page, "taken"); await page.locator("#taskForm input[name=titel]").fill("Melk halen"); await page.locator("#taskForm input[name=titel]").press("Enter");
+  await expect(page.locator("#taskList")).toContainText("Melk halen");
+  await page.locator("#taskList [data-open]", { hasText: "Melk halen" }).click(); await page.locator("#taskDlg [name=titel]").fill("Havermelk halen"); await page.locator("#taskDlg button.primary").click();
+  await expect(page.locator("#taskList")).toContainText("Havermelk halen");
+  await page.getByRole("checkbox", { name: "Band plakken" }).click(); await expect(page.locator("#taskList")).not.toContainText("Band plakken");
+  // Notities: een bestaande wijzigen en een nieuwe, met een tweede keer typen.
+  await naar(page, "notities"); await page.locator("#noteList [data-id]").click(); await page.locator("#noteText").fill("melk en brood"); await expect(page.locator("#noteState")).toContainText("Opgeslagen");
+  await naar(page, "notities/nieuw"); await page.locator("#noteTitle").fill("Idee"); await page.locator("#noteText").fill("een"); await expect(page.locator("#noteState")).toContainText("Opgeslagen");
+  await page.locator("#noteText").fill("een twee"); await expect(page.locator("#noteState")).toContainText("Opgeslagen"); await expect(page.locator("#noteList [data-id]")).toHaveCount(2);
+  // Agenda: wijzigen en een nieuwe.
+  await naar(page, "agenda"); await page.locator("#dayList .item", { hasText: "Tandarts" }).click(); await page.locator("#eventForm [name=title]").fill("Mondhygiënist"); await page.locator("#eventForm button.primary").last().click();
+  await expect(page.locator("#dayList")).toContainText("Mondhygiënist"); await expect(page.locator("#dayList")).not.toContainText("Tandarts");
+  await page.locator("#newEvent").click(); await page.locator("#eventForm [name=title]").fill("Borrel"); await page.locator("#eventForm button.primary").last().click(); await expect(page.locator("#tab-agenda")).toContainText("Borrel");
+  // Contacten: een nieuwe en een weg.
+  await naar(page, "contacten"); await page.locator("#contactForm [name=name]").fill("Bram"); await page.locator("#contactForm button.primary").click(); await expect(page.locator("#contactList")).toContainText("Bram");
+  await page.locator("#contactList li", { hasText: "Anna" }).locator("[data-delete]").click(); await expect(page.locator("#contactList")).not.toContainText("Anna");
+  await expect(page.locator("#offlineBanner")).toContainText("wachten op verbinding");
+  // De app opnieuw openen: alles staat er nog.
+  await page.reload(); await naar(page, "taken"); await expect(page.locator("#taskList")).toContainText("Havermelk halen", { timeout: 15_000 }); await expect(page.locator("#taskList")).not.toContainText("Band plakken");
+
+  if (hoe === "offline") await context.setOffline(false); await weer(page); await bijgewerkt(page);
+  expect((await haal(request, "/api/taken")).items.map((t: any) => t.titel)).toEqual(["Havermelk halen"]); expect((await haal(request, "/api/taken?klaar=1")).items.map((t: any) => t.titel)).toEqual(["Band plakken"]);
+  const notes = (await haal(request, "/api/notities")).items; expect(notes.map((n: any) => `${n.titel}: ${n.begin}`).sort()).toEqual(["Idee: een twee", "Lijst: melk en brood"]);
+  const ev = await haal(request, `/api/events?from=${morgen(0)}&to=${morgen(0) + 3 * 864e5}`); expect(ev.map((e: any) => e.title).sort()).toEqual(["Borrel", "Mondhygiënist"]); expect(ev.find((e: any) => e.title !== "Borrel").location).toBe("Utrecht");
+  expect((await haal(request, "/api/contacts")).map((c: any) => c.name)).toEqual(["Bram"]);
+});
+
+test("een nieuwe notitie blijft gewoon open en één notitie als de verbinding terugkomt terwijl je schrijft", async ({ page, request }) => {
+  await storing(page, "fout"); await naar(page, "notities/nieuw"); await page.locator("#noteText").fill("begin"); await expect(page.locator("#noteState")).toContainText("Opgeslagen");
+  await storing(page, ""); await expect.poll(async () => (await haal(request, "/api/notities")).totaal, { timeout: 25_000 }).toBe(2);
+  await page.locator("#noteText").fill("begin en eind"); await expect(page.locator("#noteState")).toContainText("Opgeslagen");
+  await expect.poll(async () => (await haal(request, "/api/notities")).items.map((n: any) => n.begin).sort()).toEqual(["begin en eind", "melk"]);
+});
+
+test("andere velden gaan vanzelf samen, hetzelfde veld vraagt om je keuze", async ({ page, request }) => {
+  const [taak] = (await haal(request, "/api/taken")).items, wijzig = async (titel: string, notitie: string) => {
+    await naar(page, "taken"); await page.locator("#taskList [data-open]").first().click(); await page.locator("#taskDlg [name=titel]").fill(titel); if (notitie) await page.locator("#taskDlg [name=notitie]").fill(notitie); await page.locator("#taskDlg button.primary").click(); await expect(page.locator("#taskList")).toContainText(titel);
+  };
+  const elders = (data: object) => page.request.post("/__test/binnen", { data: { method: "PATCH", url: `/api/taken/${taak.id}`, payload: data, auth } });
+  await storing(page, "fout"); await wijzig("Band vervangen", ""); await elders({ notitie: "achterwiel" }); await weer(page); await bijgewerkt(page);
+  expect(await haal(request, `/api/taken/${taak.id}`)).toMatchObject({ titel: "Band vervangen", notitie: "achterwiel" });
+  // Nu hetzelfde veld, op beide plekken.
+  await expect.poll(async () => page.evaluate(async (id) => (await (await fetch(`/api/taken/${id}`)).json()).notitie, taak.id)).toBe("achterwiel");
+  await storing(page, "fout"); await wijzig("Hier gekozen", ""); await elders({ titel: "Elders gekozen" }); await weer(page);
+  const rij = page.locator("#offlineWacht li"); await expect(rij).toContainText("Welke versie wil je houden?", { timeout: 20_000 }); await expect(rij).toContainText("Hier gekozen"); await expect(rij).toContainText("Elders gekozen");
+  await expect(page.locator("#offlineBanner")).toContainText("vraagt je keuze"); expect((await haal(request, `/api/taken/${taak.id}`)).titel).toBe("Elders gekozen");
+  if (process.env.SCHERM) { await page.setViewportSize({ width: 390, height: 800 }); await page.screenshot({ path: process.env.SCHERM }); }
+  await rij.getByRole("button", { name: "Allebei houden" }).click(); await bijgewerkt(page);
+  expect((await haal(request, "/api/taken")).items.map((t: any) => t.titel).sort()).toEqual(["Elders gekozen", "Hier gekozen (kopie)"]);
+});
+
+test("mail: archiveren, een ster en versturen zonder verbinding; terughalen kan tot hij weg is", async ({ page, request }) => {
+  await storing(page, "fout"); await naar(page, "mail"); await page.locator("#messages li").first().click(); await expect(page.locator("#reader")).toContainText("Header safety");
+  await page.locator('#reader [data-act="star"]').click(); await expect(page.locator('#reader [data-act="star"]')).toHaveAttribute("aria-label", "Ster weghalen");
+  await page.locator('#reader [data-act="archive"]').click(); await expect(page.locator("#messages")).not.toContainText("Header safety");
+  const schrijf = async (onderwerp: string) => { await page.locator("#compose").click(); await page.locator("#composeForm [name=to]").fill("owner@browser.test"); await page.locator("#composeForm [name=subject]").fill(onderwerp); await page.locator("#composeForm textarea").fill("Hallo"); await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); };
+  await schrijf("Toch niet"); await page.getByRole("button", { name: "Postvak uit" }).click(); await expect(page.locator("#mailToolsDialog")).toContainText("Gaat weg zodra er verbinding is");
+  await page.locator("#mailToolsDialog [data-cancel]").click(); await expect(page.locator("#mailToolsDialog")).toContainText("Geen uitgaande berichten"); await page.locator("#mailToolsDialog [data-close]").click();
+  await schrijf("Uit de trein"); await weer(page); await bijgewerkt(page);
+  expect((await haal(request, "/api/mail/messages?folder=archive"))[0]).toMatchObject({ subject: "Header safety", is_starred: 1, is_read: 1 });
+  // Hij staat één keer in de verzendrij van je cloud, zonder dat je nog iets hoeft te doen.
+  const uit = await haal(request, "/api/mail/outbox"); expect(uit.map((o: any) => o.subject)).toEqual(["Uit de trein"]); expect(uit[0].sendAt ?? 0).toBeLessThanOrEqual(Date.now() + 30_000);
+  expect(await haal(request, "/api/mail/drafts")).toEqual([]);
+});
+
+test("kwam een wijziging wel aan maar het antwoord niet, dan komt hij niet dubbel", async ({ page, request }) => {
+  await page.request.post("/__test/storing", { data: { soort: "antwoordkwijt" } });
+  await naar(page, "taken"); await page.locator("#taskForm input[name=titel]").fill("Maar één keer"); await page.locator("#taskForm input[name=titel]").press("Enter"); await expect(page.locator("#taskList")).toContainText("Maar één keer", { timeout: 20_000 });
+  await weer(page); await bijgewerkt(page);
+  expect((await haal(request, "/api/taken")).items.map((t: any) => t.titel).sort()).toEqual(["Band plakken", "Maar één keer"]);
+});

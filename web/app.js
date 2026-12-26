@@ -177,7 +177,9 @@ $("#telefoonLogin").onclick = async () => {
   catch (err) { $("#loginError").textContent = err.message; }
   finally { knop.disabled = false; }
 };
-$("#logout").onclick = async () => { await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
+$("#logout").onclick = async () => {
+  if (navigator.serviceWorker?.controller && await features.offline.wacht() && !confirm("Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?")) return;
+  await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
 async function showInvite(code) {

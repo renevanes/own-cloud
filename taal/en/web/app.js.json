@@ -431,5 +431,6 @@
  "Stopwatch erbij": "Add stopwatch",
  "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size.",
  "loopt misschien achter": "may be behind",
- "Je cloud is nu niet bereikbaar. De app probeert het vanzelf opnieuw.": "Your cloud can't be reached right now. The app keeps trying by itself."
+ "Je cloud is nu niet bereikbaar. De app probeert het vanzelf opnieuw.": "Your cloud can't be reached right now. The app keeps trying by itself.",
+ "Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?": "There are still changes on this device that are not in your cloud. If you log out, they are gone. Log out anyway?"
 }
