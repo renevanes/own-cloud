@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
 let kop: { authorization: string };
 const foto = async (page: Page, naam: string) => { if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); };
@@ -71,8 +72,8 @@ test("Microsoft toont de code; een opgeruimde inbox blijft gewoon leeg; een gezi
   await request.patch(`/api/mail/messages/${id}`, { headers: kop, data: { folder: "archive" } });
   await gesloten(page); await page.reload(); await expect(page.locator("#messages")).toContainText("Geen berichten"); await page.waitForTimeout(500); await expect(page.locator(".mailstart")).toHaveCount(0);
   await request.post("/api/users", { headers: kop, data: { name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false } });
-  const ander = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await ander.goto("http://127.0.0.1:4137/");
+  const ander = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await ander.goto(`${ADRES}/`);
   await expect(ander.locator("#loginUser")).toBeVisible(); await ander.locator("#loginUser").fill("sanne");
   await ander.locator("#password").fill("sanne-password"); await ander.locator("#loginForm button.primary").click(); await expect(ander.locator("#app")).toBeVisible();
-  await ander.goto("http://127.0.0.1:4137/#mail"); await expect(ander.locator("#messages .start-tegel")).toHaveCount(3); await foto(ander, "gezinslid"); await ander.context().close();
+  await ander.goto(`${ADRES}/#mail`); await expect(ander.locator("#messages .start-tegel")).toHaveCount(3); await foto(ander, "gezinslid"); await ander.context().close();
 });

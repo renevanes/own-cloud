@@ -11,7 +11,7 @@
 # Zet de pakketten eigen-cloud, eigen-caddy en eigen-cloud-app op ghcr.io één keer op "Public"
 # (GitHub → je profiel → Packages → pakket → Package settings). De code en je data zitten er niet in.
 # Uitzondering: een push die alleen aanbieders.json wijzigt (een aanbieder op de lijst, samengevoegd vanuit de app) of alleen
-# rustig.json (welke versie klanten krijgen, zie rustig.yml) of alleen de openbare site (site/, zie pages.yml) is geen
+# rustig.json (welke versie klanten krijgen, zie rustig.yml) of alleen de openbare site (site/ en wat hem bouwt, zie pages.yml) is geen
 # nieuwe versie: dan draait de pijplijn niet (paths-ignore). De app leest de lijst rechtstreeks van GitHub. Zit er ook
 # maar één ander bestand in de push (een gewone versie), dan draait alles zoals altijd.
 name: CI
@@ -23,6 +23,9 @@ on:
       - rustig.json
       - "site/**"
       - "taal/*/site/**"
+      - scripts/site.ts
+      - test/site.test.ts
+      - .github/workflows/pages.yml
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -81,6 +84,10 @@ jobs:
   test:
     needs: versie
     if: needs.versie.outputs.skip != 'true'
+    # De tests die op echte servers wachten en al het andere, naast elkaar (scripts/testen.mjs).
+    strategy:
+      fail-fast: false
+      matrix: { groep: [lang, kort] }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -91,13 +98,15 @@ jobs:
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
       - run: npm run typecheck
-      - run: npm test
+        if: matrix.groep == 'kort'
       - run: npm run build
+        if: matrix.groep == 'kort'
+      - run: npm test -- ${{ matrix.groep }}
 
   browser:
     needs: versie
     if: needs.versie.outputs.skip != 'true'
-    # Twee delen naast elkaar: samen duurt het langer dan de tijdsgrens. Elk deel heeft een eigen server.
+    # Twee delen naast elkaar, en binnen elk deel drie proeven tegelijk met elk een eigen server (playwright.config.ts).
     strategy:
       fail-fast: false
       matrix: { deel: [1, 2] }
@@ -276,6 +285,10 @@ jobs:
           context: .
           file: Dockerfile.caddy
           push: true
+          # Caddy bouwen duurt anderhalve minuut en verandert bijna nooit. De versies staan vast, en een nieuwe basis geeft vanzelf
+          # een nieuwe bouw. De cloud zelf bewust niet: die haalt bij elke uitgave de nieuwste beveiligingsupdates op.
+          cache-from: type=gha,scope=caddy
+          cache-to: type=gha,scope=caddy,mode=max
           labels: |
             org.opencontainers.image.version=${{ needs.versie.outputs.name }}
             org.opencontainers.image.revision=${{ github.sha }}

@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import crypto from "node:crypto";
+import { ADRES } from "./adres.js";
 
-const URL = "http://127.0.0.1:4137", PASSWORD = "browser-test-password";
+const URL = ADRES, PASSWORD = "browser-test-password";
 /** De app: de sleutel zit hier in de test; de pagina krijgt dezelfde gebeurtenis als van het echte toestel. */
 const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
 const spki = publicKey.export({ type: "spki", format: "der" }), sleutel = crypto.createHash("sha256").update(spki).digest("hex").slice(0, 32);

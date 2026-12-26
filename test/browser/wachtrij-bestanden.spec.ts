@@ -1,6 +1,7 @@
 /** Bestanden en foto's zonder verbinding: mappen, toevoegen, hernoemen en weggooien. De rest staat in wachtrij.spec.ts. */
 import { test, expect, type Page } from "@playwright/test";
 import zlib from "node:zlib";
+import { ADRES } from "./adres.js";
 const storing = (page: Page, soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } }), naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 /** Een kleine png in één kleur; steeds een andere, anders is het dezelfde foto. */
 function png(kleur: number) {
@@ -15,7 +16,7 @@ test.beforeEach(async ({ request, page }) => {
   const map = async (naam: string) => (await (await request.post("/api/bestanden/map", { headers: auth, data: { naam } })).json()).id, zet = (url: string, name: string, mimeType: string, buffer: Buffer) => request.post(url, { headers: auth, multipart: { file: { name, mimeType, buffer } } });
   const huis = await map("Huis"); await map("Oud"); await zet(`/api/bestanden/upload?map=${huis}`, "lijst.txt", "text/plain", Buffer.from("een")); await zet(`/api/bestanden/upload?map=${huis}`, "weg.txt", "text/plain", Buffer.from("twee"));
   for (const k of [40, 90]) await zet("/api/photos/upload", `foto${k}.png`, "image/png", png(k));
-  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]);
+  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if ((await (await caches.open(n)).keys()).some((k) => k.url.includes("/thumb"))) return true; return false; }), { timeout: 15_000 }).toBe(true);
 });

@@ -1,6 +1,13 @@
+# De beschrijving van de wijziging, en de Node-tests. Een voorstel dat alleen de openbare site raakt, controleert pages.yml.
 name: Voorstel controleren
 on:
-  pull_request: {}
+  pull_request:
+    paths-ignore:
+      - "site/**"
+      - "taal/*/site/**"
+      - scripts/site.ts
+      - test/site.test.ts
+      - .github/workflows/pages.yml
 permissions:
   contents: read
 concurrency:
@@ -26,7 +33,12 @@ jobs:
           fi
           python3 scripts/release.py check || true
   node:
+    # De tests die op echte servers wachten en al het andere, naast elkaar (scripts/testen.mjs).
+    strategy:
+      fail-fast: false
+      matrix: { groep: [lang, kort] }
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -34,4 +46,6 @@ jobs:
       - run: scripts/ci-pakketten.sh ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
-      - run: npm run typecheck && npm run build && npm test
+      - run: npm run typecheck && npm run build
+        if: matrix.groep == 'kort'
+      - run: npm test -- ${{ matrix.groep }}

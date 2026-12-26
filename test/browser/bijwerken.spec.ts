@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ADRES } from "./adres.js";
 
-const URL = "http://127.0.0.1:4137";
+const URL = ADRES;
 
 test("de app laat zien hoe ver zijn update is, en waar hij op wacht", async ({ browser, request }) => {
   const { token } = await (await request.post(`${URL}/__test/reset`)).json();

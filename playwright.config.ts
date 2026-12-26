@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
+import { ADRES, EERSTE_POORT } from "./test/browser/adres.js";
+// Elke werker heeft een eigen server met een eigen map, want elke proef maakt de cloud eerst leeg.
+const werkers = Number(process.env.BROWSER_WERKERS ?? 3);
 export default defineConfig({
-  testDir: "test/browser", workers: 1, fullyParallel: false, timeout: 30_000,
-  use: { baseURL: "http://127.0.0.1:4137", browserName: "chromium", headless: true, locale: "nl-NL" },
-  webServer: { command: "npx tsx test/browser/server.ts", url: "http://127.0.0.1:4137/healthz", reuseExistingServer: false, timeout: 30_000 },
+  testDir: "test/browser", workers: werkers, fullyParallel: false, timeout: 30_000,
+  use: { baseURL: ADRES, browserName: "chromium", headless: true, locale: "nl-NL" },
+  webServer: Array.from({ length: werkers }, (_, i) => ({ command: "npx tsx test/browser/server.ts", env: { BROWSER_POORT: String(EERSTE_POORT + i) }, url: `http://127.0.0.1:${EERSTE_POORT + i}/healthz`, reuseExistingServer: false, timeout: 60_000 })),
 });

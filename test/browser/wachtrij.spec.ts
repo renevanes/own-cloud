@@ -1,5 +1,6 @@
 /** Wijzigen zonder verbinding: je ziet het meteen, het komt later één keer aan, en bij een botsing kies je zelf. */
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { ADRES } from "./adres.js";
 let auth: Record<string, string>, errors: string[];
 const storing = (page: Page, soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
 const morgen = (uur: number) => { const d = new Date(); d.setHours(uur, 0, 0, 0); return d.getTime(); };
@@ -13,7 +14,7 @@ test.beforeEach(async ({ request, page }) => {
   await request.post("/api/events", { headers: auth, data: { title: "Tandarts", start: morgen(12), end: morgen(13), location: "Utrecht" } });
   await request.post("/api/contacts", { headers: auth, data: { name: "Anna", email: "anna@outside.test" } });
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
-  await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]); // de offline-werker volgt hier anders de taal van deze computer (taal.spec.ts)
+  await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]); // de offline-werker volgt hier anders de taal van deze computer (taal.spec.ts)
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   // De app zet alles klaar; het laatste is de tekst van je berichten.
   await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true; return false; }), { timeout: 15_000 }).toBe(true);

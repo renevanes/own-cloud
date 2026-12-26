@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// Draait de Node-tests, vier bestanden tegelijk en de langste eerst, zodat er aan het eind niet één lange overblijft.
+//   npm test                  alles
+//   npm test -- lang          alleen de lange (LANG hieronder); GitHub zet beide groepen naast elkaar
+//   npm test -- kort          al het andere; een nieuwe test hoort hier vanzelf bij
+//   npm test -- test/x.test.ts …   alleen deze bestanden
+import fs from "node:fs";
+import path from "node:path";
+import { run } from "node:test";
+import { tap } from "node:test/reporters";
+
+/** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. */
+const LANG = ["wisselen", "update", "patstelling", "cluster", "overstappen", "profiel", "herstel", "terug", "mijn-cloud", "bevestigd", "extra-backup", "console", "reserve"].map((n) => `test/${n}.test.ts`);
+
+const keuze = process.argv.slice(2), alle = fs.readdirSync("test").filter((f) => f.endsWith(".test.ts")).sort().map((f) => `test/${f}`);
+const weg = [...LANG, ...keuze.filter((k) => !["lang", "kort"].includes(k))].filter((f) => !fs.existsSync(f));
+if (weg.length) { console.error(`Bestaat niet: ${weg.join(", ")}. Staat het in LANG (scripts/testen.mjs), pas die lijst dan aan.`); process.exit(1); }
+const kort = alle.filter((f) => !LANG.includes(f));
+const files = !keuze.length ? [...LANG, ...kort] : keuze.flatMap((k) => (k === "lang" ? LANG : k === "kort" ? kort : [k]));
+
+const mislukt = [], start = Date.now();
+const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", "tsx"] });
+stroom.on("test:fail", (t) => {
+  if (t.todo !== undefined || t.skip !== undefined || t.details.error?.failureType === "subtestsFailed") return;
+  mislukt.push(`${path.relative(".", t.file ?? "")}: ${t.name}\n    ${String(t.details.error?.cause?.message ?? t.details.error?.message ?? "").split("\n").slice(0, 6).join("\n    ")}`);
+});
+stroom.on("test:fail", (t) => { if (t.todo === undefined) process.exitCode = 1; });
+const uit = stroom.compose(tap); uit.pipe(process.stdout);
+uit.on("end", () => {
+  console.log(`\n${files.length} bestanden in ${Math.round((Date.now() - start) / 1000)} seconden.`);
+  if (mislukt.length) console.log(`\nMislukt (${mislukt.length}):\n${mislukt.map((m) => `  ${m}`).join("\n")}`);
+});
