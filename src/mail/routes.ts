@@ -105,7 +105,7 @@ export function mailRoutes(app: FastifyInstance) {
     // Een ander programma dat je mail leest (src/platform) laat hem ongelezen: jij hebt hem nog niet gezien.
     const zelf = !tokenFrom(req)?.startsWith(BINNEN);
     // Of openen genoeg is om hem op gelezen te zetten, kiest iedereen zelf; anders doet het scherm dat later, of jij met de knop.
-    const gelezen = zelf && mailgedrag(persoon(req)).gelezen === "meteen";
+    const gelezen = zelf && mailgedrag.van(persoon(req)).gelezen === "meteen";
     if (gelezen) try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
     const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { filename: string | null }[]).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];

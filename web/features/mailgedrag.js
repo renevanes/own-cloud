@@ -1,11 +1,11 @@
+import { JA_NEE, kies, maakKeuzes } from "/shared/gedrag.js";
 import { icoon } from "/shared/iconen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
-/** Hoe het werkt zolang je niets kiest; hetzelfde als STANDAARD in src/mail/gedrag.ts. */
+/** Hoe het werkt zolang je niets kiest; hetzelfde als in src/mail/gedrag.ts. */
 const STANDAARD = { gelezen: "meteen", afbeeldingen: "vragen", weergave: "opmaak", daarna: "lijst", rechts: "archive", links: "trash", voorbeeld: "ja", regels: "ruim", aantal: "50", ongedaan: "10", antwoord: "afzender", citaat: "ja", handtekening: "altijd", beantwoord: "laten", bijlage: "nee", bevestig: "nee", ochtend: "08:00", avond: "18:00" };
 const VEGEN = [["archive", "Archiveren"], ["trash", "Verwijderen"], ["gelezen", "Gelezen of ongelezen"], ["ster", "Ster geven of weghalen"], ["later", "Later terugzien"], ["niets", "Niets doen"]];
-const JA_NEE = [["ja", "Ja"], ["nee", "Nee"]];
 
 /**
  * Het gedrag van Mail zelf kiezen: wat er gebeurt als je een bericht opent, wegveegt, beantwoordt of verstuurt. Wie een vaste keuze
@@ -13,13 +13,10 @@ const JA_NEE = [["ja", "Ja"], ["nee", "Nee"]];
  */
 export function createMailgedrag({ api, esc, me, section, lijst, ververs }, delen) {
   const root = section("mailgedrag", "Hoe Mail werkt"), fold = { open: "Lezen" }, reader = document.querySelector("#reader");
-  let eigen = null, wacht;
-  const alles = () => ({ ...STANDAARD, ...(eigen ?? me()?.mailgedrag) }), is = (naam, waarde) => alles()[naam] === waarde;
+  let wacht;
 
   // ───────── Het scherm ─────────
-  const kies = (naam, titel, opties, uitleg = "") => `<label>${titel}<select name="${naam}">${opties.map(([w, l]) => `<option value="${w}">${l}</option>`).join("")}</select>${uitleg ? `<small>${uitleg}</small>` : ""}</label>`;
-  function toon(tekst = "") {
-    if (root.hidden) return;
+  function teken(tekst) {
     root.innerHTML = `<header class="sec-head"><h2>Hoe Mail werkt</h2><p class="muted">Zo werkt Mail voor jou, op al je apparaten.</p></header><p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>
       <h3>Lezen</h3><div class="form">
         ${kies("gelezen", "Een geopende mail op gelezen zetten", [["meteen", "Meteen"], ["3", "Na 3 seconden"], ["10", "Na 10 seconden"], ["zelf", "Nee, dat doe ik zelf"]], "Zolang een mail ongelezen is, staat er een vinkje boven om hem op gelezen te zetten.")}
@@ -46,19 +43,9 @@ export function createMailgedrag({ api, esc, me, section, lijst, ververs }, dele
         <label>Tijd in de ochtend<input type="time" name="ochtend" required><small>Voor Morgen en Volgende week. In het weekend een uur later.</small></label>
         <label>Tijd in de avond<input type="time" name="avond" required><small>Voor Vanavond.</small></label></div>
       <p data-nofold><button type="button" class="ghost" data-standaard>Terug naar standaard</button></p>`;
-    const nu = alles(); for (const el of root.querySelectorAll("[name]")) el.value = nu[el.name];
     foldSections(root, fold);
   }
-  /** Meteen toepassen en bewaren. Lukt dat niet, dan staat er weer wat er stond. */
-  async function bewaar(wijziging, klaar) {
-    try { eigen = (await api("/api/settings/mailgedrag", { method: "PUT", body: wijziging })).mailgedrag; start(); if (klaar) { toon(); klaar(); } else root.querySelector("[role=status]").textContent = "Opgeslagen."; if ("aantal" in wijziging) lijst.changed(); }
-    catch (err) { toon(); melding(err.message); }
-  }
-  root.addEventListener("change", (e) => { if (e.target.name && e.target.value) bewaar({ [e.target.name]: e.target.value }); });
-  root.addEventListener("click", (e) => {
-    if (!e.target.closest("[data-standaard]")) return;
-    const oud = alles(); bewaar(Object.fromEntries(Object.keys(STANDAARD).map((k) => [k, null])), () => melding("Alles staat weer zoals standaard.", () => bewaar(oud, () => {})));
-  });
+  const { alles, toon, is } = maakKeuzes({ api, me, root, id: "mailgedrag", standaard: STANDAARD, teken, na: (w) => { start(); if ("aantal" in w) lijst.changed(); } });
 
   // ───────── De lijst ─────────
   function start() { const el = document.querySelector("#messages"); el.classList.toggle("zonder-voorbeeld", is("voorbeeld", "nee")); el.classList.toggle("compact", is("regels", "compact")); }

@@ -10,7 +10,8 @@ import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
 import { noodhulp } from "./noodhulp/stand.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
-import { mijnGedrag } from "./mail/gedrag.js";
+import { agendagedrag } from "./calendar/gedrag.js";
+import { mailgedrag } from "./mail/gedrag.js";
 import { regels } from "./inlogregels.js";
 import { OWNER_ID } from "./users.js";
 
@@ -18,7 +19,8 @@ import { OWNER_ID } from "./users.js";
 export const overMij = (id: number, persoon: number) => ({
   ...regels.gasten.wie(persoon),
   cijfers: meetMee(id),
-  ...mijnGedrag(persoon),
+  ...mailgedrag.mijn(persoon),
+  ...agendagedrag.mijn(persoon),
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),

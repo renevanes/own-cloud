@@ -138,6 +138,7 @@ export const MENU = {
     { sec: "mailstart", naam: "Oude mail ophalen", sub: "Van je vorige mailadres", icoon: "ophalen", ook: true },
   ] },
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
+    { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen" },
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
     { sec: "werkprive", naam: "Werk en privé", sub: "Met één tik wisselen, en je werktijd", icoon: "wissel", als: ["deel-werk"] },

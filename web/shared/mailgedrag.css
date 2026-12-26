@@ -1,6 +1,6 @@
-/* Wat je bij Mail zelf kiest (features/mailgedrag.js): het scherm, en hoe de lijst er dan uitziet. */
-[data-sec="mailgedrag"] h3 { margin: 22px 0 10px; }
-[data-sec="mailgedrag"] .form-msg:empty { display: none; }
+/* Wat je bij Mail zelf kiest (features/mailgedrag.js): het scherm (ook dat van Agenda), en hoe de lijst er dan uitziet. */
+:is([data-sec="mailgedrag"], [data-sec="agendagedrag"]) h3 { margin: 22px 0 10px; }
+:is([data-sec="mailgedrag"], [data-sec="agendagedrag"]) .form-msg:empty { display: none; }
 .messages.zonder-voorbeeld .snip { display: none; }
 .messages.compact li[data-id] { padding-top: 5px; padding-bottom: 5px; }
 .messages.compact .ava { width: 30px; height: 30px; font-size: 13px; }

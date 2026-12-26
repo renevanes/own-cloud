@@ -31,7 +31,7 @@ function alsAfspraak(p) {
  * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, thuis: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
@@ -147,7 +147,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   async function voegToe(p) {
     const w = wanneer(p);
     if (p.soort === "taak") { const t = await taken.maak(alsTaak(p)); melding(`Taak erbij${w ? `: ${w}` : ""}.`, () => taken.weg(t, false)); return; }
-    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), ...(agenda.erin?.(st.agendas ?? []) ?? {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+    const r = await api("/api/events", { method: "POST", body: { ...alsAfspraak(p), reminder_min: gedrag().herinnering(p.start === null), ...(agenda.erin?.(st.agendas ?? []) ?? {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
     melding(`Afspraak erbij: ${w}.`, r.id ? async () => { await api(`/api/events/${r.id}`, { method: "DELETE" }); agenda.gewijzigd(); } : undefined); // zonder verbinding wacht hij nog en heeft hij geen nummer
     agenda.gewijzigd();
   }
@@ -169,4 +169,4 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: (rijen) => { const a = delen.werkprive.stand() !== "alles" && delen.werkprive.agendaVoor(rijen); return a ? { calendar_id: a.id } : {}; } } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, indeling: () => delen.indeling, gedrag: () => delen.agendagedrag, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: (rijen) => { const a = delen.werkprive.stand() !== "alles" && delen.werkprive.agendaVoor(rijen); return a ? { calendar_id: a.id } : {}; } } }) };

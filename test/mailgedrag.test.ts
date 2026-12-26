@@ -12,7 +12,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { deleteUserData } = await import("../src/users.js");
-const { STANDAARD } = await import("../src/mail/gedrag.js");
+const { STANDAARD } = (await import("../src/mail/gedrag.js")).mailgedrag;
 let app: Awaited<ReturnType<typeof buildApp>>, rene = "", sanne = "", sanneId = 0, n = 0;
 const call = (method: string, url: string, payload?: unknown, token = rene) => app.inject({ method: method as "GET", url, payload: payload as never, headers: token ? { authorization: `Bearer ${token}` } : {} });
 const zet = (body: unknown, token = rene) => call("PUT", "/api/settings/mailgedrag", body, token);
