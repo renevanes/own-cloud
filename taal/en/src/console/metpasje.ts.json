@@ -1,0 +1,9 @@
+{
+ "Hoofdcloud": "Main cloud",
+ "doet mee": "taking part",
+ "punt vraagt": "item needs",
+ "punten vragen": "items need",
+ "Bijwerken lukte niet: {0}": "Updating failed: {0}",
+ "Versie {0} startte niet goed; je cloud draait versie {1}": "Version {0} did not start properly; your cloud is running version {1}",
+ "Het bijwerken duurt te lang. Kies over een kwartier 'status'.": "Updating is taking too long. Choose 'status' in fifteen minutes."
+}

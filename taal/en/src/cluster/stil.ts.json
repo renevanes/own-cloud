@@ -17,5 +17,10 @@
  "Ze namen het in een uur vier keer of vaker van elkaar over. Je cloud werkt, maar kan traag zijn. Kijk bij Bewaking hoe druk hij het heeft.": "They took over from each other four times or more within an hour. Your cloud works, but may be slow. See under Monitoring how busy it is.",
  "{0} heeft te weinig schijfruimte om je gegevens terug te halen": "{0} doesn't have enough disk space to restore your data",
  "De schijf van {0} is te vol": "The disk of {0} is too full",
- "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder.": "Your cloud keeps working on your other server. This one doesn't have enough space to restore your data. Give it a bigger disk and it will continue by itself."
+ "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder.": "Your cloud keeps working on your other server. This one doesn't have enough space to restore your data. Give it a bigger disk and it will continue by itself.",
+ "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan vraagt hij of hij deze server opnieuw mag starten.": "Your cloud keeps working. If it takes longer than ten minutes, it will ask whether it may restart this server.",
+ "{0} opnieuw starten?": "Restart {0}?",
+ "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist.": "It has not responded for more than ten minutes. Nothing will be erased.",
+ "{0} is opnieuw gestart": "{0} has been restarted",
+ "Hij gaf te lang geen antwoord. Er is niets gewist.": "It did not respond for too long. Nothing was erased."
 }

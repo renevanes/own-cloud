@@ -10,6 +10,7 @@ import { zetDns } from "./adresvolgt.js";
 import { hoofdStand, stelReserveIn, type ReserveOpdracht } from "./reserve.js";
 import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
+import { klaar } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { cloudRoutes } from "./clouds.js";
 import { profielRoutes } from "./profiel.js";
@@ -141,14 +142,10 @@ export function clusterRoutes(app: FastifyInstance) {
       if (!/^\d{1,2}-\d{1,2}$/.test(b.window) || b.window.split("-").some((x) => Number(x) > 24)) return reply.code(400).send({ error: "Geef het venster als uren, bijvoorbeeld 3-5" });
       set("update_window", b.window);
     }
-    if (b.check || b.now) await updates.checkForUpdates(svc, { force: true });
     if (b.now) {
-      if (updates.openUpdateJob(svc)) return reply.code(409).send({ error: "Er loopt al een update" });
-      const rel = updates.updateAvailable(svc);
-      if (!rel) return reply.code(400).send({ error: svc.getSetting("release_error") || (updates.rustigeLijn(svc) ? "Je servers draaien al de nieuwste versie die een week goed draait" : "Je servers draaien al de nieuwste versie") });
-      set("update_failed", "");
-      createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null });
-    }
+      await updates.startNu(svc);
+      klaar(svc, "bijwerken:");
+    } else if (b.check) await updates.checkForUpdates(svc, { force: true });
     return { ok: true, update: updates.updateSummary(svc) };
   });
 

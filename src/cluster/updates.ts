@@ -372,6 +372,23 @@ function allesBij(svc: ClusterService, stil: string[] = []) {
 }
 const ergensTerughalen = async (svc: ClusterService) => (await Promise.all(svc.nodes("status = 'ready'").filter((n) => n.id !== svc.self.id).map(vraagStand))).includes("terughalen");
 
+/**
+ * De eigenaar (of het onderhoud) vraagt om nu bij te werken. `akkoord`: mag het van de keuze bij Onderhoud? Zo niet, dan staat de vraag klaar.
+ * Er wordt altijd eerst gekeken wat de nieuwste versie is.
+ */
+export async function startNu(svc: ClusterService, akkoord: (versie: string) => boolean = () => true): Promise<{ versie: string; vraag?: true }> {
+  const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
+  await checkForUpdates(svc, { force: true, alleenKijken: true });
+  if (openUpdateJob(svc)) throw fout(409, "Er loopt al een update");
+  const rel = updateAvailable(svc);
+  if (!rel) throw fout(400, svc.getSetting("release_error") || (rustigeLijn(svc) ? "Je servers draaien al de nieuwste versie die een week goed draait" : "Je servers draaien al de nieuwste versie"));
+  if (!akkoord(rel.version)) return { versie: rel.version, vraag: true };
+  setSetting(svc, "update_failed", "");
+  const { createJob } = await import("./jobs.js");
+  createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null });
+  return { versie: rel.version };
+}
+
 export async function maybeStartUpdate(svc: ClusterService) {
   if (openUpdateJob(svc) || svc.getSetting("cluster_mode") === "sleeping") return;
   const rel = updateAvailable(svc), terug = terugWacht(svc);
@@ -380,7 +397,10 @@ export async function maybeStartUpdate(svc: ClusterService) {
   const mode = updateMode(svc);
   const failed = j<{ version: string }>(svc.getSetting("update_failed"));
   if (failed?.version === rel.version) return; // lukte niet; staat bij Gezondheid, met een knop om het opnieuw te proberen
-  if (mode === "auto" && inWindow(updateWindow(svc))) {
+  // Staat het op vragen, dan staat de vraag klaar bij Onderhoud. Na een ja, of als er na de gekozen tijd geen antwoord kwam, gaat het door.
+  const { mag, vertel, klaar } = await import("../onderhoud/keuze.js"), { vraagBijwerken } = await import("../onderhoud/vraag.js");
+  const magNu = mode === "auto" || (mode === "melden" && mag(svc, "bijwerken", vraagBijwerken(rel.version)));
+  if (magNu && inWindow(updateWindow(svc))) {
     const mee = wieDoetMee(svc);
     if (mee.gezond) setSetting(svc, WACHT, "");
     // Alleen de stille server loopt achter: die volgt vanzelf zodra hij weer meedoet.
@@ -392,6 +412,8 @@ export async function maybeStartUpdate(svc: ClusterService) {
     }
     const { createJob } = await import("./jobs.js");
     createJob(svc, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null, auto: true });
+    klaar(svc, "bijwerken:");
+    vertel(svc, "bijwerken", { sleutel: rel.version, titel: `Je cloud gaat naar versie ${rel.version}`, tekst: "Hij is daarbij even weg. Er gaat niets verloren." });
   } else if (svc.getSetting("update_announced") !== rel.version) {
     setSetting(svc, "update_announced", rel.version);
     svc.event("update", mode === "auto"

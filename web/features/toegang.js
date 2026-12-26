@@ -15,6 +15,7 @@ export const ROL = {
 };
 const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", vragen: "een vragenlijst", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
 const NOOD = { rust: "aangewezen als noodhulp", wacht: "vraagt nu om noodhulp", open: "helpt nu met het beheer" };
+const ONDERHOUD = { keuze: "wijzigde wat je cloud zelf mag doen", "github-aan": "zette onderhoud vanuit GitHub aan", "github-uit": "zette onderhoud vanuit GitHub uit", ja: "zei ja op een vraag over onderhoud", nee: "zei nee op een vraag over onderhoud" };
 const NOOD_DOET = {
   herstart: "de cloud opnieuw starten", "update:run": "de cloud bijwerken", "snapshot:run": "een back-up maken", "drill:run": "een back-up testen",
   "dns:publish": "de adressen van de cloud herstellen", "dkim:generate": "de handtekening op de mail herstellen", "ptr:set": "de namen van de servers herstellen",
@@ -108,6 +109,7 @@ export function createToegang({ api, esc, me, section }) {
       case "noodhulp-open": return `${a} kan bij het beheer, want de eigenaar reageerde niet`;
       case "noodhulp-stop": return `${a} stopte de noodhulp`;
       case "noodhulp-doet": return `${a} liet als noodhulp ${NOOD_DOET[r.detail] ?? "iets herstellen"}`;
+      case "onderhoud": return `${a} ${ONDERHOUD[r.detail] ?? ONDERHOUD.keuze}`;
       case "koppeling-bij": return `${a} koppelde ${r.detail}`;
       case "koppeling-weg": return `${a} haalde de koppeling met ${r.detail} weg`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;

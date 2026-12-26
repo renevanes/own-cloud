@@ -1,0 +1,65 @@
+/**
+ * Onderhoud met het tijdelijke pasje van GitHub (src/onderhoud/githubpas.ts): zonder wachtwoord en zonder sleutels van aanbieders.
+ * Kan het zo niet, dan geeft dit null en gaat "Mijn cloud" verder zoals het altijd deed.
+ */
+import { resolve4 } from "node:dns/promises";
+import { sleep } from "../cluster/adapters/http.js";
+import { publiek } from "../onderhoud/githubpas.js";
+import { vraagServer, type Antwoord } from "./mijncloud.js";
+import { regelsVanStand } from "./standeigenaar.js";
+
+export interface PasOpties {
+  domein: string; pasje(publiek: string): Promise<string | null>; log(s: string): void; lees?: boolean; wachtMs?: number; maxWachtMs?: number;
+  zoekAdres?: (host: string) => Promise<string[]>; vraag?: (ip: string, host: string, pad: string, body?: unknown, pas?: string) => Promise<Antwoord>;
+}
+const PAD = "/api/onderhoud/github";
+
+/** Vraagt GitHub om een pasje; alleen in een taak met `id-token: write`. */
+export async function haalPasje(aud: string, env = process.env): Promise<string | null> {
+  const url = env.ACTIONS_ID_TOKEN_REQUEST_URL, sleutel = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  if (!url || !sleutel) return null;
+  const r = await fetch(`${url}&audience=${encodeURIComponent(aud)}`, { headers: { authorization: `Bearer ${sleutel}` }, signal: AbortSignal.timeout(30_000) });
+  return r.ok ? ((await r.json()) as { value?: string }).value ?? null : null;
+}
+
+export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: boolean; gezondheid?: string[] } | null> {
+  if (!["status", "bijwerken"].includes(actie) || !o.domein) return null;
+  const host = `cloud.${o.domein}`, vraag = o.vraag ?? ((ip, h, pad, body, pas) => vraagServer(ip, h, pad, body, undefined, undefined, pas)), wacht = o.wachtMs ?? 10_000;
+  /** Er kunnen adressen in de DNS staan waar je cloud niet meer draait: daar klopt het certificaat niet, dus het volgende. Elke vraag krijgt een nieuw pasje. */
+  const stuur = async (wat: string): Promise<Antwoord | null> => {
+    for (const ip of await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])) {
+      const pas = await o.pasje(publiek(o.domein)).catch(() => null);
+      if (!pas) return null;
+      const a = await vraag(ip, host, PAD, { actie: wat }, pas).catch(() => null);
+      if (a && a.status < 500 && a.status !== 404) return a;
+    }
+    return null;
+  };
+  const stand = async () => { const a = await stuur("status"); return a?.status === 200 && a.json?.cluster ? a.json : null; };
+
+  const begin = await stand();
+  if (!begin) return null;
+  o.log("✓ Je cloud herkent het pasje van GitHub; er is geen wachtwoord gebruikt");
+  const u = begin.cluster.update;
+  if (actie === "status") {
+    for (const n of begin.cluster.nodes.filter((x: { status: string }) => x.status !== "removed"))
+      o.log(`  ${n.isLeader ? "Hoofdcloud" : n.kind === "witness" ? "Getuige" : "Reserve"} in ${n.place}: ${n.status !== "ready" ? "wordt aangesloten" : n.isLeader || Date.now() - (n.lastContact ?? 0) < 60_000 ? "doet mee" : "antwoordt niet"}, versie ${u?.nodes?.[n.id]?.version ?? "onbekend"}`);
+    const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
+    o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
+    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag) } : {}) };
+  }
+  o.log(`  Je cloud draait versie ${u.current}`);
+  const r = await stuur("bijwerken");
+  if (r?.status === 400 && /al de nieuwste/.test(r.json?.error ?? "")) { o.log("✓ Dat is de nieuwste versie"); return { draait: true }; }
+  if (r?.status === 200 && r.json?.vraag) { o.log(`○ Versie ${r.json.versie} staat klaar. Je cloud vraagt het eerst: zeg ja in de app bij Onderhoud`); return { draait: true }; }
+  if (r?.status !== 200 && r?.status !== 409) throw new Error(`Bijwerken lukte niet: ${r?.json?.error ?? r?.status ?? "geen antwoord"}`);
+  o.log("  Bijwerken gestart; je cloud is zo even weg");
+  for (const eind = Date.now() + (o.maxWachtMs ?? 30 * 60_000); Date.now() < eind;) {
+    await sleep(wacht);
+    const nu = (await stand())?.cluster.update;
+    if (nu?.failed?.version && nu.failed.at !== u.failed?.at) throw new Error(`Versie ${nu.failed.version} startte niet goed; je cloud draait versie ${nu.current}`);
+    if (nu && !nu.running && nu.current !== u.current) { o.log(`✓ Je cloud draait nu versie ${nu.current}`); return { draait: true }; }
+    if (nu && !nu.running && !nu.available) { o.log("✓ Alle servers draaien de nieuwste versie"); return { draait: true }; }
+  }
+  throw new Error("Het bijwerken duurt te lang. Kies over een kwartier 'status'.");
+}

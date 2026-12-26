@@ -13,7 +13,7 @@ import path from "node:path";
 import type { Actie } from "../src/console/mijncloud.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mijn-cloud-"));
-const { mijnCloud } = await import("../src/console/mijncloud.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { haalPasje, metPasje } = await import("../src/console/metpasje.js");
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const actie = process.argv[2] ?? "status";
@@ -50,11 +50,14 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
-  const r = await mijnCloud(actie as Actie, {
+  // Eerst zonder wachtwoord. Kent je cloud het pasje nog niet, dan zoals het altijd ging.
+  const zonder = await metPasje(actie, { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, lees: !!env("LEES_SLEUTEL"), log: (s) => console.log(verberg(s)) });
+  const r = zonder ? { domein: null, wachtOpDns: false, ip: undefined, reserveIp: undefined, ...zonder } : await mijnCloud(actie as Actie, {
+    repo: env("GITHUB_REPOSITORY") && env("GITHUB_REPOSITORY_ID") ? { repo: env("GITHUB_REPOSITORY"), id: env("GITHUB_REPOSITORY_ID") } : undefined,
     upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"), backup, hetznerToken: env("HCLOUD_TOKEN"),
     adres: env("CLOUD_ADRES") || undefined,
     dnsSleutels: env("DNS_DESEC") && env("DNS_OVH") ? { desec: env("DNS_DESEC"), ovh: env("DNS_OVH") } : undefined,

@@ -52,5 +52,7 @@
  "{0} antwoordt niet; de update is uitgesteld": "{0} does not answer; the update is postponed",
  "Je cloud gaat terug naar versie {0}, zonder back-up vooraf": "Your cloud is going back to version {0}, without a backup first",
  "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist.": "One server is not taking part. Your cloud goes back to the previous version without it. It is away for a few minutes. Nothing is erased.",
- "de back-up vooraf lukte niet": "the backup beforehand failed"
+ "de back-up vooraf lukte niet": "the backup beforehand failed",
+ "Je cloud gaat naar versie {0}": "Your cloud is moving to version {0}",
+ "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost."
 }

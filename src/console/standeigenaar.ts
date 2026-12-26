@@ -5,7 +5,6 @@ import { inlogbewijs } from "./mijncloud.js";
 type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string, bewijs?: string) => Promise<{ status: number; json: any }>;
 
 export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, wachtwoord: string, masterKey: string, nu = Date.now(), rechtstreeks?: () => Promise<any>): Promise<string[]> {
-  const tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
   const a = await vraag(ip, host, "/api/login", { password: wachtwoord }, undefined, inlogbewijs(masterKey)).catch(() => null), token = a?.json?.token as string | undefined;
   /** Wat de leider over de clusterpoort vertelt; dat werkt ook als inloggen niet lukt. */
   const uitleg = (l: any): string[] => !l?.leader ? ["leider: geen antwoord over de clusterpoort"] : [
@@ -24,6 +23,13 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
     const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag");
+    return regelsVanStand(s, h, b, o, nu);
+  } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
+}
+
+const tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
+/** Dezelfde regels, ook als de stand met het pasje van GitHub is opgehaald (metpasje.ts). */
+export function regelsVanStand(s: any, h: any, b: any, o: any, nu = Date.now()): string[] {
     return [
       `nu ${tijd(nu)}, stand ${s?.lastSeq}, ronde ${s?.term}`,
       ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `${n.place} ${n.id}: ${n.status}${n.isLeader ? ", leidt" : ""}, versie ${s.update?.nodes?.[n.id]?.version ?? "?"}, contact ${n.lastContact ? `${Math.round((nu - n.lastContact) / 1000)} s geleden` : "nog niet"}, achter ${n.lag ?? "?"}`),
@@ -37,5 +43,4 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
       ...(s?.jobs ?? []).slice(0, 8).map((j: any) => `taak ${tijd(j.created)}-${tijd(j.updated)} ${j.type} ${j.status}${j.error ? ` ${j.error}` : ""}`),
       ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}${e.traag ? ` ${e.traag}` : ""}`),
     ];
-  } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }

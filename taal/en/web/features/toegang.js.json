@@ -150,5 +150,10 @@
  "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt.": "Revoke this connection? The key is erased and everything that uses it stops.",
  "{0} haalde de koppeling met {1} weg": "{0} removed the connection with {1}",
  "een vragenlijst": "a questionnaire",
- "Wat er in je cloud gebeurde. Wat iemand bewaart of deelt, staat er niet in.": "What happened in your cloud. What someone stores or shares is not included."
+ "Wat er in je cloud gebeurde. Wat iemand bewaart of deelt, staat er niet in.": "What happened in your cloud. What someone stores or shares is not included.",
+ "wijzigde wat je cloud zelf mag doen": "changed what your cloud may do by itself",
+ "zette onderhoud vanuit GitHub aan": "turned on maintenance from GitHub",
+ "zette onderhoud vanuit GitHub uit": "turned off maintenance from GitHub",
+ "zei ja op een vraag over onderhoud": "said yes to a maintenance question",
+ "zei nee op een vraag over onderhoud": "said no to a maintenance question"
 }

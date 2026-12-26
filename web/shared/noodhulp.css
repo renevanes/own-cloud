@@ -3,3 +3,5 @@
 .noodhulp-vak h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
 .noodhulp-vak p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .noodhulp-vak .row { flex-wrap: wrap; }
+/* Onderhoud (features/vanzelf.js). */
+.vanzelf-standen { display: grid; gap: 14px; margin-bottom: 20px; }
