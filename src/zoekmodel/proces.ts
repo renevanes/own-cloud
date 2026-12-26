@@ -1,9 +1,8 @@
 /** Praat met het proces waarin een zoekmodel rekent: start het als het nodig is en stopt het na een paar minuten rust. */
 import { fork, type ChildProcess } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { geheugen } from "../assistent/modellen.js";
+import { hulp } from "../hulp.js";
 
 /** Er is nu geen plek voor het model; straks weer proberen. */
 export class GeenRuimte extends Error {}
@@ -29,10 +28,7 @@ export function maakProces<W extends string>(kind: URL, bestanden: () => object,
       const b = Buffer.from(m.v, "base64"); w.klaar(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
     });
     // De rest van je cloud gaat voor, ook als het geheugen opraakt.
-    if (p.pid) {
-      try { os.setPriority(p.pid, 10); } catch { /* mag niet: dan zonder */ }
-      try { fs.writeFileSync(`/proc/${p.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
-    }
+    hulp(p, "zoeken op betekenis", 10);
     p.unref(); p.channel?.unref();
     return (proces = p);
   }

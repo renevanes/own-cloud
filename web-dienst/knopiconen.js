@@ -4,6 +4,7 @@
  * eraf), of data-geen-icoon op de knop of iets eromheen als er geen hoort. Past een woord nergens bij, voeg het dan hieronder toe.
  */
 import { icoon } from "./iconen.js";
+import { volgTooltips } from "./tooltip.js";
 
 /** Van boven naar beneden: de eerste die past wint. Bijzondere woorden staan dus boven algemene. */
 const REGELS = [
@@ -200,9 +201,9 @@ function geef(knop) {
 
 const zoek = (el) => { if (el.matches?.(KNOP)) geef(el); el.querySelectorAll?.(KNOP).forEach(geef); };
 
-/** Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij. */
+/** Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij, en zet de uitleg bij iconen aan. */
 export function volgKnoppen(root = document.documentElement) {
-  zoek(root);
+  zoek(root); volgTooltips();
   new MutationObserver((lijst) => {
     for (const m of lijst) {
       const knop = m.target.closest?.(KNOP);

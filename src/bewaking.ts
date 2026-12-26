@@ -23,6 +23,7 @@ import { requireOwner } from "./auth.js";
 import { runtime } from "./cluster/runtime.js";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
+import { drukControle } from "./druk.js";
 import type { Check } from "./health.js";
 import { blocked, meld } from "./meldingen/index.js";
 import { listUsers, OWNER_ID } from "./users.js";
@@ -198,6 +199,7 @@ export function bewakingControles(): Check[] {
     const cpu = Math.round(gem(minuten.map((m) => m.cpu)));
     add("load.cpu", "Processor", cpu >= 90 ? "warn" : "ok", `${cpu}% bezig in het laatste uur${cpu >= 90 ? ". Dat hoort bij overstappen, foto's verwerken of een back-uptest. Houdt het dagen aan, neem dan een grotere server." : ""}`);
   }
+  const zwaar = drukControle(); if (zwaar) out.push(zwaar);
   const vol = dagenTotVol(json("bewaking_dagen", {}));
   if (vol !== null) add("disk.growth", "Ruimte voor de komende weken", vol < 14 ? "warn" : "ok", vol < 14 ? `Als het zo doorgaat is de schijf over ongeveer ${vol} ${vol === 1 ? "dag" : "dagen"} vol` : "Genoeg voor de komende twee weken");
   return out;

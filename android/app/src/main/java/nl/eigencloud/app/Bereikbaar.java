@@ -41,9 +41,7 @@ final class Bereikbaar {
     /** De vaste ronde lukte niet. Kijk of het echt aan de cloud ligt, en meld het als het te lang duurt. */
     static void mis(Context c, String base) {
         if (!internet(c)) return;
-        int status = 0;
-        try { status = Http.request("GET", base + "/healthz", null, null, 15_000).status; } catch (IOException | RuntimeException e) { /* geen antwoord */ }
-        if (!Storing.weg(status)) { weer(c); return; }
+        if (antwoordt(base)) { weer(c); return; }
         long nu = System.currentTimeMillis(), sinds = Storing.sinds(Prefs.num(c, SINDS), Prefs.num(c, VORIGE), nu);
         Prefs.setNum(c, SINDS, sinds);
         Prefs.setNum(c, VORIGE, nu);
@@ -58,8 +56,13 @@ final class Bereikbaar {
         Prefs.setNum(c, GEMELD, 1);
     }
 
+    /** Geeft de cloud zelf antwoord, en niet alleen de webserver ervoor? */
+    static boolean antwoordt(String base) {
+        try { return !Storing.weg(Http.request("GET", base + "/healthz", null, null, 15_000).status); } catch (IOException | RuntimeException e) { return false; }
+    }
+
     /** Echt internet: niet alleen verbonden met een wifi zonder verbinding naar buiten. */
-    private static boolean internet(Context c) {
+    static boolean internet(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         NetworkCapabilities n = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
         return n != null && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);

@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { geheugen, modelPad, motorDir, type Model } from "./modellen.js";
+import { hulp } from "../hulp.js";
 
 export interface Bericht { role: "system" | "user" | "assistant"; content: string }
 export interface Uitkomst { tokens: number; ms: number; afgebroken: boolean }
@@ -55,10 +56,7 @@ async function start(model: Model): Promise<Motor> {
   proc.on("exit", uit); proc.on("error", uit); proc.stdin!.on("error", () => {});
   readline.createInterface({ input: proc.stdout! }).on("line", (l) => { let r: Regel; try { r = JSON.parse(l) as Regel; } catch { return; } m.luister?.(r); });
   // De rest van je cloud gaat voor, en raakt het geheugen toch op, dan stopt Linux de assistent en niet je mail.
-  if (proc.pid) {
-    try { os.setPriority(proc.pid, 10); } catch { /* mag niet: dan zonder */ }
-    try { fs.writeFileSync(`/proc/${proc.pid}/oom_score_adj`, "1000"); } catch { /* geen Linux */ }
-  }
+  hulp(proc, "de assistent", 10);
   motor = m;
   await new Promise<void>((ok, mis) => {
     const t = setTimeout(() => { mis(fail(503, "Het laden van het model duurde te lang")); m.proc.kill("SIGKILL"); }, 180_000);

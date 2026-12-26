@@ -4,5 +4,6 @@
  "Tekstherkenning is niet geïnstalleerd op deze server": "Text recognition is not installed on this server",
  "Tekstherkenning lukte niet; probeer een kleinere afbeelding": "Text recognition failed; try a smaller image",
  "Niet gevonden": "Not found",
- "Kies een eigen foto voor tekstherkenning": "Choose a photo of your own for text recognition"
+ "Kies een eigen foto voor tekstherkenning": "Choose a photo of your own for text recognition",
+ "tekst zoeken in een foto": "finding text in a photo"
 }

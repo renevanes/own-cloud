@@ -9,17 +9,16 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import sharp, { type Sharp } from "sharp";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { hulpProgramma } from "../hulp.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile } from "../work.js";
 import { paths } from "../config.js";
 
-const run = promisify(execFile);
+const run = hulpProgramma("een foto omzetten");
 const MAX_PIXELS = 120_000_000, GROOT = 2048, MINI = 480, GB = 1024 ** 3;
 const HEIC = /\.(heic|heif)$/i;
 /** Deze formaten laat elke browser zelf zien; de rest (HEIC, TIFF, DNG) zetten we om. */

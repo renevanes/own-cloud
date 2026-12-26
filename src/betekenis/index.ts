@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { object } from "../apiContract.js";
 import { geheugen } from "../assistent/modellen.js";
 import { requireAuth, uid } from "../auth.js";
+import { zwaarRonde } from "../druk.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 import { db } from "../db.js";
@@ -130,7 +131,7 @@ export function betekenisRoutes(app: FastifyInstance) {
     if (!req.body.aan) { proces.stop(); vragen.clear(); db.prepare("DELETE FROM notitie_betekenis").run(); } else ronde();
     return model.stand();
   });
-  const ronde = () => void leesNotities().catch((e) => console.error("notitie-betekenis:", (e as Error).message)), timer = setInterval(ronde, 10_000);
+  const ronde = () => void zwaarRonde("notities", () => leesNotities()).catch((e) => console.error("notitie-betekenis:", (e as Error).message)), timer = setInterval(ronde, 10_000);
   timer.unref();
   app.addHook("onClose", async () => { clearInterval(timer); model.stopOphalen(); proces.stop(); });
 }
