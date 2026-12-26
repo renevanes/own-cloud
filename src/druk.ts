@@ -58,9 +58,10 @@ export const drukBron = { meld: (_b: { titel: string; tekst: string; sleutel: st
 // ───────── Hoe staat de server ervoor? ─────────
 
 export interface Ruimte { vrij: number; totaal: number }
-/** Te vervangen in tests. Vrij en totaal geheugen in MB. */
+/** Te vervangen in tests. Vrij en totaal geheugen in MB, en hoe lang zwaar werk rust als de cloud even stilstond (beide in ms). */
 export const meter = {
   geheugen: (): Ruimte => geheugen(),
+  rust: (stil: number): number => Math.min(MIN, stil * (stil > 3 * SEC ? 5 : 2)),
 };
 /** Onder deze grens (MB) begint er geen nieuw stukje zwaar werk; onder de helft ervan stopt het zwaarste hulpprogramma. */
 export const grens = (totaal: number) => Math.min(400, Math.max(120, Math.round(totaal * 0.1)));
@@ -218,7 +219,7 @@ export function startDruk(): () => void {
     // Kwam deze tik te laat, dan stond alles zolang stil. Zwaar werk rust dan even uit, zodat de server weer bij komt.
     const nu = performance.now(), stil = nu - vorige - 500; vorige = nu;
     if (stil > 700 && bezig.size) {
-      rustTot = Date.now() + Math.min(MIN, stil * (stil > 3 * SEC ? 5 : 2));
+      rustTot = Date.now() + meter.rust(stil);
       if (stil > 3 * SEC) console.warn(`druk: de cloud stond ${Math.round(stil / SEC)} seconden stil tijdens ${[...new Set([...bezig.keys()].map((b) => b.taak))].join(", ")}`);
     }
     try { drukRonde(); } catch (e) { console.error("druk:", (e as Error).message); }
