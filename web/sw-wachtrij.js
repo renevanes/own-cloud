@@ -292,10 +292,12 @@ async function alleenHier(request, c) {
   const s = m[3] ? null : stapels(await wachtend(c), m[1]).find((x) => x.id === m[2]);
   return { response: s && !s.weg ? json(s.nu) : m[3] ? json({ error: "Dit kan zodra er weer verbinding is." }, 503) : json({ error: "Niet gevonden" }, 404) };
 }
-/** Een bewaard bericht dat je opent, is gelezen; je cloud hoort dat later. */
+/** Een bewaard bericht dat je opent, is gelezen; je cloud hoort dat later. Koos je in Hoe Mail werkt iets anders, dan blijft het zoals het was. */
 async function gelezen(request, response, c) {
   const id = /^\/api\/mail\/messages\/(\d+)$/.exec(new URL(request.url).pathname)?.[1]; if (!id || !c?.queue || !response.ok) return response;
   const m = await response.clone().json(), rij = await losUitVoorraad(c, "mail", id);
+  const ik = await (await (await caches.open(PRIVATE + c.identity)).match("/api/me"))?.json();
+  if ((ik?.user?.mailgedrag?.gelezen ?? "meteen") !== "meteen") return json({ ...m, is_read: rij?.is_read ?? m.is_read });
   if (!(rij?.is_read ?? m.is_read)) await bewaar({ soort: "mail", ids: [id], op: "wijzig", velden: { is_read: 1 }, stil: true }, new URL(request.url), c);
   return json({ ...m, is_read: 1 });
 }
