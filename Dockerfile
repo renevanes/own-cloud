@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM node:26-trixie-slim AS build
 # Bouwgereedschap voor native modules (better-sqlite3, sharp) als er geen kant-en-klare binary is.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -16,8 +16,8 @@ RUN ORT=node_modules/onnxruntime-node/bin/napi-v6 && ARCH=$(node -p process.arch
   && rm -f "$ORT/linux/$ARCH"/libonnxruntime_providers_cuda.so "$ORT/linux/$ARCH"/libonnxruntime_providers_tensorrt.so \
   && node scripts/face-models.mjs models
 
-FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libheif-examples poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld ca-certificates && rm -rf /var/lib/apt/lists/*
+FROM node:26-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

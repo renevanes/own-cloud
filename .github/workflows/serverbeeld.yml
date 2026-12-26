@@ -1,0 +1,20 @@
+# Bouwt het server-image en kijkt of alles erin werkt, vóórdat het samengaat: de Node-tests draaien op Ubuntu en zien niet dat er in het image
+# iets ontbreekt. Alleen als de basis of de bouwstenen veranderen.
+name: Server-image
+on:
+  pull_request:
+    paths: [Dockerfile, .dockerignore, package.json, package-lock.json, scripts/serverbeeld.mjs, .github/workflows/serverbeeld.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: serverbeeld-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  serverbeeld:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: docker build -t proef .
+      - run: docker run --rm --network none -v "$PWD/test/fixtures:/proef:ro" -v "$PWD/scripts/serverbeeld.mjs:/app/proef.mjs:ro" proef node proef.mjs
