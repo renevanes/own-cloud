@@ -23,7 +23,7 @@ test("op de telefoon: ingedrukt houden, per maand, weggooien, terughalen en in e
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punt }); await expect(stand).toHaveText("1"); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(100); await expect(stand).toHaveText("1"); await expect(page.locator("#photoDlg")).toBeHidden();
   await foto.nth(1).click(); await expect(stand).toHaveText("2"); await page.locator("#photoGrid h3").nth(1).click(); await expect(stand).toHaveText("5"); await beeldje(page, "gekozen");
-  await page.locator("#tab-fotos").evaluate((t) => { t.scrollTop = 1e6; }); await expect(balk).toBeInViewport({ ratio: 1 }); await beeldje(page, "gescrold"); // de balk blijft in beeld
+  await page.setViewportSize({ width: 390, height: 420 }); await page.locator("#tab-fotos").evaluate((t) => { t.scrollTop = 1e6; }); expect(await page.locator("#tab-fotos").evaluate((t) => t.scrollTop)).toBeGreaterThan(250); await expect(balk).toBeInViewport({ ratio: 1 }); await beeldje(page, "gescrold"); await page.setViewportSize({ width: 390, height: 780 }); // de balk blijft in beeld
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // Weg, meteen ongedaan maken, weer weg en dan uit de prullenbak halen.
   await knop("Verwijderen").click(); await expect(foto).toHaveCount(2); await expect(balk).toBeHidden(); await page.locator("#melding button").click(); await expect(foto).toHaveCount(7);
