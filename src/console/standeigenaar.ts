@@ -23,7 +23,9 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
     const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag");
-    return regelsVanStand(s, h, b, o, nu);
+    // De andere dataserver meet zijn eigen schijf; elke server antwoordt rechtstreeks op zijn eigen adres.
+    const ander = (s?.nodes ?? []).find((n: any) => n.kind === "data" && !n.isLeader && n.status === "ready" && n.ipv4)?.ipv4, r = ander ? (await vraag(ander, host, "/api/opslag?vers=1", undefined, token).catch(() => null))?.json : null;
+    return [`schijf van de reserve: ${JSON.stringify(r?.schijf ?? r ?? null)}`, ...regelsVanStand(s, h, b, o, nu)];
   } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }
 

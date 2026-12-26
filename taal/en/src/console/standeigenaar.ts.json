@@ -18,5 +18,6 @@
  "bijwerken: {0}": "updating: {0}",
  "belasting nu: {0}": "load now: {0}",
  "dag {0}: schijf {1}%, geheugen {2}% op de piek, processor {3}% op de piek": "day {0}: disk {1}%, memory {2}% at peak, processor {3}% at peak",
- "ruimte: {0}; schijf {1}": "space: {0}; disk {1}"
+ "ruimte: {0}; schijf {1}": "space: {0}; disk {1}",
+ "schijf van de reserve: {0}": ""
 }
