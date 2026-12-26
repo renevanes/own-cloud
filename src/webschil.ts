@@ -31,7 +31,7 @@ export function webSchil(root: string, taal = BASIS) {
   const hash = crypto.createHash("sha256");
   for (const [naam, data] of [...inhoud, ...extra.map((f) => [f, lees(f)] as const)]) hash.update(`${naam}\0${data.length}\0`).update(data);
   const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()], uitbreidingen };
-  return { lijst, schil, sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${lees("/sw.js")}` };
+  return { lijst, schil, sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${lees("/sw.js")}\n${lees("/sw-wachtrij.js")}` };
 }
 
 export function webSchilRoutes(app: FastifyInstance, root: string) {

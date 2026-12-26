@@ -47,9 +47,10 @@ test("selected offline contacts remain readable; edits queue, conflicts preserve
   const contacts = await (await request.get("/api/contacts", { headers: { authorization: `Bearer ${owner}` } })).json();
   await request.put(`/api/contacts/${contacts[0].id}`, { headers: { authorization: `Bearer ${owner}` }, data: { name: "Other device", revision: contacts[0].revision } });
   await context.setOffline(false); await page.goto("/#instellingen/offline"); await expect(page.locator("#syncOffline")).toBeVisible(); await page.locator("#syncOffline").click();
-  await expect(page.locator('[data-sec="offline"] .feature-list')).toContainText("Contact is gewijzigd");
+  await expect(page.locator("#offlineWacht")).toContainText("Welke versie wil je houden?"); await expect(page.locator("#offlineWacht")).toContainText("Offline edit");
   const current = await (await request.get("/api/contacts", { headers: { authorization: `Bearer ${owner}` } })).json(); expect(current[0].name).toBe("Other device");
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  // Uitloggen gooit de wachtende wijziging weg; dat vraagt de app eerst.
+  page.once("dialog", (d) => { expect(d.message()).toContain("Toch uitloggen?"); void d.accept(); }); await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
   expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("eigen-private-")))).toEqual([]);
 });
 

@@ -92,6 +92,8 @@ export function urenRoutes(app: FastifyInstance) {
     const zelf = db.prepare(`SELECT COALESCE(SUM(minuten),0) ${sql} AND ${ZELF_UREN}`).pluck().get(...w.p) as number;
     return { totaal: t.n, minuten: t.minuten, zelf, declarabel: t.declarabel, items: rijen.map(view) };
   });
+  /** Eén regel: zo ziet een toestel dat zonder verbinding wijzigde of er intussen iets veranderde. */
+  app.get<Id>("/api/uren/:id", async (req) => view(urenVan(uid(req), req.params.id)));
   app.post<{ Body: UrenBody }>("/api/uren", { schema: { body: object(urenBody, ["dag", "minuten"]) } }, async (req) => view(voegUren(uid(req), req.body)));
   app.patch<Id & { Body: UrenBody }>("/api/uren/:id", { schema: { body: object(Object.fromEntries(Object.entries(urenBody).filter(([k]) => k !== "bron"))) } }, async (req) => {
     const me = uid(req), r = urenVan(me, req.params.id), b = { ...req.body }, oud = soortVan(r.id), soort = b.soort ?? oud, bijAnder = samenBij(r.id).project ?? null; if (r.gefactureerd) throw fail(409, VAST); magNog(r.id);

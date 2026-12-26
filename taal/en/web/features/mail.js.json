@@ -45,5 +45,8 @@
  "Nieuwsbrieven": "Newsletters",
  "Wegwerpadressen": "Disposable addresses",
  "groep met 1 contact": "group with 1 contact",
- "groep met {0} contacten": "group with {0} contacts"
+ "groep met {0} contacten": "group with {0} contacts",
+ "Gaat weg zodra er verbinding is": "Goes out as soon as there is a connection",
+ "Je bericht gaat naar je cloud zodra er verbinding is, en daarna op tijd weg.": "Your message goes to your cloud as soon as there is a connection, and is then sent on time.",
+ "Je bericht gaat vanzelf weg zodra er verbinding is.": "Your message goes out by itself as soon as there is a connection."
 }

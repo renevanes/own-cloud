@@ -31,7 +31,7 @@ test("de server zet de lijst boven sw.js, en browsers vragen steeds of er een ni
   const r = await app.inject({ url: "/sw.js" }), { schil } = webSchil("web");
   assert.match(String(r.headers["content-type"]), /^text\/javascript/); assert.equal(r.headers["cache-control"], "public, max-age=0");
   assert.ok(r.body.startsWith(`self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n`));
-  assert.ok(r.body.endsWith(fs.readFileSync("web/sw.js", "utf8")));
+  assert.ok(r.body.endsWith(`${fs.readFileSync("web/sw.js", "utf8")}\n${fs.readFileSync("web/sw-wachtrij.js", "utf8")}`));
 });
 
 test("een nieuw onderdeel verschijnt vanzelf, en elke wijziging geeft een nieuwe verzameling", () => {

@@ -46,7 +46,7 @@ async function api(path, opts = {}) {
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
   const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body });
-  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw new Error("Niet ingelogd"); }
+  if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); showLogin(); throw Object.assign(new Error("Niet ingelogd"), { status: 401 }); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
@@ -122,10 +122,17 @@ async function showLogin() {
 }
 let phoneSignInTried = false;
 window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
+/** De cloud antwoordt niet en er staat hier niets bewaard: dat zeggen, en vanzelf opnieuw proberen. Een wachtwoord vragen helpt dan niet. */
+let straksWeer;
+function cloudWeg() {
+  phoneSignInTried = true; if ($("#app").hidden) $("#login").hidden = false;
+  $("#loginError").textContent = "Je cloud is nu niet bereikbaar. De app probeert het vanzelf opnieuw.";
+  clearTimeout(straksWeer); straksWeer = setTimeout(() => { phoneSignInTried = false; $("#loginError").textContent = ""; boot(); }, 10_000);
+}
 let booted = false;
 async function boot() {
   let r;
-  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch { return showLogin(); }
+  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling);
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
@@ -170,7 +177,9 @@ $("#telefoonLogin").onclick = async () => {
   catch (err) { $("#loginError").textContent = err.message; }
   finally { knop.disabled = false; }
 };
-$("#logout").onclick = async () => { await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
+$("#logout").onclick = async () => {
+  if (navigator.serviceWorker?.controller && await features.offline.wacht() && !confirm("Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?")) return;
+  await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
 
 // ───────────── Uitnodiging (eenmalige link: zelf een wachtwoord kiezen) ─────────────
 async function showInvite(code) {
@@ -671,7 +680,7 @@ async function eventAction(action) {
     if (mis) throw new Error(`Dit is geen e-mailadres: ${mis}`);
     const deel = id && occ ? await features.reeks.vraag("wijzig") : ""; if (deel === null) return;
     const r = await api(!id ? "/api/events" : `/api/events/${id}${deel && "/reeks"}`, { method: id && !deel ? "PATCH" : "POST", body: deel ? { ...body, occurrence: Number(occ), deel } : body, headers: id ? versie : {} });
-    if (deel && r.id !== Number(id)) { if (gasten.list.length) await saveGuests(id, gasten.list.map((g) => g.address)); saved = r.id; } else
+    if (deel && r.id !== Number(id)) { if (gasten.list.length && !r.queued) await saveGuests(id, gasten.list.map((g) => g.address)); saved = r.queued ? null : r.id; } else
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
@@ -806,15 +815,16 @@ function drawAlbum() {
 async function uploadFiles(files) {
   const list = [...files], album = ph.album;
   if (album?.role === "read") return; // slepen naar een album dat je alleen mag bekijken
-  let done = 0, added = 0, dup = 0;
+  let done = 0, added = 0, dup = 0, wacht = 0; const naar = "/api/photos/upload" + (album ? `?album=${album.id}` : ""), later = features.offline.files;
   for (let i = 0; i < list.length; i += 5) {
     const fd = new FormData();
     for (const f of list.slice(i, i + 5)) { fd.append("lastModified", String(f.lastModified)); fd.append("file", f, f.name); }
-    const res = await api("/api/photos/upload" + (album ? `?album=${album.id}` : ""), { method: "POST", body: fd });
+    let res = null; try { if (!await later.weg()) res = await api(naar, { method: "POST", body: fd }); } catch (err) { if (err.status && err.status < 502) throw err; if (!(await features.offline.wachtAan())) throw err; }
+    if (!res) { res = []; for (const f of list.slice(i, i + 5)) { if (!await later.wachten(f, naar)) throw new Error("De verbinding viel weg. Kies de foto's opnieuw."); wacht++; } }
     for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; }
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
-  $("#uploadStatus").textContent = `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
+  $("#uploadStatus").textContent = wacht ? (wacht === 1 ? "Eén foto gaat naar je cloud zodra er verbinding is." : `${wacht} foto's gaan naar je cloud zodra er verbinding is.`) : `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
   // Is er net iets anders aan het laden, dan haalt dat de nieuwe foto's misschien nog niet op: alles opnieuw.
   if (await verversFotos().catch(() => false) === false) loadPhotos(true);
 }

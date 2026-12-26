@@ -102,12 +102,13 @@ export function mailRoutes(app: FastifyInstance) {
     return metTeam([...top, ...rest].slice(0, Math.max(limit, top.length)) as (ListRow & { postvak: number; thread_key: string })[], persoon(req));
   });
 
-  app.get<{ Params: { id: string } }>("/api/mail/messages/:id", async (req, reply) => {
+  // /bekijk: hetzelfde bericht, maar het blijft ongelezen. De app zet er vast berichten mee klaar voor als er geen verbinding is.
+  for (const bekijk of [false, true]) app.get<{ Params: { id: string } }>(`/api/mail/messages/:id${bekijk ? "/bekijk" : ""}`, async (req, reply) => {
     const me = uid(req);
     const msg = db.prepare("SELECT * FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, me) as Record<string, unknown> | undefined;
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
     // Een ander programma dat je mail leest (src/platform) laat hem ongelezen: jij hebt hem nog niet gezien.
-    const zelf = !tokenFrom(req)?.startsWith(BINNEN);
+    const zelf = !bekijk && !tokenFrom(req)?.startsWith(BINNEN);
     if (zelf) try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
     const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { filename: string | null }[]).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
