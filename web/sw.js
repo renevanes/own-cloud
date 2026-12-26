@@ -194,7 +194,8 @@ async function huisstijl(request, event) {
   const echt = fetch(request).then((r) => { if (storing(r)) throw new Error("stil"); if (r.ok) event.waitUntil(c.put(pad, r.clone()).catch(() => {})); return r; });
   echt.catch(() => {});
   const oud = async () => c.match(pad, { ignoreVary: true });
-  try { return await Promise.race([echt, wacht(cloudWeg ? KORT : SCHERM)]) ?? await oud() ?? await echt; } catch { return await oud() ?? Response.error(); }
+  // Nooit lang op wachten: de pagina tekent pas als de kleuren er zijn. Is er niets bewaard, dan gewoon de kleuren van Eigen Cloud.
+  try { return (Date.now() < schermTot ? null : await Promise.race([echt, wacht(KORT)])) ?? await oud() ?? Response.error(); } catch { return await oud() ?? Response.error(); }
 }
 /**
  * Wat er op dit toestel staat en deze vraag beantwoordt: precies dezelfde vraag, of een ruimere (de hele agenda van deze maanden
