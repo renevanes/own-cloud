@@ -234,6 +234,8 @@ async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
 /** Hier weggegooid: gezien bij het bijwerken, of het bestand is er gewoon niet meer. */
 export const HIER_WEG = "(hier = 'weg' OR (file_id IS NOT NULL AND file_id NOT IN (SELECT id FROM files WHERE deleted_at IS NULL)))";
 const TE_DOEN = "koppeling_id = ? AND mee = 1 AND is_map = 0 AND hier <> 'weg' AND (gezet IS NULL OR gezet <> versie OR verplaatst = 1)";
+/** Hoeveel bestanden nog moeten komen, over alle koppelingen die aan staan; voor het scherm Op de achtergrond. */
+export const bestandenTeHalen = () => db.prepare(`SELECT COUNT(*) FROM gdrive_ding WHERE ${TE_DOEN.replace("= ?", "IN (SELECT koppeling_id FROM gdrive_bron WHERE aan = 1)")}`).pluck().get() as number;
 export const teDoen = (id: string, nu = Date.now()) => !!db.prepare(`SELECT 1 FROM gdrive_ding WHERE ${TE_DOEN} AND opnieuw <= ? LIMIT 1`).get(id, nu);
 
 async function haalOp(b: Bron, k: Koppeling, tot: number) {

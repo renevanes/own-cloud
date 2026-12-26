@@ -3,6 +3,7 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { childByName, createFolder, getFile, pathOf } from "../bestanden/store.js";
 import { db } from "../db.js";
+import { pauze } from "../druk.js";
 import { netteNaam } from "../import/bestanden.js";
 import { fout, koppeling } from "../koppelingen/index.js";
 import { omgevingen, omgevingenBlocked, openOmgeving, plekVan, zetPlek } from "../omgevingen/index.js";
@@ -36,7 +37,7 @@ function telling(id: string) {
 function toon(req: FastifyRequest, b: Bron & { naam: string; kfout: string | null }) {
   const id = b.koppeling_id, tel = telling(id);
   const { gelezen, aantal, bytes, binnen, nogBytes, ...lijsten } = tel, map = b.map_id === null ? undefined : getFile(b.map_id), er = b.map_id === null ? childByName(b.user_id, null, b.mapnaam) : undefined;
-  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
+  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, stil: !!pauze("gdrive"), opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
     map: map && !map.deleted_at ? { id: map.id, naam: map.name } : null, mapWeg: b.map_id !== null && !(map && !map.deleted_at), mapnaam: b.mapnaam, mapBestaat: !!er?.is_folder, gelezen, aantal, bytes, binnen, nogBytes, lijsten };
 }
 

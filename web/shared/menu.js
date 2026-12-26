@@ -88,6 +88,7 @@ export const MENU = {
     { sec: "onderhoud", naam: "Back-ups en updates", sub: "Testen, bijwerken en laten slapen", icoon: "herhaal" },
     { sec: "mail", naam: "Mailadres en verzenden", sub: "Afzender, relay en meldadres", icoon: "mail" },
     { sec: "bewaking", naam: "Bewaking", sub: "Drukte, onderbrekingen en onderhoud", icoon: "gezond" },
+    { sec: "achtergrond", naam: "Op de achtergrond", sub: "Wat er loopt, stilzetten of meteen doen", icoon: "ververs" },
   ] },
   mensen: { naam: "Mensen", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruikers", naam: "Gebruikers", sub: "Iemand toevoegen of verwijderen", icoon: "personen" },

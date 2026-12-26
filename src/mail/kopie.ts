@@ -3,7 +3,7 @@ import dns from "node:dns/promises";
 import type { ImapFlow, ListResponse } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
 import { privateIp } from "../net.js";
-import { zwaar } from "../druk.js";
+import { pauze, zwaar } from "../druk.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import type { Folder } from "./store.js";
@@ -175,7 +175,7 @@ async function round(id: string): Promise<void> {
   if (!b?.on) return;
   const s = stand(id), started = Date.now(), deadline = started + ROUND_BUDGET_MS;
   // Uitgezet, weggehaald of iets anders gekozen: na de lopende portie stoppen.
-  const stop = () => { const now = bron(id); return Date.now() > deadline || !now?.on || now.folder !== b.folder || now.since !== b.since || now.postvak !== b.postvak; }, gmail = b.provider === "gmail";
+  const stop = () => { const now = bron(id); return Date.now() > deadline || !!pauze("mailkopie") || !now?.on || now.folder !== b.folder || now.since !== b.since || now.postvak !== b.postvak; }, gmail = b.provider === "gmail";
   s.error = null; s.pauseUntil = null; s.loginAgain = false;
   let client: ImapFlow | null = null, finish = false;
   try {

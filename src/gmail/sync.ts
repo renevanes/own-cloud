@@ -1,6 +1,6 @@
 import type { ImapFlow } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
-import { zwaar } from "../druk.js";
+import { pauze, zwaar } from "../druk.js";
 import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
 import { PROEF_UITLEG, proefHoudtMailTegen } from "../mail/bereik.js";
 import { mailSettings } from "../mail/send.js";
@@ -196,7 +196,7 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
     options: gmailLabelListToOptions,
     gmailLabels: true,
     ownLabel: scope.label === "INBOX" ? "\\Inbox" : scope.label || undefined,
-    stop: () => Date.now() > deadline,
+    stop: () => Date.now() > deadline || !!pauze("gmail"),
     // Na elke portie opslaan, anders staat het getal op het scherm stil tot de hele ronde klaar is.
     progress: (done, total) => { status.initialSync = { done, total }; if (nu() !== bewaard) { bewaard = nu(); writeStatus(status); } },
   });
