@@ -123,7 +123,7 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
 
   // Een tweede opslag in Parijs in plaats van die bij UpCloud: alles staat er, en bij UpCloud wordt niets gewist.
   const bak = [...scwS3.buckets.keys()][0], upVoor = [...upS3.buckets.get("mijn-cloud-gegevens")!.objects.keys()].length;
-  const hoofd = openSleutel((await makeStore(extraConfig({ ...o, backup: SCW }, bak)).getBuffer(SLEUTEL))!, WW), opslag = async () => (await recoverAdminConfig(hoofd, extraConfig({ ...o, backup: SCW }, bak))).stores.map((s) => s.name);
+  const hoofd = openSleutel((await makeStore(extraConfig({ ...o, backup: SCW }, bak)).getBuffer(SLEUTEL))!, o), opslag = async () => (await recoverAdminConfig(hoofd, extraConfig({ ...o, backup: SCW }, bak))).stores.map((s) => s.name);
   const upNaam = (await opslag()).find((n) => n.startsWith("upcloud"))!;
   const los = (weg: string) => api(url(r.ip!), BACKUP_ROUTE, { method: "POST", body: { weg, proof: adminProof(hoofd, { weg }) } });
   assert.deepEqual((await los(upNaam)).json, { ok: false }, "nooit terug naar één opslagplaats");
@@ -151,6 +151,18 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   await mijnCloud("kopie-upcloud", o);
   await mijnCloud("tweede-opslag", o);
   assert.deepEqual((await opslag()).sort(), ["ander-bedrijf", "scaleway-fr-par-backup", "scaleway-nl-ams-backup", "upcloud-kopie"]);
+
+  // De noodsleutel neemt het over van het wachtwoord. Alles hierna, ook terugkomen als UpCloud weg is, gaat zonder wachtwoord.
+  const NOOD = "nood-sleutel-van-minstens-20", sleutelBij = async () => (await makeStore(extraConfig({ ...o, backup: SCW }, bak)).getBuffer(SLEUTEL))!;
+  await assert.rejects(mijnCloud("noodsleutel-aan", o), /NOODSLEUTEL/);
+  await assert.rejects(mijnCloud("noodsleutel-aan", { ...o, noodsleutel: "te-kort" }), /minstens 20/);
+  await mijnCloud("noodsleutel-aan", { ...o, noodsleutel: NOOD });
+  assert.equal(openSleutel(await sleutelBij(), { wachtwoord: "", noodsleutel: NOOD }), hoofd);
+  assert.throws(() => openSleutel(bijUp.objects.get(SLEUTEL)!.at(-1)!.body, { wachtwoord: WW }), /past niet/, "ook bij de kopie opent het wachtwoord niets meer");
+  await assert.rejects(mijnCloud("status", o), /past niet/);
+  Object.assign(o, { wachtwoord: "", noodsleutel: NOOD });
+  assert.equal((await mijnCloud("status", o)).draait, true);
+  await assert.rejects(mijnCloud("pasje-aan", o), /één keer CLOUD_WACHTWOORD/);
 
   // Terug, terwijl de DNS-regel nog naar de oude plek wijst: je cloud draait en je krijgt te horen wat je moet doen.
   await assert.rejects(mijnCloud("naar-upcloud", { ...o, upcloudToken: "fout" }), /401/);
@@ -181,5 +193,5 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   const nieuw = await mijnCloud("naar-upcloud", o);
   assert.deepEqual(await titels(nieuw.ip!), ["bij Scaleway", "bij UpCloud", "weer bij UpCloud", "zonder UpCloud"]);
   await waitFor("nieuwe opslag gevuld", () => [...upS3.buckets.get("mijn-cloud-gegevens")!.objects.keys()].some((k) => k.startsWith("db/snapshots/")), 60_000);
-  assert.ok(!regels.join("\n").match(/11111111-2222|99999999-2222|SCWCLOUD|SCWEIGENAAR|vanes|198\.51|203\.0|eigen-cloud-backup-/), "logboek zonder adressen en sleutels");
+  assert.ok(!regels.join("\n").match(/11111111-2222|99999999-2222|SCWCLOUD|SCWEIGENAAR|nood-sleutel|vanes|198\.51|203\.0|eigen-cloud-backup-/), "logboek zonder adressen en sleutels");
 });

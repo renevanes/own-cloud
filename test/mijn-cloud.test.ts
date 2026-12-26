@@ -70,7 +70,7 @@ test("mijn cloud: opzetten, status, opnieuw en een ander adres", { timeout: 120_
   assert.equal(cfg.stores[0].country, "DE");
   assert.equal(cfg.initialSettings?.mail_from, "rene@vanes.nl");
   assert.match(cfg.initialSettings!.password_hash, /^scrypt\$/);
-  assert.equal(openSleutel(object("beheer/sleutel.json")!, WW), cfg.masterKey);
+  assert.equal(openSleutel(object("beheer/sleutel.json")!, { wachtwoord: WW }), cfg.masterKey);
   const gebruikers = [...upc.diensten.values()][0].gebruikers;
   assert.equal(gebruikers.get("beheer").keys.length, 0, "tijdelijke sleutel weer weg");
   assert.deepEqual(gebruikers.get("cloud").keys.map((k: any) => k.access_key_id), [cfg.stores[0].accessKey]);
@@ -237,4 +237,11 @@ test("na vernieuwen telt de levende node, zodat de cloud zijn eigen server nooit
   assert.equal(perServer([oud, nieuw]).get("s1")!.id, "n-nieuw");
   assert.equal(perServer([nieuw, oud]).get("s1")!.id, "n-nieuw");
   assert.equal(perServer([oud]).get("s1")!.status, "removed");
+});
+
+test("de workflow: alleen wat je cloud zelf doet, gaat zonder goedkeuring en dus zonder sleutels", async () => {
+  const yml = fs.readFileSync(path.resolve(import.meta.dirname, "../.github/workflows/mijn-cloud.yml"), "utf8"), lijsten = [...yml.matchAll(/fromJSON\('(\[[^']+\])'\)/g)].map((m) => JSON.parse(m[1]));
+  const { MET_PASJE } = await import("../src/console/metpasje.js");
+  assert.deepEqual(lijsten, [MET_PASJE, MET_PASJE]);
+  assert.match(yml, /environment: .*'noodgeval'/);
 });

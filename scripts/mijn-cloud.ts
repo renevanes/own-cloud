@@ -18,7 +18,7 @@ const { mijnCloud } = await import("../src/console/mijncloud.js"), { haalPasje, 
 const env = (k: string) => process.env[k]?.trim() || "";
 const actie = process.argv[2] ?? "status";
 const verberg = (s: string) => {
-  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY", "HCLOUD_TOKEN", "DNS_DESEC", "DNS_OVH", "CLOUD_ADRES", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
+  for (const k of ["UPCLOUD_TOKEN", "DESEC_TOKEN", "CLOUD_WACHTWOORD", "NOODSLEUTEL", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY", "HCLOUD_TOKEN", "DNS_DESEC", "DNS_OVH", "CLOUD_ADRES", "CLOUD_DOMEIN"]) if (env(k)) s = s.split(env(k)).join("•••");
   const zone = env("CLOUD_ADRES").split(".").slice(1).join(".");
   if (zone) s = s.split(zone).join("•••");
   // Foutmeldingen van opslag kunnen een bucketnaam, bestandspad of het antwoord van de aanbieder bevatten.
@@ -50,15 +50,16 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
-  // Eerst zonder wachtwoord. Kent je cloud het pasje nog niet, dan zoals het altijd ging.
-  const zonder = await metPasje(actie, { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, lees: !!env("LEES_SLEUTEL"), log: (s) => console.log(verberg(s)) });
+  // Eerst zonder wachtwoord. Kent je cloud het pasje nog niet, dan zoals het altijd ging. NOOD: meteen met de sleutels, na goedkeuring in GitHub.
+  const zonder = env("NOOD") === "true" ? null : await metPasje(actie, { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, lees: !!env("LEES_SLEUTEL"), log: (s) => console.log(verberg(s)) });
+  if (!zonder && !env("NOODSLEUTEL") && !env("CLOUD_WACHTWOORD")) throw new Error("Je cloud antwoordt niet of neemt het pasje niet aan. Kies het opnieuw met 'noodgeval' aangevinkt; GitHub vraagt dan eerst de goedkeuring van de eigenaar.");
   const r = zonder ? { domein: null, wachtOpDns: false, ip: undefined, reserveIp: undefined, ...zonder } : await mijnCloud(actie as Actie, {
     repo: env("GITHUB_REPOSITORY") && env("GITHUB_REPOSITORY_ID") ? { repo: env("GITHUB_REPOSITORY"), id: env("GITHUB_REPOSITORY_ID") } : undefined,
-    upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"), backup, hetznerToken: env("HCLOUD_TOKEN"),
+    upcloudToken: env("UPCLOUD_TOKEN"), desecToken: env("DESEC_TOKEN"), wachtwoord: env("CLOUD_WACHTWOORD"), noodsleutel: env("NOODSLEUTEL") || undefined, backup, hetznerToken: env("HCLOUD_TOKEN"),
     adres: env("CLOUD_ADRES") || undefined,
     dnsSleutels: env("DNS_DESEC") && env("DNS_OVH") ? { desec: env("DNS_DESEC"), ovh: env("DNS_OVH") } : undefined,
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
