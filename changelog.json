@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.194",
+    "date": "2026-12-26",
+    "changes": [
+      "Je kunt OneDrive en je cloud naast elkaar gebruiken: nieuwe en gewijzigde bestanden komen vanzelf hierheen, van je werk en van jezelf. Bij Microsoft verandert er niets.",
+      "Bij Google Drive en OneDrive kies je in welke omgeving de bestanden komen, zodat werk en privé gescheiden blijven."
+    ]
+  },
+  {
     "version": "1.193",
     "date": "2026-12-26",
     "changes": [
