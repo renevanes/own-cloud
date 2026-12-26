@@ -36,7 +36,7 @@ export async function startFirstNode(base: string, policy: Partial<ClusterConfig
   fs.writeFileSync(path.join(dir, "data", "cluster.json"), JSON.stringify(cfg, null, 2));
   const log = fs.openSync(path.join(dir, "node.log"), "a");
   const child = spawn(process.execPath, [path.join(root, "scripts/supervise.mjs"), path.join(root, "src/main.ts")], {
-    env: { ...process.env, DATA_DIR: path.join(dir, "data"), HTTP_PORT: String(http), SMTP_PORT: String(smtp), CLUSTER_PORT: String(cl), CLUSTER_CONFIG: "", CLUSTER_FAST: "1", NODE_ID: "" },
+    env: { ...process.env, DATA_DIR: path.join(dir, "data"), HTTP_PORT: String(http), SMTP_PORT: String(smtp), CLUSTER_PORT: String(cl), CLUSTER_CONFIG: "", CLUSTER_FAST: process.env.EIGEN_ECHT_TEMPO === "1" ? "" : "1", NODE_ID: "" },
     detached: true, stdio: ["ignore", log, log], cwd: root,
   });
   child.unref();

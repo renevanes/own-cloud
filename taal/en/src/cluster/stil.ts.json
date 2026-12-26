@@ -1,0 +1,18 @@
+{
+ "Een van je servers valt weg": "One of your servers drops out",
+ "Na vijf minuten zonder antwoord. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.": "After five minutes without an answer. Your cloud tries to solve it by itself, and you will hear when it works again.",
+ "{0} werkt weer, na {1} minuten": "{0} works again, after {1} minutes",
+ "{0} werkt weer": "{0} works again",
+ "De server was {0} minuten weg en doet weer gewoon mee.": "The server was away for {0} minutes and is taking part again.",
+ "{0} geeft al {1} minuten geen antwoord": "{0} has not answered for {1} minutes",
+ "{0} doet even niet mee": "{0} is out for a moment",
+ "Je cloud werkt gewoon door. Deze server haalt je gegevens terug en doet daarna vanzelf weer mee.": "Your cloud keeps working. This server is restoring your data and will take part again by itself.",
+ "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist.": "Your cloud keeps working. If it takes longer than ten minutes, it restarts this server by itself. Nothing is erased.",
+ "Je cloud werkt gewoon door. Deze server kan je cloud niet zelf opnieuw starten; doe dat bij de aanbieder als het lang duurt.": "Your cloud keeps working. Your cloud cannot restart this server by itself; do that at the provider if it takes long.",
+ "{0} is opnieuw gestart omdat hij niet antwoordde": "{0} was restarted because it did not answer",
+ "{0} stond uit en is weer aangezet": "{0} was off and has been switched on again",
+ "{0} opnieuw starten lukte niet: {1}": "Restarting {0} failed: {1}",
+ "Je servers namen het in een uur vier keer of vaker van elkaar over": "Your servers took over from each other four times or more within an hour",
+ "Je servers wisselen steeds": "Your servers keep switching",
+ "Ze namen het in een uur vier keer of vaker van elkaar over. Je cloud werkt, maar kan traag zijn. Kijk bij Bewaking hoe druk hij het heeft.": "They took over from each other four times or more within an hour. Your cloud works, but may be slow. See under Monitoring how busy it is."
+}

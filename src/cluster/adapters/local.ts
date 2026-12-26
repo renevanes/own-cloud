@@ -29,7 +29,20 @@ export class LocalProvider implements Provider {
   }
   private registry() {
     const f = path.join(this.cfg.baseDir, "servers.json");
-    return { f, data: (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {}) as Record<string, { pid: number; nodeId: string; cluster: string; dir: string }> };
+    return { f, data: (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {}) as Record<string, { pid: number; nodeId: string; cluster: string; dir: string; env?: Record<string, string> }> };
+  }
+  private start(dir: string, env: Record<string, string>): number {
+    const log = fs.openSync(path.join(dir, "node.log"), "a");
+    const child = spawn(process.execPath, [path.resolve(here, "../../../scripts/supervise.mjs"), path.resolve(here, "../../main.ts")], { env: { ...process.env, ...env }, detached: true, stdio: ["ignore", log, log] });
+    child.unref();
+    return child.pid!;
+  }
+  async restart(serverId: string) {
+    const reg = this.registry(), e = reg.data[serverId];
+    if (!e?.env) throw new Error("onbekende server");
+    try { process.kill(-e.pid, "SIGKILL"); } catch { /* stond al uit */ }
+    e.pid = this.start(e.dir, e.env);
+    fs.writeFileSync(reg.f, JSON.stringify(reg.data, null, 2));
   }
   country() {
     return "NL";
@@ -40,20 +53,14 @@ export class LocalProvider implements Provider {
     fs.mkdirSync(dir, { recursive: true });
     const bootstrap = /BOOTSTRAP_URL=(\S+)/.exec(s.userData)?.[1];
     const token = /JOIN_TOKEN=(\S+)/.exec(s.userData)?.[1];
-    const supervisor = path.resolve(here, "../../../scripts/supervise.mjs");
-    const log = fs.openSync(path.join(dir, "node.log"), "a");
-    const child = spawn(process.execPath, [supervisor, path.resolve(here, "../../main.ts")], {
-      env: {
-        ...process.env, DATA_DIR: path.join(dir, "data"), HTTP_PORT: String(http), SMTP_PORT: String(smtp), CLUSTER_PORT: String(cl),
-        BOOTSTRAP_URL: bootstrap ?? "", JOIN_TOKEN: token ?? "", NODE_ID: s.nodeId, CLUSTER_CONFIG: "", ...(s.env ?? {}),
-      },
-      detached: true,
-      stdio: ["ignore", log, log],
-    });
-    child.unref();
+    const env = {
+      DATA_DIR: path.join(dir, "data"), HTTP_PORT: String(http), SMTP_PORT: String(smtp), CLUSTER_PORT: String(cl),
+      BOOTSTRAP_URL: bootstrap ?? "", JOIN_TOKEN: token ?? "", NODE_ID: s.nodeId, CLUSTER_CONFIG: "", ...(s.env ?? {}),
+    };
+    const pid = this.start(dir, env);
     const reg = this.registry();
     const serverId = `local-${s.nodeId}-${http}`;
-    reg.data[serverId] = { pid: child.pid!, nodeId: s.nodeId, cluster: s.cluster, dir };
+    reg.data[serverId] = { pid, nodeId: s.nodeId, cluster: s.cluster, dir, env };
     fs.writeFileSync(reg.f, JSON.stringify(reg.data, null, 2));
     return { serverId, ipv4: "127.0.0.1", clusterUrl: `http://127.0.0.1:${cl}`, apiUrl: `http://127.0.0.1:${http}`, monthlyCost: 0 };
   }

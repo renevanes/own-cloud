@@ -20,7 +20,9 @@ import { makeProvider, type Provider } from "./providers.js";
 import { makeDns } from "./dns.js";
 import { adresRegels, bereikbaar } from "./adresvolgt.js";
 import { caddyfile } from "./cloudinit.js";
+import { geremd, volg } from "../druk.js";
 import { runtime } from "./runtime.js";
+import { stilRonde } from "./stil.js";
 import { terugRonde } from "./terug.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { verifyAdminProof } from "./admin.js";
@@ -176,6 +178,7 @@ export class ClusterService {
   private wireRuntime() {
     runtime.enabled = true;
     runtime.isLeader = () => this.raft.isLeader();
+    runtime.overgenomen = () => this.raft.overgenomen?.term === this.raft.term;
     runtime.apiServername = this.cfg.apiServername ?? (this.cfg.domain ? `cloud.${this.cfg.domain}` : undefined);
     runtime.leaderApiUrl = () => {
       if (this.raft.role === "leader") return null;
@@ -465,7 +468,7 @@ export class ClusterService {
     const pol = this.policy();
 
     if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
-    if (this.due("snapshotCheck", 60_000) && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await this.snapshot();
+    if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await volg("backup", () => this.snapshot());
     await this.fetchSome(); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     await this.uploadBlobs();
     this.promoteSyncing();
@@ -473,6 +476,7 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("terug", 5_000)) await terugRonde(this);
+    if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
@@ -492,7 +496,9 @@ export class ClusterService {
     if (this.due("mailkopie", 60_000)) tickKopie();
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
-    if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
+    // Is er net een server bij gekomen, dan kijken we eerder: zolang zijn versie onbekend is, blijven importeren en meer dicht.
+    const onbekend = this.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => !updates.nodeInfos(this)[n.id]?.at);
+    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
     // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
     if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
     // De firewall van de aanbieder: elke minuut kijken of er een nieuwe server is (zie firewall.ts).
@@ -645,6 +651,9 @@ export class ClusterService {
     }
     this.uploadedSeq = Math.min(...this.stores.map((s) => this.storeProgress.get(s.name) ?? 0));
   }
+
+  /** Hoeveel er veranderde sinds de laatste volledige back-up. */
+  sindsBackup() { return lastSeq(this.db!) - this.lastSnapshotSeq; }
 
   async snapshot(stores = this.stores) {
     const tmpDir = path.join(this.dataDir, "tmp");

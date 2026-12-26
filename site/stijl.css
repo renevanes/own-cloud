@@ -43,19 +43,19 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .wolken { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
 .wolk { position: relative; background: var(--nacht); border: 2px solid transparent; border-radius: 16px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 12px; transition: background .2s, border-color .2s; }
 .wolk.leidt { border-color: var(--goud); }
-.wolk h3 { font-size: 15px; font-weight: 500; color: var(--mist); }
+.wolk h3 { font-size: 16px; font-weight: 500; color: var(--mist); }
 .wolk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; width: 100%; flex: 1; align-content: start; }
-.wolk li { display: grid; justify-items: center; gap: 5px; font-size: 14px; font-weight: 600; text-align: center; line-height: 1.25; }
+.wolk li { display: grid; justify-items: center; gap: 6px; font-size: 15px; font-weight: 600; text-align: center; line-height: 1.25; }
 .wolk li span { text-wrap: balance; }
 .wolk svg { width: 58px; height: 62px; transition: opacity .2s; }
-.wolk.uit { background: none; border-color: #1c5642; }
-.wolk.uit svg { opacity: .3; }
-.wolk.uit li { color: #9dbfb1; }
+.wolk.uit { background: none; border-color: #3b7a63; border-style: dashed; }
+.wolk.uit svg { opacity: .45; }
+.wolk.uit li { color: var(--mist); }
 .wolk button { width: 60px; height: 34px; border: 0; border-radius: 17px; padding: 4px; background: #5fae93; cursor: pointer; }
 .wolk button i { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transform: translateX(26px); transition: transform .18s; }
 .wolk button[aria-checked=false] { background: #49685c; }
 .wolk button[aria-checked=false] i { transform: none; }
-.uitslag { min-height: 6.4em; color: #fff; font-size: 16px; }
+.uitslag { min-height: 6.4em; color: #fff; font-size: 17px; line-height: 1.5; }
 
 .app-deel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: center; padding-block: clamp(56px, 8vw, 104px); }
 .app-deel h2 + p { margin-top: 14px; color: var(--muted); }
@@ -128,12 +128,23 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
   .twee > div + div, .bundels > div + div { border-left: 0; border-top: 1px solid var(--line); }
   .kan div, .rij div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   video.liggend { display: none; } video.staand { display: block; }
-  .proef { padding: 18px 13px; } .wolken { gap: 6px; } .wolk { padding: 12px 3px; } .wolk svg { width: 50px; height: 54px; } .wolk li { font-size: 12px; letter-spacing: -.02em; }
+  /* De proef: de clouds onder elkaar, met de namen naast de tekening. Naast elkaar worden de letters te klein. */
+  .proef { padding: 20px 14px; } .proef h2 { font-size: 1.3rem; } .app { font-size: 17px; }
+  .wolken { grid-template-columns: minmax(0, 1fr); }
+  .wolk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 12px 14px; }
+  .wolk h3 { font-size: 16px; } .wolk ul { grid-column: 1; gap: 8px; }
+  .wolk li { grid-template-columns: 38px minmax(0, 1fr); justify-items: start; align-items: center; gap: 12px; font-size: 18px; text-align: left; } .wolk svg { width: 38px; height: 40px; }
+  .wolk button { grid-column: 2; grid-row: 1 / span 2; }
+  /* De app: groot genoeg om te lezen; je veegt naar de volgende. */
+  .telefoons { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -20px; padding: 0 20px 14px; scroll-padding-inline: 20px; }
+  .telefoons img, .telefoons img:nth-child(2) { flex: none; width: min(78vw, 320px); margin: 0; scroll-snap-align: start; border-radius: 26px; box-shadow: none; }
   /* Tabellen worden blokjes, zodat je niet opzij hoeft te schuiven. */
   table, tbody, tr, td, tbody th { display: block; } thead { position: absolute; left: -999px; }
   tr { padding: 14px 0; border-top: 1px solid var(--line); } th, td { border: 0; padding: 2px 0; }
   /* Behalve bedragen: vier smalle kolommen passen wel. */
-  .bedragen { display: table; font-size: 14.5px; } .bedragen tbody { display: table-row-group; } .bedragen thead { position: static; display: table-header-group; } .bedragen tr { display: table-row; }
-  .bedragen :is(th, td) { display: table-cell; padding: 9px 8px 9px 0; border-top: 1px solid var(--line); } .bedragen thead th { border-top: 0; font-size: 13px; } .bedragen td { white-space: nowrap; }
+  .bedragen { display: table; font-size: 15px; } .bedragen tbody { display: table-row-group; } .bedragen thead { position: static; display: table-header-group; } .bedragen tr { display: table-row; }
+  .bedragen :is(th, td) { display: table-cell; padding: 9px 8px 9px 0; border-top: 1px solid var(--line); } .bedragen thead th { border-top: 0; font-size: 14px; } .bedragen td { white-space: nowrap; }
   table:not(.bedragen) td[data-kop]::before { content: attr(data-kop) ": "; color: var(--muted); }
 }
+/* Heel smalle telefoons, of een telefoon met grote letters. */
+@media (max-width: 350px) { .wolk { padding: 12px 10px; } .wolk li { font-size: 16px; gap: 8px; } }

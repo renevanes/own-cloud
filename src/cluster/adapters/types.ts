@@ -44,6 +44,13 @@ export interface Provider {
   create(spec: CreateSpec): Promise<ServerInfo>;
   /** Server (en wat erbij hoort, zoals een los IP-adres) verwijderen. Bestaat hij al niet meer: geen fout. */
   destroy(serverId: string): Promise<void>;
+  /**
+   * Opnieuw starten zonder iets te wissen, voor een server die niet meer antwoordt (stil.ts). `hard`: de gewone manier hielp niet, dus
+   * zonder het systeem eerst af te sluiten.
+   */
+  restart?(serverId: string, hard?: boolean): Promise<void>;
+  /** Aan- of uitzetten, en wachten tot het zover is. */
+  power?(serverId: string, on: boolean): Promise<void>;
   /** Alle servers van dit cluster (om vergeten servers op te ruimen). Een fout bij inloggen moet een fout geven. */
   list(cluster: string): Promise<{ serverId: string; nodeId: string }[]>;
   /** Reverse DNS (PTR) van de IP-adressen zetten, als de aanbieder dat via de API kan. */

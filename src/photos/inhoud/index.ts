@@ -10,6 +10,7 @@ import { db } from "../../db.js";
 import { requireAuth, uid } from "../../auth.js";
 import { object } from "../../apiContract.js";
 import { ensureLocal } from "../../blobs.js";
+import { zwaarRonde } from "../../druk.js";
 import { runtime } from "../../cluster/runtime.js";
 import { photoAccessSql } from "../../sharing.js";
 import { beeld, fotoRij } from "../beeld.js";
@@ -137,7 +138,7 @@ export function inhoudRoutes(app: FastifyInstance) {
     else void drainInhoud().catch((e) => console.error("foto's op inhoud:", (e as Error).message));
     return stand();
   });
-  const timer = setInterval(() => void drainInhoud().catch((e) => console.error("foto's op inhoud:", (e as Error).message)), 10_000);
+  const timer = setInterval(() => void zwaarRonde("fotoinhoud", () => drainInhoud()).catch((e) => console.error("foto's op inhoud:", (e as Error).message)), 10_000);
   timer.unref();
   app.addHook("onClose", async () => { clearInterval(timer); stopOphalen(); stopProces(); });
 }

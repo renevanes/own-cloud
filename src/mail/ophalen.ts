@@ -1,5 +1,6 @@
 import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { db } from "../db.js";
+import { adem } from "../druk.js";
 import { nieuweMail } from "../meldingen/mail.js";
 import { eigenId, storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
@@ -177,6 +178,7 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
   if (wanted.length) for await (const m of client.fetch(wanted.join(","), { uid: true, source: true, flags: true, internalDate: true, labels: !!o.gmailLabels }, { uid: true })) msgs.set(m.uid, m);
   try {
     for (const uid of head.slice(0, n)) {
+      await adem();
       const here = info.get(uid)?.here;
       let m = msgs.get(uid);
       // Wel in de lijst, maar de inhoud kwam niet mee: nog één keer apart vragen, en anders melden in plaats van stil overslaan.

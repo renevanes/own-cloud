@@ -1,8 +1,7 @@
 import crypto from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
+import { hulpProgramma } from "../hulp.js";
 import { requireAuth, uid } from "../auth.js";
 import { accessiblePhoto } from "../sharing.js";
 import { getUser } from "../users.js";
@@ -13,7 +12,7 @@ import { object, string, list } from "../apiContract.js";
 import { taalVan } from "../taal/index.js";
 import { plekVan } from "./plaatsen.js";
 
-const run = promisify(execFile);
+const run = hulpProgramma("tekst zoeken in een foto");
 const active = new Set<string>();
 export async function drainMedia() {
   if (!runtime.isLeader() || runtime.featuresBlocked()) return;

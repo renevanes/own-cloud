@@ -43,6 +43,11 @@ export class HetznerProvider implements Provider {
   async destroy(id: string) {
     await api(`${this.base}/servers/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] });
   }
+  /** docs.hetzner.cloud, Server Actions: "reboot" vraagt het systeem zelf, "reset" trekt de stekker er even uit. Via de Dienst kan alleen "reboot". */
+  async restart(id: string, hard = false) {
+    const doe = (wat: string) => api(`${this.base}/servers/${id}/actions/${wat}`, { method: "POST", headers: this.h() });
+    if (hard) await doe("reset").catch(() => doe("reboot")); else await doe("reboot");
+  }
   async list(cluster: string) {
     const out: { serverId: string; nodeId: string }[] = [];
     for (let page = 1; ; page++) {
