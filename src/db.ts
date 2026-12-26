@@ -2,13 +2,14 @@ import Database from "better-sqlite3";
 import { paths } from "./config.js";
 import { migrateUserSchema } from "./userSchema.js";
 import { migrateFeatures } from "./migrations.js";
+import { schema } from "./schema.js";
 
 export const db = new Database(paths.db);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.pragma("synchronous = FULL");
 
-db.exec(`
+schema(db, `
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -138,7 +139,7 @@ migrateUserSchema(db);
 migrateFeatures(db);
 
 // ───────────── Cluster-register (gerepliceerd) ─────────────
-db.exec(`
+schema(db, `
 CREATE TABLE IF NOT EXISTS nodes (
   id          TEXT PRIMARY KEY,
   name        TEXT,
