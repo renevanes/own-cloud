@@ -429,5 +429,6 @@
   "Weeknummer": "Week number",
   "Deze foto naar de prullenbak? Daar blijft hij nog {0} dagen.": "Move this photo to the trash? It stays there for {0} days.",
   "Dit album is er niet meer.": "This album no longer exists.",
-  "Stopwatch erbij": "Add stopwatch"
+  "Stopwatch erbij": "Add stopwatch",
+  "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size."
 }

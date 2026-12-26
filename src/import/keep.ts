@@ -8,7 +8,7 @@ import { blocked, formatDay } from "../taken/store.js";
 const MAX_TASKS = 20_000, MAX_NOTES = 10_000;
 export interface Lijstjes { added: number; skipped: number; failed: number }
 export const NOTITIE = /(^|\/)(Google )?Keep\/[^/]+\.json$/i, TAKEN = /(^|\/)(Tasks|Taken)\.json$/i;
-/** Plaatjes en geluid bij een notitie: die kan een notitie hier niet tonen. */
+/** Plaatjes en geluid bij een notitie: die kan een notitie hier niet tonen, dus die komen in Bestanden (bestanden.ts). */
 export const NOTITIE_BIJLAGE = /(^|\/)(Google )?Keep\/[^/]+\.(jpe?g|png|gif|webp|3gp|amr|m4a|aac|mp4)$/i;
 
 type Json = Record<string, unknown>;
@@ -26,7 +26,8 @@ export function importKeep(json: string, u: number, uit: Lijstjes) {
   const labels = lijst(n.labels).map((l) => tekst(l.name, 100).trim()).filter(Boolean).map((l) => `#${l.replace(/\s+/g, "-")}`);
   const links = lijst(n.annotations).map((a) => tekst(a.url, 2000)).filter((x) => /^https?:/.test(x));
   let body = [tekst(n.textContent, 200_000), punten.join("\n")].filter(Boolean).join("\n");
-  const extra = [...links.filter((l) => !body.includes(l)), labels.join(" ")].filter(Boolean).join("\n");
+  const bijlagen = lijst(n.attachments).map((a) => tekst(a.filePath, 200)).filter(Boolean);
+  const extra = [...(bijlagen.length ? [`Bestanden, map Google Keep: ${bijlagen.join(", ")}`] : []), ...links.filter((l) => !body.includes(l)), labels.join(" ")].filter(Boolean).join("\n");
   if (extra) body = body ? `${body}\n\n${extra}` : extra;
   body = body.slice(0, 200_000);
   const title = tekst(n.title, 500).replace(/\s+/g, " ").trim();

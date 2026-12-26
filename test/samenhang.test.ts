@@ -104,7 +104,7 @@ test("Google-export: notities uit Keep en taken uit Tasks, en nog een keer impor
     { kind: "tasks#tasks", title: "Tuin", items: [{ title: "Heg knippen", status: "completed", completed: "2026-03-01T10:00:00.000Z", created: "2026-02-01T10:00:00.000Z" }, { title: "Zaaien", scheduled_time: [{ current: true, start: "2027-03-01T00:00:00Z" }], created: "2026-02-01T10:00:00.000Z" }] }] });
   const file = path.join(tmp, "takeout.zip"); await new Promise<void>((r) => { zip.pipe(fs.createWriteStream(file)).on("close", () => r()); void zip.finalize(); });
   const doe = async () => { const p = newProgress(); await processTakeout([{ path: file, name: "takeout.zip" }], tmp, p, () => {}, sanneId); return p; };
-  const p = await doe(); assert.deepEqual([p.notes, p.tasks], [{ added: 2, skipped: 0, failed: 1 }, { added: 3, skipped: 0, failed: 0 }]); assert.ok(p.log.some((l) => l.includes("niet overgenomen: 1")));
+  const p = await doe(); assert.deepEqual([p.notes, p.tasks], [{ added: 2, skipped: 0, failed: 1 }, { added: 3, skipped: 0, failed: 0 }]); assert.ok(p.log.some((l) => l.includes("map Google Keep")));
   const n = db.prepare("SELECT title, body, pinned, created FROM user_notes WHERE user_id=? ORDER BY created").all(sanneId) as any[];
   assert.deepEqual(n, [{ title: "Boodschappen", body: "☐ Melk\n☑ Brood\n\n#Thuis", pinned: 1, created: t0 / 1000 }, { title: "", body: "Schuur verven", pinned: 0, created: t0 / 1000 + 1000 }]);
   const t = db.prepare("SELECT t.title, t.note, t.due, t.done_at IS NOT NULL AS af, l.name AS lijst FROM tasks t LEFT JOIN task_lists l ON l.id=t.list_id WHERE t.user_id=? ORDER BY t.id").all(sanneId);

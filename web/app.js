@@ -1460,6 +1460,8 @@ async function loadUploads() {
   $("#uploadList").onclick = async (e) => { const b = e.target.closest("[data-remove-upload]"); if (!b || !confirm("Deze upload verwijderen?")) return; try { await api(`/api/import/uploads/${b.dataset.removeUpload}`, { method: "DELETE" }); await loadUploads(); } catch (err) { alert(err.message); } };
   const st = await api("/api/import/status");
   if (st.progress) renderImport(st);
+  const { vrij } = await api("/api/import/ruimte");
+  $("#importRuimte").textContent = ` Je hebt ${fmtSize(vrij)} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.`;
 }
 
 async function uploadFile(file) {
@@ -1503,7 +1505,7 @@ function initImport() {
   dz.addEventListener("dragleave", () => dz.classList.remove("over"));
   dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); take(e.dataTransfer.files); });
   $("#startImport").onclick = async () => {
-    try { await api("/api/import/start", { method: "POST", body: {} }); await kijkImport(); }
+    try { await api("/api/import/start", { method: "POST", body: { map: $("#importMap").value } }); await kijkImport(); }
     catch (e) { alert(e.message); }
   };
 }
@@ -1529,7 +1531,8 @@ function renderImport(st) {
     <div><b>${p.photos.added}</b>foto's en video's${p.photos.duplicates ? ` · ${p.photos.duplicates} al aanwezig` : ""}</div>${p.contacts ? `
     <div><b>${p.contacts.added}</b>contacten${p.contacts.skipped ? ` · ${p.contacts.skipped} al aanwezig` : ""}</div>` : ""}${p.notes ? `
     <div><b>${p.notes.added}</b>notities${p.notes.skipped ? ` · ${p.notes.skipped} al aanwezig` : ""}</div>` : ""}${p.tasks ? `
-    <div><b>${p.tasks.added}</b>taken${p.tasks.skipped ? ` · ${p.tasks.skipped} al aanwezig` : ""}</div>` : ""}</div>
+    <div><b>${p.tasks.added}</b>taken${p.tasks.skipped ? ` · ${p.tasks.skipped} al aanwezig` : ""}</div>` : ""}${p.files ? `
+    <div><b>${p.files.added + p.files.updated}</b>bestanden${p.files.skipped ? ` · ${p.files.skipped} al aanwezig` : ""}</div>` : ""}</div>
     ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;

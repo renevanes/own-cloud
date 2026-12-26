@@ -8,7 +8,6 @@
  "Foto's ophalen": "Get photos",
  "foto hier": "photo here",
  "foto's hier": "photos here",
- "Bestanden toevoegen": "Add files",
  "bestand hier": "file here",
  "bestanden hier": "files here",
  "Wat mist er nog?": "What is still missing?",
@@ -37,7 +36,6 @@
  "Opslag of server": "Storage or server",
  "Welke aanbieders je hebt en hoe je er een instelt": "Which providers you have and how to set one up",
  "Gegevens uit Google": "Data from Google",
- "Agenda, contacten en foto's uit een bestand": "Calendar, contacts and photos from a file",
  "Tot en met {0}": "Up to {0}",
  "Dat past niet.": "That does not fit.",
  "Alles ophalen kost ongeveer {0}. Je hebt {1} vrij.{2}": "Fetching everything takes about {0}. You have {1} free.{2}",
@@ -49,5 +47,6 @@
  "Notities en taken": "Notes and tasks",
  "Uit Google halen": "Get from Google",
  "notitie of taak hier": "note or task here",
- "notities en taken hier": "notes and tasks here"
+ "notities en taken hier": "notes and tasks here",
+ "Drive, foto's, contacten en meer": "Drive, photos, contacts and more"
 }

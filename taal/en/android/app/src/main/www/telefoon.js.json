@@ -134,7 +134,6 @@
  "{0} van {1} · {2} nieuw, {3} stonden er al{4}": "{0} of {1} · {2} new, {3} were already there{4}",
  "{0} met datum en plaats uit Google{1}": "{0} with date and place from Google{1}",
  "Gepauzeerd.": "Paused.",
- "Er zitten ook mail- of agendabestanden in je Takeout. Die haal je over via Importeren uit Google in je cloud.": "There are also mail or calendar files in your Takeout. Bring those over with Import from Google in your cloud.",
  "Pauzeren": "Pause",
  "Dit gaat op de achtergrond door, ook als je de app sluit. Je ziet de voortgang in een melding.": "This continues in the background, even if you close the app. You see the progress in a notification.",
  "Je foto's uit je cloud op deze telefoon": "Your photos from your cloud on this phone",
@@ -203,5 +202,6 @@
  "map doet niet mee": "folder is left out",
  "mappen doen niet mee": "folders are left out",
  "Back-up naar je cloud staat aan{0}{1}{2} · laatste {3}": "Backup to your cloud is on{0}{1}{2} · last {3}",
- "{0} en {1} ({2}) staan op deze telefoon. Ze blijven hier tot je ze zelf weghaalt.": "{0} and {1} ({2}) are on this phone. They stay here until you remove them yourself."
+ "{0} en {1} ({2}) staan op deze telefoon. Ze blijven hier tot je ze zelf weghaalt.": "{0} and {1} ({2}) are on this phone. They stay here until you remove them yourself.",
+ "Er zit meer in je Takeout dan alleen de foto's, zoals Drive, mail of contacten. Dat haal je over via Importeren uit Google in je cloud.": "There is more in your Takeout than just the photos, such as Drive, mail or contacts. Bring that over with Import from Google in your cloud."
 }
