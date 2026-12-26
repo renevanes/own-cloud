@@ -1,4 +1,4 @@
-/** Tekst uit feeds en webpagina's halen: tekens terugzetten, opmaak eruit, en een artikel in leesbare stukken. Zonder netwerk of database. */
+/** Tekst uit webpagina's halen: tekens terugzetten, opmaak eruit, en een artikel in leesbare stukken. Zonder netwerk of database. */
 
 const NAMEN = new Map<string, string>(Object.entries({
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„",
@@ -58,9 +58,6 @@ export function blokken(html: string, max = 400): Blok[] {
   klaar(s.length);
   return uit;
 }
-/** Platte tekst met lege regels tussen de alinea's, voor een beschrijving. */
-export const platteTekst = (html: string, max: number) => kap(blokken(html.replace(/<br\s*\/?>/gi, "\ue000")).map((b) => (b.s === "li" ? `• ${b.t}` : b.t)).join("\n\n").replace(/\n\n(?=• )/g, "\n").replace(/ ?\ue000 ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim(), max);
-
 /** De tekenset uit de kop van de server, een BOM of de eerste regel van de xml. Onbekend is UTF-8. */
 export function lees(data: Buffer, type: string): string {
   const begin = data.subarray(0, 1024).toString("latin1");
@@ -68,3 +65,11 @@ export function lees(data: Buffer, type: string): string {
     : /charset=\s*["']?([\w.-]+)/i.exec(type)?.[1] ?? /<\?xml[^>]*encoding=["']([\w.-]+)["']/i.exec(begin)?.[1] ?? /<meta[^>]*charset=["']?([\w.-]+)/i.exec(begin)?.[1] ?? "utf-8";
   try { return new TextDecoder(set).decode(data); } catch { return data.toString("utf8"); }
 }
+
+/** De waarde van een kenmerk uit het binnenste van een tag. `naam` is een vaste naam uit de code. */
+export const kenmerk = (t: string, naam: string) => { const m = new RegExp(`(?:^|\\s)${naam}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(t); return m ? tekens(m[1] ?? m[2]).trim() : ""; };
+/** Een link op een pagina als volledig adres, of leeg als het geen gewoon webadres is. */
+export const webadres = (u: string, basis?: string): string => {
+  if (!u || u.length > 2000) return "";
+  try { const x = new URL(u.trim(), basis); if (x.protocol === "http:" && x.hostname !== "127.0.0.1") x.protocol = "https:"; return /^https?:$/.test(x.protocol) && !x.username ? x.href : ""; } catch { return ""; }
+};

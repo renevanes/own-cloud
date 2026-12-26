@@ -62,12 +62,7 @@ const selections = {
   myAnswers: "SELECT l.titel,l.vragen,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE a.user_id=?",
   books: "SELECT sha256,titel,maker,hoofdstuk,teken,deel,klaar,gelezen FROM ereader_boeken WHERE user_id=?",
   bookMarks: "SELECT sha256,hoofdstuk,van,tot,tekst,notitie,gemaakt FROM ereader_merken WHERE user_id=?",
-  newsSources: "SELECT naam,url,alleen FROM nieuws_bronnen WHERE user_id=?",
-  newsSaved: "SELECT bron,titel,link,datum,tekst,bewaard FROM nieuws_berichten WHERE user_id=? AND bewaard IS NOT NULL",
   readingList: "SELECT url,titel,map,maker,begin,tekst,gemaakt,gelezen,bladwijzer FROM later_lezen WHERE user_id=? AND weg IS NULL",
-  radioStations: "SELECT naam,url,site,soort,land,volgorde,laatst FROM radio_zenders WHERE user_id=?",
-  podcasts: "SELECT id,feed,titel,maker,gevolgd,melding,snelheid,begin,eind FROM podcasts WHERE user_id=?",
-  podcastEpisodes: "SELECT a.id,a.podcast_id,a.titel,a.url,a.datum,s.plek,s.klaar,s.gewijzigd FROM podcast_stand s JOIN podcast_afleveringen a ON a.id=s.aflevering_id WHERE s.user_id=?",
   personal: "SELECT id,deel,soort,sleutel,moment,kort,data,gemaakt FROM persoonlijk WHERE user_id=? AND soort<>'sleutel' ORDER BY deel,soort,moment",
   // Gezin: van de gezinnen waar je in zit. Wat alleen voor ouders is, krijgt alleen een ouder mee, en een kind alleen het eigen zakgeld.
   familyGroceries: "SELECT b.user_id AS gezin,b.naam,b.aantal,b.gang,b.af FROM boodschappen b JOIN groep_leden l ON l.groep_id=b.user_id WHERE l.user_id=?",

@@ -53,6 +53,9 @@ public final class GmailStore {
         db.exec("CREATE INDEX IF NOT EXISTS ops_id ON ops(id)");
         db.exec("CREATE TABLE IF NOT EXISTS outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, msg_id TEXT, at INTEGER, state TEXT, tries INTEGER DEFAULT 0, "
                 + "error TEXT, subject TEXT, rcpt TEXT, reply_to TEXT, next_at INTEGER DEFAULT 0)");
+        // New inbox mail the rules and the away message still have to look at, and who already got an away message.
+        db.exec("CREATE TABLE IF NOT EXISTS arrival (id TEXT PRIMARY KEY)");
+        db.exec("CREATE TABLE IF NOT EXISTS away_log (address TEXT PRIMARY KEY, sent INTEGER)");
         // Sending when the app stopped: maybe Gmail has it. The next run checks before sending again.
         db.exec("UPDATE outbox SET state = 'unknown' WHERE state = 'sending'");
         // An outbox row whose file was never completed (the app stopped while writing) never reached "queued".
@@ -420,7 +423,7 @@ public final class GmailStore {
     }
 
     /** Inline images only (multipart/related with cids) do not count as attachments for the paperclip. */
-    private static boolean hasRealAttachment(List<Mime.Part> parts) {
+    static boolean hasRealAttachment(List<Mime.Part> parts) {
         for (Mime.Part p : parts) {
             if (p.isBodyCandidate()) continue;
             if (p.cid != null && p.type.startsWith("image/") && !"attachment".equals(p.disposition)) continue;
@@ -641,6 +644,28 @@ public final class GmailStore {
 
     public void opFailed(long seq, String error) { exec("UPDATE ops SET tries = tries + 1, error = ? WHERE seq = ?", error, seq); }
 
+    // ───────── New mail for the rules and the away message ─────────
+
+    public void arrived(String id) { exec("INSERT OR IGNORE INTO arrival (id) VALUES (?)", id); }
+
+    public void arrivalDone(String id) { exec("DELETE FROM arrival WHERE id = ?", id); }
+
+    /** Oldest first. */
+    public List<String> arrivals() {
+        List<String> out = new ArrayList<>();
+        for (Object[] r : q("SELECT id FROM arrival ORDER BY rowid")) out.add((String) r[0]);
+        return out;
+    }
+
+    /** Notes that this address gets an away message now; false when it already had one, or today's limit is reached. */
+    public synchronized boolean awayFirst(String address, long now, long week, long day, int perDay) {
+        exec("DELETE FROM away_log WHERE sent <= ?", now - week);
+        if (!q("SELECT 1 FROM away_log WHERE address = ?", address).isEmpty()) return false;
+        if (l(q("SELECT COUNT(*) FROM away_log WHERE sent > ?", now - day).get(0)[0]) >= perDay) return false;
+        exec("INSERT INTO away_log (address, sent) VALUES (?, ?)", address, now);
+        return true;
+    }
+
     // ───────── Outbox ─────────
 
     public File outboxFile(long seq) { return new File(new File(dir, "outbox"), seq + ".eml"); }
@@ -699,7 +724,7 @@ public final class GmailStore {
     /** Everything (account removed from this phone). */
     public synchronized void wipe() {
         tx(() -> {
-            for (String t : new String[]{"kv", "msg", "lbl", "uid", "part", "folder", "ops", "outbox"}) exec("DELETE FROM " + t);
+            for (String t : new String[]{"kv", "msg", "lbl", "uid", "part", "folder", "ops", "outbox", "arrival", "away_log"}) exec("DELETE FROM " + t);
         });
         deleteDir(new File(dir, "m"));
         deleteDir(new File(dir, "outbox"));

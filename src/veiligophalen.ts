@@ -71,12 +71,6 @@ export async function haalOp(adres: string, o: Vraag & { max?: number; /** Boven
     return { status: r.status, type: r.headers.get("content-type") ?? "", tekst: data.toString("utf8"), data, adres: u.href, etag: r.headers.get("etag") ?? "" };
   } catch (e) { throw netFout(e); }
 }
-/** Iets groots of eindeloos (geluid) dat je zelf uitleest. Stop met `stop`; `tijd` geldt alleen tot het antwoord begint. */
-export async function haalStroom(adres: string, o: Vraag & { stop: AbortSignal }): Promise<Ruw> {
-  const begin = new AbortController(), klok = setTimeout(() => begin.abort(new DOMException("te laat", "TimeoutError")), o.tijd ?? 20_000);
-  try { return (await volg(adres, { doorverwijzen: 10, ...o }, AbortSignal.any([o.stop, begin.signal]))).r; }
-  catch (e) { throw netFout(e); } finally { clearTimeout(klok); }
-}
 
 export interface Verzoek { methode?: string; kop?: Record<string, string>; inhoud?: string | Uint8Array; max?: number; tijd?: number }
 export interface Reactie { status: number; type: string; kop: Record<string, string>; data: Buffer }

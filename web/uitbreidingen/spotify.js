@@ -1,6 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { deelScherm, keus, leeg } from "/shared/deelscherm.js";
-import { beeldVak } from "/shared/speler.js";
+import { beeldVak, deelScherm, keus, leeg } from "/shared/deelscherm.js";
 
 export const onderdeel = { maak: createSpotify, stijl: true };
 const DELEN = [["", "Lijsten"], ["bieb", "Bibliotheek"], ["koppeling", "Koppeling"]];
@@ -40,7 +39,7 @@ export function createSpotify(kit) {
     const l = st.alles.bieb.flatMap((b) => [...(b.aantal ? [{ ...b, sub: `s-${b.soort}` }] : []), ...(b.weg ? [{ ...b, sub: `w-${b.soort}`, aantal: b.weg, uit: true }] : [])]), b = ds.bladen(l, ds.past(66, 300));
     return l.length ? `<ul class="file-list">${b.deze.map((x) => `<li><button type="button" class="file-row" data-ga="${x.sub}"><span class="tegel">${icoon(x.uit ? "prullenbak" : SOORT[x.soort][1])}</span><span class="grow"><b>${SOORT[x.soort][0]}</b><small>${x.uit ? `${x.aantal} niet meer in Spotify` : x.aantal}</small></span></button></li>`).join("")}</ul>${b.knoppen}` : leeg("muzieklijst", "Na de eerste backup staat hier wat je in Spotify bewaarde.");
   }
-  const rijen = (l, podcasts) => l.map((x) => `<li><div class="file-row"><span class="grow"><b>${esc(x.n)}</b><small>${esc([x.a, x.al].filter(Boolean).join(" · "))}</small></span></div>${podcasts ? `<button type="button" class="ghost" data-podcast="${esc(x.u)}">Volgen</button>` : ""}</li>`).join("") || '<li class="files-empty">Niets gevonden.</li>';
+  const rijen = (l) => l.map((x) => `<li><div class="file-row"><span class="grow"><b>${esc(x.n)}</b><small>${esc([x.a, x.al].filter(Boolean).join(" · "))}</small></span></div></li>`).join("") || '<li class="files-empty">Niets gevonden.</li>';
   const zoekveld = (totaal, n) => (totaal > n || st.q ? `<input type="search" name="q" placeholder="Zoeken" aria-label="Zoeken" value="${esc(st.q)}">` : "");
   async function lijst(id) {
     const n = ds.past(66, 400), r = (st.lijst = await api(`/api/spotify/lijst/${encodeURIComponent(id)}?aantal=${n}&vanaf=${ds.blad * n}&q=${encodeURIComponent(st.q)}${st.versie ? `&versie=${st.versie}` : ""}`)), b = ds.bladen([], n, r.totaal), v = r.versies;
@@ -50,7 +49,7 @@ export function createSpotify(kit) {
   }
   async function soort(s, weg) {
     const n = ds.past(66, 330), r = await api(`/api/spotify/bieb/${s}?aantal=${n}&vanaf=${ds.blad * n}&q=${encodeURIComponent(st.q)}${weg ? "&weg=true" : ""}`), b = ds.bladen([], n, r.totaal);
-    return `${weg ? `<div class="row-actions sp-acties"><button type="button" class="primary" data-doe="biebterug">${icoon("terugdraai")}Terugzetten in Spotify</button></div>` : ""}${zoekveld(r.totaal, n)}<ul class="file-list">${rijen(r.items, s === "shows" && kit.me().onderdelen?.includes("podcasts"))}</ul>${b.knoppen}`;
+    return `${weg ? `<div class="row-actions sp-acties"><button type="button" class="primary" data-doe="biebterug">${icoon("terugdraai")}Terugzetten in Spotify</button></div>` : ""}${zoekveld(r.totaal, n)}<ul class="file-list">${rijen(r.items)}</ul>${b.knoppen}`;
   }
   async function teken() {
     const mij = ++beurt, { sub } = st, l = /^l([A-Za-z0-9]+)$/.exec(sub), s = /^([sw])-([a-z-]+)$/.exec(sub); let html;
@@ -76,7 +75,6 @@ export function createSpotify(kit) {
     const k = e.target.closest("button"); if (!k) return; const d = k.dataset;
     try {
       if (d.lijst) ga(`l${d.lijst}`); else if (d.ga) ga(d.ga); else if (d.blad) { ds.blad += Number(d.blad); await teken(); }
-      else if (d.podcast) { k.disabled = true; const r = await zet("/podcast", "POST", { uri: d.podcast }); if (r.id) { k.textContent = "Gevolgd"; melding("Je volgt hem nu ook in Podcasts."); } else { k.disabled = false; melding("Deze podcast is niet gevonden. Misschien staat hij alleen in Spotify."); } }
       else if (d.doe) await doe[d.doe]();
     } catch (err) { k.disabled = false; melding(err.message); }
   });

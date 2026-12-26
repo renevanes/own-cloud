@@ -1,1 +1,0 @@
-De radiowekker onthoudt een wijziging nu ook als hij op dat moment net afgaat.

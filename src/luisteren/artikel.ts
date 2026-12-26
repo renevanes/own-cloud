@@ -1,9 +1,8 @@
 /**
- * De tekst van een nieuwspagina, zonder menu's en reclame. Alleen wat de site zonder inloggen aan iedereen laat zien: eerst de tekst die de
+ * De tekst van een webpagina, zonder menu's en reclame. Alleen wat de site zonder inloggen aan iedereen laat zien: eerst de tekst die de
  * site zelf voor zoekmachines aanwijst (articleBody), anders het artikel op de pagina.
  */
-import { kenmerk, webadres } from "./feed.js";
-import { blokken, kap, regel, tekens, type Blok } from "./tekst.js";
+import { blokken, kap, kenmerk, regel, tekens, webadres, type Blok } from "./tekst.js";
 
 const lengte = (b: Blok[]) => b.reduce((n, x) => n + x.t.length, 0);
 function uitGegevens(html: string): Blok[] {
@@ -36,7 +35,5 @@ export function artikelUit(html: string): Blok[] { const a = uitGegevens(html), 
 export function kopVan(html: string, adres: string) {
   const kop = html.slice(0, 400_000), meta = new Map<string, string>();
   for (const m of kop.matchAll(/<meta\b([^<>]{1,3000})>/gi)) { const naam = (kenmerk(m[1], "property") || kenmerk(m[1], "name")).toLowerCase(); if (naam && !meta.has(naam)) meta.set(naam, kenmerk(m[1], "content")); }
-  return { maker: /^https?:/i.test(meta.get("author") ?? "") ? "" : regel(meta.get("author") ?? "", 120), titel: regel(meta.get("og:title") || /<title[^<>]*>([^<]{1,500})/i.exec(kop)?.[1] || ""), tekst: kap(regel(meta.get("og:description") || meta.get("description") || "", 1000), 1000), beeld: webadres(meta.get("og:image") || meta.get("twitter:image") || "", adres), datum: Date.parse(meta.get("article:published_time") ?? "") || 0 };
+  return { maker: /^https?:/i.test(meta.get("author") ?? "") ? "" : regel(meta.get("author") ?? "", 120), titel: regel(meta.get("og:title") || /<title[^<>]*>([^<]{1,500})/i.exec(kop)?.[1] || ""), tekst: kap(regel(meta.get("og:description") || meta.get("description") || "", 1000), 1000), beeld: webadres(meta.get("og:image") || meta.get("twitter:image") || "", adres) };
 }
-/** Een lijst met pagina's (sitemap) van een site zonder feed. */
-export const uitSitemap = (xml: string) => [...xml.matchAll(/<url>([\s\S]{1,5000}?)<\/url>/gi)].slice(0, 20_000).map((m) => ({ link: webadres(tekens(/<loc>\s*([^<]{1,2000}?)\s*<\/loc>/i.exec(m[1])?.[1] ?? "")), datum: Date.parse(/<lastmod>\s*([^<]{4,40}?)\s*<\/lastmod>/i.exec(m[1])?.[1] ?? "") || 0 })).filter((x) => x.link);

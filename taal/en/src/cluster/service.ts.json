@@ -65,5 +65,6 @@
  "geen reserve en geen opslag is bij": "no reserve and no storage is up to date",
  "niet meer de leider": "no longer the leader",
  "{0} wijzigingen stonden alleen nog in de opslag en zijn overgenomen": "{0} changes were only in the storage and have been taken over",
- "Bij het overnemen gaf {0} geen antwoord; de laatste wijzigingen daar zijn niet nagekeken": "{0} did not answer during the takeover; the latest changes there were not checked"
+ "Bij het overnemen gaf {0} geen antwoord; de laatste wijzigingen daar zijn niet nagekeken": "{0} did not answer during the takeover; the latest changes there were not checked",
+ "{0} gaf {1} seconden geen antwoord": "{0} did not answer for {1} seconds"
 }

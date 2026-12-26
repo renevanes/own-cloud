@@ -20,5 +20,6 @@
  "De bijlagen zijn samen groter dan 25 MB; dat neemt Gmail niet aan": "Together the attachments are larger than 25 MB; Gmail does not accept that",
  "Kon het bericht niet bewaren": "Could not save the message",
  "Dit is geen geldig e-mailadres: {0}": "This is not a valid email address: {0}",
- "Dit bericht wordt nu verstuurd": "This message is being sent now"
+ "Dit bericht wordt nu verstuurd": "This message is being sent now",
+ "Je handtekening is te lang": "Your signature is too long"
 }

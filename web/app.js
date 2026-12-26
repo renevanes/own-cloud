@@ -928,6 +928,7 @@ async function loadCluster() {
   const f = $("#policyForm");
   if (document.activeElement?.form !== f) {
     f.elements.autoHeal.checked = !!c.policy.autoHeal;
+    f.elements.terugNaarHoofd.checked = c.policy.terugNaarHoofd !== false;
     for (const k of ["minDataNodes", "witnesses", "autoReplaceAfterMin"]) f.elements[k].value = c.policy[k];
   }
   renderUpdate(c.update);
@@ -1025,7 +1026,7 @@ async function initNodes() {
   $("#policyForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    await api("/api/cluster/policy", { method: "PUT", body: { autoHeal: f.elements.autoHeal.checked, minDataNodes: Number(f.elements.minDataNodes.value), witnesses: Number(f.elements.witnesses.value), autoReplaceAfterMin: Number(f.elements.autoReplaceAfterMin.value) } });
+    await api("/api/cluster/policy", { method: "PUT", body: { autoHeal: f.elements.autoHeal.checked, terugNaarHoofd: f.elements.terugNaarHoofd.checked, minDataNodes: Number(f.elements.minDataNodes.value), witnesses: Number(f.elements.witnesses.value), autoReplaceAfterMin: Number(f.elements.autoReplaceAfterMin.value) } });
     loadCluster();
   };
   await loadCluster();

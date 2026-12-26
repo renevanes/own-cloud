@@ -73,6 +73,9 @@ bewaard en kan geld kosten, tot je **oude-server-weg** kiest of terugwisselt (da
 - Draait je cloud bij Scaleway, dan werken alleen **status**, **herstarten**, de twee wissels, **oude-server-weg**, **tweede-opslag** (een tweede kopie van alles bij Scaleway in Parijs, in plaats van die bij UpCloud; er wordt niets gewist), **reserve** (een tweede server in Parijs die het vanzelf overneemt, en een getuige in Warschau of, met het secret `HCLOUD_TOKEN`, bij Hetzner in Helsinki; staat de getuige nog ergens anders, dan verhuist hij: eerst de nieuwe erbij, dan de oude weg; wisselen doe je daarna in de app), **kopie-upcloud** (ook een kopie van alles bij UpCloud), **reserve-upcloud** (als **reserve**, maar met de tweede server bij UpCloud in Frankfurt; haal eerst een oude server daar weg met **oude-server-weg**), **overname-proef** (zet Amsterdam echt even uit, kijkt of de reserve het vanzelf overneemt, en zet alles weer terug), **opslagsoorten** (kijkt met een klein testbestand of bewaren in een goedkopere soort opslag echt werkt; aan je eigen bestanden verandert niets) en **formaat** (zet je server op het goedkoopste passende formaat; hij is even uit). Bijwerken doet je cloud zelf.
 - **Aannames**: Amsterdam (`nl-ams-1`), het goedkoopste formaat met 2 GB geheugen, een schijf van 25 GB. Je Scaleway-sleutel blijft in
   GitHub en komt niet op de server.
+- **Hapert de hoofdcloud**, dan neemt de reserve het over. Is de hoofdcloud weer stabiel en helemaal bij, dan krijgt hij de leiding vanzelf
+  terug: na 10 minuten, de tweede keer binnen een etmaal na een uur, de derde keer na 6 uur, en daarna niet meer tot het rustig is. Uitzetten
+  kan bij Waar draai ik. De reden staat daar bij de gebeurtenissen. Code: `src/cluster/terug.ts`, test: `test/terug.test.ts`.
 - Code: `src/console/wissel.ts`, test: `test/wisselen.test.ts`.
 
 ## Het adres
