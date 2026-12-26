@@ -1,0 +1,307 @@
+/**
+ * Google Drive bijhouden, naast Google: eenrichting, van Google naar je cloud. Aanmelden gaat via Koppelingen (google.ts).
+ *
+ * Eerst zetten we alles wat er in Drive staat op een rij (alleen namen en datums, gdrive_ding). Daarna bepaalt de keuze (keuze.ts) wat er
+ * meekomt, en halen we dat op. Na die eerste keer vragen we alleen nog wat er veranderde.
+ *
+ * Wat we doen als het aan twee kanten verandert. Er raakt nooit stil iets kwijt:
+ *  - Weggegooid in Google: het blijft hier staan.
+ *  - Weggegooid hier: we halen het niet opnieuw op, tot iemand daarom vraagt (`terughalen`).
+ *  - Gewijzigd in Google: komt ervoor in de plaats; de vorige inhoud blijft bij Oude versies.
+ *  - Aan beide kanten gewijzigd: de versie van Google komt ernaast te staan, met "(Google)" in de naam.
+ *  - Hernoemd of verplaatst in Google: hier ook, behalve als het hier zelf al een andere plek kreeg.
+ *  - Al binnen via Takeout: herkend aan de inhoud, of bij documenten van Google aan de plek en de datum. Dat komt niet dubbel.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { addFile, blocked as bestandenDicht, change, childByName, createFolder, freeName, getFile, pathOf, uploadDir, type FileRow } from "../bestanden/store.js";
+import { isNotLeader } from "../cluster/fence.js";
+import { runtime } from "../cluster/runtime.js";
+import { db } from "../db.js";
+import { bestandErbij } from "../delen/erbij.js";
+import { adem, zwaarRonde } from "../druk.js";
+import { netteNaam } from "../import/bestanden.js";
+import { koppeling, type Koppeling } from "../koppelingen/index.js";
+import { meld } from "../meldingen/index.js";
+import { registreerSoort } from "../meldingen/soorten.js";
+import { getUser } from "../users.js";
+import { registreerVertrek } from "../vertrek/index.js";
+import { spoolUpload, storageFull } from "../work.js";
+import { beginToken, gdriveBron, inhoud, Later, lijst, veranderd, Verlopen, wortel, type DriveDing } from "./google.js";
+import { alsBestand, kiezer, leesKeuze, MAP, type Ding as KeuzeDing } from "./keuze.js";
+
+export const GDRIVE_FEATURE = "gdrive-v1";
+export const STANDAARD_MAP = "Google Drive";
+const MIN = 60_000, UUR = 60 * MIN;
+/** Zo vaak kijken we of er iets veranderde, en zo lang mag één account door voordat een ander aan de beurt is. */
+const ELKE = 10 * MIN, BEURT = 4 * MIN;
+
+registreerVertrek({ id: "gdrive", naam: "Google Drive bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron"] });
+registreerSoort({ id: "cloud.googledrive", onderdeel: "cloud", naam: "Google Drive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
+
+export interface Bron {
+  koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";
+  blad: string | null; token: string | null; pas: number; rekenen: number; gekeken: number | null; compleet: number | null; wacht: number; fout: string | null; gemaakt: number;
+}
+export interface Ding extends KeuzeDing {
+  koppeling_id: string; user_id: number; sha: string | null; versie: string; pas: number; mee: number; reden: string; file_id: number | null;
+  gezet_sha: string | null; gezet_ouder: number | null; gezet_naam: string | null; verplaatst: number; hier: "" | "weg" | "anders"; mis: string | null; keer: number; opnieuw: number;
+}
+
+export const blocked = () => bestandenDicht() ?? (runtime.featureMissing(GDRIVE_FEATURE) ? "Je servers worden nog bijgewerkt. Google Drive bijhouden kan zodra alle dataservers de nieuwste versie draaien." : null);
+export const bron = (id: string) => db.prepare("SELECT * FROM gdrive_bron WHERE koppeling_id = ?").get(id) as Bron | undefined;
+const zetBron = (id: string, v: Partial<Bron>) => { const n = Object.keys(v); db.prepare(`UPDATE gdrive_bron SET ${n.map((x) => `${x} = ?`).join(", ")} WHERE koppeling_id = ?`).run(...Object.values(v), id); };
+const zetDing = (d: Ding, v: Partial<Ding>) => { const n = Object.keys(v); db.prepare(`UPDATE gdrive_ding SET ${n.map((x) => `${x} = ?`).join(", ")} WHERE koppeling_id = ? AND drive_id = ?`).run(...Object.values(v), d.koppeling_id, d.drive_id); Object.assign(d, v); };
+const dingVan = (id: string, drive: string) => db.prepare("SELECT * FROM gdrive_ding WHERE koppeling_id = ? AND drive_id = ?").get(id, drive) as Ding | undefined;
+
+/** Na het aanmelden: alvast kijken wat er is. Ophalen begint pas als iemand het aanzet. */
+gdriveBron.klaar = (userId, id) => {
+  if (blocked()) return;
+  const eerste = !db.prepare("SELECT 1 FROM gdrive_bron WHERE user_id = ? AND koppeling_id <> ?").get(userId, id), adres = (db.prepare("SELECT naam FROM koppelingen WHERE id = ?").pluck().get(id) as string).split(", ")[1];
+  db.prepare("INSERT INTO gdrive_bron (koppeling_id, user_id, mapnaam, gemaakt) VALUES (?,?,?,?) ON CONFLICT(koppeling_id) DO UPDATE SET wacht = 0, fout = NULL, gekeken = NULL")
+    .run(id, userId, eerste || !adres ? STANDAARD_MAP : netteNaam(`${STANDAARD_MAP} ${adres}`), Date.now());
+  gauw();
+};
+/** Niet wachten op de volgende ronde. */
+export function gauw() { setTimeout(() => void gdriveRonde().catch((e) => console.error("google drive:", (e as Error).message)), 50).unref(); }
+
+// ───────── Op een rij zetten ─────────
+
+const datum = (s?: string) => { const t = Date.parse(s ?? ""); return t > 0 ? t : 0; };
+function bewaar(b: Bron, dingen: DriveDing[]) {
+  const zet = db.prepare(`INSERT INTO gdrive_ding (koppeling_id, drive_id, user_id, ouder, naam, soort, is_map, grootte, gewijzigd, sha, versie, dicht, pas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(koppeling_id, drive_id) DO UPDATE SET
+      verplaatst = CASE WHEN file_id IS NOT NULL AND (naam <> excluded.naam OR ouder IS NOT excluded.ouder) THEN 1 ELSE verplaatst END,
+      keer = CASE WHEN versie <> excluded.versie THEN 0 ELSE keer END, opnieuw = CASE WHEN versie <> excluded.versie THEN 0 ELSE opnieuw END, mis = CASE WHEN versie <> excluded.versie THEN NULL ELSE mis END,
+      ouder = excluded.ouder, naam = excluded.naam, soort = excluded.soort, grootte = excluded.grootte, gewijzigd = excluded.gewijzigd, sha = excluded.sha, versie = excluded.versie, dicht = excluded.dicht, pas = excluded.pas, weg = 0`);
+  db.transaction(() => { for (const d of dingen) zet.run(b.koppeling_id, d.id, b.user_id, d.parents?.[0] ?? null, d.name, d.mimeType, d.mimeType === MAP ? 1 : 0, Number(d.size) || 0, datum(d.modifiedTime), d.sha256Checksum?.toLowerCase() ?? null, d.sha256Checksum?.toLowerCase() ?? d.modifiedTime ?? "", d.capabilities?.canDownload === false ? 1 : 0, b.pas); })();
+}
+
+async function leesLijst(b: Bron, k: Koppeling, tot: number): Promise<boolean> {
+  // Eerst onthouden waar we nu zijn: wat er tijdens het lezen verandert, komt daarna alsnog langs.
+  if (!b.token || !b.wortel) { const v = { token: await beginToken(k), wortel: await wortel(k) }; zetBron(b.koppeling_id, v); Object.assign(b, v); }
+  for (;;) {
+    let r; try { r = await lijst(k, b.blad); } catch (e) {
+      if (!(e instanceof Verlopen)) throw e;
+      const v = { blad: null, token: null, pas: b.pas + 1 }; zetBron(b.koppeling_id, v); Object.assign(b, v); return false;
+    }
+    if (!bron(b.koppeling_id)) return false; // intussen ontkoppeld
+    bewaar(b, r.dingen);
+    if (!r.blad) {
+      // Wat we in deze hele lijst niet meer zagen, is in Google weg.
+      db.prepare("UPDATE gdrive_ding SET weg = 1 WHERE koppeling_id = ? AND pas < ?").run(b.koppeling_id, b.pas);
+      const v = { fase: "bij", blad: null, rekenen: 1, gekeken: Date.now() } as const; zetBron(b.koppeling_id, v); Object.assign(b, v); return true;
+    }
+    zetBron(b.koppeling_id, { blad: r.blad }); b.blad = r.blad;
+    await adem(); if (Date.now() > tot) return false;
+  }
+}
+
+/** Een map die nieuw is of terugkomt uit de prullenbak: Google meldt niet altijd apart wat erin zit. */
+async function leesMap(b: Bron, k: Koppeling, id: string) {
+  const mappen = [id], gezien = new Set(mappen);
+  for (let m = mappen.pop(); m; m = mappen.pop()) {
+    let blad: string | null = null;
+    do {
+      const r: Awaited<ReturnType<typeof lijst>> = await lijst(k, blad, { in: m }); blad = r.blad; bewaar(b, r.dingen);
+      for (const d of r.dingen) if (d.mimeType === MAP && !gezien.has(d.id)) { gezien.add(d.id); mappen.push(d.id); }
+      await adem();
+    } while (blad);
+  }
+}
+async function leesVeranderd(b: Bron, k: Koppeling) {
+  for (;;) {
+    const r = await veranderd(k, b.token!), nieuweMappen: string[] = [], weg: string[] = [], er: DriveDing[] = [];
+    if (!bron(b.koppeling_id)) return;
+    for (const v of r.lijst) {
+      if (!v.fileId) continue;
+      if (v.removed || !v.file || v.file.trashed) { weg.push(v.fileId); continue; }
+      if (v.file.mimeType === MAP) { const was = dingVan(b.koppeling_id, v.fileId); if (!was || was.weg) nieuweMappen.push(v.fileId); }
+      er.push(v.file);
+    }
+    for (const m of nieuweMappen) await leesMap(b, k, m);
+    bewaar(b, er);
+    const zetWeg = db.prepare("UPDATE gdrive_ding SET weg = 1 WHERE koppeling_id = ? AND drive_id = ?");
+    const token = r.verder ?? r.volgende ?? b.token!;
+    db.transaction(() => { for (const id of weg) zetWeg.run(b.koppeling_id, id); zetBron(b.koppeling_id, { token, ...(r.lijst.length ? { rekenen: 1 } : {}) }); })();
+    b.token = token; if (r.lijst.length) b.rekenen = 1;
+    if (!r.verder) break;
+    await adem();
+  }
+  zetBron(b.koppeling_id, { gekeken: Date.now() });
+}
+
+/** Bepaalt opnieuw wat er meekomt. Alleen wat verandert wordt geschreven. */
+export async function reken(id: string) {
+  const b = bron(id); if (!b?.wortel) return;
+  zetBron(id, { rekenen: 0 }); // eerst: verandert de keuze intussen weer, dan komt er nog een ronde
+  const alle = new Map((db.prepare("SELECT drive_id, ouder, naam, soort, is_map, grootte, gewijzigd, dicht, weg, gezet, mee, reden FROM gdrive_ding WHERE koppeling_id = ?").all(id) as Ding[]).map((d) => [d.drive_id, d]));
+  const kies = kiezer(leesKeuze(b.keuze), b.wortel, (x) => alle.get(x)), zet = db.prepare("UPDATE gdrive_ding SET mee = ?, reden = ? WHERE koppeling_id = ? AND drive_id = ?");
+  const anders: Ding[] = []; let n = 0;
+  for (const d of alle.values()) { const reden = kies(d), mee = reden ? 0 : 1; if (d.reden !== reden || d.mee !== mee) anders.push({ ...d, reden, mee }); if (++n % 5000 === 0) await adem(); }
+  for (let i = 0; i < anders.length; i += 2000) { db.transaction(() => { for (const d of anders.slice(i, i + 2000)) zet.run(d.mee, d.reden, id, d.drive_id); })(); await adem(); }
+}
+
+// ───────── Neerzetten ─────────
+
+class HierWeg extends Error {}
+class DoelWeg extends Error { constructor() { super("De map waar alles in komt is weggegooid. Haal hem terug uit de prullenbak, of kies een nieuwe map."); } }
+const leeft = (id: number | null) => { const f = id === null ? undefined : getFile(id); return f && !f.deleted_at ? f : undefined; };
+const bezet = (id: number) => !!db.prepare("SELECT 1 FROM gdrive_ding WHERE file_id = ?").get(id);
+/** Takeout maakt van sommige tekens in een naam een streepje. */
+const namen = (naam: string) => [...new Set([netteNaam(naam), netteNaam(naam.replace(/[<>:"/\\|?*&%'#~]/g, "_"))])];
+const naamVan = (d: Ding) => { const ext = alsBestand(d.soort)?.[1] ?? ""; return d.naam.toLowerCase().endsWith(ext) ? d.naam : d.naam + ext; };
+
+/** De map hier die bij een map in Drive hoort. Bestaat hij nog niet, dan maken we hem. */
+function mapVoor(b: Bron, id: string | null, diep = 0): number {
+  if (id === b.wortel) { if (!leeft(b.map_id)?.is_folder) throw new DoelWeg(); return b.map_id!; }
+  const d = id && diep < 100 ? dingVan(b.koppeling_id, id) : undefined; if (!d) throw new Error("De map van dit bestand is niet gevonden");
+  if (d.file_id !== null) { if (!leeft(d.file_id)) throw new HierWeg(); return d.file_id; }
+  const ouder = mapVoor(b, d.ouder, diep + 1), er = namen(d.naam).map((n) => childByName(b.user_id, ouder, n)).find((f) => f?.is_folder && !bezet(f.id));
+  const f = er ?? createFolder(b.user_id, ouder, freeName(b.user_id, ouder, netteNaam(d.naam), true));
+  zetDing(d, { file_id: f.id, gezet_ouder: f.parent_id, gezet_naam: f.name, verplaatst: 0 });
+  return f.id;
+}
+
+/** In Google hernoemd of verplaatst. Staat het hier nog waar wij het zetten, dan gaat het mee. */
+function verplaats(b: Bron, d: Ding) {
+  const f = leeft(d.file_id);
+  if (f && f.parent_id === d.gezet_ouder && f.name === d.gezet_naam) {
+    const ouder = mapVoor(b, d.ouder), naam = netteNaam(naamVan(d)), kaal = d.gezet_naam?.includes(" (Google)") ? naastNaam(naam) : naam;
+    const na = f.parent_id === ouder && f.name === kaal ? f : change(f, { parent: ouder, name: freeName(b.user_id, ouder, kaal, !!f.is_folder, f.id) });
+    zetDing(d, { gezet_ouder: na.parent_id, gezet_naam: na.name });
+  }
+  zetDing(d, { verplaatst: 0 });
+}
+const naastNaam = (naam: string) => { const ext = path.extname(naam), begin = naam.slice(0, naam.length - ext.length); return begin.endsWith(" (Google)") ? naam : `${begin} (Google)${ext}`; };
+const klaar = (d: Ding, f: FileRow, hier: Ding["hier"] = d.hier, sha = f.sha256) => zetDing(d, { file_id: f.id, gezet: d.versie, gezet_sha: sha, gezet_ouder: f.parent_id, gezet_naam: f.name, verplaatst: 0, hier, mis: null, keer: 0, opnieuw: 0 });
+
+/** Staat dit er al, bijvoorbeeld via Takeout? Dan hoeven we het niet nog eens op te halen. */
+function herken(b: Bron, d: Ding, ouder: number): boolean {
+  if (d.sha) {
+    const gelijk = (db.prepare("SELECT * FROM files WHERE user_id = ? AND sha256 = ? AND is_folder = 0 AND deleted_at IS NULL").all(b.user_id, d.sha) as FileRow[]).filter((f) => !bezet(f.id)), heet = new Set(namen(d.naam));
+    const f = gelijk.find((x) => x.parent_id === ouder && heet.has(x.name)) ?? gelijk.find((x) => x.parent_id === ouder) ?? gelijk.find((x) => heet.has(x.name) && pathOf(db, x.parent_id).some((m) => m.id === b.map_id));
+    if (f) { klaar(d, f, ""); return true; }
+  }
+  const er = zelfdePlek(b, d, ouder); if (!er) return false;
+  // Via Takeout gekomen nadat het in Google voor het laatst veranderde, en daarna hier bewerkt: die van hier is de nieuwste.
+  if (er.updated > er.created && er.created >= d.gewijzigd) { klaar(d, er, "anders", ""); return true; }
+  // Van een document van Google zelf is de inhoud bij elke export net anders. Dan kijken we naar de datum (die is in een zip op twee seconden nauwkeurig).
+  if (!d.sha && er.updated >= d.gewijzigd - 2000) { klaar(d, er, ""); return true; }
+  return false;
+}
+const zelfdePlek = (b: Bron, d: Ding, ouder: number) => namen(naamVan(d)).map((n) => childByName(b.user_id, ouder, n)).find((f): f is FileRow => !!f && !f.is_folder && !bezet(f.id));
+
+/** Eén bestand bijwerken. Zonder `gezet_sha` was het hier al bewerkt; dan komt een nieuwe versie van Google er altijd naast. */
+async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
+  if (d.file_id !== null && !leeft(d.file_id)) throw new HierWeg();
+  if (d.verplaatst) verplaats(b, d);
+  if (d.gezet === d.versie) return;
+  const ouder = d.file_id === null ? mapVoor(b, d.ouder) : null;
+  if (ouder !== null && herken(b, d, ouder)) return;
+  try {
+    const { size, sha256, release } = await spoolUpload(await inhoud(k, d), tmp, b.user_id, { rij: "gdrive" });
+    try {
+      if (d.sha && d.sha !== sha256) throw new Error("Het bestand kwam niet heel aan");
+      if (!bron(b.koppeling_id)) return; // intussen ontkoppeld
+      const er = d.file_id !== null ? leeft(d.file_id) : zelfdePlek(b, d, ouder!); if (d.file_id !== null && !er) throw new HierWeg();
+      const doel = { owner: b.user_id, size, sha256, updated: d.gewijzigd || undefined };
+      if (er && er.sha256 === sha256) return klaar(d, er);
+      // Niet meer wat wij neerzetten, of iets wat hier al stond en nieuwer is: dat blijft staan en die van Google komt ernaast.
+      const hierAnders = er && (d.file_id !== null ? er.sha256 !== d.gezet_sha : er.updated > er.created || er.updated >= d.gewijzigd);
+      if (er && !hierAnders) {
+        const r = addFile(tmp, { ...doel, parent: er.parent_id, name: er.name }, true);
+        // Zo weet ook een import van Takeout dat er hier niets aan gewijzigd is.
+        db.prepare("UPDATE files SET created = ? WHERE id = ?").run(Math.max(Date.now(), r.file.updated), r.file.id);
+        return klaar(d, r.file);
+      }
+      const plek = er ? er.parent_id : ouder, naam = er ? naastNaam(er.name) : netteNaam(naamVan(d)), r = addFile(tmp, { ...doel, parent: plek, name: freeName(b.user_id, plek, naam) });
+      bestandErbij(r.file.id, b.user_id); klaar(d, r.file, er ? "anders" : "");
+    } finally { release(); }
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+/** Hier weggegooid: gezien bij het bijwerken, of het bestand is er gewoon niet meer. */
+export const HIER_WEG = "(hier = 'weg' OR (file_id IS NOT NULL AND file_id NOT IN (SELECT id FROM files WHERE deleted_at IS NULL)))";
+const TE_DOEN = "koppeling_id = ? AND mee = 1 AND is_map = 0 AND hier <> 'weg' AND (gezet IS NULL OR gezet <> versie OR verplaatst = 1)";
+export const teDoen = (id: string, nu = Date.now()) => !!db.prepare(`SELECT 1 FROM gdrive_ding WHERE ${TE_DOEN} AND opnieuw <= ? LIMIT 1`).get(id, nu);
+
+async function haalOp(b: Bron, k: Koppeling, tot: number) {
+  const dir = uploadDir(), nu = Date.now();
+  try {
+    for (const m of db.prepare("SELECT * FROM gdrive_ding WHERE koppeling_id = ? AND is_map = 1 AND verplaatst = 1 AND mee = 1").all(b.koppeling_id) as Ding[]) {
+      try { verplaats(b, m); } catch (e) { if (isNotLeader(e) || e instanceof DoelWeg) throw e; zetDing(m, { verplaatst: 0 }); }
+    }
+    for (;;) {
+      const lijst = db.prepare(`SELECT * FROM gdrive_ding WHERE ${TE_DOEN} AND opnieuw <= ? ORDER BY gewijzigd DESC LIMIT 100`).all(b.koppeling_id, nu) as Ding[];
+      if (!lijst.length) return;
+      for (const d of lijst) {
+        await adem();
+        const nuBron = bron(b.koppeling_id); if (!nuBron?.aan || nuBron.rekenen || Date.now() > tot || !runtime.isLeader()) return;
+        try { await haal(b, k, d, path.join(dir, "bestand")); } catch (e) {
+          if (isNotLeader(e) || e instanceof DoelWeg || e instanceof Later || storageFull(e) || [401, 503].includes((e as { statusCode?: number }).statusCode ?? 0)) throw e;
+          if (e instanceof HierWeg) { zetDing(d, { hier: "weg" }); continue; }
+          // Dit ligt aan dit ene bestand: steeds langer wachten en intussen door met de rest.
+          const zin = (e as { statusCode?: number }).statusCode ? (e as Error).message : "Het ophalen brak af. We proberen het vanzelf opnieuw.";
+          if (!(e as { statusCode?: number }).statusCode) console.error("google drive:", (e as { code?: string }).code ?? (e as Error).name);
+          zetDing(d, { mis: zin, keer: d.keer + 1, opnieuw: Date.now() + Math.min(24 * UUR, ELKE * 2 ** d.keer) });
+        }
+      }
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+// ───────── De ronde ─────────
+
+const importLoopt = (user: number) => !!db.prepare("SELECT 1 FROM import_jobs WHERE user_id = ? AND status IN ('queued','running')").get(user);
+/** Aan de beurt: er is nog iets te lezen of te halen, of het is tijd om te kijken. */
+const aanDeBeurt = (b: Bron, nu: number) => b.wacht <= nu && (b.fase === "lijst" || !!b.rekenen || (!!b.aan && (nu - (b.gekeken ?? 0) >= ELKE || teDoen(b.koppeling_id, nu))));
+
+async function eenBron(b: Bron) {
+  const tot = Date.now() + BEURT, id = b.koppeling_id;
+  try {
+    const k = koppeling(b.user_id, id);
+    if (b.fase === "lijst" && !await leesLijst(b, k, tot)) return;
+    if (b.aan && Date.now() - (b.gekeken ?? 0) >= ELKE) {
+      await leesVeranderd(b, k);
+      // Hier teruggehaald uit de prullenbak: dan houden we het weer bij.
+      db.prepare(`UPDATE gdrive_ding SET hier = '' WHERE koppeling_id = ? AND hier = 'weg' AND (file_id IN (SELECT id FROM files WHERE deleted_at IS NULL)
+        OR (file_id IS NULL AND ouder IN (SELECT m.drive_id FROM gdrive_ding m JOIN files f ON f.id = m.file_id WHERE m.koppeling_id = ? AND f.deleted_at IS NULL)))`).run(id, id);
+    }
+    if (bron(id)?.rekenen) await reken(id);
+    if (b.aan && !importLoopt(b.user_id)) {
+      await haalOp(b, k, tot);
+      if (!b.compleet && !bron(id)?.rekenen && !teDoen(id)) {
+        zetBron(id, { compleet: Date.now() });
+        const n = db.prepare("SELECT COUNT(*) FROM gdrive_ding WHERE koppeling_id = ? AND is_map = 0 AND gezet IS NOT NULL").pluck().get(id) as number;
+        if (n) meld(b.user_id, "cloud.googledrive", { titel: "Je Google Drive is binnen", tekst: "Wat je koos staat nu in Bestanden. Nieuwe en gewijzigde bestanden komen er vanzelf bij.", link: "instellingen/googledrive", sleutel: `gdrive:${id}:compleet` });
+      }
+    }
+    if (b.fout) zetBron(id, { fout: null });
+  } catch (e) {
+    if (isNotLeader(e) || !bron(id)) return;
+    if (e instanceof Verlopen) return zetBron(id, { fase: "lijst", blad: null, token: null, pas: b.pas + 1 });
+    const status = (e as { statusCode?: number }).statusCode;
+    if (status === 401) return zetBron(id, { wacht: Date.now() + ELKE }); // dit staat bij de koppeling zelf, met een melding
+    const vol = storageFull(e), stop = vol || e instanceof DoelWeg;
+    if (!status && !stop) console.error("google drive:", (e as { code?: string }).code ?? (e as Error).name);
+    const zin = vol ? "Je opslag is vol. Maak ruimte of kies minder mappen. Daarna gaat het vanzelf verder." : status || stop ? (e as Error).message : "Er ging iets mis. We proberen het vanzelf opnieuw.";
+    zetBron(id, { fout: zin, wacht: Date.now() + (e instanceof Later ? e.seconden * 1000 : stop ? UUR : ELKE) });
+    if (stop && b.fout !== zin) meld(b.user_id, "cloud.googledrive", { titel: "Google Drive bijhouden staat stil", tekst: zin, link: "instellingen/googledrive", sleutel: `gdrive:${id}:${Date.now()}` });
+  }
+}
+
+let loopt = false, nogEens = false;
+/** Eén ronde tegelijk. Vraagt iemand er intussen om (een andere keuze, "Nu kijken"), dan komt er meteen nog een achteraan. */
+export async function gdriveRonde(): Promise<void> {
+  if (loopt) { nogEens = true; return; }
+  loopt = true;
+  try { do { nogEens = false; await ronde(); } while (nogEens); } finally { loopt = false; }
+}
+async function ronde() {
+  if (!runtime.isLeader() || blocked()) return;
+  // De koppeling is weggehaald: wat al binnen is blijft staan, de rest hebben we niet meer nodig.
+  for (const t of ["gdrive_ding", "gdrive_bron"]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
+  const kan = () => (db.prepare("SELECT b.* FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)").all() as Bron[]).filter((b) => getUser(b.user_id)?.status === "active" && aanDeBeurt(b, Date.now()));
+  if (kan().length) await zwaarRonde("gdrive", async () => { for (const b of kan()) { await eenBron(bron(b.koppeling_id) ?? b); await adem(); } });
+}

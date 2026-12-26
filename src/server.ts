@@ -68,6 +68,7 @@ import { bijlageRoutes } from "./mail/bijlagen.js";
 import { deellinkRoutes } from "./deellinks.js";
 import { koppelingRoutes } from "./koppelingen/routes.js";
 import { houdAangemeld, terugRoute } from "./koppelingen/aanmelden.js";
+import { gdriveRoutes, startGdrive } from "./gdrive/routes.js";
 import { apiRoutes } from "./platform/api.js";
 import { appRoutes } from "./apps/routes.js";
 import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
@@ -312,7 +313,7 @@ export async function buildApp() {
   for (const g of [mailgedrag, agendagedrag]) await app.register(async (s) => g.routes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
-  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => gdriveRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s)); await app.register(automatischRoutes);
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));
@@ -371,6 +372,7 @@ export async function buildApp() {
   volgTimer.unref(); app.addHook("onClose", async () => { clearInterval(volgTimer); });
   meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
   const stopDruk = startDruk(); app.addHook("onClose", async () => stopDruk());
+  const stopGdrive = startGdrive(); app.addHook("onClose", async () => stopGdrive());
   const stopInpakken = startInpakken(); app.addHook("onClose", async () => stopInpakken());
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });

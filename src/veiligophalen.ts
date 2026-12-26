@@ -1,5 +1,6 @@
 import dns from "node:dns";
 import net from "node:net";
+import { Readable } from "node:stream";
 import { Agent, fetch as undiciFetch } from "undici";
 import { privateIp } from "./net.js";
 
@@ -84,4 +85,13 @@ export async function stuur(adres: string, o: Verzoek = {}): Promise<Reactie> {
     const r = await undiciFetch(u, { method: o.methode ?? "GET", body: o.inhoud, redirect: "manual", signal: AbortSignal.timeout(o.tijd ?? 20_000), dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...o.kop } });
     return { status: r.status, type: r.headers.get("content-type") ?? "", kop: Object.fromEntries(r.headers), data: await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, max) };
   } catch (e) { throw netFout(e); }
+}
+
+/** Zoals `stuur`, maar de inhoud komt als stroom: voor grote bestanden die niet in het geheugen passen. `tijd` geldt tot het antwoord begint. */
+export async function stuurStroom(adres: string, o: Pick<Verzoek, "kop" | "tijd"> = {}): Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> {
+  const u = veiligAdres(adres), stop = new AbortController(), klok = setTimeout(() => stop.abort(new DOMException("Te laat", "TimeoutError")), o.tijd ?? 30_000);
+  try {
+    const r = await undiciFetch(u, { redirect: "manual", signal: stop.signal, dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...o.kop } });
+    return { status: r.status, kop: Object.fromEntries(r.headers), inhoud: r.body ? Readable.fromWeb(r.body as never) : Readable.from([]) };
+  } catch (e) { throw netFout(e); } finally { clearTimeout(klok); }
 }

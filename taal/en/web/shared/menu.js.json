@@ -86,7 +86,6 @@
   "Uitbreidingen": "Extensions",
   "Extra onderdelen aan- of uitzetten": "Turn extra parts on or off",
   "Koppelingen": "Connections",
-  "Boekhouden, betalen en videobellen": "Bookkeeping, payments and video calls",
   "Koppelen en uitbreiden": "Connect and extend",
   "Andere diensten en programma's": "Other services and programs",
   "Laat een ander programma bij je gegevens": "Let another program use your data",
@@ -143,5 +142,8 @@
   "Hoe Mail werkt": "How Mail works",
   "Openen, vegen, beantwoorden en versturen": "Opening, swiping, replying and sending",
   "Hoe Agenda werkt": "How Calendar works",
-  "Duur, herinnering en wat je ziet": "Duration, reminder and what you see"
+  "Duur, herinnering en wat je ziet": "Duration, reminder and what you see",
+  "Boekhouden, betalen, videobellen en Google Drive": "Accounting, payments, video calls and Google Drive",
+  "Google Drive bijhouden": "Keep up with Google Drive",
+  "Nieuwe bestanden komen vanzelf hierheen": "New files come here by themselves"
 }
