@@ -24,6 +24,9 @@ const even = (ms: number) => new Promise((r) => setTimeout(r, ms)), sec = (ms: n
 const h = await startFirstNode(base, { autoReplaceAfterMin: 60, minDataNodes: 2, witnesses: 1 });
 const dirA = path.join(h.first.dir, "data");
 
+/** De eigen certificaatmakers van de twee Caddy's, zodat de bezoeker het certificaat echt nakijkt. */
+let ca: string[] = [];
+
 /** Een bezoeker die vier keer per seconde zijn inbox opvraagt aan de deur van één server. */
 class Bezoeker {
   sinds: number | null = null; langst = 0; weg = 0; fouten = new Map<string, number>(); goed = 0; stop = false; traagst = 0;
@@ -31,7 +34,7 @@ class Bezoeker {
   constructor(readonly naam: string, readonly poort: number, token: string) { this.klaar = this.loop(token); }
   private een(token: string) {
     return new Promise<string>((res) => {
-      const r = https.request({ host: "127.0.0.1", port: this.poort, servername: "cloud.test.nl", path: "/api/mail/messages?folder=inbox", rejectUnauthorized: false, agent: false, timeout: 15_000,
+      const r = https.request({ host: "127.0.0.1", port: this.poort, servername: "cloud.test.nl", path: "/api/mail/messages?folder=inbox", ca, agent: false, timeout: 15_000,
         headers: { host: "cloud.test.nl", authorization: `Bearer ${token}` } }, (a) => { a.resume(); a.on("end", () => res(String(a.statusCode))); a.on("error", (e) => res((e as any).code ?? e.message)); });
       r.on("timeout", () => r.destroy(new Error("geen antwoord"))); r.on("error", (e) => res((e as any).code ?? e.message)); r.end();
     });
@@ -70,6 +73,10 @@ try {
     caddys.push(spawn(CADDY, ["run", "--config", path.join(map, "Caddyfile"), "--adapter", "caddyfile"], { stdio: ["ignore", log, log], env: { ...process.env, XDG_DATA_HOME: map, XDG_CONFIG_HOME: map, HOME: map } }));
   }
 
+  const wortels = ["a", "b"].map((x) => path.join(base, `caddy-${x}`, "caddy/pki/authorities/local/root.crt"));
+  await waitFor("certificaten", () => wortels.every((f) => fs.existsSync(f) && fs.statSync(f).size > 0), 30_000, 200);
+  ca = wortels.map((f) => fs.readFileSync(f, "utf8"));
+
   let laatste = 0;
   const inlezen = async (naam: string, aantal: number) => {
     const f = path.join(base, naam); await schrijfMbox(f, aantal); const size = fs.statSync(f).size, fd = fs.openSync(f, "r");
@@ -94,7 +101,7 @@ try {
     console.log(`${wat}\n${bez.map((x) => x.uitkomst()).join("\n")}`);
   };
   await meet("Gewoon aan het werk", () => even(5000));
-  await inlezen("tweede.mbox", mails * 3); // zo loopt hij nog als de server omvalt
+  await inlezen("tweede.mbox", mails * 8); // zo loopt hij nog als de server omvalt
   await waitFor("import loopt", () => { const s = stand(); return s.status === "running" && JSON.parse(s.progress).mail.done > 200; }, 60_000, 200);
   await meet("Tijdens een import", () => even(8000));
 
@@ -102,6 +109,7 @@ try {
     const kind = Number(execFileSync("pgrep", ["-P", String(h.first.pid)]).toString().trim().split("\n")[0]);
     fs.writeFileSync(path.join(dirA, "restore-pending"), JSON.stringify({ reason: "proef", ts: Date.now() }));
     // Zoals een proces dat door zijn geheugen heen is. De herstart houden we even tegen: in het echt duurde het terughalen lang.
+    const bij = stand(); console.log(`\n  Import op dat moment: ${bij.status}, ${JSON.parse(bij.progress).mail.done} van ${mails * 8} berichten`);
     t = Date.now(); process.kill(h.first.pid!, "SIGSTOP"); process.kill(kind, "SIGABRT");
     setTimeout(() => process.kill(h.first.pid!, "SIGCONT"), WEG_MS);
     let over = 0, terug = 0;
@@ -114,7 +122,7 @@ try {
     console.log(`\n  De reserve leidt na ${sec(over)}; de hoofdserver doet na ${sec(terug)} weer mee`);
     await even(3000);
   });
-  const rem = readDb(dirB, (d) => ({ import: d.prepare("SELECT status FROM import_jobs ORDER BY created DESC LIMIT 1").pluck().get(), rem: d.prepare("SELECT value FROM settings WHERE key = 'druk_rem'").pluck().get(), bericht: d.prepare("SELECT titel || ': ' || tekst FROM meldingen WHERE soort IN ('cloud.zwaar','cloud.server') ORDER BY id DESC").pluck().all() }));
+  const rem = readDb(dirB, (d) => ({ import: d.prepare("SELECT status || ' ' || progress FROM import_jobs ORDER BY created DESC LIMIT 1").pluck().get(), rem: d.prepare("SELECT value FROM settings WHERE key = 'druk_rem'").pluck().get(), bericht: d.prepare("SELECT titel || ': ' || tekst FROM meldingen WHERE soort IN ('cloud.zwaar','cloud.server') ORDER BY id DESC").pluck().all() }));
   console.log("Daarna op de nieuwe hoofdserver:", JSON.stringify(rem));
 } catch (e) { console.error("NIET GOED:", (e as Error).message); process.exitCode = 1; for (const s of Object.values(servers(base))) console.error(fs.readFileSync(path.join(s.dir, "node.log"), "utf8").split("\n").slice(-15).join("\n")); }
 finally {

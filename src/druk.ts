@@ -200,10 +200,12 @@ export function drukRonde(nu = Date.now()) {
   if (verdacht.length && nu - gestart > 10 * MIN) verdacht = [];
   if (leidt && verdacht.length) { onverwachtGestopt(verdacht, nu); verdacht = []; }
   leidde = leidt;
-  if (!leidt || !runtime.enabled || nu - gedeeldOp < 15 * SEC) return;
-  // Voor de andere server; alleen wat echt lang duurt, zodat dit niet steeds geschreven wordt.
-  const daar = JSON.stringify(lang(10 * SEC));
-  if (daar !== (gedeeld || (getSetting(BEZIG) ?? "[]"))) setSetting(BEZIG, daar);
+  if (!leidt || !runtime.enabled) return;
+  // Voor de andere server; alleen wat echt lang duurt. Iets erbij schrijven we meteen: valt deze server zo om, dan moet de ander dat weten.
+  // Iets eraf mag wachten, zodat dit niet steeds geschreven wordt.
+  const nuBezig = lang(5 * SEC), daar = JSON.stringify(nuBezig), stond = gedeeld || (getSetting(BEZIG) ?? "[]");
+  if (daar === stond || (nu - gedeeldOp < 15 * SEC && nuBezig.every((t) => lees<string[]>(stond, []).includes(t)))) return;
+  setSetting(BEZIG, daar);
   gedeeld = daar; gedeeldOp = nu;
 }
 
