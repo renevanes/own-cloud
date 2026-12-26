@@ -631,9 +631,10 @@ public final class Overstap {
             Admin.Status s = Admin.clusterStatus(c, Console.knownUrls(c));
             if (s.leaderUrl != null && !Json.truthy(Json.path(s.live, "sleeping")) && !asked) {
                 Map<String, Object> r = Admin.sendJob(c, s.leaderUrl, "sleep", null);
-                if (!Json.truthy(r.get("ok"))) throw new IOException(Json.str(r, "error") != null ? Json.str(r, "error") : "Slapen lukte niet");
-                asked = true;
-                log(o, "Je cloud gaat slapen");
+                asked = Json.truthy(r.get("ok"));
+                // Net een andere server die het overneemt: zo nog eens vragen.
+                if (!asked && !"geen leider".equals(Json.str(r, "error"))) throw new IOException(Json.str(r, "error") != null ? Json.str(r, "error") : "Slapen lukte niet");
+                if (asked) log(o, "Je cloud gaat slapen");
             }
             if (s.leaderUrl == null && s.manifest != null && "asleep".equals(s.manifest.get("state")) && Admin.probeCluster(c, s.manifest).isEmpty()) {
                 o.put("term", s.manifest.get("term"));

@@ -18,6 +18,7 @@ import { db } from "../db.js";
 import { alleOnderdelen, onderdeelAan, registreerGrens, voorAnderen } from "../gebruik/index.js";
 import { groepenVan, ledenVan } from "../groepen/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
+import { eenmaal } from "../momentopname.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fsyncFile } from "../work.js";
@@ -46,7 +47,7 @@ export function regelsVan(id: number): Regels | null {
   return r && oudersVan(id).length ? r : null;
 }
 /** Onderdelen die een ouder uitzette. Gezin zelf blijft altijd: daar staan de afspraken. */
-const uitVoor = (id: number) => db.prepare("SELECT deel FROM kind_onderdelen WHERE user_id=?").pluck().all(id) as string[];
+const uitVoor = (id: number) => eenmaal(`kinddelen:${id}`, () => db.prepare("SELECT deel FROM kind_onderdelen WHERE user_id=?").pluck().all(id) as string[]);
 registreerGrens((deel, id) => deel !== "thuis" && uitVoor(id).includes(deel) && regelsVan(id) !== null);
 const delenVoor = (id: number) => { const uit = uitVoor(id); return alleOnderdelen().filter((o) => o.id !== "thuis" && onderdeelAan(o.id) && voorAnderen(o)).map((o) => ({ id: o.id, naam: o.naam, mag: !uit.includes(o.id) })); };
 /** Is het nu stil voor dit kind? Komt bovenop de stille uren die het zelf koos. */
