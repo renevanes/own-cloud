@@ -22,11 +22,14 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   }
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
-    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1");
+    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking");
     return [
       `nu ${tijd(nu)}, stand ${s?.lastSeq}, ronde ${s?.term}`,
       ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `${n.place} ${n.id}: ${n.status}${n.isLeader ? ", leidt" : ""}, versie ${s.update?.nodes?.[n.id]?.version ?? "?"}, contact ${n.lastContact ? `${Math.round((nu - n.lastContact) / 1000)} s geleden` : "nog niet"}, achter ${n.lag ?? "?"}`),
       ...(s?.stores ?? []).map((x: any) => `opslag ${x.name}: ${x.uploadedSeq == null ? "?" : s.lastSeq - x.uploadedSeq} achter`),
+      // Percentages van de server die toen leidde; schijven zijn niet overal even groot.
+      `belasting nu: ${JSON.stringify(b?.nu ?? null)}`,
+      ...(b?.dagen ?? []).slice(-7).map((d: any) => `dag ${d.dag}: schijf ${d.schijf ?? "?"}%, geheugen ${d.memMax}% op de piek, processor ${d.cpuMax}% op de piek`),
       ...(h?.checks ?? []).filter((c: any) => c.status === "fail" || c.status === "warn").map((c: any) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`),
       ...(s?.jobs ?? []).slice(0, 8).map((j: any) => `taak ${tijd(j.created)}-${tijd(j.updated)} ${j.type} ${j.status}${j.error ? ` ${j.error}` : ""}`),
       ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}`),
