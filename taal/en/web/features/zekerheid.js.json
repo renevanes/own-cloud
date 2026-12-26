@@ -32,7 +32,6 @@
  "Alle back-ups gaan open met dezelfde sleutel. Bewaar hem op papier, op twee plekken.": "All backups open with the same key. Keep it on paper, in two places.",
  "Hetzelfde programma": "The same software",
  "Een fout in Eigen Cloud kan overal tegelijk optreden. Daarvoor zijn er de back-ups van eerder.": "A bug in Eigen Cloud can occur everywhere at once. The earlier backups are there for that.",
- "Kaart van Europa met de plekken van je cloud": "Map of Europe with the places of your cloud",
  "{0} reageert nu niet. De andere plekken vangen het op.": "{0} isn't responding now. The other places cover for it.",
  "Bij jou thuis": "At your home",
  "Nog niet bij": "Not up to date",
@@ -116,5 +115,6 @@
  "1 cloudbedrijf": "1 cloud company",
  "Al je gegevens staan op {0} plekken, in {1}, bij {2}.": "All your data is in {0} places, in {1}, with {2}.",
  "En er is een kopie thuis.": "And there is a copy at home.",
- "Servers en back-ups": "Servers and backups"
+ "Servers en back-ups": "Servers and backups",
+ "Kaart van je cloud": "Map of your cloud"
 }

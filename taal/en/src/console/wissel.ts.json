@@ -72,5 +72,10 @@
  "Het is niet bekend welke repository dit is; er is niets veranderd": "It is not known which repository this is; nothing has changed",
  "Inloggen met CLOUD_WACHTWOORD lukt niet; er is niets veranderd": "Signing in with CLOUD_WACHTWOORD failed; nothing has changed",
  "Aanzetten lukte niet: {0}": "Turning it on failed: {0}",
- "Je cloud accepteert het tijdelijke pasje van GitHub, en Onderhoud staat op 'Regel het voor mij'": "Your cloud accepts GitHub's temporary pass, and Maintenance is set to 'Handle it for me'"
+ "Je cloud accepteert het tijdelijke pasje van GitHub, en Onderhoud staat op 'Regel het voor mij'": "Your cloud accepts GitHub's temporary pass, and Maintenance is set to 'Handle it for me'",
+ "Zet eerst NOODSLEUTEL bij de omgeving 'noodgeval' in GitHub; er is niets veranderd": "First add NOODSLEUTEL to the 'noodgeval' environment in GitHub; nothing has changed",
+ "De noodsleutel staat nog niet overal goed. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.": "The emergency key is not in place everywhere yet. Keep CLOUD_WACHTWOORD and choose 'noodsleutel-aan' again.",
+ "De noodsleutel opent nu je back-ups, op alle {0} plekken": "The emergency key now opens your backups, in all {0} places",
+ "Hiervoor is één keer CLOUD_WACHTWOORD nodig; er is niets veranderd": "This needs CLOUD_WACHTWOORD once; nothing has changed",
+ "De oude opslag bij UpCloud antwoordt niet. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.": "The old storage at UpCloud is not responding. Keep CLOUD_WACHTWOORD and choose 'noodsleutel-aan' again."
 }

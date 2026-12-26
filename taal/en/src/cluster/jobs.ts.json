@@ -32,7 +32,6 @@
  "klaar": "done",
  ", {0} in het archief": ", {0} in the archive",
  "{0} vervangen door een nieuwe server?": "Replace {0} with a new server?",
- "Hij geeft al lang geen antwoord. De nieuwe komt in {0} en krijgt alle gegevens. Daarna gaat de oude weg.": "It has not responded for a long time. The new one will be in {0} and gets all data. Then the old one is removed.",
  "{0} wordt vervangen": "{0} is being replaced",
- "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}; daarna gaat de oude weg. Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}; then the old one is removed. Your cloud keeps working."
+ "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}; daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard. Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}; then the old one is removed. Its disk is kept if possible. Your cloud keeps working."
 }

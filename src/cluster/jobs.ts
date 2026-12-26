@@ -11,9 +11,10 @@ import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
-import { klaar, mag, vertel } from "../onderhoud/keuze.js";
+import { magVervangen } from "../onderhoud/ingreep.js";
+import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
-import { zelfdeServer } from "./zelfdeserver.js";
+import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
@@ -205,7 +206,11 @@ const STEPS: Record<JobType, Step> = {
       return { state: { step: "destroy" } };
     }
     if (s.step === "destroy") {
-      if (n.server_id && n.provider !== "manual") await svc.provider(n.provider).destroy(n.server_id);
+      if (n.server_id && n.provider !== "manual") {
+        // Een stille server kan nog iets hebben wat nergens anders staat: zijn schijf blijft bewaard (onderhoud/ingreep.ts).
+        const prov = svc.provider(n.provider);
+        if (p.bewaar && prov.destroyKeepDisk) await prov.destroyKeepDisk(n.server_id, oudeSchijf(svc.cfg.cluster)); else await prov.destroy(n.server_id);
+      }
       updateNode(svc, n.id, { status: "removed" });
       for (const st of svc.stores.filter((x) => x.purpose === "replica")) await st.delete(`bootstrap/${n.id}.enc`).catch(() => {});
       svc.event("node", `Server ${place(n)} is opgeheven`);
@@ -230,7 +235,7 @@ const STEPS: Record<JobType, Step> = {
     if (s.step === "spawning") {
       if (child?.status === "failed") return { fail: "nieuwe node kon niet gestart worden" };
       if (child?.status !== "done") return;
-      const removeJob = createJob(svc, "remove", { nodeId: p.nodeId });
+      const removeJob = createJob(svc, "remove", { nodeId: p.nodeId, ...(p.bewaar ? { bewaar: true } : {}) });
       return { state: { ...s, step: "removing", removeJob } };
     }
     if (s.step === "removing") {
@@ -375,12 +380,12 @@ export async function autoHeal(svc: ClusterService) {
     if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
       const to = choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) continue;
+      if (!(await magVervangen(svc, n, place(to)))) continue;
       const keer = `${n.id}:${n.server_id}`;
-      if (!mag(svc, "vervangen", { sleutel: keer, titel: `${place(n)} vervangen door een nieuwe server?`, tekst: `Hij geeft al lang geen antwoord. De nieuwe komt in ${place(to)} en krijgt alle gegevens. Daarna gaat de oude weg.` })) continue;
       klaar(svc, `vervangen:${n.id}`);
-      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}; daarna gaat de oude weg. Je cloud werkt gewoon door.` });
+      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}; daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard. Je cloud werkt gewoon door.` });
       svc.event("heal", `${place(n)} is ${Math.max(1, Math.round((Date.now() - last) / 60_000))} min onbereikbaar en wordt vervangen door een server in ${place(to)}`, "warn");
-      createJob(svc, "move", { nodeId: n.id, to, kind: n.kind });
+      createJob(svc, "move", { nodeId: n.id, to, kind: n.kind, bewaar: n.kind === "data" });
       busyNodes.add(n.id);
     }
   }

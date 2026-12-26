@@ -58,7 +58,14 @@ export class UpCloudProvider implements Provider {
       country: this.country(s.region),
     };
   }
-  async destroy(uuid: string) {
+  destroy(uuid: string) { return this.weg(uuid, true); }
+  async destroyKeepDisk(uuid: string, naam: string) {
+    // Al weg bij een vorige poging: dan heeft de schijf zijn naam al.
+    if ((await api(`${this.base}/server/${uuid}`, { headers: this.h(), okStatus: [404] })).status === 404) return;
+    await this.renameDisk(await this.rootDisk(uuid), naam);
+    await this.weg(uuid, false);
+  }
+  private async weg(uuid: string, metSchijf: boolean) {
     const stop = () => api(`${this.base}/server/${uuid}/stop`, { method: "POST", headers: this.h(), body: JSON.stringify({ stop_server: { stop_type: "hard", timeout: "60" } }), okStatus: [400, 404, 409] });
     if ((await stop()).status === 404) return;
     for (let i = 0; i < 100; i++) {
@@ -68,7 +75,7 @@ export class UpCloudProvider implements Provider {
       if (i % 5 === 4 && json.server?.state === "started") await stop();
       await new Promise((res) => setTimeout(res, 3000));
     }
-    await api(`${this.base}/server/${uuid}?storages=1&backups=delete`, { method: "DELETE", headers: this.h(), okStatus: [404] });
+    await api(`${this.base}/server/${uuid}${metSchijf ? "?storages=1&backups=delete" : ""}`, { method: "DELETE", headers: this.h(), okStatus: [404] });
   }
   /**
    * Dezelfde server en hetzelfde IP-adres, met een nieuwe, versleutelde schijf en een nieuw opstartscript

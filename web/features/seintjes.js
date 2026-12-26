@@ -23,7 +23,7 @@ export function createSeintjes({ api, esc, section }) {
   const kop = (titel) => `<div class="row"><h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
   dialog.addEventListener("click", (e) => { if (e.target.closest('[data-act="sluit"]')) dialog.close(); });
-  dialog.addEventListener("close", () => { dialog.innerHTML = ""; });
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.innerHTML = ""; }); // het seintje komt iets later: dan kan hij alweer open zijn
   const ververs = async (tekst) => { data = await api("/api/seintjes"); teken(tekst); };
   async function doe(knop, werk) { knop.disabled = true; $(".error").textContent = ""; try { await werk(); } catch (err) { knop.disabled = false; $(".error").textContent = err.message; } }
 

@@ -31,7 +31,7 @@ import { scwKeys } from "./extras.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten" | "pasje-aan";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten" | "pasje-aan" | "noodsleutel-aan";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   /** Bij `pasje-aan`: welke repository op GitHub onderhoud mag vragen. */
@@ -39,7 +39,10 @@ export interface Opties {
   upcloudToken: string;
   /** Leeg: je zet zelf één DNS-regel; de cloud haalt zijn certificaat dan over poort 80. */
   desecToken?: string;
+  /** Het inlogwachtwoord. Mag weg zodra er een noodsleutel is; dan logt onderhoud nergens meer in. */
   wachtwoord: string;
+  /** Opent de herstelsleutel van je back-ups, en verder niets. Zie MIJN-CLOUD.md, "Noodsleutel". */
+  noodsleutel?: string;
   /** Sleutel bij Scaleway voor de extra back-up, los van UpCloud. */
   backup?: { accessKey: string; secretKey: string };
   /** Leeg: de getuige van je reserve komt bij Scaleway in Warschau, anders bij Hetzner. */
@@ -88,12 +91,15 @@ export function verpakSleutel(masterKey: string, wachtwoord: string): Buffer {
   const salt = crypto.randomBytes(16);
   return Buffer.from(JSON.stringify({ v: 1, ...SCRYPT, salt: salt.toString("hex"), data: seal(afleiden(wachtwoord, salt, SCRYPT), masterKey, "mijn-cloud").toString("base64") }));
 }
-export function openSleutel(buf: Buffer, wachtwoord: string): string {
+/** Waarmee de herstelsleutel wordt weggezet: de noodsleutel als die er is, anders zoals het altijd ging het wachtwoord. */
+export const slot = (o: Pick<Opties, "wachtwoord" | "noodsleutel">) => o.noodsleutel || o.wachtwoord;
+/** Opent met de noodsleutel of met het wachtwoord: tijdens het overstappen kan het nog allebei zijn. */
+export function openSleutel(buf: Buffer, o: Pick<Opties, "wachtwoord" | "noodsleutel">): string {
   const j = JSON.parse(buf.toString("utf8")) as { N: number; r: number; p: number; salt: string; data: string };
-  const key = afleiden(wachtwoord, Buffer.from(j.salt, "hex"), j);
-  try { return open(key, Buffer.from(j.data, "base64"), "mijn-cloud").toString("utf8"); } catch {
-    throw new Error("CLOUD_WACHTWOORD past niet bij je bestaande cloud. Zet het wachtwoord terug waarmee je hem hebt opgezet.");
+  for (const w of [o.noodsleutel, o.wachtwoord]) {
+    if (w) try { return open(afleiden(w, Buffer.from(j.salt, "hex"), j), Buffer.from(j.data, "base64"), "mijn-cloud").toString("utf8"); } catch { /* de andere proberen */ }
   }
+  throw new Error(o.noodsleutel ? "NOODSLEUTEL past niet bij je bestaande cloud. Er is niets veranderd." : "CLOUD_WACHTWOORD past niet bij je bestaande cloud. Zet het wachtwoord terug waarmee je hem hebt opgezet.");
 }
 
 /** Een opdracht aan je cloud mag even mislukken (hij heeft het druk of wisselt van server): dan een paar keer opnieuw. Elke opdracht mag dubbel. */
@@ -178,7 +184,7 @@ export function tweedeConfig(o: Opties, bucket: string): StoreConfig {
 async function leesExtra(o: Opties, st: StoreConfig): Promise<{ masterKey: string; c: AdminConfig } | null> {
   const s = makeStore(st), buf = await s.getBuffer(SLEUTEL);
   if (!buf || !(await s.head("admin-config.enc"))) return null;
-  const masterKey = openSleutel(buf, o.wachtwoord);
+  const masterKey = openSleutel(buf, o);
   return { masterKey, c: (await recoverAdminConfig(masterKey, st)) as AdminConfig };
 }
 
@@ -197,13 +203,14 @@ export async function zoekExtra(o: Opties) {
 
 
 export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] }> {
-  for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], ["CLOUD_WACHTWOORD", o.wachtwoord]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
-  if (o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
+  for (const [k, v] of [["UPCLOUD_TOKEN", o.upcloudToken], [o.noodsleutel ? "NOODSLEUTEL" : "CLOUD_WACHTWOORD", slot(o)]]) if (!v) throw new Error(`De secret ${k} ontbreekt`);
+  if (o.noodsleutel && o.noodsleutel.length < 20) throw new Error("NOODSLEUTEL moet minstens 20 tekens hebben: hij opent je back-ups");
+  if (o.wachtwoord && o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
-  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
-  if (["formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"].includes(actie)) throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
+  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
+  if (["formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"].includes(actie)) throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
   const wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";
@@ -240,7 +247,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   try {
     const store = makeStore(beheer);
     const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
-    let masterKey = verpakt ? openSleutel(verpakt, o.wachtwoord) : null;
+    let masterKey = verpakt ? openSleutel(verpakt, o) : null;
     // Vorige keer gestopt tussen de sleutel en de configuratie? Dan verder met dezelfde sleutel.
     let c = masterKey && (await tot(() => store.head("admin-config.enc"), wacht)) ? ((await tot(() => recoverAdminConfig(masterKey!, beheer), wacht)) as AdminConfig) : null;
     // Is de opslag bij UpCloud leeg, dan staat je cloud misschien nog in de extra back-up. Zo ja: daaruit verder, nooit leeg beginnen.
@@ -250,7 +257,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       if (gevonden) {
         ({ masterKey, c } = gevonden);
         c.stores = [opslagConfig(await opslag.nieuweSleutel(plek.uuid, "cloud")), ...c.stores.filter((s) => s.purpose === "backup")];
-        await store.put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+        await store.put(SLEUTEL, verpakSleutel(masterKey, slot(o)));
         uitExtra = true;
         stap("Je cloud gevonden in de extra back-up; hij komt daaruit terug");
       }
@@ -264,6 +271,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const ipVan = (m: Manifest | null) => m?.nodes.find((n) => n.status !== "removed" && n.kind === "data" && n.ipv4)?.ipv4 ?? null;
     /** Wat er bij Gezondheid niet in orde is. Alleen lezen, en daarna weer uitgelogd. Er kunnen adressen in staan: nooit loggen. */
     const leesGezondheid = async (ip: string) => {
+      if (!o.wachtwoord) return undefined;
       const token = (await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined).catch(() => null))?.json?.token as string | undefined;
       if (!token) { o.log("○ Gezondheid is niet te lezen: inloggen met CLOUD_WACHTWOORD lukt niet"); return undefined; }
       try {
@@ -315,6 +323,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       // Via het gewone webadres: de clusterpoort is van buiten niet altijd bereikbaar (UpCloud sluit hem bij een proefaccount).
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       if (!bestaand.length || !ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
+      if (!o.wachtwoord) throw new Error("Je cloud neemt het pasje van GitHub niet aan. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
       const login = await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined);
       const token = login.json?.token as string | undefined;
       if (login.status !== 200 || !token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; waarschijnlijk heb je in de app een ander wachtwoord of een tweede stap ingesteld. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
@@ -370,6 +379,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       throw new Error("Je cloud heeft ook servers bij een andere aanbieder. Beheer hem dan met de app of de console.");
     }
 
+    if (!manifest && !o.wachtwoord) throw new Error("Voor een nieuwe cloud is ook CLOUD_WACHTWOORD nodig: daarmee log je de eerste keer in. Er is niets veranderd.");
     const maat = pickSize(await upc.servers!.fetchSizes(velden, regio), "data");
     if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
     const cfg = c ?? await verseConfig(masterKey ?? await nieuweSleutel(store), domein, maat.size);
@@ -463,7 +473,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const heeftEigen = !!huidig && huidig.accessKey !== o.backup.accessKey && await sleutelWerkt({ ...plekExtra, accessKey: huidig.accessKey, secretKey: huidig.secretKey });
       const { store: extra, opruimen } = heeftEigen ? { store: huidig, opruimen: async () => {} } : await eigenSleutel(plekExtra, o.log, wacht);
       // Ook de sleutel en de configuratie, zodat je cloud terugkomt als er bij UpCloud niets meer is.
-      await makeStore(extra).put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+      await makeStore(extra).put(SLEUTEL, verpakSleutel(masterKey, slot(o)));
       const nieuw = { ...c, stores: [...c.stores.filter((s) => s.name !== EXTRA), extra] };
       if ((await saveAdminCopy(nieuw)) < nieuw.stores.length) throw new Error("De gegevens van je cloud konden niet in beide back-ups worden bewaard. Probeer het opnieuw.");
       stap("Opslag klaargezet bij Scaleway in Amsterdam");
@@ -489,7 +499,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       // Alleen met je wachtwoord en wat er bij Scaleway staat, zoals het ook zou gaan als UpCloud weg is.
       const los = await leesExtra(o, extra);
       if (!los) throw new Error("In de extra back-up ontbreekt de sleutel van je cloud. Kies 'back-up' om hem opnieuw te koppelen.");
-      stap("Je wachtwoord opent de extra back-up");
+      stap(`${o.noodsleutel ? "Je noodsleutel" : "Je wachtwoord"} opent de extra back-up`);
       const keys = keysFor({ masterKey: los.masterKey });
       const proefServers = makeProvider("upcloud", { token: o.upcloudToken });
       const opruimen = async () => { for (const s of await proefServers.list(PROEF)) await proefServers.destroy(s.serverId); };
@@ -536,9 +546,9 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   /** Eerste keer: herstelsleutel maken en eerst veilig wegzetten, dan pas gebruiken. */
   async function nieuweSleutel(store: ObjectStore): Promise<string> {
     const masterKey = randomKeyHex();
-    await store.put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+    await store.put(SLEUTEL, verpakSleutel(masterKey, slot(o)));
     const terug = await store.getBuffer(SLEUTEL);
-    if (!terug || openSleutel(terug, o.wachtwoord) !== masterKey) throw new Error("De sleutel van je cloud kon niet veilig worden opgeslagen");
+    if (!terug || openSleutel(terug, o) !== masterKey) throw new Error("De sleutel van je cloud kon niet veilig worden opgeslagen");
     stap("Sleutel voor je versleutelde back-ups gemaakt");
     return masterKey;
   }

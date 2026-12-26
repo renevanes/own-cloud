@@ -35,9 +35,10 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   volloopt met oude versies waar je cloud zelf niet bij kan. Er komt eerst een verse volledige back-up en je hoofdcloud werkt door. Dit gaat
   alleen door als alle servers meedoen en je domein ook naar je hoofdcloud wijst. De oude schijf blijft bewaard (en kost geld) tot je
   **oude-schijf-weg** kiest. Komt de server niet op tijd bij, dan gaat de oude schijf er vanzelf weer in.
-- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status** en **bijwerken** zonder wachtwoord: GitHub geeft
-  elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Daarmee kan
-  alleen de stand gelezen en de nieuwste versie gezet worden. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
+- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status**, **bijwerken**, **reserve-herstarten**, **reserve-vervangen** en **reserve-schone-schijf** zonder wachtwoord: GitHub geeft
+  elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Meer dan dit
+  kan er niet mee, en je cloud kijkt zelf of het nodig en veilig is en houdt zich aan je keuze bij Onderhoud. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
+- **noodsleutel-aan**: laat `NOODSLEUTEL` je back-ups openen in plaats van `CLOUD_WACHTWOORD`, zie [Noodsleutel](#noodsleutel).
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
@@ -49,6 +50,24 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
 - **naar-scaleway** en **naar-upcloud**: zet je cloud over naar de andere aanbieder, zie [Wisselen](#wisselen-tussen-upcloud-en-scaleway).
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
+
+## Noodsleutel
+
+Je cloud doet het onderhoud zelf. Sleutels van buiten zijn alleen nodig als je hele cloud weg is, of voor een grote verbouwing. Die horen in de
+omgeving `noodgeval`: GitHub geeft ze pas aan een taak als jij die goedkeurt.
+
+1. *Settings → Environments → New environment*, naam `noodgeval`. Zet *Required reviewers* aan met jezelf, en bij *Deployment branches* alleen
+   `main`. Laat *Prevent self-review* uit, want je bent de enige.
+2. Maak daar de secret `NOODSLEUTEL`: minstens 20 willekeurige tekens. **Bewaar hem ook buiten GitHub.** Zonder deze sleutel krijgt niemand je
+   cloud nog terug uit de back-up, ook wij niet.
+3. Kies **noodsleutel-aan** en keur de taak goed. Bij elke opslagplaats wordt de sleutel weggezet en teruggelezen.
+4. Haal daarna `CLOUD_WACHTWOORD` weg bij de gewone secrets, en kies in de app een nieuw wachtwoord.
+5. Zet ook de sleutels van je aanbieders in deze omgeving en haal ze bij de gewone secrets weg. GitHub laat een oude waarde niet meer zien; maak
+   dus liefst nieuwe sleutels, en trek de oude in. Je cloud heeft zijn eigen sleutels en merkt er niets van als je alleen die van GitHub vervangt;
+   gebruikt hij dezelfde, laat de oude dan staan tot de nieuwe in de app is ingevuld.
+
+Zonder vinkje bij *noodgeval* gaan **status**, **bijwerken** en de drie ingrepen aan de reserve via het pasje, zonder sleutels. Antwoordt je cloud
+helemaal niet meer, kies dan dezelfde actie met het vinkje aan.
 
 ## Extra back-up en hersteltest
 
@@ -141,7 +160,7 @@ Code: `src/cluster/adresvolgt.ts` en `src/console/adresvolgt.ts`, test: `test/ad
 | Aantal servers | één, zonder automatische overname | later *+ Data-node* in de app |
 | Back-ups | versleuteld bij UpCloud in Frankfurt | een extra back-up erbij met **back-up** |
 | Extra back-up | Scaleway in Amsterdam | nog niet vanuit GitHub; wel in de console |
-| Inlogwachtwoord | `CLOUD_WACHTWOORD` | in de app; de secret blijft daarna zoals hij was, want die opent de herstelsleutel |
+| Inlogwachtwoord | `CLOUD_WACHTWOORD` | in de app; zonder [noodsleutel](#noodsleutel) blijft de secret zoals hij was, want die opent dan de herstelsleutel |
 
 ## Goed om te weten
 
