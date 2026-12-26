@@ -19,5 +19,6 @@
  "Op deze machine staat nog geen Docker. Op een NAS installeer je dat uit de winkel van de NAS; het heet daar vaak Container Manager of Container Station. Geef de opdracht daarna opnieuw.": "This machine doesn't have Docker yet. On a NAS you install it from the NAS's app store, where it is often called Container Manager or Container Station. Then run the command again.",
  "Docker werkt niet op deze machine. Start Docker en geef de opdracht daarna opnieuw.": "Docker isn't working on this machine. Start Docker and run the command again.",
  "Starten lukte niet. Kijk wat er misgaat met: sudo docker logs eigen-opslag": "Starting failed. See what goes wrong with: sudo docker logs eigen-opslag",
- "Gestart. Wachten tot je cloud hem ziet…": "Started. Waiting for your cloud to see it…"
+ "Gestart. Wachten tot je cloud hem ziet…": "Started. Waiting for your cloud to see it…",
+ "Geef een aantal dagen van 30 of meer.": "Enter a number of days of 30 or more."
 }

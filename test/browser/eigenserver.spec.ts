@@ -7,7 +7,7 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await request.post("/__test/reset");
   let lopend: any = null, servers: any[] = [], opslag: any[] = [], opslagLopend: any = null, kopie: any = null, losgemaakt = "", gestuurd: any = null, gestopt = false;
-  await page.route("**/api/cluster/eigen", (r) => r.fulfill({ json: { enabled: true, eisen: eisen(42e9, 7946), gebruikt: 42e9, adresVanzelf: false, servers, lopend, opslagEis: opslagEis(42e9), opslagMap: "/opt/eigen-opslag", opslag, opslagLopend, opslagVult: null } }));
+  await page.route("**/api/cluster/eigen", (r) => r.fulfill({ json: { enabled: true, eisen: eisen(42e9, 7946), gebruikt: 42e9, adresVanzelf: false, regels: { tekst: "Wachten tot hij terug is", backupUren: 24, proefDagen: 7 }, servers, lopend, opslagEis: opslagEis(42e9), opslagMap: "/opt/eigen-opslag", opslag, opslagLopend, opslagVult: null } }));
   await page.route("**/api/security/eigen-server", (r) => {
     if (r.request().method() === "DELETE") { gestopt = true; lopend = null; return r.fulfill({ json: { ok: true } }); }
     gestuurd = r.request().postDataJSON();
@@ -26,6 +26,7 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
   await expect(root.locator("[data-rol]")).toHaveCount(4);
   await expect(root.locator("[data-rol=hoofd]")).toContainText("Minstens 2 GB geheugen en 65 GB vrije schijf"); await expect(root.locator("[data-rol=getuige]")).toContainText("Minstens 1 GB geheugen en 10 GB vrije schijf");
   expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight)).toBeLessThan(1.3); await shot("lijst");
+  await root.locator("summary", { hasText: "Hoe het werkt en wat je kunt kiezen" }).click(); await expect(root).toContainText("Nu gekozen: Wachten tot hij terug is"); await shot("keuzes");
   await root.locator("summary", { hasText: "Wat elke machine nodig heeft" }).click(); await expect(root).toContainText("Raspberry Pi"); await shot("nodig");
 
   await root.locator("[data-rol=reserve]").click();
@@ -46,12 +47,12 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
 
   // Een back-up op een eigen machine of NAS.
   await root.locator("[data-rol=opslag]").click(); await expect(tabel).toContainText("75 GB"); await expect(tabel).toContainText("140 GB"); await expect(dlg).toContainText("Kopie thuis"); await shot("opslag");
-  await dlg.locator("[name=naam]").fill("NAS"); await dlg.locator("[name=map]").fill("/volume1/eigen-cloud"); await dlg.locator("[name=wachtwoord]").fill("goed"); await dlg.locator("button.primary").click();
-  await expect(dlg.locator("[data-kopie]")).toBeVisible(); await expect(dlg.locator("input")).toHaveValue(/\/api\/aansluiten\/opslag \| sudo bash$/); expect(kopie).toEqual({ map: "/volume1/eigen-cloud", naam: "NAS", land: "NL", password: "goed", code: "" }); await dlg.locator("[data-dicht]").click();
+  await dlg.locator("[name=naam]").fill("NAS"); await dlg.locator("[name=map]").fill("/volume1/eigen-cloud"); await dlg.locator("[name=dagen]").selectOption("90"); await dlg.locator("[name=wachtwoord]").fill("goed"); await dlg.locator("button.primary").click();
+  await expect(dlg.locator("[data-kopie]")).toBeVisible(); await expect(dlg.locator("input")).toHaveValue(/\/api\/aansluiten\/opslag \| sudo bash$/); expect(kopie).toEqual({ map: "/volume1/eigen-cloud", dagen: 90, naam: "NAS", land: "NL", password: "goed", code: "" }); await dlg.locator("[data-dicht]").click();
   await expect(root.locator("[data-stopopslag]")).toBeVisible();
-  opslagLopend = null; opslag = [{ id: "eigen-nas", eigennaam: "NAS", land: "NL", werkt: true, vrij: 2.4e12, versie: "1.206" }];
+  opslagLopend = null; opslag = [{ id: "eigen-nas", eigennaam: "NAS", land: "NL", werkt: true, vrij: 2.4e12, versie: "1.206", dagen: 90 }];
   await expect(root.locator("[data-kopieplek]")).toContainText("2,4 TB vrij", { timeout: 15_000 }); await shot("opslag-klaar");
-  await root.locator("[data-kopieplek]").click(); await expect(dlg).toContainText("Versie 1.206"); await shot("opslag-plek");
+  await root.locator("[data-kopieplek]").click(); await expect(dlg).toContainText("Versie 1.206. Oude back-ups blijven hier 90 dagen staan."); await shot("opslag-plek");
   page.once("dialog", (x) => x.accept()); await dlg.locator("[data-haalweg]").click(); await expect(root.locator("[data-kopieplek]")).toHaveCount(0); expect(losgemaakt).toBe("eigen-nas");
   expect(gestopt).toBe(false); expect(errors).toEqual([]);
 });

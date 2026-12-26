@@ -15,6 +15,7 @@ import { sealJson } from "./crypto.js";
 import { eigenOpslag, haalWeg, MAP, beginOpslag, leesOpslag, OPSLAG_STAND, opslagBijCode, opslagFase, opslagScript, standVan, stopOpslag, zetOpslag } from "./eigenopslag.js";
 import { eisen, OPSLAG_POORT, opslagEis, ROLLEN, soortVan, type EigenRol } from "./eigeneisen.js";
 import { begin, bijCode, faseVan, fout, hash, installScript, leesAdres, lees, nee, rij, STAND, stop, vulAdres, zet, type Fase } from "./eigenserver.js";
+import { uitvalNaam } from "./eigenregels.js";
 import { imageSource } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { HOOFD } from "./updates.js";
@@ -42,10 +43,10 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     const hoofd = svc.getSetting(HOOFD) ?? svc.raft.status().leaderId, vol = gebruikt(), o = leesOpslag(svc), of = o && opslagFase(o, Date.now());
     const opslag = await Promise.all(eigenOpslag(svc).map(async (c) => ({ c, r: await standVan(svc, c) })));
     return {
-      enabled: !!svc.cfg.masterKey, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
+      enabled: !!svc.cfg.masterKey, regels: { tekst: uitvalNaam(), backupUren: svc.policy().snapshotEveryHours, proefDagen: svc.policy().drillEveryDays }, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
       servers: svc.nodes("status IN ('syncing','ready')").filter((x) => x.provider === "manual").map((x) => ({ id: x.id, eigennaam: x.region ?? "", land: x.country, adres: x.ipv4, rol: x.kind === "witness" ? "getuige" : x.id === hoofd ? "hoofd" : "reserve", status: x.status })),
       opslagEis: opslagEis(inBackup(svc)), opslagMap: MAP,
-      opslag: opslag.map(({ c, r }) => ({ id: c.name, eigennaam: c.eigen, land: c.country ?? null, werkt: !!r, vrij: r?.vrij ?? null, versie: r?.versie ?? null })),
+      opslag: opslag.map(({ c, r }) => ({ id: c.name, eigennaam: c.eigen, land: c.country ?? null, werkt: !!r, vrij: r?.vrij ?? null, versie: r?.versie ?? null, dagen: r?.dagen ?? null })),
       opslagLopend: o && of && of !== "vullen" ? { eigennaam: o.naam, verloopt: o.verloopt, fase: of, tekst: OPSLAG_STAND[of](o) } : null, opslagVult: of === "vullen" ? o!.naam : null,
       lopend: l && fase ? { rol: l.rol, eigennaam: l.naam, verloopt: l.verloopt, fase, tekst: STAND[fase](svc.cfg.clusterPort, n?.ipv4 ?? "") } : null,
     };
@@ -66,9 +67,9 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
   });
   app.delete("/api/security/eigen-server", { preHandler: requireOwner }, async () => { stop(klaarSvc()); return { ok: true }; });
 
-  app.post<{ Body: { naam: string; land: string; map?: string; adres?: string; password: string; code?: string } }>("/api/security/eigen-opslag", {
+  app.post<{ Body: { naam: string; land: string; map?: string; dagen?: number; adres?: string; password: string; code?: string } }>("/api/security/eigen-opslag", {
     preHandler: requireOwner, bodyLimit: 8 * 1024,
-    schema: { body: object({ naam: string(60), land: string(2), map: string(200), adres: string(30), password: string(1024), code: string(100) }, ["naam", "land", "password"]) },
+    schema: { body: object({ naam: string(60), land: string(2), map: string(200), dagen: { type: "integer", minimum: 30, maximum: 3650 }, adres: string(30), password: string(1024), code: string(100) }, ["naam", "land", "password"]) },
   }, async (req) => {
     checkRateLimit(`security:${uid(req)}`);
     const svc = klaarSvc(), h = passwordHashOf(uid(req));
@@ -136,7 +137,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     const app = (store && updatePrefix(vast.ref) ? (await imageSource(svc, store)).appImage : undefined) ?? "", ref = vast.ref ?? "eigen-cloud:latest";
     zetOpslag(svc, { ...l, adres, gestart: Date.now(), dicht: false, mis: undefined });
     // De versie die uit de eigen opslag komt heeft geen adres in de registry; daar halen we dan de gewone.
-    return opslagScript({ code: String(req.headers["x-code"]), basis: b, eis: opslagEis(inBackup(svc)), poort: a.poort ?? OPSLAG_POORT, map: l.map, dagen: Math.max(30, svc.policy().retentionDays), accessKey: l.accessKey, secretKey: l.secretKey, app: app.includes("/") ? app : ref, nieuwste: ref, t });
+    return opslagScript({ code: String(req.headers["x-code"]), basis: b, eis: opslagEis(inBackup(svc)), poort: a.poort ?? OPSLAG_POORT, map: l.map, dagen: l.dagen ?? Math.max(30, svc.policy().retentionDays), accessKey: l.accessKey, secretKey: l.secretKey, app: app.includes("/") ? app : ref, nieuwste: ref, t });
   });
   app.get("/api/aansluiten/opslag/stand", async (req, reply) => {
     const l = opslagCode(req), fase = l && opslagFase(l, Date.now());

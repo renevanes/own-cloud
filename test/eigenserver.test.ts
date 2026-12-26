@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { composeVan } from "../src/cluster/cloudinit.js";
-import { eisen, zelfToegevoegd } from "../src/cluster/eigeneisen.js";
+import { eisen, uitval, wachtMs, zelfToegevoegd } from "../src/cluster/eigeneisen.js";
 import { installScript, leesAdres, type ScriptOpts } from "../src/cluster/eigenserver.js";
 import { api, freePort, killAll, startFirstNode, waitFor, zetWachtwoord } from "./helpers/cluster.js";
 
@@ -18,6 +18,14 @@ test("de eisen: per rol, en de schijf groeit mee met je gegevens", () => {
   assert.ok(zelfToegevoegd({ provider: "manual", region: "Thuis" })); assert.ok(!zelfToegevoegd({ provider: "manual", region: null }), "met de hand gestart: wordt net als eerst vervangen");
   assert.deepEqual([leesAdres("203.0.113.7"), leesAdres(" 203.0.113.7:17946 "), leesAdres("999.1.1.1"), leesAdres("thuis.nl"), leesAdres("1.2.3.4:0"), leesAdres("1.2.3.4; rm")],
     [{ ip: "203.0.113.7" }, { ip: "203.0.113.7", poort: 17946 }, null, null, null, null]);
+});
+
+test("een stille eigen server: wachten, of vervangen na de tijd die de eigenaar koos", () => {
+  const eigen = { provider: "manual", region: "Thuis" }, gehuurd = { provider: "scaleway", region: "nl-ams-1" }, was = uitval.naUren;
+  try {
+    assert.deepEqual([wachtMs(eigen, 15), wachtMs(gehuurd, 15)], [Infinity, 15 * 60_000], "zonder keuze komt er niets betaalds");
+    uitval.naUren = () => 4; assert.deepEqual([wachtMs(eigen, 15), wachtMs(eigen, 600), wachtMs(gehuurd, 15)], [4 * 3600e3, 10 * 3600e3, 15 * 60_000]);
+  } finally { uitval.naUren = was; }
 });
 
 const mappen: string[] = [];

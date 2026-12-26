@@ -8,7 +8,7 @@ import { LEESMIJ } from "../zekerheid/leesmij.js";
 import { maakOpslag, OUD, OUD_DAGEN } from "./s3.js";
 
 const DAG = 864e5;
-export interface Instelling { bucket: string; accessKey: string; secretKey: string; /** Zo lang blijven oude volledige back-ups staan. */ dagen: number }
+export interface Instelling { bucket: string; accessKey: string; secretKey: string; /** Zo lang blijven oude volledige back-ups en overschreven bestanden staan. Alleen op de machine zelf te veranderen (.beheer.sh bewaren). */ dagen: number }
 
 /** Opruimen doet alleen deze machine zelf, nooit de cloud: oude volledige back-ups, en de vorige inhoud van wat overschreven werd. */
 export async function ruimOp(dir: string, dagen: number, nu = Date.now()) {
@@ -16,7 +16,7 @@ export async function ruimOp(dir: string, dagen: number, nu = Date.now()) {
   let oud = 0;
   for (const d of fs.existsSync(path.join(dir, OUD)) ? fs.readdirSync(path.join(dir, OUD)) : []) {
     const at = Date.parse(d);
-    if (Number.isFinite(at) && nu - at > (OUD_DAGEN + 1) * DAG) { fs.rmSync(path.join(dir, OUD, d), { recursive: true, force: true }); oud++; }
+    if (Number.isFinite(at) && nu - at > (Math.max(OUD_DAGEN, dagen) + 1) * DAG) { fs.rmSync(path.join(dir, OUD, d), { recursive: true, force: true }); oud++; }
   }
   return { deleted, oud };
 }

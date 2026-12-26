@@ -17,7 +17,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-export interface OpslagOpties { dir: string; bucket: string; accessKey: string; secretKey: string; versie?: string; /** Zoveel bytes blijven altijd vrij. */ reserve?: number; ruimte?: () => { vrij: number; totaal: number } }
+export interface OpslagOpties { dir: string; bucket: string; accessKey: string; secretKey: string; versie?: string; /** Zo lang blijven oude back-ups staan; alleen om te laten zien. */ dagen?: number; /** Zoveel bytes blijven altijd vrij. */ reserve?: number; ruimte?: () => { vrij: number; totaal: number } }
 
 export const STAND = ".stand";
 export const OUD = ".oud", OUD_DAGEN = 30;
@@ -152,7 +152,7 @@ export function maakOpslag(o: OpslagOpties): http.Server {
       if (m === "PUT" && (q.has("versioning") || q.has("object-lock"))) { req.resume(); return void res.writeHead(200).end(); }
       throw new Nee(501, "NotImplemented", "Dit kan hier niet");
     }
-    if (key === STAND && m === "GET") return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ...ruimte(), versie: o.versie ?? "" }));
+    if (key === STAND && m === "GET") return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ...ruimte(), versie: o.versie ?? "", dagen: o.dagen }));
     if (m === "PUT") return bewaar(req, res, key, sha256);
     if (m === "DELETE") throw new Nee(403, "AccessDenied", "Deze opslag gooit niets weg");
     if (m !== "GET" && m !== "HEAD") throw new Nee(405, "MethodNotAllowed", "Dit kan hier niet");

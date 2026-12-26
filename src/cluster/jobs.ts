@@ -12,7 +12,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
-import { zelfToegevoegd } from "./eigeneisen.js";
+import { wachtMs, zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
 import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
@@ -377,17 +377,16 @@ export async function autoHeal(svc: ClusterService) {
   // 1. Onbereikbare nodes vervangen.
   const since = svc.raft.status().leaderSince ?? Date.now();
   for (const n of svc.nodes("status = 'ready'")) {
-    // Voor een server die je zelf hebt toegevoegd komt er niet ongevraagd een betaalde in de plaats.
-    if (n.id === svc.self.id || zelfToegevoegd(n) || busyNodes.has(n.id) || updating.has(n.id)) continue;
+    if (n.id === svc.self.id || busyNodes.has(n.id) || updating.has(n.id)) continue;
     // Wisselt de leiding, dan telt het gewoon door (stil.ts).
     const last = Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, stilSinds(svc, n.id) ?? since);
-    if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
+    if (Date.now() - last > wachtMs(n, pol.autoReplaceAfterMin)) {
       const to = choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) continue;
       if (!(await magVervangen(svc, n, place(to)))) continue;
       const keer = `${n.id}:${n.server_id}`;
       klaar(svc, `vervangen:${n.id}`);
-      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}; daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard. Je cloud werkt gewoon door.` });
+      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}. ${zelfToegevoegd(n) ? "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan." : "Daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard."} Je cloud werkt gewoon door.` });
       svc.event("heal", `${place(n)} is ${Math.max(1, Math.round((Date.now() - last) / 60_000))} min onbereikbaar en wordt vervangen door een server in ${place(to)}`, "warn");
       createJob(svc, "move", { nodeId: n.id, to, kind: n.kind, bewaar: n.kind === "data" });
       busyNodes.add(n.id);

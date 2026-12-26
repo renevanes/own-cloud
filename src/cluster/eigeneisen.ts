@@ -51,3 +51,11 @@ export function eigenPlek(n: { provider: string; region?: string | null; ipv4?: 
   if (!zelfToegevoegd(n)) return "";
   return (n.ipv4 && alle.find((x) => zelfToegevoegd(x) && x.ipv4 === n.ipv4)?.region) || n.region!;
 }
+/** Na hoeveel uur stilte er een betaalde server komt in plaats van een eigen; 0 is nooit. De keuze zelf staat in eigenregels.ts, die jobs.ts niet kan laden. */
+export const uitval = { naUren: () => 0 };
+/** Hoelang een server stil moet zijn voordat er een nieuwe komt. Voor een server die je zelf hebt toegevoegd kiest de eigenaar dat. */
+export function wachtMs(n: { provider: string; region?: string | null }, gewoonMin: number): number {
+  if (!zelfToegevoegd(n)) return gewoonMin * 60_000;
+  const uren = uitval.naUren();
+  return uren > 0 ? Math.max(uren * 60, gewoonMin) * 60_000 : Infinity;
+}

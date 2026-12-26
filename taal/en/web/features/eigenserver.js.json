@@ -56,7 +56,6 @@
  "Een back-up is versleuteld: de machine kan hem niet openen. Je cloud kan er niets op wissen, dus ook niemand die in je cloud inbreekt.": "A backup is encrypted: the machine can't open it. Your cloud can't erase anything on it, and neither can anyone who breaks into your cloud.",
  "Een back-up haal je weg door er hierboven op te tikken. De bestanden op de machine blijven staan tot je de map zelf weggooit.": "To remove a backup, tap it above. The files on the machine stay until you delete the folder yourself.",
  "Deze back-up toch niet toevoegen? De opdracht werkt daarna niet meer.": "Don't add this backup after all? The command will stop working.",
- "Er is {0} vrij. Versie {1}.": "{0} is free. Version {1}.",
  "Deze machine reageert nu niet. Kijk of hij aanstaat en of de poort in je router open is.": "This machine isn't responding right now. Check that it is on and that the port is open in your router.",
  "Dit gaat hier niet vanzelf. Geef af en toe deze opdracht op de machine. Koos je een andere map, zet die er dan in.": "This doesn't happen by itself here. Run this command on the machine now and then. If you chose another folder, put that in.",
  "sudo bash {0}/.beheer.sh bijwerken": "sudo bash {0}/.beheer.sh bijwerken",
@@ -73,5 +72,19 @@
  "Back-up op een eigen machine": "Backup on your own machine",
  "{0} op een eigen server": "{0} on your own server",
  "Geef deze opdracht op je machine": "Run this command on your machine",
- "Geef deze opdracht op je server": "Run this command on your server"
+ "Geef deze opdracht op je server": "Run this command on your server",
+ "Hoe het werkt en wat je kunt kiezen": "How it works and what you can choose",
+ "Valt de hoofdcloud uit, dan neemt de reserve het vanzelf over. De scheidsrechter beslist mee, zodat er nooit twee hoofdclouds tegelijk zijn.": "If the main cloud fails, the standby takes over by itself. The referee has a say, so there are never two main clouds at once.",
+ "Reageert een eigen server niet meer, dan krijg je bericht. Nu gekozen: <b>{0}</b>. Je kiest dit bij <a>Regels</a>.": "If your own server stops responding, you are notified. Current choice: <b>{0}</b>. You choose this under <a>Rules</a>.",
+ "Volledige back-up: elke {0} uur. Proef met terugzetten: elke {1} dagen. Je kiest dit bij <a>Profiel</a>.": "Full backup: every {0} hours. Restore test: every {1} days. You choose this under <a>Profile</a>.",
+ "Hoe lang een eigen back-up alles bewaart, kies je bij het toevoegen. Later pas je het op de machine zelf aan, zodat niemand het via je cloud kan inkorten.": "You choose how long your own backup keeps everything when you add it. Later you change it on the machine itself, so nobody can shorten it through your cloud.",
+ "Wie wat veranderde, staat in het <a>logboek van de cloud</a>.": "Who changed what is in the <a>cloud log</a>.",
+ "Oude back-ups blijven hier {0} dagen staan.": "Old backups are kept here for {0} days.",
+ "Er is {0} vrij. Versie {1}.{2}": "{0} free. Version {1}.{2}",
+ "Oude back-ups langer of korter bewaren": "Keep old backups longer or shorter",
+ "Geef op de machine deze opdracht, met het aantal dagen erachter. Minder dan 30 kan niet. Dit kan alleen daar, zodat niemand via je cloud oude back-ups kan laten verdwijnen.": "Give this command on the machine, followed by the number of days. Less than 30 is not possible. This can only be done there, so nobody can make old backups disappear through your cloud.",
+ "sudo bash {0}/.beheer.sh bewaren 90": "sudo bash {0}/.beheer.sh bewaren 90",
+ "Oude back-ups bewaren": "Keep old backups",
+ "Een jaar": "A year",
+ "Langer bewaren vraagt meer schijfruimte.": "Keeping them longer takes more disk space."
 }

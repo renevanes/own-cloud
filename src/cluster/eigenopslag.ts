@@ -15,7 +15,7 @@ import { makeStore, type StoreConfig } from "./stores.js";
 
 const SETTING = "eigen_opslag", BUCKET = "eigen-cloud";
 export const MAP = "/opt/eigen-opslag";
-interface Lopend { naam: string; land: string; map: string; adres: string | null; hash: string; accessKey: string; secretKey: string; verloopt: number; gestart?: number; dicht?: boolean; /** Waarom schrijven niet lukt. */ mis?: string; gekoppeld?: boolean }
+interface Lopend { naam: string; land: string; map: string; /** Zo lang bewaart de machine oude back-ups. */ dagen?: number; adres: string | null; hash: string; accessKey: string; secretKey: string; verloopt: number; gestart?: number; dicht?: boolean; /** Waarom schrijven niet lukt. */ mis?: string; gekoppeld?: boolean }
 export type OpslagFase = "wacht" | "bezig" | "dicht" | "mis" | "vullen";
 
 export const leesOpslag = (svc: ClusterService): Lopend | null => { try { return JSON.parse(svc.getSetting(SETTING) || "null") as Lopend | null; } catch { return null; } };
@@ -50,7 +50,7 @@ export function configVan(l: Lopend): StoreConfig {
 /** Alleen een map die nergens anders voor dient; het script weigert er een waar al iets in staat. */
 const mapGoed = (m: string) => /^(\/[A-Za-z0-9._-]+){2,8}$/.test(m) && !m.split("/").some((d) => d === "." || d === "..") && !/^\/(etc|bin|sbin|lib\w*|usr|boot|dev|proc|sys|run|root|tmp)(\/|$)/.test(m);
 
-export function beginOpslag(svc: ClusterService, o: { naam: string; land: string; map?: string; adres?: string }, nu = Date.now()): string {
+export function beginOpslag(svc: ClusterService, o: { naam: string; land: string; map?: string; dagen?: number; adres?: string }, nu = Date.now()): string {
   if (leesOpslag(svc)?.gekoppeld) throw fout(409, "Er wordt al een eigen back-up gevuld. Wacht tot die klaar is.");
   const naam = o.naam.trim().replace(/\s+/g, " "), adres = o.adres?.trim() || null, map = (o.map?.trim() || MAP).replace(/\/$/, "");
   if (!/^[\p{L}\p{N}][\p{L}\p{N} '._-]{0,29}$/u.test(naam)) throw fout(400, "Geef de machine een korte naam, met alleen letters en cijfers.");
@@ -59,7 +59,7 @@ export function beginOpslag(svc: ClusterService, o: { naam: string; land: string
   if (adres && !leesAdres(adres)) throw fout(400, "Dit is geen internetadres. Het bestaat uit vier getallen met punten, zoals 203.0.113.7.");
   if (!mapGoed(map)) throw fout(400, "Deze map kan niet. Geef het hele pad van een nieuwe, lege map, zoals /volume1/eigen-cloud.");
   const code = crypto.randomBytes(32).toString("hex");
-  zetOpslag(svc, { naam, land: o.land, map, adres, hash: hash(code), accessKey: `EC${crypto.randomBytes(9).toString("hex").toUpperCase()}`, secretKey: crypto.randomBytes(32).toString("hex"), verloopt: nu + GELDIG_MS });
+  zetOpslag(svc, { naam, land: o.land, map, dagen: o.dagen, adres, hash: hash(code), accessKey: `EC${crypto.randomBytes(9).toString("hex").toUpperCase()}`, secretKey: crypto.randomBytes(32).toString("hex"), verloopt: nu + GELDIG_MS });
   return code;
 }
 
@@ -88,7 +88,7 @@ export async function haalWeg(svc: ClusterService, naam: string) {
   if (l?.gekoppeld && l.adres && configVan(l).name === naam) zetOpslag(svc, null);
 }
 
-export interface Ruimte { vrij: number; totaal: number; versie: string }
+export interface Ruimte { vrij: number; totaal: number; versie: string; dagen?: number }
 const ruimtes = new WeakMap<ClusterService, Map<string, { at: number; r: Ruimte | null }>>();
 const binnen = <T>(p: Promise<T>, ms: number): Promise<T> => new Promise((ja, nee) => { const t = setTimeout(() => nee(new Error("geen antwoord")), ms); void p.then(ja, nee).finally(() => clearTimeout(t)); });
 async function vraagStand(c: StoreConfig): Promise<Ruimte> {
@@ -193,15 +193,19 @@ docker pull -q ${q(o.app)} >/dev/null || mis ${q(t("Downloaden lukte niet. Geef 
 printf '%s' ${q(instelling)} > "$MAP/.instelling.json"
 cat > "$MAP/.beheer.sh" <<'EOF'
 #!/bin/bash
-# Back-up van je Eigen Cloud: "bijwerken" haalt de nieuwste versie op, "stop" zet hem uit. Je back-up blijft altijd staan.
+# Back-up van je Eigen Cloud: "bijwerken" haalt de nieuwste versie op, "bewaren 90" houdt oude back-ups 90 dagen, "stop" zet hem uit. Je back-up blijft altijd staan.
 PATH="$PATH:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 MAP=${q(o.map)}
 start() { docker rm -f eigen-opslag >/dev/null 2>&1; docker run -d --name eigen-opslag --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges:true --read-only --log-opt max-size=5m --log-opt max-file=2 -p ${o.poort}:7947 -v "$MAP:/opslag" "$1" node dist/opslag/main.js >/dev/null; }
 case "\${1:-}" in
   start) start "$2";;
   bijwerken) docker pull -q ${q(o.nieuwste)} && start ${q(o.nieuwste)};;
+  bewaren)
+    case "\${2:-}" in ''|*[!0-9]*|?????*) N=0;; *) N=$((10#$2));; esac
+    [ "$N" -ge 30 ] || { echo ${q(t("Geef een aantal dagen van 30 of meer."))}; exit 1; }
+    sed -i 's/"dagen":[0-9]*/"dagen":'"$N/" "$MAP/.instelling.json" && docker restart eigen-opslag >/dev/null;;
   stop) docker rm -f eigen-opslag;;
-  *) echo "sudo bash $MAP/.beheer.sh bijwerken | stop";;
+  *) echo "sudo bash $MAP/.beheer.sh bijwerken | bewaren 90 | stop";;
 esac
 EOF
 bash "$MAP/.beheer.sh" start ${q(o.app)} || mis ${q(t("Starten lukte niet. Kijk wat er misgaat met: sudo docker logs eigen-opslag"))}

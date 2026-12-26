@@ -33,5 +33,7 @@
  ", {0} in het archief": ", {0} in the archive",
  "{0} vervangen door een nieuwe server?": "Replace {0} with a new server?",
  "{0} wordt vervangen": "{0} is being replaced",
- "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}; daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard. Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}; then the old one is removed. Its disk is kept if possible. Your cloud keeps working."
+ "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan.": "After that your own machine no longer takes part; what is on it stays there.",
+ "Daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard.": "After that the old one is removed. Its disk is kept if possible.",
+ "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}. {1} Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}. {1} Your cloud keeps working."
 }

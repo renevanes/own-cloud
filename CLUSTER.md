@@ -180,11 +180,12 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
   gemeten (210 MB met een lege cloud, een scheidsrechter 110 MB). De uploadsnelheden zijn een richtlijn, geen meting.
 - **De code** in de opdracht laat één server toe, geldt twee uur en staat alleen als hash in de database. De configuratie gaat ermee versleuteld over de lijn.
 - **De machine** houdt zijn eigen SSH-, Docker- en firewallinstellingen; staat `ufw` aan, dan komen alleen de poorten erbij. Weghalen: `sudo /opt/eigen/weg.sh ja`.
-- **Valt hij uit**, dan komt er niet vanzelf een betaalde server voor in de plaats, en opnieuw starten kan alleen jij. Je krijgt bericht.
+- **Valt hij uit**, dan krijg je bericht; opnieuw starten kan alleen jij. Of er na een tijd een betaalde server voor in de plaats komt, kies je bij Regels
+  (`src/cluster/eigenregels.ts`); standaard niet.
 - **Een back-up op een eigen machine of NAS** (`src/opslag`, `src/cluster/eigenopslag.ts`) heeft alleen Docker nodig, dus ook een NAS met een Intel- of
   AMD-processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
-  Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud 30 dagen in `.oud`
-  staan, en oude volledige back-ups ruimt de machine zelf op. De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
+  Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud in `.oud`
+  staan, en oude volledige back-ups ruimt de machine zelf op, na het aantal dagen dat je bij het toevoegen koos (later: `.beheer.sh bewaren 90`, alleen op de machine zelf). De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
   wel de namen en groottes van de bestanden. Een programma (image) halen we er daarom nooit vandaan.
   Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
   Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
