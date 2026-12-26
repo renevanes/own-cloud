@@ -119,7 +119,7 @@ test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", asyn
   const { voorkeur } = await import("../src/cluster/profiel.js");
   const oud = { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1, max: 30, zelf: true };
   const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: "behoudend", ...oud }) } as never);
-  assert.deepEqual(v, { profiel: "gewoon", ...oud, kracht: 0, ruimte: 0 });
+  assert.deepEqual(v, { profiel: "gewoon", ...oud, kopie: 2, kracht: 0, ruimte: 0 });
 });
 
 test("gevolgen in het Engels, ook de korte", () => {

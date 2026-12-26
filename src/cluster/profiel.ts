@@ -8,11 +8,13 @@
  *   kijk    het nieuwe beleid geldt. Vóór er een dataserver weggaat: de nieuwe hebben alles, elke opslagplaats is bij, een
  *           hersteltest vanaf de opslag is geslaagd, en iedereen heeft het nieuwe adres kunnen ophalen.
  *   weg     oude servers één voor één weghalen; de leider als laatste (die draagt eerst de leiding over).
+ *   los     alleen als de eigenaar voor minder back-ups koos: na een geslaagde hersteltest de overtollige loskoppelen. Bij de aanbieder
+ *           wordt niets gewist, en terugdraaien koppelt ze weer. Dit gebeurt nooit vanzelf.
  * Opslag en back-ups verhuizen nooit. Wat wel meteen met het profiel meegaat, is hoe snel bestanden die je niet opent goedkoper
  * bewaard worden (lagen.ts en verdelen.ts).
  *
  * Instellingen: plaats_voorkeur, plaats_werk (lopend of laatste), plaats_vooraf (aangekondigd), plaats_gemeld, plaats_niet,
- * plaats_basis (geheugen van vóór een keuze voor een snellere server).
+ * plaats_los (losgekoppelde back-ups, om ze terug te kunnen zetten), plaats_basis (geheugen van vóór een keuze voor een snellere server).
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -25,13 +27,14 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
 import { getAdapter } from "./adapters.js";
 import type { ServersCapability, SizeOption } from "./adapters/types.js";
-import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, weeg, type Kandidaat, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
+import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
 import type { Policy } from "./config.js";
 import { gevolgen, inHetKort, type Regels } from "./gevolgen.js";
-import { euro, serverPrice, storeOfferId } from "./costs.js";
+import { estimate, euro, serverPrice, storeOfferId } from "./costs.js";
 import { createJob } from "./jobs.js";
 import { aanbieder } from "./lagen.js";
 import type { ClusterService } from "./service.js";
+import type { StoreConfig } from "./stores.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 
 registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true });
@@ -54,17 +57,21 @@ export const TERUG_DAGEN = 30;
  */
 const ERBIJ: Record<string, number> = { scaleway: 0.004 * 730 + 25 * 0.000118 * 730, hetzner: 0.5, ovh: 0.0027 * 730 };
 
-type Fase = "bij" | "kijk" | "weg" | "klaar" | "mislukt" | "gestopt";
+type Fase = "bij" | "kijk" | "weg" | "los" | "klaar" | "mislukt" | "gestopt";
+/** Een losgekoppelde back-up. De gegevens staan hier zolang terugdraaien kan, en gaan nooit naar een scherm. */
+interface Los { sinds: number; store: StoreConfig }
 interface Werk {
   fase: Fase; begonnen: number; sinds: number; vanzelf: boolean;
   /** Waar het heen gaat, waar het vandaan komt en wat daarvan weggaat. */
   servers: PlanServer[]; vorige: PlanServer[]; weg: string[];
+  /** Namen van de back-ups die los gaan. */
+  los?: string[];
   spawn: string[]; drill?: string; remove?: string[];
   /** Het beleid en de voorkeur van ervoor, om terug te kunnen. */
   beleid: string | null; voorkeur: Voorkeur | null;
   bedrag: number; fout?: string;
 }
-const BEZIG: Fase[] = ["bij", "kijk", "weg"];
+const BEZIG: Fase[] = ["bij", "kijk", "weg", "los"];
 
 function lees<T>(svc: ClusterService, key: string): T | null {
   try { return JSON.parse(svc.getSetting(key) || "null") as T | null; } catch { return null; }
@@ -73,11 +80,11 @@ const zet = (svc: ClusterService, key: string, v: unknown) => svc.setSettingRaw(
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
 /**
- * Een keuze van vóór de treden `opslag`, `kracht` en `ruimte` telt als: alles direct bij de hand, en een gewone server. Een profiel dat
+ * Een keuze van vóór de treden `kopie`, `opslag`, `kracht` en `ruimte` telt als: alle back-ups houden, alles direct bij de hand, en een gewone server. Een profiel dat
  * niet meer bestaat (Behoudend) heet voortaan zoals de aanrader; de treden blijven wat ze waren, dus er verandert niets aan je cloud.
  */
 const bestaand = (id: string) => (PROFIELEN.find((p) => p.id === id) ?? PROFIELEN.find((p) => p.aanrader)!).id;
-export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0 }; };
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), kopie: v.kopie ?? 2, opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0 }; };
 export const werk = (svc: ClusterService) => lees<Werk>(svc, "plaats_werk");
 const bezig = (svc: ClusterService) => { const w = werk(svc); return w && BEZIG.includes(w.fase) ? w : null; };
 
@@ -170,11 +177,39 @@ async function staat(svc: ClusterService): Promise<Staat[]> {
   });
 }
 
-interface Beeld { lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: number; opslagBekend: boolean }
+interface Beeld { lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: number; opslagBekend: boolean; opslagen: Opslagplek[] }
 async function beeld(svc: ClusterService, maxOud: number): Promise<Beeld> {
   const { lijst, stil } = await kandidaten(svc, maxOud);
   const kosten = await svc.kostenStand(false).catch(() => null);
-  return { lijst, stil, staat: await staat(svc), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null) };
+  return { lijst, stil, staat: await staat(svc), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null), opslagen: await opslagen(svc) };
+}
+
+const opslagIds = () => Object.keys(ERBIJ).concat("upcloud", "exoscale", "aws", "azure", "google");
+const opslagBij = (s: StoreConfig) => aanbieder(s) ?? storeOfferId(s.name, opslagIds());
+/** De gekoppelde back-ups, met wat de laatste meting van de kosten ervan weet. */
+async function opslagen(svc: ClusterService): Promise<Opslagplek[]> {
+  const klasse = await oordeel();
+  return svc.cfg.stores.map((s) => {
+    const id = opslagBij(s), a = id ? getAdapter(id) : undefined, m = svc.opslagMaten?.find((x) => x.name === s.name);
+    return { naam: s.name, provider: id ?? s.name, bedrijf: a?.name ?? s.name, plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", oordeel: id ? klasse(id) : "eigen",
+      heel: !!m && m.bytes !== null && !m.archief, bekend: !!m && m.bytes !== null && (m.pricePerGbMonth !== null || !!m.step), werk: s.purpose === "replica" };
+  });
+}
+/** Wat de opslag met deze namen per maand kost, voor zover bekend. */
+const opslagKost = (svc: ClusterService, namen: string[]) => estimate([], (svc.opslagMaten ?? []).filter((m) => namen.includes(m.name)), (id) => id).total;
+
+/** De afweging voor servers en back-ups samen. */
+function weegAlles(svc: ClusterService, v: Voorkeur, b: Beeld): Plan | null {
+  const k = kiesOpslag(v, b.opslagen, b.staat.filter((s) => s.kind === "data").map((s) => s.provider), (namen) => opslagKost(svc, namen));
+  const straks = k.los.length ? Math.min(b.opslag, opslagKost(svc, b.opslagen.filter((s) => !k.los.includes(s)).map((s) => s.naam))) : b.opslag;
+  const p = weeg(v, b.lijst, b.staat, straks, { los: k.los, opslagNu: b.opslag });
+  if (!p) return null;
+  p.letOp.push(...k.letOp);
+  if (k.los.length) p.letOp.push(`Er wordt niets gewist. De back-up bij ${[...new Set(k.los.map((s) => s.bedrijf))].join(" en ")} kost nog geld tot je hem daar zelf weggooit.`);
+  const over = b.opslagen.filter((s) => !k.los.includes(s)), bij = new Set([...over.map((s) => s.provider), ...p.servers.filter((s) => s.kind === "data").map((s) => s.provider)]);
+  if (v.kopie === 0 && over.length === 1 && bij.size === 1) p.letOp.push("Je server en je enige back-up staan bij hetzelfde bedrijf. Raak je dat account kwijt, dan ben je alles kwijt.");
+  if (v.kopie === 0 && v.opslag) p.letOp.push("Met één back-up blijven oude bestanden gewoon op je server staan.");
+  return p;
 }
 
 const adresVanzelf = (svc: ClusterService) => svc.cfg.dns.length > 0;
@@ -182,10 +217,10 @@ export const HAND = "Je cloud kan je adres niet zelf bijwerken. Een server met j
 const raaktAdres = (p: Pick<Plan, "weg">) => p.weg.some((s) => s.kind === "data");
 
 async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Plan | null> {
-  const p = weeg(v, b.lijst, b.staat, b.opslag);
+  const p = weegAlles(svc, v, b);
   if (!p) return null;
-  const klasse = await oordeel(), ids = Object.keys(ERBIJ).concat("upcloud", "exoscale", "aws", "azure", "google");
-  const bij = svc.cfg.stores.map((s) => storeOfferId(s.name, ids));
+  const klasse = await oordeel(), weg = new Set(p.los.map((s) => s.naam));
+  const bij = svc.cfg.stores.filter((s) => !weg.has(s.name)).map((s) => storeOfferId(s.name, opslagIds()));
   if (v.uitval >= 3 && bij.length && new Set(bij).size < 2) p.letOp.push("Al je opslag staat bij één bedrijf. Zet er in Beheer een kopie bij een ander bedrijf bij.");
   if (v.eigendom && bij.some((id) => id && ["niet", ...(v.eigendom === 2 ? ["kanttekening", "deels"] : [])].includes(klasse(id)))) p.letOp.push("Je opslag staat bij een bedrijf dat niet bij je keuze past. Opslag verplaatst je cloud nooit zelf. Dat doe je in Beheer.");
   if (v.max !== null && !b.opslagBekend) p.letOp.push("De kosten van je opslag zijn nog niet bekend. Die tellen niet mee.");
@@ -198,12 +233,15 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
 }
 
 /** De regels onder een voorkeur; zonder voorkeur wat er nu geldt. */
-function regels(svc: ClusterService, v: Voorkeur | null): Regels {
-  const pol = svc.policy(), ids = Object.keys(ERBIJ).concat("upcloud", "exoscale", "aws", "azure", "google");
-  const bedrijf = (naam: string, i: number) => { const id = aanbieder(svc.cfg.stores[i]) ?? storeOfferId(naam, ids); return id ? getAdapter(id)?.name ?? id : naam; };
+function regels(svc: ClusterService, v: Voorkeur | null, los: Opslagplek[] = []): Regels {
+  const pol = svc.policy(), oud = v ?? voorkeur(svc);
+  const bedrijf = (s: StoreConfig) => { const id = opslagBij(s); return id ? getAdapter(id)?.name ?? id : s.name; };
   return { ...(v ? BACKUP[v.backup] : { snapshotEveryHours: pol.snapshotEveryHours, drillEveryDays: pol.drillEveryDays }), retentionDays: pol.retentionDays,
-    opslag: v ? v.opslag : voorkeur(svc)?.opslag ?? 0, kopieen: svc.cfg.stores.map((s, i) => bedrijf(s.name, i)) };
+    opslag: oud?.kopie === 0 ? 0 : oud?.opslag ?? 0, kopieen: svc.cfg.stores.filter((s) => !los.some((l) => l.naam === s.name)).map(bedrijf) };
 }
+
+/** Losgekoppelde back-ups die niet intussen weer gekoppeld zijn. */
+const losNu = (svc: ClusterService) => (lees<Los[]>(svc, "plaats_los") ?? []).filter((x) => !svc.cfg.stores.some((s) => s.name === x.store.name));
 
 // ───────── Uitvoeren ─────────
 
@@ -225,13 +263,13 @@ function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
   zet(svc, "cluster_policy", { ...nu, minDataNodes: tel("data"), witnesses: tel("witness"), autoHeal: true, ...(placement.length ? { placement } : {}) });
 }
 
-function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag">, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null) {
+function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null) {
   magBeginnen(svc);
   if (raaktAdres(plan) && !adresVanzelf(svc)) throw fout(409, HAND);
   for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Mijn clouds.`);
   svc.db!.transaction(() => {
     const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s) }));
-    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag };
+    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag };
     zet(svc, "plaats_werk", w);
     zet(svc, "plaats_vooraf", null);
   })();
@@ -254,7 +292,7 @@ function terugdraaien(svc: ClusterService, w: Werk, fase: "mislukt" | "gestopt",
     }
     zet(svc, "plaats_werk", { ...w, fase, sinds: Date.now(), fout: reden });
     // Niet morgen vanzelf nog eens hetzelfde proberen.
-    zet(svc, "plaats_niet", { wat: kenmerk({ erbij: w.servers.filter((s) => !s.nodeId), weg: w.weg.map((nodeId) => ({ nodeId }) as PlanServer) }), tot: Date.now() + 7 * DAG });
+    zet(svc, "plaats_niet", { wat: kenmerk({ erbij: w.servers.filter((s) => !s.nodeId), weg: w.weg.map((nodeId) => ({ nodeId }) as PlanServer), los: (w.los ?? []).map((naam) => ({ naam }) as Opslagplek) }), tot: Date.now() + 7 * DAG });
   })();
   svc.event("plaats", `Aanpassen gestopt: ${reden}`, "warn");
 }
@@ -271,6 +309,22 @@ async function wachtOp(svc: ClusterService, w: Werk): Promise<string | null> {
     if (info?.mist !== 0) return "De nieuwe server haalt nog bestanden op.";
   }
   return null;
+}
+
+/** De back-ups die blijven. Is dat er één, dan is het loskoppelen strenger (unlinkStore). */
+const overig = (svc: ClusterService, w: Werk) => svc.cfg.stores.filter((s) => !w.los!.includes(s.name));
+/** Waarom er nog geen back-up los mag, of null als dat kan. */
+function wachtOpLos(svc: ClusterService, w: Werk): string | null {
+  if (overig(svc, w).length === 1 && svc.elders.lijst.length) return "Oude bestanden komen eerst terug op je server.";
+  const d = w.drill ? taak(svc, w.drill)?.status : null;
+  return d === "done" || d === "failed" ? null : "Je cloud test of alles terug te halen is uit de back-up die blijft.";
+}
+/** Slaagde de hersteltest voor elke back-up die blijft? Of de andere het nog doet, maakt niet uit: die gaat juist los. */
+function getest(svc: ClusterService, w: Werk) {
+  let r: { store: string; ok: boolean }[] = [];
+  try { r = JSON.parse(taak(svc, w.drill!)?.state ?? "{}").results ?? []; } catch { /* geen uitslag */ }
+  const over = overig(svc, w);
+  return over.length > 0 && over.every((s) => r.some((x) => x.store === s.name && x.ok));
 }
 
 /** Eén stap verder met wat er loopt. */
@@ -308,6 +362,23 @@ async function stap(svc: ClusterService, w: Werk) {
     })();
     return;
   }
+  if (w.fase === "los") {
+    const nog = svc.cfg.stores.filter((s) => w.los!.includes(s.name));
+    if (nog.length) {
+      const mis = (reden: string) => { naar("mislukt", { fout: reden }); return bericht("Je cloud aanpassen is niet helemaal gelukt", reden, `mis:${w.begonnen}`); };
+      if (Date.now() - w.sinds > KIJK_MAX) return mis("Een deel van je back-ups loskoppelen lukte niet op tijd. Wat nog gekoppeld is, blijft gewoon werken.");
+      if (overig(svc, w).length === 1 && svc.elders.lijst.length) { svc.verdeelNu(); return; }
+      if (!w.drill) return zet(svc, "plaats_werk", { ...w, drill: createJob(svc, "drill", {}) });
+      if (wachtOpLos(svc, w)) return;
+      if (!getest(svc, w)) return mis("De hersteltest van de back-up die blijft lukte niet. Daarom gebruikt je cloud alle back-ups nog.");
+      const s = nog[0], bewaard = lees<Los[]>(svc, "plaats_los") ?? [];
+      // Eén keer vastleggen, en dan pas de volgende ronde los: elke wijziging moet eerst in de back-up staan die blijft.
+      if (!bewaard.some((x) => x.sinds >= w.begonnen && x.store.name === s.name)) return zet(svc, "plaats_los", [...bewaard.filter((x) => x.store.name !== s.name), { sinds: Date.now(), store: s }]);
+      await svc.unlinkStore(s.name, overig(svc, w).length === 1 ? 1 : 2); // lukt het nu niet, dan de volgende ronde weer
+      return;
+    }
+    return klaar(svc, w, naar);
+  }
   const jobs = (w.remove ?? []).map((id) => taak(svc, id)?.status);
   if (jobs.some((s) => s === "failed")) {
     const reden = "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Waar draait je cloud.";
@@ -315,14 +386,19 @@ async function stap(svc: ClusterService, w: Werk) {
     return bericht("Je cloud aanpassen is niet helemaal gelukt", reden, `mis:${w.begonnen}`);
   }
   if (jobs.some((s) => s !== "done")) return;
+  if (w.los?.length) return naar("los");
+  klaar(svc, w, naar);
+}
+function klaar(svc: ClusterService, w: Werk, naar: (fase: Fase) => void) {
   naar("klaar");
   svc.event("plaats", "Je cloud past weer bij je profiel");
-  bericht("Je cloud is aangepast", `Alles draait nu op de plek die bij je profiel past, voor ongeveer ${euro(w.bedrag)} per maand.`, `klaar:${w.begonnen}`);
+  bericht("Je cloud is aangepast", `Alles draait nu op de plek die bij je profiel past, voor ongeveer ${euro(w.bedrag)} per maand.${w.los?.length ? " De losgekoppelde back-ups kosten nog geld tot je ze bij de aanbieder weggooit." : ""}`, `klaar:${w.begonnen}`);
 }
 
 const omschrijf = (p: Plan) => [
   ...p.erbij.map((s) => (s.kind === "data" ? `Erbij: een server in ${s.stad} bij ${s.naam}.` : `Erbij: een scheidsrechter in ${s.stad} bij ${s.naam}.`)),
   ...p.weg.map((s) => (s.kind === "data" ? `Weg: een server in ${s.stad} bij ${s.naam}.` : `Weg: de scheidsrechter in ${s.stad} bij ${s.naam}.`)),
+  ...p.los.map((s) => `Niet meer gebruiken: een back-up bij ${s.bedrijf}.`),
   `Je cloud kost dan ongeveer ${euro(p.bedrag)} per maand, nu ${euro(p.nu)}.`,
 ].join(" ");
 
@@ -359,6 +435,7 @@ async function afwegen(svc: ClusterService, v: Voorkeur, now: number) {
 export async function profielRonde(svc: ClusterService, now = Date.now()) {
   const w = bezig(svc);
   if (w) return stap(svc, w);
+  if (lees<Los[]>(svc, "plaats_los")?.some((x) => now - x.sinds > TERUG_DAGEN * DAG)) zet(svc, "plaats_los", lees<Los[]>(svc, "plaats_los")!.filter((x) => now - x.sinds <= TERUG_DAGEN * DAG));
   const v = voorkeur(svc);
   if (!v || now - bekeken < 6 * UUR && (lees<{ op: number }>(svc, "plaats_vooraf")?.op ?? Infinity) > now) return;
   if (svc.getSetting("cluster_mode") === "sleeping" || svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type NOT IN ('drill','snapshot')").get()) return;
@@ -371,7 +448,7 @@ export const opnieuwAfwegen = () => { bekeken = 0; };
 // ───────── Routes ─────────
 
 const trap = (id: (typeof TREDEN)[number]["id"]) => integer(0, TREDEN.find((t) => t.id === id)!.opties.length - 1);
-const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"),
+const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), kopie: trap("kopie"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"),
   max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" } }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
 const VERS = 10 * 60_000;
 
@@ -394,11 +471,12 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     const plan = v ? await maakPlan(svc, v, b) : null;
     return {
       enabled: true, voorkeur: v, treden: TREDEN, max: v ? v.max : totaalBudget(),
-      profielen: PROFIELEN.map((p) => { const x = weeg(ingevuld(svc, p), b.lijst, b.staat, b.opslag); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers) : null }; }),
-      plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v), { servers: b.staat, regels: regels(svc, null) }) : null,
+      profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, svc.cfg.stores.length - x.los.length) : null }; }),
+      plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan.los), { servers: b.staat, regels: regels(svc, null) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
-      werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : null },
+      werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
+      losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? x.store.name, naam: x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
       verdeling: svc.verdeling,
       adresVanzelf: adresVanzelf(svc), sleutels: new Set(b.lijst.map((k) => k.provider)).size,
     };
@@ -407,12 +485,12 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   /** Wat een keuze zou betekenen, zonder iets te bewaren. */
   app.post<{ Body: Voorkeur }>(`${pad}/voorbeeld`, { schema: { body: KEUZE } }, async (req) => {
     const svc = nodig();
-    const v = { ...req.body, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, 20 * UUR), plan = await maakPlan(svc, v, b);
-    return { plan, kort: plan && inHetKort(plan.servers), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v), { servers: b.staat, regels: regels(svc, null) }) };
+    const v = { ...req.body, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, 20 * UUR), plan = await maakPlan(svc, v, b);
+    return { plan, kort: plan && inHetKort(plan.servers, svc.cfg.stores.length - plan.los.length), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan.los), { servers: b.staat, regels: regels(svc, null) }) };
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {
-    const svc = nodig(), v = { ...req.body, opslag: req.body.opslag ?? voorkeur(svc)?.opslag ?? 0, kracht: req.body.kracht ?? voorkeur(svc)?.kracht ?? 0, ruimte: req.body.ruimte ?? voorkeur(svc)?.ruimte ?? 0 };
+    const svc = nodig(), v = { ...req.body, kopie: req.body.kopie ?? voorkeur(svc)?.kopie ?? 2, opslag: req.body.opslag ?? voorkeur(svc)?.opslag ?? 0, kracht: req.body.kracht ?? voorkeur(svc)?.kracht ?? 0, ruimte: req.body.ruimte ?? voorkeur(svc)?.ruimte ?? 0 };
     if (v.zelf && v.max === null) throw fout(400, "Vul eerst in wat je cloud hooguit mag kosten. Zonder grens doet hij niets vanzelf.");
     if (bezig(svc)) throw fout(409, "Je cloud is al aan het verhuizen.");
     svc.db!.transaction(() => {
@@ -448,6 +526,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   app.post(`${pad}/stop`, async () => {
     const svc = nodig(), w = bezig(svc);
     if (!w) return { ok: true };
+    if (w.fase === "los") throw fout(409, "Je back-ups worden al losgekoppeld. Terugdraaien kan zodra het klaar is.");
     if (w.fase === "weg") throw fout(409, "De oude servers worden al weggehaald. Stoppen kan niet meer; terugdraaien kan zodra het klaar is.");
     terugdraaien(svc, w, "gestopt", "Je hebt het zelf gestopt.");
     return { ok: true };
@@ -463,6 +542,10 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       servers.push(i >= 0 ? over.splice(i, 1)[0] : { ...s, nodeId: null });
     }
     const vast = over.filter((s) => s.vast), weg = over.filter((s) => !s.vast), alle = [...servers, ...vast];
+    // De back-ups van toen weer erbij. Je cloud vult zelf aan wat ze intussen misten.
+    const terug = losNu(svc).filter((x) => w.los?.includes(x.store.name)).map((x) => x.store);
+    magBeginnen(svc);
+    if (terug.length) { await svc.zetBeheer({ stores: [...svc.cfg.stores, ...terug] }); zet(svc, "plaats_los", null); svc.event("config", "Een losgekoppelde back-up wordt weer gebruikt"); }
     begin(svc, { servers: alle, erbij: alle.filter((s) => !s.nodeId), weg, bedrag: alle.reduce((a, s) => a + (s.bedrag ?? 0), b.opslag) }, b.staat, false, voorkeur(svc));
     const v = voorkeur(svc);
     if (v) zet(svc, "plaats_voorkeur", { ...v, zelf: false });

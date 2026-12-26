@@ -13,13 +13,14 @@ const optie = (id: Trede, n: number) => TREDEN.find((t) => t.id === id)!.opties[
 const aantal = {
   servers: (n: number) => (n === 1 ? "1 server" : `${n} servers`),
   steden: (n: number) => (n === 1 ? "1 stad" : `${n} steden`),
+  kopieen: (n: number) => (n === 1 ? "1 back-up" : `${n} back-ups`),
   bedrijven: (n: number) => (n === 1 ? "1 cloud" : `${n} clouds`),
 };
 const steden = (s: PlanServer[]) => uniek(s.map((x) => x.stad));
 const bedrijven = (s: PlanServer[]) => uniek(s.map((x) => x.naam));
 
 /** De aantallen in één regel, voor in de lijst met profielen. */
-export const inHetKort = (s: PlanServer[]) => [aantal.servers(s.length), aantal.steden(Math.max(1, steden(s).length)), aantal.bedrijven(bedrijven(s).length)];
+export const inHetKort = (s: PlanServer[], kopieen?: number) => [aantal.servers(s.length), aantal.steden(Math.max(1, steden(s).length)), aantal.bedrijven(bedrijven(s).length), ...(kopieen ? [aantal.kopieen(kopieen)] : [])];
 
 const UITVAL = ["Even offline, dan terug uit je back-up", "De reserve neemt het over", "Werkt door, ook als een stad uitvalt", "Werkt door, ook als de cloud onder je hoofdserver uitvalt", "Werkt door, ook als een hele cloud uitvalt"];
 const elkeDagen = (n: number) => (n === 1 ? "Elke dag" : n === 7 ? "Elke week" : n === 14 ? "Elke twee weken" : `Elke ${n} dagen`);

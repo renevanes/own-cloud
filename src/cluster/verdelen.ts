@@ -22,8 +22,9 @@ const PER_RONDE = 500;
 /** null: alles direct bij de hand. undefined: er is geen profiel gekozen, en dan gebeurt hier niets. */
 export function tempo(svc: Pick<ClusterService, "getSetting">): Tempo | null | undefined {
   try {
-    const v = JSON.parse(svc.getSetting("plaats_voorkeur") || "null") as { opslag?: number } | null;
-    return v ? TEMPO[v.opslag ?? 0] ?? null : undefined;
+    const v = JSON.parse(svc.getSetting("plaats_voorkeur") || "null") as { opslag?: number; kopie?: number } | null;
+    // Met één back-up blijft alles op de server: anders is er van een oud bestand nog maar één kopie.
+    return v ? TEMPO[v.kopie === 0 ? 0 : v.opslag ?? 0] ?? null : undefined;
   } catch { return undefined; }
 }
 
