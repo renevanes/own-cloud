@@ -12,6 +12,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { stilSinds } from "./stil.js";
+import { zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
@@ -213,7 +214,8 @@ const STEPS: Record<JobType, Step> = {
   },
 
   /** Verhuizen = nieuwe node erbij, bijwerken, dan de oude weg (eventueel na leiderschapsoverdracht). */
-  async move(svc, p, s) {
+  async move(svc, p, s, job) {
+    if (p.zelfde) return zelfdeServer(svc, p, s, job.id, (store) => imageSource(svc, store));
     const db = svc.db!;
     const n = node(svc, p.nodeId);
     if (!s.step) {

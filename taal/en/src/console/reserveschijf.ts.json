@@ -1,0 +1,8 @@
+{
+ "Je cloud draait nog een versie die dit niet kan. Wacht tot hij is bijgewerkt; er is niets veranderd.": "Your cloud still runs a version that cannot do this. Wait until it has been updated; nothing has changed.",
+ "De reserve doet nu niet gewoon mee; er is niets veranderd": "The standby server is not taking part normally right now; nothing has changed",
+ "Niet al je servers antwoorden nu; er is niets veranderd": "Not all your servers are responding right now; nothing has changed",
+ "De DNS-regel van je domein wijst nog niet naar je hoofdcloud. Zonder de reserve is je cloud dan niet te bereiken. Pas die eerst aan; er is niets veranderd.": "The DNS record of your domain does not point to your main cloud yet. Without the standby server your cloud cannot be reached. Change it first; nothing has changed.",
+ "Er staat nog een oude schijf van de vorige keer. Kies eerst 'oude-schijf-weg'.": "There is still an old disk from last time. Choose 'oude-schijf-weg' first.",
+ "Het lukte niet: {0}": "It did not work: {0}"
+}

@@ -17,7 +17,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     { uuid: "0aaaaaaa-0000-4000-8000-000000000001", title: "Ubuntu Server 24.04 kopie van de Dienst", access: "private", type: "template" },
   ];
   const schijven = new Map<string, any>();
-  const schijf = (encrypted = "no") => { const s = { uuid: uuid(), title: "root", type: "normal", encrypted }; schijven.set(s.uuid, s); return s.uuid; };
+  const schijf = (encrypted = "no", size = 25) => { const s = { uuid: uuid(), title: "root", type: "normal", encrypted, size }; schijven.set(s.uuid, s); return s.uuid; };
   const upcLabels = (s: any) => Object.fromEntries((s.labels?.label ?? []).map((l: any) => [l.key, l.value]));
 
   // UpCloud Managed Object Storage: instantie → buckets en gebruikers met beleid en sleutels (geheim alleen bij het maken).
@@ -122,7 +122,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     }
     if (p === "/upc/server" && c.method === "POST") {
       const s = { ...structuredClone(c.body.server), uuid: uuid(), state: "started", created: Date.now(), ip_addresses: { ip_address: [{ access: "public", family: "IPv4", address: `198.51.100.${n % 250}` }] } };
-      for (const d of s.storage_devices.storage_device) Object.assign(d, { type: "disk", address: "virtio:0", storage: schijf(d.encrypted) });
+      for (const d of s.storage_devices.storage_device) Object.assign(d, { type: "disk", address: "virtio:0", storage: schijf(d.encrypted, Number(d.size) || 25) });
       upc.set(s.uuid, s);
       return [202, { server: s }];
     }

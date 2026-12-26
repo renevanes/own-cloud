@@ -13,9 +13,13 @@ import { listChain } from "../cluster/backup.js";
  */
 import { overleg, verseBackup } from "./versebackup.js";
 import { vervangReserve } from "./reservevervangen.js";
+import { schoneSchijf } from "./reserveschijf.js";
+import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { hoofdBijwerken } from "./hoofdbijwerken.js";
 import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
-import { resolveImage } from "../cluster/updates.js";
+import { resolveImage, type NodeInfo } from "../cluster/updates.js";
+import { keysFor } from "../cluster/config.js";
+import { rpc } from "../cluster/transport.js";
 import { standVoorEigenaar } from "./standeigenaar.js";
 import crypto from "node:crypto";
 import { resolve4 } from "node:dns/promises";
@@ -42,7 +46,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -136,6 +140,23 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     if (actie === "hoofd-bijwerken") {
       await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });
       return { domein, draait: await leeft(oudIp), ip: oudIp! };
+    }
+    if (actie === "oude-schijf-weg") {
+      if (!ok) throw new Error("Je cloud antwoordt niet. Dan blijft de oude schijf voor de zekerheid staan.");
+      const schijven = await kant.upcloud.beheer.looseDisks(oudeSchijf(CLUSTER));
+      for (const s of schijven) await kant.upcloud.beheer.deleteDisk(s);
+      stap(schijven.length ? "De oude schijf is weg" : "Er is geen oude schijf meer");
+      return { domein, draait: true, ip: oudIp! };
+    }
+    if (actie === "reserve-schone-schijf") {
+      const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
+      if (!reserve || reserve.provider !== "upcloud") throw new Error("Er is geen reserve bij UpCloud; er is niets veranderd. Leidt die nu zelf, kies dan eerst in de app bij je servers 'Hoofdcloud maken' voor de andere.");
+      if (!ok) throw new Error("Je hoofdcloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      await schoneSchijf({
+        c, met, stores: c.stores.map((st) => makeStore(st)), nodeId: reserve.id, info: async (url) => (await rpc(keysFor(c).cluster, url, { type: "nodeInfo" }, 5000)) as NodeInfo,
+        dnsKlopt: () => dnsKlopt(oudIp!), losseSchijven: () => kant.upcloud.beheer.looseDisks(oudeSchijf(CLUSTER)), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 60 * 60_000,
+      });
+      return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "reserve-herstarten" || actie === "reserve-herstellen" || actie === "reserve-vervangen") {
       // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.

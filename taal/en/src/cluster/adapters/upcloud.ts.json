@@ -19,5 +19,6 @@
  "Eigen endpoint (zie UpCloud-console)": "Own endpoint (see UpCloud console)",
  "Maak een Object Storage-instantie; kopieer de endpoint-URL en een toegangssleutel.": "Create an Object Storage instance; copy the endpoint URL and an access key.",
  "€ 5 per aangebroken 250 GB": "€ 5 per 250 GB started",
- "UpCloud Object Storage": "UpCloud Object Storage"
+ "UpCloud Object Storage": "UpCloud Object Storage",
+ "De nieuwe schijf bleef kleiner dan de oude": "The new disk stayed smaller than the old one"
 }

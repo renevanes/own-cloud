@@ -21,6 +21,7 @@ import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifes
 import { DEFAULT_POLICY, keysFor } from "../cluster/config.js";
 import { portsFor } from "../cluster/firewall.js";
 import { open, randomKeyHex, seal } from "../cluster/crypto.js";
+import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { openUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
@@ -30,7 +31,7 @@ import { scwKeys } from "./extras.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   upcloudToken: string;
@@ -75,7 +76,7 @@ export const EXTRA = "scaleway-nl-ams-backup", EXTRA_BUCKET = "eigen-cloud-backu
 export const TWEEDE = "scaleway-fr-par-backup", TWEEDE_BUCKET = "eigen-cloud-tweede-", TWEEDE_REGIO = "fr-par";
 const PROEF = "herstelproef";
 /** Zo heet de schijf van vóór 'vernieuwen' bij UpCloud, tot 'oude-schijf-weg' hem weghaalt. */
-const OUDE_SCHIJF = "mijn-cloud oude schijf";
+const OUDE_SCHIJF = oudeSchijf("mijn-cloud");
 const tijd = (ts: number) => new Date(ts).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" });
 const SCRYPT = { N: 1 << 17, r: 8, p: 1 };
 const afleiden = (ww: string, salt: Buffer, k: { N: number; r: number; p: number }) =>
@@ -196,8 +197,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
-  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
-  if (["formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten"].includes(actie)) throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
+  else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
+  if (["formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten"].includes(actie)) throw new Error(`'${actie}' werkt alleen als je cloud bij Scaleway draait. Er is niets veranderd.`);
   const naam = o.naam || "rene";
   if (!/^[a-z0-9._+-]+$/.test(naam)) throw new Error("De naam voor je adres mag alleen kleine letters, cijfers en . _ + - bevatten");
   const wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar, zoekAdres = o.zoekAdres ?? resolve4, regio = o.regio || "nl-ams1";

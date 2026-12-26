@@ -96,7 +96,9 @@ export class UpCloudProvider implements Provider {
         }
       }
       await this.waitState(uuid, "stopped");
-      if (await this.rootDisk(uuid) === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
+      const nieuw = await this.rootDisk(uuid);
+      if (nieuw === disk) throw new Error("UpCloud heeft de schijf niet vervangen");
+      await this.evenGroot(nieuw, disk);
       await api(url, { method: "PUT", headers: this.h(), body: JSON.stringify({ server: { labels: { label: [...labels.filter((l) => l.key !== "node"), { key: "node", value: nodeId }] } } }) });
     } catch (e) {
       await this.restoreDisk(uuid, disk).catch((t) => { throw new Error(`${(e as Error).message}. Ook de oude schijf terugzetten lukte niet: ${(t as Error).message}`); });
@@ -144,6 +146,15 @@ export class UpCloudProvider implements Provider {
     throw new Error(`De server bleef te lang bezig (verwacht: ${want})`);
   }
   private async rootDisk(uuid: string) { return (await this.device(uuid)).storage; }
+  schijf(uuid: string) { return this.rootDisk(uuid); }
+  /** `rebuild` kent geen grootte. Is de nieuwe schijf kleiner dan de oude, dan groeit hij mee; de server moet daarvoor uit staan. */
+  private async evenGroot(disk: string, als: string) {
+    const maat = async (d: string) => Number((await api(`${this.base}/storage/${d}`, { headers: this.h() })).json.storage?.size) || 0;
+    const wil = await maat(als);
+    if (await maat(disk) >= wil) return;
+    await api(`${this.base}/storage/${disk}`, { method: "PUT", headers: this.h(), body: JSON.stringify({ storage: { size: String(wil) } }) });
+    if (await maat(disk) < wil) throw new Error("De nieuwe schijf bleef kleiner dan de oude");
+  }
   /** Netjes uit (lukt dat niet binnen ongeveer twee en een halve minuut, dan hard) of weer aan, en wachten tot het zover is. */
   async power(uuid: string, on: boolean) {
     const url = `${this.base}/server/${uuid}`, want = on ? "started" : "stopped";

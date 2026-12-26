@@ -51,6 +51,14 @@ export interface Provider {
   restart?(serverId: string, hard?: boolean): Promise<void>;
   /** Aan- of uitzetten, en wachten tot het zover is. */
   power?(serverId: string, on: boolean): Promise<void>;
+  /**
+   * Dezelfde server en hetzelfde adres met een schone schijf en een nieuw opstartscript. Geeft de id van de oude schijf, die los bewaard
+   * blijft; mislukt het, dan zit de oude er weer in. Alleen samen met `restoreDisk` (de oude terug) en `schijf` (wat er nu in zit).
+   */
+  rebuild?(serverId: string, nodeId: string, userData: string): Promise<string>;
+  restoreDisk?(serverId: string, disk: string): Promise<void>;
+  schijf?(serverId: string): Promise<string>;
+  renameDisk?(disk: string, title: string): Promise<unknown>;
   /** Alle servers van dit cluster (om vergeten servers op te ruimen). Een fout bij inloggen moet een fout geven. */
   list(cluster: string): Promise<{ serverId: string; nodeId: string }[]>;
   /** Reverse DNS (PTR) van de IP-adressen zetten, als de aanbieder dat via de API kan. */

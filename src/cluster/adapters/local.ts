@@ -47,6 +47,25 @@ export class LocalProvider implements Provider {
   country() {
     return "NL";
   }
+  /** De 'schijf' van een lokale server is zijn map. */
+  async schijf(serverId: string) { return this.registry().data[serverId].dir; }
+  async rebuild(serverId: string, nodeId: string, userData: string) {
+    const oud = this.registry().data[serverId], dir = path.join(this.cfg.baseDir, `${nodeId}-${Date.now()}`);
+    fs.mkdirSync(dir, { recursive: true });
+    await this.wissel(serverId, dir, nodeId, { ...oud.env, DATA_DIR: path.join(dir, "data"), BOOTSTRAP_URL: /BOOTSTRAP_URL=(\S+)/.exec(userData)?.[1] ?? "", JOIN_TOKEN: /JOIN_TOKEN=(\S+)/.exec(userData)?.[1] ?? "", NODE_ID: nodeId });
+    return oud.dir;
+  }
+  async restoreDisk(serverId: string, dir: string) {
+    const nodeId = path.basename(dir).replace(/-\d+$/, "");
+    await this.wissel(serverId, dir, nodeId, { ...this.registry().data[serverId].env, DATA_DIR: path.join(dir, "data"), BOOTSTRAP_URL: "", JOIN_TOKEN: "", NODE_ID: nodeId });
+  }
+  private async wissel(serverId: string, dir: string, nodeId: string, env: Record<string, string>) {
+    const reg = this.registry(), e = reg.data[serverId];
+    try { process.kill(-e.pid, "SIGKILL"); } catch { /* stond al uit */ }
+    await new Promise((r) => setTimeout(r, 500)); // de poorten komen vrij
+    Object.assign(e, { dir, nodeId, env, pid: this.start(dir, env) });
+    fs.writeFileSync(reg.f, JSON.stringify(reg.data, null, 2));
+  }
   async create(s: CreateSpec): Promise<ServerInfo> {
     const [http, smtp, cl] = [await freePort(), await freePort(), await freePort()];
     const dir = path.join(this.cfg.baseDir, `${s.nodeId}-${Date.now()}`);

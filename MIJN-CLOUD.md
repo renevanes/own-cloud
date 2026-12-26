@@ -31,6 +31,10 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **reserve-vervangen**: als ook herstellen niet helpt. Je reserve bij Scaleway krijgt een nieuwe server met een schijf van 50 GB. Er komt eerst een
   verse volledige back-up en een kopie van de oude schijf (die blijft bij Scaleway staan en kost geld tot je hem weghaalt). De oude server gaat
   pas weg als de nieuwe klaar is. De nieuwe heeft een ander IP-adres; pas daarna de DNS-regel aan.
+- **reserve-schone-schijf**: geeft je reserve bij UpCloud een schone schijf met de nieuwste inrichting, op hetzelfde adres. Voor als die schijf
+  volloopt met oude versies waar je cloud zelf niet bij kan. Er komt eerst een verse volledige back-up en je hoofdcloud werkt door. Dit gaat
+  alleen door als alle servers meedoen en je domein ook naar je hoofdcloud wijst. De oude schijf blijft bewaard (en kost geld) tot je
+  **oude-schijf-weg** kiest. Komt de server niet op tijd bij, dan gaat de oude schijf er vanzelf weer in.
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
