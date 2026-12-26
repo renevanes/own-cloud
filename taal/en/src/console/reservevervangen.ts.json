@@ -1,0 +1,9 @@
+{
+  "Deze server doet al niet meer mee; er is niets veranderd": "This server no longer takes part; nothing has changed",
+  "Deze server liet kort geleden nog van zich horen; vervangen is niet nodig": "This server was heard from recently; replacing it is not needed",
+  "Je cloud is al met een server bezig; er is niets veranderd": "Your cloud is already working on a server; nothing has changed",
+  "Er kon geen kopie van de oude schijf worden bewaard; de oude server blijft staan": "No copy of the old disk could be kept; the old server stays",
+  "Je cloud nam de opdracht niet aan: {0}": "Your cloud did not accept the job: {0}",
+  "Vervangen lukte niet: {0}. De oude server staat er nog.": "Replacing did not succeed: {0}. The old server is still there.",
+  "De nieuwe server is nog niet klaar; je cloud gaat vanzelf door. Kies over een kwartier 'status'.": "The new server is not ready yet; your cloud continues by itself. Choose 'status' in fifteen minutes."
+}
