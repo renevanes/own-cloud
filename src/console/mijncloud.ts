@@ -96,22 +96,25 @@ export function openSleutel(buf: Buffer, wachtwoord: string): string {
 
 /** Een opdracht aan je cloud mag even mislukken (hij heeft het druk of wisselt van server): dan een paar keer opnieuw. Elke opdracht mag dubbel. */
 export function metGeduld(vraag: typeof vraagServer, wachtMs: number, keren = 5): typeof vraagServer {
-  return async (ip, host, pad, body, token) => {
+  return async (ip, host, pad, body, token, bewijs) => {
     for (let i = 1; ; i++) {
-      const a = await vraag(ip, host, pad, body, token);
+      const a = await vraag(ip, host, pad, body, token, bewijs);
       if (pad !== BACKUP_ROUTE || a.status < 500 || i >= keren) return a;
       await sleep(wachtMs);
     }
   };
 }
 
+/** Bewijst bij het inloggen dat dit onderhoud van de cloud zelf is (src/security/onderhoud.ts); de waarde van de kop x-eigen-onderhoud. */
+export const inlogbewijs = (masterKey: string) => { const p = adminProof(masterKey, { inloggen: "onderhoud" }); return `${p.ts}.${p.mac}`; };
+
 /** Rechtstreeks naar het IP-adres van de server, met de echte naam en een geldig certificaat (dus zonder op DNS te wachten). */
-export function vraagServer(ip: string, host: string, pad: string, body?: unknown, token?: string): Promise<Antwoord> {
+export function vraagServer(ip: string, host: string, pad: string, body?: unknown, token?: string, bewijs?: string): Promise<Antwoord> {
   return new Promise((res, rej) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
     const r = https.request({ host: ip, servername: host, path: pad, method: data ? "POST" : "GET", timeout: 30_000,
       headers: { host, "user-agent": "Mijn cloud (GitHub)", "x-eigen-door": "1", // deze server zelf: niet doorsturen naar de andere (cloudinit.ts, opvang)
-        ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
+        ...(token ? { authorization: `Bearer ${token}` } : {}), ...(bewijs ? { "x-eigen-onderhoud": bewijs } : {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, (a) => {
       const delen: Buffer[] = [];
       a.on("data", (d: Buffer) => delen.push(d));
       a.on("end", () => { let json: any = null; try { json = JSON.parse(Buffer.concat(delen).toString("utf8")); } catch { /* geen json */ } res({ status: a.statusCode ?? 0, json }); });
@@ -259,7 +262,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const ipVan = (m: Manifest | null) => m?.nodes.find((n) => n.status !== "removed" && n.kind === "data" && n.ipv4)?.ipv4 ?? null;
     /** Wat er bij Gezondheid niet in orde is. Alleen lezen, en daarna weer uitgelogd. Er kunnen adressen in staan: nooit loggen. */
     const leesGezondheid = async (ip: string) => {
-      const token = (await vraag(ip, host, "/api/login", { password: o.wachtwoord }).catch(() => null))?.json?.token as string | undefined;
+      const token = (await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined).catch(() => null))?.json?.token as string | undefined;
       if (!token) { o.log("○ Gezondheid is niet te lezen: inloggen met CLOUD_WACHTWOORD lukt niet"); return undefined; }
       try {
         const h = (await vraag(ip, host, "/api/health?fresh=1", undefined, token)).json;
@@ -310,7 +313,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       // Via het gewone webadres: de clusterpoort is van buiten niet altijd bereikbaar (UpCloud sluit hem bij een proefaccount).
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       if (!bestaand.length || !ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
-      const login = await vraag(ip, host, "/api/login", { password: o.wachtwoord });
+      const login = await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined);
       const token = login.json?.token as string | undefined;
       if (login.status !== 200 || !token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; waarschijnlijk heb je in de app een ander wachtwoord of een tweede stap ingesteld. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
       const stand = async () => (await vraag(ip, host, "/api/cluster/status", undefined, token).catch(() => null))?.json?.update;
@@ -400,7 +403,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     if (!cfg.stores.some((s) => s.name === EXTRA)) o.log("○ Kies nu 'back-up' voor een extra back-up bij een andere aanbieder.");
     if (!manifest) {
       const r = await tot(async () => {
-        const a = await vraag(ip, host, "/api/login", { password: o.wachtwoord });
+        const a = await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined);
         if (a.status >= 500) throw new Error(`inloggen gaf ${a.status}`);
         return a;
       }, wacht);

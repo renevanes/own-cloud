@@ -13,6 +13,9 @@ const { db } = await import("../src/db.js");
 const { apparaat, noteer, regels, MAX_FAILED } = await import("../src/security/logboek.js");
 const { deblokkeer, geblokkeerd, isScan, PER_MINUUT, strafpunt, teDruk } = await import("../src/security/blokkade.js");
 const { perBezoeker } = await import("../src/security/verbindingen.js");
+const { onderhoudMet } = await import("../src/security/onderhoud.js");
+const { adminProof } = await import("../src/cluster/admin.js");
+const { inlogbewijs } = await import("../src/console/mijncloud.js");
 const { teMakkelijk } = await import("../src/security/wachtwoord.js");
 
 const PW = "vier losse woorden achterelkaar";
@@ -41,6 +44,57 @@ test("een nieuw apparaat of een nieuwe plek geeft een bericht, het eerste en een
   assert.equal((await login(PW, "203.0.113.5")).statusCode, 200);
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(berichten().length, 2);
+});
+
+type Nieuw = { id: string; titel: string; uitleg: string; tot: number; wie: { apparaat: string; keer: number; plekken: number; ip: string }[] };
+const nieuwPunt = async () => ((await vraag("GET", "/api/security/check", { token })).json().punten as Nieuw[]).find((p) => p.id === "nieuw");
+
+test("ons eigen onderhoud telt niet als nieuw apparaat, maar alleen met het bewijs van de hoofdsleutel", async () => {
+  const sleutel = "ab".repeat(32), UA = "Mijn cloud (GitHub)", eerst = berichten().length;
+  const doe = (ip: string, bewijs?: string, password = PW) => app.inject({ method: "POST", url: "/api/login", payload: { password }, remoteAddress: "127.0.0.1", headers: { "x-forwarded-for": ip, "user-agent": UA, ...(bewijs ? { "x-eigen-onderhoud": bewijs } : {}) } });
+  const rijen = () => regels(1).filter((r) => r.apparaat === UA);
+  onderhoudMet(() => sleutel);
+  try {
+    // Een sessie van een taak die niet kon uitloggen gaat weg zodra er weer onderhoud is.
+    const oud = (await doe("20.1.0.1", inlogbewijs(sleutel))).json().token as string;
+    db.prepare("UPDATE auth_sessions SET created = created - ? WHERE id = ?").run(3 * 3600e3, oud.split(".")[2]);
+    const r = await doe("20.2.0.1", inlogbewijs(sleutel));
+    assert.equal(r.statusCode, 200);
+    assert.equal((await vraag("GET", "/api/me", { token: oud })).statusCode, 401);
+    assert.equal((await vraag("GET", "/api/me", { token: r.json().token })).statusCode, 200);
+    const tot = db.prepare("SELECT expires FROM auth_sessions WHERE id = ?").pluck().get(r.json().token.split(".")[2]) as number;
+    assert.ok(tot < Date.now() + 3 * 3600e3, "blijft niet een maand ingelogd");
+    assert.deepEqual(rijen().map((x) => [x.soort, x.aantal]), [["onderhoud", 2]], "wel te zien, één regel per dag");
+    await new Promise((f) => setTimeout(f, 100));
+    assert.equal(berichten().length, eerst);
+    // Het wachtwoord blijft nodig.
+    assert.equal((await doe("20.2.0.1", inlogbewijs(sleutel), "fout wachtwoord")).statusCode, 401);
+    // Wie zich alleen zo noemt, of een vals of oud bewijs stuurt, is gewoon een vreemde.
+    const oud2 = inlogbewijs(sleutel), ander = adminProof(sleutel, { hoofd: {} });
+    for (const [i, bewijs] of [undefined, inlogbewijs("cd".repeat(32)), `${ander.ts}.${ander.mac}`, `${Number(oud2.split(".")[0]) - 1}.${oud2.split(".")[1]}`, "ja", "1.2"].entries()) {
+      assert.equal((await doe(`21.${i}.0.1`, bewijs)).statusCode, 200);
+      assert.equal(rijen()[0].soort, "nieuw", String(i));
+    }
+    assert.equal((await wacht(eerst + 6)).length, eerst + 6);
+    // Een plek waar alleen onderhoud vandaan kwam, is geen bekende plek voor jou.
+    assert.equal((await login(PW, "20.2.0.1")).statusCode, 200);
+    assert.equal((await wacht(eerst + 7)).at(-1), "Ingelogd vanaf een nieuwe plek: Chrome op Windows");
+  } finally { onderhoudMet(() => undefined); }
+});
+
+test("de Veiligheidscheck zegt wie er inlogde, en Dat was ik verbergt niets wat later komt", async () => {
+  const p = (await nieuwPunt())!;
+  assert.match(p.titel, /9 keer/);
+  assert.deepEqual(p.wie.map((w) => [w.apparaat, w.keer, w.plekken, w.ip]), [["Chrome op Windows", 2, 2, "20.2.0.1"], ["Mijn cloud (GitHub)", 6, 6, "21.5.0.1"], ["Firefox op Linux", 1, 1, "198.51.100.1"]]);
+  assert.match(p.uitleg, /Chrome op Windows, Mijn cloud \(GitHub\), Firefox op Linux/);
+  const en = (await app.inject({ method: "GET", url: "/api/security/check", headers: { authorization: `Bearer ${token}`, "accept-language": "en" } })).json().punten.find((x: Nieuw) => x.id === "nieuw");
+  assert.match(en.uitleg, /Chrome on Windows/);
+  assert.equal((await vraag("POST", "/api/security/gezien", { payload: { tot: p.tot } })).statusCode, 401);
+  // Er logt iemand in terwijl je naar het scherm kijkt.
+  await new Promise((f) => setTimeout(f, 5));
+  assert.equal((await login(PW, "45.9.0.1")).statusCode, 200);
+  assert.equal((await vraag("POST", "/api/security/gezien", { token, payload: { tot: p.tot } })).statusCode, 200);
+  assert.deepEqual((await nieuwPunt())!.wie.map((w) => w.ip), ["45.9.0.1"]);
 });
 
 test("wie blijft raden komt er niet meer in; wie al is ingelogd merkt niets", async () => {

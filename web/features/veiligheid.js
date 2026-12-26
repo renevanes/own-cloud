@@ -7,7 +7,7 @@ import { oneOpen } from "./fold.js";
 
 const PER_PAGINA = 8;
 const SOORT = {
-  login: "Ingelogd", nieuw: "Nieuw apparaat of nieuwe plek", mislukt: "Inloggen mislukt", geblokkeerd: "Bezoeker geblokkeerd", wachtwoord: "Wachtwoord gewijzigd",
+  login: "Ingelogd", nieuw: "Nieuw apparaat of nieuwe plek", onderhoud: "Onderhoud van je cloud", mislukt: "Inloggen mislukt", geblokkeerd: "Bezoeker geblokkeerd", wachtwoord: "Wachtwoord gewijzigd",
   "tweestap-aan": "Tweede inlogstap aangezet", "tweestap-uit": "Tweede inlogstap uitgezet", "passkey-bij": "Passkey toegevoegd", "passkey-weg": "Passkey verwijderd", "telefoon-bij": "Telefoon mag inloggen goedkeuren", "telefoon-weg": "Telefoon mag niet meer goedkeuren", "telefoon-nee": "Inloggen geweigerd op je telefoon",
   "app-bij": "App-wachtwoord gemaakt", "app-weg": "App-wachtwoord ingetrokken", "sleutel-bij": "Sleutel voor een programma gemaakt", "sleutel-weg": "Sleutel ingetrokken", uitgelogd: "Uitgelogd",
   "mail-open": "Mail naar buiten opengezet", "mail-dicht": "Mail naar buiten dichtgezet", "links-open": "Delen met een link aangezet", "links-dicht": "Delen met een link uitgezet",
@@ -30,7 +30,9 @@ export function createVeiligheid({ api, esc, section }) {
   const root = section("veiligheid", "Veiligheidscheck"), keep = {};
   let check = null, regels = [], tonen = PER_PAGINA, laatste = 0;
 
-  const punt = (p) => `<li class="${p.status}"><span class="glyph" aria-hidden="true">${GLYPH[p.status]}</span><span class="title">${esc(p.titel)}</span>${p.uitleg ? `<span class="detail">${esc(p.uitleg)}</span>` : ""}${p.naar ? `<span class="act"><a class="ghost" href="#instellingen/${esc(p.naar)}" aria-label="${esc(p.titel)}: bekijken">Bekijken</a></span>` : ""}</li>`;
+  const aanmelding = (a) => `<li>${esc([a.apparaat, a.keer > 1 && `${a.keer} keer`, a.plekken > 1 ? `${a.plekken} plekken` : a.ip && `adres ${a.ip}`, datumTijd(a.at)].filter(Boolean).join(" · "))}</li>`;
+  const wie = (p) => p.wie?.length ? `<ul class="detail">${p.wie.slice(0, 3).map(aanmelding).join("")}</ul>${p.wie.length > 3 ? `<span class="detail">Alles staat bij Wat er gebeurde.</span>` : ""}` : "";
+  const punt = (p) => `<li class="${p.status}"><span class="glyph" aria-hidden="true">${GLYPH[p.status]}</span><span class="title">${esc(p.titel)}</span>${p.uitleg ? `<span class="detail">${esc(p.uitleg)}</span>` : ""}${wie(p)}${p.actie === "bekend" ? `<span class="act"><button type="button" class="ghost" data-gezien="${Number(p.tot)}">Dat was ik</button></span>` : ""}${p.naar ? `<span class="act"><a class="ghost" href="#instellingen/${esc(p.naar)}" aria-label="${esc(p.titel)}: bekijken">Bekijken</a></span>` : ""}</li>`;
   const regel = (r) => `<li><span class="grow">${LET_OP.has(r.soort) ? `<b>${esc(SOORT[r.soort])}</b>` : esc(SOORT[r.soort] ?? r.soort)}${r.aantal > 1 ? ` (${r.aantal} keer)` : ""}<small>${esc([datumTijd(r.at), r.apparaat, r.ip && `adres ${r.ip}`, r.detail].filter(Boolean).join(" · "))}</small></span></li>`;
 
   function teken(melding = "") {
@@ -46,6 +48,7 @@ export function createVeiligheid({ api, esc, section }) {
     oneOpen([...root.querySelectorAll("details.fold")], keep);
     const doe = (id, f) => { const b = root.querySelector(id); if (b) b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { teken(e.message); } }; };
     doe("#veiligMeer", async () => { tonen += 20; teken(); });
+    doe("[data-gezien]", async () => { await api("/api/security/gezien", { method: "POST", body: { tot: Number(root.querySelector("[data-gezien]").dataset.gezien) } }); await laad("Genoteerd. Bij iets nieuws hoor je het weer."); });
     doe("#veiligVrij", async () => { await api("/api/security/deblokkeer", { method: "POST", body: {} }); await laad("Iedereen mag weer inloggen."); });
     doe("#veiligUit", async () => {
       if (!(await overalUit(api))) return teken();

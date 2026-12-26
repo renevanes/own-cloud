@@ -18,7 +18,10 @@ export const KEEP_MS = 180 * 864e5;
 /** Mislukte pogingen hebben hun eigen maximum: wie blijft proberen, duwt de belangrijke regels er niet uit. */
 export const MAX_ROWS = 300, MAX_FAILED = 100;
 
-export type Soort = "login" | "nieuw" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
+/** Zo noemt het onderhoud van buitenaf zich (src/console/mijncloud.ts). De naam alleen bewijst niets, zie onderhoud.ts. */
+export const ONDERHOUD = "Mijn cloud (GitHub)";
+
+export type Soort = "login" | "nieuw" | "onderhoud" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
   | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "bedrijf-bij" | "bedrijf-weg";
 export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
 
@@ -44,8 +47,9 @@ export function noteer(userId: number, soort: Soort, o: { ip?: string; ua?: stri
   if (uit()) return;
   try {
     const ip = o.ip ?? "", naam = o.ua === undefined ? "" : apparaat(o.ua);
-    // Mislukte pogingen vanaf één adres zijn per uur één regel.
-    const id = soort === "mislukt" ? crypto.createHash("sha256").update(`${userId}|${visitorKey(ip)}|${Math.floor(now / 3600e3)}`).digest("hex").slice(0, 32) : crypto.randomBytes(16).toString("hex");
+    // Mislukte pogingen vanaf één adres zijn per uur één regel, onderhoud is dat per dag.
+    const samen = soort === "mislukt" ? `${userId}|${visitorKey(ip)}|${Math.floor(now / 3600e3)}` : soort === "onderhoud" ? `${userId}|onderhoud|${Math.floor(now / 864e5)}` : "";
+    const id = samen ? crypto.createHash("sha256").update(samen).digest("hex").slice(0, 32) : crypto.randomBytes(16).toString("hex");
     db.transaction(() => {
       db.prepare(`INSERT INTO security_events (id,user_id,at,soort,ip,apparaat,detail,aantal) VALUES (?,?,?,?,?,?,?,1)
         ON CONFLICT(id) DO UPDATE SET at=excluded.at, aantal=aantal+1`).run(id, userId, now, soort, ip.slice(0, 64), naam, (o.detail ?? "").slice(0, 200));
@@ -62,16 +66,17 @@ export const regels = (userId: number, limit = 100) =>
 /**
  * Er is ingelogd. Nieuw = dit soort apparaat of dit netwerk is nog nooit gezien bij deze gebruiker. Is er nog niets om mee
  * te vergelijken (het eerste apparaat), dan is er ook niets om voor te waarschuwen. `sessie` is de sessie die net gemaakt is.
+ * Plekken en namen van onderhoud tellen niet als bekend: een datacentrum is geen plek waar jij inlogt.
  */
 export function ingelogd(userId: number, o: { ip: string; ua?: string; sessie?: string; hoe?: string }, now = Date.now()) {
   if (uit()) return;
   for (const doe of bijElkeLogin) try { doe(userId, now); } catch (e) { console.error("na het inloggen:", (e as Error).message); }
   try {
     const naam = apparaat(o.ua), hier = netwerk(o.ip);
-    const eerder = db.prepare("SELECT ip,apparaat FROM security_events WHERE user_id=? AND soort IN ('login','nieuw')").all(userId) as { ip: string; apparaat: string }[];
-    const sessies = db.prepare("SELECT label FROM auth_sessions WHERE user_id=? AND id!=?").pluck().all(userId, o.sessie ?? "") as string[];
+    const alle = db.prepare("SELECT ip,apparaat FROM security_events WHERE user_id=? AND soort IN ('login','nieuw')").all(userId) as { ip: string; apparaat: string }[], eerder = alle.filter((r) => r.apparaat !== ONDERHOUD);
+    const sessies = db.prepare("SELECT label FROM auth_sessions WHERE user_id=? AND id!=? AND label!=?").pluck().all(userId, o.sessie ?? "", ONDERHOUD) as string[];
     const bekend = eerder.some((r) => r.apparaat === naam) || sessies.some((l) => apparaat(l) === naam);
-    const anders = eerder.length > 0 && !eerder.some((r) => netwerk(r.ip) === hier);
+    const anders = alle.length > 0 && !eerder.some((r) => netwerk(r.ip) === hier);
     const nieuw = (eerder.length > 0 || sessies.length > 0) && (!bekend || anders);
     noteer(userId, nieuw ? "nieuw" : "login", { ip: o.ip, ua: o.ua, detail: o.hoe }, now);
     if (nieuw) waarschuw(userId, bekend ? `Ingelogd vanaf een nieuwe plek: ${naam}` : `Nieuw apparaat ingelogd: ${naam}`, `Er is ingelogd op je cloud met ${naam}, vanaf het adres ${o.ip}.`, now);
