@@ -16,6 +16,16 @@ const SOORT = {
 const LET_OP = new Set(["nieuw", "mislukt", "geblokkeerd", "tweestap-uit", "telefoon-nee"]);
 const GLYPH = { ok: "✓", warn: "!", fail: "✕" };
 
+/** Overal uitloggen, na een duidelijke vraag. Geeft false als je ervan afziet. */
+export async function overalUit(api) {
+  const { wachtwoord } = await api("/api/security");
+  // Zonder wachtwoord blijven passkeys en telefoons staan: die zijn dan de enige manier om binnen te komen.
+  if (!confirm(wachtwoord ? "Alle andere apparaten en apps worden uitgelogd. Ook al je passkeys en goedgekeurde telefoons vervallen.\n\nJe logt daarna in met je wachtwoord. Zorg dus dat je dat weet. Dit apparaat blijft ingelogd.\n\nDoorgaan?"
+    : "Alle andere apparaten en apps moeten opnieuw inloggen. Dit apparaat blijft ingelogd. Doorgaan?")) return false;
+  await api("/api/security/sessions/revoke-others", { method: "POST", body: { sleutels: !!wachtwoord } });
+  return true;
+}
+
 export function createVeiligheid({ api, esc, section }) {
   const root = section("veiligheid", "Veiligheidscheck"), keep = {};
   let check = null, regels = [], tonen = PER_PAGINA, laatste = 0;
@@ -38,8 +48,7 @@ export function createVeiligheid({ api, esc, section }) {
     doe("#veiligMeer", async () => { tonen += 20; teken(); });
     doe("#veiligVrij", async () => { await api("/api/security/deblokkeer", { method: "POST", body: {} }); await laad("Iedereen mag weer inloggen."); });
     doe("#veiligUit", async () => {
-      if (!confirm("Alle andere apparaten en apps moeten opnieuw inloggen. Dit apparaat blijft ingelogd. Doorgaan?")) return teken();
-      await api("/api/security/sessions/revoke-others", { method: "POST", body: {} });
+      if (!(await overalUit(api))) return teken();
       await laad("Alle andere apparaten zijn uitgelogd.");
     });
   }

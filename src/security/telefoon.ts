@@ -35,7 +35,7 @@ registreerSoort({ id: "veilig.goedkeuren", onderdeel: "cloud", naam: "Inloggen g
 
 interface Vraag {
   id: string; geheim: Buffer; getal: string; userId: number; wie: string; echt: boolean; ip: string; ua: string; at: number; tot: number;
-  stand: "open" | "goed" | "nee" | "fout"; telefoon: string; token?: string;
+  stand: "open" | "goed" | "nee" | "fout"; telefoon: string; token?: string; gen?: number;
 }
 const vragen = new Map<string, Vraag>();
 const vreemd = new Map<string, { n: number; tot: number }>();
@@ -111,6 +111,8 @@ export function telefoonRoutes(app: FastifyInstance) {
     if (!user || user.status !== "active") return reply.code(403).send({ error: "Je account is uitgeschakeld. Vraag de eigenaar van de cloud om hulp." });
     // Komt het antwoord niet aan, dan mag dezelfde browser het nog eens ophalen, met dezelfde sessie.
     if (!v.token) {
+      // Na het goedkeuren overal uitgelogd: dan telt die goedkeuring ook niet meer.
+      if (user.sessionGen !== v.gen) return reply.code(410).send({ error: "De vraag is verlopen. Probeer het opnieuw." });
       v.token = createToken(user, v.ua || "Browser of app");
       vertrouw(user.id, visitorKey(req.ip));
       ingelogd(user.id, { ip: req.ip, ua: v.ua, sessie: v.token.split(".")[2], hoe: `Goedgekeurd op ${v.telefoon}` });
@@ -150,7 +152,7 @@ export function telefoonRoutes(app: FastifyInstance) {
         noteer(id, "mislukt", { ip: v.ip, ua: v.ua, detail: "Ander getal getypt op je telefoon" });
         return reply.code(400).send({ error: "Dat is niet het getal op het andere scherm. Er is niet ingelogd." });
       }
-      v.telefoon = row.label; af(v, "goed");
+      v.telefoon = row.label; v.gen = getUser(id)!.sessionGen; af(v, "goed");
       db.prepare("UPDATE telefoon_sleutels SET last_used = ? WHERE id = ?").run(Date.now(), b.sleutel);
       return { ok: true };
     });

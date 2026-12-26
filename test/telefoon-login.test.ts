@@ -131,3 +131,18 @@ test("met meer gebruikers: ieder zijn eigen vragen, en een onbekende naam is nie
   for (let i = 1; i < MAX_OPEN; i++) assert.ok((await start({ user: "niemand@family.test" })).id);
   assert.equal((await call("POST", "/api/login/telefoon", { user: "niemand@family.test" }, null)).statusCode, 429);
 });
+
+test("overal uitloggen met sleutels: passkeys, telefoons en een net gegeven goedkeuring vervallen, maar nooit bij wie geen wachtwoord heeft", async () => {
+  const tel = (tabel: string) => db.prepare(`SELECT COUNT(*) FROM ${tabel}`).pluck().get(), uit = async (body: unknown) => { const r = (await call("POST", "/api/security/sessions/revoke-others", body)).json(); owner = r.token; return r.sleutels; };
+  const t = await gekoppeld(), v = await start({ user: "owner@family.test" }); db.prepare("INSERT INTO passkeys (id,user_id,public_key,alg,sign_count,label,created) VALUES ('pk',1,'x',-7,0,'Laptop',1)").run();
+  // Een oudere app vraagt er niet om en heeft er ook niet voor gewaarschuwd.
+  assert.equal(await uit({}), false); assert.equal(tel("passkeys"), 1); assert.equal(tel("telefoon_sleutels"), 1);
+  assert.equal((await call("GET", "/api/security")).json().wachtwoord, true);
+  assert.equal((await call("POST", `/api/security/telefoon/vragen/${v.id}/goed`, t.goed(v.id, v.getal))).statusCode, 200);
+  assert.equal(await uit({ sleutels: true }), true); assert.equal(tel("passkeys"), 0); assert.equal(tel("telefoon_sleutels"), 0);
+  assert.equal((await klaar(v)).statusCode, 410);
+  await gekoppeld(); const hash = db.prepare("SELECT value FROM settings WHERE key = 'password_hash'").pluck().get();
+  db.prepare("DELETE FROM settings WHERE key = 'password_hash'").run();
+  assert.equal(await uit({ sleutels: true }), false); assert.equal(tel("telefoon_sleutels"), 1);
+  db.prepare("INSERT INTO settings (key,value) VALUES ('password_hash',?)").run(hash);
+});
