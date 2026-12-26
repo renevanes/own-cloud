@@ -71,6 +71,9 @@ test("bewaarde antwoorden verdwijnen na een maand, en die van vóór deze versie
   zet.run("oud", "a".repeat(64), nu - 3 * DAG); zet.run("oud-vers", "a".repeat(64), nu - DAG); zet.run("nieuw", `h1:${"a".repeat(64)}`, nu - 3 * DAG); zet.run("nieuw-oud", `h1:${"a".repeat(64)}`, nu - 31 * DAG);
   ruimOp(nu);
   assert.deepEqual(db.prepare("SELECT id FROM api_operations WHERE url='/api/x' ORDER BY id").pluck().all(), ["nieuw", "oud-vers"]);
+  // Een achterstand gaat in kleine stappen: elke rij moet ook naar de andere servers.
+  for (let i = 0; i < 150; i++) zet.run(`rij-${i}`, "a".repeat(64), nu - 3 * DAG);
+  assert.equal(ruimOp(nu), 100); assert.equal(ruimOp(nu), 50);
 });
 
 test("te vaak een verkeerd wachtwoord geeft voor een onbekende naam hetzelfde antwoord", async () => {
