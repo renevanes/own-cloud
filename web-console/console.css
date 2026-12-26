@@ -408,3 +408,5 @@ details.uitleg > summary { color: var(--accent); font-size: 14px; cursor: pointe
   .keyremind .muted, .keyremind br { display: none; }
   .keyremind .btn { white-space: nowrap; padding: 8px 12px; }
 }
+/* De bovenbalk past ook met langere woorden op een smalle telefoon. */
+@media (max-width: 480px) { .bar .brand { flex: 0 1 auto; min-width: 0; overflow: hidden; } .bar .link { white-space: normal; text-align: right; } }

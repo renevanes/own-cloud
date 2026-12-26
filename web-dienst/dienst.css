@@ -215,3 +215,5 @@ details.fold[open] { padding-bottom: 10px; }
   .thread li { padding: 8px 12px; }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Een lange knoptekst blijft binnen zijn kader. */
+.row > .btn { max-width: 100%; white-space: normal; }

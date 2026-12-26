@@ -1,0 +1,22 @@
+/* Tekst en knoppen blijven binnen hun kader, ook met een lange naam, een groot getal of in een andere taal (test/browser/kaders.spec.ts). */
+.node { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.node .acts { flex-wrap: wrap; }
+/* Passen de knoppen onder een venster niet naast elkaar, dan gaat er één naar de volgende regel. */
+.dlg .row:not(:has(> :is(h2, h3, label, input:not([hidden]), select))) { flex-wrap: wrap; }
+.dlg .row:has(> .grow) { justify-content: flex-end; }
+.dlg .row > button { max-width: 100%; }
+.dlg .row > button.link { white-space: normal; text-align: left; }
+@media (max-width: 900px) {
+  :is(.pb-schrijf .viewer-bar, .bw-balk .row, .scan-onder .row) { flex-wrap: wrap; }
+  .scan-onder { grid-template-columns: minmax(0, 1fr); }
+  /* Een lange titel boven een venster op het hele scherm maakt de bovenste regel hoger. */
+  .vol > form > h3, .vol > form > .row:last-child > button { height: auto; min-height: calc(56px + env(safe-area-inset-top)); }
+  .vol > form > h3 { padding-block: calc(4px + env(safe-area-inset-top)) 4px; }
+  .vol > form > .ps-lijn { width: calc(100% - 32px); }
+  /* Tabbladen die niet passen, schuif je opzij. */
+  .ds-delen { overflow-x: auto; scrollbar-width: none; }
+  .ds .ds-delen a { flex-shrink: 0; }
+  .ai-gesprek { overflow-x: hidden; }
+  #melding { flex-wrap: wrap; justify-content: flex-end; }
+  #melding > :first-child { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+}
