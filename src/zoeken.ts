@@ -26,11 +26,14 @@ import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
 import { notitiesOverBinnen } from "./betekenis/index.js";
+import { inOmgevingSql, metOmgeving, omgevingen, plekVan } from "./omgevingen/index.js";
 import { fotosVoor } from "./photos/plaatsen.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
   soort: string; titel: string; icoon: string;
+  /** Hoort bij je bedrijf: niet te zien in een andere omgeving. */
+  zakelijk?: boolean;
   /** woorden = al door plat() gehaald; elk woord moet voorkomen. totaal telt alles, items is alleen de gevraagde bladzijde. */
   zoek: (me: number, woorden: string[], aantal: number, vanaf: number, k: Kijker) => { totaal: number; items: Zoekresultaat[]; voorop?: boolean };
 }
@@ -58,43 +61,49 @@ export function zoekbron(bron: Zoekbron) {
 }
 
 /** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
-export function zoekIn(soort: string, me: number, woorden: string[], aantal: number): { totaal: number; items: Zoekresultaat[] } {
-  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me)) ?? { totaal: 0, items: [] }; }
+export function zoekIn(soort: string, me: number, woorden: string[], aantal: number, omgeving?: number): { totaal: number; items: Zoekresultaat[] } {
+  try { return bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me, { omgeving })) ?? { totaal: 0, items: [] }; }
   catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { totaal: 0, items: [] }; }
 }
 
 /** Zelfde voorwaarde voor elk woord. In `sql` staat per ? hetzelfde woord. */
 export const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
+/** Voor een SELECT op contacts c: in welk adresboek, 0 = je eigen contacten. */
+const IN_BOEK = "COALESCE((SELECT boek_id FROM contact_boek WHERE contact_id = c.id), 0)";
+/** Je eigen foto's staan zelf ergens; andermans foto hoort waar het album hoort waarin je hem ziet. */
+export const fotoHier = (me: number, omgeving?: number) => (inOmgevingSql(me, omgeving, "foto", "p.id") === "1" ? "1"
+  : `CASE WHEN p.user_id = ${Number(me)} THEN ${inOmgevingSql(me, omgeving, "foto", "p.id")} ELSE EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = p.id AND ${inOmgevingSql(me, omgeving, "album", "a.id", "a.user_id")}) END`);
+const plek = (r: { omgeving?: number }) => (r.omgeving ? { omgeving: r.omgeving } : {});
 const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({
   totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number,
   rijen: db.prepare(`SELECT ${kolommen} ${van} ORDER BY ${volgorde} LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as any[],
 });
 
-zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf, k) {
   // Alles op de kaart telt mee: elk nummer en mailadres, adres, bedrijf, groep en notitie.
   const w = perWoord("instr(kaarttekst(vcard), ?) OR instr(kaarttekst(vcard), kaalnummer(?))", woorden);
-  const r = bladzijde("id, name, email, phone, vcard", `FROM contacts c WHERE ${contactAccessSql("c")} AND ${w.sql}`, [me, me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
+  const r = bladzijde(`id, name, email, phone, vcard${metOmgeving(me, "adresboek", IN_BOEK, "c.user_id")}`, `FROM contacts c WHERE ${contactAccessSql("c")} AND ${inOmgevingSql(me, k.omgeving, "adresboek", IN_BOEK, "c.user_id")} AND ${w.sql}`, [me, me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((c) => {
     const sub = [c.email, c.phone].filter(Boolean).join(" · "), buiten = woorden.find((x) => !plat(`${c.name} ${sub}`).includes(x)), regel = buiten && kaartTekst(c.vcard).split("\n").find((l) => plat(l).includes(buiten) || plat(l).includes(kaalNummer(buiten)));
-    return { id: c.id, titel: c.name, sub, ...(regel ? { tekst: regel.slice(0, 160) } : {}) };
+    return { id: c.id, titel: c.name, sub, ...plek(c), ...(regel ? { tekst: regel.slice(0, 160) } : {}) };
   }) };
 } });
 
 zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal, vanaf, k) {
   const fts = ftsQuery(woorden.join(" "));
   if (!fts) return { totaal: 0, items: [] };
-  const r = bladzijde("id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read",
-    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
+  const r = bladzijde(`id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read${metOmgeving(me, "postvak", "messages.user_id", "messages.user_id")}`,
+    `FROM messages WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND ${inOmgevingSql(me, k.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
   const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `${vertaalBericht(k.taal, "Bijlage", { los: true })} ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
-  return { totaal: r.totaal, items: r.rijen.map((m) => ({ id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: inBijlage(m.id) ?? m.snippet ?? "", datum: m.date })) };
+  return { totaal: r.totaal, items: r.rijen.map((m) => ({ ...plek(m), id: m.id, titel: m.subject || "(geen onderwerp)", sub: [m.folder === "sent" ? `Aan ${aan(m)}` : m.from_name || m.from_addr || "", m.user_id === me ? "" : getUser(m.user_id)?.name].filter(Boolean).join(" · "), tekst: inBijlage(m.id) ?? m.snippet ?? "", datum: m.date })) };
 } });
 
 // Een herhaling uitrekenen kost tijd: eerst een korte periode, en niet voor meer dan zoveel reeksen tegelijk.
 const MAX_REEKSEN = 100;
-zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, aantal, vanaf, k) {
   const w = perWoord("instr(plat(e.title || ' ' || COALESCE(e.location,'') || ' ' || COALESCE(e.description,'')), ?)", woorden), nu = Date.now();
-  const rijen = db.prepare(`SELECT e.*, c.name AS agenda, c.user_id AS van FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND ${w.sql} ORDER BY e.start DESC, e.id`).all(me, me, ...w.params) as (EventRow & { agenda: string; van: number })[];
+  const rijen = db.prepare(`SELECT e.*, c.name AS agenda, c.user_id AS van${metOmgeving(me, "agenda", "c.id", "c.user_id")} FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND ${inOmgevingSql(me, k.omgeving, "agenda", "c.id", "c.user_id")} AND ${w.sql} ORDER BY e.start DESC, e.id`).all(me, me, ...w.params) as (EventRow & { agenda: string; van: number; omgeving?: number })[];
   // Van een herhaling tonen we de eerstvolgende keer; is de reeks afgelopen, dan de eerste.
   let reeksen = 0;
   const wanneer = rijen.map((e) => {
@@ -105,31 +114,35 @@ zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", zoek(me, woorden, 
   });
   // Eerst wat nog komt (dichtstbij bovenaan), dan wat geweest is (laatste bovenaan).
   wanneer.sort((a, b) => Number(b.komt) - Number(a.komt) || (a.komt ? a.datum - b.datum : b.datum - a.datum));
-  return { totaal: rijen.length, items: wanneer.slice(vanaf, vanaf + aantal).map(({ e, datum }) => ({ id: e.id, titel: e.title, sub: [e.location, e.van === me ? "" : e.agenda].filter(Boolean).join(" · "), datum, heleDag: !!e.all_day, herhaalt: !!e.rrule })) };
+  return { totaal: rijen.length, items: wanneer.slice(vanaf, vanaf + aantal).map(({ e, datum }) => ({ ...plek(e), id: e.id, titel: e.title, sub: [e.location, e.van === me ? "" : e.agenda].filter(Boolean).join(" · "), datum, heleDag: !!e.all_day, herhaalt: !!e.rrule })) };
 } });
 
-zoekbron({ soort: "taken", titel: "Taken", icoon: "taken", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: "taken", titel: "Taken", icoon: "taken", zoek(me, woorden, aantal, vanaf, k) {
   const w = perWoord("instr(plat(t.title || ' ' || t.note || ' ' || COALESCE(l.name,'')), ?)", woorden);
   // Eerst wat nog open staat, op datum; daarna wat klaar is, het laatste bovenaan.
-  const r = bladzijde("t.id, t.title, t.due, t.done_at, l.name AS lijst", `FROM tasks t LEFT JOIN task_lists l ON l.id = t.list_id AND l.user_id = t.user_id WHERE ${takenAccessSql("t")} AND t.deleted_at IS NULL AND ${w.sql}`,
+  const r = bladzijde(`t.id, t.title, t.due, t.done_at, l.name AS lijst${metOmgeving(me, "takenlijst", "COALESCE(t.list_id, 0)", "t.user_id")}`, `FROM tasks t LEFT JOIN task_lists l ON l.id = t.list_id AND l.user_id = t.user_id WHERE ${takenAccessSql("t")} AND t.deleted_at IS NULL AND ${inOmgevingSql(me, k.omgeving, "takenlijst", "COALESCE(t.list_id, 0)", "t.user_id")} AND ${w.sql}`,
     [me, me, ...w.params], "t.done_at IS NOT NULL, t.done_at DESC, t.due IS NULL, t.due, t.id DESC", aantal, vanaf);
-  return { totaal: r.totaal, items: r.rijen.map((t) => ({ id: t.id, titel: t.title, sub: [t.done_at ? "klaar" : "", t.lijst].filter(Boolean).join(" · "), datum: t.due ? parseDay(t.due) + 12 * 36e5 : null, naar: `#taken/${t.id}` })) };
+  return { totaal: r.totaal, items: r.rijen.map((t) => ({ ...plek(t), id: t.id, titel: t.title, sub: [t.done_at ? "klaar" : "", t.lijst].filter(Boolean).join(" · "), datum: t.due ? parseDay(t.due) + 12 * 36e5 : null, naar: `#taken/${t.id}` })) };
 } });
 
 zoekbron({ soort: "notities", titel: "Notities", icoon: "notitie", zoek(me, woorden, aantal, vanaf, k) {
   const w = perWoord("instr(plat(title || ' ' || body), ?)", woorden);
-  const r = bladzijde("id, title, updated, substr(body, 1, 300) AS begin", `FROM user_notes n WHERE ${notitieAccessSql("n")} AND deleted_at IS NULL AND ${w.sql}`, [me, me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
+  const om = metOmgeving(me, "notitie", "n.id", "n.user_id"), hier = inOmgevingSql(me, k.omgeving, "notitie", "n.id", "n.user_id");
+  const r = bladzijde(`id, title, updated, substr(body, 1, 300) AS begin${om}`, `FROM user_notes n WHERE ${notitieAccessSql("n")} AND ${hier} AND deleted_at IS NULL AND ${w.sql}`, [me, me, ...w.params], "updated DESC, id DESC", aantal, vanaf);
   // Daarna wat er in andere woorden over gaat, en niet al bij de woorden stond.
-  const over = k.notities?.length ? db.prepare(`SELECT id, title, updated, substr(body, 1, 300) AS begin FROM user_notes n JOIN (SELECT key AS plek, value AS nr FROM json_each(?)) j ON j.nr = n.id WHERE ${notitieAccessSql("n")} AND deleted_at IS NULL AND NOT (${w.sql}) ORDER BY j.plek`).all(JSON.stringify(k.notities), me, me, ...w.params) as any[] : [];
+  const over = k.notities?.length ? db.prepare(`SELECT id, title, updated, substr(body, 1, 300) AS begin${om} FROM user_notes n JOIN (SELECT key AS plek, value AS nr FROM json_each(?)) j ON j.nr = n.id WHERE ${notitieAccessSql("n")} AND ${hier} AND deleted_at IS NULL AND NOT (${w.sql}) ORDER BY j.plek`).all(JSON.stringify(k.notities), me, me, ...w.params) as any[] : [];
   const vrij = aantal - r.rijen.length, bij = vrij > 0 ? over.slice(Math.max(0, vanaf - r.totaal), Math.max(0, vanaf - r.totaal) + vrij) : [];
-  return { totaal: r.totaal + over.length, items: [...r.rijen, ...bij].map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
+  return { totaal: r.totaal + over.length, items: [...r.rijen, ...bij].map((n) => { const begin = n.begin.replace(/\s+/g, " ").trim(); return { ...plek(n), id: n.id, titel: n.title || begin.slice(0, 80) || "Notitie zonder titel", tekst: n.title ? begin.slice(0, 160) : "", datum: n.updated, naar: `#notities/${n.id}` }; }) };
 } });
 
 /** Alles in mappen en bestanden die een ander met deze gebruiker deelt; de prullenbak van de eigenaar telt niet mee. */
 const BESTANDEN = `WITH RECURSIVE gedeeld(id) AS (SELECT value FROM json_each(?) UNION SELECT f.id FROM files f JOIN gedeeld g ON f.parent_id = g.id WHERE f.deleted_at IS NULL)`;
-zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorden, aantal, vanaf) {
-  const wortels = sharedWith(me, "accepted").map((f) => f.id), w = perWoord(NAAM_OF_TEKST, woorden);
-  const van = `FROM files WHERE deleted_at IS NULL AND (user_id = ? OR id IN (SELECT id FROM gedeeld)) AND ${w.sql}`, params = [JSON.stringify(wortels), me, ...w.params];
+zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorden, aantal, vanaf, k) {
+  const gedeeldMet = sharedWith(me, "accepted"), wortels = gedeeldMet.map((f) => f.id), hier = omgevingen(me).find((o) => o.id === k.omgeving)?.id, plekken = omgevingen(me).length > 1, w = perWoord(NAAM_OF_TEKST, woorden);
+  const van = `FROM files WHERE deleted_at IS NULL AND ${hier ? "id IN (SELECT id FROM gedeeld)" : "(user_id = ? OR id IN (SELECT id FROM gedeeld))"} AND ${w.sql}`;
+  // In een omgeving: alles onder de mappen (en losse bestanden) die daar horen, van jezelf en van een ander.
+  const mijn = hier ? db.prepare(`SELECT id FROM files WHERE user_id = ? AND parent_id IS NULL AND deleted_at IS NULL AND ${inOmgevingSql(me, hier, "bestand", "files.id", "files.user_id")}`).pluck().all(me) as number[] : [];
+  const params = hier ? [JSON.stringify([...mijn, ...gedeeldMet.filter((f) => plekVan(me, "bestand", f.id, f.user_id)?.id === hier).map((f) => f.id)]), ...w.params] : [JSON.stringify(wortels), me, ...w.params];
   const totaal = db.prepare(`${BESTANDEN} SELECT COUNT(*) ${van}`).pluck().get(...params) as number;
   const rijen = db.prepare(`${BESTANDEN} SELECT * ${van} ORDER BY is_folder DESC, updated DESC, id DESC LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as FileRow[];
   return { totaal, items: rijen.map((f) => {
@@ -141,16 +154,17 @@ zoekbron({ soort: "bestanden", titel: "Bestanden", icoon: "map", zoek(me, woorde
     // Een scan die op zijn inhoud is gevonden: laat de regel zien waar het woord in staat.
     const buiten = f.is_folder ? undefined : woorden.find((x) => !plat(f.name).includes(x));
     const regel = buiten && herkendeTekst(f.id).split("\n").find((r) => plat(r).includes(buiten));
-    return { ...view(f), map: zichtbaar.at(-1)?.id ?? null, id: f.id, titel: f.name, gedeeld: !eigen, los, sub: [plek ? `in ${plek}` : "", eigen ? "" : `van ${getUser(f.user_id)?.name ?? ""}`].filter(Boolean).join(" · "), ...(regel ? { tekst: regel.trim().slice(0, 160) } : {}), datum: f.is_folder ? null : f.updated };
+    const boven = zichtbaar[0]?.id ?? f.id;
+    return { ...view(f), ...(plekken ? { omgeving: plekVan(me, "bestand", boven, f.user_id)?.id } : {}), map: zichtbaar.at(-1)?.id ?? null, id: f.id, titel: f.name, gedeeld: !eigen, los, sub: [plek ? `in ${plek}` : "", eigen ? "" : `van ${getUser(f.user_id)?.name ?? ""}`].filter(Boolean).join(" · "), ...(regel ? { tekst: regel.trim().slice(0, 160) } : {}), datum: f.is_folder ? null : f.updated };
   }) };
 } });
 
 zoekbron({ soort: "albums", titel: "Albums", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
   const w = perWoord("instr(plat(a.name), ?)", woorden);
   const r = bladzijde(`a.id, a.name, a.user_id, (SELECT COUNT(*) FROM album_photos ap JOIN photos p ON p.id = ap.photo_id WHERE ap.album_id = a.id AND p.deleted_at IS NULL) AS n,
-    (SELECT p.id FROM album_photos ap JOIN photos p ON p.id = ap.photo_id WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.thumb_path IS NOT NULL ORDER BY p.taken_at DESC LIMIT 1) AS beeld`,
-  `FROM albums a WHERE (a.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = ? AND s.status='accepted')) AND ${w.sql}`, [me, me, ...w.params], "a.name COLLATE NOCASE, a.id", aantal, vanaf);
-  return { totaal: r.totaal, items: r.rijen.map((a) => ({ id: a.id, titel: a.name, beeld: a.beeld, naar: `#fotos/album/${a.id}`,
+    (SELECT p.id FROM album_photos ap JOIN photos p ON p.id = ap.photo_id WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.thumb_path IS NOT NULL ORDER BY p.taken_at DESC LIMIT 1) AS beeld${metOmgeving(me, "album", "a.id", "a.user_id")}`,
+  `FROM albums a WHERE ${inOmgevingSql(me, k.omgeving, "album", "a.id", "a.user_id")} AND (a.user_id = ? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = ? AND s.status='accepted')) AND ${w.sql}`, [me, me, ...w.params], "a.name COLLATE NOCASE, a.id", aantal, vanaf);
+  return { totaal: r.totaal, items: r.rijen.map((a) => ({ ...plek(a), id: a.id, titel: a.name, beeld: a.beeld, naar: `#fotos/album/${a.id}`,
     sub: [vertaalBericht(k.taal, a.n === 1 ? "1 foto" : `${a.n} foto's`, { los: true }), a.user_id === me ? "" : getUser(a.user_id)?.name].filter(Boolean).join(" · ") })) };
 } });
 
@@ -163,7 +177,7 @@ zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aan
     OR p.id IN (SELECT ap.photo_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE instr(plat(a.name), ?) AND (a.user_id = :me OR EXISTS (
       SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = :me AND s.status='accepted')))`.replaceAll(":me", String(Number(me))), woorden);
   const r = bladzijde("p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb",
-    `FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND ((${w.sql}) OR p.id IN (SELECT value FROM json_each(?)))`, [me, me, me, ...w.params, JSON.stringify(k.fotos ?? [])], "p.taken_at DESC, p.id DESC", aantal, vanaf);
+    `FROM photos p WHERE p.deleted_at IS NULL AND ${fotoHier(me, k.omgeving)} AND ${photoAccessSql("p")} AND ((${w.sql}) OR p.id IN (SELECT value FROM json_each(?)))`, [me, me, me, ...w.params, JSON.stringify(k.fotos ?? [])], "p.taken_at DESC, p.id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((p) => ({ ...p, titel: p.description || p.filename, datum: p.taken_at })) };
 } });
 
@@ -178,10 +192,10 @@ zoekbron({ soort: "instellingen", titel: "In de app", icoon: "weergave", zoek(_m
 export function zoekRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Zonder soort: van elk onderdeel de eerste paar. Met soort: één bladzijde van dat onderdeel. */
-  app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number } }>("/api/zoeken", {
-    schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000) }, ["q"]) },
+  app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number; omgeving?: number } }>("/api/zoeken", {
+    schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000), omgeving: integer(0) }, ["q"]) },
   }, async (req, reply) => {
-    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), k = kijker(me, { taal, app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), hier = omgevingen(me).find((o) => o.id === req.query.omgeving), k = kijker(me, { taal, omgeving: hier?.id, app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     if (alleen && !bronnen.some((b) => b.soort === alleen)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
     // Alleen wat de cloud er zelf bij zette; een titel of naam van jou blijft wat hij is.
     const inTaal = (r: ReturnType<Zoekbron["zoek"]>) => ({ ...r, items: r.items.map((i) => ({ ...i, titel: EIGEN_TITEL.has(i.titel) ? zeg(i.titel) : i.titel, ...(i.sub ? { sub: i.sub.replace(/^klaar(?= ·|$)|^Aan (?=\S)/, (x) => zeg(x)) } : {}) })) });
@@ -196,7 +210,7 @@ export function zoekRoutes(app: FastifyInstance) {
       fotosVolgen = !k.fotos;
     }
     if (!alleen || alleen === "notities") k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
-    const groepen = bronnen.filter((b) => !alleen || b.soort === alleen).map(({ soort, titel, icoon, zoek }) => {
+    const groepen = bronnen.filter((b) => (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf")).map(({ soort, titel, icoon, zoek }) => {
       try { return { soort, titel: zeg(titel), icoon, ...inTaal(zoek(me, woorden, aantal, alleen ? vanaf : 0, k)) }; }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
       catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }

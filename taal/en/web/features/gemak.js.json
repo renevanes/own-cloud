@@ -50,5 +50,6 @@
  "Je antwoord ging niet weg: {0}": "Your reply was not sent: {0}",
  "{0} {1} tot {2} {3}": "{0} {1} to {2} {3}",
  "herhaalt": "repeats",
- "Aan": "On"
+ "Aan": "On",
+ "Voor welk adres": "For which address"
 }

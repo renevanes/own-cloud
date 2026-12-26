@@ -11,7 +11,8 @@ import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
-import { bijlageBij, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
+import { inOmgevingSql, omgevingen } from "../omgevingen/index.js";
+import { bijlageBij, fotoHier, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { werkRegels } from "./werk.js";
 import { streek } from "../taal/index.js";
@@ -82,7 +83,7 @@ export function stuk(tekst: string, woorden: string[], lengte: number): string {
 /** Vraagt iemand hoe of waar iets in de app moet? "Hoe laat" en "waar is de tandarts" gaan over je gegevens. */
 const OVER_APP = /\b(hoe (kan|kun|zet|stel|maak|deel|pas|verander|wijzig|werkt|krijg|haal|verwijder|voeg|stuur|verstuur|koppel|scan|zoek|log|moet)|waar (zet|stel|vind|kan|kun|zit|pas|verander|wijzig|staat|staan|regel)|kan ik|kun je|instell\w*|(aan|uit) ?(te )?zetten|zet ik|in de app|welke? (scherm|knop)|how (do|can|to)|where (do|can|is|are)|can i|settings?|turn (on|off))\b/;
 
-export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean; /** Notities die er in andere woorden over gaan, de beste eerst (src/betekenis). */ over?: number[] }): { tekst: string; bronnen: Bron[] } {
+export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean; /** Alleen wat in deze omgeving hoort. */ omgeving?: number; /** Notities die er in andere woorden over gaan, de beste eerst (src/betekenis). */ over?: number[] }): { tekst: string; bronnen: Bron[] } {
   const gevraagd = vraag, taal = o.taal ?? "nl", zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   if (taal === "en") vraag = metNederlands(vraag);
   const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
@@ -110,7 +111,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   const overAgenda = /\b(agenda|afspra\w*|programma|planning|gepland|plannen|druk|vrij|wanneer|hoe laat|verjaardag\w*|vakanties?)\b/.test(v);
   if (mag.has("agenda") && (vak || overAgenda)) {
     const [van, tot] = vak ?? [0, 14], a = wallToUtc(dag0 + van * DAG, o.tz), b = wallToUtc(dag0 + tot * DAG, o.tz);
-    const rijen = db.prepare(`SELECT e.*, c.name AS agenda FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND e.start < ? AND (e.end > ? OR e.rrule IS NOT NULL) ORDER BY e.start DESC LIMIT 1000`)
+    const rijen = db.prepare(`SELECT e.*, c.name AS agenda FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE ${calendarAccessSql("e")} AND ${inOmgevingSql(me, o.omgeving, "agenda", "c.id", "c.user_id")} AND e.start < ? AND (e.end > ? OR e.rrule IS NOT NULL) ORDER BY e.start DESC LIMIT 1000`)
       .all(me, me, b + DAG, a - DAG) as (EventRow & { agenda: string })[];
     const keren = rijen.flatMap((e) => {
       // Een hele dag staat in UTC en hoort dus bij de kalenderdag, niet bij het tijdstip.
@@ -129,7 +130,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   };
   if (mag.has("taken") && (vak || /\b(taak|taken|takenlijst|todo|te doen|doen|moet ik|moeten we|vergeten|programma|planning)\b/.test(v))) {
     const eind = vak ? formatDay(dag0 + (vak[1] - 1) * DAG) : "9999-12-31";
-    const rijen = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND deleted_at IS NULL AND done_at IS NULL AND (due <= ? OR (? AND due IS NULL)) ORDER BY due IS NULL, due, id LIMIT 20`).all(me, me, eind, vak ? 0 : 1) as Taak[];
+    const rijen = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE ${takenAccessSql("t", true)} AND ${inOmgevingSql(me, o.omgeving, "takenlijst", "COALESCE(t.list_id, 0)", "t.user_id")} AND deleted_at IS NULL AND done_at IS NULL AND (due <= ? OR (? AND due IS NULL)) ORDER BY due IS NULL, due, id LIMIT 20`).all(me, me, eind, vak ? 0 : 1) as Taak[];
     rijen.forEach((t, i) => erbij("taken", t.id, () => taak(t, 4 - i / 20)));
   }
 
@@ -144,7 +145,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
       bron: { soort: "mail" as const, id: m.id, titel: m.subject || zeg("(geen onderwerp)"), datum: m.date } };
   };
   if (mag.has("mail") && /\b(e?-?mails?|mailtjes?|berichten|bericht|inbox|postvak|ongelezen|gemaild|gestuurd|geschreven)\b/.test(v) && (!woorden.length || /\b(ongelezen|nieuwe|laatste|vandaag)\b/.test(v))) {
-    const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id = ? AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all(me) as Post[];
+    const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id IN (${(o.omgeving ? mijnPostvakken(me) : [Number(me)]).join(",")}) AND ${inOmgevingSql(me, o.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all() as Post[];
     rijen.forEach((m, i) => erbij("mail", m.id, () => post(m, 4 - i / 10, 140)));
   }
 
@@ -157,13 +158,13 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     return { tekst: `${zeg(p.is_video ? "video" : "foto")} ${p.titel}, ${zeg("gemaakt")} ${datum(p.datum ?? nu)}${extra ? `: ${extra}` : ""}`, gewicht, volgorde: -(p.datum ?? 0), bron: { ...p, soort: "fotos" as const } };
   };
   if (mag.has("fotos") && vak && /\b(foto\w*|video\w*|plaatjes?|photos?)\b/.test(v)) {
-    const rijen = db.prepare(`SELECT p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb FROM photos p WHERE p.deleted_at IS NULL AND ${photoAccessSql("p")} AND p.taken_at >= ? AND p.taken_at < ? ORDER BY p.taken_at DESC LIMIT 5`)
+    const rijen = db.prepare(`SELECT p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb FROM photos p WHERE p.deleted_at IS NULL AND ${fotoHier(me, o.omgeving)} AND ${photoAccessSql("p")} AND p.taken_at >= ? AND p.taken_at < ? ORDER BY p.taken_at DESC LIMIT 5`)
       .all(me, me, me, wallToUtc(dag0 + vak[0] * DAG, o.tz), wallToUtc(dag0 + vak[1] * DAG, o.tz)) as (Zoekresultaat & { filename: string; description: string | null; taken_at: number })[];
     rijen.forEach((p, i) => erbij("fotos", p.id, () => foto({ ...p, titel: p.description || p.filename, datum: p.taken_at }, 4 - i / 10)));
   }
 
   // ───────── Klanten, uren en facturen ─────────
-  if (mag.has("werk") && onderdeelAan("werk", me)) {
+  if (mag.has("werk") && onderdeelAan("werk", me) && !omgevingen(me).some((x) => x.id === o.omgeving && x.soort !== "bedrijf")) {
     const vandaag = formatDay(dag0), maandag = formatDay(dag0 - ((weekdag + 6) % 7) * DAG);
     for (const r of werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu })) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
   }
@@ -173,7 +174,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   for (const w of woorden) for (const soort of SOORTEN) {
     if (soort === "werk" || !mag.has(soort)) continue;
     // Meervoud vindt ook het enkelvoud: "facturen" zoekt ook op "factu".
-    const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = zoekIn(soort, me, [stam], 12);
+    const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = zoekIn(soort, me, [stam], 12, o.omgeving);
     // Een woord dat bijna overal in staat zegt weinig; een zeldzaam woord juist veel.
     r.items.forEach((item, i) => {
       const k = `${soort}:${item.id}`, oud = raak.get(k), punten = 2 / (1 + Math.log10(r.totaal)) + (plat(item.titel).includes(stam) ? 0.6 : 0) - i / 100;
@@ -181,7 +182,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
     });
   }
   const notitie = (id: number, gewicht: number, lengte: number, bron?: Zoekresultaat) => {
-    const t = db.prepare(`SELECT title, body FROM user_notes n WHERE id = ? AND ${notitieAccessSql("n")} AND deleted_at IS NULL`).get(id, me, me) as { title: string; body: string } | undefined;
+    const t = db.prepare(`SELECT title, body FROM user_notes n WHERE id = ? AND ${notitieAccessSql("n")} AND ${inOmgevingSql(me, o.omgeving, "notitie", "n.id", "n.user_id")} AND deleted_at IS NULL`).get(id, me, me) as { title: string; body: string } | undefined;
     return t ? { tekst: `${t.title ? `${t.title}: ` : ""}${stuk(t.body, woorden, lengte)}`, gewicht, volgorde: 0, bron: { ...(bron ?? { id, titel: t.title || stuk(t.body, [], 60), naar: `#notities/${id}` }), soort: "notities" as const } } : null;
   };
   if (mag.has("notities")) (o.over ?? []).slice(0, 3).forEach((id, i) => erbij("notities", id, () => notitie(id, 3 - i / 2, i ? 300 : 700)));

@@ -1,5 +1,6 @@
 /** Noodhulp op de telefoon: de eigenaar kiest iemand, die vraagt om het beheer, en na een ja kan die helpen (web/features/noodhulp.js). */
 import { test, expect, type Page } from "@playwright/test";
+test.use({ serviceWorkers: "block" });
 const login = async (page: Page, wie: string, woord: string) => { await page.goto("/"); await page.locator("#loginUser").fill(wie); await page.locator("#password").fill(woord); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 const beeld = async (page: Page, naam: string) => { if (process.env.BEELD) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.BEELD}/${naam}.png` }); } };
 test.beforeEach(async ({ request }) => {
@@ -24,6 +25,10 @@ test("kiezen, vragen, ja zeggen, helpen en stoppen", async ({ page, context }) =
   await context.clearCookies(); await login(page, "sanne", "sanne-password"); await page.goto("/#instellingen/noodhulp"); await expect(root.locator('a[href="#instellingen/logboek"]')).toBeVisible(); await beeld(page, "nood-beheer");
   await root.locator('a[href="#instellingen/logboek"]').click(); await expect(page.locator('.settings-sec[data-sec="logboek"]')).toContainText("Owner liet Sanne <b> bij het beheer");
   await page.goto("/#instellingen/gebruikers"); await expect(page.locator('.settings-sec[data-sec="gebruikers"]')).toBeHidden();
-  await page.goto("/#instellingen/noodhulp"); await root.getByRole("button", { name: "Ik ben klaar met helpen" }).click(); await expect(root).toContainText("Vraag om het beheer");
+  // Een controle die pas klaar is als je al gestopt bent, zet het oude scherm niet terug.
+  let los = () => {}, keer = 0, laat = false; const wacht = new Promise<void>((r) => (los = r)); await page.route("**/api/noodhulp/beheer", async (r) => { const eerste = !keer++, antwoord = await r.fetch(); if (eerste) await wacht; await r.fulfill({ response: antwoord }); laat ||= eerste; });
+  const eerste = page.waitForRequest("**/api/noodhulp/beheer"); await page.goto("/#instellingen/noodhulp"); await eerste; await page.goto("/#instellingen/mensen"); await page.goto("/#instellingen/noodhulp");
+  await root.getByRole("button", { name: "Ik ben klaar met helpen" }).click(); await expect(root).toContainText("Vraag om het beheer");
+  los(); await expect.poll(() => laat).toBe(true); await page.evaluate(() => new Promise((r) => setTimeout(r, 100))); await expect(root).toContainText("Vraag om het beheer");
   expect(errors).toEqual([]);
 });

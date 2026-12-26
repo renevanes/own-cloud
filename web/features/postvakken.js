@@ -17,7 +17,11 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   const plaats = new Map(); // bericht → postvak
   const mijn = () => (data?.boxes ?? []).filter((b) => b.member), meer = () => mijn().length > 0;
   const eigen = () => data?.own.id ?? me()?.id, vind = (id) => mijn().find((b) => b.id === id);
-  const huidig = () => (!meer() ? eigen() : keuze === "alle" ? "alle" : keuze);
+  const huidig = () => {
+    if (!meer()) return eigen();
+    // Hoort er maar één postvak bij de open omgeving, dan gaat alles daarover: ook je handtekening en je mailregels.
+    const in_ = omgevingen().open() ? hier() : []; return in_.length === 1 ? in_[0].id : keuze === "alle" || (in_.length && !in_.some((b) => b.id === keuze)) ? "alle" : keuze;
+  };
   /** Het ene postvak waar labels, regels en nieuwe mail over gaan; bij alles samen is dat je eigen postvak. */
   const doel = () => (huidig() !== "alle" ? huidig() : hier().find((b) => b.id === eigen() || b.kind === "adres")?.id ?? eigen());
   /** De postvakken in de open omgeving, je eigen postvak eerst. */
@@ -26,6 +30,10 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   const naam = (id) => (id === eigen() ? "Mijn postvak" : vind(id)?.name ?? "");
   const adres = () => data?.own.address ?? me()?.address ?? "";
   const extra = () => data?.own.adressen ?? [];
+  /** Waar je vanuit kunt sturen: je eigen postvak en de gedeelde adressen. */
+  const afzenders = () => [{ id: eigen(), address: adres() }, ...kanVersturen()];
+  /** Bij een antwoord: het extra adres waar deze mail op binnenkwam, dan gaat het antwoord daar ook vanaf. */
+  const binnenOp = (m) => { const box = m.postvak === undefined || m.postvak === eigen() ? extra() : vind(m.postvak)?.adressen ?? [], naar = JSON.stringify([m.to_addrs, m.cc_addrs]).toLowerCase(); return box.find((a) => naar.includes(`"${a.toLowerCase()}"`) || naar.includes(`\\"${a.toLowerCase()}\\"`)); };
   const kanVersturen = () => mijn().filter((b) => b.kind === "adres");
 
   /** Zet het gekozen postvak achter een verzoek van Mail. */
@@ -171,7 +179,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
   /** Zit er behalve jij nog iemand in dit extra postvak? */
   const gedeeld = (id) => (vind(id)?.members.length ?? 0) > 1;
-  return { gedeeld, teken, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
+  return { afzenders, binnenOp, gedeeld, teken, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
 

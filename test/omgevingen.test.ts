@@ -89,6 +89,31 @@ test("foto's uit een map op je telefoon", async () => {
   await doe("PUT", `/api/omgevingen/${werk.id}/dingen`, { soort: "telefoonmap", ids: ["WhatsApp Images"] }); assert.equal(await plek(await stuur("blue", "WhatsApp%20Images")), werk.id);
 });
 
+test("zoeken en de assistent kijken in de open omgeving", async () => {
+  const { opstellen } = await import("../src/assistent/index.js"), [prive, werk] = (await stand()).lijst;
+  const agendas = (await stand()).dingen.agenda, bij = (o: O) => agendas.find((a) => a.omgeving === o.id)!.id, morgen = Date.now() + 864e5;
+  for (const o of [prive, werk]) {
+    db.prepare("INSERT INTO events (calendar_id, user_id, uid, title, start, end, updated) VALUES (?,1,?,?,?,?,1)").run(bij(o), `z${o.id}`, `Zandbak ${o.naam}`, morgen, morgen + 36e5);
+    const lijst = (await doe("POST", `/api/omgevingen/${o.id}/thuis`, { soort: "takenlijst" })).id; await doe("POST", "/api/taken", { titel: `Zandbak taak ${o.naam}`, lijst: lijst || null });
+    for (const [url, payload] of [["/api/notities", { titel: `Zandbak notitie ${o.naam}` }], ["/api/bestanden/map", { naam: `Zandbak ${o.naam}` }]] as const) assert.equal((await app.inject({ method: "POST", url, payload, headers: { authorization: `Bearer ${token}`, cookie: `omgeving=${o.id}` } })).statusCode, 200);
+    await doe("POST", "/api/contacts", { name: `Zandbak ${o.naam}`, boek: (await doe("POST", `/api/omgevingen/${o.id}/thuis`, { soort: "adresboek" })).id || null });
+  }
+  const zoek = async (o?: number) => Object.fromEntries((await doe("GET", `/api/zoeken?q=zandbak${o ? `&omgeving=${o}` : ""}`)).groepen.filter((g: { totaal: number }) => g.totaal).map((g: { soort: string; totaal: number; items: { titel: string }[] }) => { assert.equal(g.totaal, g.items.length); return [g.soort, g.items.map((x) => x.titel)]; }));
+  const alles = await zoek(), alleenWerk = await zoek(werk.id);
+  for (const soort of ["agenda", "taken", "notities", "bestanden", "contacten"]) { assert.equal(alles[soort].length, 2, soort); assert.equal(alleenWerk[soort].length, 1, soort); assert.match(alleenWerk[soort][0], /Werk$/); }
+  await doe("POST", "/api/klanten", { naam: "Zandbak BV" }); assert.equal((await zoek(werk.id)).klanten.length, 1); assert.equal((await zoek(prive.id)).klanten, undefined);
+  const leest = (o?: number) => JSON.stringify(opstellen(1, { vraag: "Welke afspraken en taken heb ik morgen over de zandbak?" } as never, 4000, undefined, "nl", false, [], o));
+  assert.match(leest(), /Zandbak Privé/); assert.doesNotMatch(leest(werk.id), /Privé/); assert.match(leest(werk.id), /Zandbak taak Werk/); assert.doesNotMatch(leest(prive.id), /Zandbak (BV|taak Werk)/);
+});
+
+test("de afzender: een zakelijk contact vanuit je privépostvak", async () => {
+  const [prive, werk] = (await stand()).lijst, vraag = async (aan: string[]) => (await doe("POST", "/api/omgevingen/afzender", { postvak: 1, aan })).anders;
+  const boek = (await stand()).dingen.adresboek.find((b) => b.omgeving === werk.id)!.id; await doe("POST", "/api/contacts", { name: "Piet", email: "Piet@bouw.test", boek }); await doe("POST", "/api/contacts", { name: "Oma", email: "oma@thuis.test" }); await doe("POST", "/api/klanten", { naam: "Grond", adressen: ["@grond.test"] });
+  assert.equal(await vraag(["oma@thuis.test", "vreemd@x.test"]), null); assert.deepEqual(await vraag(["oma@thuis.test", "piet@bouw.test"]), { wie: "piet@bouw.test", omgeving: werk.id }); assert.deepEqual(await vraag(["wie@grond.test"]), { wie: "wie@grond.test", omgeving: werk.id });
+  await doe("PUT", `/api/omgevingen/${werk.id}/dingen`, { soort: "postvak", ids: [1] }); assert.equal(await vraag(["piet@bouw.test"]), null); await doe("PUT", `/api/omgevingen/${prive.id}/dingen`, { soort: "postvak", ids: [1] });
+  assert.ok((await doe("GET", "/api/omgevingen/ruimte"))[werk.id] > 0);
+});
+
 test("maken, wijzigen en weghalen: er gaat niets verloren", async () => {
   const kleur = "#a73528", s: Stand = await doe("POST", "/api/omgevingen", { naam: " Bedrijf  B ", soort: "bedrijf", kleur }); assert.equal(s.lijst.at(-1)!.naam, "Bedrijf B");
   await fout("POST", "/api/omgevingen", { naam: "bedrijf b", soort: "bedrijf", kleur }, 409); await fout("POST", "/api/omgevingen", { naam: "Alles", soort: "prive", kleur }, 409); await fout("PATCH", "/api/omgevingen/999", { naam: "x" }, 404);

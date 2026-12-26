@@ -1,0 +1,3 @@
+Zoeken kijkt eerst in de omgeving die open staat; met één tik zoek je overal. De assistent gebruikt ook alleen wat in die omgeving hoort
+Schrijf je een zakelijk contact vanuit je privéadres, dan vraagt de app eerst of dat klopt. Een antwoord gaat weg vanaf het adres waarop de mail binnenkwam
+Elk mailadres heeft een eigen handtekening en een eigen afwezigheidsbericht, en je ziet hoeveel ruimte elke omgeving gebruikt

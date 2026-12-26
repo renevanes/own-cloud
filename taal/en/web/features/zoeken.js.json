@@ -7,5 +7,9 @@
  "{0} van {1}": "{0} of {1}",
  "Alles": "All",
  "In de app op je telefoon": "In the app on your phone",
- "Nog even in je foto's kijken…": "Still looking through your photos…"
+ "Nog even in je foto's kijken…": "Still looking through your photos…",
+ "Je zoekt overal.": "You are searching everywhere.",
+ "Je zoekt in {0}.": "You are searching in {0}.",
+ "Alleen in {0}": "Only in {0}",
+ "Overal zoeken": "Search everywhere"
 }

@@ -6,6 +6,7 @@
  * Alles het gekleurde rondje, en `eerste` en `thuis` zeggen waar iets nieuws komt.
  */
 import { icoon } from "/shared/iconen.js";
+import { bytes } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 import { KLEUREN } from "./gezin.js";
 
@@ -73,7 +74,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     keuze = id ? Number(id) : null;
     try { localStorage.setItem(sleutel(), keuze ?? ""); } catch { /* dan onthoudt dit toestel het niet */ }
     teken(); delen.postvakken.kies("alle"); mailLijst.shut(); reloadMail();
-    await reloadShared(); delen.verversen.alles();
+    await reloadShared(); delen.zoeken.wissel(); delen.verversen.alles();
   }
   async function laad() {
     const d = await api("/api/omgevingen").catch(() => null); if (d) data = d; // zonder verbinding: wat we al wisten
@@ -91,6 +92,21 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   /** Net gemaakt met een omgeving open: daar hoort het dan. */
   const zetHier = async (soort, id) => { if (open()) { data = await api(`/api/omgevingen/${open().id}/dingen`, { method: "PUT", body: { soort, ids: [id] } }); teken(); } };
 
+  /**
+   * Vóór het versturen: gaat er mail naar een zakelijk contact vanuit een privépostvak, dan vragen we eerst of dat klopt. Geeft "goed", "stop"
+   * of het postvak waar het beter vanuit kan. Zonder zakelijk postvak valt er niets te kiezen en vragen we niets.
+   */
+  async function afzender(postvak, aan) {
+    if (!meer() || van("postvak", postvak)?.soort !== "prive") return "goed";
+    const { anders } = await api("/api/omgevingen/afzender", { method: "POST", body: { postvak, aan } }).catch(() => ({})); if (!anders) return "goed";
+    const o = vind(anders.omgeving), beter = delen.postvakken.afzenders().find((b) => van("postvak", b.id) === o); if (!beter) return "goed";
+    return new Promise((klaar) => {
+      venster(`${kop("Klopt de afzender?")}<p>${esc(`${anders.wie} hoort bij ${o.naam}, maar je schrijft vanuit ${van("postvak", postvak).naam}.`)}</p><div class="row omg-keuze"><button type="button" class="primary" data-geen-icoon data-uit="${beter.id}">${esc(`Versturen als ${beter.address}`)}</button><button type="button" class="ghost" data-geen-icoon data-uit="goed">Toch zo versturen</button></div>`);
+      dialog.addEventListener("close", () => klaar(dialog.returnValue === "goed" ? "goed" : Number(dialog.returnValue) || "stop"), { once: true }); dialog.returnValue = "";
+      $(".omg-keuze").onclick = (e) => { const b = e.target.closest("[data-uit]"); if (b) dialog.close(b.dataset.uit); };
+    });
+  }
+
   // ───────── Instellingen ─────────
   const naamVan = (soort, d) => (soort === "postvak" && d.id === me().id ? "Mijn postvak" : ZELF[`${soort}:${d.id}`] ?? d.naam);
   const inhoud = (o) => Object.keys(DING).flatMap((s) => (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).map((d) => naamVan(s, d)));
@@ -106,10 +122,10 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     if ("begin" in b.dataset) void probeer(async () => { b.disabled = true; try { await stuur("POST", "/begin", {}); } finally { b.disabled = false; } });
     else if ("nieuw" in b.dataset) formulier(); else if (b.dataset.open) toon(vind(b.dataset.open));
   };
-  function toon(o) {
-    const n = Object.keys(DING).reduce((t, s) => t + (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).length, 0);
+  async function toon(o) {
+    const ruimte = (await api("/api/omgevingen/ruimte").catch(() => ({})))[o.id] ?? 0, n = Object.keys(DING).reduce((t, s) => t + (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).length, 0);
     const rij = (act, beeld, naam, sub, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${act}">${icoon(beeld)}<span class="grow">${naam}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
-    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>`);
+    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>${ruimte ? `<p class="muted">${esc(`Bestanden en foto's: ${bytes(ruimte)}`)}</p>` : ""}`);
     $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) ({ inhoud: dingen, uren, wijzig: formulier, weg })[a](o); };
   }
   function formulier(o) {
@@ -156,7 +172,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => { const naar = Number(e.target.elements.naar.value); await stuur("DELETE", `/${o.id}`, { naar }); dialog.close(); }); };
   }
 
-  return { sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, zetHier, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
+  return { afzender, sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, zetHier, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

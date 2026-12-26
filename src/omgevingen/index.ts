@@ -100,6 +100,15 @@ export function plaatsNieuw(req: FastifyRequest, me: number, soort: DingSoort, d
   const id = openOmgeving(req, me); if (id && !omgevingenBlocked()) zetPlek(me, soort, ding, id);
 }
 
+export function ruimtePer(me: number): Record<number, number> {
+  const [vast] = omgevingen(me), uit: Record<number, number> = {}; if (!vast) return uit;
+  const tel = (sql: string) => { for (const r of db.prepare(sql).all(me) as { plek: number; bytes: number | null }[]) uit[r.plek] = (uit[r.plek] ?? 0) + (r.bytes ?? 0); };
+  tel(`WITH RECURSIVE t(id, bytes, plek) AS (SELECT id, size, ${plekSql(me, vast.id, "bestand", "files.id", "files.user_id")} FROM files WHERE user_id = ? AND parent_id IS NULL
+    UNION ALL SELECT f.id, f.size, t.plek FROM files f JOIN t ON f.parent_id = t.id) SELECT plek, SUM(bytes) AS bytes FROM t GROUP BY plek`);
+  tel(`SELECT ${plekSql(me, vast.id, "foto", "photos.id")} AS plek, SUM(size) AS bytes FROM photos WHERE user_id = ? GROUP BY plek`);
+  return uit;
+}
+
 /** Agenda's die niets met je werk te maken hebben. Staat er nog geen agenda bij je werk, dan telt elke agenda mee. */
 export function priveAgendas(me: number): Set<number> {
   const alle = omgevingen(me), soort = new Map(alle.map((o) => [o.id, o.soort])); if (!alle.some((o) => o.soort !== "prive")) return new Set();
