@@ -120,20 +120,22 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   function render() {
     root.innerHTML = `<h2>Omgevingen</h2>${lijst().length ? `<p class="muted">Wissel met de knop bovenin. Alleen jij ziet deze indeling.</p>
       <ul class="meer-group">${lijst().map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-open="${o.id}">${beeld(o)}<span class="grow">${esc(o.naam)}<small>${esc(inhoud(o).slice(0, 4).join(", ") || SOORT[o.soort])}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
-      <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button></div>`
+      <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button>${meer() ? '<button type="button" class="ghost" data-geen-icoon data-verhuis>Alles verplaatsen</button>' : ""}</div>
+      ${data.terug ? `<p class="muted">${esc(`Alles uit ${data.terug.van} staat nu in ${data.terug.naar}.`)} <button type="button" class="link" data-geen-icoon data-terug>Terugzetten</button></p>` : ""}`
       : `<p>Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.</p>
       <div class="row-actions"><button type="button" class="primary" data-begin>Beginnen met Privé en Werk</button><button type="button" class="ghost" data-nieuw>Zelf kiezen</button></div>`}`;
   }
   root.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if ("begin" in b.dataset) void probeer(async () => { b.disabled = true; try { await stuur("POST", "/begin", {}); } finally { b.disabled = false; } });
+    else if ("verhuis" in b.dataset) void verhuis(); else if ("terug" in b.dataset) void probeer(async () => { b.disabled = true; try { await terugzetten(); } finally { b.disabled = false; } });
     else if ("nieuw" in b.dataset) formulier(); else if (b.dataset.open) toon(vind(b.dataset.open));
   };
   async function toon(o) {
     const ruimte = (await api("/api/omgevingen/ruimte").catch(() => ({})))[o.id] ?? 0, n = Object.keys(DING).reduce((t, s) => t + (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).length, 0);
     const rij = (act, beeld, naam, sub, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${act}">${icoon(beeld)}<span class="grow">${naam}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
-    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${rij("samen", "personen", "Samen met anderen", "")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>${ruimte ? `<p class="muted">${esc(`Bestanden en foto's: ${bytes(ruimte)}`)}</p>` : ""}`);
-    $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) ({ inhoud: dingen, samen: (x) => probeer(() => samen(x)), uren, wijzig: formulier, weg })[a](o); };
+    venster(`${kop(o.naam)}<ul class="files-acts">${rij("inhoud", "map", "Wat hoort erbij", n ? inhoud(o).slice(0, 3).join(", ") : "Nog niets")}${n && lijst().length > 1 ? rij("verhuis", "wissel", "Alles verplaatsen", "Naar een andere omgeving") : ""}${rij("samen", "personen", "Samen met anderen", "")}${rij("uren", "bel", "Meldingen", o.uren.aan ? `Van ${o.uren.van} tot ${o.uren.tot}` : "Altijd")}${rij("wijzig", "palet", "Naam en kleur", SOORT[o.soort])}${lijst().length > 1 ? rij("weg", "prullenbak", "Weghalen", "", "danger") : ""}</ul>${ruimte ? `<p class="muted">${esc(`Bestanden en foto's: ${bytes(ruimte)}`)}</p>` : ""}`);
+    $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) ({ inhoud: dingen, verhuis, samen: (x) => probeer(() => samen(x)), uren, wijzig: formulier, weg })[a](o); };
   }
   function formulier(o) {
     const kleur = o?.kleur ?? KLEUREN.map(([k]) => k).find((k) => !lijst().some((x) => x.kleur === k)) ?? KLEUREN[0][0], soort = o?.soort ?? "bedrijf";
@@ -146,6 +148,26 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
       const body = { naam: f.naam.value, soort: f.soort.value, kleur: f.kleur.value || kleur };
       if (o) { await stuur("PATCH", `/${o.id}`, body); return dialog.close(); }
       const d = await api("/api/omgevingen", { method: "POST", body }); await neem(d); dingen(vind(d.id));
+    }); };
+  }
+  // ───────── Alles in één keer naar een andere omgeving (src/omgevingen/verhuis.ts) ─────────
+  const TEL = { postvak: "Postvakken", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen en bestanden", adresboek: "Adresboeken", foto: "Foto's", album: "Albums", notitie: "Notities", telefoonmap: "Mappen op je telefoon", groep: "Groepen" };
+  const terugzetten = async () => { await stuur("POST", "/terug", {}); melding("Alles staat weer waar het stond"); };
+  async function verhuis(uit = open() ?? lijst()[0]) {
+    const opties = (nu, zonder) => lijst().filter((o) => o !== zonder).map((o) => `<option value="${o.id}" ${o === nu ? "selected" : ""}>${esc(o.naam)}</option>`).join("");
+    venster(`${kop("Alles verplaatsen")}<form><label>Van<select name="van">${opties(uit)}</select></label><label>Naar<select name="naar">${opties(null, uit)}</select></label>
+      <p class="muted" data-wat>Laden…</p><label class="check" data-later><input type="checkbox" name="later" checked><span class="grow">Ook wat er later bij komt</span></label>
+      <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary" data-geen-icoon>Verplaatsen</button></div></form>`);
+    const form = $("form"), f = form.elements, knop = $("form .primary");
+    // Alleen uit je eerste omgeving: daar komt alles wat je nergens anders neerzet.
+    const bij = () => probeer(async () => {
+      const o = vind(f.van.value); $("[data-later]").hidden = !o.vast; knop.disabled = true; const t = await api(`/api/omgevingen/${o.id}/telling`); if (!form.isConnected || f.van.value !== String(o.id)) return;
+      const er = Object.keys(TEL).filter((k) => t[k]); $("[data-wat]").textContent = er.length ? er.map((k) => `${TEL[k]}: ${t[k].toLocaleString()}`).join(", ") : "Hier staat nog niets."; knop.disabled = !er.length;
+    });
+    f.van.onchange = () => { f.naar.innerHTML = opties(vind(f.naar.value), vind(f.van.value)); void bij(); }; void bij();
+    form.onsubmit = (e) => { e.preventDefault(); const van = vind(f.van.value), naar = vind(f.naar.value); knop.disabled = true; knop.textContent = "Bezig…"; void probeer(async () => {
+      try { await stuur("POST", `/${van.id}/verhuis`, { naar: naar.id, later: van.vast && f.later.checked }); } finally { knop.disabled = false; knop.textContent = "Verplaatsen"; }
+      dialog.close(); melding(`Alles uit ${van.naam} staat nu in ${naar.naam}`, terugzetten);
     }); };
   }
   /** Aanvinken wat erbij hoort. Wat je weghaalt, gaat naar je eerste omgeving. */
