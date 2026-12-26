@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="shared/opstellen.css">
   <link rel="stylesheet" href="shared/ruimte.css">
   <link rel="stylesheet" href="shared/foto.css">
+  <link rel="stylesheet" href="shared/vergroten.css">
   <link rel="stylesheet" href="shared/fotokaart.css">
   <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/inrichten.css">
@@ -35,6 +36,7 @@
   <link rel="stylesheet" href="shared/thuis.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
   <link rel="stylesheet" href="shared/noodhulp.css">
+  <link rel="stylesheet" href="shared/omgevingen.css">
   <link rel="stylesheet" href="shared/kaders.css">
 </head>
 <body>
@@ -72,9 +74,10 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" title="Instellingen van dit scherm" aria-label="Instellingen van dit scherm" hidden><i data-icoon="instellingen"></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
+    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" title="Instellingen van dit scherm" aria-label="Instellingen van dit scherm" hidden><i data-icoon="instellingen"></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
+      <button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button>
       <nav class="tabs">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
         <button data-tab="meldingen" class="wide-only"><i data-icoon="bel"></i><span>Meldingen</span><i class="bel-aantal" data-meldingen hidden></i></button>

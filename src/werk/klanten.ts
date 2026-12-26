@@ -12,7 +12,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { detailsVan } from "../contacten/kaart.js";
-import { priveAgendas } from "./prive.js";
+import { priveAgendas } from "../omgevingen/index.js";
 import { calendarAccessSql, notitieAccessSql, takenAccessSql } from "../sharing.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { childByName, createFolder, getFile } from "../bestanden/store.js";
