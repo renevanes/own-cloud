@@ -100,3 +100,39 @@ test("kwam een wijziging wel aan maar het antwoord niet, dan komt hij niet dubbe
   await weer(page); await bijgewerkt(page);
   expect((await haal(request, "/api/taken")).items.map((t: any) => t.titel).sort()).toEqual(["Band plakken", "Maar één keer"]);
 });
+
+test("een afspraak die zich herhaalt: één keer, alles vanaf een keer, en de hele reeks", async ({ page, request }) => {
+  test.setTimeout(60_000); const dag = 864e5, van = morgen(0), titels = async () => (await haal(request, `/api/events?from=${van}&to=${van + 7 * dag}`)).map((e: any) => [e.title, new Date(e.occurrence_start).getHours(), Math.floor((e.occurrence_start - van) / dag)]);
+  const { id } = await (await request.post("/api/events", { headers: auth, data: { title: "Zwemles", start: morgen(9), end: morgen(10), rrule: "FREQ=DAILY;COUNT=6", tz: Intl.DateTimeFormat().resolvedOptions().timeZone } })).json();
+  const agenda = (await haal(request, `/api/events/${id}`)).calendar_id;
+  await page.evaluate(async ([a, b]) => { await fetch(`/api/events?from=${a}&to=${b}`); await new Promise((r) => setTimeout(r, 500)); }, [van - 45 * dag, van + 60 * dag]); await storing(page, "fout");
+  const zie = () => page.evaluate(async ([a, b]) => (await (await fetch(`/api/events?from=${a}&to=${b}`)).json()).map((e: any) => [e.title, new Date(e.occurrence_start).getHours(), Math.floor((e.occurrence_start - a) / 864e5)]), [van, van + 7 * dag]);
+  const doe = (pad: string, method: string, body?: object) => page.evaluate(async ([pad, method, body]) => { const r = await fetch(pad as string, { method: method as string, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); return [r.status, await r.json()]; }, [pad, method, body] as const);
+  // In het scherm: alleen deze keer.
+  await naar(page, "agenda"); await page.locator("#dayList .item", { hasText: "Zwemles" }).click(); await page.locator("#eventForm [name=title]").fill("Zwemles in Oost"); await page.locator("#eventForm button.primary").last().click();
+  await page.locator("#reeksDlg").getByRole("button", { name: "Alleen deze keer" }).click(); await expect(page.locator("#dayList")).toContainText("Zwemles in Oost");
+  // Nog een keer openen en wijzigen: het blijft één losse keer.
+  await page.locator("#dayList .item", { hasText: "Zwemles in Oost" }).click(); await page.locator("#eventForm [name=location]").fill("Oosterbad"); await page.locator("#eventForm button.primary").last().click(); await expect(page.locator("#eventDlg")).toBeHidden();
+  const basis = { title: "Zwemles", location: null, description: null, calendar_id: agenda, reminder_min: null, all_day: false, rrule: "FREQ=DAILY;COUNT=6" }, keer = (n: number, uur: number) => ({ start: morgen(uur) + n * dag, end: morgen(uur + 1) + n * dag });
+  // De hele reeks een uur later, vanaf de vierde keer nog een naam erbij, de derde keer weg.
+  expect((await doe(`/api/events/${id}/reeks`, "POST", { ...basis, ...keer(1, 10), occurrence: keer(1, 9).start, deel: "alles" }))[0]).toBe(202);
+  expect((await doe(`/api/events/${id}/reeks`, "POST", { ...basis, title: "Zwemles B", ...keer(3, 10), occurrence: keer(3, 10).start, deel: "volgend" }))[0]).toBe(202);
+  expect((await doe(`/api/events/${id}?occurrence=${keer(2, 10).start}`, "DELETE"))[0]).toBe(202);
+  const goed = [["Zwemles in Oost", 9, 0], ["Tandarts", 12, 0], ["Zwemles", 10, 1], ["Zwemles B", 10, 3], ["Zwemles B", 10, 4], ["Zwemles B", 10, 5]];
+  expect(await zie()).toEqual(goed); await weer(page); await bijgewerkt(page); expect(await titels()).toEqual(goed);
+  expect((await haal(request, `/api/events?from=${van}&to=${van + dag}`)).find((e: any) => e.title === "Zwemles in Oost").location).toBe("Oosterbad");
+});
+
+test("een gewijzigde keer weer weghalen, en de reeks is intussen ergens anders weg", async ({ page, request }) => {
+  const maak = async (title: string, uur: number) => (await (await request.post("/api/events", { headers: auth, data: { title, start: morgen(uur), end: morgen(uur + 1), rrule: "FREQ=DAILY;COUNT=2" } })).json()).id;
+  const a = await maak("Lopen", 7), b = await maak("Koor", 20), van = morgen(0), tot = van + 3 * 864e5;
+  const uit = await page.evaluate(async ([a, b, van, tot]) => {
+    await fetch(`/api/events?from=${van}&to=${tot}`); await new Promise((r) => setTimeout(r, 500)); await fetch("/__test/storing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ soort: "fout" }) });
+    const lijst = async () => (await (await fetch(`/api/events?from=${van}&to=${tot}`)).json()), los = async (id: number, title: string) => { const e = (await lijst()).find((x: any) => x.id === id); return (await (await fetch(`/api/events/${id}/reeks`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, calendar_id: e.calendar_id, start: e.start, end: e.end, all_day: false, occurrence: e.occurrence_start, deel: "een" }) })).json()).id; };
+    const x = await los(a, "Hardlopen"); await fetch(`/api/events/${x}`, { method: "DELETE" }); await los(b, "Koor met taart"); return (await lijst()).map((e: any) => e.title);
+  }, [a, b, van, tot]);
+  expect(uit.sort()).toEqual(["Koor", "Koor met taart", "Lopen", "Tandarts"]);
+  await page.request.post("/__test/binnen", { data: { method: "DELETE", url: `/api/events/${b}`, payload: {}, auth } }); await weer(page);
+  await page.locator("#offlineWacht li").getByRole("button", { name: "Mijn versie terugzetten" }).click(); await bijgewerkt(page);
+  expect((await haal(request, `/api/events?from=${van}&to=${tot}`)).map((e: any) => e.title).sort()).toEqual(["Koor met taart", "Lopen", "Tandarts"]);
+});

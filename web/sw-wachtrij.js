@@ -5,6 +5,8 @@
  *   velden  = alleen wat jij veranderde, basis = hoe het was toen je begon. Zo zien we bij het bijwerken of iemand anders hetzelfde veld wijzigde.
  *   verstuurd = het verzoek zoals het (misschien) wegging. Of het aankwam vragen we na, zodat niets dubbel komt.
  * Wat je nog niet kon bijwerken ligt als een laag over wat je cloud of dit toestel laat zien: `bovenop`.
+ * Eén keer uit een reeks (of alles vanaf een keer) is een nieuwe afspraak met `van`: { id, keer, deel, basis } van de reeks waar hij uit komt.
+ * Bij de hele reeks staat in `reeks` de keer die je open had: je cloud schuift de andere keren evenveel op.
  * Iets nieuws heeft een tijdelijk nummer (kleiner dan nul, of "wacht-…"); `nummers` onthoudt welk nummer het in je cloud kreeg.
  */
 const VELDEN = {
@@ -63,6 +65,8 @@ function herken(method, url, body) {
     if (method === "DELETE") return { soort, id, op: "weg", ...(url.searchParams.get("occurrence") ? { keer: Number(url.searchParams.get("occurrence")), deel: url.searchParams.get("deel") ?? "een" } : {}) };
     return method === (soort === "contacts" ? "PUT" : "PATCH") ? { soort, id, op: "wijzig", velden: uitBody(soort, body), tz: body.tz } : null;
   }
+  const reeks = /^\/api\/events\/(-?\d+)\/reeks$/.exec(p);
+  if (reeks && method === "POST") return { soort: "events", id: reeks[1], op: "reeks", keer: body.occurrence, deel: body.deel, velden: uitBody("events", body), tz: body.tz };
   const bericht = /^\/api\/mail\/messages\/(\d+)$/.exec(p);
   if (bericht && method === "PATCH") return { soort: "mail", ids: [bericht[1]], op: "wijzig", velden: uitBody("mail", body) };
   if (p === "/api/mail/bulk" && method === "POST" && !body.addLabel && !body.removeLabel) return { soort: "mail", ids: (body.ids ?? []).map(String), bulk: true, op: "wijzig", velden: uitBody("mail", body) };
@@ -76,19 +80,29 @@ function herken(method, url, body) {
 // ───────── Hoe iets er nu uitziet ─────────
 /** Alle wachtende wijzigingen van één onderdeel op elkaar: zo ziet het er voor jou uit. weg = verwijderd. */
 function stapel(rijen) {
-  const eerste = rijen[0], s = { id: eerste.item, basis: eerste.basis, nu: eerste.basis, weg: false, keren: [], rijen };
+  // stappen = wat er met de keren van een reeks gebeurt, in de volgorde waarin jij het deed: opschuiven, of een keer eruit.
+  const eerste = rijen[0], s = { id: eerste.item, basis: eerste.basis, nu: eerste.basis, weg: false, stappen: [], van: eerste.van, rijen };
   for (const r of rijen) {
-    if (r.op === "maak") s.nu = zet({ ...LEEG[r.soort], id: r.item }, r.velden);
-    else if (r.op === "wijzig") s.nu = zet(s.nu, r.velden);
+    if (r.op === "maak") s.nu = zet({ ...LEEG[r.soort], id: r.item, ...(r.van?.deel === "een" ? { uid: "#" } : {}) }, r.velden);
+    else if (r.op === "wijzig") { const was = s.nu?.start; s.nu = zet(s.nu, r.velden); if (r.soort === "events" && s.nu.start !== was) s.stappen.push({ op: r.created, schuif: s.nu.start - was }); }
     else if (r.op === "klaar") s.nu = { ...s.nu, klaar: r.klaar ? r.created : null };
     else if (r.op === "terug") { s.weg = false; s.nu = { ...s.nu, weg: null }; }
-    else if (r.op === "weg") { if (r.keer) s.keren.push({ keer: r.keer, deel: r.deel }); else s.weg = true; }
+    else if (r.op === "weg") { if (r.keer) s.stappen.push({ op: r.created, keer: r.keer, deel: r.deel }); else s.weg = true; }
     const versie = r.versies.at(-1);
     if (r.soort === "contacts") s.nu = { ...s.nu, revision: versie }; else if (r.soort === "events") s.nu = { ...s.nu, updated: versie }; else if (r.soort !== "mail") s.nu = { ...s.nu, gewijzigd: versie };
   }
   return s;
 }
-const stapels = (rijen, soort) => { const m = new Map(); for (const r of rijen) if (r.soort === soort) m.set(r.item, [...(m.get(r.item) ?? []), r]); return [...m.values()].map(stapel); };
+function stapels(rijen, soort) {
+  const m = new Map(); for (const r of rijen) if (r.soort === soort) m.set(r.item, [...(m.get(r.item) ?? []), r]);
+  const st = [...m.values()].map(stapel);
+  for (const r of rijen) if (r.van) {
+    let reeks = st.find((s) => s.id === r.van.id); if (!reeks) st.push(reeks = { id: r.van.id, basis: r.van.basis, nu: r.van.basis, weg: false, stappen: [], rijen: [], alleenKeren: true });
+    reeks.stappen.push({ op: r.created, keer: r.van.keer, deel: r.van.deel, naar: r.item });
+  }
+  for (const s of st) s.stappen.sort((a, b) => a.op - b.op);
+  return st.sort((a, b) => Number(!!a.van) - Number(!!b.van)); // eerst de reeks zelf: wat eruit komt rekent daarop
+}
 const inLijst = (n) => { const { tekst, ...rest } = n; return tekst === undefined ? n : { ...rest, begin: tekst.replace(/\s+/g, " ").trim().slice(0, 120) }; };
 const afspraak = (e) => { const { occurrence_start, occurrence_end, recurring, ...rest } = e; return rest; };
 
@@ -134,14 +148,21 @@ function overLijst(soort, url, data, st) {
 }
 function overAgenda(url, data, st) {
   const van = Number(url.searchParams.get("from")), tot = Number(url.searchParams.get("to")); if (url.searchParams.has("q")) return data;
-  let rijen = data;
+  let rijen = data; const eruit = {};
   for (const s of st) {
     const eigen = rijen.filter((e) => String(e.id) === s.id), rest = rijen.filter((e) => String(e.id) !== s.id); if (s.weg) { rijen = rest; continue; }
-    const duur = s.nu.end - s.nu.start, schuif = s.nu.start - (s.basis?.start ?? s.nu.start);
+    const duur = s.nu.end - s.nu.start;
     // Een reeks rekent je cloud uit; tot die tijd schuiven de keren die we kennen mee, en van een nieuwe reeks zie je de eerste keer.
-    const keren = s.basis?.rrule && s.nu.rrule ? eigen.map((e) => e.occurrence_start) : [s.nu.start - schuif];
-    rijen = [...rest, ...keren.filter((k) => !s.keren.some((x) => (x.deel === "volgend" ? k >= x.keer : k === x.keer)))
-      .map((k) => ({ ...s.nu, occurrence_start: k + schuif, occurrence_end: k + schuif + duur, recurring: !!s.nu.rrule })).filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van)];
+    let keren = [{ k: s.nu.start }], stappen = s.stappen.filter((x) => x.keer);
+    if (s.basis?.rrule && s.nu.rrule) { keren = eigen.map((e) => ({ k: e.occurrence_start, e })); stappen = s.stappen; }
+    else if (s.van?.deel === "volgend" && s.nu.rrule && s.nu.rrule === s.van.basis.rrule) keren = (eruit[s.id] ?? []).map((x) => ({ k: x.k + s.nu.start - s.van.keer }));
+    for (const x of stappen) {
+      if (x.schuif) { keren = keren.map((y) => ({ ...y, k: y.k + x.schuif })); continue; }
+      const weg = (y) => (x.deel === "volgend" ? y.k >= x.keer : y.k === x.keer);
+      if (x.naar) eruit[x.naar] = keren.filter(weg); keren = keren.filter((y) => !weg(y));
+    }
+    rijen = [...rest, ...keren.map(({ k, e }) => (s.alleenKeren && e ? e : { ...s.nu, id: Number(s.id), occurrence_start: k, occurrence_end: k + duur, recurring: !!s.nu.rrule }))
+      .filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van)];
   }
   return rijen.sort((a, b) => a.occurrence_start - b.occurrence_start);
 }
@@ -180,7 +201,7 @@ async function bovenop(request, response, c) {
     for (const s of st) data = data.filter((x) => String(x.id) !== s.id).concat(s.weg ? [] : [s.nu]);
     data.sort((a, b) => a.name.localeCompare(b.name, "nl"));
   } else if (p === PADEN[soort]) data = overLijst(soort, url, data, st);
-  else { const s = st.find((x) => p === `${PADEN[soort]}/${x.id}`); if (!s) return response; data = { ...data, ...s.nu, id: data.id }; }
+  else { const s = st.find((x) => p === `${PADEN[soort]}/${x.id}`); if (!s || s.alleenKeren) return response; data = { ...data, ...s.nu, id: data.id }; }
   const headers = new Headers(response.headers); headers.delete("content-length"); headers.delete("content-encoding"); return new Response(JSON.stringify(data), { status: response.status, headers });
 }
 /** Iets wat je zonder verbinding maakte en nog niet in je cloud staat; of het echte nummer als het er intussen wel staat. */
@@ -245,22 +266,41 @@ function bewaar(w, url, c, poging = null) {
     const basis = s ? s.nu : await losUitVoorraad(c, w.soort, w.id);
     if (!basis) return fout("Dit staat niet op dit apparaat. Je kunt het wijzigen zodra er verbinding is.", 503);
     const antwoord = (rijtjes) => { const t = stapel(rijtjes); return w.soort === "contacts" ? { revision: t.nu.revision } : w.soort === "notities" ? (({ tekst, ...rest }) => rest)(t.nu) : t.nu; };
-    const maak = eigen.find((r) => r.op === "maak" && !r.verstuurd);
+    const maak = eigen.find((r) => r.op === "maak" && !r.verstuurd), eruit = rijen.filter((r) => r.van?.id === String(w.id));
+    let reeks;
+    if (w.op === "reeks") {
+      const { keer, velden } = w;
+      if (w.deel === "een" || w.deel === "volgend" && keer > basis.start) {
+        const op = nuNummer(), r = nieuw({ item: String(-op), op: "maak", velden: w.deel === "een" ? { ...velden, rrule: null } : velden, van: { id: String(w.id), keer, deel: w.deel, basis } }); return klaar(r, { id: Number(r.item) });
+      }
+      // De hele reeks: de andere keren schuiven evenveel op als de keer die je open had.
+      const start = basis.start + velden.start - keer; reeks = keer; w = { ...w, op: "wijzig", velden: { ...velden, start, end: start + velden.end - velden.start } };
+    }
 
     if (w.op === "wijzig") {
       const velden = Object.fromEntries(Object.entries(w.velden).filter(([k, v]) => !gelijk(v, lees(basis, k))));
-      if (laatst && !laatst.verstuurd && ["maak", "wijzig"].includes(laatst.op)) {
-        const r = { ...laatst, ...(w.tz ? { tz: w.tz } : {}), velden: { ...laatst.velden, ...velden }, versies: [...laatst.versies.slice(-20), nuNummer()], status: laatst.status === "botsing" ? "botsing" : "pending" };
+      if (laatst && !laatst.verstuurd && ["maak", "wijzig"].includes(laatst.op) && !eruit.some((r) => r.created > laatst.created)) {
+        // De keer die je open had, was hier misschien al opgeschoven; je cloud kent hem nog op de oude tijd.
+        if (reeks && laatst.op === "wijzig" && !laatst.reeks) reeks -= basis.start - laatst.basis.start; else if (reeks) reeks = laatst.reeks;
+        const r = { ...laatst, ...(reeks ? { reeks } : {}), ...(w.tz ? { tz: w.tz } : {}), velden: { ...laatst.velden, ...velden }, versies: [...laatst.versies.slice(-20), nuNummer()], status: laatst.status === "botsing" ? "botsing" : "pending" };
         return klaar(r, antwoord([...eigen.slice(0, -1), r]));
       }
-      const r = nieuw({ item: String(w.id), velden, basis }); return klaar(r, antwoord([...eigen, r]));
+      const r = nieuw({ item: String(w.id), op: "wijzig", velden, basis, ...(reeks ? { reeks } : {}) }); return klaar(r, antwoord([...eigen, r]));
     }
     if (w.op === "klaar" && laatst?.op === "klaar" && !laatst.verstuurd && laatst.klaar !== w.klaar) { await table("queue", "delete", laatst.id); return klaar(null, eigen.length > 1 ? antwoord(eigen.slice(0, -1)) : laatst.basis); }
     if (w.op === "terug") {
       if (laatst?.op !== "weg" || laatst.verstuurd) return fout("Terugzetten kan zodra er weer verbinding is.", 503);
       await table("queue", "delete", laatst.id); return klaar(null, eigen.length > 1 ? antwoord(eigen.slice(0, -1)) : laatst.basis);
     }
-    if (w.op === "weg" && !w.keer && maak) { for (const r of eigen) await table("queue", "delete", r.id); return klaar(null, {}); }
+    if (w.op === "weg" && !w.keer) {
+      // Met de reeks gaan de losse keren mee; wat een eigen reeks werd, blijft.
+      for (const r of eruit) if (!r.verstuurd) { if (r.van.deel === "een") await table("queue", "delete", r.id); else if (maak) await table("queue", "put", { ...r, van: undefined }); }
+      if (maak) {
+        for (const r of eigen) await table("queue", "delete", r.id); const { van } = maak;
+        // Een gewijzigde keer weggooien: dan is die keer ook uit de reeks weg.
+        return klaar(van ? nieuw({ item: van.id, op: "weg", keer: van.keer, deel: van.deel, basis: van.basis, created: maak.created, url: `${PADEN.events}/${van.id}?occurrence=${van.keer}&deel=${van.deel}` }) : null, {});
+      }
+    }
     const r = nieuw({ item: String(w.id), basis, ...(w.op === "klaar" ? { klaar: w.klaar, datum: w.datum } : {}), ...(w.keer ? { keer: w.keer, deel: w.deel } : {}) });
     return klaar(r, w.op === "weg" ? {} : antwoord([...eigen, r]));
   });
@@ -323,6 +363,14 @@ async function verzoek(r, id) {
     return r.op === "zet" ? { method: "PUT", url: `/api/mail/drafts/${id}`, body: r.body, headers: versie ? { "if-match": `"draft-${id}-${versie}"` } : { "if-none-match": "*" } } : { method: "DELETE", url: `/api/mail/drafts/${id}` };
   }
   if (r.soort === "mail") return { method: "PATCH", url: r.url, body: Object.fromEntries(Object.entries(r.velden).map(([k, v]) => [k, k.startsWith("is_") ? !!v : v])), wegMag: true };
+  if (r.van) {
+    const reeksId = (await vertaling()).id[`events:${r.van.id}`] ?? r.van.id, nu = tijdelijk(reeksId) ? null : await inCloud("events", reeksId); if (!nu) return { botsing: { soort: "weg", velden: [] }, nu: null };
+    // Wat jij niet wijzigde, neemt deze keer over van de reeks zoals die nu is.
+    const van = r.van.basis, neem = (k) => (gelijk(r.velden[k], van[k]) ? nu[k] : r.velden[k]) ?? null;
+    return { method: "POST", url: `${PADEN.events}/${reeksId}/reeks`, headers: { "if-match": `"event-${reeksId}-${nu.updated ?? 0}"` }, body: {
+      title: neem("title"), location: neem("location"), description: neem("description"), calendar_id: neem("calendar_id"), reminder_min: neem("reminder_min"), all_day: !!neem("all_day"), rrule: r.van.deel === "een" ? null : neem("rrule"),
+      start: r.velden.start, end: r.velden.end, tz: r.tz ?? null, occurrence: r.van.keer, deel: r.van.deel } };
+  }
   if (r.op === "maak") {
     const body = {}; for (const [k, v] of Object.entries(r.velden)) if (k.startsWith("details.")) body.details = { ...body.details, [k.slice(8)]: v }; else if (v !== null || r.soort !== "contacts") body[k] = k === "all_day" ? !!v : v;
     if (r.soort === "notities") delete body.vast; return { method: "POST", url: PADEN[r.soort], body: { ...body, ...(r.tz ? { tz: r.tz } : {}) } };
@@ -333,7 +381,7 @@ async function verzoek(r, id) {
   const alle = [...VELDEN[r.soort].filter((k) => k !== "foto"), ...Object.keys(nu?.details ?? {}).map((k) => bijVeld(k))];
   if (r.op === "weg") {
     if (!nu) return NIETS;
-    const anders = alle.filter((k) => !gelijk(lees(nu, k), lees(r.basis, k)) && (r.soort !== "notities" || k !== "vast"));
+    const anders = alle.filter((k) => !gelijk(lees(nu, k), lees(r.basis, k)) && (r.soort !== "notities" || k !== "vast") && (!r.keer || ["title", "start"].includes(k)));
     // Een taak of notitie gaat naar de prullenbak; een afspraak of contact is echt weg, dus dan eerst vragen.
     return anders.length && ["events", "contacts"].includes(r.soort) ? { botsing: { soort: "gewijzigd", velden: anders }, nu } : { method: "DELETE", url: pad + zoek, headers: slot, wegMag: true };
   }
@@ -344,6 +392,10 @@ async function verzoek(r, id) {
   const velden = Object.fromEntries(over.map((k) => [k, k === "all_day" || k === "vast" ? !!r.velden[k] : r.velden[k]]));
   if (r.soort === "contacts") {
     const na = zet(nu, velden); return { method: "PUT", url: pad, headers: slot, body: { name: na.name, email: na.email ?? "", phone: na.phone ?? "", details: na.details, revision: nu.revision, ...("foto" in velden ? { foto: velden.foto } : {}), ...("boek" in velden ? { boek: velden.boek } : {}) } };
+  }
+  if (r.reeks) {
+    const na = zet(nu, velden), keer = r.reeks + nu.start - r.basis.start, start = keer + na.start - nu.start;
+    return { method: "POST", url: `${pad}/reeks`, headers: slot, body: { ...Object.fromEntries(["title", "location", "description", "calendar_id", "reminder_min", "rrule"].map((k) => [k, na[k] ?? null])), all_day: !!na.all_day, start, end: start + na.end - na.start, tz: r.tz ?? null, occurrence: keer, deel: "alles" } };
   }
   return { method: "PATCH", url: pad, headers: slot, body: { ...velden, ...(r.tz && r.soort !== "notities" ? { tz: r.tz } : {}), ...(r.soort === "notities" && ("titel" in velden || "tekst" in velden) ? { basis: nu.gewijzigd } : {}) } };
 }
@@ -381,6 +433,7 @@ async function werkRijBij(r) {
       const uit = a.ok ? await a.json().catch(() => ({})) : {};
       if (r.op === "maak" && r.soort !== "post") await onthoudNummer("id", `${r.soort}:${r.item}`, uit.id);
       if (a.ok && r.op !== "weg") await versiesBekend(r, uit.id ?? id, uit);
+      if (a.ok && r.van?.deel === "volgend") await reeksKorter(r, uit.id);
       await opBeurt(() => table("queue", "delete", r.id)); return "klaar";
     }
     if (a.status >= 500 || a.status === 429) { await zetWeg(!vanCloud(a)); return "stop"; }
@@ -388,6 +441,11 @@ async function werkRijBij(r) {
     await bewaarRij({ ...r, verstuurd: undefined, status: "failed", error: (await a.json().catch(() => ({}))).error ?? `HTTP ${a.status}` }); return "blijf";
   }
   return "stop";
+}
+/** De reeks stopt nu eerder, en dat deed je zelf: wat er nog op die reeks wacht, mag dat niet voor een wijziging van een ander aanzien. */
+async function reeksKorter(r, nieuw) {
+  const id = (await vertaling()).id[`events:${r.van.id}`] ?? r.van.id, nu = Number(nieuw) === Number(id) ? null : await inCloud("events", id).catch(() => null); if (!nu) return;
+  await opBeurt(async () => { for (const x of await table("queue", "getAll")) if (x.wie === r.wie && x.soort === "events" && x.item === r.van.id && x.basis && !x.verstuurd) await table("queue", "put", { ...x, basis: { ...x.basis, rrule: nu.rrule } }); });
 }
 /** Een open scherm kent nog de versie van dit toestel; onthoud welke dat in je cloud werd. */
 async function versiesBekend(r, id, uit) {
@@ -406,7 +464,7 @@ function werkBij() {
     for (;;) {
       const rijen = (await table("queue", "getAll")).filter((r) => r.soort).sort((a, b) => a.created - b.created);
       for (const r of rijen) { if (r.wie !== wie) await table("queue", "delete", r.id); else if (r.status !== "pending") vast.add(`${r.soort}:${r.item}`); } // van een ander account: nooit onder jouw naam versturen
-      const r = rijen.find((x) => x.wie === wie && !vast.has(`${x.soort}:${x.item}`)); if (!r) break;
+      const r = rijen.find((x) => x.wie === wie && !vast.has(`${x.soort}:${x.item}`) && !(x.van && vast.has(`events:${x.van.id}`))); if (!r) break;
       const uit = await werkRijBij(r); if (uit === "stop") break;
       if (uit === "blijf") vast.add(`${r.soort}:${r.item}`); else gedaan++;
     }
@@ -420,7 +478,7 @@ async function wachtlijst(c) {
   const rijen = await wachtend(c);
   return rijen.filter((r) => !r.stil).map((r) => {
     const nu = r.soort in NAAM ? stapel([r]).nu : null, cloud = r.botsing?.cloud;
-    return { id: r.id, soort: r.soort, op: r.op, status: r.status, error: r.error, onzeker: !!r.onzeker, created: r.created, naam: r.soort in NAAM ? nu?.[NAAM[r.soort]] || cloud?.[NAAM[r.soort]] || "" : r.soort === "mail" ? r.basis?.subject ?? "" : r.body?.subject ?? "",
+    return { id: r.id, soort: r.soort, op: r.van ? "wijzig" : r.op, status: r.status, error: r.error, onzeker: !!r.onzeker, created: r.created, naam: r.soort in NAAM ? nu?.[NAAM[r.soort]] || cloud?.[NAAM[r.soort]] || "" : r.soort === "mail" ? r.basis?.subject ?? "" : r.body?.subject ?? "",
       ...(r.botsing ? { botsing: { soort: r.botsing.soort, velden: r.botsing.velden.map((k) => ({ veld: k, mijn: r.op === "weg" ? null : lees(nu, k) ?? null, cloud: lees(cloud, k) ?? null })) } } : {}) };
   });
 }
@@ -431,13 +489,13 @@ async function kies(id, keuze) {
     const samen = (await table("queue", "getAll")).filter((x) => x.wie === r.wie && x.soort === r.soort && x.item === r.item).sort((a, b) => a.created - b.created), schoon = { ...r, status: "pending", botsing: undefined, error: undefined, onzeker: undefined, verstuurd: undefined };
     if (keuze === "opnieuw") return table("queue", "put", schoon);
     if (keuze === "cloud") { for (const x of samen) await table("queue", "delete", x.id); return; }
-    if (keuze === "mijn" && r.botsing?.cloud) return table("queue", "put", { ...schoon, basis: r.botsing.cloud });
+    if (keuze === "mijn" && r.botsing?.cloud) return table("queue", "put", { ...schoon, basis: r.botsing.cloud, ...(r.reeks ? { reeks: r.reeks + r.botsing.cloud.start - r.basis.start } : {}) });
     // Allebei, of het is in je cloud weg: jouw versie komt er als nieuw bij, met alles wat je er daarna nog aan deed.
     const nu = stapel(samen.filter((x) => x.op !== "weg")).nu, velden = {};
     for (const k of [...VELDEN[r.soort], ...Object.keys(nu.details ?? {}).map((x) => bijVeld(x))]) { const v = lees(nu, k); if (k !== "foto" && k !== "voor" && k !== "stand" && v !== undefined) velden[k] = v; }
     if (keuze === "allebei") velden[NAAM[r.soort]] = `${velden[NAAM[r.soort]] || "Notitie"} (kopie)`;
     for (const x of samen) await table("queue", "delete", x.id);
-    const op = nuNummer(); await table("queue", "put", { ...schoon, id: crypto.randomUUID(), op: "maak", velden, basis: undefined, item: r.soort === "contacts" ? `wacht-${op}` : String(-op), created: op, versies: [op] });
+    const op = nuNummer(); await table("queue", "put", { ...schoon, id: crypto.randomUUID(), op: "maak", velden, basis: undefined, van: undefined, reeks: undefined, item: r.soort === "contacts" ? `wacht-${op}` : String(-op), created: op, versies: [op] });
   });
   await notify(); void werkBij().catch(() => {});
 }

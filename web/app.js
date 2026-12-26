@@ -680,7 +680,7 @@ async function eventAction(action) {
     if (mis) throw new Error(`Dit is geen e-mailadres: ${mis}`);
     const deel = id && occ ? await features.reeks.vraag("wijzig") : ""; if (deel === null) return;
     const r = await api(!id ? "/api/events" : `/api/events/${id}${deel && "/reeks"}`, { method: id && !deel ? "PATCH" : "POST", body: deel ? { ...body, occurrence: Number(occ), deel } : body, headers: id ? versie : {} });
-    if (deel && r.id !== Number(id)) { if (gasten.list.length) await saveGuests(id, gasten.list.map((g) => g.address)); saved = r.id; } else
+    if (deel && r.id !== Number(id)) { if (gasten.list.length && !r.queued) await saveGuests(id, gasten.list.map((g) => g.address)); saved = r.queued ? null : r.id; } else
     saved = r.queued ? null : id || r.id;
   }
   $("#eventDlg").close();
