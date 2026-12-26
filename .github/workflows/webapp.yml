@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    # Twee delen naast elkaar, en binnen elk deel drie proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
     strategy:
       fail-fast: false
       matrix: { deel: [1, 2] }
