@@ -61,9 +61,12 @@ export class UpCloudOpslag {
     }
   }
 
-  async zorgVoorBucket(uuid: string, naam: string) {
+  async heeftBucket(uuid: string, naam: string) {
     const { json } = await this.call("GET", `/${uuid}/buckets`);
-    if ((json as { name: string }[]).some((b) => b.name === naam)) return;
+    return (json as { name: string }[]).some((b) => b.name === naam);
+  }
+  async zorgVoorBucket(uuid: string, naam: string) {
+    if (await this.heeftBucket(uuid, naam)) return;
     await this.call("POST", `/${uuid}/buckets`, { name: naam });
   }
 

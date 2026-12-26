@@ -39,14 +39,14 @@ import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
-import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, openSleutel, slot, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -119,7 +119,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       else o.log("✗ Je server antwoordt niet. Kies 'naar-scaleway' om hem te vervangen, of 'naar-upcloud'.");
       const reserveIp = actief.find((n) => n !== hoofd && n.kind === "data")?.ipv4;
       if (reserveIp) o.log(await leeft(reserveIp) ? "✓ De reserve antwoordt ook zelf, met een geldig certificaat" : "○ De reserve heeft nog geen eigen certificaat. Dat komt vanzelf; tot die tijd is hij nog niet rechtstreeks te bereiken.");
-      const gezondheid: string[] | undefined = ok && o.metGezondheid ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey, Date.now(), async () => (await met.stand(c)).live) : undefined;
+      const gezondheid: string[] | undefined = ok && o.metGezondheid ? o.wachtwoord ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey, Date.now(), async () => (await met.stand(c)).live) : [] : undefined;
       if (gezondheid && reserveIp) {
         const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
@@ -137,7 +137,22 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
     }
+    if (actie === "noodsleutel-aan") {
+      if (!o.noodsleutel) throw new Error("Zet eerst NOODSLEUTEL bij de omgeving 'noodgeval' in GitHub; er is niets veranderd");
+      // Eerst overal wegzetten en teruglezen. Gaat er iets mis, dan openen de oude en de nieuwe allebei nog; daarna kan het gewoon opnieuw.
+      for (const s of c.stores) {
+        const st = makeStore(s);
+        await st.put(SLEUTEL, verpakSleutel(masterKey, o.noodsleutel));
+        const terug = await st.getBuffer(SLEUTEL);
+        if (!terug || openSleutel(terug, { wachtwoord: "", noodsleutel: o.noodsleutel }) !== masterKey) throw new Error("De noodsleutel staat nog niet overal goed. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.");
+      }
+      await oudeOpslagUpcloud();
+      stap(`De noodsleutel opent nu je back-ups, op alle ${c.stores.length} plekken`);
+      o.log("○ CLOUD_WACHTWOORD mag nu weg uit GitHub. Kies daarna in de app een nieuw wachtwoord.");
+      return { domein, draait: ok, ...(oudIp ? { ip: oudIp } : {}) };
+    }
     if (actie === "pasje-aan") {
+      if (!o.wachtwoord) throw new Error("Hiervoor is één keer CLOUD_WACHTWOORD nodig; er is niets veranderd");
       // Eén keer met het wachtwoord; daarna is dat voor kijken en bijwerken niet meer nodig.
       if (!o.repo) throw new Error("Het is niet bekend welke repository dit is; er is niets veranderd");
       const token = (await vraag(oudIp!, host, "/api/login", { password: o.wachtwoord }, undefined, inlogbewijs(masterKey))).json?.token as string | undefined;
@@ -243,7 +258,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     }
     if (actie === "kopie-upcloud") {
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
-      await koppelKopie({ c, masterKey, wachtwoord: o.wachtwoord, velden: upVelden, naam: `eigen-cloud-${CLUSTER}`, url: o.opslagUrl, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000 });
+      await koppelKopie({ c, masterKey, wachtwoord: slot(o), velden: upVelden, naam: `eigen-cloud-${CLUSTER}`, url: o.opslagUrl, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000 });
       return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "reserve" || actie === "reserve-upcloud") {
@@ -292,7 +307,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       // Dezelfde sleutel als de opslag in Amsterdam: die kan lezen en toevoegen, niet wissen.
       const tweede: StoreConfig = { ...beheer, accessKey: extra.accessKey, secretKey: extra.secretKey };
       if (!(await sleutelWerkt(tweede, wacht, 24))) throw new Error("De sleutel van je cloud werkt niet bij de opslag in Parijs; er is niets veranderd");
-      await makeStore(tweede).put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord));
+      await makeStore(tweede).put(SLEUTEL, verpakSleutel(masterKey, slot(o)));
       c.stores = [...c.stores.filter((s) => s.name !== TWEEDE), tweede];
       stap("Opslag klaargezet bij Scaleway in Parijs");
       const koppel = () => vraag(oudIp!, host, BACKUP_ROUTE, { store: tweede, proof: adminProof(masterKey, tweede) });
@@ -382,7 +397,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   if (!ip) throw new Error("De server kreeg geen IP-adres");
   c.console.firstLaunch = { at: Date.now(), nodeId: gestart.nodeId, provider: naar, region: nieuw.regio, clusterUrl: gestart.clusterUrl, apiUrl: `https://${ip}` };
   await saveAdminCopy(c);
-  for (const s of c.stores) await makeStore(s).put(SLEUTEL, verpakSleutel(masterKey, o.wachtwoord)).catch(() => {});
+  for (const s of c.stores) await makeStore(s).put(SLEUTEL, verpakSleutel(masterKey, slot(o))).catch(() => {});
   stap(`Server gemaakt bij ${NAAM[naar]} (${maat.label})`);
 
   // De nieuwe server schrijft pas in het register als hij alles heeft teruggehaald en leidt. Dat is het bewijs, ook zonder certificaat.
@@ -406,6 +421,21 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   }
   stap("Je cloud antwoordt, met een geldig certificaat");
   return { domein, draait: true, ip };
+
+  /** Bij UpCloud kan nog opslag staan van de tijd dat je cloud daar draaide, die je cloud zelf niet meer gebruikt. Ook daar mag het oude wachtwoord niets meer openen. */
+  async function oudeOpslagUpcloud() {
+    const opslag = new UpCloudOpslag(upVelden, wacht), naam = `eigen-cloud-${CLUSTER}`, bucket = `${CLUSTER}-gegevens`;
+    if (c.stores.some((s) => s.bucket === bucket) || !(await opslag.zoek(naam))) return;
+    const p = await opslag.zorgVoor(naam);
+    if (!(await opslag.heeftBucket(p.uuid, bucket))) return;
+    try {
+      const plek: StoreConfig = { name: "upcloud-oud", type: "s3", purpose: "backup", country: p.land, endpoint: (o.opslagUrl ?? ((a) => `https://${a}`))(p.adres), region: p.regio, bucket, ...(await opslag.nieuweSleutel(p.uuid, "beheer")) };
+      if (!(await sleutelWerkt(plek, wacht, 24))) throw new Error("De oude opslag bij UpCloud antwoordt niet. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.");
+      const st = makeStore(plek), buf = await st.getBuffer(SLEUTEL);
+      // Hoort hij bij een andere, vorige cloud, dan blijft hij zoals hij is.
+      if (buf && openSleutel(buf, o) === masterKey) await st.put(SLEUTEL, verpakSleutel(masterKey, slot(o)));
+    } finally { await opslag.sleutelsWeg(p.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog.")); }
+  }
 
   /** De opslag bij Scaleway, en die bij UpCloud als hij werkt. Ga je naar UpCloud en is hij er niet meer, dan komt er een nieuwe. */
   async function opslagplaatsen(): Promise<StoreConfig[]> {

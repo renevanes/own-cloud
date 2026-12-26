@@ -14,6 +14,8 @@ export interface PasOpties {
 }
 /** Dit doet je cloud zelf; hier vragen we het alleen. */
 const INGREEP = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf"];
+/** Al het andere heeft de sleutels nodig, en die geeft GitHub pas na goedkeuring (mijn-cloud.yml). */
+export const MET_PASJE = ["status", "bijwerken", ...INGREEP];
 const PAD = "/api/onderhoud/github";
 
 /** Vraagt GitHub om een pasje; alleen in een taak met `id-token: write`. */
@@ -25,7 +27,7 @@ export async function haalPasje(aud: string, env = process.env): Promise<string 
 }
 
 export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: boolean; gezondheid?: string[] } | null> {
-  if (!["status", "bijwerken", ...INGREEP].includes(actie) || !o.domein) return null;
+  if (!MET_PASJE.includes(actie) || !o.domein) return null;
   const host = `cloud.${o.domein}`, vraag = o.vraag ?? ((ip, h, pad, body, pas) => vraagServer(ip, h, pad, body, undefined, undefined, pas)), wacht = o.wachtMs ?? 10_000;
   /** Er kunnen adressen in de DNS staan waar je cloud niet meer draait: daar klopt het certificaat niet, dus het volgende. Elke vraag krijgt een nieuw pasje. */
   const stuur = async (wat: string): Promise<Antwoord | null> => {
