@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.168",
+    "date": "2026-12-26",
+    "changes": [
+      "Zet een foto bij een contact. Je ziet hem in je contacten, en ook in de contacten-app van je telefoon.",
+      "Versleep in de weekweergave een afspraak naar een andere dag of tijd. Op de telefoon houd je hem eerst even vast; met de muis maak je hem langer aan de onderrand.",
+      "Druk je agenda af als week, maand of lijst.",
+      "In een Excel-bestand kun je nu rijen en kolommen verwijderen en invoegen. Formules, filters en grafieken schuiven vanzelf mee.",
+      "In een Word-bestand kun je nu foto's en tabellen zetten, en rijen en kolommen in een tabel toevoegen of weghalen.",
+      "Een nieuw document of rekenblad kan beginnen met een sjabloon, zoals een brief, cv of begroting. Je kunt ook je eigen bestanden als sjabloon bewaren."
+    ]
+  },
+  {
     "version": "1.167",
     "date": "2026-12-26",
     "changes": [
