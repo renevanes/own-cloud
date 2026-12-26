@@ -59,6 +59,8 @@ export interface Opties {
   tweedeUrl?: string;
   vraag?: (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<Antwoord>;
   webserver?: (ip: string, host: string) => Promise<boolean>;
+  /** Voor tests: rechtstreeks met de leider praten. */
+  overleg?: import("./versebackup.js").Overleg;
   zoekAdres?: (host: string) => Promise<string[]>;
   wachtMs?: number;
   maxWachtMs?: number;

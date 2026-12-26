@@ -22,12 +22,16 @@ test("de reserve herstarten: alleen die server, en alleen als hij stil is", asyn
   let stil = true, hoofdStil = false, binnen = true, opdrachten = 0;
   const regels: string[] = [];
   const o: any = {
+    overleg: {
+      stand: async () => ({ leaderUrl: "http://fra:7946", live: { leader: true, nodes: [], jobs: [], events: [{ ts: 1e12, level: "warn", message: "Rechtstreeks gemeld" }] } }),
+      opdracht: async (_c: unknown, url: string, soort: string) => { assert.deepEqual([url, soort], ["http://fra:7946", "snapshot"]); opdrachten++; assert.ok(!scw.st.servers.some((s) => s.herstart), "eerst de back-up"); await winkel.put(snapshotSleutel(2e12), Buffer.from("x")); return { ok: true }; },
+      leeft: async () => "geen antwoord",
+    },
     upcloudToken: "up-tok", wachtwoord: WW, domein: "mijn.vanes.nl", wachtMs: 5, maxWachtMs: 200, log: (s: string) => regels.push(s), backup: SCW, backupUrl, webserver: async () => true, zoekAdres: async () => [],
     vraag: async (ip: string, _h: string, pad: string) => {
       if (ip === RESERVE) { if (scw.st.servers.some((s) => s.herstart)) stil = false; return { status: stil ? 502 : 200, json: null }; }
       if (hoofdStil) return { status: 502, json: null };
       if (pad === "/api/login") return binnen ? { status: 200, json: { token: "t" } } : { status: 503, json: { error: "nog niet bevestigd" } };
-      if (pad === "/api/cluster/jobs") { opdrachten++; assert.equal(scw.st.servers.some((s) => s.herstart), false, "eerst de back-up"); await winkel.put(snapshotSleutel(2e12), Buffer.from("x")); return { status: 503, json: null }; }
       if (pad === "/api/cluster/status") return { status: 200, json: { lastSeq: 90, term: 7, nodes: [{ id: "ams", place: "Scaleway Amsterdam", status: "ready", lastContact: 0, lag: 90 }], stores: [], jobs: [], events: [{ ts: 1e12, level: "warn", message: "Er was iets" }] } };
       if (pad === "/api/beheer/extra-backup") return { status: 200, json: { hoofd: "fra", servers: [{ id: "ams", kind: "data", status: "ready", bij: false }] } };
       return { status: 200, json: {} };
@@ -48,7 +52,7 @@ test("de reserve herstarten: alleen die server, en alleen als hij stil is", asyn
   const stand = (await mijnCloud("status", { ...o, metGezondheid: true })).gezondheid!.join("\n");
   assert.match(stand, /reserve: \/healthz geeft 502, webserver antwoordt/); assert.match(stand, /Scaleway Amsterdam ams: ready.*contact nog niet, achter 90/); assert.match(stand, /warn Er was iets/);
   binnen = false;
-  assert.match((await mijnCloud("status", { ...o, metGezondheid: true })).gezondheid!.join("\n"), /503.*\nleidt: fra\nams data: ready, niet bij/, "zonder inloggen de stand met de hoofdsleutel");
+  assert.match((await mijnCloud("status", { ...o, metGezondheid: true })).gezondheid!.join("\n"), /503.*\nleidt: fra\nams data: ready, niet bij[^]*Rechtstreeks gemeld/, "zonder inloggen de stand met de hoofdsleutel");
 
   hoofdStil = true;
   await assert.rejects(mijnCloud("reserve-herstarten", o), /hoofdcloud antwoordt nu niet; er is niets veranderd/);
@@ -56,7 +60,6 @@ test("de reserve herstarten: alleen die server, en alleen als hij stil is", asyn
   assert.ok(!scw.st.servers.some((s) => s.herstart), "nog niets herstart");
 
   await winkel.put(snapshotSleutel(1e12), Buffer.from("x"));
-  binnen = true;
   await mijnCloud("reserve-herstarten", { ...o, maxWachtMs: 5000 });
   assert.equal(opdrachten, 1); assert.ok(regels.some((r) => /eerst een verse volledige back-up/.test(r)));
   assert.deepEqual(scw.st.servers.map((s) => [s.id, s.state, s.herstart ?? 0]), [["ams", "running", 1], ["ander", "running", 0]], "alleen de reserve, en niets weg");
