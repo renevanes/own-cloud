@@ -345,7 +345,7 @@
     $("#archiveBtn").dataset.act = inInbox ? "archive" : "inbox";
     $("#trashBtn").textContent = m.box === "trash" || m.box === "spam" ? "Definitief verwijderen" : "Verwijderen";
     $("#trashBtn").dataset.act = m.box === "trash" || m.box === "spam" ? "delete" : "trash";
-    const labels = (m.labels || []).filter((l) => !l.startsWith("\\"));
+    const labels = (m.labels || []).filter((l) => !l.startsWith("\\")), showImages = !!m.remoteImages && m.box !== "spam" && !!((state || {}).settings || {}).images;
     box.innerHTML = `
       <h2>${esc(m.subject || "(geen onderwerp)")}</h2>
       ${labels.length ? `<ul class="chips">${labels.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
@@ -354,8 +354,8 @@
       ${m.fetchError ? `<p class="note">De inhoud kon niet worden opgehaald: ${esc(m.fetchError)} <button class="link" id="refetch">Opnieuw</button></p>` : ""}
       ${(m.attachments || []).length ? `<ul class="atts">${m.attachments.map((a) => `<li><span class="name">${CLIP} ${esc(a.name)} <small class="muted">${size(a.size)}${a.downloaded ? "" : " · nog bij Gmail"}</small></span>
         <button class="btn" data-open="${esc(a.section)}">Openen</button><button class="btn" data-save="${esc(a.section)}">Bewaren</button></li>`).join("")}</ul>` : ""}
-      ${m.remoteImages ? `<p class="note" id="imgNote">Afbeeldingen van internet zijn verborgen (de afzender zou zien dat je de mail opent). <button class="link" id="showImgs">Afbeeldingen tonen</button></p>` : ""}
-      <iframe class="frame" id="frame" title="Bericht" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="${esc(m.contentUrl)}"></iframe>
+      ${m.remoteImages && !showImages ? `<p class="note" id="imgNote">Afbeeldingen van internet zijn verborgen (de afzender zou zien dat je de mail opent). <button class="link" id="showImgs">Afbeeldingen tonen</button></p>` : ""}
+      <iframe class="frame" id="frame" title="Bericht" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="${esc(m.contentUrl)}${showImages ? "?img=1" : ""}"></iframe>
       <div class="reply-bar">
         <button class="btn" data-act="reply">Beantwoorden</button>
         <button class="btn" data-act="replyAll">Allen beantwoorden</button>
@@ -416,7 +416,7 @@
       return;
     }
     if (a === "delete" && !confirm("Dit bericht definitief verwijderen? Dat kan niet ongedaan worden gemaakt, ook niet in Gmail.")) return;
-    const msgsFor = { archive: "Gearchiveerd", inbox: "Terug in de inbox", trash: "Naar de prullenbak", delete: "Verwijderd", spam: "Naar spam", unseen: "Gemarkeerd als ongelezen" };
+    const msgsFor = { archive: "Gearchiveerd", inbox: "Terug in de inbox", trash: "Naar de prullenbak", delete: "Verwijderd", spam: "Naar spam", unseen: "Gemarkeerd als ongelezen", seen: "Gemarkeerd als gelezen" };
     if (await act(a)) {
       if (msgsFor[a]) toast(msgsFor[a]);
       if (a === "flag" || a === "unflag") { openMessage(current.id); return; }
@@ -432,7 +432,7 @@
     const mine = (m.labels || []).filter((l) => !l.startsWith("\\"));
     sh.innerHTML = `
       <button class="btn" data-act="${m.flagged ? "unflag" : "flag"}">${m.flagged ? "Ster weghalen" : "Ster geven"}</button>
-      <button class="btn" data-act="unseen">Markeren als ongelezen</button>
+      ${m.seen === false ? `<button class="btn" data-act="seen">Markeren als gelezen</button>` : `<button class="btn" data-act="unseen">Markeren als ongelezen</button>`}
       ${m.box === "spam" ? `<button class="btn" data-act="inbox">Geen spam</button>` : m.box === "all" ? `<button class="btn" data-act="spam">Spam</button>` : `<button class="btn" data-act="inbox">Terugzetten in de inbox</button>`}
       <div><b class="small">Labels</b></div>
       <div class="labels">${labels.map((l) => `<button class="btn${mine.includes(l) ? " primary" : ""}" data-geen-icoon data-label="${esc(l)}">${esc(l)}</button>`).join("")}
@@ -547,6 +547,8 @@
     $("#attachLimit").value = String(st.attachLimitMb || 10);
     $("#mobileData").checked = !!st.mobileData;
     $("#notify").checked = !!st.notify;
+    $("#openRead").checked = st.openRead !== false;
+    $("#images").checked = !!st.images;
     $("#notifyMsg").textContent = st.notify && G && G.notificationsAllowed && !G.notificationsAllowed() ? "Meldingen staan uit voor deze app in de instellingen van je telefoon." : "";
     $("#storageLine").textContent = "Op deze telefoon: " + size(state.storage || 0) + " aan berichten en bijlagen.";
   }
@@ -605,6 +607,8 @@
     if (e.target.checked && G && G.askNotifications) G.askNotifications();
     saveSettings({ notify: e.target.checked });
   });
+  $("#openRead").addEventListener("change", (e) => saveSettings({ openRead: e.target.checked }));
+  $("#images").addEventListener("change", (e) => saveSettings({ images: e.target.checked }));
   $("#free").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;

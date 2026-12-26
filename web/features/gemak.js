@@ -7,21 +7,21 @@ const dag = (ms, opts = {}) => new Date(ms).toLocaleDateString("nl-NL", { weekda
 const dateInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 /** Middernacht aan het begin van een gekozen dag (plus een aantal dagen), in de tijd van dit toestel. */
 const midnight = (value, plus = 0) => { const [y, m, d] = value.split("-").map(Number); return new Date(y, m - 1, d + plus).getTime(); };
-const at = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.getTime(); };
+const at = (days, tijd, later = 0) => { const [uur, min] = tijd.split(":").map(Number), d = new Date(); d.setDate(d.getDate() + days); d.setHours(uur + later, min, 0, 0); return d.getTime(); };
 
 /** De momenten om uit te kiezen; wat vandaag al voorbij is of dubbelop valt, staat er niet bij. */
-export function snoozeTimes(now = new Date()) {
+export function snoozeTimes({ ochtend, avond }, now = new Date()) {
   const day = now.getDay(), week = ((1 - day + 7) % 7) || 7, weekend = (6 - day + 7) % 7;
   return [
-    ...(now.getHours() < 17 ? [["Vanavond", at(0, 18)]] : []),
-    ["Morgen", at(1, 8)],
-    ...(weekend > 1 ? [["In het weekend", at(weekend, 9)]] : []),
-    ...(week > 1 ? [["Volgende week", at(week, 8)]] : []),
+    ...(at(0, avond) - now > 36e5 ? [["Vanavond", at(0, avond)]] : []),
+    ["Morgen", at(1, ochtend)],
+    ...(weekend > 1 ? [["In het weekend", at(weekend, ochtend, 1)]] : []),
+    ...(week > 1 ? [["Volgende week", at(week, ochtend)]] : []),
   ];
 }
 
 /** Gemak in mail: handtekening, afwezigheidsbericht, later terugzien en uitnodigingen beantwoorden. */
-export function createGemak({ api, esc, section, postvakken }) {
+export function createGemak({ api, esc, section, postvakken, gedrag }) {
   const root = section("mailgemak", "Handtekening en afwezigheid"), fold = { open: "Handtekening" };
   let prefs = null, loading = null;
   const load = () => (loading ??= api("/api/mail/prefs").then((p) => { prefs = p; banner(); return p; }).finally(() => { loading = null; }));
@@ -74,7 +74,7 @@ export function createGemak({ api, esc, section, postvakken }) {
       let done = false;
       const min = dateInput(Date.now()) + "T" + new Date().toTimeString().slice(0, 5);
       dialog.innerHTML = `<form method="dialog"><h3>${title}</h3><p class="muted">${about}</p>
-        <div class="keuzes">${snoozeTimes().map(([label, ms]) => `<button type="button" class="ghost" data-at="${ms}"><span class="grow">${label}</span><small>${esc(dag(ms, { month: "short" }))} ${tijd(ms)}</small></button>`).join("")}</div>
+        <div class="keuzes">${snoozeTimes(gedrag().alles()).map(([label, ms]) => `<button type="button" class="ghost" data-at="${ms}"><span class="grow">${label}</span><small>${esc(dag(ms, { month: "short" }))} ${tijd(ms)}</small></button>`).join("")}</div>
         <label>Zelf kiezen<input type="datetime-local" name="at" min="${min}"></label><p class="error" role="alert"></p>
         <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Kiezen</button></div></form>`;
       const form = dialog.querySelector("form"), error = form.querySelector(".error");
@@ -122,4 +122,4 @@ export function createGemak({ api, esc, section, postvakken }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGemak({ ...c, postvakken: delen.postvakken }), instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createGemak({ ...c, postvakken: delen.postvakken, gedrag: () => delen.mailgedrag }), instellingen: (d, naam) => d.show(naam) };
