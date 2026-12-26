@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import net, { isIP } from "node:net";
+import { updaterScript } from "../cluster/cloudinit.js";
 import { sleep } from "../cluster/adapters/http.js";
 import type { ObjectStore } from "../cluster/stores.js";
 
@@ -67,6 +68,13 @@ for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 3; done
 docker info >/dev/null 2>&1 && stap "docker draait" || stap "docker start niet: $(journalctl -u docker -n 5 --no-pager 2>&1 | cut -c1-300)"
 ${o.door ? doorsturen(o.door) : ""}
 docker image prune -af >/dev/null 2>&1
+# Een server houdt het updatescript waarmee hij gemaakt is; van binnenuit kan de cloud dat niet vernieuwen. Een oud script laat elke oude versie staan.
+if [ -f "$ROOT/eigen-update.sh" ]; then
+  cat > "$ROOT/eigen-update.sh.nieuw" <<'UPDATER'
+${updaterScript()}
+UPDATER
+  chmod 700 "$ROOT/eigen-update.sh.nieuw" && bash -n "$ROOT/eigen-update.sh.nieuw" && mv -f "$ROOT/eigen-update.sh.nieuw" "$ROOT/eigen-update.sh" && stap "updatescript vernieuwd" || stap "updatescript vernieuwen mislukt"
+fi
 # Wisselgeheugen: een piek maakt de server dan traag in plaats van dat hij stopt.
 VRIJ=$(df --output=avail -k "$ROOT" | tail -n1)
 if [ "\${EIGEN_ZONDER_SWAP:-0}" != 1 ] && [ -z "$(swapon --show --noheadings 2>/dev/null)" ] && [ "$VRIJ" -gt 10000000 ]; then
