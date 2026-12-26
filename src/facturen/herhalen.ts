@@ -9,6 +9,7 @@ import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { hier } from "../omgevingen/zaken.js";
 import { parseDay } from "../taken/store.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
@@ -69,7 +70,7 @@ export function herhaalRoutes(app: FastifyInstance) {
   const mijn = (me: number, id: string): Rij => { const r = db.prepare("SELECT * FROM factuur_herhalen WHERE id = ? AND user_id = ?").get(id, me) as Rij | undefined; if (!r) throw fail(404, "Deze herhaling bestaat niet meer"); return r; };
   const toon = (r: Rij) => { const regels = JSON.parse(r.regels) as Regel[]; return { id: r.id, klant: r.klant_id, regels, kenmerk: r.kenmerk, tekst: r.tekst, elke: r.elke, volgende: r.volgende, uren: !!r.uren, aan: !!r.aan, excl: telOp(regels).excl }; };
   const velden = { regels: list(regelSchema, 500), kenmerk: string(200), tekst: string(4000), elke: { enum: Object.keys(MAANDEN) }, volgende: dagSchema, uren: ja, aan: ja };
-  app.get("/api/facturen-herhalen", async (req) => ({ items: (db.prepare("SELECT * FROM factuur_herhalen WHERE user_id = ? ORDER BY aan DESC, volgende").all(uid(req)) as Rij[]).map(toon) }));
+  app.get("/api/facturen-herhalen", async (req) => ({ items: (db.prepare(`SELECT * FROM factuur_herhalen WHERE user_id = ?${hier(uid(req), "klant", "klant_id")} ORDER BY aan DESC, volgende`).all(uid(req)) as Rij[]).map(toon) }));
   app.post<{ Body: Nieuw }>("/api/facturen-herhalen", { schema: { body: object({ ...velden, klant: uuid }, ["klant", "regels", "elke", "volgende"]) } }, async (req) => {
     const me = uid(req); return toon(mijn(me, herhaal(me, req.body)));
   });

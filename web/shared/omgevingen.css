@@ -17,3 +17,5 @@
 @media (max-width: 900px) { .topbar .omg-knop { display: none; } }
 .omg-keuze { flex-direction: column; align-items: stretch; gap: 8px; }
 .zoek-waar { margin: 4px 0; font-size: 14px; }
+.omg-beeld { display: inline-flex; flex: none; width: 24px; justify-content: center; }
+.omg-beeld svg { color: inherit; }

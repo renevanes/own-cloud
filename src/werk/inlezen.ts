@@ -12,6 +12,7 @@ import { btwGoed, btwSchoon, type KlantKeuzes } from "../facturen/rekenen.js";
 import { leesCsv } from "../inkoop/overzetten.js";
 import { plat } from "../zoeken.js";
 import { blocked, fail, werkSetup } from "./basis.js";
+import { moetZaak, zetZaak } from "../omgevingen/zaken.js";
 import { adressenVan, alleKlanten, MAX_KLANTEN, schoneAdressen, type KlantRij } from "./klanten.js";
 
 const KOLOMMEN = {
@@ -58,7 +59,7 @@ export function inleesRoutes(app: FastifyInstance) {
   werkSetup(app);
   /** Zonder `bewaar` alleen kijken: er verandert dan niets. */
   app.post<{ Body: { tekst: string; bewaar?: boolean } }>("/api/klanten-inlezen", { bodyLimit: 6 * 1024 ** 2, schema: { body: object({ tekst: { type: "string", minLength: 1, maxLength: 4_000_000 }, bewaar: { type: "boolean" } }, ["tekst"]) } }, async (req) => {
-    const me = uid(req), l = leesKlanten(req.body.tekst), nu = Date.now(); if (!l.klanten.length) throw fail(400, "In deze lijst staan geen klanten.");
+    moetZaak(uid(req)); const me = uid(req), l = leesKlanten(req.body.tekst), nu = Date.now(); if (!l.klanten.length) throw fail(400, "In deze lijst staan geen klanten.");
     const why = blocked(); if (req.body.bewaar && why) throw fail(503, why);
     return db.transaction(() => {
       const bekend: Bekend[] = alleKlanten(me).map((k) => ({ id: k.id, naam: k.naam, kvk: k.kvk, btw: k.btw, adressen: adressenVan(k) })), vooraf = new Set(bekend.map((k) => k.id)), nieuw: Nieuw[] = [], er = new Set<string>(); let dubbel = 0;
@@ -67,7 +68,7 @@ export function inleesRoutes(app: FastifyInstance) {
         const id = crypto.randomUUID(); bekend.push({ id, naam: n.naam, kvk: n.kvk, btw: n.btw, adressen: n.adressen }); nieuw.push(n);
         if (bekend.length > MAX_KLANTEN) throw fail(400, `Je kunt hooguit ${MAX_KLANTEN} klanten bewaren`);
         if (!req.body.bewaar) continue;
-        db.prepare("INSERT INTO klanten (id,user_id,naam,soort,adressen,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?)").run(id, me, n.naam, n.persoon ? "persoon" : "bedrijf", JSON.stringify(n.adressen), nu, nu); vulAan(me, id, n, nu);
+        db.prepare("INSERT INTO klanten (id,user_id,naam,soort,adressen,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?)").run(id, me, n.naam, n.persoon ? "persoon" : "bedrijf", JSON.stringify(n.adressen), nu, nu); zetZaak(me, "klant", id); vulAan(me, id, n, nu);
       }
       return { nieuw: nieuw.length, bekend: er.size, dubbel, zonderNaam: l.zonderNaam, over: l.over.slice(0, 20), voorbeeld: nieuw.slice(0, 4).map((n) => ({ naam: n.naam, sub: [n.adressen[0], n.factuur.plaats].filter(Boolean).join(" · ") })) };
     })();

@@ -3,7 +3,7 @@ import { icoon } from "/shared/iconen.js";
 const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"], videobellen: ["Videobellen", "film"], bestanden: ["Bestanden", "map"] };
 
 /** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
-export function createKoppelingen({ api, esc, section }) {
+export function createKoppelingen({ api, esc, section }, delen) {
   /** Een dienst met een eigen scherm: daar ga je na het aanmelden heen. */
   const SCHERM = { "google-drive": "instellingen/googledrive" };
   const root = section("koppelingen", "Koppelingen"), dialog = document.createElement("dialog");
@@ -40,10 +40,11 @@ export function createKoppelingen({ api, esc, section }) {
     open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${d.stappen.length ? `<details ${k ? "" : "open"}><summary>Zo maak je die daar aan</summary><ol class="howto">${d.stappen.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
       <form class="form">${d.inloggen ? `<label>Adres voor de app (redirect URI)<span class="row"><input class="grow" name="_terug" readonly value="${esc(data.terug)}"><button type="button" class="ghost" data-act="kopieer">Kopiëren</button></span><small>Vul dit in bij de app die je daar maakt.</small></label>` : ""}${d.velden.map((v) => invoer(v, k)).join("")}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
       ${data.eigenaar && !d.alleenJij ? `<label class="check"><input type="checkbox" name="_gedeeld" ${k?.gedeeld ? "checked" : ""}> Iedereen in je cloud mag dit gebruiken</label>` : ""}
+      ${data.bedrijven?.length && !["videobellen", "bestanden"].includes(d.soort) ? `<label>Voor bedrijf<select name="_bedrijf">${data.bedrijven.map((b) => `<option value="${b.id}" ${b.id === (k?.bedrijf ?? delen.omgevingen.open()?.id) ? "selected" : ""}>${esc(b.naam)}</option>`).join("")}</select></label>` : ""}
       <p class="error" role="alert"></p><div class="row">${k ? '<button type="button" class="ghost danger" data-act="weg">Verwijderen</button>' : ""}<span class="grow"></span><button class="primary">${k ? "Opslaan" : d.inloggen ? "Verder" : "Testen en opslaan"}</button></div></form>`);
     $("form").onsubmit = (e) => {
-      e.preventDefault(); const f = e.target.elements, velden = Object.fromEntries(d.velden.map((v) => [v.id, f[v.id].value])), gedeeld = f._gedeeld?.checked;
-      doe(() => (k ? api(`/api/koppelingen/${k.id}`, { method: "PATCH", body: { naam: f._naam.value, velden, gedeeld } }) : api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden, gedeeld } })).then((r) => (r.aanmelden ? () => aanmelden(r) : null)), k ? "Opgeslagen." : d.inloggen ? "" : "Gekoppeld.");
+      e.preventDefault(); const f = e.target.elements, velden = Object.fromEntries(d.velden.map((v) => [v.id, f[v.id].value])), gedeeld = f._gedeeld?.checked, bij = f._bedrijf ? { bedrijf: Number(f._bedrijf.value) } : {};
+      doe(() => (k ? api(`/api/koppelingen/${k.id}`, { method: "PATCH", body: { naam: f._naam.value, velden, gedeeld, ...bij } }) : api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden, gedeeld, ...bij } })).then((r) => (r.aanmelden ? () => aanmelden(r) : null)), k ? "Opgeslagen." : d.inloggen ? "" : "Gekoppeld.");
     };
     const kopieer = $('[data-act="kopieer"]'); if (kopieer) kopieer.onclick = async () => { const v = $("[name=_terug]"); v.select(); try { await navigator.clipboard.writeText(v.value); kopieer.textContent = "Gekopieerd"; } catch { /* hij staat al geselecteerd */ } };
     const weg = $('[data-act="weg"]');

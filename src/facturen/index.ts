@@ -16,6 +16,9 @@ import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
+import { hier, maakt, makerVoor, meerZaken, moetZaak, naVerhuizen, zaakVan } from "../omgevingen/zaken.js";
+import { plekVan } from "../omgevingen/index.js";
+import { mijnPostvakken, postvak } from "../postvakken/toegang.js";
 import { parseDay } from "../taken/store.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { getUser } from "../users.js";
@@ -38,11 +41,17 @@ interface Rij {
 
 // ───────── Jouw gegevens en die van je klant ─────────
 
-export function bedrijfVan(me: number): Bedrijf {
+/** Van het bedrijf dat open staat, of van het bedrijf dat iets maakte. */
+export function bedrijfVan(me: number, maker = maakt(me)): Bedrijf {
+  const z = maker < 0 ? meerZaken(me).find((x) => x.maker === maker) : undefined;
+  if (z) {
+    const g = db.prepare("SELECT gegevens FROM factuur_zaken WHERE maker = ?").pluck().get(maker) as string | undefined, vak = mijnPostvakken(me).find((id) => plekVan(me, "postvak", id, id)?.id === z.id);
+    return { ...LEEG, naam: z.naam, mail: (vak && (vak === me ? getUser(me) : postvak(vak))?.address) || getUser(me)?.address || "", ...(g ? JSON.parse(g) : {}) };
+  }
   const r = db.prepare("SELECT gegevens FROM factuur_bedrijf WHERE user_id = ?").pluck().get(me) as string | undefined, u = getUser(me);
   return { ...LEEG, naam: u?.name ?? "", mail: u?.address ?? "", ...(r ? JSON.parse(r) : {}) };
 }
-export const zetBedrijf = (me: number, b: Bedrijf) => db.prepare("INSERT INTO factuur_bedrijf (user_id, gegevens) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET gegevens = excluded.gegevens").run(me, JSON.stringify(b));
+export const zetBedrijf = (me: number, b: Bedrijf, maker = maakt(me)) => maker < 0 ? db.prepare("INSERT INTO factuur_zaken (maker, user_id, gegevens) VALUES (?,?,?) ON CONFLICT(maker) DO UPDATE SET gegevens = excluded.gegevens").run(maker, me, JSON.stringify(b)) : db.prepare("INSERT INTO factuur_bedrijf (user_id, gegevens) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET gegevens = excluded.gegevens").run(me, JSON.stringify(b));
 
 /** Staat het hele adres al bij de klant, zoals "Dorpsstraat 1, 1234 AB Utrecht", dan hoef je het niet nog eens in te vullen. */
 export function leesAdres(s: string) {
@@ -56,11 +65,11 @@ export function klantKeuzes(k: KlantRij): KlantKeuzes {
 export const aanVan = (k: KlantRij): Aan => { const x = klantKeuzes(k); return { naam: k.naam, tav: x.tav, straat: x.straat, postcode: x.postcode, plaats: x.plaats, land: x.land, mail: x.mail, kvk: k.kvk.replace(/\s/g, ""), btw: btwSchoon(k.btw), nummer: k.nummer }; };
 
 /** Het nummer dat de volgende factuur in dit jaar krijgt. */
-export function volgende(me: number, jaar: string, b = bedrijfVan(me)) {
-  const reeks = reeksVan(b, jaar), hoogste = db.prepare("SELECT COALESCE(MAX(volg),0) FROM facturen WHERE maker = ? AND reeks = ?").pluck().get(me, reeks) as number;
+export function volgende(me: number, jaar: string, b = bedrijfVan(me), maker = maakt(me)) {
+  const reeks = reeksVan(b, jaar), hoogste = db.prepare("SELECT COALESCE(MAX(volg),0) FROM facturen WHERE maker = ? AND reeks = ?").pluck().get(maker, reeks) as number;
   let volg = Math.max(hoogste + 1, reeks === b.beginReeks ? b.begin : 1);
   // Een andere reeks kan toevallig hetzelfde nummer opleveren; dan schuift hij door.
-  while (db.prepare("SELECT 1 FROM facturen WHERE maker = ? AND nummer = ?").get(me, nummerVan(reeks, volg, b.cijfers))) volg++;
+  while (db.prepare("SELECT 1 FROM facturen WHERE maker = ? AND nummer = ?").get(maker, nummerVan(reeks, volg, b.cijfers))) volg++;
   return { reeks, volg, nummer: nummerVan(reeks, volg, b.cijfers) };
 }
 
@@ -73,7 +82,7 @@ const vandaag = () => new Date().toISOString().slice(0, 10);
 
 /** Alles voor de pdf en de e-factuur. Definitief: zoals het toen was. Concept: zoals het nu zou worden. */
 export function stukVan(r: Rij): Stuk {
-  const kop = r.kop ? JSON.parse(r.kop) as { bedrijf: Bedrijf; aan: Aan } : { bedrijf: bedrijfVan(r.user_id), aan: aanVan(klantVan(r.user_id, r.klant_id)) }, datum = r.datum ?? vandaag();
+  const kop = r.kop ? JSON.parse(r.kop) as { bedrijf: Bedrijf; aan: Aan } : { bedrijf: bedrijfVan(r.user_id, r.maker), aan: aanVan(klantVan(r.user_id, r.klant_id)) }, datum = r.datum ?? vandaag();
   const oud = r.credit_van ? db.prepare("SELECT nummer, datum FROM facturen WHERE id = ?").get(r.credit_van) as { nummer: string; datum: string } | undefined : undefined;
   return { soort: r.soort, nummer: r.nummer, datum, vervalt: r.vervalt ?? dagErbij(datum, r.dagen), van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: regelsVan(r), ...kop, creditVan: oud ?? null, definitief: r.definitief };
 }
@@ -118,14 +127,16 @@ const betaaldSql = "(SELECT COALESCE(SUM(b.bedrag),0) FROM factuur_betalingen b 
 const LIJST = `SELECT f.*, ${betaaldSql} AS betaald, ${creditSql} AS gecrediteerd, CASE WHEN f.definitief IS NULL OR f.soort = 'credit' THEN 0 ELSE f.incl - ${betaaldSql} - ${creditSql} END AS open FROM facturen f`;
 type LijstRij = Rij & { betaald: number; gecrediteerd: number; open: number };
 /** Wat klanten nog moeten betalen, het oudste eerst (src/geld). */
-export const openFacturen = (me: number) => db.prepare(`SELECT x.id, x.nummer, x.datum, x.vervalt, x.open, k.naam FROM (${LIJST} WHERE f.user_id = ? AND f.definitief IS NOT NULL) x JOIN klanten k ON k.id = x.klant_id WHERE x.open > 0 ORDER BY x.vervalt, x.volg`).all(me) as { id: string; nummer: string; datum: string; vervalt: string; open: number; naam: string }[];
-const kort = (r: LijstRij) => ({ id: r.id, klant: r.klant_id, soort: r.soort, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, excl: r.excl, btw: r.btw, incl: r.incl, betaald: r.betaald, gecrediteerd: r.gecrediteerd, open: r.open, definitief: r.definitief, verstuurd: r.verstuurd, gewijzigd: r.gewijzigd });
+export const openFacturen = (me: number, alle = false) => db.prepare(`SELECT x.id, x.nummer, x.datum, x.vervalt, x.open, k.naam FROM (${LIJST} WHERE f.user_id = ? AND f.definitief IS NOT NULL${alle ? "" : hier(me, "maker", "f.maker")}) x JOIN klanten k ON k.id = x.klant_id WHERE x.open > 0 ORDER BY x.vervalt, x.volg`).all(me) as { id: string; nummer: string; datum: string; vervalt: string; open: number; naam: string }[];
+const kort = (r: LijstRij) => ({ ...bedrijfBij(r), id: r.id, klant: r.klant_id, soort: r.soort, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, excl: r.excl, btw: r.btw, incl: r.incl, betaald: r.betaald, gecrediteerd: r.gecrediteerd, open: r.open, definitief: r.definitief, verstuurd: r.verstuurd, gewijzigd: r.gewijzigd });
+/** Welk bedrijf hem maakte, als er meer zijn. */
+const bedrijfBij = (r: Pick<Rij, "user_id" | "maker">) => { const l = meerZaken(r.user_id); return l.length ? { bedrijf: (l.find((z) => z.maker === r.maker) ?? l[0]).id } : {}; };
 function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
   const herinnerd = db.prepare("SELECT dag FROM factuur_herinneringen WHERE factuur_id = ? ORDER BY dag, gemaakt").pluck().all(id) as string[];
   const oud = oudVan(id);
   return { ...kort(r), oud: oud ? { pdf: !!oud.file_id } : null, herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
-    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s, betaalAdres(id, r.open)), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length, betaalAdres(id, r.open)) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`, betaallink: betaalAdres(id, r.open) || null,
+    ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s, betaalAdres(id, r.open)), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length, betaalAdres(id, r.open)) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4), s.bedrijf, makerVoor(me, r.maker)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`, betaallink: betaalAdres(id, r.open) || null,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
 
@@ -151,7 +162,7 @@ function openBron(me: number, klant: string, tot: string, ritten: boolean, taal:
 /** Een nieuw moment: uren met hetzelfde moment horen bij elkaar (src/werk/uren.ts). */
 const nieuwMoment = (me: number) => Math.max(Date.now(), (db.prepare("SELECT COALESCE(MAX(gefactureerd),0) FROM uren WHERE user_id = ?").pluck().get(me) as number) + 1);
 function neemOver(me: number, r: Rij, tot: string, ritten: boolean) {
-  const b = bedrijfVan(me), btw = klantKeuzes(klantVan(me, r.klant_id)).btwSoort ?? b.standaardBtw, bron = openBron(me, r.klant_id, tot, ritten, r.taal, b.samen), regels = regelsVan(r), nieuw = new Map<string, Regel>();
+  const b = bedrijfVan(me, r.maker), btw = klantKeuzes(klantVan(me, r.klant_id)).btwSoort ?? b.standaardBtw, bron = openBron(me, r.klant_id, tot, ritten, r.taal, b.samen), regels = regelsVan(r), nieuw = new Map<string, Regel>();
   if (!bron.length) return false;
   const bij = db.prepare("INSERT INTO factuur_bron (soort, ding, factuur_id, user_id) VALUES (?,?,?,?)"), zet = db.prepare("UPDATE uren SET gefactureerd = ? WHERE id = ?"), moment = nieuwMoment(me);
   for (const x of bron) {
@@ -175,12 +186,17 @@ function bewaarRegels(r: Pick<Rij, "id">, regels: Regel[], kor: boolean) {
   db.prepare("UPDATE facturen SET regels = ?, excl = ?, btw = ?, incl = ?, gewijzigd = ? WHERE id = ?").run(JSON.stringify(regels), t.excl, t.btw, t.incl, Date.now(), r.id);
 }
 
+/** Een klant hoort bij één bedrijf, en dat maakt zijn facturen. */
+export const makerBij = (me: number, klant: string) => zaakVan(me, "klant", klant)?.maker ?? me;
+const herreken = (rijen: Rij[], kor: boolean) => { for (const r of rijen) bewaarRegels(r, regelsVan(r), kor); };
+naVerhuizen.push((me, maker) => herreken(db.prepare("SELECT * FROM facturen WHERE user_id = ? AND maker = ? AND definitief IS NULL").all(me, maker) as Rij[], bedrijfVan(me, maker).kor));
+
 /** Een concept met deze regels, uit een offerte of een factuur die zich herhaalt. Met `uren` ook wat er tot en met die dag openstaat. */
 export function maakConcept(me: number, klant: string, o: { regels: Regel[]; kenmerk?: string; tekst?: string; uren?: string; van?: string; tot?: string }): string {
-  const k = klantVan(me, klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now();
+  const k = klantVan(me, klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now(), maker = makerBij(me, k.id), b = bedrijfVan(me, maker);
   db.transaction(() => {
-    db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,tekst,taal,van,tot,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, me, me, k.id, x.dagen ?? bedrijfVan(me).dagen, o.kenmerk || x.kenmerk, o.tekst ?? "", x.taal, o.van ?? null, o.tot ?? null, nu, nu);
-    bewaarRegels({ id }, o.regels.map(({ bron: _, ...r }) => r), bedrijfVan(me).kor); if (o.uren) neemOver(me, factuurVan(me, id), o.uren, x.ritten);
+    db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,tekst,taal,van,tot,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, me, maker, k.id, x.dagen ?? b.dagen, o.kenmerk || x.kenmerk, o.tekst ?? "", x.taal, o.van ?? null, o.tot ?? null, nu, nu);
+    bewaarRegels({ id }, o.regels.map(({ bron: _, ...r }) => r), b.kor); if (o.uren) neemOver(me, factuurVan(me, id), o.uren, x.ritten);
   })();
   return id;
 }
@@ -198,7 +214,7 @@ export function factuurRoutes(app: FastifyInstance) {
   type Id = { Params: { id: string } };
 
   app.get<{ Querystring: { wat?: "open" | "concept" | "alles"; klant?: string; vanaf?: number; aantal?: number; vandaag?: string } }>("/api/facturen", { schema: { querystring: object({ wat: { enum: ["open", "concept", "alles"] }, klant: uuid, vanaf: integer(0), aantal: integer(1, 200), vandaag: dag }) } }, async (req) => {
-    const me = uid(req), q = req.query, nu = q.vandaag ?? vandaag(), p = [me, ...(q.klant ? [q.klant] : [])], basis = `SELECT * FROM (${LIJST} WHERE f.user_id = ?${q.klant ? " AND f.klant_id = ?" : ""})`;
+    const me = uid(req), q = req.query, nu = q.vandaag ?? vandaag(), p = [me, ...(q.klant ? [q.klant] : [])], basis = `SELECT * FROM (${LIJST} WHERE f.user_id = ?${q.klant ? " AND f.klant_id = ?" : hier(me, "maker", "f.maker")})`;
     const waar = q.wat === "open" ? " WHERE open > 0" : q.wat === "concept" ? " WHERE definitief IS NULL" : "", rijen = db.prepare(`${basis}${waar} ORDER BY definitief IS NOT NULL, ${q.wat === "open" ? "vervalt" : "datum DESC, volg DESC"}, gemaakt DESC LIMIT ? OFFSET ?`).all(...p, q.aantal ?? 50, q.vanaf ?? 0) as LijstRij[];
     return { items: rijen.map(kort), totaal: db.prepare(`SELECT COUNT(*) FROM (${basis}${waar})`).pluck().get(...p),
       stand: db.prepare(`SELECT COUNT(*) AS alles, COALESCE(SUM(definitief IS NULL),0) AS concepten, COALESCE(SUM(MAX(open,0)),0) AS open, COALESCE(SUM(open > 0),0) AS aantalOpen, COALESCE(SUM(CASE WHEN open > 0 AND vervalt < ? THEN open ELSE 0 END),0) AS telaat, COALESCE(SUM(open > 0 AND vervalt < ?),0) AS aantalTelaat FROM (${basis})`).get(nu, nu, ...p) };
@@ -206,10 +222,10 @@ export function factuurRoutes(app: FastifyInstance) {
 
   // ───────── Jouw bedrijf ─────────
   const bedrijfBody = { naam: string(200), straat: string(200), postcode: string(20), plaats: string(100), land, kvk: string(20), btw: string(30), iban: string(50), tenaamstelling: string(70), mail: string(320), telefoon: string(50), site: string(200), kor: ja, dagen: integer(0, 365), standaardBtw: { enum: BTW_SOORTEN }, samen: { enum: ["tekst", "regel", "totaal"] }, kleur: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" }, voet: string(300), volgende: string(40), jaar: { type: "string", pattern: "^\\d{4}$" } };
-  const bedrijfView = (me: number, jaar = vandaag().slice(0, 4)) => { const { reeks: _r, cijfers: _c, begin: _b, beginReeks: _x, ...b } = bedrijfVan(me); return { ...b, volgende: volgende(me, jaar).nummer, compleet: !controle({ ...PROEF, bedrijf: bedrijfVan(me) }).fouten.some((f) => f.waar === "bedrijf") }; };
+  const bedrijfView = (me: number, jaar = vandaag().slice(0, 4)) => { moetZaak(me); const { reeks: _r, cijfers: _c, begin: _b, beginReeks: _x, ...b } = bedrijfVan(me); return { ...b, volgende: volgende(me, jaar).nummer, compleet: !controle({ ...PROEF, bedrijf: bedrijfVan(me) }).fouten.some((f) => f.waar === "bedrijf") }; };
   app.get<{ Querystring: { jaar?: string } }>("/api/facturen/bedrijf", { schema: { querystring: object({ jaar: bedrijfBody.jaar }) } }, async (req) => bedrijfView(uid(req), req.query.jaar));
   app.put<{ Body: Partial<Bedrijf> & { volgende?: string; jaar?: string } }>("/api/facturen/bedrijf", { schema: { body: object(bedrijfBody) } }, async (req) => {
-    const me = uid(req), { volgende: nummer, jaar = vandaag().slice(0, 4), ...rest } = netjes(req.body), oud = bedrijfVan(me), b: Bedrijf = { ...oud, ...rest };
+    moetZaak(uid(req)); const me = uid(req), { volgende: nummer, jaar = vandaag().slice(0, 4), ...rest } = netjes(req.body), oud = bedrijfVan(me), b: Bedrijf = { ...oud, ...rest };
     b.iban = ibanSchoon(b.iban); b.btw = btwSchoon(b.btw); b.kvk = b.kvk.replace(/[\s.]/g, "");
     if (b.iban && !ibanGoed(b.iban)) throw fail(400, "Dit IBAN klopt niet. Kijk het nog eens na.");
     if (b.btw && !btwGoed(b.btw)) throw fail(400, "Dit btw-nummer klopt niet. Het ziet eruit als NL123456789B01.");
@@ -222,25 +238,25 @@ export function factuurRoutes(app: FastifyInstance) {
     db.transaction(() => {
       zetBedrijf(me, b);
       // Andere btw-regels gelden ook voor concepten die er al staan.
-      if (b.kor !== oud.kor) for (const r of db.prepare("SELECT * FROM facturen WHERE user_id = ? AND definitief IS NULL").all(me) as Rij[]) bewaarRegels(r, regelsVan(r), b.kor);
+      if (b.kor !== oud.kor) herreken(db.prepare(`SELECT * FROM facturen WHERE user_id = ? AND definitief IS NULL${hier(me, "maker", "maker")}`).all(me) as Rij[], b.kor);
     })();
     return bedrijfView(me, jaar);
   });
   app.get("/api/facturen/logo", async (req, reply) => {
-    const me = uid(req), l = db.prepare("SELECT jpeg FROM factuur_logos WHERE maker = ? AND sha = ?").pluck().get(me, bedrijfVan(me).logo) as string | undefined;
+    const me = uid(req), l = db.prepare("SELECT jpeg FROM factuur_logos WHERE maker = ? AND sha = ?").pluck().get(maakt(me), bedrijfVan(me).logo) as string | undefined;
     if (!l) throw fail(404, "Je hebt nog geen logo"); return reply.type("image/jpeg").header("Cache-Control", "private, no-cache").send(Buffer.from(l, "base64"));
   });
   app.put<{ Body: Buffer }>("/api/facturen/logo", { bodyLimit: 10 * 1024 * 1024 }, async (req) => {
-    if (!Buffer.isBuffer(req.body) || !req.body.length) throw fail(400, "Kies een afbeelding");
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw fail(400, "Kies een afbeelding"); moetZaak(uid(req));
     let uit; try { uit = await sharp(req.body, { limitInputPixels: 40_000_000 }).rotate().trim().resize(680, 240, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).toColourspace("srgb").jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true }); } catch { throw fail(400, "Deze afbeelding kan ik niet lezen. Kies een png of jpg."); }
     const me = uid(req), sha = crypto.createHash("sha256").update(uit.data).digest("hex");
-    db.transaction(() => { db.prepare("INSERT OR IGNORE INTO factuur_logos (maker, sha, user_id, jpeg, breed, hoog) VALUES (?,?,?,?,?,?)").run(me, sha, me, uit.data.toString("base64"), uit.info.width, uit.info.height); zetBedrijf(me, { ...bedrijfVan(me), logo: sha }); })();
+    db.transaction(() => { db.prepare("INSERT OR IGNORE INTO factuur_logos (maker, sha, user_id, jpeg, breed, hoog) VALUES (?,?,?,?,?,?)").run(maakt(me), sha, me, uit.data.toString("base64"), uit.info.width, uit.info.height); zetBedrijf(me, { ...bedrijfVan(me), logo: sha }); })();
     return bedrijfView(me);
   });
   // Het oude logo blijft bestaan voor de facturen waar het op staat.
-  app.delete("/api/facturen/logo", async (req) => { zetBedrijf(uid(req), { ...bedrijfVan(uid(req)), logo: null }); return bedrijfView(uid(req)); });
+  app.delete("/api/facturen/logo", async (req) => { moetZaak(uid(req)); zetBedrijf(uid(req), { ...bedrijfVan(uid(req)), logo: null }); return bedrijfView(uid(req)); });
   app.get("/api/facturen/voorbeeld.pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
-    const me = uid(req), b = bedrijfVan(me), l = b.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(me, b.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined, datum = vandaag();
+    const me = uid(req), b = bedrijfVan(me), l = b.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(maakt(me), b.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined, datum = vandaag();
     return reply.type("application/pdf").header("Content-Disposition", 'inline; filename="voorbeeld.pdf"').header("Cache-Control", "no-store").send(maakPdf({ ...PROEF, datum, tot: datum, vervalt: dagErbij(datum, b.dagen), regels: PROEF.regels.map((r) => ({ ...r, btw: b.standaardBtw })), bedrijf: b }, l && { ...l, jpeg: Buffer.from(l.jpeg, "base64") }));
   });
 
@@ -265,9 +281,9 @@ export function factuurRoutes(app: FastifyInstance) {
 
   // ───────── Concept ─────────
   app.post<{ Body: { klant: string; tot?: string; ritten?: boolean } }>("/api/facturen", { schema: { body: object({ klant: uuid, tot: dag, ritten: ja }, ["klant"]) } }, async (req) => {
-    const me = uid(req), k = klantVan(me, req.body.klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now(); if (req.body.tot) parseDay(req.body.tot);
+    const me = uid(req), k = klantVan(me, req.body.klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now(), maker = makerBij(me, k.id); if (req.body.tot) parseDay(req.body.tot);
     return db.transaction(() => {
-      db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,taal,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(id, me, me, k.id, x.dagen ?? bedrijfVan(me).dagen, x.kenmerk, x.taal, nu, nu);
+      db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,taal,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?)").run(id, me, maker, k.id, x.dagen ?? bedrijfVan(me, maker).dagen, x.kenmerk, x.taal, nu, nu);
       if (req.body.tot && !neemOver(me, factuurVan(me, id), req.body.tot, !!req.body.ritten)) throw fail(409, "Er staan geen open uren meer voor deze klant");
       // Wat je hier kiest, staat er de volgende keer vanzelf.
       if (req.body.ritten !== undefined && req.body.ritten !== x.ritten) db.prepare("INSERT INTO klant_factuur (klant_id, user_id, gegevens) VALUES (?,?,?) ON CONFLICT(klant_id) DO UPDATE SET gegevens = json_set(gegevens, '$.ritten', json(?))").run(k.id, me, JSON.stringify({ ritten: req.body.ritten }), JSON.stringify(req.body.ritten));
@@ -287,7 +303,7 @@ export function factuurRoutes(app: FastifyInstance) {
         const heeft = new Set((db.prepare("SELECT soort || ':' || ding FROM factuur_bron WHERE factuur_id = ?").pluck().all(r.id)) as string[]), houd = new Set<string>();
         // Alleen uren die al op deze factuur stonden, en elk maar bij één regel.
         const regels = b.regels.map(({ bron, ...x }) => { const mijn = [...new Set(bron)].filter((s) => heeft.has(s) && !houd.has(s)); mijn.forEach((s) => houd.add(s)); return { ...x, tekst: x.tekst.trim(), ...(mijn.length ? { bron: mijn } : {}) }; });
-        laatLos(r, houd); bewaarRegels(r, regels, bedrijfVan(me).kor);
+        laatLos(r, houd); bewaarRegels(r, regels, bedrijfVan(me, r.maker).kor);
       }
       db.prepare("UPDATE facturen SET datum=?, dagen=?, van=?, tot=?, kenmerk=?, tekst=?, taal=?, heropen=?, gewijzigd=? WHERE id=?").run(b.datum === undefined ? r.datum : b.datum, b.dagen ?? r.dagen, van, tot, b.kenmerk?.trim() ?? r.kenmerk, b.tekst?.trim() ?? r.tekst, b.taal ?? r.taal, (b.heropen ?? !!r.heropen) ? 1 : 0, Date.now(), r.id);
       return lang(me, r.id);
@@ -302,8 +318,8 @@ export function factuurRoutes(app: FastifyInstance) {
     return db.transaction(() => {
       const r = conceptVan(me, req.params.id), datum = r.datum ?? req.body.vandaag, s = stukVan({ ...r, datum }), c = controle(s); if (c.fouten.length) throw fail(400, c.fouten[0].tekst);
       if (r.soort === "credit") { const o = db.prepare(`${LIJST} WHERE f.id = ?`).get(r.credit_van) as LijstRij; if (r.incl > o.incl - o.gecrediteerd) throw fail(400, "Je kunt niet meer crediteren dan er op de factuur stond"); }
-      const n = volgende(me, datum.slice(0, 4), s.bedrijf);
-      db.prepare("UPDATE facturen SET nummer=?, reeks=?, volg=?, datum=?, vervalt=?, tot=COALESCE(tot, ?), kop=?, definitief=?, gewijzigd=? WHERE id=?").run(n.nummer, n.reeks, n.volg, datum, dagErbij(datum, r.dagen), datum, JSON.stringify({ bedrijf: s.bedrijf, aan: s.aan }), Date.now(), Date.now(), r.id);
+      const maker = makerVoor(me, r.maker), n = volgende(me, datum.slice(0, 4), s.bedrijf, maker);
+      db.prepare("UPDATE facturen SET maker=?, nummer=?, reeks=?, volg=?, datum=?, vervalt=?, tot=COALESCE(tot, ?), kop=?, definitief=?, gewijzigd=? WHERE id=?").run(maker, n.nummer, n.reeks, n.volg, datum, dagErbij(datum, r.dagen), datum, JSON.stringify({ bedrijf: s.bedrijf, aan: s.aan }), Date.now(), Date.now(), r.id);
       if (r.soort === "credit" && r.heropen) laatLos({ id: r.credit_van! });
       return lang(me, r.id);
     })();
@@ -314,8 +330,8 @@ export function factuurRoutes(app: FastifyInstance) {
     if ((db.prepare(`${LIJST} WHERE f.id = ?`).get(r.id) as LijstRij).gecrediteerd >= r.incl) throw fail(409, "Deze factuur is al helemaal gecrediteerd");
     const id = crypto.randomUUID(), nu = Date.now(), regels = regelsVan(r).map(({ bron: _, ...x }) => x), heeft = !!db.prepare("SELECT 1 FROM factuur_bron WHERE factuur_id = ? LIMIT 1").get(r.id);
     return db.transaction(() => {
-      db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,soort,dagen,van,tot,kenmerk,taal,credit_van,heropen,gemaakt,gewijzigd) VALUES (?,?,?,?,'credit',0,?,?,?,?,?,?,?,?)").run(id, me, me, r.klant_id, r.van, r.tot, r.kenmerk, r.taal, r.id, heeft ? 1 : 0, nu, nu);
-      bewaarRegels({ id }, regels, bedrijfVan(me).kor); return lang(me, id);
+      db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,soort,dagen,van,tot,kenmerk,taal,credit_van,heropen,gemaakt,gewijzigd) VALUES (?,?,?,?,'credit',0,?,?,?,?,?,?,?,?)").run(id, me, makerVoor(me, r.maker), r.klant_id, r.van, r.tot, r.kenmerk, r.taal, r.id, heeft ? 1 : 0, nu, nu);
+      bewaarRegels({ id }, regels, bedrijfVan(me, r.maker).kor); return lang(me, id);
     })();
   });
   app.post<Id & { Body: { dag: string; bedrag?: number } }>("/api/facturen/:id/betaald", { schema: { body: object({ dag, bedrag: integer(1, 1e11) }, ["dag"]) } }, async (req) => {
@@ -352,7 +368,7 @@ export function factuurRoutes(app: FastifyInstance) {
 
 zoekbron({ soort: "facturen", zakelijk: true, titel: "Facturen", icoon: "bon", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
-  const raak = (db.prepare("SELECT f.id, f.nummer, f.datum, f.kenmerk, f.incl, f.regels, k.naam FROM facturen f JOIN klanten k ON k.id = f.klant_id WHERE f.user_id = ? AND f.nummer IS NOT NULL ORDER BY f.datum DESC, f.volg DESC").all(me) as { id: string; nummer: string; datum: string; kenmerk: string; incl: number; regels: string; naam: string }[])
+  const raak = (db.prepare(`SELECT f.id, f.nummer, f.datum, f.kenmerk, f.incl, f.regels, k.naam FROM facturen f JOIN klanten k ON k.id = f.klant_id WHERE f.user_id = ? AND f.nummer IS NOT NULL${hier(me, "maker", "f.maker")} ORDER BY f.datum DESC, f.volg DESC`).all(me) as { id: string; nummer: string; datum: string; kenmerk: string; incl: number; regels: string; naam: string }[])
     .filter((f) => { const t = plat(`${f.nummer} ${f.naam} ${f.kenmerk} ${(f.incl / 100).toFixed(2).replace(".", ",")} ${(JSON.parse(f.regels) as Regel[]).map((r) => r.tekst).join(" ")}`); return woorden.every((w) => t.includes(w)); });
   return { totaal: raak.length, items: raak.slice(vanaf, vanaf + aantal).map((f) => ({ id: f.id, titel: f.nummer, sub: `${f.naam} · ${f.datum}`, naar: `#werk/factuur/${f.id}` })) };
 } });

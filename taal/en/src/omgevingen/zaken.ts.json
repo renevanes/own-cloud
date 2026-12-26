@@ -1,0 +1,8 @@
+{
+ "Gegevens per bedrijf": "Details per company",
+ "Kies eerst een bedrijf.": "Choose a company first.",
+ "Dit bedrijf bestaat niet meer": "This company no longer exists",
+ "{0} is je eerste bedrijf. Dat kan pas weg als je andere bedrijven weg zijn. Je kunt het wel een andere naam geven.": "{0} is your first company. You can only remove it once your other companies are gone. You can give it another name.",
+ "{0} heeft een eigen administratie met facturen, offertes of btw. Die moet je bewaren en kan niet bij een ander bedrijf. Je kunt {1} wel een andere naam geven.": "{0} has its own records with invoices, quotes or VAT. You have to keep those, and they can't move to another company. You can give {1} another name.",
+ "Je servers worden nog bijgewerkt. Een tweede bedrijf kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can add a second company once all data servers run the latest version."
+}

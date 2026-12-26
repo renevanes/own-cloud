@@ -1,9 +1,11 @@
 /** Wat de onderdelen van Werk (klanten, uren, ritten) delen: instellingen per persoon en de controle vooraf. */
 import type { FastifyInstance } from "fastify";
-import { requireAuth } from "../auth.js";
+import { requireAuth, uid } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
 import { getSetting, setSetting, db } from "../db.js";
 import { registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
+import { openOmgeving } from "../omgevingen/index.js";
+import { inZaak } from "../omgevingen/zaken.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
 export const WERK_FEATURE = "werk-v1";
@@ -25,6 +27,8 @@ export function werkSetup(app: FastifyInstance) {
     const why = ["GET", "HEAD"].includes(req.method) ? null : blocked();
     if (why) return reply.code(503).header("Retry-After", "30").send({ error: why });
   });
+  // Vanaf hier weet alles wat dit verzoek doet, welk bedrijf er open staat.
+  app.addHook("preHandler", (req, _reply, klaar) => { const me = uid(req); inZaak(me, openOmgeving(req, me), klaar); });
 }
 
 /** Uren die nog op een factuur kunnen: niet al gedaan, en niet inbegrepen in een vaste afspraak (src/werk/afspraken.ts). */

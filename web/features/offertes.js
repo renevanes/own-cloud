@@ -7,7 +7,7 @@ const ELKE = { maand: "Elke maand", kwartaal: "Elk kwartaal", jaar: "Elk jaar" }
 const vandaag = () => dagVan(new Date());
 
 /** Offertes (src/offertes) en facturen die zich herhalen (src/facturen/herhalen.ts), binnen het deel Facturen van Werk. */
-export function createOffertes({ api, esc, st, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, perBlad, probeer, titel, klantVenster, facturen }, delen) {
+export function createOffertes({ api, esc, st, stip, naam, zeg, leeg, rij, venster, dlg, klantKeuze, ga, teken, perBlad, probeer, titel, klantVenster, facturen }, delen) {
   const $ = (s, el = document) => el.querySelector(s);
   const mijn = { blad: 0, o: null, h: null };
   const { regelRijen, somHtml, regelVenster, klantGegevens, mailMet, bekijk } = facturen;
@@ -24,7 +24,7 @@ export function createOffertes({ api, esc, st, naam, zeg, leeg, rij, venster, dl
     if (!r.items.length && mijn.blad) { mijn.blad = 0; return lijst(); }
     if (!r.stand.alles) return leeg("tekst", "Nog geen offertes. Je klant kan met een link akkoord gaan, en daarna maak je er met één tik een factuur van.", '<button type="button" class="primary" data-odoe="nieuw">Offerte maken</button>');
     return `${r.stand.open ? `<p class="muted werk-kort">${r.stand.open === 1 ? "Eén offerte wacht op antwoord" : `${r.stand.open} offertes wachten op antwoord`}, samen ${euro(r.stand.bedrag)}.</p>` : ""}
-      <ul class="file-list" id="offerteLijst">${r.items.map((o) => rij(`data-offerte="${o.id}"`, esc(naam(o.klant)) || "Klant", [o.nummer, toestand(o)].filter(Boolean).join(" · "), euro(o.incl), o.status === "concept" ? "schrijf" : o.status === "akkoord" ? "vink" : "")).join("")}</ul>
+      <ul class="file-list" id="offerteLijst">${r.items.map((o) => rij(`data-offerte="${o.id}"`, stip(o.bedrijf) + (esc(naam(o.klant)) || "Klant"), [o.nummer, toestand(o)].filter(Boolean).join(" · "), euro(o.incl), o.status === "concept" ? "schrijf" : o.status === "akkoord" ? "vink" : "")).join("")}</ul>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-oblad="-1" ${mijn.blad ? "" : "disabled"}>Vorige</button><span class="muted">${mijn.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-oblad="1" ${mijn.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}
       <div class="row-actions"><button type="button" class="ghost" data-odoe="nieuw">Offerte maken</button></div>`;
   }
@@ -40,7 +40,7 @@ export function createOffertes({ api, esc, st, naam, zeg, leeg, rij, venster, dl
   const wijzig = async (body) => { mijn.o = await api(`/api/offertes/${mijn.o.id}`, { method: "PATCH", body }); };
   const doel = () => ({ regels: mijn.o.regels, kor: mijn.o.kor, bewaar: (regels) => wijzig({ regels }) });
   async function scherm(id) {
-    const o = (mijn.o = await api(`/api/offertes/${id}`)), vast = o.status !== "concept"; titel.textContent = o.nummer ?? "Nieuwe offerte";
+    const o = (mijn.o = await api(`/api/offertes/${id}`)), vast = o.status !== "concept"; st.van = o.bedrijf; titel.textContent = o.nummer ?? "Nieuwe offerte";
     const wie = `<ul class="file-list factuur-kop">${rij(vast ? `data-klant="${o.klant}"` : 'data-odoe="klant"', esc(o.aan.naam), esc([o.aan.straat, o.aan.plaats].filter(Boolean).join(", ")) || "Adres invullen", "", "bedrijf")}${vast ? "" : rij('data-odoe="gegevens"', o.geldig === 1 ? "Eén dag geldig" : `${o.geldig} dagen geldig`, esc(o.kenmerk), "", "agenda")}</ul>`;
     if (!vast) return `${wie}<ul class="file-list" id="offerteRegels">${regelRijen(o, "data-oregel")}</ul><div class="row-actions"><button type="button" class="ghost" data-odoe="regel">Regel erbij</button></div>${somHtml(o)}
       ${o.mist.length && o.regels.length ? `<ul class="file-list factuur-mis">${o.mist.map((m) => rij(m.waar === "bedrijf" ? 'data-fdoe="bedrijf"' : 'data-odoe="regel"', esc(m.tekst), "", "", "let-op")).join("")}</ul>` : ""}

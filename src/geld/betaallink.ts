@@ -14,6 +14,7 @@ import { naamVan } from "../facturen/opmaak.js";
 import { openFacturen, stukBij } from "../facturen/index.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { dienst, koppeling, koppelingenVan } from "../koppelingen/index.js";
+import { koppelingBij } from "../omgevingen/zaken.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -28,19 +29,20 @@ registreerSoort({ id: "werk.betaald", onderdeel: "werk", naam: "Een klant heeft 
 interface Rij { id: string; user_id: number; factuur_id: string; koppeling: string; extern: string | null; adres: string; bedrag: number; status: "open" | "gestopt" | "betaald"; door_jou: number; gemaakt: number; gestopt: number | null; gekeken: number }
 const UUR = 36e5, DAG = 864e5, NOG = 2 * DAG;
 const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(BETAALLINK_FEATURE);
-const openVan = (me: number, id: string) => openFacturen(me).find((f) => f.id === id);
+const openVan = (me: number, id: string) => openFacturen(me, true).find((f) => f.id === id);
 const laatste = (me: number, id: string) => db.prepare("SELECT * FROM betaallinks WHERE factuur_id = ? AND user_id = ? ORDER BY gemaakt DESC, rowid DESC LIMIT 1").get(id, me) as Rij | undefined;
+const diensten = (me: number, factuur: string) => { const maker = db.prepare("SELECT maker FROM facturen WHERE id = ?").pluck().get(factuur) as number | undefined; return koppelingenVan(me, "betalen").filter((k) => koppelingBij(me, k, maker ?? me)); };
 /** De eigen dienst gaat voor die van de eigenaar, en een die werkt voor een die het niet meer doet. */
-const dienstVan = (me: number) => { const l = koppelingenVan(me, "betalen").filter((k) => dienst(k.dienst)?.betalen); return l.find((k) => !k.fout) ?? l[0]; };
+const dienstVan = (me: number, factuur: string) => { const l = diensten(me, factuur).filter((k) => dienst(k.dienst)?.betalen); return l.find((k) => !k.fout) ?? l[0]; };
 
 function toon(me: number, id: string) {
-  const k = dienstVan(me), l = laatste(me, id), f = openVan(me, id), geldt = l?.status === "open" && f?.open === l.bedrag;
+  const k = dienstVan(me, id), l = laatste(me, id), f = openVan(me, id), geldt = l?.status === "open" && f?.open === l.bedrag;
   return { kan: !!k && !!f, dienst: k?.naam ?? null, fout: k?.fout ?? null, link: geldt ? l.adres : null, volgt: !!l?.extern, zelfGestopt: l?.status === "gestopt" && !!l.door_jou };
 }
 
 /** De dienst waarmee de link gemaakt is. Is die koppeling opnieuw gemaakt, dan de nieuwe; is er geen meer, dan kunnen we niets navragen. */
 function dienstBij(r: Rij) {
-  const l = koppelingenVan(r.user_id, "betalen").filter((k) => dienst(k.dienst)?.betalen?.stand), k = l.find((x) => x.id === r.koppeling) ?? l[0];
+  const kan = (k: { dienst: string }) => !!dienst(k.dienst)?.betalen?.stand, k = koppelingenVan(r.user_id, "betalen").find((x) => x.id === r.koppeling && kan(x)) ?? diensten(r.user_id, r.factuur_id).find(kan);
   return k ? koppeling(r.user_id, k.id) : null;
 }
 
@@ -102,7 +104,7 @@ export function betaallinkRoutes(app: FastifyInstance) {
   type Id = { Params: { id: string } }; const pad = "/api/facturen/:id/betaallink", bezigMet = new Set<string>();
   app.get<Id>(pad, async (req) => { stukBij(uid(req), req.params.id); return toon(uid(req), req.params.id); });
   app.post<Id>(pad, async (req) => {
-    const me = uid(req), id = req.params.id, s = stukBij(me, id), f = openVan(me, id), k = dienstVan(me);
+    const me = uid(req), id = req.params.id, s = stukBij(me, id), f = openVan(me, id), k = dienstVan(me, id);
     if (!f) throw fail(409, "Voor deze factuur hoeft niets meer betaald te worden"); if (!k) throw fail(404, "Koppel eerst een betaaldienst bij Koppelingen");
     if (toon(me, id).link) return toon(me, id);
     if (bezigMet.has(id)) throw fail(409, "De betaallink wordt al gemaakt"); bezigMet.add(id);

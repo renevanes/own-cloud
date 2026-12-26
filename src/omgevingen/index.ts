@@ -15,6 +15,7 @@ import { OWNER_ID } from "../users.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import type { ZaakDing } from "./zaken.js";
 
 export const OMGEVINGEN_FEATURE = "omgevingen-v1";
 export const SOORTEN = ["prive", "bedrijf", "samenwerking"] as const;
@@ -39,7 +40,7 @@ export function maakOmgeving(me: number, o: { naam: string; soort: Soort; kleur:
   return Number(db.prepare("INSERT INTO omgevingen (user_id, naam, soort, kleur, vast, uren, gemaakt) VALUES (?,?,?,?,?,?,?)")
     .run(me, o.naam, o.soort, o.kleur, o.vast ? 1 : 0, JSON.stringify(o.uren ?? {}), Date.now()).lastInsertRowid);
 }
-export function zetPlek(me: number, soort: DingSoort, ding: number | string, omgeving: number) {
+export function zetPlek(me: number, soort: DingSoort | "zaak" | ZaakDing, ding: number | string, omgeving: number) {
   db.prepare("INSERT INTO omgeving_plek (user_id, soort, ding, omgeving_id) VALUES (?,?,?,?) ON CONFLICT(user_id, soort, ding) DO UPDATE SET omgeving_id = excluded.omgeving_id").run(me, soort, String(ding), omgeving);
 }
 

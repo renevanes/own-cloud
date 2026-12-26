@@ -6,6 +6,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { hier, plaatsUur } from "../omgevingen/zaken.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { db } from "../db.js";
@@ -58,7 +59,7 @@ export function voegUren(me: number, b: UrenBody): UrenRij {
   if (b.bron && db.prepare("SELECT 1 FROM uren WHERE user_id = ? AND bron = ?").get(me, b.bron)) throw fail(409, "Deze uren staan er al");
   db.prepare("INSERT INTO uren (id,user_id,klant_id,project_id,dag,minuten,tekst,declarabel,tarief,bron,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
     .run(id, me, x.klant, x.project, b.dag, b.minuten, (b.tekst ?? "").trim(), !eigen(soort) && (b.declarabel ?? !!x.klant) ? 1 : 0, x.tarief, b.bron ?? null, nu, nu);
-  zetSoort({ id, user_id: me }, soort); if (x.klant) dek(me, x.klant); if (x.samen) zetSamen(me, id, x.samen);
+  zetSoort({ id, user_id: me }, soort); plaatsUur(me, "uur", id, x.klant); if (x.klant) dek(me, x.klant); if (x.samen) zetSamen(me, id, x.samen);
   return urenVan(me, id);
 }
 const urenVan = (me: number, id: string): UrenRij => { const r = db.prepare("SELECT * FROM uren WHERE id = ? AND user_id = ?").get(id, me) as UrenRij | undefined; if (!r) throw fail(404, "Deze uren bestaan niet meer"); return r; };
@@ -73,16 +74,17 @@ export function voorstellenUren(me: number, van: string, tot: string, tz: string
     .map((x) => ({ bron: `agenda:${x.id}@${x.begin}`, dag: dagVan(x.begin), minuten: Math.min(MAX_DAG, Math.max(1, Math.round((x.eind - x.begin) / MIN))) as number | null, tekst: x.titel, klant: x.klant!, op: x.begin }));
   const taken = (db.prepare(`SELECT t.id, t.title, t.done_at, x.klant_id FROM klant_koppelingen x JOIN tasks t ON t.id = x.ding WHERE x.user_id = ? AND x.soort = 'taak' AND ${takenAccessSql("t")} AND t.deleted_at IS NULL AND t.done_at >= ? AND t.done_at < ?`).all(me, me, me, a, b) as { id: number; title: string; done_at: number; klant_id: string }[])
     .map((t) => ({ bron: `taak:${t.id}`, dag: dagVan(t.done_at), minuten: null, tekst: t.title, klant: t.klant_id, op: t.done_at }));
-  return [...agenda, ...taken].filter((x) => !weg.has(x.bron)).sort((x, y) => x.op - y.op).slice(0, 100);
+  const mijn = new Set(klanten.map((k) => k.id));
+  return [...agenda, ...taken].filter((x) => mijn.has(x.klant) && !weg.has(x.bron)).sort((x, y) => x.op - y.op).slice(0, 100);
 }
 
 export function urenRoutes(app: FastifyInstance) {
   werkSetup(app);
   type Id = { Params: { id: string } };
-  const periode = { van: dag, tot: dag, klant: uuid }, waar = (me: number, q: { van?: string; tot?: string; klant?: string }) => {
+  const periode = { van: dag, tot: dag, klant: uuid }, waar = (me: number, q: { van?: string; tot?: string; klant?: string }, soort: "uur" | "rit" = "uur") => {
     const w = ["user_id = ?"], p: unknown[] = [me];
     if (q.van) { w.push("dag >= ?"); p.push(q.van); } if (q.tot) { w.push("dag <= ?"); p.push(q.tot); } if (q.klant) { w.push("klant_id = ?"); p.push(q.klant); }
-    return { sql: w.join(" AND "), p };
+    const t = soort === "uur" ? "uren" : "ritten"; return { sql: w.join(" AND ") + (q.klant ? "" : hier(me, soort, `${t}.id`, `${t}.klant_id`)), p };
   };
 
   app.get<{ Querystring: { van?: string; tot?: string; klant?: string; open?: string; vanaf?: number; aantal?: number } }>("/api/uren", { schema: { querystring: object({ ...periode, open: string(1), vanaf: integer(0), aantal: integer(1, 500) }) } }, async (req) => {
@@ -177,8 +179,8 @@ export function urenRoutes(app: FastifyInstance) {
 
   /** Voor je boekhouding of je klant. factuur = alleen de uren die toen samen zijn klaargezet. */
   app.get<{ Querystring: { van?: string; tot?: string; klant?: string; factuur?: number; soort?: "uren" | "ritten" } }>("/api/uren/export.csv", { schema: { querystring: object({ ...periode, factuur: integer(1), soort: { enum: ["uren", "ritten"] } }) } }, async (req, reply) => {
-    const me = uid(req), w = waar(me, req.query), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
-    const naam = new Map(alleKlanten(me).map((k) => [k.id, k])), project = new Map((db.prepare("SELECT id, naam FROM klant_projecten WHERE user_id = ?").all(me) as { id: string; naam: string }[]).map((p) => [p.id, p.naam]));
+    const me = uid(req), w = waar(me, req.query, req.query.soort === "ritten" ? "rit" : "uur"), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+    const naam = new Map(alleKlanten(me, true).map((k) => [k.id, k])), project = new Map((db.prepare("SELECT id, naam FROM klant_projecten WHERE user_id = ?").all(me) as { id: string; naam: string }[]).map((p) => [p.id, p.naam]));
     const rit = req.query.soort === "ritten", koppen = rit ? ["Datum", "Klant", "Van", "Naar", "Retour", "Kilometers", "Per kilometer", "Bedrag", "Omschrijving"] : ["Datum", "Klant", "Klantnummer", "Project", "Omschrijving", "Uren", "Declarabel", "Uurtarief", "Bedrag", "Gefactureerd"];
     const rijen = rit
       ? (db.prepare(`SELECT * FROM ritten WHERE ${w.sql} ORDER BY dag, gemaakt`).all(...w.p) as RitRij[]).map((r) => [r.dag, naam.get(r.klant_id ?? "")?.naam ?? "", r.van, r.naar, zeg(r.retour ? "Ja" : "Nee"), ritMeters(r) / 1000, r.tarief / 100, ritBedrag(r) / 100, r.tekst])
@@ -194,11 +196,11 @@ export function urenRoutes(app: FastifyInstance) {
     const n = { klant: b.klant === undefined ? oud?.klant_id ?? null : b.klant && klantVan(me, b.klant).id, dag: b.dag ?? oud!.dag, van: (b.van ?? oud!.van).trim(), naar: (b.naar ?? oud!.naar).trim(), meters: b.meters ?? oud!.meters, retour: (b.retour ?? !!oud?.retour) ? 1 : 0, tekst: (b.tekst ?? oud?.tekst ?? "").trim(), id: oud?.id ?? crypto.randomUUID() };
     parseDay(n.dag); if (!n.van || !n.naar) throw fail(400, "Vul in waar je vandaan kwam en waar je heen ging");
     if (oud) db.prepare("UPDATE ritten SET klant_id=@klant, dag=@dag, van=@van, naar=@naar, meters=@meters, retour=@retour, tekst=@tekst WHERE id=@id").run(n);
-    else db.prepare("INSERT INTO ritten (id,user_id,klant_id,dag,van,naar,meters,retour,tekst,tarief,gemaakt) VALUES (@id,@me,@klant,@dag,@van,@naar,@meters,@retour,@tekst,@tarief,@nu)").run({ ...n, me, tarief: keuzesVan(me).km, nu: Date.now() });
+    else db.prepare("INSERT INTO ritten (id,user_id,klant_id,dag,van,naar,meters,retour,tekst,tarief,gemaakt) VALUES (@id,@me,@klant,@dag,@van,@naar,@meters,@retour,@tekst,@tarief,@nu)").run({ ...n, me, tarief: keuzesVan(me).km, nu: Date.now() }), plaatsUur(me, "rit", n.id, n.klant || null);
     return ritView(db.prepare("SELECT * FROM ritten WHERE id = ?").get(n.id) as RitRij);
   };
   app.get<{ Querystring: { van?: string; tot?: string; klant?: string } }>("/api/ritten", { schema: { querystring: object(periode) } }, async (req) => {
-    const me = uid(req), w = waar(me, req.query), rijen = db.prepare(`SELECT * FROM ritten WHERE ${w.sql} ORDER BY dag DESC, gemaakt DESC LIMIT 500`).all(...w.p) as RitRij[];
+    const me = uid(req), w = waar(me, req.query, "rit"), rijen = db.prepare(`SELECT * FROM ritten WHERE ${w.sql} ORDER BY dag DESC, gemaakt DESC LIMIT 500`).all(...w.p) as RitRij[];
     // Vaste routes hoef je maar één keer in te vullen.
     const vaak = db.prepare("SELECT van, naar, meters, COUNT(*) AS n FROM ritten WHERE user_id = ? GROUP BY van, naar ORDER BY n DESC, MAX(dag) DESC LIMIT 5").all(me);
     return { meters: rijen.reduce((n, r) => n + ritMeters(r), 0), bedrag: rijen.reduce((n, r) => n + ritBedrag(r), 0), items: rijen.map(ritView), vaak };
@@ -209,14 +211,14 @@ export function urenRoutes(app: FastifyInstance) {
 
   // ───────── Inzicht en keuzes ─────────
   app.get<{ Querystring: { jaar: number } }>("/api/uren/inzicht", { schema: { querystring: object({ jaar: integer(2000, 2100) }, ["jaar"]) } }, async (req) => {
-    const me = uid(req), jaar = `${req.query.jaar}-%`, rijen = db.prepare("SELECT * FROM uren WHERE user_id = ? AND dag LIKE ?").all(me, jaar) as UrenRij[], ritten = db.prepare("SELECT * FROM ritten WHERE user_id = ? AND dag LIKE ?").all(me, jaar) as RitRij[];
+    const me = uid(req), jaar = `${req.query.jaar}-%`, bijUur = hier(me, "uur", "uren.id", "uren.klant_id"), rijen = db.prepare(`SELECT * FROM uren WHERE user_id = ? AND dag LIKE ?${bijUur}`).all(me, jaar) as UrenRij[], ritten = db.prepare(`SELECT * FROM ritten WHERE user_id = ? AND dag LIKE ?${hier(me, "rit", "ritten.id", "ritten.klant_id")}`).all(me, jaar) as RitRij[];
     const maanden = Array.from({ length: 12 }, () => ({ minuten: 0, declarabel: 0, bedrag: 0 })), per = new Map<string | null, { klant: string | null; minuten: number; declarabel: number; bedrag: number }>();
     for (const r of rijen) {
       let k = per.get(r.klant_id); if (!k) per.set(r.klant_id, (k = { klant: r.klant_id, minuten: 0, declarabel: 0, bedrag: 0 }));
       for (const doel of [maanden[Number(r.dag.slice(5, 7)) - 1], k]) { doel.minuten += r.minuten; if (r.declarabel) doel.declarabel += r.minuten; doel.bedrag += bedrag(r); }
     }
-    const open = db.prepare(`SELECT * FROM uren WHERE user_id = ? AND ${OPEN_UREN}`).all(me) as UrenRij[];
-    return { minuten: db.prepare(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND dag LIKE ? AND ${ZELF_UREN}`).pluck().get(me, jaar) as number, doel: keuzesVan(me).jaardoel, maanden, klanten: [...per.values()].sort((a, b) => b.minuten - a.minuten),
+    const open = db.prepare(`SELECT * FROM uren WHERE user_id = ? AND ${OPEN_UREN}${bijUur}`).all(me) as UrenRij[];
+    return { minuten: db.prepare(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND dag LIKE ? AND ${ZELF_UREN}${bijUur}`).pluck().get(me, jaar) as number, doel: keuzesVan(me).jaardoel, maanden, klanten: [...per.values()].sort((a, b) => b.minuten - a.minuten),
       open: { minuten: open.reduce((n, r) => n + r.minuten, 0), bedrag: open.reduce((n, r) => n + bedrag(r), 0) }, ritten: { meters: ritten.reduce((n, r) => n + ritMeters(r), 0), bedrag: ritten.reduce((n, r) => n + ritBedrag(r), 0) } };
   });
   app.put<{ Body: Partial<WerkKeuzes> }>("/api/uren/keuzes", { schema: { body: object({ tarief: integer(0, 10_000_000), km: integer(0, 1000), jaardoel: integer(0, 8784), afronden: { enum: [1, 5, 6, 10, 15, 30] }, reis: integer(0, 100) }) } }, async (req) => zetKeuzes(uid(req), req.body));

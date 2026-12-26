@@ -11,6 +11,7 @@ import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
+import { hier as bijZaak } from "../omgevingen/zaken.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
 import { listUsers } from "../users.js";
@@ -28,7 +29,7 @@ export const maandag = (dag: string) => erbij(dag, -((new Date(`${dag}T00:00:00Z
 interface Budget { id: string; klant_id: string; naam: string; budget: number; minuten: number }
 /** Projecten die negentig procent of meer van hun afgesproken uren hebben gebruikt. */
 const bijnaOp = (me: number) => db.prepare(`SELECT p.id, p.klant_id, p.naam, p.budget, (SELECT COALESCE(SUM(u.minuten),0) FROM uren u WHERE u.project_id = p.id) AS minuten FROM klant_projecten p
-  WHERE p.user_id = ? AND p.klaar IS NULL AND p.budget > 0 AND (SELECT COALESCE(SUM(u.minuten),0) FROM uren u WHERE u.project_id = p.id) >= p.budget * 0.9 ORDER BY minuten * 1.0 / p.budget DESC`).all(me) as Budget[];
+  WHERE p.user_id = ?${bijZaak(me, "klant", "p.klant_id")} AND p.klaar IS NULL AND p.budget > 0 AND (SELECT COALESCE(SUM(u.minuten),0) FROM uren u WHERE u.project_id = p.id) >= p.budget * 0.9 ORDER BY minuten * 1.0 / p.budget DESC`).all(me) as Budget[];
 
 /** Mail van een klant in je inbox waar je nog niets op terugstuurde. Archiveer je hem, dan is het klaar. De laatste halve dag telt nog niet mee. */
 export function wachtOpAntwoord(me: number, nu = Date.now()) {
@@ -43,17 +44,17 @@ export function wachtOpAntwoord(me: number, nu = Date.now()) {
 
 /** `vandaag` is de dag waar jij bent. Een lege dag telt alleen als je op die dag van de week meestal wel uren schrijft. */
 export function weekStand(me: number, van: string, vandaag: string) {
-  const tot = erbij(van, 6), eind = tot < vandaag ? tot : vandaag, per = new Map((db.prepare(`SELECT dag, SUM(minuten) AS n, SUM(CASE WHEN declarabel = 1 AND klant_id IS NOT NULL THEN minuten ELSE 0 END) AS klant FROM uren WHERE user_id = ? AND dag BETWEEN ? AND ? AND ${ZELF_UREN} GROUP BY dag`).all(me, erbij(van, -28), tot) as { dag: string; n: number; klant: number }[]).map((r) => [r.dag, r]));
+  const bijUur = bijZaak(me, "uur", "uren.id", "uren.klant_id"), tot = erbij(van, 6), eind = tot < vandaag ? tot : vandaag, per = new Map((db.prepare(`SELECT dag, SUM(minuten) AS n, SUM(CASE WHEN declarabel = 1 AND klant_id IS NOT NULL THEN minuten ELSE 0 END) AS klant FROM uren WHERE user_id = ? AND dag BETWEEN ? AND ? AND ${ZELF_UREN}${bijUur} GROUP BY dag`).all(me, erbij(van, -28), tot) as { dag: string; n: number; klant: number }[]).map((r) => [r.dag, r]));
   const dagen = Array.from({ length: 7 }, (_, i) => { const dag = erbij(van, i), r = per.get(dag); return { dag, minuten: r?.n ?? 0, klant: r?.klant ?? 0 }; });
   const gewoon = (dag: string) => [7, 14, 21, 28].filter((n) => per.has(erbij(dag, -n))).length >= 2;
   const straks = [erbij(tot < vandaag ? vandaag : tot, 1), erbij(tot < vandaag ? vandaag : tot, 7)] as const, tel = (sql: string, ...w: unknown[]) => db.prepare(sql).pluck().get(me, ...w) as number;
   return { van, tot, dagen, minuten: dagen.reduce((n, d) => n + d.minuten, 0), klant: dagen.reduce((n, d) => n + d.klant, 0), vorige: Array.from({ length: 7 }, (_, i) => per.get(erbij(van, i - 7))?.n ?? 0).reduce((a, b) => a + b, 0),
     leeg: dagen.filter((d) => d.dag <= eind && !d.minuten && gewoon(d.dag)).map((d) => d.dag),
-    open: tel(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND ${OPEN_UREN}`),
+    open: tel(`SELECT COALESCE(SUM(minuten),0) FROM uren WHERE user_id = ? AND klant_id IS NOT NULL AND ${OPEN_UREN}${bijUur}`),
     budget: bijnaOp(me).slice(0, 5).map((p) => ({ klant: p.klant_id, naam: p.naam, budget: p.budget, minuten: p.minuten })),
-    offertes: db.prepare("SELECT id, nummer, klant_id AS klant, geldig_tot AS tot FROM offertes WHERE user_id = ? AND status = 'open' AND geldig_tot BETWEEN ? AND ? ORDER BY geldig_tot LIMIT 5").all(me, vandaag, straks[1]) as { id: string; nummer: string; klant: string; tot: string }[],
+    offertes: db.prepare(`SELECT id, nummer, klant_id AS klant, geldig_tot AS tot FROM offertes WHERE user_id = ? AND status = 'open' AND geldig_tot BETWEEN ? AND ?${bijZaak(me, "maker", "maker")} ORDER BY geldig_tot LIMIT 5`).all(me, vandaag, straks[1]) as { id: string; nummer: string; klant: string; tot: string }[],
     antwoord: wachtOpAntwoord(me).slice(0, 20),
-    straks: { afspraken: klantAfspraken(me, alleKlanten(me), Date.now(), Date.now() + 7 * 864e5).length, taken: tel("SELECT COUNT(*) FROM tasks WHERE user_id = ? AND done_at IS NULL AND deleted_at IS NULL AND due BETWEEN ? AND ?", ...straks), betalen: tel("SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND vervalt BETWEEN ? AND ?", ...straks) } };
+    straks: { afspraken: klantAfspraken(me, alleKlanten(me), Date.now(), Date.now() + 7 * 864e5).length, taken: tel("SELECT COUNT(*) FROM tasks WHERE user_id = ? AND done_at IS NULL AND deleted_at IS NULL AND due BETWEEN ? AND ?", ...straks), betalen: tel(`SELECT COUNT(*) FROM inkoop WHERE user_id = ? AND status = 'goed' AND betaald IS NULL AND betalen = 'zelf' AND vervalt BETWEEN ? AND ?${bijZaak(me, "inkoop", "inkoop.id")}`, ...straks) } };
 }
 
 // ───────── Seintjes ─────────

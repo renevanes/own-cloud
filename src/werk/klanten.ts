@@ -19,6 +19,7 @@ import { childByName, createFolder, getFile } from "../bestanden/store.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { registreerSoort, meld } from "../meldingen/index.js";
 import { standVan } from "../stand.js";
+import { hier, meerZaken, openZaak, verhuisKlant, zaakVan, zetZaak } from "../omgevingen/zaken.js";
 import { getUser, listUsers } from "../users.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -64,7 +65,8 @@ export const projectVan = (me: number, id: unknown): ProjectRij => {
   return p;
 };
 export const adressenVan = (k: Pick<KlantRij, "adressen">): string[] => { try { return JSON.parse(k.adressen); } catch { return []; } };
-export const alleKlanten = (me: number) => db.prepare("SELECT * FROM klanten WHERE user_id = ? ORDER BY naam COLLATE NOCASE, id").all(me) as KlantRij[];
+/** Van het bedrijf dat open staat; met `alle` van al je bedrijven. */
+export const alleKlanten = (me: number, alle = false) => db.prepare(`SELECT * FROM klanten WHERE user_id = ?${alle ? "" : hier(me, "klant", "klanten.id")} ORDER BY naam COLLATE NOCASE, id`).all(me) as KlantRij[];
 
 const past = (adressen: string[], adres: string) => adressen.some((a) => (a.startsWith("@") ? adres.endsWith(a) : adres === a));
 /** Bij welke klant hoort dit mailadres? Een heel adres gaat voor een domein. */
@@ -166,6 +168,7 @@ export const vergeetRonde = () => gekeken.clear();
 
 const openMinuten = (me: number) => new Map((db.prepare(`SELECT klant_id, SUM(minuten) AS n FROM uren WHERE user_id = ? AND ${OPEN_UREN} AND klant_id IS NOT NULL GROUP BY klant_id`).all(me) as { klant_id: string; n: number }[]).map((r) => [r.klant_id, r.n]));
 export const klantView = (k: KlantRij) => ({
+  ...(meerZaken(k.user_id).length ? { bedrijf: zaakVan(k.user_id, "klant", k.id)!.id } : {}),
   id: k.id, naam: k.naam, soort: k.soort, status: k.status, adressen: adressenVan(k), telefoon: k.telefoon, plaats: k.plaats, kvk: k.kvk, btw: k.btw, nummer: k.nummer,
   tarief: k.tarief, notitie: k.notitie, map: k.map_id, contactDagen: k.contact_dagen,
 });
@@ -203,8 +206,8 @@ export function voorstellen(me: number, aantal = 12) {
 
 const orNull = (type: string, rest: object) => ({ type: [type, "null"], ...rest });
 const cent = orNull("integer", { minimum: 0, maximum: 10_000_000 }), tekst = (n: number) => string(n);
-const klantBody = { naam: tekst(200), soort: { enum: ["bedrijf", "persoon"] }, status: { enum: STATUS }, adressen: list(tekst(320), 50), telefoon: tekst(100), plaats: tekst(300), kvk: tekst(40), btw: tekst(40), nummer: tekst(60), tarief: cent, notitie: tekst(20_000), contactDagen: orNull("integer", { minimum: 1, maximum: 3650 }) };
-type KlantBody = { naam?: string; soort?: string; status?: KlantRij["status"]; adressen?: string[]; telefoon?: string; plaats?: string; kvk?: string; btw?: string; nummer?: string; tarief?: number | null; notitie?: string; contactDagen?: number | null };
+const klantBody = { naam: tekst(200), soort: { enum: ["bedrijf", "persoon"] }, status: { enum: STATUS }, adressen: list(tekst(320), 50), telefoon: tekst(100), plaats: tekst(300), kvk: tekst(40), btw: tekst(40), nummer: tekst(60), tarief: cent, notitie: tekst(20_000), contactDagen: orNull("integer", { minimum: 1, maximum: 3650 }), bedrijf: integer(1) };
+type KlantBody = { naam?: string; soort?: string; status?: KlantRij["status"]; adressen?: string[]; telefoon?: string; plaats?: string; kvk?: string; btw?: string; nummer?: string; tarief?: number | null; notitie?: string; contactDagen?: number | null; /** De omgeving van je bedrijf, als je er meer hebt. */ bedrijf?: number };
 const naamGoed = (s: string) => { const n = s.normalize("NFC").replace(/\s+/g, " ").trim(); if (!n) throw fail(400, "Geef een naam op"); return n; };
 
 /** Een taak, notitie of afspraak aan een klant hangen; alleen wat je zelf ook kunt zien. */
@@ -222,8 +225,9 @@ export function klantRoutes(app: FastifyInstance) {
 
   app.get("/api/klanten", async (req) => {
     const me = uid(req), rijen = alleKlanten(me), laatst = laatsteContact(me, rijen), open = openMinuten(me);
-    return { items: rijen.map((k) => ({ ...klantView(k), laatst: laatst.get(k.id) ?? null, openMinuten: open.get(k.id) ?? 0 })),
-      projecten: (db.prepare("SELECT * FROM klant_projecten WHERE user_id = ? AND klaar IS NULL ORDER BY naam COLLATE NOCASE").all(me) as ProjectRij[]).map((p) => ({ id: p.id, klant: p.klant_id, naam: p.naam })) };
+    const l = meerZaken(me), mijn = new Set(rijen.map((k) => k.id));
+    return { ...(l.length ? { bedrijven: l.map(({ id, naam, kleur }) => ({ id, naam, kleur })), bedrijf: openZaak(me)?.id ?? null } : {}), items: rijen.map((k) => ({ ...klantView(k), laatst: laatst.get(k.id) ?? null, openMinuten: open.get(k.id) ?? 0 })),
+      projecten: (db.prepare("SELECT * FROM klant_projecten WHERE user_id = ? AND klaar IS NULL ORDER BY naam COLLATE NOCASE").all(me) as ProjectRij[]).filter((p) => mijn.has(p.klant_id)).map((p) => ({ id: p.id, klant: p.klant_id, naam: p.naam })) };
   });
   app.get("/api/klant-voorstellen", async (req) => ({ items: voorstellen(uid(req)) }));
   /** Welke klant hoort er bij dit mailadres? Voor de knop bij een bericht. */
@@ -237,8 +241,10 @@ export function klantRoutes(app: FastifyInstance) {
     const n = { naam: b.naam === undefined ? oud!.naam : naamGoed(b.naam), soort: b.soort ?? oud?.soort ?? "bedrijf", status: b.status ?? oud?.status ?? "actief", adressen: b.adressen ? JSON.stringify(schoneAdressen(b.adressen)) : oud?.adressen ?? "[]",
       telefoon: (b.telefoon ?? oud?.telefoon ?? "").trim(), plaats: (b.plaats ?? oud?.plaats ?? "").trim(), kvk: (b.kvk ?? oud?.kvk ?? "").trim(), btw: (b.btw ?? oud?.btw ?? "").trim(), nummer: (b.nummer ?? oud?.nummer ?? "").trim(),
       tarief: b.tarief === undefined ? oud?.tarief ?? null : b.tarief, notitie: b.notitie ?? oud?.notitie ?? "", contact: b.contactDagen === undefined ? oud?.contact_dagen ?? null : b.contactDagen };
+    // Dezelfde klant mag bij twee van je bedrijven staan, elk met een eigen dossier.
+    const l = meerZaken(me), bij = !l.length ? undefined : b.bedrijf ? l.find((z) => z.id === b.bedrijf) : oud ? zaakVan(me, "klant", oud.id) : openZaak(me) ?? l[0]; if (l.length && !bij) throw fail(400, "Dit bedrijf bestaat niet meer");
     if (b.adressen) {
-      const anderen = alleKlanten(me).filter((k) => k.id !== oud?.id), dubbel = adressenVan(n).find((a) => anderen.some((k) => adressenVan(k).includes(a)));
+      const mijn = adressenVan(n), anderen = alleKlanten(me, true).filter((k) => k.id !== oud?.id && adressenVan(k).some((a) => mijn.includes(a)) && (!bij || zaakVan(me, "klant", k.id)!.id === bij.id)), dubbel = adressenVan(n).find((a) => anderen.some((k) => adressenVan(k).includes(a)));
       if (dubbel) throw fail(409, `${dubbel} hoort al bij ${anderen.find((k) => adressenVan(k).includes(dubbel))!.naam}`);
     }
     const id = oud?.id ?? crypto.randomUUID(), nu = Date.now();
@@ -247,10 +253,11 @@ export function klantRoutes(app: FastifyInstance) {
       if ((db.prepare("SELECT COUNT(*) FROM klanten WHERE user_id = ?").pluck().get(me) as number) >= MAX_KLANTEN) throw fail(400, `Je kunt hooguit ${MAX_KLANTEN} klanten bewaren`);
       db.prepare("INSERT INTO klanten (id,user_id,naam,soort,status,adressen,telefoon,plaats,kvk,btw,nummer,tarief,notitie,contact_dagen,gemaakt,gewijzigd) VALUES (@id,@me,@naam,@soort,@status,@adressen,@telefoon,@plaats,@kvk,@btw,@nummer,@tarief,@notitie,@contact,@nu,@nu)").run({ ...n, nu, id, me });
     }
+    if (bij) { if (!oud) zetZaak(me, "klant", id, bij.id); else if (zaakVan(me, "klant", id)!.id !== bij.id) verhuisKlant(me, id, bij.id); }
     return klantView(klantVan(me, id));
   };
-  app.post<{ Body: KlantBody }>("/api/klanten", { schema: { body: object(klantBody, ["naam"]) } }, async (req) => bewaar(uid(req), req.body));
-  app.patch<Id & { Body: KlantBody }>("/api/klanten/:id", { schema: { body: object(klantBody) } }, async (req) => bewaar(uid(req), req.body, van(req)));
+  app.post<{ Body: KlantBody }>("/api/klanten", { schema: { body: object(klantBody, ["naam"]) } }, async (req) => db.transaction(() => bewaar(uid(req), req.body))());
+  app.patch<Id & { Body: KlantBody }>("/api/klanten/:id", { schema: { body: object(klantBody) } }, async (req) => db.transaction(() => bewaar(uid(req), req.body, van(req)))());
   /** Uren en ritten horen bij je administratie: zolang die er zijn, gaat een klant naar het archief en niet weg. */
   app.delete<Id>("/api/klanten/:id", async (req) => {
     const k = van(req);
