@@ -11,7 +11,10 @@ import { listChain } from "../cluster/backup.js";
  * uitgezet, dan gaat het niet door. Elke stap kan opnieuw; "naar X" terwijl je cloud al bij X draait, doet niets.
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
-import { verseBackup } from "./versebackup.js";
+import { overleg, verseBackup } from "./versebackup.js";
+import { hoofdBijwerken } from "./hoofdbijwerken.js";
+import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
+import { resolveImage } from "../cluster/updates.js";
 import { standVoorEigenaar } from "./standeigenaar.js";
 import crypto from "node:crypto";
 import { resolve4 } from "node:dns/promises";
@@ -38,7 +41,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -50,7 +53,7 @@ const heeftReserve = async (o: Opties) => {
 /** `null`: je cloud draait niet bij Scaleway en je wisselt niet, dus mijncloud.ts gaat gewoon verder. */
 export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> {
   const naar: Plek | null = actie === "naar-scaleway" ? "scaleway" : actie === "naar-upcloud" ? "upcloud" : null;
-  const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar;
+  const sleutel = o.backup!, wacht = o.wachtMs ?? 5000, vraag = metGeduld(o.vraag ?? vraagServer, wacht), webserver = o.webserver ?? webserverKlaar, met = o.overleg ?? overleg;
   const stap = (s: string) => o.log(`✓ ${s}`);
   /** Rechtstreeks en niet via `list`: die slaat een zone met een fout over, en hier moet een fout een fout zijn. */
   const bijScaleway = async (alleenAan = false) => ((await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [])
@@ -111,10 +114,16 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       else o.log("✗ Je server antwoordt niet. Kies 'naar-scaleway' om hem te vervangen, of 'naar-upcloud'.");
       const reserveIp = actief.find((n) => n !== hoofd && n.kind === "data")?.ipv4;
       if (reserveIp) o.log(await leeft(reserveIp) ? "✓ De reserve antwoordt ook zelf, met een geldig certificaat" : "○ De reserve heeft nog geen eigen certificaat. Dat komt vanzelf; tot die tijd is hij nog niet rechtstreeks te bereiken.");
-      const gezondheid: string[] | undefined = ok && o.metGezondheid ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey) : undefined;
+      const gezondheid: string[] | undefined = ok && o.metGezondheid ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey, Date.now(), async () => (await met.stand(c)).live) : undefined;
       if (gezondheid && reserveIp) {
         const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
-        gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}`);
+        gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
+        const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");
+        if (scwReserve && !(await leeft(reserveIp))) gezondheid.unshift(...await Promise.all([
+          poorten(reserveIp, [22, 25, 80, 443, 993, c.clusterPort, 9]).then((p) => `reserve poorten: ${p}`),
+          verslagWeg(c.stores.map((st) => makeStore(st))).then((v) => `reserve verslagweg: ${v}`),
+          kant.scaleway.servers().then((l) => Promise.all(l.map((s) => kant.scaleway.beheer.kijk(s)))).then((l) => `reserve bij Scaleway: ${JSON.stringify(l)}`),
+        ].map((p) => p.catch((e: Error) => `reserve: ${e.message}`))));
         // Hoeveel een server moet ophalen als hij zijn database uit de opslag terughaalt, en hoe lang alleen al de lijst duurt.
         for (const st of c.stores) {
           const t0 = Date.now(), k = await listChain(makeStore(st)).catch(() => null), nieuwste = k?.snapshots[0];
@@ -123,7 +132,11 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
     }
-    if (actie === "reserve-herstarten") {
+    if (actie === "hoofd-bijwerken") {
+      await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });
+      return { domein, draait: await leeft(oudIp), ip: oudIp! };
+    }
+    if (actie === "reserve-herstarten" || actie === "reserve-herstellen") {
       // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.
       const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
       if (!reserve?.ipv4 || reserve.provider !== "scaleway") throw new Error("Er is geen reserve bij Scaleway; er is niets veranderd");
@@ -132,9 +145,23 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       const alle = (await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [];
       const juist = alle.filter((s: { public_ips?: { address?: string }[] }) => s.public_ips?.some((p) => p.address === reserve.ipv4)) as { id: string }[];
       if (juist.length !== 1) throw new Error("De server van de reserve is bij Scaleway niet te vinden; er is niets veranderd");
-      const vers = await verseBackup({ vraag, ip: oudIp!, host, wachtwoord: o.wachtwoord, stores: c.stores.map((st) => makeStore(st)), wachtMs: wacht, maxWachtMs: Math.min(o.maxWachtMs ?? Infinity, 6 * 60_000) });
+      const server = `${ZONE}/${juist[0].id}`, beheer = kant.scaleway.beheer;
+      if (actie === "reserve-herstellen") {
+        const zoek = o.nieuwste ?? resolveImage, laatste = (ref: string) => ref.replace(/@sha256:[0-9a-f]{64}$/, "").replace(/:[^/:]+$/, "") + ":latest", ref = c.image.ref, caddyRef = (c.image as { caddyRef?: string }).caddyRef;
+        if (!ref) throw new Error("Het is niet bekend welke software je cloud gebruikt; er is niets veranderd");
+        const app = await zoek(laatste(ref)), caddy = caddyRef ? await zoek(laatste(caddyRef)) : null;
+        o.log(`  De server in ${stad(reserve.region)} herstelt zichzelf met versie ${app.version}`);
+        const r = await herstelServer({
+          app: app.pinned, caddy: caddy?.pinned ?? null, versie: app.version ?? "nieuwste", stores: c.stores.map((st) => makeStore(st)), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 28 * 60_000,
+          door: { ip: oudIp!, host },
+          zet: (u) => beheer.setUserData(server, u), herstart: () => beheer.restart(server), wis: () => beheer.clearUserData(server), leeft: () => leeft(reserve.ipv4),
+        });
+        if (r.ok) stap("De reserve antwoordt weer"); else o.log("○ De reserve antwoordt nog niet. Je hoofdcloud werkt door; het verslag van de server zegt waarom.");
+        return { domein, draait: true, ip: oudIp!, ...(o.metGezondheid ? { gezondheid: r.verslag } : {}) };
+      }
+      const vers = await verseBackup({ c, met, stores: c.stores.map((st) => makeStore(st)), wachtMs: wacht, maxWachtMs: Math.min(o.maxWachtMs ?? Infinity, 6 * 60_000) });
       if (vers) stap("Je hoofdcloud maakte eerst een verse volledige back-up"); else o.log("○ Een verse volledige back-up lukte nu niet; de reserve haalt straks de losse delen op");
-      await kant.scaleway.beheer.restart(`${ZONE}/${juist[0].id}`);
+      await beheer.restart(server);
       stap(`De server in ${stad(reserve.region)} start opnieuw, met dezelfde schijf`);
       for (const eind = Date.now() + (o.maxWachtMs ?? 10 * 60_000); !(await leeft(reserve.ipv4)); await sleep(wacht)) {
         if (Date.now() > eind) { o.log("○ De server is herstart, maar antwoordt nog niet. Je hoofdcloud werkt door; kies over een kwartier 'status'."); return { domein, draait: true, ip: oudIp! }; }

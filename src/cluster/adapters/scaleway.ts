@@ -101,6 +101,20 @@ export class ScalewayProvider implements Provider {
     const [zone, id] = serverId.split("/");
     return (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server.commercial_type as string;
   }
+  async setUserData(serverId: string, userData: string) {
+    const [zone, id] = serverId.split("/");
+    await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: userData });
+  }
+  /** Hoe Scaleway de server zelf ziet: aan of uit, welke schijven, en of er nog een opdracht klaarstaat. */
+  async kijk(serverId: string) {
+    const [zone, id] = serverId.split("/"), s = (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server ?? {};
+    const u = (await api(`${this.base(zone)}/servers/${id}/user_data`, { headers: this.h(), okStatus: [403, 404] })).json;
+    const schijven = await Promise.all(Object.values((s.volumes ?? {}) as Record<string, { id: string; size?: number }>).map(async (v) => {
+      const b = (await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${v.id}`, { headers: this.h(), okStatus: [403, 404] })).json;
+      return Math.round((b?.size ?? v.size ?? 0) / 1e9);
+    }));
+    return { state: String(s.state ?? "?"), detail: String(s.state_detail ?? ""), boot: String(s.boot_type ?? ""), size: String(s.commercial_type ?? ""), schijven, opdrachten: (u?.user_data ?? []) as string[] };
+  }
   async clearUserData(serverId: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "DELETE", headers: this.h(), okStatus: [404] });

@@ -50,7 +50,6 @@
   "Deze proef heeft een hoofdcloud in Amsterdam en een reserve nodig; er is niets veranderd": "This test needs a main cloud in Amsterdam and a reserve; nothing has changed",
   "Zet eerst DNS_DESEC en DNS_OVH bij de geheimen in GitHub": "First add DNS_DESEC and DNS_OVH to the secrets in GitHub",
   "antwoordt niet": "doesn't answer",
-  "reserve: /healthz geeft {0}, webserver {1}": "standby: /healthz gives {0}, web server {1}",
   "Er is geen reserve bij Scaleway; er is niets veranderd": "There is no standby at Scaleway; nothing has changed",
   "Je hoofdcloud antwoordt nu niet; er is niets veranderd. Kies 'status'.": "Your main cloud isn't answering now; nothing has changed. Choose 'status'.",
   "De reserve antwoordt gewoon; herstarten is niet nodig": "The standby is answering; no restart needed",
@@ -59,5 +58,11 @@
   "De reserve antwoordt weer": "The standby is answering again",
   "opslag {0}: {1} volledige back-ups (laatste {2}, stand {3}), {4} delen, {5} daarna (tot {6}); lijst duurde {7} ms": "storage {0}: {1} full backups (latest {2}, position {3}), {4} parts, {5} after that (up to {6}); listing took {7} ms",
   "opslag {0}: niet te lezen": "storage {0}: cannot be read",
-  "Je hoofdcloud maakte eerst een verse volledige back-up": "Your main cloud first made a fresh full backup"
+  "Je hoofdcloud maakte eerst een verse volledige back-up": "Your main cloud first made a fresh full backup",
+  "reserve: /healthz geeft {0}, webserver {1}, clusterpoort {2}": "standby: /healthz gives {0}, web server {1}, cluster port {2}",
+  "Het is niet bekend welke software je cloud gebruikt; er is niets veranderd": "It is not known which software your cloud uses; nothing was changed",
+  "reserve poorten: {0}": "reserve ports: {0}",
+  "reserve verslagweg: {0}": "reserve report path: {0}",
+  "reserve bij Scaleway: {0}": "reserve at Scaleway: {0}",
+  "reserve: {0}": "reserve: {0}"
 }

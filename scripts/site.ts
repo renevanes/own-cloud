@@ -5,6 +5,7 @@
  * De teksten staan in site/*.html, de vertalingen in taal/<taal>/site/. Prijzen en het oordeel over aanbieders komen uit de code
  * zelf, zodat de site niets anders zegt dan de app. Uitleg: site/LEESMIJ.md.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,15 +14,30 @@ import { BASIS, boek, streek, TALEN, vertaalBestand, vertaling } from "../src/ta
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
-export const PAGINAS = ["index.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html"];
-/** Aanbieders van servers, met of we er in het echt een cloud op draaiden. Bijwerken als er een bij komt (ook in site/stand.html). */
-const SERVERS: [string, boolean][] = [["scaleway", true], ["hetzner", true], ["upcloud", true], ["ovh", false], ["exoscale", false], ["aws", false], ["azure", false], ["google", false]];
+export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html"];
+/** Aanbieders van servers, in de volgorde van de tabel. Bijwerken als er een bij komt. */
+const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "exoscale", "aws", "azure", "google"];
 
 const lees = (f: string) => fs.readFileSync(path.join(TOP, f), "utf8");
 const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const SERVER = `<svg viewBox="-46 -54 92 110" aria-hidden="true"><rect x="-42" y="-50" width="84" height="102" rx="10" fill="#f4fbf8"/>${[0, 1, 2].map((i) => `<rect x="-32" y="${-38 + i * 28}" width="64" height="20" rx="4" fill="#0f5a44"/><rect x="-27" y="${-31 + i * 28}" width="28" height="6" rx="3" fill="#7fd6b5"/><circle cx="22" cy="${-28 + i * 28}" r="3.500" fill="#ffd45e"/>`).join("")}</svg>`;
 const KLUIS = '<svg viewBox="-50 -50 100 104" aria-hidden="true"><path d="M-36 40h14v10h-14zM22 40h14v10H22z" fill="#5f9c86"/><rect x="-46" y="-42" width="92" height="84" rx="11" fill="#8fc9b3"/><rect x="-37" y="-33" width="74" height="66" rx="6" fill="#0f5a44"/><circle r="17" fill="none" stroke="#f4fbf8" stroke-width="6"/><path d="M0-24v48M-24 0h48" stroke="#f4fbf8" stroke-width="5"/></svg>';
 const OOG = '<svg viewBox="-46 -40 92 80" aria-hidden="true"><rect x="-40" y="-33" width="80" height="66" rx="13" fill="#f4fbf8"/><path d="M-26 0Q0-26 26 0 0 26-26 0Z" fill="#0f5a44"/><circle r="8" fill="#ffd45e"/></svg>';
+
+/** Wat er op de site te zien is. Elke wijziging hieraan is een nieuwe versie van de site. */
+const INHOUD = ["site", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js"];
+/**
+ * Versie en datum van de site komen uit de geschiedenis: het aantal wijzigingen en de dag van de laatste. Niemand houdt dus iets bij, en
+ * twee mensen botsen er niet op. Daarvoor is de hele geschiedenis nodig (fetch-depth: 0 in pages.yml).
+ */
+export function versie() {
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: TOP, encoding: "utf8" }).trim();
+  // Een controle op GitHub haalt alleen de laatste stand op. Daar klopt het nummer niet, en dat is niet erg: die site komt nergens te staan.
+  if (git("rev-parse", "--is-shallow-repository") === "true") return { nummer: "0", datum: new Date() };
+  // Versie 1 is de dag dat de site er kwam; oudere wijzigingen aan de prijzen tellen niet mee.
+  const eerste = git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "-s", "--format=%H", "HEAD", "--", "site/index.html").split("\n").pop();
+  return { nummer: String(1 + Number(git("rev-list", "--count", "--first-parent", `${eerste}..HEAD`, "--", ...INHOUD))), datum: new Date(git("log", "-1", "--first-parent", "--format=%cI", "HEAD", "--", ...INHOUD)) };
+}
 
 /** Losse zinnen die dit bestand zelf maakt; ze staan in site/zinnen.js, zodat ze net zo vertaald worden als de rest. */
 type Zinnen = Record<string, string>;
@@ -38,11 +54,11 @@ function film(naam: "kort" | "lang", taal: string, wortel: string, z: Zinnen) {
 async function aanbieders(taal: string, z: Zinnen) {
   const { AANBIEDERS, KLASSEN, klasse } = (await import(pathToFileURL(path.join(TOP, "web/shared/soevereiniteit.js")).href)) as any;
   const zoek = taal === BASIS ? () => undefined : vertaling(taal, "web/shared/soevereiniteit.js"), t = (s: string) => esc(zoek(s, true) ?? s), land = new Intl.DisplayNames(streek(taal), { type: "region" });
-  const rij = ([id, echt]: [string, boolean]) => {
+  const rij = (id: string) => {
     const a = AANBIEDERS[id], k = KLASSEN[klasse(a)];
-    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)} (${land.of(a.eigenaar.land)})</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td><td data-kop="${z.echt}">${echt ? z.ja : z.nee}</td></tr>`;
+    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)} (${land.of(a.eigenaar.land)})</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td></tr>`;
   };
-  return `<table><thead><tr><th scope="col">${z.aanbieder}</th><th scope="col">${z.eigenaar}</th><th scope="col">${z.oordeel}</th><th scope="col">${z.echt}</th></tr></thead><tbody>${SERVERS.map(rij).join("")}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">${z.aanbieder}</th><th scope="col">${z.eigenaar}</th><th scope="col">${z.oordeel}</th></tr></thead><tbody>${SERVERS.map(rij).join("")}</tbody></table>`;
 }
 
 const geld = (v: string, taal: string) => Number(v).toLocaleString(streek(taal), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -76,6 +92,7 @@ export async function bouw(doel: string) {
   fs.writeFileSync(path.join(doel, "stijl.css"), lees("web/shared/tokens.css").replace(/\/fonts\/[\w-]+\.woff2/, "geist.woff2") + lees("site/stijl.css"));
   const merk = /MERK = '(.+?)';/.exec(lees("web/shared/iconen.js"))![1];
   const { NAGEKEKEN } = (await import(pathToFileURL(path.join(TOP, "web/shared/soevereiniteit.js")).href)) as any;
+  const v = versie();
   const plek = (taal: string) => (taal === BASIS ? "" : `${taal}/`);
   const url = (taal: string, pagina: string) => ADRES + plek(taal) + (pagina === "index.html" ? "" : pagina);
   for (const taal of TALEN) {
@@ -88,7 +105,7 @@ export async function bouw(doel: string) {
       // De inleiding is ook de omschrijving voor zoekmachines, dus daar staat geen opmaak in.
       const omschrijving = /<p class="inleiding">([^<]*)<\/p>/.exec(bron)![1].replaceAll('"', "&quot;");
       const waarden: Record<string, string> = {
-        inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, merk, repo: REPO, basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
+        inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
         taalkeuze: TALEN.filter((t) => t !== taal).map((t) => `<a class="taal" lang="${t}" hreflang="${t}" href="${wortel}${plek(t)}${pagina}">${t === BASIS ? "Nederlands" : boek(t).naam}</a>`).join(" "),
         server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), aanbieders: tabel, bundels: bundels(taal, z), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
@@ -111,5 +128,5 @@ const labels = (html: string) => html.replace(/<table[^>]*>.*?<\/table>/gs, (tab
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const doel = path.resolve(process.argv[2] ?? path.join(TOP, "build/site"));
-  await bouw(doel); console.log(`De site staat in ${doel}`);
+  await bouw(doel); console.log(`De site staat in ${doel}, versie ${versie().nummer}`);
 }

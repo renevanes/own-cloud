@@ -37,6 +37,7 @@ export function fakeScaleway() {
         const s = st.servers.find((x) => x.id === sm[1]);
         if (!s) return uit(404, {});
         if (sm[2] === "/user_data/cloud-init") { s.user_data = req.method === "DELETE" ? null : raw; res.writeHead(204); return res.end(); }
+        if (sm[2] === "/user_data") return uit(200, { user_data: s.user_data ? ["cloud-init"] : [] });
         if (!sm[2] && req.method === "GET") return uit(200, { server: s });
         if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped") return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
         if (!sm[2] || b.action === "terminate") {
