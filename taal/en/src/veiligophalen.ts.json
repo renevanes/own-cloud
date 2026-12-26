@@ -6,5 +6,6 @@
  "Dit is te groot om op te halen": "This is too large to fetch",
  "Dit adres bestaat niet": "This address doesn't exist",
  "Dit adres antwoordt niet op tijd": "This address doesn't respond in time",
- "Dit adres is nu niet te bereiken": "This address can't be reached right now"
+ "Dit adres is nu niet te bereiken": "This address can't be reached right now",
+ "Te laat": "Overdue"
 }

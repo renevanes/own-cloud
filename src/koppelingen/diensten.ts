@@ -3,3 +3,4 @@ import "./videobellen.js";
 import "./betalen.js";
 import "../boekhouden/moneybird.js";
 import "../boekhouden/exact.js";
+import "../gdrive/google.js";

@@ -75,6 +75,16 @@ app.post<{ Body: { id: number } }>("/__test/uitstel-voorbij", async (req) => { s
 const { fakeOidc } = await import("../helpers/fake-oidc.js"), idp = await fakeOidc();
 (await import("../../src/veiligophalen.js")).lokaalVoorTests(true);
 app.post<{ Body: Record<string, unknown> }>("/__test/bedrijf", async (req) => { idp.claims = req.body; return { url: idp.url }; });
+// Een nagebootste Google Drive, en toestemming geven zoals iemand dat bij Google doet.
+const { nepDrive } = await import("../helpers/google-drive.js"), { GOOGLE } = await import("../../src/gdrive/google.js"), drive = await nepDrive();
+Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, basis: drive.basis });
+app.post("/__test/drive", async () => {
+  drive.staat.bestanden.clear(); drive.map("huis", "Huis"); drive.map("tuin", "Tuin", "huis"); drive.map("foto", "Foto's");
+  drive.zet("brief", { name: "Brief.txt", data: "beste" }); drive.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); drive.zet("plant", { name: "Planten.txt", data: "roos", in: "tuin" }); drive.zet("kat", { name: "kat.jpg", mimeType: "image/jpeg", data: "miauw", in: "foto" });
+  drive.zet("form", { name: "Vragen", mimeType: "application/vnd.google-apps.form" }); return { geheim: drive.staat.geheim };
+});
+app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
+app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

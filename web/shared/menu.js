@@ -52,7 +52,7 @@ export const MENU = {
     { sec: "overstap", naam: "Overstappen", sub: "Alles van Google of een ander hierheen", icoon: "verhuis" },
   ] },
   verbinden: { naam: "Koppelen en uitbreiden", onder: "voorkeuren", regels: [
-    { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
+    { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen, videobellen en Google Drive", icoon: "stekker" },
     { sec: "apps", naam: "Apps van anderen", sub: "Kleine apps die anderen maakten", icoon: "pakket" },
     { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
     { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "wissel" },
@@ -67,6 +67,7 @@ export const MENU = {
   overstap: { naam: "Overstappen", onder: "voorkeuren", regels: [
     { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
     { sec: "importeren", naam: "Overstappen van Google", sub: "Mail, agenda, contacten en foto's ophalen", icoon: "ophalen" },
+    { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf hierheen", icoon: "herhaal" },
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, oude mail erbij of overstappen", icoon: "verhuis" },
     { sec: "gmail", naam: "Gmail koppelen", icoon: "wissel", als: ["eigenaar"] },
     { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "mail", als: ["eigenaar"] },
