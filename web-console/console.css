@@ -408,3 +408,9 @@ details.uitleg > summary { color: var(--accent); font-size: 14px; cursor: pointe
   .keyremind .muted, .keyremind br { display: none; }
   .keyremind .btn { white-space: nowrap; padding: 8px 12px; }
 }
+/* De bovenbalk past ook met langere woorden op een smalle telefoon: de link naar de dienst wordt korter met puntjes en staat alleen op het beginscherm, het slot is een icoon. */
+@media (max-width: 480px) { .bar { gap: 4px; } .bar > * { flex-shrink: 0; } #backBtn:not([hidden]) ~ #dienstLink { display: none; } .bar #dienstLink { flex-shrink: 1; min-width: 0; } .bar #lockBtn { font-size: 0; gap: 0; min-width: 40px; min-height: 40px; } }
+/* De knop achter een regel mag smaller worden, zodat hij op het scherm blijft. */
+.items li { overflow-wrap: anywhere; }
+.items .end { min-width: 0; }
+.items .end .btn { max-width: 40vw; overflow-wrap: anywhere; }

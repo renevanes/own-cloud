@@ -1,0 +1,2 @@
+Zonder verbinding kun je nu ook één keer uit een herhaalde afspraak wijzigen, of alles vanaf een keer.
+Uren schrijven en de stopwatch werken ook zonder verbinding. Ze komen vanzelf in je cloud zodra je verbinding hebt.

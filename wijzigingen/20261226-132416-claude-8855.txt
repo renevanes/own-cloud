@@ -1,3 +1,0 @@
-Ligt een van je servers stil, dan wacht je cloud nog maar een half uur met bijwerken. Daarna krijgen de andere servers de nieuwste versie, na een volledige back-up.
-Een server die steeds opnieuw vastloopt, haalt zelf de nieuwste versie op.
-Kopieën van je gegevens die dubbel op een server staan, worden na een herstel opgeruimd. Zo loopt de schijf niet vol.

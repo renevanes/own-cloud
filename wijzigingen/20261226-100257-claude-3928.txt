@@ -1,3 +1,0 @@
-Houd werk en privé uit elkaar met omgevingen: maak bijvoorbeeld Privé en je bedrijf, en kies welke mail, agenda's en taken waar horen.
-Bovenin zie je welke omgeving open staat. Met één tik zie je alleen je werk, alleen privé of alles. Je vindt het bij Instellingen, Omgevingen.
-Per omgeving kun je instellen dat meldingen alleen op vaste tijden komen.

@@ -28,6 +28,9 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   en je hoofdcloud werkt door. Die maakt eerst een verse volledige back-up, zodat de reserve snel weer bij is.
 - **reserve-herstellen**: als herstarten niet helpt. De server van je reserve zet dan zelf de nieuwste versie erop, krijgt wat extra
   wisselgeheugen en begint opnieuw. Zolang stuurt hij bezoekers door naar je hoofdcloud. Er wordt niets van je gewist. Met een leessleutel lees je wat er misging.
+- **reserve-vervangen**: als ook herstellen niet helpt. Je reserve bij Scaleway krijgt een nieuwe server met een schijf van 50 GB. Er komt eerst een
+  verse volledige back-up en een kopie van de oude schijf (die blijft bij Scaleway staan en kost geld tot je hem weghaalt). De oude server gaat
+  pas weg als de nieuwe klaar is. De nieuwe heeft een ander IP-adres; pas daarna de DNS-regel aan.
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit

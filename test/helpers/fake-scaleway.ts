@@ -5,7 +5,7 @@ export const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-222
 /** Alleen wat Mijn cloud gebruikt van de API van Scaleway: sleutels, projecten en servers met hun IP-adres en schijf. */
 export function fakeScaleway() {
   let n = 0;
-  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
+  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => { raw += d; });
@@ -50,6 +50,9 @@ export function fakeScaleway() {
       }
       const im = /\/ips\/([^/]+)$/.exec(p);
       if (im) { st.ips = st.ips.filter((i) => i.id !== im[1]); res.writeHead(204); return res.end(); }
+      if (p === "/block/v1/zones/nl-ams-1/snapshots") { const k = { id: `kopie-${++n}`, status: "creating", ...b }; st.kopieen.push(k); return uit(200, k); }
+      const km = /^\/block\/v1\/zones\/nl-ams-1\/snapshots\/([^/]+)$/.exec(p);
+      if (km) { const k = st.kopieen.find((x) => x.id === km[1]); const nu = { ...k }; k.status = "available"; return uit(200, nu); }
       const vm = /^\/block\/v1\/zones\/nl-ams-1\/volumes\/([^/]+)$/.exec(p);
       if (vm) { st.schijven = st.schijven.filter((x) => x !== vm[1]); res.writeHead(204); return res.end(); }
       if (st.weiger) return uit(403, { message: "insufficient permissions" });

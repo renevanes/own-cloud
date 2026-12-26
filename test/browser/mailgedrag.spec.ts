@@ -71,3 +71,22 @@ test("terug naar standaard, met een weg terug", async ({ page }) => {
   await expect(veld(page, "ongedaan")).toHaveValue("30"); await page.locator("[data-sec=mailgedrag] [data-standaard]").click(); await expect(veld(page, "ongedaan")).toHaveValue("10");
   await page.locator("#melding button").click(); await expect(veld(page, "ongedaan")).toHaveValue("30");
 });
+
+for (const [keuze, gelezen] of [["zelf", 0], ["meteen", 1]] as const) test(`zonder verbinding: een geopende mail is daarna ${gelezen ? "gelezen" : "nog ongelezen"} (${keuze})`, async ({ page }) => {
+  const storing = (soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
+  await page.context().addCookies([{ name: "taal", value: "nl", url: "http://127.0.0.1:4137" }]);
+  await page.addInitScript(() => { (window as unknown as Record<string, unknown>).EigenPhone = { info: () => "null" }; }); // de app zet je mail vast klaar
+  await page.goto("/#instellingen/mailgedrag"); await page.reload(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
+  await expect.poll(() => page.evaluate(async (k) => {
+    let ik = false, tekst = 0;
+    for (const n of await caches.keys()) if (n.startsWith("eigen-private-")) { const c = await caches.open(n); ik ||= (await (await c.match("/api/me"))?.json())?.user.mailgedrag?.gelezen === k; tekst += (await c.keys()).filter((r) => /\/api\/mail\/messages\/\d+$/.test(r.url)).length; }
+    return ik && tekst > 1;
+  }, keuze), { timeout: 30_000 }).toBe(true);
+  await storing("fout");
+  try {
+    await page.goto("/#mail"); await rij(page, "Etentje").click(); await expect(page.locator("#reader h2")).toHaveText("Etentje");
+    await expect(page.locator(`#reader [data-act=${gelezen ? "unread" : "read"}]`)).toBeVisible();
+  } finally { await storing(""); }
+  await page.setViewportSize({ width: 1200, height: 900 }); await page.goto("/#instellingen/offline"); await page.reload(); await page.locator("#syncOffline").click(); await expect(page.locator("#offlineWacht")).toContainText("Alles is bijgewerkt", { timeout: 20_000 });
+  const lijst = await (await page.request.get("/api/mail/messages?folder=inbox", { headers: kop })).json(); expect(lijst.find((m: { subject: string }) => m.subject === "Etentje").is_read).toBe(gelezen);
+});

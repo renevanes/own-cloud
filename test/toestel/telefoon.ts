@@ -158,7 +158,8 @@ await step("Agenda: maken, wijzigen en verwijderen op de telefoon", async () => 
   await reopen();
   const e = await until("afspraak in de cloud", async () => (await events()).find((x) => x.title === "Op de telefoon"));
   need(e.start === start && e.end === start + 54e5, `tijden kloppen niet: ${JSON.stringify(e)}`);
-  need(e.reminder_min === 40, `herinnering kwam niet mee: ${e.reminder_min}`);
+  // De afspraak en de herinnering zijn hier twee opdrachten: ging de app er net tussendoor bijwerken, dan komt de herinnering een ronde later.
+  await until("herinnering in de cloud", async () => (await events()).some((x) => x.title === "Op de telefoon" && x.reminder_min === 40));
   const back = await until("bevestigd terug op de telefoon", () => { const r = eventRow("Op de telefoon"); return r && !/dirty=1/.test(r) ? r : null; });
   sh(`content update --uri content://com.android.calendar/events/${/_id=(\d+)/.exec(back)![1]} --bind title:s:Aangepast`);
   await reopen();

@@ -115,6 +115,22 @@ export class ScalewayProvider implements Provider {
     }));
     return { state: String(s.state ?? "?"), detail: String(s.state_detail ?? ""), boot: String(s.boot_type ?? ""), size: String(s.commercial_type ?? ""), schijven, opdrachten: (u?.user_data ?? []) as string[] };
   }
+  /** Een kopie van elke schijf van deze server, bij Scaleway zelf. Die blijft staan als de server en de schijf weg zijn. Geeft het aantal. */
+  async bewaarSchijven(serverId: string, naam: string, wachtMs = 5000) {
+    const [zone, id] = serverId.split("/"), blok = `${scwApi()}/block/v1/zones/${zone}/snapshots`;
+    const volumes = Object.values(((await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server?.volumes ?? {}) as Record<string, { id: string; volume_type: string }>);
+    if (volumes.some((v) => v.volume_type !== "sbs_volume")) throw new Error("Van deze schijf kan geen kopie worden gemaakt; er is niets veranderd");
+    for (const v of volumes) {
+      const k = (await api(blok, { method: "POST", headers: this.h(), body: JSON.stringify({ volume_id: v.id, name: naam, project_id: this.cfg.projectId, tags: ["eigen-cloud-oude-schijf"] }) })).json.id as string;
+      for (let i = 0; ; i++) {
+        const { status } = (await api(`${blok}/${k}`, { headers: this.h() })).json;
+        if (status === "available") break;
+        if (status === "error" || i >= 360) throw new Error("De kopie van de oude schijf lukte niet; de oude server blijft staan");
+        await new Promise((res) => setTimeout(res, wachtMs));
+      }
+    }
+    return volumes.length;
+  }
   async clearUserData(serverId: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "DELETE", headers: this.h(), okStatus: [404] });
