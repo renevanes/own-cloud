@@ -26,7 +26,7 @@ test("kiezen, vragen, ja zeggen, helpen en stoppen", async ({ page, context }) =
   await root.locator('a[href="#instellingen/logboek"]').click(); await expect(page.locator('.settings-sec[data-sec="logboek"]')).toContainText("Owner liet Sanne <b> bij het beheer");
   await page.goto("/#instellingen/gebruikers"); await expect(page.locator('.settings-sec[data-sec="gebruikers"]')).toBeHidden();
   // Een controle die pas klaar is als je al gestopt bent, zet het oude scherm niet terug.
-  let los = () => {}, keer = 0, laat = false; const wacht = new Promise<void>((r) => (los = r)); await page.route("**/api/noodhulp/beheer", async (r) => { const antwoord = await r.fetch(); const eerste = !keer++; if (eerste) await wacht; await r.fulfill({ response: antwoord }); laat ||= eerste; });
+  let los = () => {}, keer = 0, laat = false; const wacht = new Promise<void>((r) => (los = r)); await page.route("**/api/noodhulp/beheer", async (r) => { const eerste = !keer++, antwoord = await r.fetch(); if (eerste) await wacht; await r.fulfill({ response: antwoord }); laat ||= eerste; });
   const eerste = page.waitForRequest("**/api/noodhulp/beheer"); await page.goto("/#instellingen/noodhulp"); await eerste; await page.goto("/#instellingen/mensen"); await page.goto("/#instellingen/noodhulp");
   await root.getByRole("button", { name: "Ik ben klaar met helpen" }).click(); await expect(root).toContainText("Vraag om het beheer");
   los(); await expect.poll(() => laat).toBe(true); await page.evaluate(() => new Promise((r) => setTimeout(r, 100))); await expect(root).toContainText("Vraag om het beheer");
