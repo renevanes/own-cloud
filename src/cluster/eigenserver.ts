@@ -121,7 +121,7 @@ async function bereikbaar(n: NodeRow) {
 // ───────── Het script ─────────
 
 /** Tekst veilig tussen enkele aanhalingstekens in bash. */
-const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+export const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** Een script dat alleen zegt wat er mis is. Zonder dit doet `curl | bash` bij een fout niets, zonder uitleg. */
 export const nee = (tekst: string) => `echo ${q(tekst)}\nexit 1\n`;

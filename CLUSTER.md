@@ -158,17 +158,17 @@ import en een hoofdserver die een halve minuut wegblijft en daarna alles terugha
 
 ## Eigen servers
 
-Elke rol kan op je eigen apparatuur draaien. In de app: Meer, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
+Elke rol kan op je eigen apparatuur draaien, ook de back-up. In de app: Meer, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
 wachtwoord, en plak de opdracht op de machine (`src/cluster/eigenserver.ts`).
 
-| | Hoofdcloud of reserve | Scheidsrechter |
-|---|---|---|
-| Processor, minstens / beter | 1 kern / 2 kernen | 1 kern |
-| Geheugen, minstens / beter | 2 GB / 4 GB | 1 GB |
-| Vrije schijf, minstens | 25 GB, en meer naarmate je meer bewaart (1,25 keer je gegevens plus 10 GB) | 10 GB |
-| Vrije schijf, beter | 3 keer je gegevens plus 10 GB, minstens 80 GB, SSD | 20 GB |
-| Uploaden, minstens / beter | 10 / 50 Mbit/s | elke vaste lijn |
-| Poorten open (TCP) | 25, 80, 443, 465, 993, 7946 | 7946 |
+| | Hoofdcloud of reserve | Scheidsrechter | Back-up |
+|---|---|---|---|
+| Processor, minstens / beter | 1 kern / 2 kernen | 1 kern | 1 kern |
+| Geheugen, minstens / beter | 2 GB / 4 GB | 1 GB | 1 GB |
+| Vrije schijf, minstens | 25 GB, en meer naarmate je meer bewaart (1,25 keer je gegevens plus 10 GB) | 10 GB | 1,5 keer je back-up plus 10 GB |
+| Vrije schijf, beter | 3 keer je gegevens plus 10 GB, minstens 80 GB, SSD | 20 GB | 3 keer je back-up plus 10 GB, minstens 50 GB |
+| Uploaden, minstens / beter | 10 / 50 Mbit/s | elke vaste lijn | 10 / 50 Mbit/s |
+| Poorten open (TCP) | 25, 80, 443, 465, 993, 7946 | 7946 | 7947 |
 
 Altijd nodig: een 64-bits processor van Intel of AMD (nog geen ARM: het image en de AI-motor zijn alleen voor x86-64 gebouwd), Ubuntu 22.04+ of Debian 12+,
 altijd aan, en een vast IPv4-adres dat van buiten te bereiken is. Achter één adres past één server met gegevens. De assistent met het model
@@ -179,6 +179,14 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
 - **De code** in de opdracht laat één server toe, geldt twee uur en staat alleen als hash in de database. De configuratie gaat ermee versleuteld over de lijn.
 - **De machine** houdt zijn eigen SSH-, Docker- en firewallinstellingen; staat `ufw` aan, dan komen alleen de poorten erbij. Weghalen: `sudo /opt/eigen/weg.sh ja`.
 - **Valt hij uit**, dan komt er niet vanzelf een betaalde server voor in de plaats, en opnieuw starten kan alleen jij. Je krijgt bericht.
+- **Een back-up op een eigen machine of NAS** (`src/opslag`, `src/cluster/eigenopslag.ts`) heeft alleen Docker nodig, dus ook een NAS met een Intel- of
+  AMD-processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
+  Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud 30 dagen in `.oud`
+  staan, en oude volledige back-ups ruimt de machine zelf op. De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
+  wel de namen en groottes van de bestanden. Een programma (image) halen we er daarom nooit vandaan.
+  Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
+  Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
+- **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
 - **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
 
 ## Bijwerken naar een nieuwe versie

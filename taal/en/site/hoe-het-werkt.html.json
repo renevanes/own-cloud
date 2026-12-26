@@ -67,5 +67,6 @@
  "10 Mbit/s, liever 50 Mbit/s": "10 Mbit/s, preferably 50 Mbit/s",
  "Open poorten": "Open ports",
  "25, 80, 443, 465, 993 en 7946": "25, 80, 443, 465, 993 and 7946",
- "Verder: een 64-bits processor van Intel of AMD, Ubuntu 22.04 of Debian 12 (of nieuwer), dag en nacht aan, en een vast IPv4-adres. Voor een kopie op je NAS is alleen opslag nodig.": "Also: a 64-bit Intel or AMD processor, Ubuntu 22.04 or Debian 12 (or newer), on day and night, and a fixed IPv4 address. A copy on your NAS only needs storage."
+ "10 GB plus anderhalf keer je gegevens, liever drie keer": "10 GB plus one and a half times your data, preferably three times",
+ "Verder: een 64-bits processor van Intel of AMD, Ubuntu 22.04 of Debian 12 (of nieuwer), dag en nacht aan, en een vast IPv4-adres. Voor een back-up is ook een NAS met Docker goed. Wil je geen poort openzetten, dan haalt je NAS zelf een kopie op.": "Also: a 64-bit Intel or AMD processor, Ubuntu 22.04 or Debian 12 (or newer), on day and night, and a fixed IPv4 address. For a backup, a NAS with Docker is fine too. If you don't want to open a port, your NAS fetches a copy itself."
 }

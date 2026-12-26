@@ -10,8 +10,12 @@ export type EigenRol = "hoofd" | "reserve" | "getuige";
 export const ROLLEN: EigenRol[] = ["hoofd", "reserve", "getuige"];
 export const soortVan = (rol: EigenRol): "data" | "witness" => (rol === "getuige" ? "witness" : "data");
 
+/** Alleen een back-up: geen server die meebeslist of je gegevens kan openen (src/opslag). */
+export const OPSLAG = "opslag" as const;
+export const OPSLAG_POORT = 7947;
+
 export interface Maat { cpus: number; ram: number; schijf: number }
-export interface Eis { rol: EigenRol; minstens: Maat; beter: Maat; poorten: number[] }
+export interface Eis { rol: EigenRol | typeof OPSLAG; minstens: Maat; beter: Maat; poorten: number[] }
 
 /** Vrije schijfruimte (GB) voor het systeem van je cloud zelf: de versie die draait, de vorige, en het logboek. */
 const SYSTEEM = 10;
@@ -30,5 +34,20 @@ export function eisen(gebruikt: number, clusterPort: number): Eis[] {
   ];
 }
 
+/** `inBackup`: wat een back-up van alles nu inneemt, in bytes. Er komt elke dag een volledige back-up van de database bij; vandaar de ruimte. */
+export function opslagEis(inBackup: number): Eis {
+  const gb = inBackup / 1e9, rond = (n: number) => Math.ceil(n / 5) * 5;
+  return { rol: OPSLAG, minstens: { cpus: 1, ram: 1, schijf: rond(gb * 1.5 + SYSTEEM) }, beter: { cpus: 1, ram: 1, schijf: Math.max(50, rond(gb * 3 + SYSTEEM)) }, poorten: [OPSLAG_POORT] };
+}
+
 /** Een eigen server die de eigenaar in de app een naam gaf. Een cloud die met de hand is gestart (`eigen first-node`) heeft die niet. */
 export const zelfToegevoegd = (n: { provider: string; region?: string | null }) => n.provider === "manual" && !!n.region;
+
+/**
+ * Waar een eigen machine staat, als plek om te vergelijken met een stad bij een aanbieder: wat achter hetzelfde internetadres staat, valt ook
+ * samen weg. Leeg als het geen eigen machine met een naam is.
+ */
+export function eigenPlek(n: { provider: string; region?: string | null; ipv4?: string | null }, alle: { provider: string; region?: string | null; ipv4?: string | null }[]): string {
+  if (!zelfToegevoegd(n)) return "";
+  return (n.ipv4 && alle.find((x) => zelfToegevoegd(x) && x.ipv4 === n.ipv4)?.region) || n.region!;
+}
