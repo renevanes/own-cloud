@@ -84,3 +84,13 @@
 /* Korte schermen (blokken.js) */
 #settings .block.fold { padding: 0; }
 #settings .block.fold[open] { padding-bottom: 12px; }
+/* Mailregels (gmail-regels.js) */
+.regels { list-style: none; margin: 8px 0; padding: 0; }
+.regels li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.regels .grow { flex: 1; min-width: 0; text-align: left; color: var(--text); overflow-wrap: anywhere; }
+.regels small { display: block; color: var(--muted); }
+#settings .regel-veld { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; margin: 4px 0; }
+.regel-veld input, .regel-veld select { min-width: 0; width: 100%; margin: 0; }
+#settings .fold { scroll-margin-top: 61px; }
+#awayForm .datums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#awayForm .datums input { min-width: 0; width: 100%; }

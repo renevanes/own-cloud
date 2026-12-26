@@ -45,6 +45,8 @@ public final class MailBuilder {
         public String subject = "", text = "";
         /** Message-ID of the message this replies to, and its References chain (both may be null). */
         public String inReplyTo, references;
+        /** An automatic answer: says so in its headers, so nothing answers it automatically (RFC 3834). */
+        public boolean automatic;
         public final List<Attachment> attachments = new ArrayList<>();
 
         /** All envelope recipients (to, cc and bcc). */
@@ -80,6 +82,10 @@ public final class MailBuilder {
         if (d.inReplyTo != null && !d.inReplyTo.isEmpty()) header(h, "In-Reply-To", d.inReplyTo);
         String refs = references(d.references, d.inReplyTo);
         if (refs != null) header(h, "References", refs);
+        if (d.automatic) {
+            header(h, "Auto-Submitted", "auto-replied");
+            header(h, "X-Auto-Response-Suppress", "All");
+        }
         header(h, "MIME-Version", "1.0");
         String boundary = null;
         if (!d.attachments.isEmpty()) {
