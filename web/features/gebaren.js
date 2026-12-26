@@ -6,10 +6,10 @@ import { icoon } from "/shared/iconen.js";
  */
 export function veegVlak(vlak, doe) {
   let van = null;
-  vlak.addEventListener("touchstart", (e) => { van = e.touches.length === 1 && (window.visualViewport?.scale ?? 1) < 1.05 ? e.touches[0] : null; }, { passive: true });
+  vlak.addEventListener("touchstart", (e) => { van = e.touches.length === 1 && !vlak.dataset.vergroot && (window.visualViewport?.scale ?? 1) < 1.05 ? e.touches[0] : null; }, { passive: true });
   vlak.addEventListener("touchcancel", () => { van = null; });
   vlak.addEventListener("touchend", (e) => {
-    if (!van) return;
+    if (!van || vlak.dataset.vergroot) return; // vergroot: dan schuift de foto zelf
     const dx = e.changedTouches[0].clientX - van.clientX, dy = e.changedTouches[0].clientY - van.clientY; van = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) (dx < 0 ? doe.links : doe.rechts)?.();
     else if (dy > 90 && dy > 1.5 * Math.abs(dx)) doe.omlaag?.();

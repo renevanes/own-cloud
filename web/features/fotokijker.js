@@ -1,3 +1,5 @@
+import { vergrootFoto } from "/shared/vergroten.js";
+
 /**
  * De foto in het grote venster (src/photos/beeld.ts). Eerst staat er meteen de kleine foto uit het overzicht, daarna de scherpe op
  * schermformaat. De vorige en volgende zijn dan al opgehaald, zodat bladeren direct gaat.
@@ -9,7 +11,7 @@ export const kleinVan = (p) => `/api/photos/${p.id}/thumb${p.bewerkt ? `?v=${p.b
 
 function createFotokijker() {
   const vak = document.querySelector("#pvMedia"), klaar = new Map();
-  let nu = null;
+  let nu = null; vergrootFoto(vak);
   /** Eén keer ophalen per foto; er blijven er hooguit acht in het geheugen. */
   function haal(p) {
     const adres = beeldVan(p); let img = klaar.get(adres);

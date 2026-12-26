@@ -1,0 +1,19 @@
+{
+ "Dit wachtwoord klopt niet.": "This password is not correct.",
+ "Deze pdf heeft een wachtwoord.": "This pdf has a password.",
+ "Wachtwoord van deze pdf": "Password of this pdf",
+ "Naar een andere bladzijde": "To another page",
+ "80% 0px": "80% 0px",
+ "Tekst van deze bladzijde kopiëren": "Copy the text of this page",
+ "Donker lezen": "Dark reading",
+ "Naar bladzijde": "Go to page",
+ "Ga": "Go",
+ "Naar een bladzijde": "Go to a page",
+ "Dit is een scan: er staan alleen plaatjes in. Bij Pdf bewerken, onder Meer, kun je de tekst laten herkennen.": "This is a scan: it only contains pictures. In Edit pdf, under More, you can have the text recognised.",
+ "Klaarmaken om af te drukken… {0} van {1}": "Preparing to print… {0} of {1}",
+ "Alleen de eerste {0} bladzijden. Download de pdf om alles af te drukken.": "Only the first {0} pages. Download the pdf to print everything.",
+ "Afdrukken lukt nu niet.": "Printing doesn't work right now.",
+ "Op deze bladzijde staat geen tekst om te kopiëren.": "There is no text to copy on this page.",
+ "De tekst van bladzijde {0} is gekopieerd.": "The text of page {0} has been copied.",
+ "Kopiëren lukt hier niet. Houd je vinger op de tekst om hem te selecteren.": "Copying doesn't work here. Press and hold the text to select it."
+}

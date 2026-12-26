@@ -3,10 +3,10 @@ import { delen, maak as maakPdf } from "/shared/pdfbladen.js";
 import { beeldVerschil, verschil } from "/shared/verschil.js";
 
 /**
- * Meer met een pdf: splitsen in losse bestanden, vergelijken met een andere, en de foto's eruit halen. Er verandert niets aan de pdf zelf.
+ * Meer met een pdf: splitsen in losse bestanden, vergelijken met een andere, de foto's eruit halen en de tekst in een scan herkennen. Er verandert niets aan de pdf zelf.
  * `doc` is een geopend document van PDF.js; `open(bytes)` opent er nog een.
  */
-const MAX_FOTOS = 200, MAX_BEELD = 60, MAX_DELEN = 100, BREED = 500;
+const MAX_FOTOS = 200, MAX_BEELD = 60, MAX_DELEN = 100, MAX_HEEL = 40, MAX_SCAN = 40, BREED = 500;
 
 /** De woorden van een document, met per woord op welke bladzijde het staat. */
 async function woorden(doc) {
@@ -21,6 +21,12 @@ async function plaat(doc, n, maat) {
   const p = await doc.getPage(n), vp1 = p.getViewport({ scale: 1 }), c = document.createElement("canvas"); c.width = maat?.[0] ?? BREED; c.height = maat?.[1] ?? Math.round(BREED * vp1.height / vp1.width);
   // De tweede wordt net zo groot als de eerste, ook als het papier een andere maat heeft.
   const sx = c.width / vp1.width, sy = c.height / vp1.height; await p.render({ canvas: c, viewport: p.getViewport({ scale: 1 }), transform: [sx, 0, 0, sy, 0, 0] }).promise; p.cleanup(); return c.getContext("2d").getImageData(0, 0, c.width, c.height);
+}
+
+/** Een hele bladzijde als foto, `lang` punten aan de lange kant. */
+export async function bladFoto(doc, n, lang) {
+  const p = await doc.getPage(n), vp1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: lang / Math.max(vp1.width, vp1.height) }), c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  await p.render({ canvas: c, viewport: vp }).promise; p.cleanup(); return { jpeg: await new Promise((ok) => c.toBlob(ok, "image/jpeg", .88)).then(async (b) => new Uint8Array(await b.arrayBuffer())), breed: vp1.width, hoog: vp1.height };
 }
 
 /** Alle foto's in een pdf, elk één keer, als canvas. Hele kleine plaatjes (lijntjes, icoontjes) laten we weg. */
@@ -57,24 +63,49 @@ export function maakMeer({ api, esc, laadPdfjs }) {
   async function fotos(doc, naam, map) {
     venster("Foto's uit deze pdf", `<p class="pb-uitleg muted" role="status">Zoeken…</p><div class="pb-fotos"></div><p class="error" role="alert"></p><div class="row" hidden><button type="button" class="ghost" data-naar="bestanden">Naar Bestanden</button><span class="grow"></span><button type="button" class="primary" data-naar="fotos">Naar Foto's</button></div>`);
     const mijn = beurt, { OPS } = await laadPdfjs(), lijst = []; let n;
+    const tegel = (i, url, naam_, onder, aan) => { const el = document.createElement("label"); el.className = "pb-foto"; el.innerHTML = `<input type="checkbox" ${aan ? "checked" : ""} data-foto="${i}"><img alt="${naam_}"><small>${onder}</small>`; const img = el.querySelector("img"); img.onload = () => URL.revokeObjectURL(url); img.src = url; $(".pb-fotos").append(el); };
     try {
       n = await fotosUit(doc, OPS, async (c, blad) => {
         if (mijn !== beurt) throw new Error("dicht"); const jpeg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", .95)), url = URL.createObjectURL(jpeg), i = lijst.push({ jpeg, blad }) - 1;
-        const el = document.createElement("label"); el.className = "pb-foto"; el.innerHTML = `<input type="checkbox" checked data-foto="${i}"><img alt="Foto op bladzijde ${blad}"><small>${c.width} × ${c.height}</small>`; const img = el.querySelector("img"); img.onload = () => URL.revokeObjectURL(url); img.src = url; $(".pb-fotos").append(el);
+        tegel(i, url, `Foto op bladzijde ${blad}`, `${c.width} × ${c.height}`, true);
       });
+      // Een bladzijde zonder losse foto, zoals een tekening of een schema, kan als geheel een foto worden.
+      for (let blad = 1, over = MAX_HEEL; blad <= doc.numPages && over; blad++) {
+        if (lijst.some((x) => x.blad === blad)) continue; over--; const klein = await bladFoto(doc, blad, 260); if (mijn !== beurt) return;
+        tegel(lijst.push({ blad, heel: true }) - 1, URL.createObjectURL(new Blob([klein.jpeg], { type: "image/jpeg" })), `Bladzijde ${blad}`, `Bladzijde ${blad}`, false);
+      }
     } catch (err) { if (mijn === beurt) $(".pb-uitleg").textContent = "Deze pdf kan hier niet worden gelezen."; return; }
     if (mijn !== beurt) return;
-    $(".pb-uitleg").textContent = n ? "Vink uit wat je niet wilt bewaren." : "Er zitten geen foto's in deze pdf."; if (!n) return; $(".row[hidden]").hidden = false;
+    $(".pb-uitleg").textContent = n ? "Vink aan wat je wilt bewaren." : "Er zitten geen losse foto's in deze pdf. Je kunt wel een hele bladzijde als foto bewaren."; $(".row[hidden]").hidden = false;
     for (const knop of dlg.querySelectorAll("[data-naar]")) knop.onclick = async () => {
       const keus = [...dlg.querySelectorAll("[data-foto]:checked")].map((x) => lijst[x.dataset.foto]), knoppen = dlg.querySelectorAll("[data-naar]"), naarFotos = knop.dataset.naar === "fotos"; if (!keus.length) return;
       knoppen.forEach((k) => { k.disabled = true; });
       try {
         for (const [i, f] of keus.entries()) {
-          $(".pb-uitleg").textContent = `Bewaren… ${i + 1} van ${keus.length}`; const fd = new FormData(); fd.append("file", f.jpeg, `${naam} (foto ${i + 1}).jpg`);
+          $(".pb-uitleg").textContent = `Bewaren… ${i + 1} van ${keus.length}`; const fd = new FormData(); fd.append("file", f.heel ? new Blob([(await bladFoto(doc, f.blad, 2400)).jpeg], { type: "image/jpeg" }) : f.jpeg, f.heel ? `${naam} (bladzijde ${f.blad}).jpg` : `${naam} (foto ${i + 1}).jpg`);
           const [r] = await api(naarFotos ? "/api/photos/upload" : `/api/bestanden/upload${map ? `?map=${map}` : ""}`, { method: "POST", body: fd }).then((x) => (Array.isArray(x) ? x : [])); if (r?.fout || r?.error) throw new Error(r.fout ?? r.error); if (mijn !== beurt) return;
         }
         $(".pb-uitleg").textContent = naarFotos ? "Bewaard. Je vindt ze bij Foto's." : "Bewaard. Je vindt ze bij Bestanden."; knop.closest(".row").hidden = true;
       } catch (err) { $(".error").textContent = err.message; knoppen.forEach((k) => { k.disabled = false; }); }
+    };
+  }
+
+  // ───────── Tekst herkennen ─────────
+
+  /** De bladzijden gaan als scan naar je eigen server; die leest de tekst en legt hem onzichtbaar over een nieuwe pdf (src/bestanden/scannen.ts). */
+  async function herken(doc, naam, map) {
+    venster("Tekst herkennen", `<p class="pb-uitleg muted" role="status">Kijken wat erin staat…</p><p class="error" role="alert"></p><div class="row" hidden><span class="grow"></span><button type="button" class="primary">Tekst herkennen</button></div>`);
+    const mijn = beurt, zeg = (t) => { $(".pb-uitleg").textContent = t; }; let leeg = 0;
+    try { for (let n = 1; n <= doc.numPages; n++) { const p = await doc.getPage(n); if ((await p.getTextContent()).items.reduce((s, t) => s + (t.str ?? "").trim().length, 0) < 3) leeg++; p.cleanup(); } } catch { if (mijn === beurt) zeg("Deze pdf kan hier niet worden gelezen."); return; }
+    if (mijn !== beurt) return; if (!leeg) return zeg("In deze pdf zit al tekst. Je kunt hem al doorzoeken en kopiëren.");
+    if (doc.numPages > MAX_SCAN) return zeg(`Dit kan tot ${MAX_SCAN} bladzijden. Splits de pdf eerst.`);
+    zeg("Je eigen server leest de tekst van de plaatjes. Je krijgt een nieuwe pdf waarin je kunt zoeken. Deze pdf blijft zoals hij is."); const rij = $(".row[hidden]"), knop = $(".primary"); rij.hidden = false;
+    knop.onclick = async () => {
+      knop.disabled = true; $(".error").textContent = "";
+      try {
+        const fd = new FormData(); for (let n = 1; n <= doc.numPages; n++) { zeg(`Bladzijde ${n} van ${doc.numPages} klaarmaken…`); fd.append("file", new Blob([(await bladFoto(doc, n, 3000)).jpeg], { type: "image/jpeg" }), `${n}.jpg`); if (mijn !== beurt) return; }
+        zeg("Bewaren…"); const r = await api(`/api/bestanden/scan?${new URLSearchParams({ naam: `${naam} (met tekst)`, ...(map ? { map } : {}) })}`, { method: "POST", body: fd }); if (mijn !== beurt) return; rij.hidden = true; zeg(`${r.naam} staat bij Bestanden. Het lezen gaat op de achtergrond verder; daarna kun je erin zoeken.`);
+      } catch (err) { if (mijn === beurt) { $(".error").textContent = err.message; knop.disabled = false; } }
     };
   }
 
@@ -135,8 +166,8 @@ export function maakMeer({ api, esc, laadPdfjs }) {
 
   /** De keuze zelf. */
   function kies({ doc, bytes, id, naam, map, open }) {
-    venster("Meer", `<ul class="files-acts">${[...(doc.numPages > 1 ? [["splits", "kopieer", "Splitsen in losse bestanden"]] : []), ["vergelijk", "wissel", "Vergelijken met een andere pdf"], ["fotos", "foto", "Foto's eruit halen"]].map(([k, i, t]) => `<li><button type="button" class="meer-row" data-kies="${k}">${icoon(i)}<span class="grow">${t}</span></button></li>`).join("")}</ul>`);
-    $("ul").onclick = (e) => { const k = e.target.closest("[data-kies]")?.dataset.kies; if (k === "fotos") fotos(doc, naam, map); else if (k === "splits") splits(bytes, doc.numPages, naam, map); else if (k) vergelijk(doc, id, open); };
+    venster("Meer", `<ul class="files-acts">${[...(doc.numPages > 1 ? [["splits", "kopieer", "Splitsen in losse bestanden"]] : []), ["vergelijk", "wissel", "Vergelijken met een andere pdf"], ["fotos", "foto", "Foto's eruit halen"], ["herken", "zoek", "Tekst in een scan herkennen"]].map(([k, i, t]) => `<li><button type="button" class="meer-row" data-kies="${k}">${icoon(i)}<span class="grow">${t}</span></button></li>`).join("")}</ul>`);
+    $("ul").onclick = (e) => { const k = e.target.closest("[data-kies]")?.dataset.kies; if (k === "fotos") fotos(doc, naam, map); else if (k === "herken") herken(doc, naam, map); else if (k === "splits") splits(bytes, doc.numPages, naam, map); else if (k) vergelijk(doc, id, open); };
   }
   return { kies, dicht: () => { if (dlg.open) dlg.close(); } };
 }

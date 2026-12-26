@@ -1,4 +1,5 @@
 import { veegVlak } from "./gebaren.js";
+import { vergrootFoto } from "/shared/vergroten.js";
 import { icoon } from "/shared/iconen.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
@@ -9,11 +10,12 @@ import { createBewerken } from "./bewerken.js";
 import { createVersies } from "./versies.js";
 import { NAAR_PDF } from "/shared/pdftekst.js";
 import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
+import { pdfLezer } from "/shared/pdflezer.js";
 import { leesbalk } from "/shared/leesbalk.js";
 import { createUitgepakt } from "./uitgepakt.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
@@ -86,6 +88,10 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     f.onsubmit = async (e) => { e.preventDefault(); try { await save(input.value); dialog.close(); load(); } catch (err) { $(".error", f).textContent = err.message; } };
   }
 
+  /** Een foto of plaatje bewerken: dezelfde bewerker als bij Foto's. Ook wat de browser zelf niet kent (HEIC, TIFF) laat de server zien. */
+  const FOTO = /\.(jpe?g|png|webp|avif|bmp|tiff?|heic|heif)$/i, bewerkbaar = (f) => !f.isMap && !f.data && !f.adres && !st.offline && !st.trash && st.from?.schrijven !== false && FOTO.test(f.naam);
+  const bewerkFoto = (f) => foto(f, (r) => { load(); if (viewer.open) view({ ...f, ...r, v: Date.now() }); });
+
   function actions(f) {
     if (f.data) return uitgepakt.bewaar(f);
     if (f.adres) return bijlage(f);
@@ -95,6 +101,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
+        bewerkbaar(f) ? act("foto", "weergave", "Foto bewerken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
@@ -108,6 +115,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
         if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
+        if (a === "foto") { await bewerkFoto(f); return dialog.close(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
         if (a === "keep") return keep(f);
         if (a === "forget") { await offline.drop(f.id); dialog.close(); return load(); }
@@ -151,9 +159,9 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   const uitgepakt = createUitgepakt({ api, esc, open, dialog, view, klaar: () => load() });
   window.addEventListener("popstate", () => { if (viewer.open && !bewerken.houTegen() && !uitgepakt.terug()) viewer.close(); });
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });
-  const stopLezen = () => { balk?.(); balk = null; bewerken.stop(); pdf?.loadingTask.destroy(); pdf = null; };
+  const stopLezen = () => { balk?.(); balk = null; bewerken.stop(); pdf?.dicht(); pdf = null; };
   viewer.addEventListener("close", () => { shown = null; stopLezen(); uitgepakt.leeg(); $(".viewer-media", viewer).innerHTML = ""; });
-  veegVlak($(".viewer-media", viewer), { omlaag: () => { if ($(".viewer-media > img", viewer)) closeViewer(); } });
+  vergrootFoto($(".viewer-media", viewer)); veegVlak($(".viewer-media", viewer), { omlaag: () => { if ($(".viewer-media > img", viewer)) closeViewer(); } });
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
   async function view(f, meteen = false) {
@@ -165,11 +173,16 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
     stopLezen(); const lezen = (vel) => { if (shown === f && vel) balk = leesbalk(viewer, vel, f.naam); };
     if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline || !!(f.adres || f.data) })) return lezen($(".vel, pre", box));
-    if (/^image/.test(f.soort)) { box.innerHTML = `<img src="${esc(src)}" alt="${esc(f.naam)}">`; $("img", box).onerror = () => failed("Deze afbeelding kan hier niet worden getoond."); }
+    if (/^image/.test(f.soort) || (FOTO.test(f.naam) && f.id && !f.adres)) {
+      const plaat = new Image(), server = f.id && !f.data && !f.adres && !st.offline && `/api/bestanden/${f.id}/beeld`; plaat.alt = f.naam; box.replaceChildren(plaat);
+      plaat.onerror = () => { if (server && !plaat.src.endsWith("/beeld")) plaat.src = server; else failed("Deze afbeelding kan hier niet worden getoond."); }; plaat.src = /^image/.test(f.soort) ? src + (f.v ? `?v=${f.v}` : "") : server;
+      if (bewerkbaar(f)) { const k = $("[data-bewerk]", viewer); k.hidden = false; k.textContent = "Bewerken"; k.onclick = () => bewerkFoto(f).catch((err) => failed(err.message)); }
+    }
     else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
     else if (f.soort === "application/pdf") {
       if (navigator.pdfViewerEnabled) box.innerHTML = `<iframe src="${esc(src)}" title="${esc(f.naam)}"></iframe>`;
-      else await viewPdf(f, src, box).catch(() => failed("Deze pdf kan hier niet worden getoond."));
+      else try { const l = await pdfLezer({ venster: viewer, box, bron: f.data ? { data: f.data } : { url: src }, titel: f.naam, afdrukken, weg: () => shown !== f }); if (shown === f) pdf = l; else l?.dicht(); } // een WebView (de app) kan zelf geen pdf tonen
+      catch { failed("Deze pdf kan hier niet worden getoond."); }
     } else if (f.soort === "text/plain" && f.grootte < 1e6) {
       try { const r = f.data ? new Response(f.data) : await fetch(src); if (!r.ok) throw new Error(); const text = await r.text(); if (shown !== f) return; box.innerHTML = "<pre></pre>"; $("pre", box).textContent = text; box.classList.add("papier"); lezen($("pre", box)); }
       catch { failed("Dit bestand kon niet worden opgehaald."); }
@@ -180,36 +193,6 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         box.className = "viewer-media papier"; box.innerHTML = `<article class="leesdoc"></article>`; toonDocument(d, box.firstChild, (b) => uitgepakt.kijk(b, f).catch((err) => failed(err.message))); lezen(box.firstChild);
       } catch (err) { failed(err.message); }
     } else failed("Dit soort bestand kun je hier niet bekijken. Download het om het te openen.");
-  }
-
-  /** Een WebView (de app) kan zelf geen pdf tonen: dan met PDF.js, één bladzijde tegelijk. */
-  async function viewPdf(f, src, box) {
-    box.textContent = "Laden…";
-    await import("/pdf/aanvulling.js"); const lib = await import("/pdf/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = "/pdf/worker.js";
-    const doc = await lib.getDocument({ ...(f.data ? { data: f.data.slice() } : { url: src }), useWasm: false, wasmUrl: "/pdf/" }).promise;
-    if (shown !== f) return doc.loadingTask.destroy();
-    pdf = doc; box.classList.add("pdf");
-    box.innerHTML = `<div class="pdf-blad"><canvas></canvas></div><div class="pdf-balk"><button type="button" class="ghost" data-blad="-1">Vorige</button><span></span><button type="button" class="ghost" data-zoom>Groter</button><button type="button" class="ghost" data-blad="1">Volgende</button></div>`;
-    let n = 1, zoom = 1, work = null;
-    const paint = async () => {
-      work?.cancel();
-      const page = await doc.getPage(n), sheet = $(".pdf-blad", box), base = page.getViewport({ scale: 1 });
-      const fit = Math.min(sheet.clientWidth / base.width, sheet.clientHeight / base.height) * zoom, dpr = Math.min(devicePixelRatio || 1, 3);
-      const canvas = document.createElement("canvas"), vp = page.getViewport({ scale: fit * dpr });
-      canvas.width = vp.width; canvas.height = vp.height; canvas.style.width = `${vp.width / dpr}px`;
-      work = page.render({ canvas, viewport: vp });
-      try { await work.promise; } catch (e) { if (e?.name === "RenderingCancelledException") return; throw e; }
-      sheet.replaceChildren(canvas);
-      $("span", box).textContent = `${n} van ${doc.numPages}`;
-      $('[data-blad="-1"]', box).disabled = n === 1; $('[data-blad="1"]', box).disabled = n === doc.numPages;
-      $("[data-zoom]", box).textContent = zoom === 1 ? "Groter" : "Passend";
-    };
-    $(".pdf-balk", box).onclick = (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.blad) n = Math.min(doc.numPages, Math.max(1, n + Number(b.dataset.blad))); else zoom = zoom === 1 ? 2.2 : 1;
-      paint().catch(() => {});
-    };
-    await paint();
   }
 
   // ───────── Uploaden ─────────
@@ -311,4 +294,4 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

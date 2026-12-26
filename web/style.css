@@ -312,11 +312,6 @@ input[type=search]:focus { background-color: var(--panel); }
 #fileViewer iframe { width: 100%; height: 100%; border: 0; background: #fff; }
 .viewer-media.papier { place-items: start stretch; overflow: auto; background: var(--panel); color: var(--text); }
 .viewer-media.papier pre { margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
-.viewer-media.pdf { display: flex; flex-direction: column; }
-.pdf-blad { flex: 1; min-height: 0; width: 100%; overflow: auto; display: grid; place-items: safe center; }
-.pdf-blad canvas { max-width: none; max-height: none; background: #fff; }
-.pdf-balk { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); font-size: 14px; }
-.pdf-balk .ghost { color: #fff; background: #ffffff1c; }
 .files-geen { display: grid; justify-items: center; gap: 12px; padding: 24px; text-align: center; max-width: 340px; }
 .files-geen > .ic { width: 44px; height: 44px; stroke-width: 1.25; }
 @media (max-width: 900px) {

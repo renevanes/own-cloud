@@ -31,5 +31,12 @@
  "Pdf maken": "Make pdf",
  "Tekst plakken": "Paste text",
  "Met rand": "With margin",
- "Zonder rand": "No margin"
+ "Zonder rand": "No margin",
+ "Deze pdf is beveiligd. Je werkt in een kopie zonder wachtwoord, met elke bladzijde als plaatje.": "This pdf is protected. You are working in a copy without a password, with every page as a picture.",
+ "Zonder het wachtwoord gaat deze pdf niet open.": "This pdf won't open without the password.",
+ "Dit wachtwoord klopt niet.": "This password is not correct.",
+ "Deze pdf heeft een wachtwoord": "This pdf has a password",
+ "Een beveiligde pdf kan hier hooguit {0} bladzijden hebben.": "A protected pdf can have at most {0} pages here.",
+ "Bladzijde {0} van {1} klaarmaken…": "Preparing page {0} of {1}…",
+ "Het wordt een nieuw bestand, zonder wachtwoord. Het origineel blijft zoals het is.": "It becomes a new file, without a password. The original stays as it is."
 }

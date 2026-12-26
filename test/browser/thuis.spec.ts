@@ -21,7 +21,7 @@ test("de week van het gezin, met een briefje en een afspraak voor Noor", async (
   await expect(page.locator(".thuis-brief")).toContainText("Sleutel ligt bij de buren"); await foto(page, "week");
   await page.locator(`[data-wie="${noor}"]`).click(); await expect(page.locator(".thuis-dag")).not.toContainText("Overleg"); await expect(page.locator(".thuis-dag")).toContainText("Zwemles");
   await page.locator("[data-dag]").first().click(); await expect(page.locator(".thuis-dag h3")).toHaveText("Morgen");
-  await page.locator("[data-dag]").first().click(); await page.locator("[data-afspraak]").first().click(); await expect(page.locator("#eventDlg")).toBeVisible();
+  await page.locator("[data-dag]").first().click(); await page.locator(".thuis-dag [data-afspraak]").first().click(); await expect(page.locator("#eventDlg")).toBeVisible();
 });
 
 test("boodschappen: opschrijven, afvinken zonder verbinding en klaar", async ({ page, context }) => {

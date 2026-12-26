@@ -75,13 +75,14 @@ function kleuren(img: Sharp, r: Recept): Sharp {
 /**
  * Geeft een foto rechtop aan `werk`. HEIC (iPhone en veel Samsungs) kan sharp niet lezen; dat gaat via heif-convert, dat de foto
  * ook meteen rechtop zet. Wat dan nog niet lukt (een raw-foto), proberen we met ffmpeg.
+ * `naam` zegt wat voor foto het is als dat niet aan `bron` te zien is (Bestanden bewaart zonder extensie).
  */
-export async function metFoto<T>(bron: string, werk: (maak: () => Sharp) => Promise<T>): Promise<T> {
+export async function metFoto<T>(bron: string, werk: (maak: () => Sharp) => Promise<T>, naam = bron): Promise<T> {
   const open = (f: string) => sharp(f, { failOn: "none", limitInputPixels: MAX_PIXELS });
-  if (!HEIC.test(bron)) try { return await werk(() => open(bron).rotate()); } catch (e) { if (GEWOON.has(`image/${path.extname(bron).slice(1).replace("jpg", "jpeg")}`)) throw e; }
+  if (!HEIC.test(naam)) try { return await werk(() => open(bron).rotate()); } catch (e) { if (GEWOON.has(`image/${path.extname(naam).slice(1).toLowerCase().replace("jpg", "jpeg")}`)) throw e; }
   const map = await fs.promises.mkdtemp(path.join(os.tmpdir(), "foto-")), los = path.join(map, "foto.jpg");
   try {
-    if (HEIC.test(bron)) {
+    if (HEIC.test(naam)) {
       await run(process.env.EIGEN_HEIF_CONVERT ?? "heif-convert", ["-q", "95", bron, los], { timeout: 60_000 });
       // Staan er meer foto's in het bestand, dan heten ze foto-1.jpg, foto-2.jpg.
       const eerste = fs.existsSync(los) ? los : path.join(map, "foto-1.jpg");
@@ -112,7 +113,9 @@ async function basis(maak: () => Sharp, { zwart, recht }: Recept): Promise<() =>
 }
 
 export type Maat = "mini" | "groot" | "vol";
-async function maakBeeld(bron: string, recept: Recept | null, maat: Maat, doel: string) {
+/** In welk formaat een bewerkte foto het best bewaard blijft: een schermafbeelding blijft PNG, de rest wordt JPEG. */
+type Vorm = "jpg" | "png" | "webp";
+export async function maakBeeld(bron: string, recept: Recept | null, maat: Maat, doel: string, naam = bron, vorm: Vorm = "jpg") {
   const kant = maat === "mini" ? MINI : maat === "groot" ? GROOT : 0;
   await metFoto(bron, async (lees) => {
     const maak = recept?.zwart || recept?.recht ? await basis(lees, recept) : lees; let img = maak();
@@ -129,8 +132,8 @@ async function maakBeeld(bron: string, recept: Recept | null, maat: Maat, doel: 
       if (recept.draai) img = img.rotate(recept.draai);
       if (info.channels === 3) img = kleuren(img, recept);
     }
-    await (maat === "vol" ? img.flatten({ background: "#fff" }).jpeg({ quality: 92, mozjpeg: false }) : img.webp({ quality: maat === "mini" ? 78 : 84 })).toFile(doel);
-  });
+    await (maat !== "vol" ? img.webp({ quality: maat === "mini" ? 78 : 84 }) : vorm === "png" ? img.png() : vorm === "webp" ? img.webp({ quality: 92 }) : img.flatten({ background: "#fff" }).jpeg({ quality: 92, mozjpeg: false })).toFile(doel);
+  }, naam);
 }
 
 // ───────── Bewaren ─────────

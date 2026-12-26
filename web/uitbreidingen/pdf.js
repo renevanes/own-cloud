@@ -1,8 +1,8 @@
 import { icoon } from "/shared/iconen.js";
-import { bereik, getekend, jpegStand, maak as maakPdf, open as leesPdf, vanFoto } from "/shared/pdfbladen.js";
+import { bereik, getekend, jpegStand, maak as maakPdf, open as leesPdf, vanBeeld, vanFoto } from "/shared/pdfbladen.js";
 import { kwart } from "/shared/pdfschrijven.js";
 import { NAAR_PDF, naarBlokken, vanBlokken } from "/shared/pdftekst.js";
-import { maakMeer } from "./pdf/meer.js";
+import { bladFoto, maakMeer } from "./pdf/meer.js";
 import { maakSchrijven } from "./pdf/schrijven.js";
 
 /**
@@ -12,8 +12,10 @@ import { maakSchrijven } from "./pdf/schrijven.js";
  * Het adres is #deel/pdf/<nummer van het bestand>. Een blad is { bron, n, draai, dingen, dicht }: bladzijde n uit bron, met wat je
  * erop zette (shared/pdfschrijven.js) en de vlakken die zwart worden. Een blad verandert nooit; elke stap maakt een nieuwe lijst.
  */
-const MAX_BLADEN = 500, MAX_FOTO = 3000;
+const MAX_BLADEN = 500, MAX_FOTO = 3000, MAX_PLAATJES = 100;
 const zonder = (naam) => naam.replace(/\.pdf$/i, ""), kaal = (naam) => naam.replace(/\.[^.]+$/, "") || "Nieuw";
+
+const BEVEILIGD = "Deze pdf is beveiligd. Je werkt in een kopie zonder wachtwoord, met elke bladzijde als plaatje.";
 
 let pdfjs;
 const laadPdfjs = () => (pdfjs ??= (async () => {
@@ -35,7 +37,25 @@ function maak({ api, esc, root }) {
 
   // ───────── Openen ─────────
 
-  const kijkDoc = async (bytes) => { try { return await (await laadPdfjs()).getDocument({ data: bytes.slice(), useWasm: false, wasmUrl: "/pdf/" }).promise; } catch { throw new Error("Deze pdf is beschadigd of kan hier niet worden gelezen."); } };
+  async function kijkDoc(bytes) {
+    const { getDocument, PasswordResponses } = await laadPdfjs(), taak = getDocument({ data: bytes.slice(), useWasm: false, wasmUrl: "/pdf/" }); let gestopt = false;
+    taak.onPassword = async (geef, reden) => { const w = await wachtwoord(reden === PasswordResponses.INCORRECT_PASSWORD); if (w === null) { gestopt = true; taak.destroy(); } else geef(w); };
+    try { return await taak.promise; } catch { throw new Error(gestopt ? "Zonder het wachtwoord gaat deze pdf niet open." : "Deze pdf is beschadigd of kan hier niet worden gelezen."); }
+  }
+  /** Het wachtwoord, of null als je het venster sluit. */
+  const wachtwoord = (fout) => new Promise((ok) => {
+    vraag(`<form><h3>Deze pdf heeft een wachtwoord</h3><label>Wachtwoord<input type="password" name="v" required autocomplete="off"></label><p class="error" role="alert">${fout ? "Dit wachtwoord klopt niet." : ""}</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Openen</button></div></form>`);
+    const form = $("form", dlg); let w = null; form.elements.v.focus(); form.onsubmit = (e) => { e.preventDefault(); w = form.elements.v.value; dlg.close(); }; dlg.addEventListener("close", () => ok(w), { once: true });
+  });
+  /** Een beveiligde pdf is te bekijken maar niet te wijzigen. Daarom maken we er een nieuwe van, met elke bladzijde als plaatje. */
+  async function alsPlaatjes(bytes) {
+    const doc = await kijkDoc(bytes);
+    try {
+      if (doc.numPages > MAX_PLAATJES) throw new Error(`Een beveiligde pdf kan hier hooguit ${MAX_PLAATJES} bladzijden hebben.`); const los = [];
+      for (let n = 1; n <= doc.numPages; n++) { melding(`Bladzijde ${n} van ${doc.numPages} klaarmaken…`); const { jpeg, breed, hoog } = await bladFoto(doc, n, 2200); los.push(await vanBeeld({ jpeg, breed, hoog })); }
+      return await maakPdf(los, los.map((_, bron) => ({ bron, n: 0, draai: 0 })));
+    } finally { doc.loadingTask.destroy(); }
+  }
   /** Een tekst of document wordt een pdf. Woorden met tekens die de letter van de pdf niet kent, tekenen we. */
   async function tekstBron(bytes, naam) {
     const plaatje = async (t, maat, { b, i }) => {
@@ -46,10 +66,12 @@ function maak({ api, esc, root }) {
   }
   /** Eén bron erbij: bytes om mee te rekenen en een document om te tekenen. Geeft de nieuwe bladen. */
   async function bronBij(bytes, foto) {
-    const doc = await leesPdf(bytes), aantal = doc.getPageCount();
+    let doc, plaatjes = false;
+    try { doc = await leesPdf(bytes); } catch { bytes = await alsPlaatjes(bytes); doc = await leesPdf(bytes); plaatjes = true; }
+    const aantal = doc.getPageCount();
     if (bladen.length + aantal > MAX_BLADEN) throw new Error(`Samen kunnen het hier hooguit ${MAX_BLADEN} bladzijden zijn.`);
     const beeld = await kijkDoc(bytes);
-    bronnen.push({ bytes, beeld, getekend: getekend(doc) });
+    bronnen.push({ bytes, beeld, getekend: getekend(doc), plaatjes });
     return Array.from({ length: aantal }, (_, n) => ({ bron: bronnen.length - 1, n, draai: 0, ...(foto && { foto }) }));
   }
   async function fotoBron(bestand) {
@@ -82,7 +104,7 @@ function maak({ api, esc, root }) {
       // Een document wordt een nieuwe pdf: het document zelf blijft zoals het is.
       f = tekst ? { id: null, van: id, naam: `${kaal(info.naam)}.pdf`, map: info.map, versie: null, schrijven: true } : { id, naam: info.naam, map: info.map, versie: r.headers.get("X-Versie"), schrijven: r.headers.get("X-Schrijven") === "1" };
       const nieuw = await bronBij(tekst ? await tekstBron(bytes, info.naam) : bytes); if (mijn !== beurt) return;
-      bladen = nieuw; bewaard = tekst ? [] : nieuw; melding(tekst ? "Dit wordt een nieuwe pdf. Sla hem op om hem te bewaren." : straks); straks = ""; teken();
+      bladen = nieuw; bewaard = tekst ? [] : nieuw; melding(bronnen[0].plaatjes ? BEVEILIGD : tekst ? "Dit wordt een nieuwe pdf. Sla hem op om hem te bewaren." : straks); straks = ""; teken();
     } catch (err) { if (mijn === beurt) { leeg(); begin(err.message); } }
   }
   /** Bestanden van dit toestel: als er al iets open is komen ze erbij, anders begint er een nieuwe pdf. */
@@ -98,6 +120,7 @@ function maak({ api, esc, root }) {
     if (eerst && !nieuw.length) { leeg(); return begin(fouten.join(" ")); }
     // Achter wat je koos, anders achteraan.
     const plek = gekozen.size ? Math.max(...gekozen) + 1 : bladen.length;
+    if (bronnen.some((b) => b.plaatjes) && !fouten.length) fouten.push(BEVEILIGD);
     if (nieuw.length) { stap([...bladen.slice(0, plek), ...nieuw, ...bladen.slice(plek)]); gekozen = new Set(); }
     teken(); melding(fouten.join(" "));
   }
@@ -183,7 +206,7 @@ function maak({ api, esc, root }) {
   }
   const schrijven = maakSchrijven({ esc, tekenBlad }), meer = maakMeer({ api, esc, laadPdfjs });
   function openSchrijven(i) {
-    schrijven.open(bladen[i], (blad) => { gekozen = new Set([i]); wijzig(() => blad); gekozen = new Set(); teken(); melding("Staat erop. Vergeet niet op te slaan."); });
+    schrijven.open(bladen, i, (nieuw) => { stap(bladen.map((b, n) => nieuw.get(n) ?? b)); gekozen = new Set(); teken(); melding("Staat erop. Vergeet niet op te slaan."); });
   }
 
   const DOE = {
@@ -249,6 +272,7 @@ function maak({ api, esc, root }) {
     };
   }
   function opslaan() {
+    if (f.id && bronnen[0].plaatjes) return alsNieuw(bladen, `${zonder(f.naam)} (bewerkt).pdf`, true, "Het wordt een nieuw bestand, zonder wachtwoord. Het origineel blijft zoals het is.");
     const zwart = bladen.some((b) => b.dicht?.length), handtekening = bronnen.some((b) => b.getekend), kopie = `${zonder(f.naam)} (${zwart ? "zwart gemaakt" : "bewerkt"}).pdf`;
     if (!f.id || !f.schrijven) return alsNieuw(bladen, f.id ? kopie : f.naam);
     if (zwart) return alsNieuw(bladen, kopie, true, "Je hebt iets zwart gemaakt. Daarom wordt het een nieuw bestand: het origineel blijft apart staan, en in het nieuwe is de tekst onder het zwart echt weg.");
