@@ -16,6 +16,7 @@ export const CITIES = {
   "google/europe-west4-a": [6.83, 53.44], "google/europe-west4-b": [6.7, 53.38], "google/europe-west4-c": [6.95, 53.36], "google/europe-west1-b": [3.82, 50.45], "google/europe-west3-a": [8.68, 50.11],
   "google/europe-west9-a": [2.35, 48.86], "google/europe-north1-a": [27.2, 60.57], "google/europe-central2-a": [21, 52.23], "google/europe-west8-a": [9.19, 45.46], "google/europe-southwest1-a": [-3.7, 40.42],
   // opslag
+  "upcloud/europe-1": [24.8, 60.25], "upcloud/europe-2": [8.68, 50.11], "upcloud/europe-3": [18.07, 59.33], "upcloud/europe-4": [12.57, 55.68],
   "scaleway/nl-ams": [4.9, 52.37], "scaleway/fr-par": [2.35, 48.86], "scaleway/pl-waw": [21, 52.23],
   "local/ams": [4.9, 52.37], "local/fra": [8.68, 50.11], "local/hel": [24.94, 60.17],
 };

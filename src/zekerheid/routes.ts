@@ -17,6 +17,8 @@ import { thuisStand, VERS_MS } from "./thuiskopie.js";
 /** Zo lang mag een server stil zijn (bijwerken, herstarten) voordat we zeggen dat hij het niet doet. */
 const STIL_MS = 2 * 60_000;
 const DAG = 864e5;
+/** UpCloud noemt bij opslag alleen een regio; elke regio staat in één datacenter (upcloud.com/docs/products/managed-object-storage/availability, 26-12-2026). */
+const UPCLOUD_OPSLAG: Record<string, [string, string]> = { "europe-1": ["Helsinki", "FI"], "europe-2": ["Frankfurt", "DE"], "europe-3": ["Stockholm", "SE"], "europe-4": ["Kopenhagen", "DK"] };
 
 /** Bij wie een opslag staat; de naam zegt het meestal, anders het adres. */
 function opslagBij(s: StoreConfig): string | null {
@@ -38,7 +40,8 @@ export function plekkenVan(svc: ClusterService, now = Date.now()): Plek[] {
   });
   for (const s of svc.cfg.stores) {
     const id = opslagBij(s), a = alle.find((x) => x.id === id), regio = a?.storage?.regions.find((r) => r.id === s.region && r.endpoint);
-    uit.push({ soort: "kopie", stad: regio?.label ?? null, land: s.country ?? regio?.country ?? null, cloud: id, naam: a?.name ?? "Eigen opslag", kaart: `${id}/${s.region}`, werkt: svc.storeProgress.has(s.name) });
+    const upc = id === "upcloud" ? UPCLOUD_OPSLAG[s.region ?? ""] : undefined;
+    uit.push({ soort: "kopie", stad: upc?.[0] ?? regio?.label ?? null, land: upc?.[1] ?? s.country ?? regio?.country ?? null, cloud: id, naam: a?.name ?? "Eigen opslag", kaart: `${id}/${s.region}`, werkt: svc.storeProgress.has(s.name) });
   }
   return uit;
 }

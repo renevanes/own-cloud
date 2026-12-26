@@ -1,11 +1,11 @@
-import { CITIES, MAP_CSS, europeMap } from "/shared/europe.js";
+import { CITIES } from "/shared/europe.js";
 import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zwakste } from "/shared/soevereiniteit.js";
-import { kaart, mistNaam, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
+import { kaart, mistNaam, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
 import { foldSections } from "./fold.js";
 
 const ROL = {
-  hoofd: "Doet nu het werk, met al je gegevens", reserve: "Houdt alles bij en neemt het over", getuige: "Scheidsrechter: beslist mee bij een storing, zonder je gegevens",
-  kopie: "Versleutelde back-up", thuis: "Je eigen kopie, los van elke cloud",
+  hoofd: "Doet nu het werk, met al je gegevens", reserve: "Houdt alles bij en neemt het over", getuige: "Beslist mee bij een storing, zonder je gegevens",
+  kopie: "Versleutelde kopie van alles", thuis: "Je eigen kopie, los van elke cloud",
 };
 const OORDEEL = { sterk: ["Sterk", "goed"], kan: ["Kan sterker", "matig"], zwak: ["Kwetsbaar", "slecht"] };
 const UITSLAG = {
@@ -22,13 +22,22 @@ const UITLEG = {
   getuige: "Deze kleine server beslist mee als er iets uitvalt. Je gegevens staan er niet op.", kopie: "Hier staat een versleutelde kopie van alles. Wie hem bewaart, kan er niets van lezen.",
   thuis: "Een apparaat bij jou thuis haalt zelf een versleutelde kopie op. Die hangt van geen enkele cloud af.",
 };
+/** Een tik op een badge: wat doet hij, staan mijn gegevens erop, en wat als hij uitvalt? */
+const OVER = {
+  hoofd: ["Hij doet het werk. Je telefoon en je computer praten met deze server.", "Ja, alles.", "Dan neemt de reserve het na een korte pauze over. Vanzelf gaat dat alleen als er een scheidsrechter is."],
+  reserve: ["Hij houdt elke wijziging bij en staat klaar om het werk over te nemen.", "Ja, alles.", "Je cloud werkt gewoon door. Tot hij terug is, kan niemand het van de hoofdserver overnemen."],
+  getuige: ["Hij beslist mee wie het werk doet als er iets uitvalt. Zo gaan er nooit twee servers tegelijk aan de slag.", "Nee.", "Je cloud werkt gewoon door. Tot hij terug is, neemt de reserve het niet vanzelf over."],
+  kopie: ["Hier staat een kopie van alles, ook van eerdere dagen. Daarmee kun je terug in de tijd.", "Ja, maar op slot. Het bedrijf dat hem bewaart, kan er niets van lezen.", "Je cloud werkt gewoon door. Je hebt dan wel een kopie minder."],
+  thuis: ["Een apparaat bij jou thuis, zoals een NAS, haalt zelf een kopie van alles op.", "Ja, maar op slot. Hij gaat open met je herstelsleutel.", "Je cloud werkt gewoon door. Je hebt dan wel een kopie minder."],
+};
 const MIST = {
   reserve: "Er is nog geen tweede server. Valt de hoofdserver uit, dan ligt je cloud stil tot hij terug is.", getuige: "Zonder scheidsrechter neemt de reserve het niet vanzelf over.",
   kopie: "Er is nog geen back-up op een andere plek. Gaat er iets mis, dan kun je gegevens kwijtraken.",
 };
 const WEERGAVEN = [["tekening", "Tekening"], ["kaart", "Kaart"], ["lijst", "Lijst"]], KEUZE = "waarAllesStaat", EVEN = 20_000;
-const CSS = `.zk-kop { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: center; margin-bottom: 10px; } .zk-kop:not(:has(.zk-kaart)) { grid-template-columns: 1fr; }
-.zk-kop p { margin: 0; } .zk-groot { font-size: 1.2rem; font-weight: 600; line-height: 1.4; } [data-sec="zekerheid"] p a { color: var(--accent); }
+const CSS = `[data-sec="zekerheid"] p a { color: var(--accent); } .zk-samen { margin: 0 0 10px; } .zk-over { display: flex; align-items: center; gap: 14px; } .zk-rollen { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.zk-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.zk-rechts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .zk-nu { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
 .zk-nu b, .zk-nu small { display: block; } .zk-nu small { color: var(--muted); font-size: 13px; } .zk-nu.let { background: var(--warn-soft); }
 @media (max-width: 900px) { .zk-stand { padding-right: 62px; } } .sv-dlg .zk-verder a { color: var(--accent); }
@@ -45,7 +54,7 @@ const uniek = (l) => [...new Set(l.filter(Boolean))];
  */
 export function createZekerheid({ api, esc, section, me, houdBij }) {
   const root = section("zekerheid", "Waar alles staat"), fold = {}, stijl = document.createElement("style");
-  stijl.textContent = SOEV_CSS + MAP_CSS + TEKENING_CSS + CSS; document.head.append(stijl); koppelSoev(root);
+  stijl.textContent = SOEV_CSS + TEKENING_CSS + CSS; document.head.append(stijl); koppelSoev(root);
   const rij = (kop, sub, rechts = "") => `<li><div><span class="sv-naam"><b>${kop}</b><small>${sub}</small></span>${rechts}</div></li>`;
   const naamVan = (g, soort) => (soort === "land" ? land(g) : soort === "cloud" ? AANBIEDERS[g]?.naam ?? g : g);
   const link = (sec, tekst) => (me()?.owner ? `<p><a href="#instellingen/${sec}">${tekst}</a></p>` : "");
@@ -66,10 +75,18 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   /** Twee servers zijn het zonder derde niet eens te krijgen over wie de leiding heeft. */
   const vanzelf = () => nu.plekken.filter((p) => ["hoofd", "reserve", "getuige"].includes(p.soort)).length > 2;
   /** Uitleg bij een of meer plekken. */
-  function vertel(html) { const d = venster(html); koppelSoev(d); for (const a of d.querySelectorAll("a")) a.addEventListener("click", () => d.close()); }
+  function vertel(html) { const d = venster(html); koppelSoev(d); d.addEventListener("click", rolTik); for (const a of d.querySelectorAll("a")) a.addEventListener("click", () => d.close()); }
+  /** De uitleg van een rol, met de andere rollen eronder om door te tikken. */
+  function toonRol(soort) {
+    document.querySelector("dialog.sv-dlg[open]")?.close();
+    const [wat, data, uit] = OVER[soort], d = venster(`<div class="zk-over">${rolBeeld(soort)}<h2>${rolNaam({ soort })}</h2></div><dl><dt>Wat doet hij?</dt><dd>${wat}</dd><dt>Staan mijn gegevens erop?</dt><dd>${data}</dd><dt>En als hij uitvalt?</dt><dd>${uit}</dd></dl>
+      <p class="muted">De andere rollen</p><div class="zk-rollen">${ROLLEN.filter((r) => r !== soort).map(rolBadge).join("")}</div>`);
+    d.addEventListener("click", rolTik);
+  }
+  function rolTik(e) { const b = e.target.closest("[data-rol]"); if (b) toonRol(b.dataset.rol); return !!b; }
   function toonPlek(p, kop) {
     const bedrijf = AANBIEDERS[p.cloud], [plaats, naam] = p.soort === "thuis" ? ["", ""] : waar(p), [t1, t2] = [`${esc(rolNaam(p))}`, [plaats, naam].filter(Boolean).map(esc).join(" · ")];
-    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${p.soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over." : UITLEG[p.soort]}</p>
+    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${p.soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over." : UITLEG[p.soort]} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
       ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}</div>`;
   }
   function tik(el) {
@@ -78,10 +95,11 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     const l = (el.dataset.plek ?? el.dataset.meer).split(",").map((i) => nu.plekken[Number(i)]);
     vertel(l.map((p, i) => toonPlek(p, i ? "h3" : "h2")).join("") + (eigenaar && nu.cluster ? `<p class="zk-verder"><a href="#nodes">Technische details</a></p>` : ""));
   }
-  root.addEventListener("click", (e) => { const k = e.target.closest("[data-weergave]"), el = e.target.closest(".ct-ding"); if (k) kies(k.dataset.weergave); else if (el) tik(el); });
+  root.addEventListener("click", (e) => { const k = e.target.closest("[data-weergave]"), el = e.target.closest(".ct-ding"); if (rolTik(e)) return; if (k) kies(k.dataset.weergave); else if (el) tik(el); });
   root.addEventListener("keydown", (e) => {
     const el = e.target.closest(".ct-ding"), k = e.target.closest("[data-weergave]");
     if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tik(el); }
+    if (e.target.closest(".ct-pil") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); rolTik(e); }
     const stap = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!k || !stap) return;
     const i = WEERGAVEN.findIndex(([w]) => w === k.dataset.weergave), w = WEERGAVEN[(i + stap + WEERGAVEN.length) % WEERGAVEN.length][0]; kies(w); root.querySelector(`#zk-knop-${w}`).focus();
   });
@@ -126,13 +144,12 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${opKaart ? `<div class="ct-toneel">${opKaart}</div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${opKaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
       <div id="zk-lijst" role="tabpanel" aria-labelledby="zk-knop-lijst" hidden>
-      <div class="zk-kop">${z.plekken.some((p) => CITIES[p.kaart]) ? `<div class="zk-kaart">${europeMap(z.plekken.filter((p) => p.kaart).map((p) => { const [provider, ...r] = p.kaart.split("/"); return { id: esc(plek(p)), kind: p.soort === "getuige" ? "witness" : "data", provider: esc(provider), region: esc(r.join("/")), status: p.werkt ? "ready" : "weg", isLeader: p.soort === "hoofd" }; }), { home: false, label: "Kaart van Europa met de plekken van je cloud" })}</div>` : ""}
-        <div><p class="zk-groot">${n === 1 ? "Eén plek" : `${n} plekken`}<br>${landenData.length === 1 ? "Eén land" : `${landenData.length} landen`}<br>${clouds.length === 1 ? "Eén cloudbedrijf" : `${clouds.length} cloudbedrijven`}</p>
-        <p class="muted">${thuis ? "En een kopie thuis." : n > 1 ? "Elke plek heeft al je gegevens." : "Er is nog geen tweede kopie."}</p></div></div>
+      ${opKaart ? `<div class="ct-toneel zk-klein">${kaart(z.plekken, { waar, esc, klein: true })}</div>` : ""}
+      <p class="zk-samen">${n === 1 ? "Al je gegevens staan op één plek. Er is nog geen tweede kopie." : `Al je gegevens staan op ${n} plekken, in ${landenData.length === 1 ? "1 land" : `${landenData.length} landen`}, bij ${clouds.length === 1 ? "1 cloudbedrijf" : `${clouds.length} cloudbedrijven`}.`}${thuis ? " En er is een kopie thuis." : ""}</p>
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
       ${weg ? `<p class="zk-nu let">${weg}</p>` : ""}
-      <h3 data-state="${z.plekken.length}">De plekken</h3>
-      <ul class="sv-lijst">${z.plekken.map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"]))).join("")}</ul>
+      <h3 data-state="${z.plekken.length}">Servers en back-ups</h3>
+      <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</span>`)).join("")}</ul>
       ${kop("Blijft het werken?", z.blijft)}
       <ul class="sv-lijst">${val("stad")}${val("land")}${val("cloud")}${rij("Als jouw internet uitvalt", "Op je telefoon blijft staan wat je bij Offline hebt gekozen.")}</ul>
       ${z.blijft === "sterk" ? "" : z.gevolgen.land[0]?.uitslag !== "door" && z.gevolgen.cloud[0]?.uitslag === "door" ? link("clouds", "Sterker maken: verhuis een server naar een ander land") : link("clouds", "Sterker maken: zet een server bij een andere cloud")}
@@ -153,15 +170,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
         ${rij("Alles meenemen", "Iedereen kan zijn eigen gegevens downloaden, in gewone bestanden.")}
         ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}</ul>
       <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p></div>`;
-    foldSections(root.querySelector("#zk-lijst"), fold); inzoomen(root.querySelector(".eu-map")); kies(gekozen, false);
-  }
-
-  /** Alleen het stuk kaart rond de plekken: op een klein scherm vallen de stippen anders over elkaar. */
-  function inzoomen(svg) {
-    const p = [...(svg?.querySelectorAll(".eu-node") ?? [])].map((g) => g.getAttribute("transform").match(/-?[\d.]+/g).map(Number)); if (!p.length) return;
-    const [x0, x1, y0, y1] = [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))];
-    const b = Math.min(270, Math.max(130, x1 - x0 + 50, y1 - y0 + 50));
-    svg.setAttribute("viewBox", `${(x0 + x1 - b) / 2} ${(y0 + y1 - b) / 2} ${b} ${b}`);
+    foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
   }
 
   let laatst = "";

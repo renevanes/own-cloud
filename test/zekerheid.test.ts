@@ -151,3 +151,10 @@ test("je hoort het als de kopie thuis oud wordt of niet meer mag", async () => {
   vergeetLijst(); setClusterService(null as never); assert.deepEqual((await vraag("GET", "/api/zekerheid")).json, { cluster: false, plekken: [] });
   assert.equal((await vraag("POST", "/api/security/thuiskopie", { password: PW })).code, 400);
 });
+
+test("opslag bij UpCloud staat in de stad van zijn regio, zodat hij niet als extra plek telt", async () => {
+  const { plekkenVan } = await import("../src/zekerheid/routes.js");
+  const winkel = { name: "backup-upcloud", type: "s3", purpose: "backup", country: "DE", endpoint: "https://x.upcloudobjects.com", region: "europe-2", bucket: "b" };
+  const svc = { raft: { status: () => ({ leaderId: "a" }), peers: new Map() }, self: { id: "a" }, nodes: () => [], cfg: { stores: [winkel, { ...winkel, region: "onbekend" }] }, storeProgress: new Map() };
+  assert.deepEqual(plekkenVan(svc as never).map((p) => [p.stad, p.land, p.kaart]), [["Frankfurt", "DE", "upcloud/europe-2"], [null, "DE", "upcloud/onbekend"]]);
+});
