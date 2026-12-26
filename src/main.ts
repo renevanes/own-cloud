@@ -7,6 +7,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { maakPlaats, nodigVoorHerstel, ruimKopieen } from "./cluster/plaats.js";
+import { houdVrij, schijfmeter } from "./schijfruimte.js";
 import { onthoudGezond, redJezelf, ruimDubbele, ruimHalveKopieen } from "./cluster/redding.js";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
@@ -68,8 +70,30 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
   ruimHalveKopieen(DATA_DIR);
   const { openLoket } = await import("./cluster/opstart.js"), { VERSION } = await import("./version.js");
   const loket = await openLoket({ id: cfg.nodeId, version: VERSION(), clusterPort: Number(process.env.CLUSTER_PORT ?? cfg.clusterPort), httpPort: Number(process.env.HTTP_PORT ?? 3000) });
+  let nodig = 0; // zoveel moet er vrij zijn; volgt uit wat er in de opslag staat, en uit een poging die niet paste
   for (let attempt = 1; ; attempt++) {
-    const r = await restoreFromAny(stores, keys.db!, dbFile).catch((e) => { console.error("Herstel mislukt:", e.message); return undefined; });
+    const r0 = schijfmeter.ruimte(DATA_DIR);
+    if (r0 && (attempt === 1 || loket.vol)) {
+      // Eerst ruimte maken, dan pas beginnen: een schijf die tijdens het terughalen volloopt helpt niemand.
+      const n = await nodigVoorHerstel(stores), over = houdVrij(r0.totaal);
+      if (n) {
+        const past = await maakPlaats({ map: DATA_DIR, stores, dbKey: keys.db!, doel: Math.max(nodig, n.ruim + over) });
+        const vrij = schijfmeter.ruimte(DATA_DIR)?.vrij ?? Infinity, vol = !past && vrij < Math.max(nodig, n.minstens + over);
+        if (vol) {
+          if (!loket.vol) console.warn(`💽 Te weinig ruimte om de gegevens terug te halen: ${(vrij / 1e9).toFixed(1)} GB vrij, minstens ${(Math.max(nodig, n.minstens + over) / 1e9).toFixed(1)} GB nodig. Wachten tot er ruimte is…`);
+          loket.vol = true;
+          await new Promise((res) => setTimeout(res, process.env.CLUSTER_FAST === "1" ? 1000 : 30_000));
+          continue;
+        }
+      }
+      loket.vol = false;
+    }
+    const vooraf = schijfmeter.ruimte(DATA_DIR)?.vrij ?? 0;
+    const r = await restoreFromAny(stores, keys.db!, dbFile).catch((e) => {
+      console.error("Herstel mislukt:", e.message);
+      if (e.code === "ENOSPC") { loket.vol = true; nodig = Math.max(nodig, vooraf + 256 * 1024 ** 2); } // meer dan er nu was
+      return undefined;
+    });
     // Een opslag gaf even geen antwoord en kan nieuwer zijn dan wat we nu hebben: een halve minuut volhouden, dan verder met wat er is.
     if (r?.errors && attempt < 10) { await new Promise((res) => setTimeout(res, 3000)); continue; }
     if (r) {
@@ -152,6 +176,7 @@ async function main() {
     return;
   }
 
+  ruimKopieen(DATA_DIR);
   await redJezelf(cfg, DATA_DIR);
   // Eerst herstellen, pas daarna modules laden die de database openen.
   await restoreIfNeeded(cfg);

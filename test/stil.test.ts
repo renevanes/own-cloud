@@ -48,6 +48,13 @@ test("haalt hij zijn gegevens terug, dan starten we hem niet opnieuw", async () 
   assert.equal(herstart.length, 0); assert.match(berichten().at(-1)!.tekst, /haalt je gegevens terug/);
 });
 
+test("heeft hij geen ruimte om terug te halen, dan zeggen we dat en starten we hem niet opnieuw", async () => {
+  const begin = Date.now(), aantal = berichten().length; let nu = begin;
+  const { svc, herstart } = nep(() => nu, () => begin);
+  for (; nu < begin + 5 * UUR; nu += 5000) await stilRonde(svc, nu, async () => "vol");
+  assert.equal(herstart.length, 0); assert.equal(berichten().length, aantal + 1); assert.match(berichten().at(-1)!.titel, /te vol/);
+});
+
 test("een server die net wordt bijgewerkt is met reden weg", async () => {
   const begin = Date.now(); let nu = begin; const aantal = berichten().length;
   const { svc, herstart } = nep(() => nu, () => begin);

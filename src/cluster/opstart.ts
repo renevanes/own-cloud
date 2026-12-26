@@ -12,7 +12,7 @@ import http from "node:http";
 /** Zo lang moet het terughalen goed gaan voordat de updater "gezond" hoort. Ruim binnen zijn grens van vijf minuten. */
 export const GOED_NA_MS = 3.5 * 60_000;
 
-export interface Loket { poorten: number[]; dicht(): Promise<void> }
+export interface Loket { poorten: number[]; /** Het terughalen staat stil omdat de schijf te vol is. */ vol: boolean; dicht(): Promise<void> }
 
 export async function openLoket(o: { id: string; version: string; clusterPort: number; httpPort: number; goedNaMs?: number }): Promise<Loket> {
   const sinds = Date.now();
@@ -21,9 +21,10 @@ export async function openLoket(o: { id: string; version: string; clusterPort: n
     res.end(JSON.stringify(body));
   };
   const nogNiet = { error: "Je cloud haalt je gegevens terug en is zo weer klaar", bezig: "herstel" };
+  const loket: Loket = { poorten: [], vol: false, dicht: async () => {} };
   const cluster = http.createServer((req, res) => {
     req.resume();
-    if (req.url === "/cluster/health") json(res, 200, { ok: true, id: o.id, role: "herstel", version: o.version, bezig: "herstel", sinds });
+    if (req.url === "/cluster/health") json(res, 200, { ok: true, id: o.id, role: "herstel", version: o.version, bezig: "herstel", sinds, ...(loket.vol ? { vol: true } : {}) });
     else json(res, 503, nogNiet);
   });
   const web = http.createServer((req, res) => {
@@ -31,7 +32,7 @@ export async function openLoket(o: { id: string; version: string; clusterPort: n
     const goed = req.url === "/healthz" && Date.now() - sinds > (o.goedNaMs ?? GOED_NA_MS);
     json(res, goed ? 200 : 503, goed ? { ok: true, bezig: "herstel" } : nogNiet);
   });
-  const open: http.Server[] = [], poorten: number[] = [];
+  const open: http.Server[] = [], poorten = loket.poorten;
   for (const [server, poort] of [[cluster, o.clusterPort], [web, o.httpPort]] as const) {
     const gelukt = await new Promise<boolean>((klaar) => {
       server.once("error", (e) => { console.warn(`Loket op poort ${poort} lukt niet: ${e.message}`); klaar(false); });
@@ -39,15 +40,14 @@ export async function openLoket(o: { id: string; version: string; clusterPort: n
     });
     if (gelukt) { server.on("error", () => {}); open.push(server); poorten.push((server.address() as { port: number }).port); }
   }
-  return {
-    poorten,
+  return Object.assign(loket, {
     // Pas verder als beide poorten echt vrij zijn: de cloud gaat er meteen daarna zelf op luisteren.
     dicht: async () => { await Promise.all(open.map((s) => new Promise<void>((klaar) => { s.close(() => klaar()); s.closeAllConnections(); }))); },
-  };
+  });
 }
 
 /** Vraagt de server zelf wat hij doet. Los van de lus van de leider: een dode server antwoordt pas na seconden niet. */
-export const vraagStand = async (n: { cluster_url: string | null }): Promise<"terughalen" | "draait" | null> => {
-  const r = await fetch(`${n.cluster_url}/cluster/health`, { signal: AbortSignal.timeout(4000) }).then((x) => x.json() as Promise<{ bezig?: string }>, () => null);
-  return r ? (r.bezig === "herstel" ? "terughalen" : "draait") : null;
+export const vraagStand = async (n: { cluster_url: string | null }): Promise<"terughalen" | "vol" | "draait" | null> => {
+  const r = await fetch(`${n.cluster_url}/cluster/health`, { signal: AbortSignal.timeout(4000) }).then((x) => x.json() as Promise<{ bezig?: string; vol?: boolean }>, () => null);
+  return r ? (r.bezig === "herstel" ? (r.vol ? "vol" : "terughalen") : "draait") : null;
 };
